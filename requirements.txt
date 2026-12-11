@@ -1,0 +1,5 @@
+# Pinned so every run can be reproduced. Change versions in a pull request.
+highspy==1.16.1
+linopy==0.10.1
+pyomo==6.11.0
+pandas==3.1.2
