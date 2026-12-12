@@ -1,6 +1,10 @@
 # Pinned so every run can be reproduced. Change versions in a pull request.
 highspy==1.16.1
+# HiPO, HiGHS's parallel interior point solver, is only in this add-on (Apache-2.0 AND BSD-3-Clause).
+highspy-extras==1.16.1
 linopy==0.10.1
 pyomo==6.11.0
 pandas==3.1.2
 openpyxl==3.1.5
+# scripts/compare_lp.py
+scipy==1.18.1

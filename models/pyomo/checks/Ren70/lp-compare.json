@@ -1,0 +1,69 @@
+{
+  "gams": {
+    "rows": 4993628,
+    "cols": 3351210,
+    "nnz": 14199494
+  },
+  "ours": {
+    "rows": 4993628,
+    "cols": 3351210,
+    "nnz": 14199494
+  },
+  "cols_only_gams": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "cols_only_ours": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "cost_mismatch": {
+    "count": 0,
+    "examples": []
+  },
+  "objective_offset": {
+    "gams": 0.0,
+    "ours": 0.0
+  },
+  "col_bound_clo_mismatch": {
+    "count": 0,
+    "examples": []
+  },
+  "col_bound_cup_mismatch": {
+    "count": 0,
+    "examples": []
+  },
+  "rows_only_gams": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "rows_only_ours": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "row_coef_mismatch": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "row_kind_mismatch": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "row_bound_mismatch": {
+    "count": 0,
+    "by_family": {},
+    "examples": []
+  },
+  "rtol": 1e-09,
+  "atol": 1e-12,
+  "append_index": {
+    "ConStoNetSOC": "4380"
+  },
+  "match": true
+}
