@@ -191,6 +191,13 @@ class Loaded(unittest.TestCase):
         self.assertTrue(chk["c_equal"] and chk["A_unchanged"] and chk["row_bounds_unchanged"] and chk["col_bounds_unchanged"])
         lm.reset()
         np.testing.assert_array_equal(lm.objective()[0], sf.c)
+        # Arrays from a file (a cached build): columns found by name
+        with tempfile.TemporaryDirectory() as d:
+            sf.save(f"{d}/arrays.npz")
+            back = standard_form.StandardForm.load(f"{d}/arrays.npz")
+            lm2 = loaded.LoadedModel(m, back)
+            lm2.apply([{"param": "Cap", "index": "Sol", "scale": 1.5}, {"param": "Fuel", "value": 4.0}])
+            np.testing.assert_array_equal(lm2.objective()[0], c2)
 
 
 if __name__ == "__main__":

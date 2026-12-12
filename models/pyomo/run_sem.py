@@ -220,6 +220,8 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
         return _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data)
     adir: Path = args.arrays
     adir.mkdir(parents=True, exist_ok=True)
+    if stage == "variants":
+        return run_variants_stage(args, record, tmp, adir, sv, param_data)
     if stage == "build":
         sf, pd_, instance, model = _build_arrays(args, record, sv, param_data)
         t = time.time()
@@ -254,6 +256,63 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
     return _check_arrays(args, record, tmp, out, sf, x, record["result"]["model_status"], pd_, sv, param_data)
 
 
+def run_variants_stage(args, record, tmp, adir, sv, param_data) -> int:
+    """--stage variants: the loaded-model step. Builds the Pyomo instance (no compile), reads the
+    compiled arrays from <arrays>/arrays.npz, and for each variant in --variants (a JSON file,
+    {"name": [change, ...]}, changes as in loaded.py) sets its Params and rebuilds only the
+    objective's coefficients. Writes <arrays>/variants.npz (c for each, by name) and
+    variants-record.json. --check-variants also compiles the whole model for the first variant and
+    confirms that only c moved and that it equals the full compile."""
+    import numpy as np
+
+    import loaded
+    import SEModel2050GenCost_pyomo as sem
+    import standard_form
+    variants = json.loads(Path(args.variants).read_text())
+    t = time.time()
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    instance, _ = sem.create_scenario_instance(model, param_data, args.scenario)
+    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    t = time.time()
+    sf = standard_form.StandardForm.load(adir / "arrays.npz")
+    record["stages"]["load_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    lm = loaded.LoadedModel(instance, sf)
+    t = time.time()
+    c0, off0, s0 = lm.objective()  # the first call also finds the objective's columns by name
+    record["stages"]["base_objective"] = {"seconds": round(time.time() - t, 2), "objective_walk_seconds": s0,
+                                          "c_equal_to_arrays": bool(np.array_equal(c0, sf.c))}
+    if not np.array_equal(c0, sf.c):
+        raise SystemExit("the objective rebuilt from the instance differs from the cached arrays' c")
+    out, rec = {}, {}
+    for name, changes in variants.items():
+        t = time.time()
+        n = lm.apply(changes)
+        c, off, s = lm.objective()
+        if args.check_variants and not rec:
+            rec_check = lm.check(c)
+            record["stages"]["check_first_variant"] = {**rec_check, "variant": name, "peak_mem_mb": round(peak_mb())}
+            if not (rec_check["c_equal"] and rec_check["A_unchanged"] and rec_check["row_bounds_unchanged"]
+                    and rec_check["col_bounds_unchanged"]):
+                raise SystemExit(f"variant {name}: the loaded update differs from a full compile: {rec_check}")
+        lm.reset()
+        out[name] = c
+        out[f"{name}__offset"] = np.array([off])
+        rec[name] = {"changes": changes, "values_set": n, "coefficients_changed": int((c != c0).sum()),
+                     "objective_walk_seconds": s, "seconds": round(time.time() - t, 2)}
+        print(f"variant {name}: {n} values set, {rec[name]['coefficients_changed']} coefficients changed, "
+              f"{rec[name]['seconds']} s", flush=True)
+    tmpf = adir / "variants.tmp.npz"
+    np.savez(tmpf, **out)
+    os.replace(tmpf, adir / "variants.npz")
+    record["variants"] = rec
+    record["peak_mem_mb"] = round(peak_mb())
+    record.pop("_t0", None)
+    (adir / "variants-record.json").write_text(json.dumps(record, indent=2) + "\n")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(json.dumps(record, indent=2))
+    return 0
+
+
 def run_solve_stage(args, record, tmp) -> int:
     """--stage solve: arrays in, solution out. No inputs file and no Pyomo model are read."""
     import numpy as np
@@ -266,6 +325,24 @@ def run_solve_stage(args, record, tmp) -> int:
     x, status = _solve_arrays(args, record, sf, tmp)
     np.save(adir / "solution.tmp.npy", x)
     os.replace(adir / "solution.tmp.npy", adir / "solution.npy")
+    if args.solve_variants:
+        # The loaded model: the same arrays, only c swapped, solved one after another in this process.
+        z = np.load(adir / "variants.npz")
+        base = {k: record[k] for k in ("result", "solve_seconds")}
+        base_stage = record["stages"]["solve"]
+        record["variants"] = {}
+        for name in [k for k in z.files if not k.endswith("__offset")]:
+            t = time.time()
+            sf.c = z[name]
+            sf.c_offset = float(z[f"{name}__offset"][0])
+            swap = round(time.time() - t, 3)
+            print(f"[variant] {name}", flush=True)
+            xv, st = _solve_arrays(args, record, sf, tmp)
+            np.save(adir / f"solution-{name}.npy", xv)
+            record["variants"][name] = {"swap_seconds": swap, "solve_seconds": record["solve_seconds"],
+                                        "result": record["result"], "peak_mem_mb": round(peak_mb())}
+        record.update(base)
+        record["stages"]["solve"] = base_stage
     record["peak_mem_mb"] = round(peak_mb())
     record.pop("_t0", None)
     (adir / "solve-record.json").write_text(json.dumps(record, indent=2) + "\n")
@@ -290,7 +367,10 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
-    ap.add_argument("--stage", choices=["all", "build", "solve", "check"], default="all",
+    ap.add_argument("--variants", type=Path, help="--stage variants: JSON file of variants, {name: [change, ...]} (see loaded.py)")
+    ap.add_argument("--check-variants", action="store_true", help="--stage variants: compile the whole model for the first variant and confirm only c moved")
+    ap.add_argument("--solve-variants", action="store_true", help="--stage solve: after the base, solve each variant in <arrays>/variants.npz")
+    ap.add_argument("--stage", choices=["all", "build", "variants", "solve", "check"], default="all",
                     help="with --solver cuopt or highs-mem: run one stage, the arrays passed through --arrays (see run_arrays)")
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
     ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
@@ -298,6 +378,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
         raise SystemExit("--stage build, solve or check needs --solver cuopt or highs-mem and --arrays")
+    if args.stage == "variants" and args.variants is None:
+        raise SystemExit("--stage variants needs --variants")
     if args.gdx is None and args.stage != "solve":
         raise SystemExit("--gdx is required")
 

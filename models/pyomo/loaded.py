@@ -21,9 +21,10 @@ class LoadedModel:
         from pyomo.environ import Objective
         self.instance = instance
         self.sf = sf
-        if sf.columns is None:
-            raise ValueError("the standard form needs its column objects (compile it here, not loaded from a file)")
-        self.col = {id(v): j for j, v in enumerate(sf.columns)}
+        # Column of each variable. For arrays compiled here, from the column objects; for arrays
+        # loaded from a file (a cached build), by name, for the objective's variables only, on the
+        # first objective() call.
+        self.col = {id(v): j for j, v in enumerate(sf.columns)} if sf.columns is not None else None
         objs = list(instance.component_data_objects(Objective, active=True))
         if len(objs) != 1:
             raise ValueError(f"expected one active objective, found {len(objs)}")
@@ -36,9 +37,14 @@ class LoadedModel:
         from pyomo.repn.linear import LinearRepnVisitor
         from pyomo.repn.util import VarRecorder
         t = time.time()
-        repn = LinearRepnVisitor({}, var_recorder=VarRecorder({}, None)).walk_expression(self.obj.expr)
+        var_map = {}
+        repn = LinearRepnVisitor({}, var_recorder=VarRecorder(var_map, None)).walk_expression(self.obj.expr)
         if repn.nonlinear is not None:
             raise ValueError("the objective is not linear")
+        if self.col is None:
+            import standard_form
+            by_name = {n: j for j, n in enumerate(self.sf.col_names())}
+            self.col = {k: by_name[standard_form._gams(var_map[k].name)] for k in repn.linear}
         c = np.zeros(self.sf.shape[1])
         n = len(repn.linear)
         idx = np.fromiter((self.col[k] for k in repn.linear), dtype=np.int64, count=n)
