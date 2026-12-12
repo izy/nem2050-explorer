@@ -162,5 +162,36 @@ class StandardForm(unittest.TestCase):
             self.assertIsNone(light.row_names_blob)
 
 
+class Loaded(unittest.TestCase):
+    def test_a_cost_change_updates_only_the_objective_and_matches_a_full_compile(self):
+        import numpy as np
+        from pyomo.environ import ConcreteModel, Constraint, NonNegativeReals, Objective, Param, Set, Var
+
+        import loaded
+        import standard_form
+        m = ConcreteModel()
+        m.T = Set(initialize=["Sol", "Gas"])
+        m.Cap = Param(m.T, mutable=True, initialize={"Sol": 10.0, "Gas": 4.0})
+        m.Fuel = Param(mutable=True, initialize=2.0)
+        m.X = Var(m.T, domain=NonNegativeReals)
+        m.G = Var(domain=NonNegativeReals)
+        m.Obj = Objective(expr=sum(m.Cap[t] * m.X[t] for t in m.T) + m.Fuel * 3 * m.G + 7)
+        m.Dem = Constraint(expr=m.X["Sol"] + m.X["Gas"] + m.G >= 5)
+        sf = standard_form.compile_instance(m)
+        lm = loaded.LoadedModel(m, sf)
+        c, off, _ = lm.objective()
+        np.testing.assert_array_equal(c, sf.c)
+        self.assertEqual(off, 7.0)
+        self.assertEqual(lm.apply([{"param": "Cap", "index": "Sol", "scale": 1.5}, {"param": "Fuel", "value": 4.0}]), 2)
+        c2, _, _ = lm.objective()
+        cols = {n: j for j, n in enumerate(sf.col_names())}
+        self.assertEqual(c2[cols["X(Sol)"]], 15.0)
+        self.assertEqual(c2[cols["G"]], 12.0)
+        chk = lm.check(c2)
+        self.assertTrue(chk["c_equal"] and chk["A_unchanged"] and chk["row_bounds_unchanged"] and chk["col_bounds_unchanged"])
+        lm.reset()
+        np.testing.assert_array_equal(lm.objective()[0], sf.c)
+
+
 if __name__ == "__main__":
     unittest.main()
