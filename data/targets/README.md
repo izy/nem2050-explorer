@@ -36,4 +36,19 @@ The published tables do not split emissions by technology in the model's report,
 CSIRO did not answer questions for this work; these come from reading the published files.
 
 - **Coal price in the cost report.** `SEModel2050GenCost.gms` solves the ten scenarios from `Fossil97` to `Ren80` with black coal at 4.4 $/GJ (line 261), but works out its cost report after the scenario loop, when the fuel price is the one the last scenario (`Ren97`) used: the default 3.69 $/GJ in `DataUpLoad2050.gdx`. The published fuel cost for Fossil 97% (13,486 $m) matches 3.69 $/GJ exactly. We match against the published numbers (`view: csiro_reporting`) and also keep the costs as solved (`view: solved`). As solved, average costs are higher by 0.35% (Renewable 80%) to 2.6% (Fossil 97%, 154.4 rather than 150.5 $/MWh). CSIRO's 2026-27 user guide gives the black coal price as $4/GJ.
+
+  Checked for all ten scenarios in `SF` (12 December 2026). We rebuilt each scenario's published fuel cost from its published generation and capacity by technology, using the fuel prices, efficiencies and fuel connection costs in `DataUpLoad2050.gdx`. Pricing black coal at 3.69 $/GJ reproduces every published figure within 0.01%. Pricing it at 4.4 $/GJ would give fuel costs 1.9% (Renewable 80%) to 7.9% (Fossil 80%) higher. The three scenarios outside `SF` burn no coal, and they match either way.
+
+  | Scenario | Published fuel cost ($m) | At 3.69 $/GJ | At 4.4 $/GJ |
+  | --- | --- | --- | --- |
+  | Fossil 97% | 13,486 | 13,486 | 14,479 |
+  | Fossil 95% | 13,084 | 13,084 | 14,068 |
+  | Fossil 90% | 12,302 | 12,302 | 13,242 |
+  | Fossil 80% | 10,792 | 10,791 | 11,639 |
+  | Fossil 70% | 9,737 | 9,737 | 10,457 |
+  | Fossil 60% | 8,636 | 8,636 | 9,236 |
+  | Even mix | 7,757 | 7,757 | 8,263 |
+  | Renewable 60% | 6,981 | 6,981 | 7,386 |
+  | Renewable 70% | 6,148 | 6,148 | 6,446 |
+  | Renewable 80% | 6,014 | 6,014 | 6,127 |
 - **Weather year.** The model sets weather year 2011 in code, although its data hold fifteen weather years (2011 to 2025). We use 2011.
