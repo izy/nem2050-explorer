@@ -1,0 +1,1028 @@
+table,item,unit,scenario,value
+annual_cost,VRECapitalCost,2026 $m,Fossil97,150
+annual_cost,VRECapitalCost,2026 $m,Fossil95,394
+annual_cost,VRECapitalCost,2026 $m,Fossil90,980
+annual_cost,VRECapitalCost,2026 $m,Fossil80,2495
+annual_cost,VRECapitalCost,2026 $m,Fossil70,4061
+annual_cost,VRECapitalCost,2026 $m,Fossil60,5770
+annual_cost,VRECapitalCost,2026 $m,Even,7490
+annual_cost,VRECapitalCost,2026 $m,Ren60,9331
+annual_cost,VRECapitalCost,2026 $m,Ren70,11151
+annual_cost,VRECapitalCost,2026 $m,Ren80,12783
+annual_cost,VRECapitalCost,2026 $m,Ren90,14719
+annual_cost,VRECapitalCost,2026 $m,Ren95,15494
+annual_cost,VRECapitalCost,2026 $m,Ren97,15429
+annual_cost,PeakingCapitalCost,2026 $m,Fossil97,0
+annual_cost,PeakingCapitalCost,2026 $m,Fossil95,0
+annual_cost,PeakingCapitalCost,2026 $m,Fossil90,0
+annual_cost,PeakingCapitalCost,2026 $m,Fossil80,2
+annual_cost,PeakingCapitalCost,2026 $m,Fossil70,28
+annual_cost,PeakingCapitalCost,2026 $m,Fossil60,82
+annual_cost,PeakingCapitalCost,2026 $m,Even,562
+annual_cost,PeakingCapitalCost,2026 $m,Ren60,1191
+annual_cost,PeakingCapitalCost,2026 $m,Ren70,1664
+annual_cost,PeakingCapitalCost,2026 $m,Ren80,1954
+annual_cost,PeakingCapitalCost,2026 $m,Ren90,1983
+annual_cost,PeakingCapitalCost,2026 $m,Ren95,2100
+annual_cost,PeakingCapitalCost,2026 $m,Ren97,2406
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil97,19466
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil95,19152
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil90,18229
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil80,16304
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil70,14074
+annual_cost,BLFossilCapitalCost,2026 $m,Fossil60,11850
+annual_cost,BLFossilCapitalCost,2026 $m,Even,9414
+annual_cost,BLFossilCapitalCost,2026 $m,Ren60,6954
+annual_cost,BLFossilCapitalCost,2026 $m,Ren70,4619
+annual_cost,BLFossilCapitalCost,2026 $m,Ren80,1761
+annual_cost,BLFossilCapitalCost,2026 $m,Ren90,0
+annual_cost,BLFossilCapitalCost,2026 $m,Ren95,0
+annual_cost,BLFossilCapitalCost,2026 $m,Ren97,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil97,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil95,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil90,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil80,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil70,0
+annual_cost,NuclearCapitalCost,2026 $m,Fossil60,0
+annual_cost,NuclearCapitalCost,2026 $m,Even,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren60,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren70,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren80,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren90,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren95,0
+annual_cost,NuclearCapitalCost,2026 $m,Ren97,0
+annual_cost,StorageCost,2026 $m,Fossil97,388
+annual_cost,StorageCost,2026 $m,Fossil95,457
+annual_cost,StorageCost,2026 $m,Fossil90,677
+annual_cost,StorageCost,2026 $m,Fossil80,957
+annual_cost,StorageCost,2026 $m,Fossil70,1233
+annual_cost,StorageCost,2026 $m,Fossil60,1498
+annual_cost,StorageCost,2026 $m,Even,1635
+annual_cost,StorageCost,2026 $m,Ren60,1632
+annual_cost,StorageCost,2026 $m,Ren70,1901
+annual_cost,StorageCost,2026 $m,Ren80,2779
+annual_cost,StorageCost,2026 $m,Ren90,3864
+annual_cost,StorageCost,2026 $m,Ren95,4256
+annual_cost,StorageCost,2026 $m,Ren97,4262
+annual_cost,OandMCost,2026 $m,Fossil97,3786
+annual_cost,OandMCost,2026 $m,Fossil95,3746
+annual_cost,OandMCost,2026 $m,Fossil90,3637
+annual_cost,OandMCost,2026 $m,Fossil80,3456
+annual_cost,OandMCost,2026 $m,Fossil70,3266
+annual_cost,OandMCost,2026 $m,Fossil60,3103
+annual_cost,OandMCost,2026 $m,Even,3035
+annual_cost,OandMCost,2026 $m,Ren60,3017
+annual_cost,OandMCost,2026 $m,Ren70,2974
+annual_cost,OandMCost,2026 $m,Ren80,2838
+annual_cost,OandMCost,2026 $m,Ren90,2748
+annual_cost,OandMCost,2026 $m,Ren95,2704
+annual_cost,OandMCost,2026 $m,Ren97,2662
+annual_cost,IBRCost,2026 $m,Fossil97,4
+annual_cost,IBRCost,2026 $m,Fossil95,12
+annual_cost,IBRCost,2026 $m,Fossil90,35
+annual_cost,IBRCost,2026 $m,Fossil80,84
+annual_cost,IBRCost,2026 $m,Fossil70,130
+annual_cost,IBRCost,2026 $m,Fossil60,177
+annual_cost,IBRCost,2026 $m,Even,229
+annual_cost,IBRCost,2026 $m,Ren60,282
+annual_cost,IBRCost,2026 $m,Ren70,342
+annual_cost,IBRCost,2026 $m,Ren80,415
+annual_cost,IBRCost,2026 $m,Ren90,504
+annual_cost,IBRCost,2026 $m,Ren95,536
+annual_cost,IBRCost,2026 $m,Ren97,535
+annual_cost,ConnectCost,2026 $m,Fossil97,494
+annual_cost,ConnectCost,2026 $m,Fossil95,511
+annual_cost,ConnectCost,2026 $m,Fossil90,566
+annual_cost,ConnectCost,2026 $m,Fossil80,684
+annual_cost,ConnectCost,2026 $m,Fossil70,807
+annual_cost,ConnectCost,2026 $m,Fossil60,930
+annual_cost,ConnectCost,2026 $m,Even,1079
+annual_cost,ConnectCost,2026 $m,Ren60,1267
+annual_cost,ConnectCost,2026 $m,Ren70,1463
+annual_cost,ConnectCost,2026 $m,Ren80,1703
+annual_cost,ConnectCost,2026 $m,Ren90,1979
+annual_cost,ConnectCost,2026 $m,Ren95,2060
+annual_cost,ConnectCost,2026 $m,Ren97,2055
+annual_cost,FuelCost,2026 $m,Fossil97,13486
+annual_cost,FuelCost,2026 $m,Fossil95,13084
+annual_cost,FuelCost,2026 $m,Fossil90,12302
+annual_cost,FuelCost,2026 $m,Fossil80,10792
+annual_cost,FuelCost,2026 $m,Fossil70,9737
+annual_cost,FuelCost,2026 $m,Fossil60,8636
+annual_cost,FuelCost,2026 $m,Even,7757
+annual_cost,FuelCost,2026 $m,Ren60,6981
+annual_cost,FuelCost,2026 $m,Ren70,6148
+annual_cost,FuelCost,2026 $m,Ren80,6014
+annual_cost,FuelCost,2026 $m,Ren90,4466
+annual_cost,FuelCost,2026 $m,Ren95,4465
+annual_cost,FuelCost,2026 $m,Ren97,5424
+annual_cost,CCSCost,2026 $m,Fossil97,0
+annual_cost,CCSCost,2026 $m,Fossil95,0
+annual_cost,CCSCost,2026 $m,Fossil90,0
+annual_cost,CCSCost,2026 $m,Fossil80,0
+annual_cost,CCSCost,2026 $m,Fossil70,0
+annual_cost,CCSCost,2026 $m,Fossil60,0
+annual_cost,CCSCost,2026 $m,Even,0
+annual_cost,CCSCost,2026 $m,Ren60,0
+annual_cost,CCSCost,2026 $m,Ren70,0
+annual_cost,CCSCost,2026 $m,Ren80,0
+annual_cost,CCSCost,2026 $m,Ren90,0
+annual_cost,CCSCost,2026 $m,Ren95,0
+annual_cost,CCSCost,2026 $m,Ren97,0
+annual_cost,REZTranCost,2026 $m,Fossil97,14
+annual_cost,REZTranCost,2026 $m,Fossil95,44
+annual_cost,REZTranCost,2026 $m,Fossil90,137
+annual_cost,REZTranCost,2026 $m,Fossil80,390
+annual_cost,REZTranCost,2026 $m,Fossil70,621
+annual_cost,REZTranCost,2026 $m,Fossil60,830
+annual_cost,REZTranCost,2026 $m,Even,1070
+annual_cost,REZTranCost,2026 $m,Ren60,1303
+annual_cost,REZTranCost,2026 $m,Ren70,1574
+annual_cost,REZTranCost,2026 $m,Ren80,1898
+annual_cost,REZTranCost,2026 $m,Ren90,2295
+annual_cost,REZTranCost,2026 $m,Ren95,2465
+annual_cost,REZTranCost,2026 $m,Ren97,2455
+annual_cost,OtherTranCost,2026 $m,Fossil97,178
+annual_cost,OtherTranCost,2026 $m,Fossil95,175
+annual_cost,OtherTranCost,2026 $m,Fossil90,162
+annual_cost,OtherTranCost,2026 $m,Fossil80,191
+annual_cost,OtherTranCost,2026 $m,Fossil70,229
+annual_cost,OtherTranCost,2026 $m,Fossil60,285
+annual_cost,OtherTranCost,2026 $m,Even,201
+annual_cost,OtherTranCost,2026 $m,Ren60,212
+annual_cost,OtherTranCost,2026 $m,Ren70,313
+annual_cost,OtherTranCost,2026 $m,Ren80,607
+annual_cost,OtherTranCost,2026 $m,Ren90,1858
+annual_cost,OtherTranCost,2026 $m,Ren95,2651
+annual_cost,OtherTranCost,2026 $m,Ren97,2639
+annual_cost,Total,2026 $m,Fossil97,37966
+annual_cost,Total,2026 $m,Fossil95,37575
+annual_cost,Total,2026 $m,Fossil90,36725
+annual_cost,Total,2026 $m,Fossil80,35355
+annual_cost,Total,2026 $m,Fossil70,34186
+annual_cost,Total,2026 $m,Fossil60,33161
+annual_cost,Total,2026 $m,Even,32472
+annual_cost,Total,2026 $m,Ren60,32170
+annual_cost,Total,2026 $m,Ren70,32149
+annual_cost,Total,2026 $m,Ren80,32752
+annual_cost,Total,2026 $m,Ren90,34416
+annual_cost,Total,2026 $m,Ren95,36731
+annual_cost,Total,2026 $m,Ren97,37867
+average_cost,VRECapitalCost,2026 $/MWh,Fossil97,0.6
+average_cost,VRECapitalCost,2026 $/MWh,Fossil95,1.6
+average_cost,VRECapitalCost,2026 $/MWh,Fossil90,3.9
+average_cost,VRECapitalCost,2026 $/MWh,Fossil80,9.9
+average_cost,VRECapitalCost,2026 $/MWh,Fossil70,16.1
+average_cost,VRECapitalCost,2026 $/MWh,Fossil60,22.9
+average_cost,VRECapitalCost,2026 $/MWh,Even,29.7
+average_cost,VRECapitalCost,2026 $/MWh,Ren60,37
+average_cost,VRECapitalCost,2026 $/MWh,Ren70,44.2
+average_cost,VRECapitalCost,2026 $/MWh,Ren80,50.7
+average_cost,VRECapitalCost,2026 $/MWh,Ren90,58.4
+average_cost,VRECapitalCost,2026 $/MWh,Ren95,61.4
+average_cost,VRECapitalCost,2026 $/MWh,Ren97,61.2
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil97,0
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil95,0
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil90,0
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil80,0
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil70,0.1
+average_cost,PeakingCapitalCost,2026 $/MWh,Fossil60,0.3
+average_cost,PeakingCapitalCost,2026 $/MWh,Even,2.2
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren60,4.7
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren70,6.6
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren80,7.7
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren90,7.9
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren95,8.3
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren97,9.5
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil97,77.2
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil95,75.9
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil90,72.3
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil80,64.6
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil70,55.8
+average_cost,BLFossilCapitalCost,2026 $/MWh,Fossil60,47
+average_cost,BLFossilCapitalCost,2026 $/MWh,Even,37.3
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren60,27.6
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren70,18.3
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren80,7
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren90,0
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren95,0
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren97,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil97,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil95,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil90,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil80,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil70,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Fossil60,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Even,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren60,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren70,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren80,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren90,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren95,0
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren97,0
+average_cost,StorageCost,2026 $/MWh,Fossil97,1.5
+average_cost,StorageCost,2026 $/MWh,Fossil95,1.8
+average_cost,StorageCost,2026 $/MWh,Fossil90,2.7
+average_cost,StorageCost,2026 $/MWh,Fossil80,3.8
+average_cost,StorageCost,2026 $/MWh,Fossil70,4.9
+average_cost,StorageCost,2026 $/MWh,Fossil60,5.9
+average_cost,StorageCost,2026 $/MWh,Even,6.5
+average_cost,StorageCost,2026 $/MWh,Ren60,6.5
+average_cost,StorageCost,2026 $/MWh,Ren70,7.5
+average_cost,StorageCost,2026 $/MWh,Ren80,11
+average_cost,StorageCost,2026 $/MWh,Ren90,15.3
+average_cost,StorageCost,2026 $/MWh,Ren95,16.9
+average_cost,StorageCost,2026 $/MWh,Ren97,16.9
+average_cost,OandMCost,2026 $/MWh,Fossil97,15
+average_cost,OandMCost,2026 $/MWh,Fossil95,14.9
+average_cost,OandMCost,2026 $/MWh,Fossil90,14.4
+average_cost,OandMCost,2026 $/MWh,Fossil80,13.7
+average_cost,OandMCost,2026 $/MWh,Fossil70,12.9
+average_cost,OandMCost,2026 $/MWh,Fossil60,12.3
+average_cost,OandMCost,2026 $/MWh,Even,12
+average_cost,OandMCost,2026 $/MWh,Ren60,12
+average_cost,OandMCost,2026 $/MWh,Ren70,11.8
+average_cost,OandMCost,2026 $/MWh,Ren80,11.3
+average_cost,OandMCost,2026 $/MWh,Ren90,10.9
+average_cost,OandMCost,2026 $/MWh,Ren95,10.7
+average_cost,OandMCost,2026 $/MWh,Ren97,10.6
+average_cost,IBRCost,2026 $/MWh,Fossil97,0
+average_cost,IBRCost,2026 $/MWh,Fossil95,0
+average_cost,IBRCost,2026 $/MWh,Fossil90,0.1
+average_cost,IBRCost,2026 $/MWh,Fossil80,0.3
+average_cost,IBRCost,2026 $/MWh,Fossil70,0.5
+average_cost,IBRCost,2026 $/MWh,Fossil60,0.7
+average_cost,IBRCost,2026 $/MWh,Even,0.9
+average_cost,IBRCost,2026 $/MWh,Ren60,1.1
+average_cost,IBRCost,2026 $/MWh,Ren70,1.4
+average_cost,IBRCost,2026 $/MWh,Ren80,1.6
+average_cost,IBRCost,2026 $/MWh,Ren90,2
+average_cost,IBRCost,2026 $/MWh,Ren95,2.1
+average_cost,IBRCost,2026 $/MWh,Ren97,2.1
+average_cost,ConnectCost,2026 $/MWh,Fossil97,2
+average_cost,ConnectCost,2026 $/MWh,Fossil95,2
+average_cost,ConnectCost,2026 $/MWh,Fossil90,2.2
+average_cost,ConnectCost,2026 $/MWh,Fossil80,2.7
+average_cost,ConnectCost,2026 $/MWh,Fossil70,3.2
+average_cost,ConnectCost,2026 $/MWh,Fossil60,3.7
+average_cost,ConnectCost,2026 $/MWh,Even,4.3
+average_cost,ConnectCost,2026 $/MWh,Ren60,5
+average_cost,ConnectCost,2026 $/MWh,Ren70,5.8
+average_cost,ConnectCost,2026 $/MWh,Ren80,6.8
+average_cost,ConnectCost,2026 $/MWh,Ren90,7.8
+average_cost,ConnectCost,2026 $/MWh,Ren95,8.2
+average_cost,ConnectCost,2026 $/MWh,Ren97,8.1
+average_cost,FuelCost,2026 $/MWh,Fossil97,53.5
+average_cost,FuelCost,2026 $/MWh,Fossil95,51.9
+average_cost,FuelCost,2026 $/MWh,Fossil90,48.8
+average_cost,FuelCost,2026 $/MWh,Fossil80,42.8
+average_cost,FuelCost,2026 $/MWh,Fossil70,38.6
+average_cost,FuelCost,2026 $/MWh,Fossil60,34.2
+average_cost,FuelCost,2026 $/MWh,Even,30.8
+average_cost,FuelCost,2026 $/MWh,Ren60,27.7
+average_cost,FuelCost,2026 $/MWh,Ren70,24.4
+average_cost,FuelCost,2026 $/MWh,Ren80,23.8
+average_cost,FuelCost,2026 $/MWh,Ren90,17.7
+average_cost,FuelCost,2026 $/MWh,Ren95,17.7
+average_cost,FuelCost,2026 $/MWh,Ren97,21.5
+average_cost,CCSCost,2026 $/MWh,Fossil97,0
+average_cost,CCSCost,2026 $/MWh,Fossil95,0
+average_cost,CCSCost,2026 $/MWh,Fossil90,0
+average_cost,CCSCost,2026 $/MWh,Fossil80,0
+average_cost,CCSCost,2026 $/MWh,Fossil70,0
+average_cost,CCSCost,2026 $/MWh,Fossil60,0
+average_cost,CCSCost,2026 $/MWh,Even,0
+average_cost,CCSCost,2026 $/MWh,Ren60,0
+average_cost,CCSCost,2026 $/MWh,Ren70,0
+average_cost,CCSCost,2026 $/MWh,Ren80,0
+average_cost,CCSCost,2026 $/MWh,Ren90,0
+average_cost,CCSCost,2026 $/MWh,Ren95,0
+average_cost,CCSCost,2026 $/MWh,Ren97,0
+average_cost,REZTranCost,2026 $/MWh,Fossil97,0
+average_cost,REZTranCost,2026 $/MWh,Fossil95,0.2
+average_cost,REZTranCost,2026 $/MWh,Fossil90,0.5
+average_cost,REZTranCost,2026 $/MWh,Fossil80,1.5
+average_cost,REZTranCost,2026 $/MWh,Fossil70,2.5
+average_cost,REZTranCost,2026 $/MWh,Fossil60,3.3
+average_cost,REZTranCost,2026 $/MWh,Even,4.2
+average_cost,REZTranCost,2026 $/MWh,Ren60,5.2
+average_cost,REZTranCost,2026 $/MWh,Ren70,6.2
+average_cost,REZTranCost,2026 $/MWh,Ren80,7.5
+average_cost,REZTranCost,2026 $/MWh,Ren90,9.1
+average_cost,REZTranCost,2026 $/MWh,Ren95,9.8
+average_cost,REZTranCost,2026 $/MWh,Ren97,9.7
+average_cost,OtherTranCost,2026 $/MWh,Fossil97,0.7
+average_cost,OtherTranCost,2026 $/MWh,Fossil95,0.7
+average_cost,OtherTranCost,2026 $/MWh,Fossil90,0.6
+average_cost,OtherTranCost,2026 $/MWh,Fossil80,0.8
+average_cost,OtherTranCost,2026 $/MWh,Fossil70,0.9
+average_cost,OtherTranCost,2026 $/MWh,Fossil60,1.1
+average_cost,OtherTranCost,2026 $/MWh,Even,0.8
+average_cost,OtherTranCost,2026 $/MWh,Ren60,0.8
+average_cost,OtherTranCost,2026 $/MWh,Ren70,1.2
+average_cost,OtherTranCost,2026 $/MWh,Ren80,2.4
+average_cost,OtherTranCost,2026 $/MWh,Ren90,7.4
+average_cost,OtherTranCost,2026 $/MWh,Ren95,10.5
+average_cost,OtherTranCost,2026 $/MWh,Ren97,10.5
+average_cost,Total,2026 $/MWh,Fossil97,150.5
+average_cost,Total,2026 $/MWh,Fossil95,148.99999999999997
+average_cost,Total,2026 $/MWh,Fossil90,145.5
+average_cost,Total,2026 $/MWh,Fossil80,140.10000000000002
+average_cost,Total,2026 $/MWh,Fossil70,135.50000000000003
+average_cost,Total,2026 $/MWh,Fossil60,131.4
+average_cost,Total,2026 $/MWh,Even,128.7
+average_cost,Total,2026 $/MWh,Ren60,127.60000000000001
+average_cost,Total,2026 $/MWh,Ren70,127.4
+average_cost,Total,2026 $/MWh,Ren80,129.79999999999998
+average_cost,Total,2026 $/MWh,Ren90,136.5
+average_cost,Total,2026 $/MWh,Ren95,145.6
+average_cost,Total,2026 $/MWh,Ren97,150.09999999999997
+capacity,Hydro,GW,Fossil97,5.39
+capacity,Hydro,GW,Fossil95,5.39
+capacity,Hydro,GW,Fossil90,5.39
+capacity,Hydro,GW,Fossil80,5.39
+capacity,Hydro,GW,Fossil70,5.39
+capacity,Hydro,GW,Fossil60,5.39
+capacity,Hydro,GW,Even,5.39
+capacity,Hydro,GW,Ren60,5.39
+capacity,Hydro,GW,Ren70,5.39
+capacity,Hydro,GW,Ren80,5.39
+capacity,Hydro,GW,Ren90,5.39
+capacity,Hydro,GW,Ren95,5.39
+capacity,Hydro,GW,Ren97,5.39
+capacity,Black coal USC,GW,Fossil97,29.05
+capacity,Black coal USC,GW,Fossil95,28.77
+capacity,Black coal USC,GW,Fossil90,27.49
+capacity,Black coal USC,GW,Fossil80,24.81
+capacity,Black coal USC,GW,Fossil70,21.05
+capacity,Black coal USC,GW,Fossil60,17.54
+capacity,Black coal USC,GW,Even,14.81
+capacity,Black coal USC,GW,Ren60,11.87
+capacity,Black coal USC,GW,Ren70,8.7
+capacity,Black coal USC,GW,Ren80,3.32
+capacity,Black coal USC,GW,Ren90,0
+capacity,Black coal USC,GW,Ren95,0
+capacity,Black coal USC,GW,Ren97,0
+capacity,Black coal USC with CCS,GW,Fossil97,0
+capacity,Black coal USC with CCS,GW,Fossil95,0
+capacity,Black coal USC with CCS,GW,Fossil90,0
+capacity,Black coal USC with CCS,GW,Fossil80,0
+capacity,Black coal USC with CCS,GW,Fossil70,0
+capacity,Black coal USC with CCS,GW,Fossil60,0
+capacity,Black coal USC with CCS,GW,Even,0
+capacity,Black coal USC with CCS,GW,Ren60,0
+capacity,Black coal USC with CCS,GW,Ren70,0
+capacity,Black coal USC with CCS,GW,Ren80,0
+capacity,Black coal USC with CCS,GW,Ren90,0
+capacity,Black coal USC with CCS,GW,Ren95,0
+capacity,Black coal USC with CCS,GW,Ren97,0
+capacity,CCGT,GW,Fossil97,19.8
+capacity,CCGT,GW,Fossil95,18.96
+capacity,CCGT,GW,Fossil90,17.63
+capacity,CCGT,GW,Fossil80,15.15
+capacity,CCGT,GW,Fossil70,13.95
+capacity,CCGT,GW,Fossil60,12.22
+capacity,CCGT,GW,Even,7.44
+capacity,CCGT,GW,Ren60,3.14
+capacity,CCGT,GW,Ren70,0
+capacity,CCGT,GW,Ren80,0
+capacity,CCGT,GW,Ren90,0
+capacity,CCGT,GW,Ren95,0
+capacity,CCGT,GW,Ren97,0
+capacity,OCGT,GW,Fossil97,0
+capacity,OCGT,GW,Fossil95,0
+capacity,OCGT,GW,Fossil90,0
+capacity,OCGT,GW,Fossil80,0
+capacity,OCGT,GW,Fossil70,0.27
+capacity,OCGT,GW,Fossil60,0.79
+capacity,OCGT,GW,Even,5.6
+capacity,OCGT,GW,Ren60,11.81
+capacity,OCGT,GW,Ren70,16.44
+capacity,OCGT,GW,Ren80,19.36
+capacity,OCGT,GW,Ren90,19.57
+capacity,OCGT,GW,Ren95,16.07
+capacity,OCGT,GW,Ren97,13.83
+capacity,CCGT with CCS,GW,Fossil97,0
+capacity,CCGT with CCS,GW,Fossil95,0
+capacity,CCGT with CCS,GW,Fossil90,0
+capacity,CCGT with CCS,GW,Fossil80,0
+capacity,CCGT with CCS,GW,Fossil70,0
+capacity,CCGT with CCS,GW,Fossil60,0
+capacity,CCGT with CCS,GW,Even,0
+capacity,CCGT with CCS,GW,Ren60,0
+capacity,CCGT with CCS,GW,Ren70,0
+capacity,CCGT with CCS,GW,Ren80,0
+capacity,CCGT with CCS,GW,Ren90,0
+capacity,CCGT with CCS,GW,Ren95,0
+capacity,CCGT with CCS,GW,Ren97,0
+capacity,Reciprocating gas,GW,Fossil97,0
+capacity,Reciprocating gas,GW,Fossil95,0
+capacity,Reciprocating gas,GW,Fossil90,0
+capacity,Reciprocating gas,GW,Fossil80,0
+capacity,Reciprocating gas,GW,Fossil70,0
+capacity,Reciprocating gas,GW,Fossil60,0
+capacity,Reciprocating gas,GW,Even,0
+capacity,Reciprocating gas,GW,Ren60,0
+capacity,Reciprocating gas,GW,Ren70,0
+capacity,Reciprocating gas,GW,Ren80,0
+capacity,Reciprocating gas,GW,Ren90,0
+capacity,Reciprocating gas,GW,Ren95,0
+capacity,Reciprocating gas,GW,Ren97,0
+capacity,Reciprocating hydrogen,GW,Fossil97,0
+capacity,Reciprocating hydrogen,GW,Fossil95,0
+capacity,Reciprocating hydrogen,GW,Fossil90,0
+capacity,Reciprocating hydrogen,GW,Fossil80,0
+capacity,Reciprocating hydrogen,GW,Fossil70,0
+capacity,Reciprocating hydrogen,GW,Fossil60,0
+capacity,Reciprocating hydrogen,GW,Even,0
+capacity,Reciprocating hydrogen,GW,Ren60,0
+capacity,Reciprocating hydrogen,GW,Ren70,0
+capacity,Reciprocating hydrogen,GW,Ren80,0
+capacity,Reciprocating hydrogen,GW,Ren90,0
+capacity,Reciprocating hydrogen,GW,Ren95,2
+capacity,Reciprocating hydrogen,GW,Ren97,4.27
+capacity,Solar PV,GW,Fossil97,0
+capacity,Solar PV,GW,Fossil95,0.57
+capacity,Solar PV,GW,Fossil90,3.39
+capacity,Solar PV,GW,Fossil80,6.9
+capacity,Solar PV,GW,Fossil70,9.47
+capacity,Solar PV,GW,Fossil60,10.67
+capacity,Solar PV,GW,Even,13.76
+capacity,Solar PV,GW,Ren60,16.05
+capacity,Solar PV,GW,Ren70,20.96
+capacity,Solar PV,GW,Ren80,31.55
+capacity,Solar PV,GW,Ren90,45.04
+capacity,Solar PV,GW,Ren95,49.39
+capacity,Solar PV,GW,Ren97,49.4
+capacity,Onshore wind,GW,Fossil97,0.68
+capacity,Onshore wind,GW,Fossil95,1.59
+capacity,Onshore wind,GW,Fossil90,3.26
+capacity,Onshore wind,GW,Fossil80,8.79
+capacity,Onshore wind,GW,Fossil70,14.83
+capacity,Onshore wind,GW,Fossil60,22.1
+capacity,Onshore wind,GW,Even,28.71
+capacity,Onshore wind,GW,Ren60,36.12
+capacity,Onshore wind,GW,Ren70,42.47
+capacity,Onshore wind,GW,Ren80,45.96
+capacity,Onshore wind,GW,Ren90,49.79
+capacity,Onshore wind,GW,Ren95,51.7
+capacity,Onshore wind,GW,Ren97,51.41
+capacity,Offshore wind fixed,GW,Fossil97,0
+capacity,Offshore wind fixed,GW,Fossil95,0
+capacity,Offshore wind fixed,GW,Fossil90,0
+capacity,Offshore wind fixed,GW,Fossil80,0
+capacity,Offshore wind fixed,GW,Fossil70,0
+capacity,Offshore wind fixed,GW,Fossil60,0
+capacity,Offshore wind fixed,GW,Even,0
+capacity,Offshore wind fixed,GW,Ren60,0
+capacity,Offshore wind fixed,GW,Ren70,0
+capacity,Offshore wind fixed,GW,Ren80,0
+capacity,Offshore wind fixed,GW,Ren90,0
+capacity,Offshore wind fixed,GW,Ren95,0
+capacity,Offshore wind fixed,GW,Ren97,0
+capacity,Offshore wind floating,GW,Fossil97,0
+capacity,Offshore wind floating,GW,Fossil95,0
+capacity,Offshore wind floating,GW,Fossil90,0
+capacity,Offshore wind floating,GW,Fossil80,0
+capacity,Offshore wind floating,GW,Fossil70,0
+capacity,Offshore wind floating,GW,Fossil60,0
+capacity,Offshore wind floating,GW,Even,0
+capacity,Offshore wind floating,GW,Ren60,0
+capacity,Offshore wind floating,GW,Ren70,0
+capacity,Offshore wind floating,GW,Ren80,0
+capacity,Offshore wind floating,GW,Ren90,0
+capacity,Offshore wind floating,GW,Ren95,0
+capacity,Offshore wind floating,GW,Ren97,0
+capacity,Nuclear SMR,GW,Fossil97,0
+capacity,Nuclear SMR,GW,Fossil95,0
+capacity,Nuclear SMR,GW,Fossil90,0
+capacity,Nuclear SMR,GW,Fossil80,0
+capacity,Nuclear SMR,GW,Fossil70,0
+capacity,Nuclear SMR,GW,Fossil60,0
+capacity,Nuclear SMR,GW,Even,0
+capacity,Nuclear SMR,GW,Ren60,0
+capacity,Nuclear SMR,GW,Ren70,0
+capacity,Nuclear SMR,GW,Ren80,0
+capacity,Nuclear SMR,GW,Ren90,0
+capacity,Nuclear SMR,GW,Ren95,0
+capacity,Nuclear SMR,GW,Ren97,0
+capacity,Nuclear large scale,GW,Fossil97,0
+capacity,Nuclear large scale,GW,Fossil95,0
+capacity,Nuclear large scale,GW,Fossil90,0
+capacity,Nuclear large scale,GW,Fossil80,0
+capacity,Nuclear large scale,GW,Fossil70,0
+capacity,Nuclear large scale,GW,Fossil60,0
+capacity,Nuclear large scale,GW,Even,0
+capacity,Nuclear large scale,GW,Ren60,0
+capacity,Nuclear large scale,GW,Ren70,0
+capacity,Nuclear large scale,GW,Ren80,0
+capacity,Nuclear large scale,GW,Ren90,0
+capacity,Nuclear large scale,GW,Ren95,0
+capacity,Nuclear large scale,GW,Ren97,0
+capacity,Storage,GW,Fossil97,13.25
+capacity,Storage,GW,Fossil95,14.04
+capacity,Storage,GW,Fossil90,16.54
+capacity,Storage,GW,Fossil80,19.71
+capacity,Storage,GW,Fossil70,22.82
+capacity,Storage,GW,Fossil60,25.759999999999998
+capacity,Storage,GW,Even,27.19
+capacity,Storage,GW,Ren60,26.709999999999997
+capacity,Storage,GW,Ren70,27.169999999999998
+capacity,Storage,GW,Ren80,28.78
+capacity,Storage,GW,Ren90,30.499999999999996
+capacity,Storage,GW,Ren95,31.2
+capacity,Storage,GW,Ren97,31.23
+capacity,Battery storage 2hrs,GW,Fossil97,8.55
+capacity,Battery storage 2hrs,GW,Fossil95,9.34
+capacity,Battery storage 2hrs,GW,Fossil90,11.84
+capacity,Battery storage 2hrs,GW,Fossil80,15.01
+capacity,Battery storage 2hrs,GW,Fossil70,18.12
+capacity,Battery storage 2hrs,GW,Fossil60,21.06
+capacity,Battery storage 2hrs,GW,Even,22.28
+capacity,Battery storage 2hrs,GW,Ren60,20.84
+capacity,Battery storage 2hrs,GW,Ren70,18.59
+capacity,Battery storage 2hrs,GW,Ren80,11.39
+capacity,Battery storage 2hrs,GW,Ren90,5.02
+capacity,Battery storage 2hrs,GW,Ren95,4.47
+capacity,Battery storage 2hrs,GW,Ren97,4.5
+capacity,Battery storage 4hrs,GW,Fossil97,0
+capacity,Battery storage 4hrs,GW,Fossil95,0
+capacity,Battery storage 4hrs,GW,Fossil90,0
+capacity,Battery storage 4hrs,GW,Fossil80,0
+capacity,Battery storage 4hrs,GW,Fossil70,0
+capacity,Battery storage 4hrs,GW,Fossil60,0
+capacity,Battery storage 4hrs,GW,Even,0.21
+capacity,Battery storage 4hrs,GW,Ren60,1.17
+capacity,Battery storage 4hrs,GW,Ren70,1.98
+capacity,Battery storage 4hrs,GW,Ren80,4.91
+capacity,Battery storage 4hrs,GW,Ren90,3.76
+capacity,Battery storage 4hrs,GW,Ren95,0.8
+capacity,Battery storage 4hrs,GW,Ren97,0.78
+capacity,Battery storage 8hrs,GW,Fossil97,0
+capacity,Battery storage 8hrs,GW,Fossil95,0
+capacity,Battery storage 8hrs,GW,Fossil90,0
+capacity,Battery storage 8hrs,GW,Fossil80,0
+capacity,Battery storage 8hrs,GW,Fossil70,0
+capacity,Battery storage 8hrs,GW,Fossil60,0
+capacity,Battery storage 8hrs,GW,Even,0
+capacity,Battery storage 8hrs,GW,Ren60,0
+capacity,Battery storage 8hrs,GW,Ren70,1.9
+capacity,Battery storage 8hrs,GW,Ren80,7.78
+capacity,Battery storage 8hrs,GW,Ren90,17.02
+capacity,Battery storage 8hrs,GW,Ren95,21.23
+capacity,Battery storage 8hrs,GW,Ren97,21.25
+capacity,Pumped hydro 10 hrs,GW,Fossil97,0.8
+capacity,Pumped hydro 10 hrs,GW,Fossil95,0.8
+capacity,Pumped hydro 10 hrs,GW,Fossil90,0.8
+capacity,Pumped hydro 10 hrs,GW,Fossil80,0.8
+capacity,Pumped hydro 10 hrs,GW,Fossil70,0.8
+capacity,Pumped hydro 10 hrs,GW,Fossil60,0.8
+capacity,Pumped hydro 10 hrs,GW,Even,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren60,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren70,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren80,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren90,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren95,0.8
+capacity,Pumped hydro 10 hrs,GW,Ren97,0.8
+capacity,Pumped hydro 24 hrs,GW,Fossil97,0
+capacity,Pumped hydro 24 hrs,GW,Fossil95,0
+capacity,Pumped hydro 24 hrs,GW,Fossil90,0
+capacity,Pumped hydro 24 hrs,GW,Fossil80,0
+capacity,Pumped hydro 24 hrs,GW,Fossil70,0
+capacity,Pumped hydro 24 hrs,GW,Fossil60,0
+capacity,Pumped hydro 24 hrs,GW,Even,0
+capacity,Pumped hydro 24 hrs,GW,Ren60,0
+capacity,Pumped hydro 24 hrs,GW,Ren70,0
+capacity,Pumped hydro 24 hrs,GW,Ren80,0
+capacity,Pumped hydro 24 hrs,GW,Ren90,0
+capacity,Pumped hydro 24 hrs,GW,Ren95,0
+capacity,Pumped hydro 24 hrs,GW,Ren97,0
+capacity,Pumped hydro 48 hrs,GW,Fossil97,1.7
+capacity,Pumped hydro 48 hrs,GW,Fossil95,1.7
+capacity,Pumped hydro 48 hrs,GW,Fossil90,1.7
+capacity,Pumped hydro 48 hrs,GW,Fossil80,1.7
+capacity,Pumped hydro 48 hrs,GW,Fossil70,1.7
+capacity,Pumped hydro 48 hrs,GW,Fossil60,1.7
+capacity,Pumped hydro 48 hrs,GW,Even,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren60,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren70,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren80,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren90,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren95,1.7
+capacity,Pumped hydro 48 hrs,GW,Ren97,1.7
+capacity,Pumped hydro 159 hrs,GW,Fossil97,2.2
+capacity,Pumped hydro 159 hrs,GW,Fossil95,2.2
+capacity,Pumped hydro 159 hrs,GW,Fossil90,2.2
+capacity,Pumped hydro 159 hrs,GW,Fossil80,2.2
+capacity,Pumped hydro 159 hrs,GW,Fossil70,2.2
+capacity,Pumped hydro 159 hrs,GW,Fossil60,2.2
+capacity,Pumped hydro 159 hrs,GW,Even,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren60,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren70,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren80,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren90,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren95,2.2
+capacity,Pumped hydro 159 hrs,GW,Ren97,2.2
+capacity,Total,GW,Fossil97,68.16999999999999
+capacity,Total,GW,Fossil95,69.32
+capacity,Total,GW,Fossil90,73.69999999999999
+capacity,Total,GW,Fossil80,80.75
+capacity,Total,GW,Fossil70,87.78
+capacity,Total,GW,Fossil60,94.47
+capacity,Total,GW,Even,102.9
+capacity,Total,GW,Ren60,111.08999999999999
+capacity,Total,GW,Ren70,121.13000000000001
+capacity,Total,GW,Ren80,134.36
+capacity,Total,GW,Ren90,150.29
+capacity,Total,GW,Ren95,155.75
+capacity,Total,GW,Ren97,155.53
+generation,Hydro,GWh,Fossil97,17646
+generation,Hydro,GWh,Fossil95,17565
+generation,Hydro,GWh,Fossil90,17563
+generation,Hydro,GWh,Fossil80,17611
+generation,Hydro,GWh,Fossil70,17607
+generation,Hydro,GWh,Fossil60,17593
+generation,Hydro,GWh,Even,17566
+generation,Hydro,GWh,Ren60,17568
+generation,Hydro,GWh,Ren70,17641
+generation,Hydro,GWh,Ren80,17565
+generation,Hydro,GWh,Ren90,17634
+generation,Hydro,GWh,Ren95,17611
+generation,Hydro,GWh,Ren97,17578
+generation,Black coal USC,GWh,Fossil97,162882
+generation,Black coal USC,GWh,Fossil95,161302
+generation,Black coal USC,GWh,Fossil90,154138
+generation,Black coal USC,GWh,Fossil80,139094
+generation,Black coal USC,GWh,Fossil70,118041
+generation,Black coal USC,GWh,Fossil60,98336
+generation,Black coal USC,GWh,Even,83017
+generation,Black coal USC,GWh,Ren60,66527
+generation,Black coal USC,GWh,Ren70,48770
+generation,Black coal USC,GWh,Ren80,18594
+generation,Black coal USC,GWh,Ren90,0
+generation,Black coal USC,GWh,Ren95,0
+generation,Black coal USC,GWh,Ren97,0
+generation,Black coal USC with CCS,GWh,Fossil97,0
+generation,Black coal USC with CCS,GWh,Fossil95,0
+generation,Black coal USC with CCS,GWh,Fossil90,0
+generation,Black coal USC with CCS,GWh,Fossil80,0
+generation,Black coal USC with CCS,GWh,Fossil70,0
+generation,Black coal USC with CCS,GWh,Fossil60,0
+generation,Black coal USC with CCS,GWh,Even,0
+generation,Black coal USC with CCS,GWh,Ren60,0
+generation,Black coal USC with CCS,GWh,Ren70,0
+generation,Black coal USC with CCS,GWh,Ren80,0
+generation,Black coal USC with CCS,GWh,Ren90,0
+generation,Black coal USC with CCS,GWh,Ren95,0
+generation,Black coal USC with CCS,GWh,Ren97,0
+generation,CCGT,GWh,Fossil97,81511
+generation,CCGT,GWh,Fossil95,78047
+generation,CCGT,GWh,Fossil90,72600
+generation,CCGT,GWh,Fossil80,62360
+generation,CCGT,GWh,Fossil70,57426
+generation,CCGT,GWh,Fossil60,50315
+generation,CCGT,GWh,Even,30629
+generation,CCGT,GWh,Ren60,12909
+generation,CCGT,GWh,Ren70,0
+generation,CCGT,GWh,Ren80,0
+generation,CCGT,GWh,Ren90,0
+generation,CCGT,GWh,Ren95,0
+generation,CCGT,GWh,Ren97,0
+generation,OCGT,GWh,Fossil97,0
+generation,OCGT,GWh,Fossil95,0
+generation,OCGT,GWh,Fossil90,0
+generation,OCGT,GWh,Fossil80,62
+generation,OCGT,GWh,Fossil70,829
+generation,OCGT,GWh,Fossil60,2423
+generation,OCGT,GWh,Even,12207
+generation,OCGT,GWh,Ren60,21196
+generation,OCGT,GWh,Ren70,27146
+generation,OCGT,GWh,Ren80,32101
+generation,OCGT,GWh,Ren90,25473
+generation,OCGT,GWh,Ren95,12863
+generation,OCGT,GWh,Ren97,7819
+generation,CCGT with CCS,GWh,Fossil97,0
+generation,CCGT with CCS,GWh,Fossil95,0
+generation,CCGT with CCS,GWh,Fossil90,0
+generation,CCGT with CCS,GWh,Fossil80,0
+generation,CCGT with CCS,GWh,Fossil70,0
+generation,CCGT with CCS,GWh,Fossil60,0
+generation,CCGT with CCS,GWh,Even,0
+generation,CCGT with CCS,GWh,Ren60,0
+generation,CCGT with CCS,GWh,Ren70,0
+generation,CCGT with CCS,GWh,Ren80,0
+generation,CCGT with CCS,GWh,Ren90,0
+generation,CCGT with CCS,GWh,Ren95,0
+generation,CCGT with CCS,GWh,Ren97,0
+generation,Reciprocating gas,GWh,Fossil97,0
+generation,Reciprocating gas,GWh,Fossil95,0
+generation,Reciprocating gas,GWh,Fossil90,0
+generation,Reciprocating gas,GWh,Fossil80,0
+generation,Reciprocating gas,GWh,Fossil70,0
+generation,Reciprocating gas,GWh,Fossil60,0
+generation,Reciprocating gas,GWh,Even,0
+generation,Reciprocating gas,GWh,Ren60,0
+generation,Reciprocating gas,GWh,Ren70,0
+generation,Reciprocating gas,GWh,Ren80,0
+generation,Reciprocating gas,GWh,Ren90,0
+generation,Reciprocating gas,GWh,Ren95,0
+generation,Reciprocating gas,GWh,Ren97,0
+generation,Reciprocating hydrogen,GWh,Fossil97,0
+generation,Reciprocating hydrogen,GWh,Fossil95,0
+generation,Reciprocating hydrogen,GWh,Fossil90,0
+generation,Reciprocating hydrogen,GWh,Fossil80,0
+generation,Reciprocating hydrogen,GWh,Fossil70,0
+generation,Reciprocating hydrogen,GWh,Fossil60,0
+generation,Reciprocating hydrogen,GWh,Even,0
+generation,Reciprocating hydrogen,GWh,Ren60,0
+generation,Reciprocating hydrogen,GWh,Ren70,0
+generation,Reciprocating hydrogen,GWh,Ren80,0
+generation,Reciprocating hydrogen,GWh,Ren90,0
+generation,Reciprocating hydrogen,GWh,Ren95,6113
+generation,Reciprocating hydrogen,GWh,Ren97,11582
+generation,Solar PV,GWh,Fossil97,0
+generation,Solar PV,GWh,Fossil95,1257
+generation,Solar PV,GWh,Fossil90,7236
+generation,Solar PV,GWh,Fossil80,14684
+generation,Solar PV,GWh,Fossil70,20289
+generation,Solar PV,GWh,Fossil60,22844
+generation,Solar PV,GWh,Even,29288
+generation,Solar PV,GWh,Ren60,33722
+generation,Solar PV,GWh,Ren70,43460
+generation,Solar PV,GWh,Ren80,64931
+generation,Solar PV,GWh,Ren90,93252
+generation,Solar PV,GWh,Ren95,102480
+generation,Solar PV,GWh,Ren97,102434
+generation,Onshore wind,GWh,Fossil97,3083
+generation,Onshore wind,GWh,Fossil95,6804
+generation,Onshore wind,GWh,Fossil90,13148
+generation,Onshore wind,GWh,Fossil80,31958
+generation,Onshore wind,GWh,Fossil70,53543
+generation,Onshore wind,GWh,Fossil60,77866
+generation,Onshore wind,GWh,Even,97942
+generation,Onshore wind,GWh,Ren60,121289
+generation,Onshore wind,GWh,Ren70,140571
+generation,Onshore wind,GWh,Ren80,151640
+generation,Onshore wind,GWh,Ren90,166581
+generation,Onshore wind,GWh,Ren95,173838
+generation,Onshore wind,GWh,Ren97,172934
+generation,Offshore wind fixed,GWh,Fossil97,0
+generation,Offshore wind fixed,GWh,Fossil95,0
+generation,Offshore wind fixed,GWh,Fossil90,0
+generation,Offshore wind fixed,GWh,Fossil80,0
+generation,Offshore wind fixed,GWh,Fossil70,0
+generation,Offshore wind fixed,GWh,Fossil60,0
+generation,Offshore wind fixed,GWh,Even,0
+generation,Offshore wind fixed,GWh,Ren60,0
+generation,Offshore wind fixed,GWh,Ren70,0
+generation,Offshore wind fixed,GWh,Ren80,0
+generation,Offshore wind fixed,GWh,Ren90,0
+generation,Offshore wind fixed,GWh,Ren95,0
+generation,Offshore wind fixed,GWh,Ren97,0
+generation,Offshore wind floating,GWh,Fossil97,0
+generation,Offshore wind floating,GWh,Fossil95,0
+generation,Offshore wind floating,GWh,Fossil90,0
+generation,Offshore wind floating,GWh,Fossil80,0
+generation,Offshore wind floating,GWh,Fossil70,0
+generation,Offshore wind floating,GWh,Fossil60,0
+generation,Offshore wind floating,GWh,Even,0
+generation,Offshore wind floating,GWh,Ren60,0
+generation,Offshore wind floating,GWh,Ren70,0
+generation,Offshore wind floating,GWh,Ren80,0
+generation,Offshore wind floating,GWh,Ren90,0
+generation,Offshore wind floating,GWh,Ren95,0
+generation,Offshore wind floating,GWh,Ren97,0
+generation,Nuclear SMR,GWh,Fossil97,0
+generation,Nuclear SMR,GWh,Fossil95,0
+generation,Nuclear SMR,GWh,Fossil90,0
+generation,Nuclear SMR,GWh,Fossil80,0
+generation,Nuclear SMR,GWh,Fossil70,0
+generation,Nuclear SMR,GWh,Fossil60,0
+generation,Nuclear SMR,GWh,Even,0
+generation,Nuclear SMR,GWh,Ren60,0
+generation,Nuclear SMR,GWh,Ren70,0
+generation,Nuclear SMR,GWh,Ren80,0
+generation,Nuclear SMR,GWh,Ren90,0
+generation,Nuclear SMR,GWh,Ren95,0
+generation,Nuclear SMR,GWh,Ren97,0
+generation,Nuclear large scale,GWh,Fossil97,0
+generation,Nuclear large scale,GWh,Fossil95,0
+generation,Nuclear large scale,GWh,Fossil90,0
+generation,Nuclear large scale,GWh,Fossil80,0
+generation,Nuclear large scale,GWh,Fossil70,0
+generation,Nuclear large scale,GWh,Fossil60,0
+generation,Nuclear large scale,GWh,Even,0
+generation,Nuclear large scale,GWh,Ren60,0
+generation,Nuclear large scale,GWh,Ren70,0
+generation,Nuclear large scale,GWh,Ren80,0
+generation,Nuclear large scale,GWh,Ren90,0
+generation,Nuclear large scale,GWh,Ren95,0
+generation,Nuclear large scale,GWh,Ren97,0
+generation,Total,GWh,Fossil97,265122
+generation,Total,GWh,Fossil95,264975
+generation,Total,GWh,Fossil90,264685
+generation,Total,GWh,Fossil80,265769
+generation,Total,GWh,Fossil70,267735
+generation,Total,GWh,Fossil60,269377
+generation,Total,GWh,Even,270649
+generation,Total,GWh,Ren60,273211
+generation,Total,GWh,Ren70,277588
+generation,Total,GWh,Ren80,284831
+generation,Total,GWh,Ren90,302940
+generation,Total,GWh,Ren95,312905
+generation,Total,GWh,Ren97,312347
+emissions,Hydro,MtCO2e,Fossil97,0
+emissions,Hydro,MtCO2e,Fossil95,0
+emissions,Hydro,MtCO2e,Fossil90,0
+emissions,Hydro,MtCO2e,Fossil80,0
+emissions,Hydro,MtCO2e,Fossil70,0
+emissions,Hydro,MtCO2e,Fossil60,0
+emissions,Hydro,MtCO2e,Even,0
+emissions,Hydro,MtCO2e,Ren60,0
+emissions,Hydro,MtCO2e,Ren70,0
+emissions,Hydro,MtCO2e,Ren80,0
+emissions,Hydro,MtCO2e,Ren90,0
+emissions,Hydro,MtCO2e,Ren95,0
+emissions,Hydro,MtCO2e,Ren97,0
+emissions,Black coal USC,MtCO2e,Fossil97,129.8
+emissions,Black coal USC,MtCO2e,Fossil95,128.5
+emissions,Black coal USC,MtCO2e,Fossil90,122.8
+emissions,Black coal USC,MtCO2e,Fossil80,110.8
+emissions,Black coal USC,MtCO2e,Fossil70,94.1
+emissions,Black coal USC,MtCO2e,Fossil60,78.4
+emissions,Black coal USC,MtCO2e,Even,66.2
+emissions,Black coal USC,MtCO2e,Ren60,53
+emissions,Black coal USC,MtCO2e,Ren70,38.9
+emissions,Black coal USC,MtCO2e,Ren80,14.8
+emissions,Black coal USC,MtCO2e,Ren90,0
+emissions,Black coal USC,MtCO2e,Ren95,0
+emissions,Black coal USC,MtCO2e,Ren97,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil97,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil95,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil90,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil80,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil70,0
+emissions,Black coal USC with CCS,MtCO2e,Fossil60,0
+emissions,Black coal USC with CCS,MtCO2e,Even,0
+emissions,Black coal USC with CCS,MtCO2e,Ren60,0
+emissions,Black coal USC with CCS,MtCO2e,Ren70,0
+emissions,Black coal USC with CCS,MtCO2e,Ren80,0
+emissions,Black coal USC with CCS,MtCO2e,Ren90,0
+emissions,Black coal USC with CCS,MtCO2e,Ren95,0
+emissions,Black coal USC with CCS,MtCO2e,Ren97,0
+emissions,CCGT,MtCO2e,Fossil97,33.1
+emissions,CCGT,MtCO2e,Fossil95,31.6
+emissions,CCGT,MtCO2e,Fossil90,29.2
+emissions,CCGT,MtCO2e,Fossil80,24.9
+emissions,CCGT,MtCO2e,Fossil70,22.8
+emissions,CCGT,MtCO2e,Fossil60,19.9
+emissions,CCGT,MtCO2e,Even,12
+emissions,CCGT,MtCO2e,Ren60,5.1
+emissions,CCGT,MtCO2e,Ren70,0
+emissions,CCGT,MtCO2e,Ren80,0
+emissions,CCGT,MtCO2e,Ren90,0
+emissions,CCGT,MtCO2e,Ren95,0
+emissions,CCGT,MtCO2e,Ren97,0
+emissions,OCGT,MtCO2e,Fossil97,0
+emissions,OCGT,MtCO2e,Fossil95,0
+emissions,OCGT,MtCO2e,Fossil90,0
+emissions,OCGT,MtCO2e,Fossil80,0
+emissions,OCGT,MtCO2e,Fossil70,0.5
+emissions,OCGT,MtCO2e,Fossil60,1.5
+emissions,OCGT,MtCO2e,Even,7.5
+emissions,OCGT,MtCO2e,Ren60,13
+emissions,OCGT,MtCO2e,Ren70,16.7
+emissions,OCGT,MtCO2e,Ren80,20.2
+emissions,OCGT,MtCO2e,Ren90,16.4
+emissions,OCGT,MtCO2e,Ren95,8.3
+emissions,OCGT,MtCO2e,Ren97,5.1
+emissions,CCGT with CCS,MtCO2e,Fossil97,0
+emissions,CCGT with CCS,MtCO2e,Fossil95,0
+emissions,CCGT with CCS,MtCO2e,Fossil90,0
+emissions,CCGT with CCS,MtCO2e,Fossil80,0
+emissions,CCGT with CCS,MtCO2e,Fossil70,0
+emissions,CCGT with CCS,MtCO2e,Fossil60,0
+emissions,CCGT with CCS,MtCO2e,Even,0
+emissions,CCGT with CCS,MtCO2e,Ren60,0
+emissions,CCGT with CCS,MtCO2e,Ren70,0
+emissions,CCGT with CCS,MtCO2e,Ren80,0
+emissions,CCGT with CCS,MtCO2e,Ren90,0
+emissions,CCGT with CCS,MtCO2e,Ren95,0
+emissions,CCGT with CCS,MtCO2e,Ren97,0
+emissions,Reciprocating gas,MtCO2e,Fossil97,0
+emissions,Reciprocating gas,MtCO2e,Fossil95,0
+emissions,Reciprocating gas,MtCO2e,Fossil90,0
+emissions,Reciprocating gas,MtCO2e,Fossil80,0
+emissions,Reciprocating gas,MtCO2e,Fossil70,0
+emissions,Reciprocating gas,MtCO2e,Fossil60,0
+emissions,Reciprocating gas,MtCO2e,Even,0
+emissions,Reciprocating gas,MtCO2e,Ren60,0
+emissions,Reciprocating gas,MtCO2e,Ren70,0
+emissions,Reciprocating gas,MtCO2e,Ren80,0
+emissions,Reciprocating gas,MtCO2e,Ren90,0
+emissions,Reciprocating gas,MtCO2e,Ren95,0
+emissions,Reciprocating gas,MtCO2e,Ren97,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil97,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil95,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil90,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil80,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil70,0
+emissions,Reciprocating hydrogen,MtCO2e,Fossil60,0
+emissions,Reciprocating hydrogen,MtCO2e,Even,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren60,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren70,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren80,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren90,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren95,0
+emissions,Reciprocating hydrogen,MtCO2e,Ren97,0
+emissions,Solar PV,MtCO2e,Fossil97,0
+emissions,Solar PV,MtCO2e,Fossil95,0
+emissions,Solar PV,MtCO2e,Fossil90,0
+emissions,Solar PV,MtCO2e,Fossil80,0
+emissions,Solar PV,MtCO2e,Fossil70,0
+emissions,Solar PV,MtCO2e,Fossil60,0
+emissions,Solar PV,MtCO2e,Even,0
+emissions,Solar PV,MtCO2e,Ren60,0
+emissions,Solar PV,MtCO2e,Ren70,0
+emissions,Solar PV,MtCO2e,Ren80,0
+emissions,Solar PV,MtCO2e,Ren90,0
+emissions,Solar PV,MtCO2e,Ren95,0
+emissions,Solar PV,MtCO2e,Ren97,0
+emissions,Onshore wind,MtCO2e,Fossil97,0
+emissions,Onshore wind,MtCO2e,Fossil95,0
+emissions,Onshore wind,MtCO2e,Fossil90,0
+emissions,Onshore wind,MtCO2e,Fossil80,0
+emissions,Onshore wind,MtCO2e,Fossil70,0
+emissions,Onshore wind,MtCO2e,Fossil60,0
+emissions,Onshore wind,MtCO2e,Even,0
+emissions,Onshore wind,MtCO2e,Ren60,0
+emissions,Onshore wind,MtCO2e,Ren70,0
+emissions,Onshore wind,MtCO2e,Ren80,0
+emissions,Onshore wind,MtCO2e,Ren90,0
+emissions,Onshore wind,MtCO2e,Ren95,0
+emissions,Onshore wind,MtCO2e,Ren97,0
+emissions,Offshore wind fixed,MtCO2e,Fossil97,0
+emissions,Offshore wind fixed,MtCO2e,Fossil95,0
+emissions,Offshore wind fixed,MtCO2e,Fossil90,0
+emissions,Offshore wind fixed,MtCO2e,Fossil80,0
+emissions,Offshore wind fixed,MtCO2e,Fossil70,0
+emissions,Offshore wind fixed,MtCO2e,Fossil60,0
+emissions,Offshore wind fixed,MtCO2e,Even,0
+emissions,Offshore wind fixed,MtCO2e,Ren60,0
+emissions,Offshore wind fixed,MtCO2e,Ren70,0
+emissions,Offshore wind fixed,MtCO2e,Ren80,0
+emissions,Offshore wind fixed,MtCO2e,Ren90,0
+emissions,Offshore wind fixed,MtCO2e,Ren95,0
+emissions,Offshore wind fixed,MtCO2e,Ren97,0
+emissions,Offshore wind floating,MtCO2e,Fossil97,0
+emissions,Offshore wind floating,MtCO2e,Fossil95,0
+emissions,Offshore wind floating,MtCO2e,Fossil90,0
+emissions,Offshore wind floating,MtCO2e,Fossil80,0
+emissions,Offshore wind floating,MtCO2e,Fossil70,0
+emissions,Offshore wind floating,MtCO2e,Fossil60,0
+emissions,Offshore wind floating,MtCO2e,Even,0
+emissions,Offshore wind floating,MtCO2e,Ren60,0
+emissions,Offshore wind floating,MtCO2e,Ren70,0
+emissions,Offshore wind floating,MtCO2e,Ren80,0
+emissions,Offshore wind floating,MtCO2e,Ren90,0
+emissions,Offshore wind floating,MtCO2e,Ren95,0
+emissions,Offshore wind floating,MtCO2e,Ren97,0
+emissions,Nuclear SMR,MtCO2e,Fossil97,0
+emissions,Nuclear SMR,MtCO2e,Fossil95,0
+emissions,Nuclear SMR,MtCO2e,Fossil90,0
+emissions,Nuclear SMR,MtCO2e,Fossil80,0
+emissions,Nuclear SMR,MtCO2e,Fossil70,0
+emissions,Nuclear SMR,MtCO2e,Fossil60,0
+emissions,Nuclear SMR,MtCO2e,Even,0
+emissions,Nuclear SMR,MtCO2e,Ren60,0
+emissions,Nuclear SMR,MtCO2e,Ren70,0
+emissions,Nuclear SMR,MtCO2e,Ren80,0
+emissions,Nuclear SMR,MtCO2e,Ren90,0
+emissions,Nuclear SMR,MtCO2e,Ren95,0
+emissions,Nuclear SMR,MtCO2e,Ren97,0
+emissions,Nuclear large scale,MtCO2e,Fossil97,0
+emissions,Nuclear large scale,MtCO2e,Fossil95,0
+emissions,Nuclear large scale,MtCO2e,Fossil90,0
+emissions,Nuclear large scale,MtCO2e,Fossil80,0
+emissions,Nuclear large scale,MtCO2e,Fossil70,0
+emissions,Nuclear large scale,MtCO2e,Fossil60,0
+emissions,Nuclear large scale,MtCO2e,Even,0
+emissions,Nuclear large scale,MtCO2e,Ren60,0
+emissions,Nuclear large scale,MtCO2e,Ren70,0
+emissions,Nuclear large scale,MtCO2e,Ren80,0
+emissions,Nuclear large scale,MtCO2e,Ren90,0
+emissions,Nuclear large scale,MtCO2e,Ren95,0
+emissions,Nuclear large scale,MtCO2e,Ren97,0
+emissions,Total,MtCO2e,Fossil97,162.9
+emissions,Total,MtCO2e,Fossil95,160.1
+emissions,Total,MtCO2e,Fossil90,152
+emissions,Total,MtCO2e,Fossil80,135.7
+emissions,Total,MtCO2e,Fossil70,117.39999999999999
+emissions,Total,MtCO2e,Fossil60,99.80000000000001
+emissions,Total,MtCO2e,Even,85.7
+emissions,Total,MtCO2e,Ren60,71.1
+emissions,Total,MtCO2e,Ren70,55.599999999999994
+emissions,Total,MtCO2e,Ren80,35
+emissions,Total,MtCO2e,Ren90,16.4
+emissions,Total,MtCO2e,Ren95,8.3
+emissions,Total,MtCO2e,Ren97,5.1

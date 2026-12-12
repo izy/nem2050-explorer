@@ -1,0 +1,39 @@
+# Match targets
+
+`gencost-2026-27-draft-slcoe.csv` holds CSIRO's published 2050 results for the thirteen GenCost 2026-27 scenarios: 1,027 numbers in five tables.
+
+| Table | Unit | Items |
+| --- | --- | --- |
+| `annual_cost` | 2026 $m | 12 cost components and Total |
+| `average_cost` | 2026 $/MWh | the same components and Total (the SLCOE) |
+| `capacity` | GW | Hydro, 13 generation technologies, Storage, 7 storage durations, Total |
+| `generation` | GWh | Hydro, 13 generation technologies, Total |
+| `emissions` | MtCO2e | Hydro, 13 generation technologies, Total |
+
+Scenarios are named as the SEM model names them: `Fossil97`, `Fossil95`, `Fossil90`, `Fossil80`, `Fossil70`, `Fossil60`, `Even`, `Ren60`, `Ren70`, `Ren80`, `Ren90`, `Ren95`, `Ren97`.
+
+## Source
+
+Sheet "SLCOE Summary Results" of `GenCost2026-27ConsultationDraftApxTables_20261124.xlsx` (SHA-256 `55826c41abe3ffd661baaec8b915e0b2f6681436f8c75ca20660199020164794`), retrieved 12 December 2026 from the GenCost project data collection, version published 7 December 2026.
+
+Rebuild the CSV with:
+
+```
+python3 scripts/extract_gencost_targets.py GenCost2026-27ConsultationDraftApxTables_20261124.xlsx data/targets/gencost-2026-27-draft-slcoe.csv
+```
+
+Graham, Paul; Hayward, Jenny; Foster, James; & Havas, Lisa (2020): GenCost project data. v20. CSIRO. Data Collection. https://doi.org/10.25919/hzm1-sj46. © CSIRO, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The numbers are unchanged; only the layout is changed (one row per number).
+
+## How a run is matched
+
+1. `scripts/sem_results.py` turns a run's reported symbols into rows in the same tables.
+2. `scripts/compare_results.py` compares them with the targets under the rules in [`config/match-tolerances.json`](../../config/match-tolerances.json).
+
+The published tables do not split emissions by technology in the model's report, so only total emissions are compared. Storage by duration is compared but does not decide the match, because the model can meet the same need with different storage durations at almost the same cost.
+
+## What we assumed
+
+CSIRO did not answer questions for this work; these come from reading the published files.
+
+- **Coal price in the cost report.** `SEModel2050GenCost.gms` solves the ten scenarios from `Fossil97` to `Ren80` with black coal at 4.4 $/GJ (line 261), but works out its cost report after the scenario loop, when the fuel price is the one the last scenario (`Ren97`) used: the default 3.69 $/GJ in `DataUpLoad2050.gdx`. The published fuel cost for Fossil 97% (13,486 $m) matches 3.69 $/GJ exactly. We match against the published numbers (`view: csiro_reporting`) and also keep the costs as solved (`view: solved`). As solved, average costs are higher by 0.35% (Renewable 80%) to 2.6% (Fossil 97%, 154.4 rather than 150.5 $/MWh). CSIRO's 2026-27 user guide gives the black coal price as $4/GJ.
+- **Weather year.** The model sets weather year 2011 in code, although its data hold fifteen weather years (2011 to 2025). We use 2011.

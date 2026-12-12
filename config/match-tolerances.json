@@ -1,0 +1,18 @@
+{
+  "description": "How close a reproduction of CSIRO's 2050 SLCOE results must be to count as a match. A result passes a rule when |result - target| <= max(abs, rel * |target|). The first rule that matches a row applies. Rows with gate false are reported but do not decide the match. Fixed before the first reference run; change only in a pull request that says why.",
+  "status": "proposed",
+  "targets": "data/targets/gencost-2026-27-draft-slcoe.csv",
+  "view": "csiro_reporting",
+  "rules": [
+    {"table": "average_cost", "item": "Total", "rel": 0.005, "abs": 0.1, "gate": true},
+    {"table": "annual_cost", "item": "Total", "rel": 0.005, "abs": 10, "gate": true},
+    {"table": "average_cost", "item": "*", "rel": 0.02, "abs": 0.5, "gate": true},
+    {"table": "annual_cost", "item": "*", "rel": 0.02, "abs": 100, "gate": false},
+    {"table": "capacity", "item": "Battery storage *", "rel": 0.02, "abs": 0.5, "gate": false},
+    {"table": "capacity", "item": "Pumped hydro *", "rel": 0.02, "abs": 0.5, "gate": false},
+    {"table": "capacity", "item": "*", "rel": 0.02, "abs": 0.5, "gate": true},
+    {"table": "generation", "item": "*", "rel": 0.02, "abs": 1000, "gate": true},
+    {"table": "emissions", "item": "Total", "rel": 0.02, "abs": 0.5, "gate": true},
+    {"table": "emissions", "item": "*", "rel": 0.02, "abs": 0.5, "gate": false}
+  ]
+}

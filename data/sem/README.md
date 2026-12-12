@@ -33,6 +33,19 @@ From CSIRO's user guide for the 2026-27 model (`SEMUserGuide_GenCost20261208.pdf
 
 The 2026-27 model is published in GAMS only. GAMS's free Personal Licence (June 2026) has no model size limit and includes HiGHS, but is for non-commercial, non-production use, so GAMS runs serve only as a reference and stay out of this repository's pipeline. The model code selects Gurobi in one line (`Option lp=gurobi;`, with `gurobi.opt`: barrier, no crossover, 8 threads), so a HiGHS reference run changes that line and records the change. Version 4's Pyomo code runs with free solvers such as HiGHS.
 
+## Reference run
+
+To check that we read CSIRO's model the way CSIRO ran it, we run `SEModel2050GenCost.gms` from version 5 under the GAMS Personal Licence with HiGHS, one scenario per job, and compare the results with CSIRO's published tables ([`data/targets`](../targets/README.md)). GAMS is used only for this check, never in the public pipeline. The run changes four things in a copy of the file, and nothing in the equations or data:
+
+| | Change | Why |
+| --- | --- | --- |
+| P1 | `Option lp=gurobi;` becomes `Option lp=highs;`, with HiGHS's interior point solver, no crossover and an optimality tolerance of 1e-8 in place of `gurobi.opt` | We have no Gurobi licence; the settings follow CSIRO's barrier settings |
+| P2 | `Loop(S,` becomes `Loop(S$sameas(S,'%scen%'),`, with the scenario named on the command line | One scenario per job, so a stopped job loses one scenario, not all thirteen |
+| P3 | `Data\` and `Output\` paths use forward slashes | The model was written on Windows |
+| P4 | The `gdxxrw.exe` Excel export lines are commented out | That tool runs only on Windows; the results stay in `Output/ReportA.gdx` |
+
+Running one scenario per job changes one thing in the report: CSIRO's cost report prices black coal at the price the last scenario left behind. [`data/targets/README.md`](../targets/README.md#what-we-assumed) explains how the comparison allows for this.
+
 ## Model size
 
 Both models step through 2050 in two-hour periods (`dt = 2`, 4,380 periods, from `ParameterData2050.xlsx`) across 15 regions, with a 7% discount rate. Counting the variable and constraint blocks in `SEModel2050GenCost.gms` gives roughly 2.5 million variables and 3 to 4.5 million constraints per scenario before CSIRO's technology-by-region maps trim them. That is a rough count from the code, not a measurement: Phase 1 measures peak memory at two or three sizes before the first full-size run.
