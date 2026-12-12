@@ -1,0 +1,11 @@
+# Downloaded CSIRO SEM files (several GB); see data/sem/README.md
+data/sem/raw/
+
+# Run outputs are uploaded with their run record, not committed
+runs/output/
+
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+*.part
