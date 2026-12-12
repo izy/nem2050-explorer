@@ -6,8 +6,10 @@
         [--out comparison.csv] [--summary comparison.md] [--strict]
 
 Only scenarios present in the results are compared. A target with no matching result
-row is reported as "missing" and does not pass a gate. Exit status is 0 unless --strict
-is given and a gated row fails or is missing.
+row is reported as "missing" and does not pass a gate. Each scenario gets a verdict:
+"match", "mix check needed" (every cost rule passes but a mix rule does not; see mix_check
+in the tolerances file) or "cost mismatch". Exit status is 0 unless --strict is given and
+a scenario is not a match.
 """
 from __future__ import annotations
 
@@ -39,7 +41,7 @@ def compare(targets: list[dict], results: dict[tuple, float], rules: list[dict])
         target = float(t["value"])
         row = {"table": t["table"], "item": t["item"], "unit": t["unit"], "scenario": t["scenario"],
                "target": target, "result": "", "diff": "", "rel_diff": "", "allowed": "",
-               "gate": bool(rule and rule.get("gate")), "status": ""}
+               "gate": bool(rule and rule.get("gate")), "group": (rule or {}).get("group", ""), "status": ""}
         if key not in results:
             row["status"] = "missing"
         else:
@@ -54,13 +56,23 @@ def compare(targets: list[dict], results: dict[tuple, float], rules: list[dict])
     return out
 
 
+def verdicts(rows: list[dict]) -> dict[str, str]:
+    """match, mix check needed (costs pass, mix does not), or cost mismatch, per scenario."""
+    out = {}
+    for s in sorted({r["scenario"] for r in rows}):
+        bad = {r["group"] for r in rows if r["scenario"] == s and r["gate"] and r["status"] != "pass"}
+        out[s] = "cost mismatch" if "cost" in bad or not bad <= {"mix"} else ("mix check needed" if bad else "match")
+    return out
+
+
 def summary_md(rows: list[dict], view: str) -> str:
     gated = [r for r in rows if r["gate"]]
     bad = [r for r in gated if r["status"] != "pass"]
-    scen = sorted({r["scenario"] for r in rows})
     lines = [f"## Match against CSIRO's published results ({view})", "",
-             f"Scenarios: {', '.join(scen) or 'none'}", "",
-             f"Gated rows: {len(gated)}, passed {len(gated) - len(bad)}, failed or missing {len(bad)}.", ""]
+             f"Gated rows: {len(gated)}, passed {len(gated) - len(bad)}, failed or missing {len(bad)}.", "",
+             "| Scenario | Verdict |", "| --- | --- |"]
+    lines += [f"| {s} | {v} |" for s, v in verdicts(rows).items()]
+    lines.append("")
     totals = [r for r in rows if r["item"] == "Total" and r["table"] in ("average_cost", "annual_cost")]
     if totals:
         lines += ["| Scenario | Table | Target | Result | Difference | Status |", "| --- | --- | --- | --- | --- | --- |"]
@@ -108,8 +120,8 @@ def main() -> int:
     md = summary_md(rows, view)
     Path(a.summary).write_text(md + "\n")
     print(md)
-    failed = [r for r in rows if r["gate"] and r["status"] != "pass"]
-    return 1 if (a.strict and (failed or not rows)) else 0
+    v = verdicts(rows)
+    return 1 if (a.strict and (not rows or any(x != "match" for x in v.values()))) else 0
 
 
 if __name__ == "__main__":
