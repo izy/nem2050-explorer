@@ -1,6 +1,6 @@
 # SEM cost inputs, and how to change them by hand
 
-Where six cost inputs sit in CSIRO's Simple Electricity Model (SEM), how each enters the objective, and how to change it in the GAMS 2026-27 model and the July 2026 Pyomo model. The last section proposes a life-extension option for existing black coal.
+Where six cost inputs sit in CSIRO's Simple Electricity Model (SEM), how each enters the objective, and how to change it in CSIRO's GAMS 2026-27 model, in our Pyomo port ([models/pyomo](../models/pyomo/README.md)) and in CSIRO's July 2026 Pyomo model. The last section proposes a life-extension option for existing black coal.
 
 This comes from reading CSIRO's published files. We have not asked CSIRO about any of it.
 
@@ -53,7 +53,7 @@ Workbook values are the 2050 column of each sheet. "Objective term" quotes `SEMo
 Points to know:
 
 - **Coal has no regional cost factor.** `LCF_GenTech` says coal is to take CCGT values, but its range (`C6:E80`) has no coal rows, so the loader's rule "zero becomes 1" (line 490) sets coal's factor to 1 in every region. CCGT's factors in the coal regions run from 0.99 to 1.07.
-- **Coal fuel price has three values.** The data holds 3.687 $/GJ (the mean of GenCost's low 2.99 and high 4.38). The model solves the ten `SF` scenarios at 4.4 (GenCost's high value, line 261). The user guide (section 2.2) says $4/GJ. The cost report prices coal at 3.687 for every scenario, because it runs after the loop: see [data/targets/README.md](../data/targets/README.md#what-we-assumed).
+- **Coal fuel price has three values.** The data holds 3.687 $/GJ (the mean of GenCost's low 2.99 and high 4.38). The model solves the ten `SF` scenarios at 4.4 (GenCost's high value, line 261). The user guide (section 2.2) says $4/GJ. The cost report prices coal at 3.687 for every scenario, because it runs after the loop. See [assumptions register A1](assumptions-register.md) and [data/targets/README.md](../data/targets/README.md#what-we-assumed).
 - **The Pyomo data are the 2025-26 inputs.** The July 2026 pickle has coal 5,993, wind 2,213 and solar 873 $/kW, batteries 320 / 229 / 180 and pumped hydro 393 / 235 / 153 $/kWh, one transmission loss factor (0.10), `MaxAvailability` 0.9 for coal and CCGT, and CCGT minimum stable generation 0.46 (0.40 in 2026-27). Transmission, REZ, connection, FOM, life and build inputs are the same in both workbooks.
 
 ## Changing an input by hand
@@ -94,7 +94,21 @@ Do the same for `ElecStoCapCostConversion` (storage) and `TxCapCostConversion`, 
 
 **Sourced route: edit the workbook and rebuild the GDX.** Change the 2050 cell in `ParameterData2050.xlsx` and re-run `LoadData2050.gms`. It needs the full data folder (about 3.3 GB of profiles), GAMS Connect to read Excel, and the unit conversions above (enter $/kW and $/kWh in the workbook). This route recomputes the conversion factors.
 
-### Pyomo (July 2026 model)
+### Pyomo (our port, `models/pyomo`)
+
+The port reads `DataUpLoad2050.gdx` directly (`inputs.load_gdx`), so it starts from the same 2026-27 numbers as the GAMS model. To change an input, edit `param_data` in `models/pyomo/run_sem.py` after line 233 (`sv, param_data, prov = inputs.load_gdx(args.gdx)`). Units and keys are as in the GDX: $/MW and $/MWh, set elements as strings, `TxCapCost` keyed by `(region, region)` and already halved.
+
+```python
+param_data['ElecConvCapCost']['USCBlack'] = 6_500_000      # $/MW
+param_data['ElecStoCapCost']['BattStor04'] = 216_000 * 0.8 # $/MWh
+param_data['TxCapCost'] = {k: 1.5 * v for k, v in param_data['TxCapCost'].items()}
+```
+
+The coal price for the ten `SF` scenarios is `SF_COAL_PRICE` in `SEModel2050GenCost_pyomo.py` (line 95). The other three scenarios use `param_data['FuelPrice']['USCBlack']`, so set both to change the price everywhere. Life, build time and discount rate need the conversion factors recomputed, as in GAMS.
+
+Record every such change in the run record and the assumptions register, as with any input.
+
+### Pyomo (CSIRO's July 2026 model)
 
 **Quick route: edit `param_data` after loading.** Add lines after line 227 (`scalar_values, param_data = load_param_data(...)`). Every scenario's instance is built from `param_data`, so the edits reach every solve.
 
@@ -110,7 +124,7 @@ param_data['REZTxCost'] = {k: 1.5 * v for k, v in param_data['REZTxCost'].items(
 
 Life, build time and discount rate follow the same rule as in GAMS: recompute `param_data['ElecConvCapCostConversion']`, `param_data['ElecStoCapCostConversion']` and `scalar_values['TxCapCostConversion']`. The builder functions are in `LoadData2050_Python.py` (lines 1583–1648).
 
-**Sourced route: rebuild the pickle.** `LoadData2050_Python.py` reads the workbook, but it imports the GAMS Python API to read the GDX profiles, so it needs a GAMS installation. It also reads only `scal1` to `scal7` under their 2025-26 names. Pointed at the 2026-27 workbook, it would store `ImportElecTxLossFactor` as `ElecTxLossFactor` and drop `HomeElecTxLossFactor` (`scal8`). The public pipeline needs a loader that does neither.
+**Sourced route: rebuild the pickle.** `LoadData2050_Python.py` reads the workbook, but it imports the GAMS Python API to read the GDX profiles, so it needs a GAMS installation. It also reads only `scal1` to `scal7` under their 2025-26 names. Pointed at the 2026-27 workbook, it would store `ImportElecTxLossFactor` as `ElecTxLossFactor` and drop `HomeElecTxLossFactor` (`scal8`). CSIRO's GAMS loader also leaves `scal8` out ([assumptions register A2](assumptions-register.md)). Our port avoids this loader by reading the GDX.
 
 ## Existing coal, and a life-extension option
 
@@ -123,7 +137,7 @@ The 2026-27 model has **no existing coal**. SEM rebuilds the 2050 system from sc
 - All coal in the results is new `USCBlack`: 5,755 $/kW over 30 years, FOM 64.85 $/kW/yr, VOM 4.68 $/MWh, 42.12% efficiency, minimum stable generation 0.3. It can be built in NQ, CQ, SQ, NNSW, CNSW, SNSW and SNW (`FuelAllowedSet15`).
 - The 0.64 cap (line 218) replaces the workbook's 0.9. `ConMaxAnnFuelElecProd` applies it to each technology in each region: generation is at most 0.64 × capacity × 8,760 hours.
 
-CSIRO notes that this framing overstates 2050 costs, because some existing capacity would still be operating (GenCost 2026-27 draft, section 5.5.3, footnotes 28 and 29).
+CSIRO gives two views of this framing. The July 2026 user guide calls it "somewhat reasonable", because most capacity that exists today will have retired by 2050. The GenCost 2026-27 draft (section 5.5.3, footnotes 28 and 29) says it overstates 2050 costs, because some existing capacity would still be operating, and calls the estimates an upper bound.
 
 ### Proposal: a separate life-extended coal technology, off by default
 
@@ -142,7 +156,7 @@ Add one technology, `BlackCoalLE`: existing black coal units that pay a refurbis
 
 Set these to zero for `BlackCoalLE`: `ElecConnectCost`, `FuelConnectCost`, `IBRRemediationCost` and `CaptureRate`, because the units are already connected. Set `RegGenCostFactor` to 1 explicitly: the "zero becomes 1" rule runs in the loader, not the model. Copy `FuelEmissionFactor` from `USCBlack`.
 
-**Code changes** (GAMS line numbers; the Pyomo lists are at `SEModel2050_pyomo.py` lines 99–106):
+**Code changes** (GAMS line numbers; in our Pyomo port the technology lists and `scenario_param_data` are in `models/pyomo/SEModel2050GenCost_pyomo.py`):
 
 1. Add `BlackCoalLE` to `GenTech`, `FuelGenTech`, `FossilGenTech`, `BLFossilGenTech` and `EmissGenTech`. `FossilGenTech` is what puts it in the fossil-share constraints (`ConMaxFossil`, `ConMinFossil`) and the emissions report.
 2. Assign its data after line 219, and compute its own `ElecConvCapCostConversion` with the formula above.
@@ -153,7 +167,7 @@ Set these to zero for `BlackCoalLE`: `ElecConnectCost`, `FuelConnectCost`, `IBRR
 
 Annualised capex per 1,000 $/kW of refurbishment, at 7% with a 1-year build, is 261, 152, 117 and 101 $/kW/yr for 5, 10, 15 and 20 years of extra life. New coal's capex is 531 $/kW/yr. On capex alone, before O&M, efficiency and fuel price differences, extension costs the same as new build at about 2,030, 3,490, 4,520 and 5,260 $/kW for those lives.
 
-**Keeping the base-case match.** The change is a separate patch (P6), applied only in variant runs and never in reference runs. With `LECapMax` at zero everywhere, the new capacity and its generation are fixed at zero, so the optimum is unchanged. Confirm this once: run `Ren70` and one coal-heavy scenario with P6 and `LECapMax = 0`, and check that the objective matches the reference run within 1e-6 relative and that every row of the comparison tables is unchanged.
+**Keeping the base-case match.** The change is a variant patch (V1), separate from the reference-run patches, applied only in variant runs and never in reference runs. With `LECapMax` at zero everywhere, the new capacity and its generation are fixed at zero, so the optimum is unchanged. Confirm this once: run `Ren70` and one coal-heavy scenario with V1 and `LECapMax = 0`, and check that the objective matches the reference run within 1e-6 relative and that every row of the comparison tables is unchanged.
 
 **Framing.** This option departs from CSIRO's no-existing-fleet framing, so it belongs in the register as a variant, run both ways. The same logic applies to existing wind and solar, which CSIRO notes would partly still operate in 2050 (draft footnote 28). A fair test of "existing fleet" carries over both.
 
