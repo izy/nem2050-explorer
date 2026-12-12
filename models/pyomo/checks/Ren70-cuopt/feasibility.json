@@ -1,0 +1,121 @@
+[
+ {
+  "solution": "cuopt-pdlp",
+  "solution_status": "Optimal",
+  "feasible": true,
+  "groups": {
+   "hourly balance": {
+    "unit": "MW",
+    "max_abs_allowed": 1.0,
+    "gate": true,
+    "rows": 65700,
+    "worst": 0.05002743597731296,
+    "at": "ConElecDemandSupplyBalance(SEV,917)",
+    "bound": -209.436538820821,
+    "value": -209.3865113848437,
+    "over": 0,
+    "over_known": true,
+    "equations": [
+     "ConElecDemandSupplyBalance"
+    ],
+    "pass": true,
+    "reason": null
+   },
+   "storage": {
+    "unit": "MW or MWh",
+    "max_abs_allowed": 1.0,
+    "gate": false,
+    "rows": 2496616,
+    "worst": 0.013661403432251973,
+    "at": "ConMaxElecStateOfCharge(BattStor08,NNSW,2901)",
+    "bound": 0.0,
+    "value": 0.013661403432251973,
+    "over": 0,
+    "over_known": true,
+    "equations": [
+     "ConMaxElecStateOfCharge",
+     "ConElecStateOfChargeBalance",
+     "ConHydroStateOfChargeBalance",
+     "ConMaxElecCharPower",
+     "ConMaxElecDischarPower",
+     "ConMaxHydroDischarSoC",
+     "ConMaxElecDischarSoC",
+     "ConStoNetSOC",
+     "ConMaxHydroDischarPower",
+     "ConMaxPHES159",
+     "ConHydroInitSoC"
+    ],
+    "pass": true,
+    "reason": null
+   },
+   "annual limits": {
+    "unit": "MWh",
+    "max_abs_allowed": 1.0,
+    "gate": false,
+    "rows": 137,
+    "worst": 0.030534622872437467,
+    "at": "ConMaxAnnFuelElecProd(USCBlack,SQ)",
+    "bound": 0.0,
+    "value": 0.030534622872437467,
+    "over": 0,
+    "over_known": true,
+    "equations": [
+     "ConMaxAnnFuelElecProd",
+     "ConMaxFossil",
+     "ConMinFossil"
+    ],
+    "pass": true,
+    "reason": null
+   },
+   "other rows": {
+    "unit": "MW",
+    "max_abs_allowed": 1.0,
+    "gate": false,
+    "rows": 2431175,
+    "worst": 0.0025507747150186333,
+    "at": "ConMaxElecTx(NNSW,CNSW,1102)",
+    "bound": 930.0,
+    "value": 930.002550774715,
+    "over": 0,
+    "over_known": true,
+    "equations": [
+     "ConMaxElecTx",
+     "ConReserveMargin",
+     "ConMaxFuelElecProd",
+     "ConMinFuelElecProd",
+     "ConVREGenDefinition",
+     "ConTxSymmetry",
+     "ConMaxRen"
+    ],
+    "pass": true,
+    "reason": null
+   },
+   "variable bounds": {
+    "unit": "MW or MWh",
+    "max_abs_allowed": 1.0,
+    "gate": false,
+    "rows": 3351210,
+    "worst": 0.0,
+    "at": null,
+    "bound": null,
+    "value": null,
+    "over": 0,
+    "over_known": true,
+    "equations": [
+     "ElecConvCap",
+     "ElecStoCap",
+     "ElecEnergyProd",
+     "TxCap",
+     "ElecRegionExport",
+     "HydroDischar",
+     "ElecDischar",
+     "ElecChar",
+     "ElecStateofCharge",
+     "HydroStateofCharge"
+    ],
+    "pass": true,
+    "reason": null
+   }
+  }
+ }
+]

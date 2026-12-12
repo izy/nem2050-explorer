@@ -1,0 +1,136 @@
+# SEM 2050 model for GenCost 2026-27, in Pyomo
+
+This folder holds a Pyomo version of CSIRO's Simple Electricity Model (SEM) as it ran for the GenCost 2026-27 consultation draft. CSIRO published the 2026-27 model in GAMS only. We started from CSIRO's July 2026 Pyomo code for the 2025-26 model and applied the 2026-27 changes. Where CSIRO's 2026-27 user guide and its GAMS code differ, we follow the GAMS code, because our GAMS reference runs used it. Each such difference is in the [assumptions register](../../docs/assumptions-register.md).
+
+The first commit of this folder is CSIRO's four Pyomo files, unchanged, so `git log -p models/pyomo` shows every change we made.
+
+## Check against the GAMS model
+
+For Renewable 70%, the linear program this code builds is the same as the one CSIRO's GAMS code gives HiGHS in the reference runs. `scripts/compare_lp.py` compared it with the MPS file from ops run 48958336756 (GAMS 55.1.0, objective scaled by 1/1e3), row by row and column by column, by name. Results, 12 December 2026:
+
+| | GAMS | Pyomo |
+| --- | --- | --- |
+| Rows | 4,993,628 | 4,993,628 |
+| Columns | 3,351,210 | 3,351,210 |
+| Non-zero coefficients | 14,199,494 | 14,199,494 |
+| Rows, columns, coefficients, costs, bounds that differ (rtol 1e-9) | | 0 |
+
+The GAMS count of 4,993,629 rows and 3,351,211 columns includes the objective row and the objective variable `TotalCost`, which HiGHS receives as costs.
+
+The only naming difference is `ConStoNetSOC`. CSIRO's Pyomo code indexes it by storage and region. GAMS indexes it by storage, region and period, with only period 4380 generated. The comparison adds `,4380` to our names.
+
+### Solve, Renewable 70%
+
+We solved the Pyomo LP with HiGHS 1.16.1 (`highspy` with `highspy-extras`) and compared it with GAMS reference run 20 (ops run 20: GAMS 55.1.0 with its own HiGHS, HiPO, `ipm_optimality_tolerance` 1e-4, objective scaled by 1/1e3, `presolve_rule_off` 4096). Records are in [`checks/Ren70/`](checks/Ren70/).
+
+| | GAMS run 20 | Pyomo |
+| --- | --- | --- |
+| Machine | Home NUC container, 6 threads | Cloud container, 4 cores (Xeon 2.3 GHz), 4 threads |
+| Status | Optimal | Optimal |
+| Objective (scaled) | 32,447,766.166 | 32,447,802.908 (+1.1 parts per million) |
+| HiPO iterations | 163 | 160 |
+| Solve time | 1,355 s | 2,551 s |
+| CSIRO match, `csiro_reporting` view | 46 of 46 pass | 46 of 46 pass |
+| CSIRO match, `solved` view | 43 of 46 pass | 43 of 46 pass |
+| Average cost, as CSIRO reports it | 127.47 $/MWh | 127.47 $/MWh |
+
+The `solved` view prices coal at the 4.4 $/GJ used in the solve (assumptions register A1), which puts annual cost 0.9% above CSIRO's published figure; both runs fail the same three cost rows there.
+
+`scripts/compare_runs.py` compares the two runs' `results.csv` row by row ([`compare-with-run20.md`](checks/Ren70/compare-with-run20.md)). 120 of 130 rows agree within 1e-4 relative. The ten that differ are five rows, each in both views: generation from CCGT (1.66 against 1.97 GWh a year), reciprocating gas (1.01 against 1.10 GWh) and reciprocating hydrogen (0.081 against 0.085 GWh), all near zero; hydro generation (17,504.6 against 17,500.7 GWh, 0.02%); and 4-hour battery capacity (1.9266 against 1.9281 GW, 0.08%). Total cost, capacity, generation and emissions agree within 1e-4. Both solves stop at an interior point with no crossover, so small splits between near-equal options can differ.
+
+Peak memory: building the instance 4.1 GB, writing the LP 5.5 GB (155 s, 988 MB file), solving 7.5 GB.
+
+A one-thread solve of the same LP (the default below) followed run 20's iterates closely for 54 iterations (gap 0.151 against run 20's 0.129), then HiPO stopped and HiGHS restarted with IPX, whose one-thread basis factorisations took two to three minutes each. We stopped it after 38 minutes ([`highs-1thread-stopped.log`](checks/Ren70/highs-1thread-stopped.log)). The log does not say why HiPO stopped; the four-thread run, with `log_dev_level` 1, did not stop. Until that is understood, solve with `--highs threads=4` or more.
+
+## Run one scenario
+
+```
+scripts/build_gdx.sh /opt/gdx                 # gdxdump, from GAMS-dev/gdx (MIT), pinned commit
+PATH=/opt/gdx:$PATH LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 \
+  python3 models/pyomo/run_sem.py \
+    --gdx data/sem/raw/v5/GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx \
+    --scenario Ren70 --out runs/output/pyomo-Ren70
+```
+
+Scenarios: `Fossil97`, `Fossil95`, `Fossil90`, `Fossil80`, `Fossil70`, `Fossil60`, `Even`, `Ren60`, `Ren70`, `Ren80`, `Ren90`, `Ren95`, `Ren97`.
+
+The run writes `run-record.json`, which records the model commit, the input file's SHA-256, package versions, HiGHS options, each stage's time and peak memory, `solve_seconds` and `peak_mem_mb`. It also writes the GAMS-style report dumps, `results.csv` from `scripts/sem_results.py`, and `comparison*.csv` and `comparison*.md` from `scripts/compare_results.py` with `config/match-tolerances.json`. Add `--keep-lp` to keep the LP file for `scripts/compare_lp.py`, or `--build-only` to stop after writing it.
+
+HiGHS defaults are the settings that passed in the GAMS reference runs (HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, `hipo_block_size` 128), with one thread, as planned for running many scenarios side by side. Run 20 used six threads, and a one-thread solve of Ren70 has not yet finished with HiPO (see above), so add `--highs threads=4` for now. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
+
+### In memory: no LP file (cuOpt on a GPU, or HiGHS)
+
+`--solver cuopt` and `--solver highs-mem` skip the LP file. `standard_form.py` compiles the Pyomo instance to sparse arrays with Pyomo's `LinearStandardFormCompiler` (constraint matrix, objective, row and column bounds, and each row's and column's name in GAMS's form), and the solver takes the arrays through its own API: cuOpt's `DataModel` (`cuopt_solve.py`) or HiGHS's `passModel`. For Renewable 70% the arrays are identical to the GAMS LP: written out once only for the check, `scripts/compare_lp.py` found every coefficient, cost, bound and right-hand side equal at rtol 1e-9 (4,993,628 rows, 3,351,210 columns, 14,199,494 non-zeros). Compiling took 75 s on a 2.3 GHz Xeon, against 155 s to write the LP file, and peak memory with the instance and arrays together was 9.6 GB.
+
+On the same arrays, the run then computes every row's and column's violation of its bounds (`standard_form.residuals`, the layout of the ops repository's `gpu/residuals.py`) and runs the feasibility gate (`scripts/check_feasibility.py`), before the report and the 46 checks. The record adds `build_seconds` (instance plus arrays), `total_seconds` and the gate's verdict.
+
+```
+pip install -r requirements-gpu.txt          # Pyomo, SciPy and cuOpt 26.10 with its RAPIDS family; CUDA 12 GPU
+python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/cuopt-Ren70 \
+    --solver cuopt --tol 1e-6 [--cuopt-method pdlp|barrier|concurrent|dual-simplex] [--cuopt name=value]
+```
+
+**Ren70 on an H100, 12 December 2026** (ops `gpu-pyomo-cuopt` run 49027579192, commit `f94d4a4`, cuOpt 26.10.1 PDLP, relative tolerances 1e-6; records in [`checks/Ren70-cuopt/`](checks/Ren70-cuopt/)):
+
+| | |
+| --- | --- |
+| Build (instance 55 s, arrays 79 s) | 134 s |
+| Solve (PDLP, 615,800 iterations) | 161 s |
+| Total in the container, inputs to the last check | 321 s |
+| Peak memory (host) | 12.1 GB |
+| Cost at Modal list prices (2 cores, 16 GiB, H100) | US$0.40 |
+| Objective (scaled) | 32,447,231.762, 1.6e-5 below GAMS run 20 (HiPO at 1e-4, gap 1.9e-5) |
+| Feasibility gate | passes: largest hourly balance miss 0.05 MW (limit 1 MW) |
+| 46 checks, `csiro_reporting` view | 46 pass; average cost 127.47 $/MWh as in run 20 |
+
+Against run 20 row by row, total cost, capacity and emissions agree within 1e-4; total generation is 0.02% lower (hydro 0.3% lower), battery capacity by duration differs by up to 2.7%, and near-zero gas generation is lower. Both are solutions within their tolerances of an LP with many near-equal options.
+
+`--tol` sets cuOpt's relative primal, dual and gap tolerances; the absolute ones keep cuOpt's defaults unless set with `--cuopt`. `requirements-gpu.txt` is separate from `requirements.txt` because cuOpt's RAPIDS packages need pandas below 3.1, and nothing on this path uses pandas. The ops repository's `gpu-pyomo-cuopt` workflow runs this on a rented GPU.
+
+Input files are read only with `gdxdump` from GAMS's open-source GDX library ([GAMS-dev/gdx](https://github.com/GAMS-dev/gdx), MIT licence), at commit `ed834e7e3829df7d38bf31394a0d70fc9463bb9f` (5 December 2026). No GAMS installation or licence is needed.
+
+## Changes from CSIRO's July 2026 Pyomo code
+
+Each change is marked `nem2050 change <id>` in the code where it is made. Line numbers refer to `SEModel2050GenCost.gms` in SEM version 5.
+
+### Model (from the 2026-27 GAMS code)
+
+| Id | Change | GAMS lines |
+| --- | --- | --- |
+| M1 | Thirteen scenarios, `Fossil97` to `Ren97`, with fossil shares 0.97 to 0.03, in place of the four technology scenarios. `SF` holds the ten from `Fossil97` to `Ren80`. | 38-39, 246-258 |
+| M2 | Two transmission loss factors in the demand balance: `HomeElecTxLossFactor` on demand, `ImportElecTxLossFactor` on imports, in place of `ElecTxLossFactor`. | 319 |
+| M3 | `ConMaxEmisIntensity` leaves the model. `ConMaxFossil` and `ConMinFossil` hold fossil generation within the scenario's share ± 0.001 of demand plus exports less imports. Both use `HomeElecTxLossFactor`, as the code does. | 363-368, 391-393, 422-423 |
+| M4 | In every scenario, CCS and nuclear are not allowed (`FuelAllowed_int` 0, so they leave `AllowFuelMap`), offshore wind has no capacity limit above 0, and no first-of-a-kind projects are placed. | 232-238 |
+| M5 | `ConHydroStateOfChargeBalance` keeps its last-period row, with the next period's state of charge dropped, as GAMS generates it. CSIRO's July 2026 Pyomo code skipped that row; its GAMS code also has it. | 345 |
+| M6 | `ConTxSymmetry` has no row for a region paired with itself. That row is empty, and GAMS leaves it out. | 353 |
+| M7 | Customer batteries (`CustBattElecStoTech`) are the 2-hour and 4-hour batteries, in place of 2-hour and 8-hour. | 22 |
+
+### Data
+
+| Id | Change | Source |
+| --- | --- | --- |
+| D1 | Annual fleet capacity factor caps: `MaxAvailability` 0.64 for `USCBlack` and 0.47 for `CCGTgas`. | GAMS lines 218-219 |
+| D2 | Black coal at 4.4 $/GJ in the ten `SF` scenarios. The user guide says $4/GJ (register A1). | GAMS line 261 |
+| D3 | Inputs come from the 2026-27 `DataUpLoad2050.gdx`, the file the GAMS model loads, in place of the July 2026 pickle (2025-26 inputs). | SEM v5 |
+
+### Solver
+
+| Id | Change | Why |
+| --- | --- | --- |
+| S1 | The objective is divided by 1,000 (`--obj-scale`), as patch P6 does in the GAMS reference runs. Equations are unchanged, and reported costs are in dollars. | Keeps the costs HiPO sees small; on Ren70 it saved about 10 iterations, and 1e6 overshot |
+| S2 | HiGHS (HiPO) in place of Gurobi's barrier, with the options above. | Free solver; no licence for anyone re-running results |
+
+### Engineering (no effect on the linear program)
+
+| Id | Change |
+| --- | --- |
+| E1 | No GAMS or Gurobi imports, no Windows paths. |
+| E2 | Only the chosen weather year's traces go to the DataPortal, not all fifteen. |
+| E3 | `TxAllowedSet` and `StoAllowedSet` are passed as data rather than deleted and redeclared. |
+| E4 | The report is a port of the 2026-27 GAMS report (`report.py`), in place of CSIRO's Pyomo reporting loop and Excel export. It writes the symbols `scripts/sem_results.py` reads. |
+| E5 | `run_sem.py` writes the instance as an LP file and frees Pyomo before HiGHS reads it, so peak memory is the larger of the two, not their sum. The in-memory paths (`--solver cuopt`, `highs-mem`) keep both instead, to skip the file. |
+| E6 | The script is split into functions with a command line, one scenario per run. Variables are no longer set to 0 before the solve; the interior point method does not use a starting point. |
+
+## Attribution
+
+Graham, Paul; Foster, James; Mediwaththe, Chathurika; Green, David; & Brinsmead, Thomas (2025): Simple Electricity Model. v5. CSIRO. Data Collection. https://doi.org/10.25919/kqv8-7m04. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed as listed above. This project is not affiliated with or endorsed by CSIRO.

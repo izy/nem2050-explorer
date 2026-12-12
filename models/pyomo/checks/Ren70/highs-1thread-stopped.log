@@ -1,0 +1,134 @@
+LP Ren70 has 4993628 rows; 3351210 cols; 14199494 nonzeros
+Coefficient ranges:
+  Matrix  [1e-06, 8e+03]
+  Cost    [2e-02, 2e+03]
+  Bound   [0e+00, 0e+00]
+  RHS     [6e-02, 4e+07]
+WARNING: Problem has some excessively large bounds on constraints
+WARNING:    Consider scaling the    bounds by 1e-2, or setting the user_bound_scale option to -6
+WARNING: Problem is badly scaled, which may compromise the speed, accuracy and reliability of solvers in HiGHS
+Presolve rules switched off:
+   Rule 12 (set bit 12 =    4096): Aggregator
+Presolving model
+4993628 rows, 3351210 cols, 14199494 nonzeros 0s
+Initial sweep removes 14 + 0 = 14 / 3351210 empty + fixed columns
+Initial sweep identifies 0 + 1766356 + 1 = 1766357 / 4993628 empty + singleton + redundant rows
+2588646 rows, 1642688 cols, 7975978 nonzeros 8s
+Considering dependency of 398489 equations in 1195558 variables with 1593956 nonzeros
+Dependent equations search removed 0 equations and 0 nonzeros
+2575499 rows, 1642688 cols, 7756969 nonzeros 8s
+Presolve reductions: rows 2575499(-2418129); columns 1642688(-1708522); nonzeros 7756969(-6442525) 
+Presolve reductions: rows 2575499(-2418129); columns 1642688(-1708522); nonzeros 7756969(-6442525) 
+Solving the presolved LP
+
+Running HiPO
+Threads:                        1
+Rows:                           2.6e+06
+Cols:                           3.8e+06
+Nnz A:                          9.9e+06
+Range of A:                     [1.1e-06, 3.0e+00]
+Range of b:                     [6.2e-02, 7.2e+04]
+Range of c:                     [8.5e-02, 6.7e+02]
+Range of bound intervals:       [6.8e+01, 3.5e+05]
+Scaling coefficients:           [3.9e-03, 2.0e+00]
+Newton system:                  AS preferred (NE failed)
+Analyse time:                   96.09
+
+Factorisation statistics
+Size:                           6.40e+06
+Nnz:                            8.98e+07
+Fill-in:                        5.50
+Serial memory:                  1.0e+00 GB
+Flops:                          6.2e+10
+
+ iter       primal obj         dual obj       pinf       dinf       gap    time
+    0   2.41609233e+07  -2.54519907e+10   8.54e-03   8.23e-01  2.00e+00   124.1
+    1   3.21329343e+09  -2.39548401e+10   6.51e-03   7.17e-01  2.62e+00   142.9
+    2   4.86564265e+09  -2.00982058e+10   5.17e-03   2.87e-01  3.28e+00   160.5
+    3   6.14625415e+09  -1.67440136e+10   4.13e-03   1.27e-01  4.32e+00   178.0
+    4   7.60459869e+09  -1.42554287e+10   3.24e-03   7.27e-02  6.57e+00   199.8
+    5   1.43123136e+10  -1.16372747e+10   5.45e-04   4.00e-02  1.94e+01   215.8
+    6   1.50128969e+10  -4.84413256e+09   1.67e-04   3.35e-03  3.91e+00   237.1
+    7   1.09358996e+10  -3.10976824e+09   2.83e-05   3.47e-04  3.59e+00   256.7
+    8   6.84012136e+09  -2.12232635e+09   1.20e-05   8.40e-05  3.80e+00   276.9
+    9   5.16017874e+09  -1.30488966e+09   8.56e-06   2.15e-05  3.35e+00   297.9
+   10   9.70567888e+08  -8.14427803e+08   1.20e-06   5.06e-06  2.29e+01   319.4
+   11   5.35439969e+08  -2.86483380e+08   6.74e-07   1.10e-06  6.60e+00   339.6
+   12   3.77909781e+08  -1.57439306e+08   4.39e-07   6.60e-07  4.86e+00   358.6
+   13   3.35349482e+08  -1.24610919e+08   3.63e-07   5.71e-07  4.37e+00   380.3
+   14   2.68377549e+08  -9.39905916e+07   2.56e-07   4.93e-07  4.16e+00   401.7
+   15   2.20899874e+08  -8.06443883e+07   1.82e-07   4.55e-07  4.30e+00   423.2
+   16   2.14071410e+08  -5.70793929e+07   1.72e-07   3.80e-07  3.45e+00   443.9
+   17   1.97533159e+08  -3.98820741e+07   1.52e-07   3.29e-07  3.01e+00   464.9
+   18   1.72144753e+08  -1.89792661e+07   1.22e-07   2.63e-07  2.50e+00   485.6
+   19   1.52339128e+08  -9.97936735e+06   1.03e-07   2.21e-07  2.28e+00   507.3
+ iter       primal obj         dual obj       pinf       dinf       gap    time
+   20   1.47172555e+08  -5.62448309e+06   9.87e-08   1.99e-07  2.16e+00   527.2
+   21   1.46713867e+08  -4.26159846e+06   9.83e-08   1.92e-07  2.12e+00   549.9
+   22   1.32169022e+08  -4.19699570e+06   8.53e-08   1.88e-07  2.13e+00   571.1
+   23   1.13695700e+08   4.35072087e+06   6.82e-08   1.46e-07  1.85e+00   590.7
+   24   1.07231239e+08   7.88339931e+06   6.26e-08   1.28e-07  1.73e+00   612.0
+   25   9.54654632e+07   1.22264108e+07   5.27e-08   1.04e-07  1.55e+00   630.9
+   26   8.66596070e+07   1.32975261e+07   4.53e-08   9.86e-08  1.47e+00   652.9
+   27   8.28717521e+07   1.82575426e+07   4.22e-08   7.06e-08  1.28e+00   672.9
+   28   7.82838210e+07   2.11694251e+07   3.81e-08   5.39e-08  1.15e+00   691.4
+   29   7.14748505e+07   2.21294587e+07   3.26e-08   4.86e-08  1.05e+00   711.4
+   30   6.81015420e+07   2.31283657e+07   2.98e-08   4.29e-08  9.86e-01   732.4
+   31   6.17389593e+07   2.47206233e+07   2.46e-08   3.40e-08  8.56e-01   753.3
+   32   5.73752578e+07   2.56944913e+07   2.10e-08   2.91e-08  7.63e-01   772.7
+   33   5.54017986e+07   2.65677302e+07   1.94e-08   2.41e-08  7.04e-01   794.7
+   34   5.26133164e+07   2.71184576e+07   1.72e-08   2.10e-08  6.40e-01   814.4
+   35   5.11967947e+07   2.74824664e+07   1.60e-08   2.53e-08  6.03e-01   834.0
+   36   4.84729201e+07   2.79663583e+07   1.38e-08   3.83e-08  5.37e-01   856.4
+   37   4.58095070e+07   2.83964839e+07   1.17e-08   4.89e-08  4.69e-01   878.3
+   38   4.40537473e+07   2.87384443e+07   1.02e-08   5.53e-08  4.21e-01   898.4
+   39   4.33681145e+07   2.89282941e+07   9.60e-09   5.81e-08  3.99e-01   919.8
+ iter       primal obj         dual obj       pinf       dinf       gap    time
+   40   4.21946595e+07   2.91900638e+07   8.59e-09   6.17e-08  3.64e-01   938.5
+   41   4.10399004e+07   2.94807877e+07   7.62e-09   6.50e-08  3.28e-01   958.7
+   42   4.00672815e+07   2.97903056e+07   6.79e-09   6.74e-08  2.94e-01   979.4
+   43   3.91853940e+07   3.00182787e+07   6.01e-09   6.86e-08  2.65e-01  1001.0
+   44   3.87498665e+07   3.01510115e+07   5.61e-09   6.89e-08  2.50e-01  1021.2
+   45   3.83820679e+07   3.02817266e+07   5.29e-09   6.89e-08  2.36e-01  1046.4
+   46   3.82304764e+07   3.03797827e+07   5.16e-09   6.87e-08  2.29e-01  1066.9
+   47   3.77335865e+07   3.04900962e+07   4.71e-09   6.84e-08  2.12e-01  1087.7
+   48   3.73035125e+07   3.06159089e+07   4.32e-09   6.77e-08  1.97e-01  1108.9
+   49   3.70247378e+07   3.08363278e+07   4.07e-09   6.57e-08  1.82e-01  1131.7
+   50   3.68196224e+07   3.10141062e+07   3.88e-09   6.36e-08  1.71e-01  1154.6
+   51   3.66302652e+07   3.10598793e+07   3.71e-09   6.31e-08  1.65e-01  1176.2
+   52   3.65993744e+07   3.10723491e+07   3.68e-09   6.29e-08  1.63e-01  1196.3
+   53   3.64448179e+07   3.11301397e+07   3.54e-09   6.24e-08  1.57e-01  1217.8
+   54   3.62915205e+07   3.11948945e+07   3.40e-09   6.14e-08  1.51e-01  1239.7
+
+Restarting with IPX
+Input
+    Number of variables:                                1642689
+    Number of free variables:                           0
+    Number of constraints:                              2575499
+    Number of equality constraints:                     398490
+    Number of matrix entries:                           7756970
+    Matrix range:                                       [1e-06, 6e+03]
+    RHS range:                                          [6e-02, 7e+04]
+    Objective range:                                    [8e-02, 6e+02]
+    Bounds range:                                       [7e+01, 4e+07]
+Preprocessing
+    Dualized model:                                     no
+    Number of dense columns:                            192
+    Range of scaling factors:                           [3.12e-02, 1.00e+00]
+    Scaled cost norm:                                   467.993
+    Scaled bounds norm:                                 3.79578e+07
+IPX version 1.0
+Interior point solve
+ Using starting point provided by user. Skipping initial iterations.
+ Constructing starting basis...
+   Factorization: pivoted on 2575499 of 2575499 rows    1260.9 Warning: singular matrix
+ Iter       primal obj         dual obj       pinf       dinf       gap      time
+    Start  factorization   3: nonzeros in basis =   6327336                1438.7
+   Factorization: pivoted on 2575499 of 2575499 rows    1451.8 Reallocate
+   Factorization: pivoted on 2575499 of 2575499 rows    1452.8 OK
+    Start  factorization   4: nonzeros in basis =   6327789                1602.2
+   Factorization: pivoted on 2575499 of 2575499 rows    1615.2 OK
+    Start  factorization   5: nonzeros in basis =   6327606                1731.2
+   Factorization: pivoted on 2575499 of 2575499 rows    1744.9 OK
+    Start  factorization   6: nonzeros in basis =   6326841                1913.4
+   Factorization: pivoted on 2575499 of 2575499 rows    1925.7 OK

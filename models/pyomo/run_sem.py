@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Build and solve one SEM 2026-27 scenario with Pyomo and HiGHS or cuOpt, and write its results.
+
+    python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/pyomo-Ren70
+    python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/cuopt-Ren70 \
+        --solver cuopt --tol 1e-6          # on a CUDA GPU, in memory (see below)
+
+Steps, each timed in the run record:
+  1. read the inputs from CSIRO's DataUpLoad2050.gdx (inputs.py, gdxdump from GAMS-dev/gdx, MIT);
+  2. build the scenario's Pyomo instance (SEModel2050GenCost_pyomo.py);
+  3. write it as an LP file with GAMS-style names (Pyomo's LP writer), then free the Pyomo model;
+  4. read the LP into HiGHS and solve (by default HiPO, no crossover, 1e-4, presolve_rule_off 4096,
+     1 thread, as the reference runs that passed; see README);
+  5. report the scenario the way the GAMS model does (report.py), and convert and compare it
+     with scripts/sem_results.py and scripts/compare_results.py.
+
+Writing a file and freeing Pyomo before the solve keeps peak memory to the larger of the
+two, not their sum (nem2050 change E5). The LP file is kept with --keep-lp, for
+scripts/compare_lp.py.
+
+With --solver cuopt (or highs-mem), steps 3 and 4 are instead: compile the instance to arrays in
+memory (standard_form.py, Pyomo's LinearStandardFormCompiler), hand them to NVIDIA cuOpt on the GPU
+(cuopt_solve.py) or to HiGHS (passModel), and check the solution's residuals against the same arrays
+(scripts/check_feasibility.py, the feasibility gate). No LP or MPS file is written.
+
+The run is safe to kill and retry: everything is written to a temporary folder next to
+--out and moved into place in one rename at the end.
+
+Run HiGHS with jemalloc preloaded (the Dockerfile does): see the repository README, "Memory".
+"""
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import os
+import platform
+import resource
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+
+DEFAULT_HIGHS = {
+    "solver": "hipo",
+    "run_crossover": "off",
+    "ipm_optimality_tolerance": 1e-4,
+    "presolve_rule_off": 4096,  # presolve aggregator off: it rebuilt dense rows and stalled HiPO
+    "threads": 1,
+    "hipo_block_size": 128,
+}
+
+
+def peak_mb() -> float:
+    """Peak resident memory of this process and its finished children, in MB."""
+    own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    kids = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    return max(own, kids) / 1024
+
+
+def git_commit() -> str | None:
+    if os.environ.get("NEM_MODEL_COMMIT"):  # a copy without .git, e.g. in a Modal container
+        return os.environ["NEM_MODEL_COMMIT"]
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def parse_option(s: str):
+    k, _, v = s.partition("=")
+    for cast in (int, float):
+        try:
+            return k, cast(v)
+        except ValueError:
+            pass
+    return k, v
+
+
+def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool) -> int:
+    """Report the solution the way the GAMS model does, compare it with CSIRO's results, and move
+    the run folder into place."""
+    import report
+    t = time.time()
+    rep = report.compute(args.scenario, levels, pd_, sv)
+    report.write_dumps(tmp / "report", rep, param_data, sv)
+    record["result"]["slcoe"] = next(iter(rep["AverageCost"].values()), None)
+    if status_ok:
+        subprocess.run([sys.executable, str(ROOT / "scripts/sem_results.py"), str(tmp / "report"), str(tmp / "results.csv")], check=True)
+        checks = {}
+        for view, suffix in (("csiro_reporting", ""), ("solved", "-solved")):
+            subprocess.run([sys.executable, str(ROOT / "scripts/compare_results.py"), "--results", str(tmp / "results.csv"),
+                            "--view", view, "--out", str(tmp / f"comparison{suffix}.csv"),
+                            "--summary", str(tmp / f"comparison{suffix}.md")], check=False)
+            md = (tmp / f"comparison{suffix}.md")
+            if md.exists():
+                line = next((x for x in md.read_text().splitlines() if x.startswith("Gated rows:")), None)
+                checks[view] = line
+        record["result"]["checks"] = checks
+    record["stages"]["report"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    record["peak_mem_mb"] = round(peak_mb())
+    record["total_seconds"] = round(time.time() - record.pop("_t0"), 2)
+    (tmp / "run-record.json").write_text(json.dumps(record, indent=2) + "\n")
+    if out.exists():
+        shutil.rmtree(out)
+    tmp.rename(out)
+    print(json.dumps(record, indent=2))
+    return 0 if status_ok else 1
+
+
+WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDischar(")
+WANTED_FAMILIES = {w[:-1] for w in WANTED}
+
+
+def run_arrays(args, record, tmp, out, sv, param_data) -> int:
+    """--solver cuopt or highs-mem: the model goes to the solver as arrays, in memory."""
+    import numpy as np
+
+    import cuopt_solve
+    import SEModel2050GenCost_pyomo as sem
+    import standard_form
+
+    t = time.time()
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+
+    t = time.time()
+    sf = standard_form.compile_instance(instance)
+    record["stages"]["compile_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                          "rows": sf.shape[0], "columns": sf.shape[1], "nonzeros": int(sf.A.nnz),
+                                          "detail_seconds": sf.seconds}
+    record["build_seconds"] = round(record["stages"]["build"]["seconds"] + record["stages"]["compile_arrays"]["seconds"], 2)
+
+    t = time.time()
+    if args.solver == "cuopt":
+        extra = dict(parse_option(s) for s in args.cuopt)
+        record["solver"] = {"name": "cuOpt", "method": args.cuopt_method, "tolerance": args.tol,
+                            "time_limit": args.time_limit, "extra": extra, "model_passed": "in memory (CSR arrays)"}
+        try:
+            import cuopt
+            record["versions"]["cuopt"] = getattr(cuopt, "__version__", None)
+        except ImportError as e:
+            raise SystemExit(f"cuOpt is not installed: {e}")
+        res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra)
+    else:
+        options = dict(DEFAULT_HIGHS)
+        options["time_limit"] = args.time_limit
+        options.update(parse_option(s) for s in args.highs)
+        record["solver"] = {"name": "HiGHS", "options": options, "model_passed": "in memory (passModel)"}
+        res = standard_form.solve_highs(sf, options, str(tmp / "highs.log"))
+    record["stages"]["solve"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    record["solve_seconds"] = round(time.time() - t, 2)
+    x = res.pop("x")
+    status = res["status"]
+    record["result"] = {
+        "model_status": status,
+        "objective_scaled": res["objective"],
+        "objective": res["objective"] * args.obj_scale,
+        "dual_objective_scaled": res["dual_objective"],
+        "solver_detail": {k: v for k, v in res.items() if k not in ("objective", "dual_objective", "status", "params")},
+    }
+    record["solver"]["params"] = res["params"]
+
+    t = time.time()
+    label = f"cuopt-{args.cuopt_method}" if args.solver == "cuopt" else "highs-mem"
+    resid = standard_form.residuals(sf, x, label=label)
+    resid["solution_status"] = status
+    (tmp / "residuals.json").write_text(json.dumps(resid, indent=1))
+    subprocess.run([sys.executable, str(ROOT / "scripts/check_feasibility.py"), "--residuals", str(tmp / "residuals.json"),
+                    "--out", str(tmp / "feasibility.json"), "--summary", str(tmp / "feasibility.md")],
+                   check=True, stdout=subprocess.DEVNULL)
+    feas = json.loads((tmp / "feasibility.json").read_text())[0]
+    record["result"]["feasible"] = feas["feasible"]
+    record["result"]["largest_row_violation"] = resid["largest_row_violation"]
+    record["result"]["largest_column_bound_violation"] = resid["largest_column_bound_violation"]
+    record["stages"]["residuals"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+
+    keep = np.flatnonzero(np.isin(sf.col_family, [i for i, f in enumerate(sf.col_families) if f in WANTED_FAMILIES]))
+    levels = {sf.col_name(int(j)): float(x[j]) for j in keep}
+    del sf, instance, model, x
+    gc.collect()
+    return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--gdx", required=True, help="GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx")
+    ap.add_argument("--scenario", required=True)
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--obj-scale", type=float, default=1e3, help="divide the objective by this (default 1e3, as patch P6)")
+    ap.add_argument("--highs", action="append", default=[], metavar="NAME=VALUE", help="HiGHS option; repeatable; wins over the defaults")
+    ap.add_argument("--time-limit", type=float, default=3600.0, help="seconds (default 3600)")
+    ap.add_argument("--keep-lp", action="store_true")
+    ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
+    ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt"], default="highs",
+                    help="highs (default: LP file, HiPO on the CPU), highs-mem (HiGHS, arrays in memory) "
+                         "or cuopt (arrays in memory, on a CUDA GPU)")
+    ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
+    ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
+    ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
+    ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
+                    "of the same inputs and scenario) instead of building it again")
+    args = ap.parse_args()
+
+    import inputs
+    import SEModel2050GenCost_pyomo as sem
+
+    out: Path = args.out
+    tmp = out.with_name(out.name + ".tmp")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    record: dict = {
+        "workflow": "pyomo-sem", "model": "SEM 2026-27, Pyomo port", "model_commit": git_commit(),
+        "scenario": args.scenario, "objective_scaled_by": f"1/{args.obj_scale:g}",
+        "python": platform.python_version(), "ld_preload": os.environ.get("LD_PRELOAD"),
+        "stages": {}, "_t0": time.time(),
+    }
+    import pyomo
+    record["versions"] = {"pyomo": pyomo.version.version}
+    if args.solver != "cuopt":
+        import highspy
+        record["versions"]["highspy"] = highspy.Highs().version()
+
+    t = time.time()
+    sv, param_data, prov = inputs.load_gdx(args.gdx)
+    record["inputs"] = prov
+    record["stages"]["read_inputs"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    if args.solver != "highs":
+        if args.from_lp or args.build_only or args.keep_lp:
+            raise SystemExit("--from-lp, --build-only and --keep-lp are for --solver highs: the in-memory paths write no file")
+        record["workflow"] = f"pyomo-{args.solver}"
+        return run_arrays(args, record, tmp, out, sv, param_data)
+
+    lp_path = tmp / f"{args.scenario}.lp"
+    if args.from_lp:
+        if args.build_only:
+            raise SystemExit("--from-lp and --build-only do not go together")
+        # The report needs only the scenario's parameter data, not the Pyomo instance.
+        pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR)
+        shutil.copyfile(args.from_lp, lp_path)
+        record["from_lp"] = {"path": str(args.from_lp), "sha256": inputs.sha256_of(lp_path),
+                             "bytes": lp_path.stat().st_size}
+    else:
+        t = time.time()
+        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+        instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+        record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+
+        t = time.time()
+        instance.write(str(lp_path), io_options={"symbolic_solver_labels": True})
+        del instance, model
+        gc.collect()
+        record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                        "bytes": lp_path.stat().st_size}
+    if args.build_only:
+        record.pop("_t0", None)
+        shutil.move(str(tmp), str(out)) if not out.exists() else None
+        (out / "run-record.json").write_text(json.dumps(record, indent=2) + "\n")
+        print(json.dumps(record, indent=2))
+        return 0
+
+    options = dict(DEFAULT_HIGHS)
+    options["time_limit"] = args.time_limit
+    options.update(parse_option(s) for s in args.highs)
+    record["solver"] = {"name": "HiGHS", "options": options}
+
+    h = highspy.Highs()
+    t = time.time()
+    h.readModel(str(lp_path))
+    record["stages"]["read_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    for k, v in options.items():
+        if h.setOptionValue(k, v) != highspy.HighsStatus.kOk:
+            raise SystemExit(f"HiGHS refused option {k}={v}")
+    h.setOptionValue("log_file", str(tmp / "highs.log"))
+    t = time.time()
+    h.run()
+    solve_seconds = time.time() - t
+    status = h.modelStatusToString(h.getModelStatus())
+    info = h.getInfo()
+    record["solve_seconds"] = round(solve_seconds, 2)
+    record["result"] = {
+        "model_status": status,
+        "objective_scaled": info.objective_function_value,
+        "objective": info.objective_function_value * args.obj_scale,
+        "ipm_iterations": info.ipm_iteration_count,
+        "primal_dual_gap": getattr(info, "primal_dual_objective_error", None),
+        "max_primal_infeasibility": info.max_primal_infeasibility,
+        "max_dual_infeasibility": info.max_dual_infeasibility,
+    }
+    lp = h.getLp()
+    names = [n for n in lp.col_names_]
+    values = list(h.getSolution().col_value)
+    del h, lp
+    gc.collect()
+    if not args.keep_lp:
+        lp_path.unlink()
+
+    from names import gams_name
+    levels = {gams_name(n): v for n, v in zip(names, values) if n.startswith(WANTED)}
+    del names, values
+    return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
