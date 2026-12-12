@@ -33,7 +33,7 @@ The published tables do not split emissions by technology in the model's report,
 
 ## What we assumed
 
-CSIRO did not answer questions for this work; these come from reading the published files.
+These come from reading CSIRO's published files and model code. We have not asked CSIRO about them.
 
 - **Coal price in the cost report.** `SEModel2050GenCost.gms` solves the ten scenarios from `Fossil97` to `Ren80` with black coal at 4.4 $/GJ (line 261), but works out its cost report after the scenario loop, when the fuel price is the one the last scenario (`Ren97`) used: the default 3.69 $/GJ in `DataUpLoad2050.gdx`. The published fuel cost for Fossil 97% (13,486 $m) matches 3.69 $/GJ exactly. We match against the published numbers (`view: csiro_reporting`) and also keep the costs as solved (`view: solved`). As solved, average costs are higher by 0.35% (Renewable 80%) to 2.6% (Fossil 97%, 154.4 rather than 150.5 $/MWh). CSIRO's 2026-27 user guide gives the black coal price as $4/GJ.
 
