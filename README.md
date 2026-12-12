@@ -23,7 +23,7 @@ Python 3.12. Install the pinned packages with `pip install -r requirements.txt`,
 
 ### Memory
 
-Run HiGHS (highspy) with `MALLOC_ARENA_MAX=2`; the Dockerfile sets it. HiGHS 1.16.1's interior point solver builds a new factorisation object every iteration and resizes buffers for about 1.2 million supernodes on several threads, and glibc's per-thread memory arenas fragment under that churn. On SEM's Ren70 scenario, memory grew about 107 MB per iteration with glibc's default and about 7 MB with `MALLOC_ARENA_MAX=2`, at the same speed. Outside the container, set it in the environment before Python starts: `MALLOC_ARENA_MAX=2 python ...`.
+Run HiGHS (highspy) with jemalloc as the memory allocator; the Dockerfile installs it and preloads it (`LD_PRELOAD`). HiGHS 1.16.1's interior point solver builds a new factorisation object every iteration and resizes buffers for about 1.2 million supernodes, and the allocator's speed shows. On SEM's Ren70 scenario, against glibc with `MALLOC_ARENA_MAX=2`, jemalloc took 7.2 s per iteration on 6 threads (glibc 8.5) and 9.5 s on 1 thread (glibc 13.0), and memory stayed flat. On 1 thread, glibc's grew about 228 MB per iteration. With glibc's default arenas memory grew about 107 MB per iteration on 6 threads, so the Dockerfile also sets `MALLOC_ARENA_MAX=2` in case jemalloc is not loaded. Outside the container, install jemalloc (`libjemalloc2` on Debian and Ubuntu) and start Python with it preloaded: `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 python ...`.
 
 CSIRO's model files are not stored here. [data/sem/README.md](data/sem/README.md) explains how to download them and which version matches which GenCost report.
 
