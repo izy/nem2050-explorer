@@ -180,14 +180,9 @@ def main() -> int:
     oi = np.array([p[1] for p in pairs])
     Gs = sp.diags(sg[gi]) @ Ag[gi]
     Os = sp.diags(so[oi]) @ Ao[oi]
-    D = (Gs - Os).tocsr()
-    M = abs(Gs).maximum(abs(Os)).tocsr()
-    D.data = np.abs(D.data)
-    # per row: any entry with |diff| > atol + rtol*max
-    Dc = D.tocoo()
-    Mv = np.asarray(M[Dc.row, Dc.col]).ravel()
-    badent = Dc.data > args.atol + args.rtol * Mv
-    bad_rows = np.unique(Dc.row[badent])
+    # An entry differs when |g - o| > atol + rtol * max(|g|, |o|).
+    E = (abs(Gs - Os) - args.rtol * abs(Gs).maximum(abs(Os))).tocoo()
+    bad_rows = np.unique(E.row[E.data > args.atol])
     kind_bad = np.where(kg[gi] != ko[oi])[0]
     bnd_bad = np.where(~close(bg[gi], bo[oi], args.rtol, args.atol))[0]
 

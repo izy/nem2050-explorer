@@ -84,6 +84,8 @@ def main() -> int:
     ap.add_argument("--time-limit", type=float, default=3600.0, help="seconds (default 3600)")
     ap.add_argument("--keep-lp", action="store_true")
     ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
+    ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
+                    "of the same inputs and scenario) instead of building it again")
     args = ap.parse_args()
 
     import inputs
@@ -109,18 +111,27 @@ def main() -> int:
     record["inputs"] = prov
     record["stages"]["read_inputs"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
 
-    t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
-    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
-    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
-
-    t = time.time()
     lp_path = tmp / f"{args.scenario}.lp"
-    instance.write(str(lp_path), io_options={"symbolic_solver_labels": True})
-    del instance, model
-    gc.collect()
-    record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
-                                    "bytes": lp_path.stat().st_size}
+    if args.from_lp:
+        if args.build_only:
+            raise SystemExit("--from-lp and --build-only do not go together")
+        # The report needs only the scenario's parameter data, not the Pyomo instance.
+        pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR)
+        shutil.copyfile(args.from_lp, lp_path)
+        record["from_lp"] = {"path": str(args.from_lp), "sha256": inputs.sha256_of(lp_path),
+                             "bytes": lp_path.stat().st_size}
+    else:
+        t = time.time()
+        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+        instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+        record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+
+        t = time.time()
+        instance.write(str(lp_path), io_options={"symbolic_solver_labels": True})
+        del instance, model
+        gc.collect()
+        record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                        "bytes": lp_path.stat().st_size}
     if args.build_only:
         shutil.move(str(tmp), str(out)) if not out.exists() else None
         (out / "run-record.json").write_text(json.dumps(record, indent=2) + "\n")
