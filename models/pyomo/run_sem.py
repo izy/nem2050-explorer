@@ -118,28 +118,11 @@ WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDisc
 WANTED_FAMILIES = {w[:-1] for w in WANTED}
 
 
-def run_arrays(args, record, tmp, out, sv, param_data) -> int:
-    """--solver cuopt or highs-mem: the model goes to the solver as arrays, in memory."""
-    import numpy as np
-
-    import cuopt_solve
-    import SEModel2050GenCost_pyomo as sem
-    import standard_form
-
-    t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
-    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
-    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
-
-    t = time.time()
-    sf = standard_form.compile_instance(instance)
-    record["stages"]["compile_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
-                                          "rows": sf.shape[0], "columns": sf.shape[1], "nonzeros": int(sf.A.nnz),
-                                          "detail_seconds": sf.seconds}
-    record["build_seconds"] = round(record["stages"]["build"]["seconds"] + record["stages"]["compile_arrays"]["seconds"], 2)
-
+def _solve_arrays(args, record, sf, tmp):
+    """Solve the arrays with cuOpt or HiGHS; returns the primal values and the status."""
     t = time.time()
     if args.solver == "cuopt":
+        import cuopt_solve
         extra = dict(parse_option(s) for s in args.cuopt)
         record["solver"] = {"name": "cuOpt", "method": args.cuopt_method, "tolerance": args.tol,
                             "time_limit": args.time_limit, "extra": extra, "model_passed": "in memory (CSR arrays)"}
@@ -150,6 +133,7 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
             raise SystemExit(f"cuOpt is not installed: {e}")
         res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra)
     else:
+        import standard_form
         options = dict(DEFAULT_HIGHS)
         options["time_limit"] = args.time_limit
         options.update(parse_option(s) for s in args.highs)
@@ -167,7 +151,14 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
         "solver_detail": {k: v for k, v in res.items() if k not in ("objective", "dual_objective", "status", "params")},
     }
     record["solver"]["params"] = res["params"]
+    return x, status
 
+
+def _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data) -> int:
+    """Residuals on the same arrays, the feasibility gate, then the report and the 46 checks."""
+    import numpy as np
+
+    import standard_form
     t = time.time()
     label = f"cuopt-{args.cuopt_method}" if args.solver == "cuopt" else "highs-mem"
     resid = standard_form.residuals(sf, x, label=label)
@@ -184,14 +175,105 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
 
     keep = np.flatnonzero(np.isin(sf.col_family, [i for i, f in enumerate(sf.col_families) if f in WANTED_FAMILIES]))
     levels = {sf.col_name(int(j)): float(x[j]) for j in keep}
-    del sf, instance, model, x
+    del sf, x
     gc.collect()
     return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
 
 
+def _build_arrays(args, record, sv, param_data):
+    import SEModel2050GenCost_pyomo as sem
+    import standard_form
+    t = time.time()
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    t = time.time()
+    sf = standard_form.compile_instance(instance)
+    record["stages"]["compile_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                          "rows": sf.shape[0], "columns": sf.shape[1], "nonzeros": int(sf.A.nnz),
+                                          "detail_seconds": sf.seconds}
+    record["build_seconds"] = round(record["stages"]["build"]["seconds"] + record["stages"]["compile_arrays"]["seconds"], 2)
+    return sf, pd_, instance, model
+
+
+def run_arrays(args, record, tmp, out, sv, param_data) -> int:
+    """--solver cuopt or highs-mem: the model goes to the solver as arrays, in memory.
+
+    --stage all (default) does everything in this process. The split stages put the arrays in a
+    file between processes, so a GPU only needs renting for the solve:
+      build  read inputs, build, compile; write <arrays>/arrays.npz and build-record.json
+      solve  read arrays.npz (no inputs, no Pyomo); solve; write solution.npy and solve-record.json
+      check  read inputs, arrays.npz and solution.npy; residuals, gate, report, 46 checks; run record
+    """
+    import numpy as np
+
+    import SEModel2050GenCost_pyomo as sem
+    import standard_form
+    stage = args.stage
+    if stage == "all":
+        sf, pd_, instance, model = _build_arrays(args, record, sv, param_data)
+        x, status = _solve_arrays(args, record, sf, tmp)
+        del instance, model
+        return _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data)
+    adir: Path = args.arrays
+    adir.mkdir(parents=True, exist_ok=True)
+    if stage == "build":
+        sf, pd_, instance, model = _build_arrays(args, record, sv, param_data)
+        t = time.time()
+        saved = sf.save(adir / "arrays.npz")
+        record["stages"]["save_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                           "bytes": saved["bytes"]}
+        record["peak_mem_mb"] = round(peak_mb())
+        record.pop("_t0", None)
+        (adir / "build-record.json").write_text(json.dumps(record, indent=2) + "\n")
+        shutil.rmtree(tmp, ignore_errors=True)
+        print(json.dumps(record, indent=2))
+        return 0
+    # check: the build and solve records, then this stage's own
+    build = json.loads((adir / "build-record.json").read_text())
+    solve = json.loads((adir / "solve-record.json").read_text())
+    for k in ("model_commit", "inputs", "build_seconds"):
+        if k in build:
+            record[k] = build[k]
+    own = {f"{k}_check": v for k, v in record["stages"].items()}
+    record["stages"] = {**build["stages"], **solve["stages"], **own}
+    for k in ("solver", "result", "solve_seconds"):
+        record[k] = solve[k]
+    record["versions"].update(solve.get("versions", {}))
+    record["stage_peak_mem_mb"] = {"build": build.get("peak_mem_mb"), "solve": solve.get("peak_mem_mb")}
+    # total_seconds: every stage's own time, build to checks (not container start-up or hand-over)
+    record["_t0"] = time.time() - sum(v.get("seconds", 0) for v in record["stages"].values())
+    t = time.time()
+    sf = standard_form.StandardForm.load(adir / "arrays.npz")
+    x = np.load(adir / "solution.npy")
+    record["stages"]["load_arrays_check"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR)
+    return _check_arrays(args, record, tmp, out, sf, x, record["result"]["model_status"], pd_, sv, param_data)
+
+
+def run_solve_stage(args, record, tmp) -> int:
+    """--stage solve: arrays in, solution out. No inputs file and no Pyomo model are read."""
+    import numpy as np
+
+    import standard_form
+    adir: Path = args.arrays
+    t = time.time()
+    sf = standard_form.StandardForm.load(adir / "arrays.npz", names=False)
+    record["stages"]["load_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    x, status = _solve_arrays(args, record, sf, tmp)
+    np.save(adir / "solution.tmp.npy", x)
+    os.replace(adir / "solution.tmp.npy", adir / "solution.npy")
+    record["peak_mem_mb"] = round(peak_mb())
+    record.pop("_t0", None)
+    (adir / "solve-record.json").write_text(json.dumps(record, indent=2) + "\n")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(json.dumps({k: record[k] for k in ("result", "solve_seconds", "peak_mem_mb")}, indent=2))
+    return 0 if status == "Optimal" else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--gdx", required=True, help="GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx")
+    ap.add_argument("--gdx", help="GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx")
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--obj-scale", type=float, default=1e3, help="divide the objective by this (default 1e3, as patch P6)")
@@ -205,9 +287,16 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
+    ap.add_argument("--stage", choices=["all", "build", "solve", "check"], default="all",
+                    help="with --solver cuopt or highs-mem: run one stage, the arrays passed through --arrays (see run_arrays)")
+    ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
     ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
                     "of the same inputs and scenario) instead of building it again")
     args = ap.parse_args()
+    if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
+        raise SystemExit("--stage build, solve or check needs --solver cuopt or highs-mem and --arrays")
+    if args.gdx is None and args.stage != "solve":
+        raise SystemExit("--gdx is required")
 
     import inputs
     import SEModel2050GenCost_pyomo as sem
@@ -228,6 +317,9 @@ def main() -> int:
     if args.solver != "cuopt":
         import highspy
         record["versions"]["highspy"] = highspy.Highs().version()
+    if args.stage == "solve":
+        record["workflow"] = f"pyomo-{args.solver}"
+        return run_solve_stage(args, record, tmp)
 
     t = time.time()
     sv, param_data, prov = inputs.load_gdx(args.gdx)

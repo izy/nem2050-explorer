@@ -148,6 +148,18 @@ class StandardForm(unittest.TestCase):
         self.assertAlmostEqual(res["rows_by_equation"]["ConRange"]["max_abs"], 0.5)
         self.assertEqual(res["rows_by_equation"]["ConEq"]["max_abs"], 0.0)
         self.assertEqual(res["columns_by_variable"]["Gen"]["max_abs"], 0.0)
+        # Written and read back (as between the build and solve stages): same arrays, names and residuals
+        with tempfile.TemporaryDirectory() as d:
+            sf.save(f"{d}/arrays.npz")
+            back = standard_form.StandardForm.load(f"{d}/arrays.npz")
+            self.assertEqual((back.A != sf.A).nnz, 0)
+            for a in ("c", "row_lo", "row_hi", "col_lo", "col_hi", "row_family", "col_family"):
+                np.testing.assert_array_equal(getattr(back, a), getattr(sf, a))
+            self.assertEqual([back.row_name(i) for i in range(5)], [sf.row_name(i) for i in range(5)])
+            self.assertEqual(back.col_names(), sf.col_names())
+            self.assertEqual(standard_form.residuals(back, x, "test"), res)
+            light = standard_form.StandardForm.load(f"{d}/arrays.npz", names=False)
+            self.assertIsNone(light.row_names_blob)
 
 
 if __name__ == "__main__":
