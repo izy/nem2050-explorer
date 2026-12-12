@@ -19,6 +19,29 @@ The GAMS count of 4,993,629 rows and 3,351,211 columns includes the objective ro
 
 The only naming difference is `ConStoNetSOC`. CSIRO's Pyomo code indexes it by storage and region. GAMS indexes it by storage, region and period, with only period 4380 generated. The comparison adds `,4380` to our names.
 
+### Solve, Renewable 70%
+
+We solved the Pyomo LP with HiGHS 1.16.1 (`highspy` with `highspy-extras`) and compared it with GAMS reference run 20 (ops run 20: GAMS 55.1.0 with its own HiGHS, HiPO, `ipm_optimality_tolerance` 1e-4, objective scaled by 1/1e3, `presolve_rule_off` 4096). Records are in [`checks/Ren70/`](checks/Ren70/).
+
+| | GAMS run 20 | Pyomo |
+| --- | --- | --- |
+| Machine | Home NUC container, 6 threads | Cloud container, 4 cores (Xeon 2.3 GHz), 4 threads |
+| Status | Optimal | Optimal |
+| Objective (scaled) | 32,447,766.166 | 32,447,802.908 (+1.1 parts per million) |
+| HiPO iterations | 163 | 160 |
+| Solve time | 1,355 s | 2,551 s |
+| CSIRO match, `csiro_reporting` view | 46 of 46 pass | 46 of 46 pass |
+| CSIRO match, `solved` view | 43 of 46 pass | 43 of 46 pass |
+| Average cost, as CSIRO reports it | 127.47 $/MWh | 127.47 $/MWh |
+
+The `solved` view prices coal at the 4.4 $/GJ used in the solve (assumptions register A1), which puts annual cost 0.9% above CSIRO's published figure; both runs fail the same three cost rows there.
+
+`scripts/compare_runs.py` compares the two runs' `results.csv` row by row ([`compare-with-run20.md`](checks/Ren70/compare-with-run20.md)). 120 of 130 rows agree within 1e-4 relative. The ten that differ are five rows, each in both views: generation from CCGT (1.66 against 1.97 GWh a year), reciprocating gas (1.01 against 1.10 GWh) and reciprocating hydrogen (0.081 against 0.085 GWh), all near zero; hydro generation (17,504.6 against 17,500.7 GWh, 0.02%); and 4-hour battery capacity (1.9266 against 1.9281 GW, 0.08%). Total cost, capacity, generation and emissions agree within 1e-4. Both solves stop at an interior point with no crossover, so small splits between near-equal options can differ.
+
+Peak memory: building the instance 4.1 GB, writing the LP 5.5 GB (155 s, 988 MB file), solving 7.5 GB.
+
+A one-thread solve of the same LP (the default below) followed run 20's iterates closely for 54 iterations (gap 0.151 against run 20's 0.129), then HiPO stopped and HiGHS restarted with IPX, whose one-thread basis factorisations took two to three minutes each. We stopped it after 38 minutes ([`highs-1thread-stopped.log`](checks/Ren70/highs-1thread-stopped.log)). The log does not say why HiPO stopped; the four-thread run, with `log_dev_level` 1, did not stop. Until that is understood, solve with `--highs threads=4` or more.
+
 ## Run one scenario
 
 ```
@@ -33,7 +56,7 @@ Scenarios: `Fossil97`, `Fossil95`, `Fossil90`, `Fossil80`, `Fossil70`, `Fossil60
 
 The run writes `run-record.json`, which records the model commit, the input file's SHA-256, package versions, HiGHS options, each stage's time and peak memory, `solve_seconds` and `peak_mem_mb`. It also writes the GAMS-style report dumps, `results.csv` from `scripts/sem_results.py`, and `comparison*.csv` and `comparison*.md` from `scripts/compare_results.py` with `config/match-tolerances.json`. Add `--keep-lp` to keep the LP file for `scripts/compare_lp.py`, or `--build-only` to stop after writing it.
 
-HiGHS defaults are the settings that passed in the GAMS reference runs: HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, one thread, `hipo_block_size` 128. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
+HiGHS defaults are the settings that passed in the GAMS reference runs (HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, `hipo_block_size` 128), with one thread, as planned for running many scenarios side by side. Run 20 used six threads, and a one-thread solve of Ren70 has not yet finished with HiPO (see above), so add `--highs threads=4` for now. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
 
 Input files are read only with `gdxdump` from GAMS's open-source GDX library ([GAMS-dev/gdx](https://github.com/GAMS-dev/gdx), MIT licence), at commit `ed834e7e3829df7d38bf31394a0d70fc9463bb9f` (5 December 2026). No GAMS installation or licence is needed.
 

@@ -1,0 +1,58 @@
+{
+  "workflow": "pyomo-sem",
+  "model": "SEM 2026-27, Pyomo port",
+  "model_commit": "fe242ac27a69a69d590ff558000b7e0f89634d94",
+  "scenario": "Ren70",
+  "objective_scaled_by": "1/1000",
+  "python": "3.13.18",
+  "ld_preload": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+  "stages": {
+    "read_inputs": {
+      "seconds": 7.58,
+      "peak_mem_mb": 1371
+    },
+    "read_lp": {
+      "seconds": 18.77,
+      "peak_mem_mb": 2299
+    }
+  },
+  "versions": {
+    "pyomo": "6.11.0",
+    "highspy": "1.16.1"
+  },
+  "inputs": {
+    "file": "DataUpLoad2050.gdx",
+    "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+    "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+  },
+  "from_lp": {
+    "path": "/tmp/work/pyomo_ren70.lp",
+    "sha256": "6b876fe5541b2f71de5235aef85018d5a4c1a5255cc27b79a0d02774d6d30a93",
+    "bytes": 987869376
+  },
+  "solver": {
+    "name": "HiGHS",
+    "options": {
+      "solver": "hipo",
+      "run_crossover": "off",
+      "ipm_optimality_tolerance": 0.0001,
+      "presolve_rule_off": 4096,
+      "threads": 4,
+      "hipo_block_size": 128,
+      "time_limit": 3600.0,
+      "log_dev_level": 1
+    }
+  },
+  "solve_seconds": 2550.64,
+  "result": {
+    "model_status": "Optimal",
+    "objective_scaled": 32447802.907965206,
+    "objective": 32447802907.965206,
+    "ipm_iterations": 160,
+    "primal_dual_gap": 9.955728331138774e-06,
+    "max_primal_infeasibility": 4.489087796139978e-06,
+    "max_dual_infeasibility": 9.998334681204767e-08,
+    "slcoe": 128.65330135122883
+  },
+  "peak_mem_mb": 7543
+}
