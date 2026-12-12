@@ -1,0 +1,2 @@
+{"vre_capex_up20": [{"param": "ElecConvCapCost", "index": ["SolLargePV", "WindOn"], "scale": 1.2}],
+ "gas_price_x1_5": [{"param": "FuelPrice", "index": ["CCGTgas", "OCGTgas", "RecipGas"], "scale": 1.5}]}
