@@ -195,7 +195,7 @@ def _build_arrays(args, record, sv, param_data):
     import SEModel2050GenCost_pyomo as sem
     import standard_form
     t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
     instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
@@ -282,7 +282,7 @@ def run_variants_stage(args, record, tmp, adir, sv, param_data) -> int:
     import standard_form
     variants = json.loads(Path(args.variants).read_text())
     t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
     instance, _ = sem.create_scenario_instance(model, param_data, args.scenario)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
@@ -379,6 +379,9 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
+    ap.add_argument("--split-fossil", action="store_true",
+                    help="restate ConMaxFossil and ConMinFossil through two defined totals, as patch P9 in gams-reference "
+                         "(same feasible set and optimum, a different matrix for the solver)")
     ap.add_argument("--variants", type=Path, help="--stage variants: JSON file of variants, {name: [change, ...]} (see loaded.py)")
     ap.add_argument("--check-variants", action="store_true", help="--stage variants: compile the whole model for the first variant and confirm only c moved")
     ap.add_argument("--solve-variants", action="store_true", help="--stage solve: after the base, solve each variant in <arrays>/variants.npz")
@@ -408,6 +411,7 @@ def main() -> int:
         "scenario": args.scenario, "objective_scaled_by": f"1/{args.obj_scale:g}",
         "python": platform.python_version(), "ld_preload": os.environ.get("LD_PRELOAD"),
         "stages": {}, "_t0": time.time(),
+        "model_options": {"split_fossil": args.split_fossil},
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
@@ -439,7 +443,7 @@ def main() -> int:
                              "bytes": lp_path.stat().st_size}
     else:
         t = time.time()
-        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
         instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
         record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
 
