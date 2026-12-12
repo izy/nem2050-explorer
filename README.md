@@ -21,6 +21,10 @@ An independent, open replication of the 2050 electricity-system modelling in CSI
 
 Python 3.12. Install the pinned packages with `pip install -r requirements.txt`, or build the container image from `Dockerfile`.
 
+### Memory
+
+Run HiGHS (highspy) with `MALLOC_ARENA_MAX=2`; the Dockerfile sets it. HiGHS 1.16.1's interior point solver builds a new factorisation object every iteration and resizes buffers for about 1.2 million supernodes on several threads, and glibc's per-thread memory arenas fragment under that churn. On SEM's Ren70 scenario, memory grew about 107 MB per iteration with glibc's default and about 7 MB with `MALLOC_ARENA_MAX=2`, at the same speed. Outside the container, set it in the environment before Python starts: `MALLOC_ARENA_MAX=2 python ...`.
+
 CSIRO's model files are not stored here. [data/sem/README.md](data/sem/README.md) explains how to download them and which version matches which GenCost report.
 
 ## Independence and attribution
