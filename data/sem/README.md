@@ -35,7 +35,7 @@ The 2026-27 model is published in GAMS only. GAMS's free Personal Licence (June 
 
 ## Reference run
 
-To check that we read CSIRO's model the way CSIRO ran it, we run `SEModel2050GenCost.gms` from version 5 under the GAMS Personal Licence with HiGHS, one scenario per job, and compare the results with CSIRO's published tables ([`data/targets`](../targets/README.md)). GAMS is used only for this check, never in the public pipeline. The run changes four things in a copy of the file, and nothing in the equations or data:
+To check that we read CSIRO's model the way CSIRO ran it, we run `SEModel2050GenCost.gms` from version 5 under the GAMS Personal Licence with HiGHS, one scenario per job, and compare the results with CSIRO's published tables ([`data/targets`](../targets/README.md)). GAMS is used only for this check, never in the public pipeline. The run changes four things in a copy of the file, and nothing in the equations or data (a fifth, P5, only in a diagnostic mix check):
 
 | | Change | Why |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ To check that we read CSIRO's model the way CSIRO ran it, we run `SEModel2050Gen
 | P2 | `Loop(S,` becomes `Loop(S$sameas(S,'%scen%'),`, with the scenario named on the command line | One scenario per job, so a stopped job loses one scenario, not all thirteen |
 | P3 | `Data\` and `Output\` paths use forward slashes | The model was written on Windows |
 | P4 | The `gdxxrw.exe` Excel export lines are commented out | That tool runs only on Windows; the results stay in `Output/ReportA.gdx` |
+| P5 | Only in a mix check: four extra equations hold national capacity by technology and storage by duration to CSIRO's published figures | When our costs match but our mix does not, this tests whether CSIRO's mix is equally cheap in our run. Never part of a reference result |
 
 Running one scenario per job changes one thing in the report: CSIRO's cost report prices black coal at the price the last scenario left behind. [`data/targets/README.md`](../targets/README.md#what-we-assumed) explains how the comparison allows for this.
 
