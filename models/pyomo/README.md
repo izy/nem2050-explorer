@@ -70,6 +70,21 @@ python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --ou
     --solver cuopt --tol 1e-6 [--cuopt-method pdlp|barrier|concurrent|dual-simplex] [--cuopt name=value]
 ```
 
+**Ren70 on an H100, 12 December 2026** (ops `gpu-pyomo-cuopt` run 49027579192, commit `f94d4a4`, cuOpt 26.10.1 PDLP, relative tolerances 1e-6; records in [`checks/Ren70-cuopt/`](checks/Ren70-cuopt/)):
+
+| | |
+| --- | --- |
+| Build (instance 55 s, arrays 79 s) | 134 s |
+| Solve (PDLP, 615,800 iterations) | 161 s |
+| Total in the container, inputs to the last check | 321 s |
+| Peak memory (host) | 12.1 GB |
+| Cost at Modal list prices (2 cores, 16 GiB, H100) | US$0.40 |
+| Objective (scaled) | 32,447,231.762, 1.6e-5 below GAMS run 20 (HiPO at 1e-4, gap 1.9e-5) |
+| Feasibility gate | passes: largest hourly balance miss 0.05 MW (limit 1 MW) |
+| 46 checks, `csiro_reporting` view | 46 pass; average cost 127.47 $/MWh as in run 20 |
+
+Against run 20 row by row, total cost, capacity and emissions agree within 1e-4; total generation is 0.02% lower (hydro 0.3% lower), battery capacity by duration differs by up to 2.7%, and near-zero gas generation is lower. Both are solutions within their tolerances of an LP with many near-equal options.
+
 `--tol` sets cuOpt's relative primal, dual and gap tolerances; the absolute ones keep cuOpt's defaults unless set with `--cuopt`. `requirements-gpu.txt` is separate from `requirements.txt` because cuOpt's RAPIDS packages need pandas below 3.1, and nothing on this path uses pandas. The ops repository's `gpu-pyomo-cuopt` workflow runs this on a rented GPU.
 
 Input files are read only with `gdxdump` from GAMS's open-source GDX library ([GAMS-dev/gdx](https://github.com/GAMS-dev/gdx), MIT licence), at commit `ed834e7e3829df7d38bf31394a0d70fc9463bb9f` (5 December 2026). No GAMS installation or licence is needed.
