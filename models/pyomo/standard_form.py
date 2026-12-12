@@ -14,6 +14,7 @@ objective, row bounds and column bounds. The arrays are what a solver's own API 
 """
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -41,19 +42,73 @@ class StandardForm:
     col_families: list
     col_family: np.ndarray
     seconds: dict = field(default_factory=dict)
+    # A form loaded from a file (load) has no Pyomo objects: its names come from these blobs.
+    row_names_blob: tuple | None = None
+    col_names_blob: tuple | None = None
 
     @property
     def shape(self):
         return self.A.shape
 
+    @staticmethod
+    def _blob_name(blob, i):
+        data, off = blob
+        return bytes(data[off[i]:off[i + 1]]).decode()
+
     def row_name(self, i: int) -> str:
+        if self.rows is None:
+            return self._blob_name(self.row_names_blob, i)
         return _gams(self.rows[i].name)
 
     def col_name(self, j: int) -> str:
+        if self.columns is None:
+            return self._blob_name(self.col_names_blob, j)
         return _gams(self.columns[j].name)
 
     def col_names(self) -> list[str]:
+        if self.columns is None:
+            return [self.col_name(j) for j in range(self.shape[1])]
         return [_gams(v.name) for v in self.columns]
+
+    def save(self, path) -> dict:
+        """Write the arrays and names to one .npz file (uncompressed, so a solver reads it fast).
+        Returns the file's size and how long the write took."""
+        t = time.time()
+
+        def blob(names):
+            enc = [n.encode() for n in names]
+            off = np.zeros(len(enc) + 1, dtype=np.int64)
+            np.cumsum([len(e) for e in enc], out=off[1:])
+            return np.frombuffer(b"".join(enc), dtype=np.uint8), off
+
+        rn, ro = blob(self.row_name(i) for i in range(self.shape[0])) if self.rows is not None else self.row_names_blob
+        cn, co = blob(self.col_names()) if self.columns is not None else self.col_names_blob
+        A = self.A
+        tmp = f"{path}.tmp.npz"
+        np.savez(tmp, A_data=A.data, A_indices=A.indices, A_indptr=A.indptr, A_shape=np.array(A.shape),
+                 c=self.c, c_offset=np.array([self.c_offset]), row_lo=self.row_lo, row_hi=self.row_hi,
+                 col_lo=self.col_lo, col_hi=self.col_hi, row_family=self.row_family, col_family=self.col_family,
+                 families=np.array(self.families), col_families=np.array(self.col_families),
+                 row_names=rn, row_names_offsets=ro, col_names=cn, col_names_offsets=co)
+        os.replace(tmp, path)
+        return {"bytes": os.path.getsize(path), "seconds": round(time.time() - t, 2)}
+
+    @classmethod
+    def load(cls, path, names: bool = True) -> "StandardForm":
+        """Read a file written by save. With names=False the name blobs are not read (a solver
+        does not need them)."""
+        import scipy.sparse as sp
+        t = time.time()
+        z = np.load(path)
+        A = sp.csr_array((z["A_data"], z["A_indices"], z["A_indptr"]), shape=tuple(int(v) for v in z["A_shape"]))
+        sf = cls(A=A, c=z["c"], c_offset=float(z["c_offset"][0]), row_lo=z["row_lo"], row_hi=z["row_hi"],
+                 col_lo=z["col_lo"], col_hi=z["col_hi"], rows=None, columns=None,
+                 families=[str(f) for f in z["families"]], row_family=z["row_family"],
+                 col_families=[str(f) for f in z["col_families"]], col_family=z["col_family"],
+                 row_names_blob=(z["row_names"], z["row_names_offsets"]) if names else None,
+                 col_names_blob=(z["col_names"], z["col_names_offsets"]) if names else None)
+        sf.seconds = {"load": round(time.time() - t, 2)}
+        return sf
 
 
 def _families(objs):
