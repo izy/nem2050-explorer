@@ -244,6 +244,10 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
     record["stages"] = {**build["stages"], **solve["stages"], **own}
     for k in ("solver", "result", "solve_seconds"):
         record[k] = solve[k]
+    if "variants" in solve:  # the loaded-model test: each variant's swap and solve, and how its c was made
+        vrec = json.loads((adir / "variants-record.json").read_text()) if (adir / "variants-record.json").exists() else {}
+        record["variants"] = {name: {**vrec.get("variants", {}).get(name, {}), **v} for name, v in solve["variants"].items()}
+        record["variants_stage"] = {"stages": vrec.get("stages"), "peak_mem_mb": vrec.get("peak_mem_mb")}
     record["versions"].update(solve.get("versions", {}))
     record["stage_peak_mem_mb"] = {"build": build.get("peak_mem_mb"), "solve": solve.get("peak_mem_mb")}
     # total_seconds: every stage's own time, build to checks (not container start-up or hand-over)
