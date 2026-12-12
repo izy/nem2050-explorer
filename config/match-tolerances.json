@@ -1,0 +1,27 @@
+{
+  "description": "How close a reproduction of CSIRO's 2050 SLCOE results must be to count as a match. A result passes a rule when |result - target| <= max(abs, rel * |target|). The first rule that matches a row applies. Rows with gate false are reported but do not decide the match. Change only in a pull request that says why.",
+  "status": "fixed",
+  "decided": "Isaac, 12 December 2026, before the first reference run: option A, with a tighter total-cost rule against raw results and a mix check before any mix failure.",
+  "targets": "data/targets/gencost-2026-27-draft-slcoe.csv",
+  "targets_are": "rounded report figures",
+  "view": "csiro_reporting",
+  "raw_results": {
+    "rule": "Against CSIRO's raw result files, total annual cost and total SLCOE must match within 0.1% (rel 0.001). The 0.5% rules below apply only to rounded report figures.",
+    "rel": 0.001,
+    "available": false,
+    "searched": "12 December 2026: SEM version 5 (csiro:71289, all 55 files) and GenCost project data (csiro:44228) hold no model output files, only the rounded appendix tables."
+  },
+  "mix_check": "If a scenario passes every cost rule but fails a mix rule (capacity, generation or emissions), it is not called a failure until we re-solve it with national capacity by technology held to CSIRO's figures. If that costs no more than 0.1% above our own solve, CSIRO's mix is equally cheap in our run and the difference is an alternative optimum.",
+  "rules": [
+    {"table": "average_cost", "item": "Total", "rel": 0.005, "abs": 0.1, "gate": true, "group": "cost"},
+    {"table": "annual_cost", "item": "Total", "rel": 0.005, "abs": 10, "gate": true, "group": "cost"},
+    {"table": "average_cost", "item": "*", "rel": 0.02, "abs": 0.5, "gate": true, "group": "cost"},
+    {"table": "annual_cost", "item": "*", "rel": 0.02, "abs": 100, "gate": false, "group": "cost"},
+    {"table": "capacity", "item": "Battery storage *", "rel": 0.02, "abs": 0.5, "gate": false, "group": "mix"},
+    {"table": "capacity", "item": "Pumped hydro *", "rel": 0.02, "abs": 0.5, "gate": false, "group": "mix"},
+    {"table": "capacity", "item": "*", "rel": 0.02, "abs": 0.5, "gate": true, "group": "mix"},
+    {"table": "generation", "item": "*", "rel": 0.02, "abs": 1000, "gate": true, "group": "mix"},
+    {"table": "emissions", "item": "Total", "rel": 0.02, "abs": 0.5, "gate": true, "group": "mix"},
+    {"table": "emissions", "item": "*", "rel": 0.02, "abs": 0.5, "gate": false, "group": "mix"}
+  ]
+}
