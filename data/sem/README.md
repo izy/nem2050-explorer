@@ -31,7 +31,11 @@ From CSIRO's user guide for the 2026-27 model (`SEMUserGuide_GenCost20261208.pdf
 - Transmission has two loss rates: a lower one for electricity used in its own region, and another for imported electricity.
 - CSIRO reports about 12 minutes per scenario with Gurobi, and about 2.5 hours for all thirteen.
 
-The 2026-27 model is published in GAMS only. Running it unchanged needs a GAMS licence; free GAMS licences cap model size far below SEM's. Version 4's Pyomo code runs with free solvers such as HiGHS.
+The 2026-27 model is published in GAMS only. GAMS's free Personal Licence (June 2026) has no model size limit and includes HiGHS, but is for non-commercial, non-production use, so GAMS runs serve only as a reference and stay out of this repository's pipeline. The model code selects Gurobi in one line (`Option lp=gurobi;`, with `gurobi.opt`: barrier, no crossover, 8 threads), so a HiGHS reference run changes that line and records the change. Version 4's Pyomo code runs with free solvers such as HiGHS.
+
+## Model size
+
+Both models step through 2050 in two-hour periods (`dt = 2`, 4,380 periods, from `ParameterData2050.xlsx`) across 15 regions, with a 7% discount rate. Counting the variable and constraint blocks in `SEModel2050GenCost.gms` gives roughly 2.5 million variables and 3 to 4.5 million constraints per scenario before CSIRO's technology-by-region maps trim them. That is a rough count from the code, not a measurement: Phase 1 measures peak memory at two or three sizes before the first full-size run.
 
 ## Attribution
 
