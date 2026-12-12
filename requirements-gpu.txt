@@ -1,0 +1,14 @@
+# The GPU path only (models/pyomo/run_sem.py --solver cuopt, on a CUDA 12 GPU). Pinned so every
+# run can be reproduced; change versions in a pull request. Kept apart from requirements.txt
+# because cuOpt's RAPIDS packages need pandas < 3.1, and nothing on this path uses pandas.
+--extra-index-url https://pypi.nvidia.com
+pyomo==6.11.0
+scipy==1.18.1
+# NVIDIA cuOpt (Apache-2.0) and the RAPIDS family it needs, one release together.
+cuopt-cu12==26.10.1
+libcuopt-cu12==26.10.*
+librmm-cu12==26.10.*
+rmm-cu12==26.10.*
+libraft-cu12==26.10.*
+pylibraft-cu12==26.10.*
+cudf-cu12==26.10.*
