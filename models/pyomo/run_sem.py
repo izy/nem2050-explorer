@@ -105,6 +105,9 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
         record["result"]["checks"] = checks
     record["stages"]["report"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     record["peak_mem_mb"] = round(peak_mb())
+    if "stage_peak_mem_mb" in record:  # split stages: the run's peak is the largest stage's
+        record["stage_peak_mem_mb"]["check"] = record["peak_mem_mb"]
+        record["peak_mem_mb"] = max(v for v in record["stage_peak_mem_mb"].values() if v is not None)
     record["total_seconds"] = round(time.time() - record.pop("_t0"), 2)
     (tmp / "run-record.json").write_text(json.dumps(record, indent=2) + "\n")
     if out.exists():
