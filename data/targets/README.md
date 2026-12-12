@@ -28,6 +28,7 @@ Graham, Paul; Hayward, Jenny; Foster, James; & Havas, Lisa (2020): GenCost proje
 
 1. `scripts/sem_results.py` turns a run's reported symbols into rows in the same tables.
 2. `scripts/compare_results.py` compares them with the targets under the rules in [`config/match-tolerances.json`](../../config/match-tolerances.json).
+3. A solution that comes from another solver (for example GPU PDLP) must also balance supply and demand. `scripts/check_feasibility.py` reads the solution's residuals in the LP's own units, which come from the ops repository's `residuals.py`. It fails the solution if any hourly balance row misses by more than the `feasibility` threshold in the same config file, set at 1 MW. Storage, annual limits, other rows and variable bounds are reported but don't decide. Passing the 46 checks alone is not enough: on 12 December 2026, GPU solutions of Renewable 70% at 1e-4 passed all 46 checks while missing hourly balances by up to 242 MW.
 
 The published tables do not split emissions by technology in the model's report, so only total emissions are compared. Storage by duration is compared but does not decide the match, because the model can meet the same need with different storage durations at almost the same cost.
 
