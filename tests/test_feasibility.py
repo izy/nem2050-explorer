@@ -49,6 +49,16 @@ class FeasibilityGate(unittest.TestCase):
         self.assertTrue(v[0]["feasible"])
         self.assertFalse(v[0]["groups"]["storage"]["pass"])
 
+    def test_gated_group_with_no_rows_fails(self):
+        res = residuals(0.0, 0.0)
+        res["rows_by_equation"] = {"R%d" % i: d for i, d in enumerate(res["rows_by_equation"].values())}
+        rc, v = self.run_check(res)
+        self.assertEqual(rc, 1)
+        self.assertFalse(v[0]["feasible"])
+        g = v[0]["groups"]["hourly balance"]
+        self.assertEqual((g["rows"], g["pass"]), (0, False))
+        self.assertIn("no rows matched", g["reason"])
+
     def test_threshold_comes_from_config(self):
         tol = json.loads((ROOT / "config" / "match-tolerances.json").read_text())
         gated = [g for g in tol["feasibility"]["groups"] if g.get("gate")]
