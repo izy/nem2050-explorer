@@ -90,9 +90,17 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     t = time.time()
     rep = report.compute(args.scenario, levels, pd_, sv)
     report.write_dumps(tmp / "report", rep, param_data, sv)
+    # slcoe: the solved view (fuel at the prices the solve used, coal 4.4 $/GJ, A-series in the
+    # assumptions register); slcoe_csiro_reporting: CSIRO's reporting view ($4/GJ coal), from results.csv.
     record["result"]["slcoe"] = next(iter(rep["AverageCost"].values()), None)
+    record["result"]["slcoe_view"] = "solved"
     if status_ok:
         subprocess.run([sys.executable, str(ROOT / "scripts/sem_results.py"), str(tmp / "report"), str(tmp / "results.csv")], check=True)
+        import csv
+        with open(tmp / "results.csv", newline="") as f:
+            for r in csv.DictReader(f):
+                if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] == "csiro_reporting":
+                    record["result"]["slcoe_csiro_reporting"] = float(r["value"])
         checks = {}
         for view, suffix in (("csiro_reporting", ""), ("solved", "-solved")):
             subprocess.run([sys.executable, str(ROOT / "scripts/compare_results.py"), "--results", str(tmp / "results.csv"),
