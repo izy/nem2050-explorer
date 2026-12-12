@@ -58,6 +58,35 @@ The run writes `run-record.json`, which records the model commit, the input file
 
 HiGHS defaults are the settings that passed in the GAMS reference runs (HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, `hipo_block_size` 128), with one thread, as planned for running many scenarios side by side. Run 20 used six threads, and a one-thread solve of Ren70 has not yet finished with HiPO (see above), so add `--highs threads=4` for now. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
 
+### In memory: no LP file (cuOpt on a GPU, or HiGHS)
+
+`--solver cuopt` and `--solver highs-mem` skip the LP file. `standard_form.py` compiles the Pyomo instance to sparse arrays with Pyomo's `LinearStandardFormCompiler` (constraint matrix, objective, row and column bounds, and each row's and column's name in GAMS's form), and the solver takes the arrays through its own API: cuOpt's `DataModel` (`cuopt_solve.py`) or HiGHS's `passModel`. For Renewable 70% the arrays are identical to the GAMS LP: written out once only for the check, `scripts/compare_lp.py` found every coefficient, cost, bound and right-hand side equal at rtol 1e-9 (4,993,628 rows, 3,351,210 columns, 14,199,494 non-zeros). Compiling took 75 s on a 2.3 GHz Xeon, against 155 s to write the LP file, and peak memory with the instance and arrays together was 9.6 GB.
+
+On the same arrays, the run then computes every row's and column's violation of its bounds (`standard_form.residuals`, the layout of the ops repository's `gpu/residuals.py`) and runs the feasibility gate (`scripts/check_feasibility.py`), before the report and the 46 checks. The record adds `build_seconds` (instance plus arrays), `total_seconds` and the gate's verdict.
+
+```
+pip install -r requirements-gpu.txt          # Pyomo, SciPy and cuOpt 26.10 with its RAPIDS family; CUDA 12 GPU
+python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/cuopt-Ren70 \
+    --solver cuopt --tol 1e-6 [--cuopt-method pdlp|barrier|concurrent|dual-simplex] [--cuopt name=value]
+```
+
+**Ren70 on an H100, 12 December 2026** (ops `gpu-pyomo-cuopt` run 49027579192, commit `f94d4a4`, cuOpt 26.10.1 PDLP, relative tolerances 1e-6; records in [`checks/Ren70-cuopt/`](checks/Ren70-cuopt/)):
+
+| | |
+| --- | --- |
+| Build (instance 55 s, arrays 79 s) | 134 s |
+| Solve (PDLP, 615,800 iterations) | 161 s |
+| Total in the container, inputs to the last check | 321 s |
+| Peak memory (host) | 12.1 GB |
+| Cost at Modal list prices (2 cores, 16 GiB, H100) | US$0.40 |
+| Objective (scaled) | 32,447,231.762, 1.6e-5 below GAMS run 20 (HiPO at 1e-4, gap 1.9e-5) |
+| Feasibility gate | passes: largest hourly balance miss 0.05 MW (limit 1 MW) |
+| 46 checks, `csiro_reporting` view | 46 pass; average cost 127.47 $/MWh as in run 20 |
+
+Against run 20 row by row, total cost, capacity and emissions agree within 1e-4; total generation is 0.02% lower (hydro 0.3% lower), battery capacity by duration differs by up to 2.7%, and near-zero gas generation is lower. Both are solutions within their tolerances of an LP with many near-equal options.
+
+`--tol` sets cuOpt's relative primal, dual and gap tolerances; the absolute ones keep cuOpt's defaults unless set with `--cuopt`. `requirements-gpu.txt` is separate from `requirements.txt` because cuOpt's RAPIDS packages need pandas below 3.1, and nothing on this path uses pandas. The ops repository's `gpu-pyomo-cuopt` workflow runs this on a rented GPU.
+
 Input files are read only with `gdxdump` from GAMS's open-source GDX library ([GAMS-dev/gdx](https://github.com/GAMS-dev/gdx), MIT licence), at commit `ed834e7e3829df7d38bf31394a0d70fc9463bb9f` (5 December 2026). No GAMS installation or licence is needed.
 
 ## Changes from CSIRO's July 2026 Pyomo code
@@ -99,7 +128,7 @@ Each change is marked `nem2050 change <id>` in the code where it is made. Line n
 | E2 | Only the chosen weather year's traces go to the DataPortal, not all fifteen. |
 | E3 | `TxAllowedSet` and `StoAllowedSet` are passed as data rather than deleted and redeclared. |
 | E4 | The report is a port of the 2026-27 GAMS report (`report.py`), in place of CSIRO's Pyomo reporting loop and Excel export. It writes the symbols `scripts/sem_results.py` reads. |
-| E5 | `run_sem.py` writes the instance as an LP file and frees Pyomo before HiGHS reads it, so peak memory is the larger of the two, not their sum. |
+| E5 | `run_sem.py` writes the instance as an LP file and frees Pyomo before HiGHS reads it, so peak memory is the larger of the two, not their sum. The in-memory paths (`--solver cuopt`, `highs-mem`) keep both instead, to skip the file. |
 | E6 | The script is split into functions with a command line, one scenario per run. Variables are no longer set to 0 before the solve; the interior point method does not use a starting point. |
 
 ## Attribution

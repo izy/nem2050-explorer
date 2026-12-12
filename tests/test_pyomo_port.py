@@ -107,5 +107,48 @@ end
             self.assertEqual(run().returncode, 1)
 
 
+class StandardForm(unittest.TestCase):
+    def test_arrays_bounds_names_and_residuals(self):
+        import numpy as np
+        from pyomo.environ import ConcreteModel, Constraint, NonNegativeReals, Objective, Set, Var
+
+        import standard_form
+        m = ConcreteModel()
+        m.R = Set(initialize=["NQ", "CQ"])
+        m.Gen = Var(m.R, domain=NonNegativeReals, bounds=(0, 5))
+        m.Flow = Var(bounds=(-2, None))
+        m.Obj = Objective(expr=2 * m.Gen["NQ"] + 3 * m.Gen["CQ"])
+        m.ConBal = Constraint(m.R, rule=lambda m, r: m.Gen[r] + (m.Flow if r == "NQ" else -m.Flow) >= 1)
+        m.ConCap = Constraint(expr=m.Gen["NQ"] + m.Gen["CQ"] <= 8)
+        m.ConEq = Constraint(expr=m.Gen["NQ"] - m.Gen["CQ"] == 0.5)
+        m.ConRange = Constraint(expr=(0, m.Flow, 1))
+        sf = standard_form.compile_instance(m)
+        self.assertEqual(sf.shape, (5, 3))
+        names = {sf.row_name(i): i for i in range(sf.shape[0])}
+        self.assertEqual(set(names), {"ConBal(NQ)", "ConBal(CQ)", "ConCap", "ConEq", "ConRange"})
+        i = names["ConBal(NQ)"]
+        self.assertEqual((sf.row_lo[i], sf.row_hi[i]), (1.0, np.inf))
+        i = names["ConCap"]
+        self.assertEqual((sf.row_lo[i], sf.row_hi[i]), (-np.inf, 8.0))
+        i = names["ConEq"]
+        self.assertEqual((sf.row_lo[i], sf.row_hi[i]), (0.5, 0.5))
+        i = names["ConRange"]
+        self.assertEqual((sf.row_lo[i], sf.row_hi[i]), (0.0, 1.0))
+        cols = {n: j for j, n in enumerate(sf.col_names())}
+        self.assertEqual((sf.col_lo[cols["Flow"]], sf.col_hi[cols["Flow"]]), (-2.0, np.inf))
+        self.assertEqual(sf.c[cols["Gen(CQ)"]], 3.0)
+        x = np.zeros(3)
+        x[cols["Gen(NQ)"]], x[cols["Gen(CQ)"]], x[cols["Flow"]] = 1.5, 1.0, 1.5
+        res = standard_form.residuals(sf, x, "test")
+        self.assertAlmostEqual(res["objective_from_arrays"], 6.0)
+        # ConBal(CQ): 1.0 - 1.5 = -0.5 against >= 1, so 1.5 short; ConRange: 1.5 against <= 1
+        self.assertAlmostEqual(res["rows_by_equation"]["ConBal"]["max_abs"], 1.5)
+        self.assertEqual(res["rows_by_equation"]["ConBal"]["at"], "ConBal(CQ)")
+        self.assertEqual(res["rows_by_equation"]["ConBal"]["over_1"], 1)
+        self.assertAlmostEqual(res["rows_by_equation"]["ConRange"]["max_abs"], 0.5)
+        self.assertEqual(res["rows_by_equation"]["ConEq"]["max_abs"], 0.0)
+        self.assertEqual(res["columns_by_variable"]["Gen"]["max_abs"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
