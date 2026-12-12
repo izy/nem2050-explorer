@@ -95,11 +95,12 @@ def get_val(p, key): # Helper function to safely get parameter values from param
 
 # (1) Electricity Demand-Supply Balance Constraint
 
-def ConElecDemandSupplyBalance_rule(m, r, h): # GAMS: #ConElecDemandSupplyBalance(Region,h).. Sum(Region_al,ElecRegionExport(Region,Region_al,h)) + ElecDemand(Region,h)/(1-ElecTxLossFactor) =l= sum(Region_al2,ElecRegionExport(Region_al2,Region,h)) * (1-ElecTxLossFactor) + sum(GenTech,ElecEnergyProd(GenTech,Region,h)) + HydroDischar(Region,h) + sum(ElecStoTech,ElecDischar(ElecStoTech,Region,h)) - sum(ElecStoTech, ElecChar(ElecStoTech,Region,h));
-    # LHS: sum over Region_al (exports from r to others) + demand adjusted by losses
-    lhs = sum(m.ElecRegionExport[r, r_al, h] for r_al in m.Region_al1) +  get_val(m.ElecDemand, (r, h)) / (1 - m.ElecTxLossFactor)
-    # RHS: imports from other regions * (1 - losses) + generation + hydro + storage discharge - charge
-    rhs = sum(m.ElecRegionExport[r_al2, r, h]  for r_al2 in m.Region_al2)* (1 - m.ElecTxLossFactor) \
+def ConElecDemandSupplyBalance_rule(m, r, h): # GAMS (2026-27): ConElecDemandSupplyBalance(Region,h).. Sum(Region_al,ElecRegionExport(Region,Region_al,h)) + ElecDemand(Region,h)/(1-HomeElecTxLossFactor) =l= sum(Region_al2,ElecRegionExport(Region_al2,Region,h)) * (1-ImportElecTxLossFactor) + sum(GenTech,ElecEnergyProd(GenTech,Region,h)) + HydroDischar(Region,h) + sum(ElecStoTech,ElecDischar(ElecStoTech,Region,h)) - sum(ElecStoTech, ElecChar(ElecStoTech,Region,h));
+    # nem2050 change M2: two loss factors (SEModel2050GenCost.gms line 319), in place of ElecTxLossFactor
+    # LHS: sum over Region_al (exports from r to others) + demand adjusted by in-region losses
+    lhs = sum(m.ElecRegionExport[r, r_al, h] for r_al in m.Region_al1) +  get_val(m.ElecDemand, (r, h)) / (1 - m.HomeElecTxLossFactor)
+    # RHS: imports from other regions * (1 - import losses) + generation + hydro + storage discharge - charge
+    rhs = sum(m.ElecRegionExport[r_al2, r, h]  for r_al2 in m.Region_al2)* (1 - m.ImportElecTxLossFactor) \
           + sum(m.ElecEnergyProd[g, r, h] for g in m.GenTech) \
           + m.HydroDischar[r, h] \
           + sum(m.ElecDischar[s, r, h] for s in m.ElecStoTech) \
@@ -246,8 +247,9 @@ def ConHydroInitSoC_rule(m, r): #GAMS: ConHydroInitSoC(Region).. HydroStateofCha
 def ConHydroStateOfChargeBalance_rule(m, r, h): # GAMS: ConHydroStateOfChargeBalance(Region,h).. HydroStateofCharge(Region,h+1) =l= HydroStateofCharge(Region,h) + HydroChar(Region,h) * dt - HydroDischar(Region,h) * dt; 
 
     #h_succ = value(m.h_successor[h])
-    if h == 4380:  # last hour or invalid
-        return Constraint.Skip
+    if h == 4380:  # last period: GAMS still generates this row, with HydroStateofCharge(Region,h+1) dropped
+        # nem2050 change M5: CSIRO's July 2026 Pyomo code skipped it; the GAMS model (both versions) has it
+        return 0 <= m.HydroStateofCharge[r, h] + m.HydroChar[r, h] * m.dt - m.HydroDischar[r, h] * m.dt
     
     Hydro_soc_next = m.HydroStateofCharge[r, h+1]
     Hydro_soc_now = m.HydroStateofCharge[r, h]
@@ -286,6 +288,8 @@ def ConMaxElecTx_rule(m, r, r_a1, h): #GAMS: ConMaxElecTx(Region,Region_al,h).. 
 # (18)  Transmission Symmetry 
 
 def ConTxSymmetry_rule(m, r, r_a1): # GAMS: ConTxSymmetry(Region,Region_al).. TxCap(Region,Region_al) =e= TxCap(Region_al,Region);
+    if r == r_a1:  # nem2050 change M6: the row is empty (TxCap cancels); GAMS leaves it out of the LP
+        return Constraint.Skip
     lhs = m.TxCap[r, r_a1]
     rhs = m.TxCap [r_a1, r]
     return lhs == rhs 
@@ -315,7 +319,7 @@ def ConMaxEmisIntensity_rule(m): # GAMS: ConMaxEmisIntensity.. Sum((EmissGenTech
     rhs = m.EmissionIntensity * sum(
         get_val(m.ElecDemand,(rd, h))
         * m.dt 
-        / (1 - m.ElecTxLossFactor)
+        / (1 - m.HomeElecTxLossFactor)  # 2026-27 GAMS line 357; this constraint is not in the 2026-27 model
         for rd in m.Region for h in m.h
     )
 
@@ -344,6 +348,35 @@ def ConReserveMargin_rule(m, r5): # GAMS: ConReserveMargin(Region5).. OperatingR
     return lhs <= rhs
 
 
+
+
+# (22) and (23) Fossil share of generation, new in the 2026-27 model (nem2050 change M3)
+# GAMS (SEModel2050GenCost.gms lines 363-368):
+# ConMaxFossil.. Sum((FossilGenTech,Region,h),ElecEnergyProd(FossilGenTech,Region,h)) =l= FossilEnergyShare1 * ( sum((Region,h),ElecDemand(Region,h) / (1-HomeElecTxLossFactor)) +
+#               Sum((Region,Region_al,h),ElecRegionExport(Region,Region_al,h)) -  (sum((Region_al2,Region,h),ElecRegionExport(Region_al2,Region,h)) * (1-HomeElecTxLossFactor) ) );
+# ConMinFossil.. the same sum =g= FossilEnergyShare2 * ( the same base );
+# Both loss factors in the base are HomeElecTxLossFactor, as in the GAMS code.
+
+def _fossil_share_base(m):
+    demand = sum(
+        get_val(m.ElecDemand, (r, h)) / (1 - m.HomeElecTxLossFactor)
+        for r in m.Region for h in m.h
+    )
+    exports = sum(m.ElecRegionExport[r, r_al, h] for r in m.Region for r_al in m.Region_al1 for h in m.h)
+    imports = sum(m.ElecRegionExport[r_al2, r, h] for r_al2 in m.Region_al2 for r in m.Region for h in m.h) * (1 - m.HomeElecTxLossFactor)
+    return demand + exports - imports
+
+
+def _fossil_generation(m):
+    return sum(m.ElecEnergyProd[f, r, h] for f in m.FossilGenTech for r in m.Region for h in m.h)
+
+
+def ConMaxFossil_rule(m):
+    return _fossil_generation(m) <= m.FossilEnergyShare1 * _fossil_share_base(m)
+
+
+def ConMinFossil_rule(m):
+    return _fossil_generation(m) >= m.FossilEnergyShare2 * _fossil_share_base(m)
 
 
 # ''' Function to attach all components to the model '''

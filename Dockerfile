@@ -1,4 +1,15 @@
 # Solver image for nem2050-explorer runs. Every run records the image digest it used.
+
+# gdxdump reads CSIRO's .gdx input files. It comes from GAMS's open-source GDX library
+# (github.com/GAMS-dev/gdx, MIT), built at the commit pinned in scripts/build_gdx.sh.
+# No GAMS installation or licence is involved.
+FROM python:3.12-slim-bookworm AS gdx
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git cmake g++ make ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY scripts/build_gdx.sh /tmp/build_gdx.sh
+RUN bash /tmp/build_gdx.sh /opt/gdx
+
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,6 +25,9 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && ln -s "$(dpkg -L libjemalloc2 | grep '/libjemalloc\.so\.2$')" /usr/local/lib/libjemalloc.so.2
 ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2
+
+COPY --from=gdx /opt/gdx /opt/gdx
+ENV PATH=/opt/gdx:$PATH
 
 WORKDIR /opt/nem2050
 COPY requirements.txt .
