@@ -5,10 +5,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     MALLOC_ARENA_MAX=2
-# MALLOC_ARENA_MAX=2: HiGHS's interior point solver (HiPO) allocates and frees per-factorisation
-# buffers on several threads, and glibc's per-thread arenas fragment under that churn. On SEM
-# Ren70 memory grew about 107 MB per iteration with glibc's default and about 7 MB with 2, at the
-# same speed (December 2026). See README, "Memory".
+# Memory allocator: jemalloc, preloaded for every process in the image. HiGHS's interior point
+# solver (HiPO) allocates and frees per-factorisation buffers on every iteration; on SEM Ren70,
+# jemalloc ran it 15% faster than glibc on 6 threads and 27% faster on 1, with flat memory
+# (December 2026). MALLOC_ARENA_MAX=2 is for glibc, if jemalloc is ever taken out. See README, "Memory".
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libjemalloc2=5.3.0-1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s "$(dpkg -L libjemalloc2 | grep '/libjemalloc\.so\.2$')" /usr/local/lib/libjemalloc.so.2
+ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2
 
 WORKDIR /opt/nem2050
 COPY requirements.txt .
