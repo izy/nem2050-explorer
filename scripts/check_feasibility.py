@@ -6,7 +6,8 @@ the largest violation and the rows over the threshold, per group of config/match
     python3 scripts/check_feasibility.py --residuals residuals.json [--residuals more.json ...]
         [--tolerances config/match-tolerances.json] [--out feasibility.json] [--summary feasibility.md] [--strict]
 
-A gated group passes when its largest violation is at most max_abs. The count of rows over the
+A gated group passes when its largest violation is at most max_abs. A gated group that matches
+no rows fails, with the reason in the record and the summary, because it checked nothing. The count of rows over the
 threshold is exact when max_abs is one of the levels residuals.py counts (1e-6, 1e-3, 0.01, 0.1,
 1, 10, 100, 1000), and is otherwise left out. Exit status is 0 unless --strict is given and a
 solution fails a gate.
@@ -46,6 +47,12 @@ def judge(res: dict, groups: list[dict]) -> dict:
                 o.update(worst=d["max_abs"], at=d["at"], bound=d["bound"], value=d["value"])
     for o in out.values():
         o["pass"] = o["worst"] <= o["max_abs_allowed"]
+        o["reason"] = None
+        if o["gate"] and not o["rows"]:
+            # A gate that checked nothing must not say the solution balances: the names in the
+            # residuals did not match the group (renamed equations, or a solution without names).
+            o["pass"] = False
+            o["reason"] = "no rows matched this gated group, so nothing was checked"
         if not o["over_known"]:
             o["over"] = None
     gated = [o for o in out.values() if o["gate"]]
@@ -62,6 +69,8 @@ def summary_md(verdicts: list[dict]) -> str:
                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for name, o in v["groups"].items():
             if not o["rows"]:
+                if o["gate"]:
+                    lines.append(f"| {name} | yes | 0 | | | | {o['max_abs_allowed']:g} | fail: {o['reason']} |")
                 continue
             over = "?" if o["over"] is None else f"{o['over']:,}"
             lines.append(f"| {name} | {'yes' if o['gate'] else 'no'} | {o['rows']:,} | {o['worst']:.3g} {o['unit']} | "
