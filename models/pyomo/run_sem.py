@@ -18,6 +18,13 @@ Steps, each timed in the run record:
   5. report the scenario the way the GAMS model does (report.py), and convert and compare it
      with scripts/sem_results.py and scripts/compare_results.py.
 
+With --split-dense BLOCK (linopy builder only), step 3 writes the split formulation instead, as MPS:
+models/linopy/speed_variants.py's exact reformulation, in which each dense column (a capacity in every
+period's rows) gets a copy per block of BLOCK periods and each dense row (an annual sum) a partial sum
+per block. The optimum is the same and every original column keeps its x<label> name, so step 5 is
+unchanged; scripts/check_split.py checks a case's split LP against its linopy LP entry for entry. The
+sweeps (data/sweeps/) use it with BLOCK 60.
+
 Writing a file and freeing Pyomo before the solve keeps peak memory to the larger of the
 two, not their sum (nem2050 change E5). The LP file is kept with --keep-lp, for
 scripts/compare_lp.py.
@@ -534,6 +541,13 @@ def main() -> int:
                     help="--solver highs: solve the LP with this HiGHS executable instead of highspy (a build of the "
                     "same release with one documented change, e.g. HiPO's kMaxBadIter); options go in through an "
                     "options file and the solution comes back through HiGHS's raw solution file, matched by name")
+    ap.add_argument("--split-dense", type=int, metavar="BLOCK",
+                    help="--builder linopy: write the split formulation of the LP (models/linopy/speed_variants.py, "
+                    "an exact reformulation with the same optimum): each dense column and row split into blocks of "
+                    "BLOCK periods, such as 60. The file is MPS with the same x<label> column names, so the results "
+                    "read back as usual")
+    ap.add_argument("--split-threshold", type=int, default=1000,
+                    help="with --split-dense: a row or column with more entries than this is dense (default 1000)")
     ap.add_argument("--highs-build", type=Path,
                     help="with --highs-binary: JSON describing the build (tag, commit, patch, binary checksum), "
                     "copied into the run record")
@@ -552,6 +566,10 @@ def main() -> int:
         raise SystemExit("--stage variants needs --variants")
     if args.gdx is None and args.stage != "solve":
         raise SystemExit("--gdx is required")
+    if args.split_dense is not None and (args.builder != "linopy" or args.solver != "highs"):
+        raise SystemExit("--split-dense goes with --builder linopy and --solver highs")
+    if args.split_dense is not None and args.split_dense < 1:
+        raise SystemExit("--split-dense takes a positive number of periods per block")
     if (args.test is None) != (args.case is None):
         raise SystemExit("--test and --case go together")
     args.case_def = None
@@ -571,6 +589,8 @@ def main() -> int:
         "python": platform.python_version(), "ld_preload": os.environ.get("LD_PRELOAD"),
         "stages": {}, "_t0": time.time(),
         "model_options": {"split_fossil": args.split_fossil}, "builder": args.builder,
+        **({"formulation": {"split_dense": {"block_periods": args.split_dense, "threshold": args.split_threshold}}}
+           if args.split_dense is not None else {}),
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
@@ -623,7 +643,10 @@ def main() -> int:
         record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
                                      "columns": int(lmodel.nvars), "rows": int(lmodel.ncons)}
         t = time.time()
-        sem_linopy.write_lp(lmodel, lp_path)
+        if args.split_dense is not None:
+            lp_path = write_split(lmodel, lp_path, args, record)
+        else:
+            sem_linopy.write_lp(lmodel, lp_path)
         record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
                                         "bytes": lp_path.stat().st_size}
         t = time.time()
@@ -699,6 +722,35 @@ def main() -> int:
     levels = _levels(names, values, rename)
     del names, values
     return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+
+
+def write_split(lmodel, lp_path: Path, args, record) -> Path:
+    """Write the split formulation of the linopy model (speed_variants.split_dense) as MPS beside
+    lp_path, and record its size. Exact: every original column keeps its name and its value at the
+    optimum; the added columns (k<i>) and rows (q<i>) are the block copies and partial sums."""
+    import highspy
+    import speed_variants
+    h = lmodel.to_highspy(set_names=True)
+    lp = h.getLp()
+    del h
+    before = {"rows": lp.num_row_, "columns": lp.num_col_, "nnz": len(lp.a_matrix_.index_)}
+    lp2, stats = speed_variants.split_dense(lp, speed_variants.label_period(lmodel.variables),
+                                            speed_variants.label_period(lmodel.constraints),
+                                            args.split_dense, args.split_threshold)
+    del lp
+    gc.collect()
+    h2 = highspy.Highs()
+    h2.setOptionValue("output_flag", False)
+    h2.passModel(lp2)
+    stats.update({"before": before,
+                  "after": {"rows": lp2.num_row_, "columns": lp2.num_col_, "nnz": len(lp2.a_matrix_.index_)}})
+    del lp2
+    path = lp_path.with_suffix(".mps")
+    h2.writeModel(str(path))
+    del h2
+    gc.collect()
+    record["formulation"]["split_dense"].update(stats)
+    return path
 
 
 def _levels(names, values, rename=None) -> dict:
