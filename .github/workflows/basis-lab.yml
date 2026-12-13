@@ -1,0 +1,176 @@
+# Speed list items 9, 10 and 11: can a solved run's basis answer a nearby run faster than a fresh solve?
+#
+# models/linopy/basis_lab.py on a coarse build of a scenario (coarseN, N two-hour periods merged, so it
+# fits a GitHub-hosted runner): HiPO with crossover for a basis, then one test per job, run in parallel:
+#   ranging     item 11: HiGHS's cost ranging on that basis, timed;
+#   cost edits  item 10: a capacity cost changed, primal and dual simplex from the old basis against a
+#               fresh HiPO solve;
+#   neighbours  item 9: another scenario's LP (the same rows and columns, other fossil share bounds),
+#               dual and primal simplex from the old basis against a fresh HiPO solve.
+# Each job stays under 15 minutes (each restart is capped at reuse_limit seconds), so no live progress
+# is needed (rule 13). Each job's record (read, solve, ranging and simplex times, iterations, objectives,
+# peak memory) is in its artifact and the run summary.
+#
+# It runs on GitHub-hosted runners with no secrets. The input is CSIRO's DataUpLoad2050.gdx from the
+# public SEM collection (CC BY 4.0), as in builders.yml. No GAMS, no NUC, no GPU.
+name: basis-lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario whose solved basis is reused
+        default: Ren80
+      coarse:
+        description: "Two-hour periods merged (12 = daily steps; the full model does not fit a hosted runner)"
+        default: "12"
+      cost_edits:
+        description: "Cost edits, ';' separated, each 'GAMS-name pattern=factor' (one job each)"
+        default: "ElecConvCap(WindOn,*)=1.1;ElecConvCap(WindOn,*)=1.01;ElecConvCap(SolLargePV,*)=0.9"
+      neighbours:
+        description: "Neighbouring scenarios, comma separated (one job each)"
+        default: "Ren70,Ren90"
+      reuse_limit:
+        description: Time cap for each simplex start from the old basis, seconds
+        default: "240"
+      tolerance:
+        description: HiPO ipm_optimality_tolerance
+        default: "1e-4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: basis-lab
+  cancel-in-progress: false
+
+env:
+  SEM_VERSION: "5"
+  SEM_GDX: GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx
+  SEM_GDX_SHA256: b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      tests: ${{ steps.p.outputs.tests }}
+    steps:
+      - id: p
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          COARSE: ${{ inputs.coarse }}
+          EDITS: ${{ inputs.cost_edits }}
+          NEIGHBOURS: ${{ inputs.neighbours }}
+          LIMIT: ${{ inputs.reuse_limit }}
+          TOL: ${{ inputs.tolerance }}
+        run: |
+          scen='^(Fossil(97|95|90|80|70|60)|Even|Ren(60|70|80|90|95|97))$'
+          [[ "$SCENARIO" =~ $scen ]] || { echo "bad scenario"; exit 1; }
+          [[ "$COARSE" =~ ^(2|3|4|6|12|24)$ ]] || { echo "coarse must divide 4,380 periods: 2, 3, 4, 6, 12 or 24"; exit 1; }
+          [[ "$LIMIT" =~ ^[0-9]{1,3}$ ]] || { echo "reuse_limit: 1 to 999 seconds"; exit 1; }
+          [[ "$TOL" =~ ^[0-9](\.[0-9]+)?e-[0-9]{1,2}$ ]] || { echo "bad tolerance"; exit 1; }
+          tests='[{"kind":"ranging","arg":""}'
+          IFS=';' read -ra es <<< "$EDITS"
+          for e in "${es[@]}"; do
+            e=$(echo "$e" | xargs)
+            [[ -z "$e" ]] && continue
+            [[ "$e" =~ ^[A-Za-z]+\([A-Za-z0-9_,*?]+\)=[0-9]+(\.[0-9]+)?$ ]] || { echo "bad cost edit '$e'"; exit 1; }
+            tests+=",{\"kind\":\"edit\",\"arg\":\"$e\"}"
+          done
+          IFS=',' read -ra ns <<< "${NEIGHBOURS// /}"
+          for n in "${ns[@]}"; do
+            [[ -z "$n" ]] && continue
+            [[ "$n" =~ $scen && "$n" != "$SCENARIO" ]] || { echo "bad neighbour '$n'"; exit 1; }
+            tests+=",{\"kind\":\"neighbour\",\"arg\":\"$n\"}"
+          done
+          tests+=']'
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "$tests" | jq .
+
+  lab:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJSON(needs.plan.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Build gdxdump (GAMS-dev/gdx, MIT)
+        run: bash scripts/build_gdx.sh gdx
+
+      - uses: actions/cache@v4
+        id: sem
+        with:
+          path: sem
+          key: sem-gdx-${{ env.SEM_GDX_SHA256 }}
+
+      - name: Download CSIRO's DataUpLoad2050.gdx
+        if: steps.sem.outputs.cache-hit != 'true'
+        run: python3 -I scripts/fetch_sem.py --version "$SEM_VERSION" --include "$SEM_GDX" --dest sem
+
+      - name: Check its checksum
+        run: |
+          got=$(sha256sum "sem/$SEM_GDX" | cut -d' ' -f1)
+          [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
+
+      - name: Build and run the lab
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          COARSE: ${{ inputs.coarse }}
+          KIND: ${{ matrix.test.kind }}
+          ARG: ${{ matrix.test.arg }}
+          LIMIT: ${{ inputs.reuse_limit }}
+          TOL: ${{ inputs.tolerance }}
+        run: |
+          export PATH="$PWD/gdx:$PATH" LD_LIBRARY_PATH="$PWD/gdx"
+          build() {
+            python3 -I models/linopy/speed_variants.py --gdx "sem/$SEM_GDX" --scenario "$1" --variant "coarse$COARSE" \
+              --gams-names --out-dir "lp/$1" > "lp-$1.log" 2>&1 || { tail -30 "lp-$1.log"; exit 1; }
+          }
+          build "$SCENARIO"
+          args=(--lp "lp/$SCENARIO/$SCENARIO-coarse$COARSE.mps.gz" --threads "$(nproc)" --tolerance "$TOL"
+                --option "presolve_rule_off 4096" --reuse-limit "$LIMIT" --time-limit 600 --out record.json)
+          case "$KIND" in
+            ranging) ;;
+            edit) args+=(--no-ranging --cold --cost-edit "$ARG") ;;
+            neighbour) build "$ARG"; args+=(--no-ranging --cold --neighbour "lp/$ARG/$ARG-coarse$COARSE.mps.gz") ;;
+          esac
+          lscpu | grep -E "Model name|^CPU\(s\)" | tee cpu.txt
+          /usr/bin/time -v -o time.txt python3 -I models/linopy/basis_lab.py "${args[@]}" > lab.log
+          jq --arg kind "$KIND" --arg arg "$ARG" --arg coarse "$COARSE" --arg commit "$GITHUB_SHA" \
+             --arg cpu "$(grep 'Model name' cpu.txt | sed 's/.*: *//')" \
+             '. + {test: $kind, test_arg: $arg, coarse: ($coarse | tonumber), model_commit: $commit, cpu: $cpu}
+              | del(.ranging.columns)' record.json > summary.json
+          {
+            echo "### $SCENARIO coarse$COARSE: $KIND $ARG"
+            echo
+            echo '```json'
+            cat summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: basis-lab-${{ github.run_id }}-${{ strategy.job-index }}
+          path: |
+            record.json
+            summary.json
+            lab.log
+            time.txt
+            lp/*/lp.json
+          if-no-files-found: ignore
+          retention-days: 30
