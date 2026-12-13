@@ -94,17 +94,23 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     t = time.time()
     rep = report.compute(args.scenario, levels, pd_, sv)
     report.write_dumps(tmp / "report", rep, param_data, sv)
-    # slcoe: the solved view (fuel at the prices the solve used, coal 4.4 $/GJ, A-series in the
-    # assumptions register); slcoe_csiro_reporting: CSIRO's reporting view ($4/GJ coal), from results.csv.
-    record["result"]["slcoe"] = next(iter(rep["AverageCost"].values()), None)
-    record["result"]["slcoe_view"] = "solved"
+    # slcoe: average cost as SEM reports it (the csiro_reporting view: annual cost at the reported fuel
+    # prices, coal $4/GJ, over demand), from results.csv; None without an optimal solve.
+    # average_cost_at_solve_prices: GAMS's AverageCost at the prices the solve used (coal 4.4 $/GJ,
+    # A-series in the assumptions register), i.e. the cost items of the objective over demand. It sits
+    # above slcoe by the ratio of objective to reported annual cost (about 1.0035 for Ren80, 1.026 for
+    # Fossil97). Until 13 December 2026 this value was the record's slcoe.
+    record["result"]["slcoe"] = None
+    record["result"]["slcoe_view"] = "csiro_reporting"
+    record["result"]["average_cost_at_solve_prices"] = next(iter(rep["AverageCost"].values()), None)
     if status_ok:
         subprocess.run([sys.executable, str(ROOT / "scripts/sem_results.py"), str(tmp / "report"), str(tmp / "results.csv")], check=True)
         import csv
         with open(tmp / "results.csv", newline="") as f:
             for r in csv.DictReader(f):
                 if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] == "csiro_reporting":
-                    record["result"]["slcoe_csiro_reporting"] = float(r["value"])
+                    record["result"]["slcoe"] = float(r["value"])
+                    record["result"]["slcoe_csiro_reporting"] = float(r["value"])  # the same, kept for older readers
         checks = {}
         for view, suffix in (("csiro_reporting", ""), ("solved", "-solved")):
             subprocess.run([sys.executable, str(ROOT / "scripts/compare_results.py"), "--results", str(tmp / "results.csv"),
