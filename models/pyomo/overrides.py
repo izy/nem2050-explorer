@@ -33,7 +33,8 @@ A case may also set "weather_year" (2011 to 2025), "model": options for extensio
 changes that are off unless asked for), "traces": {"step_hours": 2, 1 or 0.5, "method": "sample"
 or "mean"} (traces.py: dt becomes the step and the demand, wind, solar and hydro traces come from
 a file scripts/build_traces.py writes), and list "requires": model changes it needs that are not
-built yet. A case with an empty "requires" is run-ready.
+built yet. A case with an empty "requires" is run-ready, unless it is "report_only": the name of a
+script that computes the case from a solved run's results, with no solve of its own.
 """
 from __future__ import annotations
 
@@ -74,7 +75,9 @@ def get_case(tests: dict, test_id: str, case: str) -> dict:
 
 
 def run_ready(case: dict) -> bool:
-    return not case.get("requires")
+    """A case the model can be built and solved for. A "report_only" case (C15's rooftop cost) needs
+    no solve: it names the script that computes it from a run's results."""
+    return not case.get("requires") and not case.get("report_only")
 
 
 def annuity(rate: float, life: float, build: float) -> float:
