@@ -306,6 +306,26 @@ def apply_model_options(m: linopy.Model, d: "Data", sv: dict, options: dict, obj
         extra = term if extra is None else extra + term
         log.append({"unserved_energy": {"cost": cost, "cap_share": share}})
 
+    if options.get("copperplate_within_states"):
+        if "unserved_energy" in options:
+            raise ValueError("copperplate_within_states and unserved_energy both replace the demand balance")
+        Ra = d.Ra
+        rmap = dict(sem.generate_sets.generate_RMap())
+        pairs = extensions.intra_state_pairs(rmap.items())
+        intra = xr.DataArray([[(r, ra) in pairs for ra in Ra] for r in R], coords=[R, Ra])
+        exp_, txc = m.variables["ElecRegionExport"], m.variables["TxCap"]
+        allow_tx = (d.par("TxCapCost", R, Ra) != 0).astype(float)
+        m.remove_constraints("ConMaxElecTx")
+        keep = (~intra).expand_dims(h=H).transpose("Region", "Region_al", "h")
+        m.add_constraints(exp_ - allow_tx * txc <= d.par("TxCapExisting", R, Ra), name="ConMaxElecTx", mask=keep)
+        old = m.constraints["ConElecDemandSupplyBalance"]
+        lhs, rhs = old.lhs, old.rhs
+        same = (exp_ * intra.astype(float)).sum("Region").rename({"Region_al": "Region"})
+        m.remove_constraints("ConElecDemandSupplyBalance")
+        m.add_constraints(lhs - float(sv["ImportElecTxLossFactor"]) * same <= rhs, name="ConElecDemandSupplyBalanceState")
+        log.append({"copperplate_within_states": True, "links": len(pairs),
+                    "ConMaxElecTx_rows_off": int(intra.sum()) * len(H)})
+
     for n in options.get("deactivate", []):
         m.remove_constraints(n)
     if options.get("deactivate"):
