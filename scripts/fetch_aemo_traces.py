@@ -13,6 +13,11 @@ its size and SHA-256), so a model run can name exactly which traces it used. A f
 recorded in the manifest with the same size, SHA-256 and modification time is not hashed again,
 so a batch run only reads what it fetched.
 
+AEMO's site refuses downloads from scripts (HTTP 403), so the zips can also come from a GitHub
+release that holds copies of them (--github-release OWNER/REPO TAG). The release's assets are
+matched to the list by name (GitHub turns spaces into dots) and kept only if their SHA-256 matches
+the list, as for AEMO's own URLs. A private repository's release needs a read token in GH_TOKEN.
+
 Exit codes: 0 done; 1 a file failed its size or SHA-256 check, or another error; 3 AEMO refused
 the download (HTTP 401, 403 or 429), so a script cannot fetch it as things stand.
 
@@ -30,17 +35,20 @@ import datetime as dt
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "data" / "aemo" / "isp2026-traces.csv"
 USER_AGENT = "nem2050-explorer-fetch-aemo-traces/1.0"
+GITHUB_API = "https://api.github.com"
 CHUNK = 1 << 20
 REFUSED = {401, 403, 429}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.()+-]*\.zip$")
@@ -80,8 +88,55 @@ def read_list(path: Path) -> list[dict]:
     return rows
 
 
-def download(url: str, part: Path, size: int, attempts: int = 4) -> None:
-    """Fetch url into part, resuming a partial file where the server allows ranges."""
+def asset_key(name: str) -> str:
+    """A file name as GitHub stores a release asset's name: runs of other characters become dots."""
+    return re.sub(r"[^A-Za-z0-9_.+-]+", ".", name).lower()
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def release_assets(repo: str, tag: str, token: str | None) -> dict[str, str]:
+    """Asset API URLs of a GitHub release, by asset_key of their names."""
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    url = f"{GITHUB_API}/repos/{repo}/releases/tags/{urllib.parse.quote(tag)}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as resp:
+        rel = json.load(resp)
+    assets, page = {}, 1
+    while True:
+        u = f"{GITHUB_API}/repos/{repo}/releases/{rel['id']}/assets?per_page=100&page={page}"
+        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=60) as resp:
+            batch = json.load(resp)
+        for a in batch:
+            assets[asset_key(a["name"])] = a["url"]
+        if len(batch) < 100:
+            return assets
+        page += 1
+
+
+def asset_location(api_url: str, token: str | None) -> str:
+    """The short-lived download link of a release asset. The token goes to GitHub's API only,
+    never to the storage host it redirects to."""
+    headers = {"Accept": "application/octet-stream", "User-Agent": USER_AGENT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(api_url, headers=headers), timeout=60) as resp:
+            raise OSError(f"{api_url}: expected a redirect, got HTTP {resp.status}")
+    except urllib.error.HTTPError as exc:
+        if exc.code in (301, 302, 303, 307, 308) and exc.headers.get("Location"):
+            return exc.headers["Location"]
+        raise
+
+
+def download(url, part: Path, size: int, attempts: int = 4) -> None:
+    """Fetch url into part, resuming a partial file where the server allows ranges. url may be a
+    function returning a fresh link for each attempt."""
     for attempt in range(1, attempts + 1):
         have = part.stat().st_size if part.exists() else 0
         if have > size:
@@ -93,7 +148,8 @@ def download(url: str, part: Path, size: int, attempts: int = 4) -> None:
         if have:
             headers["Range"] = f"bytes={have}-"
         try:
-            req = urllib.request.Request(url, headers=headers)
+            link = url() if callable(url) else url
+            req = urllib.request.Request(link, headers=headers)
             with urllib.request.urlopen(req, timeout=120) as resp:
                 mode = "ab" if have and resp.status == 206 else "wb"
                 with part.open(mode) as out:
@@ -104,14 +160,14 @@ def download(url: str, part: Path, size: int, attempts: int = 4) -> None:
             return
         except urllib.error.HTTPError as exc:
             if exc.code in REFUSED:
-                raise Refused(f"HTTP {exc.code} from {url}") from exc
+                raise Refused(f"HTTP {exc.code} from {link.split('?')[0]}") from exc
             if exc.code == 416:  # range not satisfiable: start again
                 part.unlink(missing_ok=True)
             err: Exception = exc
         except OSError as exc:
             err = exc
         if attempt == attempts:
-            raise OSError(f"{url}: {err}")
+            raise OSError(f"{link.split('?')[0]}: {err}")
         wait = 2 ** attempt
         print(f"  retry {attempt}/{attempts - 1} in {wait}s: {err}", file=sys.stderr)
         time.sleep(wait)
@@ -124,6 +180,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--include", action="append", default=[], help="glob on file names; repeatable (default: all)")
     ap.add_argument("--max-files", type=int, default=0, help="fetch at most this many missing files (0: no limit)")
     ap.add_argument("--list", action="store_true", help="list the files and sizes, download nothing")
+    ap.add_argument("--github-release", nargs=2, metavar=("OWNER/REPO", "TAG"),
+                    help="take the zips from this GitHub release's assets instead of AEMO's URLs (token: GH_TOKEN)")
     args = ap.parse_args(argv)
 
     rows = read_list(args.list_file)
@@ -137,6 +195,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.dest is None:
         ap.error("--dest is required unless --list is given")
+
+    source = "AEMO's public URLs"
+    if args.github_release:
+        repo, tag = args.github_release
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+            ap.error("--github-release takes OWNER/REPO TAG")
+        token = os.environ.get("GH_TOKEN") or None
+        assets = release_assets(repo, tag, token)
+        source = f"GitHub release {repo}@{tag}"
+        for r in rows:
+            api = assets.get(asset_key(r["file"]))
+            r["url"] = (lambda api=api: asset_location(api, token)) if api else None
+        print(f"{sum(1 for r in rows if r['url'])} of {len(rows)} files are in {source}")
 
     args.dest.mkdir(parents=True, exist_ok=True)
     manifest_path = args.dest / "manifest.json"
@@ -155,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
         if target.exists() and target.stat().st_size == r["size"] and sha256_of(target) == r["sha256"]:
             print(f"have  {r['file']}")
         else:
-            if refused or budget == 0:
+            if refused or budget == 0 or r["url"] is None:
                 continue
             budget -= 1
             part = target.with_name(target.name + ".part")
@@ -191,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     all_rows = read_list(args.list_file)
     manifest = {
         "source": "AEMO 2026 Integrated System Plan, sub-regional demand traces",
+        "fetched_from": source,
         "attribution": "Australian Energy Market Operator (AEMO), used under AEMO's copyright permission",
         "list": args.list_file.name,
         "list_sha256": sha256_of(args.list_file),

@@ -22,7 +22,29 @@ FILES = {"/a": b"a" * 3000, "/b": b"bb" * 2000, "/c": b"c" * 10, "/refused": b"r
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    seen_auth = {}
+
+    def send_json(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        Handler.seen_auth[self.path.split("?")[0]] = self.headers.get("Authorization")
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        if self.path == "/repos/o/r/releases/tags/t":
+            return self.send_json({"id": 7})
+        if self.path.startswith("/repos/o/r/releases/7/assets"):
+            return self.send_json([{"name": "A.one.zip", "url": f"{base}/api-assets/1"}])
+        if self.path == "/api-assets/1":
+            self.send_response(302)
+            self.send_header("Location", f"{base}/a?sig=x")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.path = self.path.split("?")[0]
         if self.path == "/refused":
             self.send_error(403)
             return
@@ -98,6 +120,23 @@ class Fetch(unittest.TestCase):
         rc = fat.main(["--list-file", str(lst), "--dest", str(self.dest)])
         self.assertEqual(rc, 3)
         self.assertFalse((self.dest / "A.zip").exists())
+
+    def test_github_release_source(self):
+        lst = self.write_list([("A one.zip", "/a", None), ("Not uploaded.zip", "/b", None)])
+        fat.GITHUB_API, old = self.base, fat.GITHUB_API
+        import os
+        os.environ["GH_TOKEN"] = "test-token"
+        try:
+            rc = fat.main(["--list-file", str(lst), "--dest", str(self.dest), "--github-release", "o/r", "t"])
+        finally:
+            fat.GITHUB_API = old
+            del os.environ["GH_TOKEN"]
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.dest / "A one.zip").read_bytes(), FILES["/a"])
+        man = json.loads((self.dest / "manifest.json").read_text())
+        self.assertEqual((man["files_held"], man["complete"]), (1, False))
+        self.assertEqual(Handler.seen_auth["/api-assets/1"], "Bearer test-token")
+        self.assertIsNone(Handler.seen_auth["/a"])  # the token never goes to the storage host
 
     def test_unsafe_name_rejected(self):
         lst = self.write_list([("../x.zip", "/c", None)])
