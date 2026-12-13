@@ -1,0 +1,114 @@
+# Check that the linopy port (the production builder) and the Pyomo port build the same LP.
+#
+# linopy builds the model since Isaac's decision of 13 December 2026; the Pyomo port is kept as a
+# check on it. On every pull request or push to main that touches the model, this builds Renewable
+# 70% (or the scenario given when run by hand) with both and compares the two LP files row by row
+# and column by column (scripts/check_builders.py, scripts/compare_lp.py). Nothing is solved.
+#
+# It runs on a GitHub-hosted runner with no secrets. The input is CSIRO's DataUpLoad2050.gdx from
+# the public SEM collection (CC BY 4.0), downloaded with scripts/fetch_sem.py and checked against
+# its SHA-256, and read with gdxdump from GAMS-dev/gdx (MIT), built here. No GAMS.
+name: builders
+
+on:
+  pull_request:
+    paths:
+      - "models/**"
+      - "scripts/check_builders.py"
+      - "scripts/compare_lp.py"
+      - "requirements.txt"
+      - ".github/workflows/builders.yml"
+  push:
+    branches: [main]
+    paths:
+      - "models/**"
+      - "scripts/check_builders.py"
+      - "scripts/compare_lp.py"
+      - "requirements.txt"
+      - ".github/workflows/builders.yml"
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scenario to build with both builders"
+        default: Ren70
+      test:
+        description: "Optional both-ways test case to apply to both builds, such as C01 (run_sem.py --test)"
+        default: ""
+      case:
+        description: "With test: its case, such as low or high"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builders-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SEM_VERSION: "5"
+  SEM_GDX: GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx
+  SEM_GDX_SHA256: b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d
+
+jobs:
+  same-lp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Build gdxdump (GAMS-dev/gdx, MIT)
+        run: bash scripts/build_gdx.sh gdx && ls -la gdx
+
+      - uses: actions/cache@v4
+        id: sem
+        with:
+          path: sem
+          key: sem-gdx-${{ env.SEM_GDX_SHA256 }}
+
+      - name: Download CSIRO's DataUpLoad2050.gdx
+        if: steps.sem.outputs.cache-hit != 'true'
+        run: python3 -I scripts/fetch_sem.py --version "$SEM_VERSION" --include "$SEM_GDX" --dest sem
+
+      - name: Check its checksum
+        run: |
+          got=$(sha256sum "sem/$SEM_GDX" | cut -d' ' -f1)
+          [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
+
+      - name: Build with linopy and Pyomo, and compare the LPs
+        env:
+          SCENARIO: ${{ inputs.scenario || 'Ren70' }}
+          TEST: ${{ inputs.test }}
+          CASE: ${{ inputs.case }}
+        run: |
+          extra=()
+          [[ -n "$TEST" ]] && extra+=(--test "$TEST")
+          [[ -n "$CASE" ]] && extra+=(--case "$CASE")
+          set +e
+          NEM_GDXDUMP="$PWD/gdx/gdxdump" python3 -I scripts/check_builders.py --gdx "sem/$SEM_GDX" \
+            --scenario "$SCENARIO" --out out "${extra[@]}"
+          rc=$?
+          set -e
+          [[ -f out/summary.md ]] && cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: builders-${{ github.run_id }}
+          path: |
+            out/summary.md
+            out/compare.json
+            out/*/run-record.json
+          if-no-files-found: ignore
+          retention-days: 30
