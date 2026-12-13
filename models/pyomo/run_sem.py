@@ -108,7 +108,8 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
         import csv
         with open(tmp / "results.csv", newline="") as f:
             for r in csv.DictReader(f):
-                if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] == "csiro_reporting":
+                if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] in ("csiro_reporting", "both"):
+                    # "both": the two views agree (no coal in the mix), so sem_results.py writes one row.
                     record["result"]["slcoe"] = float(r["value"])
                     record["result"]["slcoe_csiro_reporting"] = float(r["value"])  # the same, kept for older readers
         checks = {}
