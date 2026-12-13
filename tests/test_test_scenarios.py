@@ -152,7 +152,8 @@ class AgainstData(unittest.TestCase):
         tests = ov.load()
         base, _ = sem_linopy.build(self.sv, self.raw, "Ren70")
         expect = {("C18", "unserved_energy"): (65700, 5), ("C13", "supply_cap"): (0, 1),
-                  ("C17", "phes159"): (0, -1), ("C20", "high"): (0, -2), ("C20", "intensity"): (0, -1)}
+                  ("C17", "phes159"): (0, -1), ("C20", "high"): (0, -2), ("C20", "intensity"): (0, -1),
+                  ("C10", "low"): (0, -36 * 4380)}
         for (tid, name), (dv, dc) in expect.items():
             c = ov.get_case(tests, tid, name)
             m, _ = sem_linopy.build(ov.apply_scalars(c, self.sv), self.raw, "Ren70", case=c)

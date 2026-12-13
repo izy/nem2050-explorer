@@ -11,5 +11,6 @@
 | C17 | phes159 | yes | 4993627 | 3351210 | 14199493 |
 | C15 | v2g | yes | 4993628 | 3351210 | 14199494 |
 | C06 | mean_2h | yes | 4993628 | 3351210 | 14203669 |
+| C10 | low | yes | 4835948 | 3351210 | 13954214 |
 
 C06 low (hourly) was not compared this way: the two LP files (2.0 GB and 0.9 GB) need more memory than the 15 GB machine had. Its Pyomo build was checked instead with `scripts/check_test_scenarios.py --builder pyomo` (see dry-run-pyomo-c06.md).

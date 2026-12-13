@@ -1016,10 +1016,19 @@
    "assumption": "Geography",
    "cases": {
     "low": {
-     "label": "5 regions",
+     "label": "Each state as one node: links between sub-regions of the same state unlimited and lossless",
+     "changes": [],
+     "requires": [],
+     "note": "Our approximation of a 5-region model: it removes the network limits and losses inside each state but keeps the 15 sub-regions' demand, wind, solar and hydro traces and resource limits",
+     "model": {
+      "copperplate_within_states": true
+     }
+    },
+    "aggregated": {
+     "label": "5 regions, with demand, traces and resources aggregated",
      "changes": [],
      "requires": [
-      "Regions, traces and transmission aggregated from 15 to 5"
+      "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
      ]
     }
    }

@@ -91,6 +91,19 @@
     "cols": 3351210,
     "nnz": 14203669
    }
+  },
+  {
+   "test": "C10",
+   "case": "low",
+   "same_lp": true,
+   "rows": 4835948,
+   "columns": 3351210,
+   "nonzeros": 13954214,
+   "pyomo": {
+    "rows": 4835948,
+    "cols": 3351210,
+    "nnz": 13954214
+   }
   }
  ]
 }
