@@ -684,6 +684,15 @@ def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
     return n
 
 
+def highs_options_for(mods: list[str]) -> str:
+    """The HiGHS options a variant's modifiers ask for (items 3 and 5), which the solve appends after its
+    own (ops highs/solve_lp.sh): -ipx and -dual replace HiPO, -xover turns crossover on."""
+    if "ipx" in mods and "dual" in mods:
+        raise SystemExit("-ipx and -dual are two different solvers")
+    hopts = {"ipx": ["solver ipx"], "dual": ["solver simplex", "simplex_strategy 1"], "xover": ["run_crossover on"]}
+    return ";".join(o for k in ("ipx", "dual", "xover") if k in mods for o in hopts[k])
+
+
 def main() -> int:
     if sys.argv[1:2] == ["--expand"]:
         if len(sys.argv) != 5:
@@ -700,7 +709,8 @@ def main() -> int:
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split, fixN (N = periods merged), weeksK, weeksK-split or fixwK "
                     "(K representative weeks); base and split take "
-                    "modifiers -gw (unit rescaling), -prune and -xover (crossover on), e.g. split-gw-prune")
+                    "modifiers -gw (unit rescaling), -prune, -xover (crossover on), -ipx (IPX instead of HiPO) and "
+                    "-dual (dual simplex instead of HiPO), e.g. split-gw-prune")
     ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)
@@ -712,10 +722,11 @@ def main() -> int:
                     help="fixN: a HiGHS option for stage 1 (repeatable)")
     a = ap.parse_args()
     mods = []
-    m_ = re.fullmatch(r"(base|split)((?:-(?:gw|prune|xover))+)", a.variant)
+    m_ = re.fullmatch(r"(base|split)((?:-(?:gw|prune|xover|ipx|dual))+)", a.variant)
     base_variant = a.variant
     if m_:
         base_variant, mods = m_.group(1), m_.group(2).strip("-").split("-")
+    highs_options_for(mods)  # refuses -ipx with -dual before anything is built
     mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix(w?)([0-9]+)|weeks([0-9]+)(-split)?)", base_variant)
     if not mt:
         raise SystemExit(f"unknown variant {a.variant!r}")
@@ -779,7 +790,7 @@ def main() -> int:
     rec["rows"], rec["columns"], rec["nnz"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
     # split: HiGHS's doubleton-equation and free-column rules are left on (only the aggregator, 4096,
     # is off, as for every reference run); measured locally, the split LP keeps its small fronts.
-    rec["highs_options"] = "run_crossover on" if "xover" in mods else ""
+    rec["highs_options"] = highs_options_for(mods)
     rec["modifiers"] = mods
     a.out_dir.mkdir(parents=True, exist_ok=True)
     mps = a.out_dir / f"{rec['label']}.mps"

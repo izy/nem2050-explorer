@@ -294,6 +294,15 @@ class PruneAndRescale(unittest.TestCase):
 
 @unittest.skipIf(sv is None, "needs highspy, linopy and the model")
 class Helpers(unittest.TestCase):
+    def test_solver_modifiers(self):
+        self.assertEqual(sv.highs_options_for([]), "")
+        self.assertEqual(sv.highs_options_for(["xover"]), "run_crossover on")
+        self.assertEqual(sv.highs_options_for(["gw", "ipx"]), "solver ipx")
+        self.assertEqual(sv.highs_options_for(["dual", "prune"]), "solver simplex;simplex_strategy 1")
+        self.assertEqual(sv.highs_options_for(["xover", "ipx"]), "solver ipx;run_crossover on")
+        with self.assertRaises(SystemExit):
+            sv.highs_options_for(["ipx", "dual"])
+
     def test_coarse_data_averages_each_group(self):
         pd_ = {"ElecDemand": {("NQ", 1): 10.0, ("NQ", 2): 20.0, ("NQ", 3): 30.0, ("NQ", 4): 50.0},
                "VREprofile": {("WindOn", "NQ", 1): 0.2, ("WindOn", "NQ", 2): 0.4},
