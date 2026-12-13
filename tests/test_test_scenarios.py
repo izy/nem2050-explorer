@@ -24,6 +24,12 @@ def have_gdx() -> bool:
     return bool(gdx and Path(gdx).exists() and (os.environ.get("NEM_GDXDUMP") or shutil.which("gdxdump")))
 
 
+def traces_built(case) -> bool:
+    import traces
+    step, method = traces.check_spec(case["traces"])
+    return (traces.default_dir() / traces.file_name(str(case.get("weather_year") or "2011"), step, method)).exists()
+
+
 class Definitions(unittest.TestCase):
     def setUp(self):
         self.tests = ov.load()
@@ -42,7 +48,8 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("model"), f"{tid} {name} changes nothing")
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("model") or c.get("traces"),
+                                    f"{tid} {name} changes nothing")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
                     self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
@@ -130,7 +137,7 @@ class AgainstData(unittest.TestCase):
         for tid, t in tests["tests"].items():
             for name in t["cases"]:
                 c = ov.get_case(tests, tid, name)
-                if not ov.run_ready(c):
+                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)):
                     continue
                 sv = ov.apply_scalars(c, self.sv)
                 sem.scenario_param_data(self.raw, "Ren70", case=c, sv=sv)

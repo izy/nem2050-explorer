@@ -44,9 +44,6 @@ try:
 except ImportError:
     pass
 
-LAST_H = sem.h_list[-1]
-
-
 def _index(values, name):
     return pd.Index(values, name=name)
 
@@ -54,13 +51,13 @@ def _index(values, name):
 class Data:
     """One scenario's parameters as xarray arrays (0 where GAMS has no value, as Pyomo's default)."""
 
-    def __init__(self, pd_: dict):
+    def __init__(self, pd_: dict, h_list: list | None = None):
         self.pd_ = pd_
         self.G = _index(sem.GenTech_list, "GenTech")
         self.R = _index(sem.Region_list, "Region")
         self.Ra = _index(sem.Region_list, "Region_al")
         self.ST = _index(sem.ElecStoTech_list, "ElecStoTech")
-        self.H = _index(sem.h_list, "h")
+        self.H = _index(h_list or sem.h_list, "h")  # 1 .. 8760/dt (change T3)
         self.R5 = _index(sem.Region5_list, "Region5")
 
     def par(self, name: str, *idx: pd.Index) -> xr.DataArray:
@@ -81,8 +78,9 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     case (models/pyomo/overrides.py, change T1), applied to the data as the Pyomo port applies it;
     scalar_values is then the scalar data after overrides.apply_scalars."""
     pd_ = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, case=case, sv=scalar_values)
-    d = Data(pd_)
+    d = Data(pd_, sem.periods(scalar_values["dt"]))
     G, R, Ra, ST, H, R5 = d.G, d.R, d.Ra, d.ST, d.H, d.R5
+    LAST_H = int(H[-1])  # 4380 at SEM's 2-hour steps
     F = sem.FuelGenTech_list
     V = sem.VREGenTech_list
     sv = scalar_values

@@ -775,18 +775,34 @@
    "assumption": "Time resolution",
    "cases": {
     "low": {
-     "label": "Hourly steps",
+     "label": "Hourly steps (8,760 a year), each hour's last half-hour as SEM samples",
      "changes": [],
-     "requires": [
-      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
-     ]
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step",
+     "traces": {
+      "step_hours": 1,
+      "method": "sample"
+     }
     },
     "high": {
-     "label": "Half-hourly steps",
+     "label": "Half-hourly steps (17,520 a year), the source data's own resolution",
      "changes": [],
-     "requires": [
-      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
-     ]
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; about four times the 2-hourly model's size, so Ren70 and Ren97 only",
+     "traces": {
+      "step_hours": 0.5,
+      "method": "sample"
+     }
+    },
+    "mean_2h": {
+     "label": "2-hour steps, each the mean of its four half-hours instead of the last one",
+     "changes": [],
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; separates the effect of sampling from the effect of the step",
+     "traces": {
+      "step_hours": 2,
+      "method": "mean"
+     }
     }
    }
   },

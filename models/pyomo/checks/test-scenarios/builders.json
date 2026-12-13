@@ -78,6 +78,19 @@
     "cols": 3351210,
     "nnz": 14199494
    }
+  },
+  {
+   "test": "C06",
+   "case": "mean_2h",
+   "same_lp": true,
+   "rows": 4993628,
+   "columns": 3351210,
+   "nonzeros": 14203669,
+   "pyomo": {
+    "rows": 4993628,
+    "cols": 3351210,
+    "nnz": 14203669
+   }
   }
  ]
 }

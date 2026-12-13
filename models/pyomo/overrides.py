@@ -30,7 +30,9 @@ annuity factors are computed again with LoadData2050.gms lines 483-485:
     (1+r)^build * r(1+r)^life / ((1+r)^life - 1)
 
 A case may also set "weather_year" (2011 to 2025), "model": options for extensions.py (model
-changes that are off unless asked for), and list "requires": model changes it needs that are not
+changes that are off unless asked for), "traces": {"step_hours": 2, 1 or 0.5, "method": "sample"
+or "mean"} (traces.py: dt becomes the step and the demand, wind, solar and hydro traces come from
+a file scripts/build_traces.py writes), and list "requires": model changes it needs that are not
 built yet. A case with an empty "requires" is run-ready.
 """
 from __future__ import annotations
@@ -104,6 +106,9 @@ def apply_scalars(case: dict, sv: dict) -> dict:
     """The scalar values the abstract model is built with, after the case's scalar changes."""
     sv = dict(sv)
     touched = False
+    if case.get("traces"):  # change T3: dt is the traces' step
+        import traces
+        sv["dt"], _ = traces.check_spec(case["traces"])
     for ch in case.get("changes", []):
         if "scalar" in ch:
             if ch["scalar"] not in sv:
@@ -182,4 +187,4 @@ def summary(case: dict, log: list) -> dict:
     """What the run record keeps about the case."""
     return {"test": case["test"], "case": case["case"], "label": case.get("label"),
             "file": case.get("file"), "weather_year": case.get("weather_year"),
-            "changes": log}
+            "traces": case.get("traces_log") or case.get("traces"), "changes": log}
