@@ -1,8 +1,12 @@
 # SEM 2026-27 in linopy
 
 `sem_linopy.py` builds the same linear program as the Pyomo port (`models/pyomo/`), with
-[linopy](https://github.com/PyPSA/linopy) (MIT). It exists for step 2 of the plan: compare the two
-on the real model, then pick the production version.
+[linopy](https://github.com/PyPSA/linopy) (MIT). It is the production builder: `run_sem.py` builds
+with it by default (with `--solver highs`), after the side-by-side comparison on the real model and
+Isaac's decision of 13 December 2026. The Pyomo port is kept as a check on it: the `builders`
+workflow builds Renewable 70% with both on every model change and fails if the LPs differ
+(`scripts/check_builders.py`). The in-memory paths (`--solver cuopt` or `highs-mem`) and `--from-lp`
+still build with Pyomo.
 
 - **Same equations.** Each constraint follows CSIRO's 2026-27 GAMS model, with the GAMS line
   quoted above it, as the Pyomo port does.
