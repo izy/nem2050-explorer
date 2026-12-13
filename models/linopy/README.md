@@ -61,3 +61,22 @@ The period set `h` is 1 .. 8760/dt, from the scenario's scalar data (`sem.period
 ## Several weather years (change T4, test C08)
 
 A case's `weather_years` lays the years' periods end to end (`models/pyomo/multiyear.py`): the state-of-charge balances skip each year's last period, `ConStoNetSOCYear`, `ConHydroInitSoCYear` and `ConMaxAnnFuelElecProdYear` replace their single-year rows, indexed by each year's first period, and the operating cost coefficients are divided by the number of years. With one year none of this runs. The Pyomo port builds the same LP (`scripts/compare_builders.py`, two years of 2011 at 4-hour steps).
+
+## Speed variants (`speed_variants.py`)
+
+`speed_variants.py` writes the scenario's LP in another shape, for the speed tests (the ops
+repository's `speed-lab` workflow). `split` is exact: each capacity column that appears in every
+period's rows gets a copy per block of 60 periods, tied back to it by an equality row, and each
+annual-sum row is built from per-block partial sums (one per coefficient sign, each at least 0).
+The optimum and every original column's value are the same as the base LP's; HiGHS's interior
+point solver (HiPO) factorises it about ten times more cheaply, because no single front holds all
+4,380 periods. On the NUC it solved Renewable 80% in 849 s (speed-lab #1, +2.6 ppm against the
+GAMS reference) and Fossil 97% in 1,166 s against 3,741 s (speed-lab #7, −1.7 ppm).
+
+`coarseN` (N two-hour periods merged, data averaged) and `fixN` (capacities from a coarseN solve,
+fixed, peaking plant free) are approximations and their records say so (`"exact": false`).
+`tests/test_speed_variants.py` checks on a small model that the split gives the same optimum.
+
+```
+python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split --out-dir out/lp/0
+```
