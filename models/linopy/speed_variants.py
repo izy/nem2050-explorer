@@ -202,6 +202,127 @@ def split_dense(lp, vh: np.ndarray, ch: np.ndarray, block: int, threshold: int =
     return new, stats
 
 
+def prune(lp, passes: int = 4):
+    """Exact LP-level pruning, the "prune the model" idea, before HiGHS's own presolve sees it.
+    Each pass removes: explicit zero entries; fixed columns (lb = ub, moved into the row bounds
+    and the objective offset); columns that can only hurt (lower bound 0, cost >= 0, and every
+    entry makes its row harder: >= 0 in a row with only an upper bound, <= 0 in a row with only a
+    lower bound; no equality rows), which are 0 at an optimum, so disallowed tech-region pairs and
+    zero-capacity options go; empty columns at their cheaper bound; empty rows; and singleton rows,
+    turned into column bounds. The optimum and every kept column's value are unchanged.
+    Returns (new HighsLp, stats)."""
+    import highspy
+    import scipy.sparse as sp
+    inf = highspy.kHighsInf
+    nr, nc = lp.num_row_, lp.num_col_
+    A = sp.csc_matrix((np.asarray(lp.a_matrix_.value_, dtype=float), np.asarray(lp.a_matrix_.index_),
+                       np.asarray(lp.a_matrix_.start_)), shape=(nr, nc))
+    c = np.asarray(lp.col_cost_, dtype=float).copy()
+    cl, cu = np.asarray(lp.col_lower_, dtype=float).copy(), np.asarray(lp.col_upper_, dtype=float).copy()
+    rl, ru = np.asarray(lp.row_lower_, dtype=float).copy(), np.asarray(lp.row_upper_, dtype=float).copy()
+    offset = float(lp.offset_)
+    keep_c, keep_r = np.ones(nc, bool), np.ones(nr, bool)
+    stats = {"zeros": int((A.data == 0).sum()), "fixed_columns": 0, "dominated_columns": 0, "empty_columns": 0,
+             "empty_rows": 0, "singleton_rows": 0}
+    A.data[A.data == 0] = 0.0
+    A.eliminate_zeros()
+    for _ in range(passes):
+        # Fixed columns.
+        fixed = keep_c & (cl == cu) & np.isfinite(cl)
+        if fixed.any():
+            v = np.where(fixed, cl, 0.0)
+            act = A @ v
+            rl = np.where(np.isfinite(rl), rl - act, rl)
+            ru = np.where(np.isfinite(ru), ru - act, ru)
+            offset += float(c @ v)
+            keep_c &= ~fixed
+            A = A @ sp.diags((~fixed).astype(float))
+            A.eliminate_zeros()
+            stats["fixed_columns"] += int(fixed.sum())
+        R = A.tocsr()
+        # Columns that can only hurt: fix at 0.
+        only_up = keep_r & np.isfinite(ru) & ~np.isfinite(rl)
+        only_lo = keep_r & np.isfinite(rl) & ~np.isfinite(ru)
+        free_row = keep_r & ~np.isfinite(rl) & ~np.isfinite(ru)
+        Acoo = A.tocoo()
+        bad = np.zeros(nc, bool)  # an entry that could help, or sits in an equality or ranged row
+        e_help = ~(free_row[Acoo.row] | (only_up[Acoo.row] & (Acoo.data > 0)) | (only_lo[Acoo.row] & (Acoo.data < 0)))
+        e_help &= keep_r[Acoo.row]
+        np.logical_or.at(bad, Acoo.col[e_help], True)
+        dom = keep_c & ~bad & (cl == 0) & (c >= 0) & (np.diff(A.indptr) > 0)
+        if dom.any():
+            keep_c &= ~dom
+            A = A @ sp.diags((~dom).astype(float))
+            A.eliminate_zeros()
+            stats["dominated_columns"] += int(dom.sum())
+        # Empty columns at their cheaper bound.
+        empty_c = keep_c & (np.diff(A.indptr) == 0)
+        at = np.where(c >= 0, cl, cu)
+        ok = empty_c & np.isfinite(at)
+        if ok.any():
+            offset += float(c[ok] @ at[ok])
+            keep_c &= ~ok
+            stats["empty_columns"] += int(ok.sum())
+        R = A.tocsr()
+        rn = np.diff(R.indptr)
+        # Empty rows.
+        er = keep_r & (rn == 0)
+        if er.any():
+            if np.any((rl[er] > 1e-9) | (ru[er] < -1e-9)):
+                raise SystemExit("prune: an empty row is infeasible")
+            keep_r &= ~er
+            stats["empty_rows"] += int(er.sum())
+        # Singleton rows to column bounds.
+        sg = keep_r & (rn == 1)
+        if sg.any():
+            rows = np.nonzero(sg)[0]
+            cols = R.indices[R.indptr[rows]]
+            a = R.data[R.indptr[rows]]
+            lo = np.where(a > 0, rl[rows] / a, ru[rows] / a)
+            hi = np.where(a > 0, ru[rows] / a, rl[rows] / a)
+            lo = np.where(np.isnan(lo), -inf, lo)
+            hi = np.where(np.isnan(hi), inf, hi)
+            np.maximum.at(cl, cols, lo)
+            np.minimum.at(cu, cols, hi)
+            keep_r &= ~sg
+            A = sp.diags(keep_r.astype(float)) @ A
+            A = A.tocsc()
+            A.eliminate_zeros()
+            stats["singleton_rows"] += int(sg.sum())
+        if not (fixed.any() or dom.any() or ok.any() or er.any() or sg.any()):
+            break
+    if np.any(cl > cu + 1e-9):
+        raise SystemExit("prune: crossing column bounds")
+    A = A[keep_r][:, keep_c].tocsc()
+    new = highspy.HighsLp()
+    new.num_col_, new.num_row_ = int(keep_c.sum()), int(keep_r.sum())
+    new.col_cost_, new.col_lower_, new.col_upper_ = c[keep_c], cl[keep_c], cu[keep_c]
+    new.row_lower_, new.row_upper_ = rl[keep_r], ru[keep_r]
+    new.offset_, new.sense_ = offset, lp.sense_
+    new.a_matrix_.format_ = highspy.MatrixFormat.kColwise
+    new.a_matrix_.start_, new.a_matrix_.index_, new.a_matrix_.value_ = A.indptr, A.indices, A.data
+    new.a_matrix_.num_col_, new.a_matrix_.num_row_ = new.num_col_, new.num_row_
+    names_c, names_r = list(lp.col_names_), list(lp.row_names_)
+    new.col_names_ = [n for n, k in zip(names_c, keep_c) if k]
+    new.row_names_ = [n for n, k in zip(names_r, keep_r) if k]
+    stats.update(rows_before=nr, columns_before=nc, rows_after=new.num_row_, columns_after=new.num_col_)
+    return new, stats
+
+
+def to_gw(lp) -> None:
+    """Unit rescaling, in place: every quantity from MW and MWh to GW and GWh (column bounds and row
+    bounds divided by 1,000; the matrix, whose rows and columns are all MW or MWh, is unchanged),
+    so the objective, in the same cost unit per MW, falls by 1,000 (and its offset with it): the
+    run record's objective times 1,000 is the original LP's."""
+    import highspy
+    inf = highspy.kHighsInf
+    for attr in ("col_lower_", "col_upper_", "row_lower_", "row_upper_"):
+        v = np.asarray(getattr(lp, attr), dtype=float)
+        setattr(lp, attr, np.where(np.abs(v) >= inf, v, v / 1000.0))
+    lp.col_cost_ = np.asarray(lp.col_cost_, dtype=float)
+    lp.offset_ = float(lp.offset_) / 1000.0
+
+
 SPLIT_PREFIX = "Split"  # the added columns and rows (split_dense); no SEM variable or equation starts so
 
 
@@ -265,6 +386,54 @@ def unsplit_solution(src: Path, dst: Path) -> dict:
         lines_in.close()
         out.close()
     return {"kept": kept, "dropped": dropped}
+
+
+def expand_coarse_solution(src: Path, dst: Path, n: int) -> dict:
+    """A HiGHS raw solution of a coarseN LP under GAMS names (periods of 2N hours), written as one of
+    CSIRO's two-hour model, for loading into GAMS (item 13's check of a coarse answer). A column or
+    row whose last index is a period (all digits) is repeated for the N two-hour periods it covers:
+    dispatch, flows and storage state keep their coarse value (state of charge: the coarse period's
+    value for each of its two-hour periods); capacities, which have no period, stay as they are. Row
+    duals of period rows are divided by N, since a coarse period's marginal covers N two-hour
+    periods. The objective line is the coarse LP's. Streams; gzip by file name."""
+    import gzip as gz
+
+    def opener(path, mode):
+        return gz.open(path, mode + "t", compresslevel=1) if str(path).endswith(".gz") else open(path, mode)
+
+    def expand(entry: str, dual_row: bool) -> list[str]:
+        name, _, val = entry.rstrip("\n").rpartition(" ")
+        i = name.rfind(",")
+        j = name.find("(")
+        cut = i if i > j else j
+        last = name[cut + 1:-1] if name.endswith(")") and cut > 0 else ""
+        if not last.isdigit():
+            return [entry]
+        p = int(last)
+        v = float(val) / n if dual_row else val
+        return [f"{name[:cut + 1]}{n * (p - 1) + k}) {v}\n" for k in range(1, n + 1)]
+
+    counts = {"columns": 0, "rows": 0}
+    with opener(src, "r") as fi, opener(dst, "w") as fo:
+        it = iter(fi)
+        section = "primal"
+        for line in it:
+            s_ = line.strip()
+            if s_.startswith("# Basis"):
+                break
+            if s_ == "# Dual solution values":
+                section = "dual"
+            if s_.startswith("# Columns ") or s_.startswith("# Rows "):
+                kind = "columns" if s_.startswith("# Columns") else "rows"
+                body = []
+                for _ in range(int(s_.split()[2])):
+                    body += expand(next(it), section == "dual" and kind == "rows")
+                fo.write(f"# {kind.capitalize()} {len(body)}\n")
+                fo.writelines(body)
+                counts[kind] = len(body)
+                continue
+            fo.write(line)
+    return {"expanded_by": n, **counts}
 
 
 def read_raw_solution(path: Path) -> dict:
@@ -378,6 +547,11 @@ def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--expand"]:
+        if len(sys.argv) != 5:
+            raise SystemExit("usage: speed_variants.py --expand N <coarseN solution[.gz]> <out[.gz]>")
+        print(json.dumps(expand_coarse_solution(Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[2]))))
+        return 0
     if sys.argv[1:2] == ["--unsplit"]:
         if len(sys.argv) != 4:
             raise SystemExit("usage: speed_variants.py --unsplit <split solution[.gz]> <out[.gz]>")
@@ -386,7 +560,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", required=True)
     ap.add_argument("--scenario", required=True)
-    ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split or fixN (N = periods merged)")
+    ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split or fixN (N = periods merged); base and split take "
+                    "modifiers -gw (unit rescaling), -prune and -xover (crossover on), e.g. split-gw-prune")
     ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)
@@ -397,12 +572,17 @@ def main() -> int:
     ap.add_argument("--stage1-option", action="append", default=[], metavar="'name = value'",
                     help="fixN: a HiGHS option for stage 1 (repeatable)")
     a = ap.parse_args()
-    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix([0-9]+))", a.variant)
+    mods = []
+    m_ = re.fullmatch(r"(base|split)((?:-(?:gw|prune|xover))+)", a.variant)
+    base_variant = a.variant
+    if m_:
+        base_variant, mods = m_.group(1), m_.group(2).strip("-").split("-")
+    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix([0-9]+))", base_variant)
     if not mt:
         raise SystemExit(f"unknown variant {a.variant!r}")
     fix = int(mt.group(4) or 0)
     coarse = int(mt.group(2) or 1)
-    split = a.variant == "split" or bool(mt.group(3)) or fix > 0
+    split = base_variant == "split" or bool(mt.group(3)) or fix > 0
     if fix and not a.highs_binary:
         raise SystemExit("fixN needs --highs-binary for its stage-1 solve")
     import highspy
@@ -427,6 +607,10 @@ def main() -> int:
     lp = h.getLp()
     rec["to_highs_seconds"] = round(time.time() - t, 2)
     rec["rows_before"], rec["columns_before"], rec["nnz_before"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
+    if "prune" in mods:
+        t = time.time()
+        lp, rec["prune"] = prune(lp)
+        rec["prune_seconds"] = round(time.time() - t, 2)
     if split:
         t = time.time()
         lp, rec["split"] = split_dense(lp, label_period(m.variables), label_period(m.constraints), a.block, a.threshold)
@@ -438,14 +622,19 @@ def main() -> int:
         rec["names_seconds"] = round(time.time() - t, 2)
         # sem_linopy's objective is TotalCost / 1e3, as gams-reference's exported LPs (P6).
         rec["objective_scaled_by"] = "1/1e3"
-    if split or a.gams_names:
+    if "gw" in mods:
+        to_gw(lp)
+        rec["units"] = "GW, GWh; objective in $m"
+        rec["objective_factor"] = 1000.0  # the record's objective times this is the original LP's
+    if split or a.gams_names or mods:
         h = highspy.Highs()
         h.setOptionValue("output_flag", False)
         h.passModel(lp)
     rec["rows"], rec["columns"], rec["nnz"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
     # split: HiGHS's doubleton-equation and free-column rules are left on (only the aggregator, 4096,
     # is off, as for every reference run); measured locally, the split LP keeps its small fronts.
-    rec["highs_options"] = ""
+    rec["highs_options"] = "run_crossover on" if "xover" in mods else ""
+    rec["modifiers"] = mods
     a.out_dir.mkdir(parents=True, exist_ok=True)
     mps = a.out_dir / f"{rec['label']}.mps"
     t = time.time()
