@@ -306,5 +306,34 @@ class WarmStart(unittest.TestCase):
                 run_sem._load_warm(types.SimpleNamespace(warm_start=p), self._sf())
 
 
+class LinopyNames(unittest.TestCase):
+    """The linopy port's x<label>/c<label> names map back to GAMS's form."""
+
+    def test_label_names_and_levels(self):
+        import linopy
+        import pandas as pd
+
+        sys.path.insert(0, str(ROOT / "models" / "linopy"))
+        import run_sem
+        import sem_linopy
+        m = linopy.Model()
+        x = m.add_variables(lower=0, coords=[pd.Index(["USCBlack", "WindOn"], name="GenTech"),
+                                             pd.Index([1, 2], name="h")], name="ElecEnergyProd")
+        y = m.add_variables(lower=0, coords=[pd.Index(["NQ", "CQ"], name="Region"),
+                                             pd.Index(["NQ", "CQ"], name="Region_al")], name="TxCap",
+                            mask=pd.DataFrame([[False, True], [True, False]]).values)
+        m.add_constraints(x.sum("h") <= 1, name="ConMax")
+        m.add_constraints(y.sum() >= 0, name="ConOne")
+        cols = dict(sem_linopy.label_names(m, "var"))
+        rows = dict(sem_linopy.label_names(m, "con"))
+        self.assertEqual(cols["x0"], "ElecEnergyProd(USCBlack,1)")
+        self.assertEqual(cols["x3"], "ElecEnergyProd(WindOn,2)")
+        self.assertEqual(sorted(v for v in cols.values() if v.startswith("TxCap")), ["TxCap(CQ,NQ)", "TxCap(NQ,CQ)"])
+        self.assertEqual(rows["c1"], "ConMax(WindOn)")
+        self.assertEqual(rows["c2"], "ConOne")
+        levels = run_sem._levels(["x0", "x3", "x9"], [1.5, 2.5, 3.5], cols)
+        self.assertEqual(levels, {"ElecEnergyProd(USCBlack,1)": 1.5, "ElecEnergyProd(WindOn,2)": 2.5})
+
+
 if __name__ == "__main__":
     unittest.main()

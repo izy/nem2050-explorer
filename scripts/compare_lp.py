@@ -18,6 +18,9 @@ matches when |a - b| <= atol + rtol * max(|a|, |b|).
     python3 scripts/compare_lp.py <gams.mps> <ours.lp> [--rtol 1e-9] [--atol 1e-12] [--json out.json]
         [--append-index ConStoNetSOC=4380]
 
+--names FILE renames our side's rows and columns first: tab-separated lines "LP name<TAB>GAMS name",
+as models/linopy/sem_linopy.py write_names() gives for linopy's x<label> and c<label> names.
+
 --append-index FAMILY=VALUE adds VALUE as a last index to our rows of that family. CSIRO's Pyomo
 code indexes ConStoNetSOC by storage and region; GAMS indexes it by storage, region and period,
 with the condition ord(h) = card(h), so its rows end in 4380. This is the default.
@@ -60,7 +63,7 @@ def family(name: str) -> str:
     return name.split("(", 1)[0]
 
 
-def read(path: str, append: dict[str, str] | None = None):
+def read(path: str, append: dict[str, str] | None = None, rename: dict[str, str] | None = None):
     h = highspy.Highs()
     h.setOptionValue("output_flag", False)
     st = h.readModel(path)
@@ -74,8 +77,8 @@ def read(path: str, append: dict[str, str] | None = None):
                         shape=(lp.num_row_, lp.num_col_)).tocsr()
     mat.eliminate_zeros()
     return {
-        "rows": [_append(gams_name(n), append or {}) for n in lp.row_names_],
-        "cols": [gams_name(n) for n in lp.col_names_],
+        "rows": [_append(gams_name(rename.get(n, n) if rename else n), append or {}) for n in lp.row_names_],
+        "cols": [gams_name(rename.get(n, n) if rename else n) for n in lp.col_names_],
         "A": mat,
         "cost": np.asarray(lp.col_cost_), "offset": lp.offset_,
         "sense": int(lp.sense_ == highspy.ObjSense.kMaximize) and -1 or 1,
@@ -118,10 +121,15 @@ def main() -> int:
     ap.add_argument("--json")
     ap.add_argument("--show", type=int, default=10, help="examples to print for each kind of difference")
     ap.add_argument("--append-index", action="append", default=None, metavar="FAMILY=VALUE")
+    ap.add_argument("--names", help="our side's LP name to GAMS name, tab separated")
     args = ap.parse_args()
     append = dict(a.split("=", 1) for a in (args.append_index if args.append_index is not None else ["ConStoNetSOC=4380"]))
 
-    g, o = read(args.gams), read(args.ours, append)
+    rename = None
+    if args.names:
+        with open(args.names) as f:
+            rename = dict(line.rstrip("\n").split("\t", 1) for line in f if line.strip())
+    g, o = read(args.gams), read(args.ours, append, rename)
     report: dict = {"gams": {"rows": len(g["rows"]), "cols": len(g["cols"]), "nnz": int(g["A"].nnz)},
                     "ours": {"rows": len(o["rows"]), "cols": len(o["cols"]), "nnz": int(o["A"].nnz)}}
 
