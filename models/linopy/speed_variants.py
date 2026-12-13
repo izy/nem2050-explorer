@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Speed variants of the SEM 2026-27 LP, for the speed tests (ops workflow speed-lab).
+
+Each variant starts from the linopy port (sem_linopy.build) and writes one LP file with a small JSON
+record beside it. Only the shape of the problem changes; CSIRO's equations and data stay as they are,
+except in the coarse variants, which say so.
+
+  base      the LP as sem_linopy builds it (the same LP as GAMS and the Pyomo port).
+  split     exact reformulation, same optimum. Ren80's LP has 287 dense columns (capacities, each in
+            every period's rows: up to 13,142 entries) and 137 dense rows (annual sums: the fuel caps,
+            4,381 entries, and the two fossil-share rows, 394,200 each). In HiPO's factorisation they
+            make one front 5,188 wide that does 87% of the work, serially. Here each dense column gets a
+            copy per block of B periods, carrying that block's entries, tied to the original by a row
+            x - x_k = 0; each dense row gets a partial sum per block and coefficient sign (so every
+            partial sum is >= 0, as every SEM column is), defined by its own row, and the original row
+            then holds the partial sums. Every original column keeps its value at the optimum.
+  coarseN   approximate: N of CSIRO's two-hour periods merged into one (N = 2 gives four-hour steps).
+            Demand, VRE profiles and hydro inflow are averaged over each group, dt becomes 2N hours,
+            and storage and hydro balances run on the longer step. A stand-in for the coarse stage of
+            a coarse-to-fine solve; its cost differs from CSIRO's model and the record says by how much.
+            coarseN-split applies split to the coarse LP.
+
+    python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split \\
+        --out-dir out/lp/0
+
+Writes <out-dir>/<scenario>-<variant>.mps.gz and <out-dir>/lp.json (file, sha256, scenario, label,
+variant, sizes, build/transform/write seconds, peak memory, the HiGHS options the variant needs).
+
+Source: Graham, Paul; Foster, James; Mediwaththe, Chathurika; Green, David; & Brinsmead, Thomas
+(2025): Simple Electricity Model. v5. CSIRO. Data Collection. https://doi.org/10.25919/kqv8-7m04.
+Licensed under CC BY 4.0. Changed by the nem2050-explorer project; not endorsed by CSIRO.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import re
+import resource
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "pyomo"), str(HERE)]
+import inputs  # noqa: E402
+import SEModel2050GenCost_pyomo as sem  # noqa: E402
+import sem_linopy  # noqa: E402
+
+TIME_PARAMS = ("ElecDemand", "VREprofile", "HydroChar")  # the only parameters indexed by period
+
+
+def peak_mb() -> int:
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+
+
+def label_period(coll) -> np.ndarray:
+    """Label -> period h for a linopy variables or constraints collection; -1 where a family has no h."""
+    n = max(int(np.asarray(coll[f].labels.values).max()) for f in coll) + 1
+    out = np.full(n, -1, dtype=np.int64)
+    for f in coll:
+        lab = coll[f].labels
+        if "h" not in lab.dims:
+            continue
+        hv = lab.coords["h"].values
+        hb = np.broadcast_to(hv.reshape([-1 if d == "h" else 1 for d in lab.dims]), lab.shape)
+        v = np.asarray(lab.values)
+        ok = v >= 0
+        out[v[ok]] = hb[ok]
+    return out
+
+
+def coarse_data(pd_: dict, n: int) -> dict:
+    """Merge each n consecutive periods into one: time-indexed parameters averaged over the group."""
+    out = dict(pd_)
+    for name in TIME_PARAMS:
+        acc: dict = {}
+        for key, v in pd_.get(name, {}).items():
+            *rest, h = key
+            k2 = (*rest, (int(h) - 1) // n + 1)
+            acc[k2] = acc.get(k2, 0.0) + float(v) / n
+        out[name] = acc
+    return out
+
+
+def build(gdx: str, scen: str, coarse: int = 1):
+    """The scenario's linopy model; with coarse > 1, on merged periods (see coarse_data)."""
+    sv, param_data, prov = inputs.load_gdx(gdx)
+    if coarse == 1:
+        m, _ = sem_linopy.build(sv, param_data, scen)
+        return m, prov, sv
+    if len(sem.h_list) % coarse:
+        raise SystemExit(f"coarse {coarse} does not divide {len(sem.h_list)} periods")
+    full = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, sv=sv)
+    pd_c = coarse_data(full, coarse)
+    sv = dict(sv)
+    sv["dt"] = float(sv["dt"]) * coarse
+    saved = (sem.h_list, sem.scenario_param_data, sem_linopy.LAST_H)
+    try:
+        sem.h_list = list(range(1, len(saved[0]) // coarse + 1))
+        sem_linopy.LAST_H = sem.h_list[-1]
+        sem.scenario_param_data = lambda *a, **k: pd_c
+        m, _ = sem_linopy.build(sv, param_data, scen)
+    finally:
+        sem.h_list, sem.scenario_param_data, sem_linopy.LAST_H = saved
+    return m, prov, sv
+
+
+def split_dense(lp, vh: np.ndarray, ch: np.ndarray, block: int, threshold: int = 1000):
+    """The split reformulation (module docstring) of a highspy HighsLp whose columns and rows are
+    named x<label> and c<label>; vh and ch give each label's period. Returns (new HighsLp, stats)."""
+    import highspy
+    vlab = np.array([int(s[1:]) for s in lp.col_names_])
+    clab = np.array([int(s[1:]) for s in lp.row_names_])
+    cb = np.where(vh[vlab] > 0, (vh[vlab] - 1) // block, -1)
+    rb = np.where(ch[clab] > 0, (ch[clab] - 1) // block, -1)
+    K = int(max(cb.max(), rb.max())) + 1
+    A = lp.a_matrix_
+    st = np.asarray(A.start_)
+    nr, nc = lp.num_row_, lp.num_col_
+    col = np.repeat(np.arange(nc), np.diff(st))
+    row = np.asarray(A.index_)
+    val = np.asarray(A.value_)
+    colnnz = np.diff(st)
+    rownnz = np.bincount(row, minlength=nr)
+    dcol = (cb < 0) & (colnnz > threshold)
+    drow = (rb < 0) & (rownnz > threshold)
+    # Dense columns: each block row's entry moves to that block's copy.
+    sel = dcol[col] & (rb[row] >= 0)
+    ukey, inv = np.unique(col[sel] * K + rb[row[sel]], return_inverse=True)
+    copy_id = nc + np.arange(len(ukey))
+    nc2 = nc + len(ukey)
+    c2 = col.copy()
+    c2[sel] = copy_id[inv]
+    # Dense rows: each block column's entry moves to that block's (and sign's) partial-sum row.
+    sel2 = drow[row] & (cb[col] >= 0)
+    neg = (val[sel2] < 0).astype(np.int64)
+    ukey2, inv2 = np.unique((row[sel2] * K + cb[col[sel2]]) * 2 + neg, return_inverse=True)
+    prow = nr + np.arange(len(ukey2))
+    nr2 = nr + len(ukey2)
+    r2 = row.copy()
+    r2[sel2] = prow[inv2]
+    link = nr2 + np.arange(len(ukey))  # x - x_k = 0
+    nr3 = nr2 + len(ukey)
+    srcol = ukey // K
+    scol = nc2 + np.arange(len(ukey2))
+    nc3 = nc2 + len(ukey2)
+    orow = ukey2 // 2 // K
+    sgn = np.where(ukey2 % 2 == 1, -1.0, 1.0)
+    R = np.concatenate([r2, link, link, prow, orow])
+    C = np.concatenate([c2, srcol, copy_id, scol, scol])
+    V = np.concatenate([val, np.ones(len(ukey)), -np.ones(len(ukey)), -sgn, sgn])
+    order = np.lexsort((R, C))
+    R, C, V = R[order], C[order], V[order]
+    new = highspy.HighsLp()
+    new.num_col_, new.num_row_ = nc3, nr3
+    new.col_cost_ = np.concatenate([np.asarray(lp.col_cost_), np.zeros(nc3 - nc)])
+    lb, ub = np.asarray(lp.col_lower_), np.asarray(lp.col_upper_)
+    new.col_lower_ = np.concatenate([lb, lb[srcol], np.zeros(len(ukey2))])
+    new.col_upper_ = np.concatenate([ub, ub[srcol], np.full(len(ukey2), highspy.kHighsInf)])
+    z = np.zeros(nr3 - nr)
+    new.row_lower_ = np.concatenate([np.asarray(lp.row_lower_), z])
+    new.row_upper_ = np.concatenate([np.asarray(lp.row_upper_), z])
+    new.offset_ = lp.offset_
+    new.sense_ = lp.sense_
+    new.a_matrix_.format_ = highspy.MatrixFormat.kColwise
+    new.a_matrix_.start_ = np.searchsorted(C, np.arange(nc3 + 1))
+    new.a_matrix_.index_ = R
+    new.a_matrix_.value_ = V
+    new.a_matrix_.num_col_, new.a_matrix_.num_row_ = nc3, nr3
+    new.col_names_ = list(lp.col_names_) + [f"k{i}" for i in range(nc3 - nc)]
+    new.row_names_ = list(lp.row_names_) + [f"q{i}" for i in range(nr3 - nr)]
+    stats = {"block_periods": block, "blocks": K, "threshold": threshold,
+             "dense_columns": int(dcol.sum()), "dense_rows": int(drow.sum()),
+             "max_column_nnz_before": int(colnnz.max()), "max_row_nnz_before": int(rownnz.max()),
+             "max_column_nnz_after": int(np.diff(np.asarray(new.a_matrix_.start_)).max()),
+             "max_row_nnz_after": int(np.bincount(R).max())}
+    return new, stats
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--gdx", required=True)
+    ap.add_argument("--scenario", required=True)
+    ap.add_argument("--variant", required=True, help="base, split, coarseN or coarseN-split (N = periods merged)")
+    ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
+    ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
+    ap.add_argument("--out-dir", required=True, type=Path)
+    a = ap.parse_args()
+    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?)", a.variant)
+    if not mt:
+        raise SystemExit(f"unknown variant {a.variant!r}")
+    coarse = int(mt.group(2) or 1)
+    split = a.variant == "split" or bool(mt.group(3))
+    import highspy
+    rec = {"scenario": a.scenario, "variant": a.variant, "label": f"{a.scenario}-{a.variant}",
+           "coarse_periods_merged": coarse, "exact": coarse == 1}
+    t = time.time()
+    m, prov, sv = build(a.gdx, a.scenario, coarse)
+    rec["inputs"] = prov
+    rec["dt_hours"] = float(sv["dt"])
+    rec["build_seconds"] = round(time.time() - t, 2)
+    t = time.time()
+    h = m.to_highspy(set_names=True)
+    lp = h.getLp()
+    rec["to_highs_seconds"] = round(time.time() - t, 2)
+    rec["rows_before"], rec["columns_before"], rec["nnz_before"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
+    if split:
+        t = time.time()
+        lp, rec["split"] = split_dense(lp, label_period(m.variables), label_period(m.constraints), a.block, a.threshold)
+        rec["transform_seconds"] = round(time.time() - t, 2)
+        h = highspy.Highs()
+        h.setOptionValue("output_flag", False)
+        h.passModel(lp)
+    rec["rows"], rec["columns"], rec["nnz"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
+    # split: HiGHS's doubleton-equation and free-column rules are left on (only the aggregator, 4096,
+    # is off, as for every reference run); measured locally, the split LP keeps its small fronts.
+    rec["highs_options"] = ""
+    a.out_dir.mkdir(parents=True, exist_ok=True)
+    mps = a.out_dir / f"{rec['label']}.mps"
+    t = time.time()
+    h.setOptionValue("output_flag", False)
+    h.writeModel(str(mps))
+    with open(mps, "rb") as fi, gzip.open(f"{mps}.gz", "wb", compresslevel=1) as fo:
+        shutil.copyfileobj(fi, fo, 1 << 22)
+    mps.unlink()
+    gz = Path(f"{mps}.gz")
+    rec["write_seconds"] = round(time.time() - t, 2)
+    rec["file"] = gz.name
+    rec["bytes"] = gz.stat().st_size
+    rec["sha256"] = hashlib.sha256(gz.read_bytes()).hexdigest()
+    rec["peak_mem_mb"] = peak_mb()
+    (a.out_dir / "lp.json").write_text(json.dumps(rec, indent=2))
+    print(json.dumps(rec, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
