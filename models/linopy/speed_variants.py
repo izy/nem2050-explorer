@@ -19,6 +19,12 @@ except in the coarse variants, which say so.
             and storage and hydro balances run on the longer step. A stand-in for the coarse stage of
             a coarse-to-fine solve; its cost differs from CSIRO's model and the record says by how much.
             coarseN-split applies split to the coarse LP.
+  fixN      coarse-to-fine, stage 2: CSIRO's two-hour model with every capacity (ElecConvCap,
+            ElecStoCap, TxCap) fixed at its value in a stage-1 solve of coarseN-split (solved here
+            with --highs-binary, its time in the record as stage1_seconds), dense rows split. Its
+            cost is an upper bound on the full model's when it solves, and its gap to the reference
+            is the coarse stage's error; it can be infeasible where the coarse capacities miss a
+            two-hour peak, and the record says so.
 
     python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split \\
         --out-dir out/lp/0
@@ -52,6 +58,7 @@ import SEModel2050GenCost_pyomo as sem  # noqa: E402
 import sem_linopy  # noqa: E402
 
 TIME_PARAMS = ("ElecDemand", "VREprofile", "HydroChar")  # the only parameters indexed by period
+CAPACITY = ("ElecConvCap", "ElecStoCap", "TxCap")  # the investment columns, fixed by fixN
 
 
 def peak_mb() -> int:
@@ -127,7 +134,8 @@ def split_dense(lp, vh: np.ndarray, ch: np.ndarray, block: int, threshold: int =
     val = np.asarray(A.value_)
     colnnz = np.diff(st)
     rownnz = np.bincount(row, minlength=nr)
-    dcol = (cb < 0) & (colnnz > threshold)
+    fixed = np.asarray(lp.col_lower_) == np.asarray(lp.col_upper_)
+    dcol = (cb < 0) & (colnnz > threshold) & ~fixed  # a fixed column leaves in presolve
     drow = (rb < 0) & (rownnz > threshold)
     # Dense columns: each block row's entry moves to that block's copy.
     sel = dcol[col] & (rb[row] >= 0)
@@ -182,6 +190,88 @@ def split_dense(lp, vh: np.ndarray, ch: np.ndarray, block: int, threshold: int =
     return new, stats
 
 
+def read_raw_solution(path: Path) -> dict:
+    """Primal column values by name from a HiGHS raw solution file (write_solution_style 0)."""
+    vals, left, on = {}, 0, False
+    with open(path) as f:
+        for line in f:
+            s = line.strip()
+            if s.startswith("# Columns "):
+                if vals:  # the second "# Columns" holds reduced costs
+                    break
+                left, on = int(s.split()[2]), True
+                continue
+            if on and left > 0:
+                name, v = s.split()[:2]
+                vals[name] = float(v)
+                left -= 1
+                if left == 0:
+                    break
+    return vals
+
+
+def stage1(gdx: str, scen: str, coarse: int, block: int, threshold: int, binary: Path, work: Path,
+           options: list[str]) -> tuple[dict, dict]:
+    """Solve coarseN-split with the HiGHS executable; return capacity values by (family, coords) and a record."""
+    import subprocess
+    import highspy
+    rec = {"stage1_variant": f"coarse{coarse}-split"}
+    t = time.time()
+    m, _, _ = build(gdx, scen, coarse)
+    lp = m.to_highspy(set_names=True).getLp()
+    lp, _ = split_dense(lp, label_period(m.variables), label_period(m.constraints), block, threshold)
+    h = highspy.Highs()
+    h.setOptionValue("output_flag", False)
+    h.passModel(lp)
+    work.mkdir(parents=True, exist_ok=True)
+    mps, sol, opt = work / "stage1.mps", work / "stage1.sol", work / "stage1.opt"
+    h.writeModel(str(mps))
+    rec["stage1_prepare_seconds"] = round(time.time() - t, 2)
+    opt.write_text("\n".join(["solver = hipo", "run_crossover = off", "write_solution_to_file = true",
+                              f"solution_file = {sol}", "write_solution_style = 0", *options]) + "\n")
+    t = time.time()
+    with open(work / "stage1.log", "w") as log:
+        rc = subprocess.run([str(binary), "--options_file", str(opt), str(mps)], stdout=log, stderr=subprocess.STDOUT).returncode
+    rec["stage1_seconds"] = round(time.time() - t, 2)
+    text = (work / "stage1.log").read_text()
+    st = re.search(r"Model status\s*:\s*(.+)", text)
+    ob = re.search(r"Objective value\s*:\s*(\S+)", text)
+    it = re.findall(r"^\s*(\d+)\s+[-+0-9.e]+\s+[-+0-9.e]+\s+", text, re.M)
+    rec.update(stage1_exit_code=rc, stage1_status=st.group(1).strip() if st else None,
+               stage1_objective=float(ob.group(1)) if ob else None, stage1_iterations=int(it[-1]) if it else None)
+    mps.unlink(missing_ok=True)
+    if not sol.exists():
+        raise SystemExit(f"stage 1 wrote no solution: {rec}")
+    vals = read_raw_solution(sol)
+    caps = {}
+    for fam in CAPACITY:
+        lab = m.variables[fam].labels
+        coords = [[str(c) for c in lab.coords[d].values] for d in lab.dims]
+        v = np.asarray(lab.values)
+        for pos in zip(*np.nonzero(v >= 0)):
+            caps[(fam, tuple(coords[k][i] for k, i in enumerate(pos)))] = max(0.0, vals[f"x{v[pos]}"])
+    rec["stage1_capacity_mw_total"] = round(sum(x for (f, _), x in caps.items() if f == "ElecConvCap"), 1)
+    return caps, rec
+
+
+def fix_capacities(m, caps: dict) -> int:
+    """Fix the full model's capacity columns at stage 1's values."""
+    n = 0
+    for fam in CAPACITY:
+        var = m.variables[fam]
+        lab = var.labels
+        coords = [[str(c) for c in lab.coords[d].values] for d in lab.dims]
+        arr = np.zeros(lab.shape)
+        v = np.asarray(lab.values)
+        for pos in zip(*np.nonzero(v >= 0)):
+            arr[pos] = caps[(fam, tuple(coords[k][i] for k, i in enumerate(pos)))]
+            n += 1
+        da = lab.copy(data=arr)
+        var.lower = da
+        var.upper = da
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", required=True)
@@ -190,17 +280,30 @@ def main() -> int:
     ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)
+    ap.add_argument("--highs-binary", type=Path, help="fixN: the HiGHS executable for stage 1")
+    ap.add_argument("--stage1-option", action="append", default=[], metavar="'name = value'",
+                    help="fixN: a HiGHS option for stage 1 (repeatable)")
     a = ap.parse_args()
-    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?)", a.variant)
+    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix([0-9]+))", a.variant)
     if not mt:
         raise SystemExit(f"unknown variant {a.variant!r}")
+    fix = int(mt.group(4) or 0)
     coarse = int(mt.group(2) or 1)
-    split = a.variant == "split" or bool(mt.group(3))
+    split = a.variant == "split" or bool(mt.group(3)) or fix > 0
+    if fix and not a.highs_binary:
+        raise SystemExit("fixN needs --highs-binary for its stage-1 solve")
     import highspy
     rec = {"scenario": a.scenario, "variant": a.variant, "label": f"{a.scenario}-{a.variant}",
-           "coarse_periods_merged": coarse, "exact": coarse == 1}
+           "coarse_periods_merged": coarse, "exact": coarse == 1 and not fix}
+    if fix:
+        caps, r1 = stage1(a.gdx, a.scenario, fix, a.block, a.threshold, a.highs_binary,
+                          a.out_dir.parent / f"{a.out_dir.name}-stage1", a.stage1_option)
+        rec.update(r1)
+        rec["coarse_periods_merged"] = fix
     t = time.time()
     m, prov, sv = build(a.gdx, a.scenario, coarse)
+    if fix:
+        rec["fixed_capacity_columns"] = fix_capacities(m, caps)
     rec["inputs"] = prov
     rec["dt_hours"] = float(sv["dt"])
     rec["build_seconds"] = round(time.time() - t, 2)
