@@ -215,6 +215,84 @@ def parse_raw(path):
 
 
 @unittest.skipIf(sv is None, "needs highspy, linopy and the model")
+class PruneAndRescale(unittest.TestCase):
+    """Items 1 and 2 of the speed list: pruning and unit rescaling must keep the optimum."""
+
+    def lp(self):
+        m = small_model()
+        lp = m.to_highspy(set_names=True).getLp()
+        # Add what pruning removes: a fixed column, a column that can only hurt, a singleton row.
+        import scipy.sparse as sp
+        A = sp.csc_matrix((np.asarray(lp.a_matrix_.value_), np.asarray(lp.a_matrix_.index_),
+                           np.asarray(lp.a_matrix_.start_)), shape=(lp.num_row_, lp.num_col_)).tolil()
+        nr, nc = lp.num_row_, lp.num_col_
+        A.resize((nr + 1, nc + 2))
+        r0 = list(lp.row_names_).index(next(n for n in lp.row_names_ if n.startswith("c")))
+        A[r0, nc] = 2.0      # fixed at 3: its entry moves into the row bound
+        A[nr, nc + 1] = 1.0  # singleton row x <= 5, and x only hurts (cost 7, no other entry helps)
+        A = A.tocsc()
+        new = highspy.HighsLp()
+        new.num_col_, new.num_row_ = nc + 2, nr + 1
+        new.col_cost_ = np.r_[np.asarray(lp.col_cost_), 1.0, 7.0]
+        new.col_lower_ = np.r_[np.asarray(lp.col_lower_), 3.0, 0.0]
+        new.col_upper_ = np.r_[np.asarray(lp.col_upper_), 3.0, highspy.kHighsInf]
+        new.row_lower_ = np.r_[np.asarray(lp.row_lower_), -highspy.kHighsInf]
+        new.row_upper_ = np.r_[np.asarray(lp.row_upper_), 5.0]
+        new.offset_, new.sense_ = lp.offset_, lp.sense_
+        new.a_matrix_.format_ = highspy.MatrixFormat.kColwise
+        new.a_matrix_.start_, new.a_matrix_.index_, new.a_matrix_.value_ = A.indptr, A.indices, A.data
+        new.a_matrix_.num_col_, new.a_matrix_.num_row_ = nc + 2, nr + 1
+        new.col_names_ = list(lp.col_names_) + ["xfix", "xhurt"]
+        new.row_names_ = list(lp.row_names_) + ["csingle"]
+        return new
+
+    def test_prune_keeps_the_optimum(self):
+        lp = self.lp()
+        pruned, st = sv.prune(lp)
+        self.assertGreaterEqual(st["fixed_columns"], 1)
+        self.assertGreaterEqual(st["singleton_rows"], 1)
+        self.assertLess(pruned.num_col_, lp.num_col_)
+        self.assertLess(pruned.num_row_, lp.num_row_)
+        self.assertNotIn("xfix", pruned.col_names_)
+        obj0, x0 = solve(lp)
+        obj1, x1 = solve(pruned)
+        self.assertAlmostEqual(obj0, obj1, delta=1e-7 * abs(obj0))
+        names0 = list(lp.col_names_)
+        for i, nm in enumerate(pruned.col_names_):
+            if nm.startswith("x") and self.lp_cap(nm):
+                self.assertAlmostEqual(x1[i], x0[names0.index(nm)], delta=1e-5)
+
+    def lp_cap(self, nm):
+        return nm in self.caps
+
+    def setUp(self):
+        m = small_model()
+        self.caps = {f"x{int(v)}" for v in np.ravel(m.variables["ElecConvCap"].labels.values)}
+
+    def test_gw_scales_the_objective_by_1000(self):
+        lp = self.lp()
+        obj0, _ = solve(lp)
+        sv.to_gw(lp)
+        obj1, _ = solve(lp)
+        self.assertAlmostEqual(obj1 * 1000.0, obj0, delta=1e-7 * abs(obj0))
+
+    def test_expand_coarse_solution(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "c.sol", Path(d) / "f.sol.gz"
+            src.write_text("Model status\nOptimal\n\n# Primal solution values\nFeasible\nObjective 1.5\n"
+                           "# Columns 2\nElecConvCap(WindOn,NQ) 10\nElecEnergyProd(WindOn,NQ,2) 4\n"
+                           "# Rows 1\nConElecDemandSupplyBalance(NQ,2) -4\n\n# Dual solution values\nFeasible\n"
+                           "# Columns 2\nElecConvCap(WindOn,NQ) 0\nElecEnergyProd(WindOn,NQ,2) 0\n"
+                           "# Rows 1\nConElecDemandSupplyBalance(NQ,2) -0.6\n\n# Basis\nHiGHS v1\n")
+            counts = sv.expand_coarse_solution(src, dst, 3)
+            got = parse_raw(dst)
+        self.assertEqual(counts, {"expanded_by": 3, "columns": 4, "rows": 3})
+        self.assertEqual(got["primal_columns"], {"ElecConvCap(WindOn,NQ)": 10, "ElecEnergyProd(WindOn,NQ,4)": 4,
+                                                 "ElecEnergyProd(WindOn,NQ,5)": 4, "ElecEnergyProd(WindOn,NQ,6)": 4})
+        self.assertAlmostEqual(got["dual_rows"]["ConElecDemandSupplyBalance(NQ,5)"], -0.2)
+
+
+@unittest.skipIf(sv is None, "needs highspy, linopy and the model")
 class Helpers(unittest.TestCase):
     def test_coarse_data_averages_each_group(self):
         pd_ = {"ElecDemand": {("NQ", 1): 10.0, ("NQ", 2): 20.0, ("NQ", 3): 30.0, ("NQ", 4): 50.0},
