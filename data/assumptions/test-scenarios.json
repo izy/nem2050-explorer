@@ -1396,11 +1396,11 @@
      "note": "ExistingCustBatt is in MW; existing storage is held in MWh, so x8 hours, as GAMS does for the 2- and 4-hour sets"
     },
     "rooftop_cost": {
-     "label": "System cost with rooftop PV cost added",
+     "label": "System cost with rooftop PV's annual cost added (87 GW at 936 $/kW)",
      "changes": [],
-     "requires": [
-      "A reporting change only; no new solve"
-     ]
+     "requires": [],
+     "note": "No solve: applies to any run's results.csv, or to the published results; inputs and sources in data/assumptions/rooftop-pv.json",
+     "report_only": "scripts/rooftop_cost.py"
     }
    }
   },

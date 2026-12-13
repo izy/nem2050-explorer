@@ -587,6 +587,8 @@ def main() -> int:
     if args.test:  # nem2050 change T1: a both-ways test case, applied after the scenario's own data
         import overrides
         args.case_def = overrides.get_case(overrides.load(args.tests_file), args.test, args.case)
+        if args.case_def.get("report_only"):
+            raise SystemExit(f"{args.test} {args.case} needs no solve: run {args.case_def['report_only']} on a run's results.csv")
         if not overrides.run_ready(args.case_def):
             raise SystemExit(f"{args.test} {args.case} is not run-ready: it needs {args.case_def['requires']}")
         sv = overrides.apply_scalars(args.case_def, sv)

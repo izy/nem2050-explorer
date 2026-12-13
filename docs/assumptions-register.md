@@ -14,6 +14,7 @@ Checked on 13 December 2026 against SEM version 5 (`DataUpLoad2050.gdx`, SHA-256
 | [`models/pyomo/overrides.py`](../models/pyomo/overrides.py) | Applies a case to one scenario's inputs; `run_sem.py --test C05 --case low` |
 | [`models/linopy/sem_linopy.py`](../models/linopy/sem_linopy.py), [`models/pyomo/extensions.py`](../models/pyomo/extensions.py) | Model changes some cases need, off unless a case asks for them, in the production builder (linopy) and the check (Pyomo) |
 | [`scripts/build_traces.py`](../scripts/build_traces.py), [`models/pyomo/traces.py`](../models/pyomo/traces.py) | Traces at 2-, 1- or half-hour steps from CSIRO's half-hourly source data, for C06; `--check` confirms the 2-hour build reproduces `DataUpLoad2050.gdx` |
+| [`data/assumptions/rooftop-pv.json`](../data/assumptions/rooftop-pv.json), [`scripts/rooftop_cost.py`](../scripts/rooftop_cost.py) | C15's rooftop PV cost: inputs with sources, and the reporting step that adds it to a run's results |
 | [`scripts/compare_builders.py`](../scripts/compare_builders.py) | Confirms that linopy and Pyomo write the same LP for a case |
 | [`scripts/check_default_lp.py`](../scripts/check_default_lp.py) | Confirms that with no case the default LP is byte for byte unchanged |
 | [`scripts/check_test_scenarios.py`](../scripts/check_test_scenarios.py) | Dry run with no solves: applies every case and, with `--build`, builds each one with linopy or Pyomo |
@@ -106,7 +107,7 @@ Exchange rates in C02 (A$1.50 per US$, A$1.90 per pound) are our round figures, 
 
 [`test-scenarios.json`](../data/assumptions/test-scenarios.json) turns each test into cases for the Pyomo model: a low and a high case, and for some tests CSIRO's own value or other variants. A case is a list of input changes applied to one scenario after the scenario's own assignments, so it wins over the GAMS code's overrides (the fleet caps, the 4.4 $/GJ coal price, the exclusion of nuclear and CCS). A change to the discount rate, an economic life or a construction period recomputes the annuity factors with the formula in `LoadData2050.gms` (lines 483-485); at 7% the recomputed factors equal those in `DataUpLoad2050.gdx`. Values taken from `ParameterData2050.xlsx` are its 2050 columns, unrounded.
 
-Of 73 cases, 65 are run-ready and 8 name the model change they need first. Model changes the tests need are built into both model builders behind options that are off unless a case asks for them (change T2): linopy, the production builder (`models/linopy/sem_linopy.py`, `apply_model_options`), and the Pyomo port, kept as a check (`models/pyomo/extensions.py`). The options are: no fossil share target, a carbon price, the 2025-26 emissions intensity limit, an annual cap on gas-fired generation, unserved energy with a cost and a cap per NEM region, switching off a named constraint, and links inside each state without flow limits or losses. `scripts/check_default_lp.py` confirms that with no case each builder writes, byte for byte, the LP it wrote before these changes, for Renewable 70%, Fossil 97% and Renewable 97% ([`models/pyomo/checks/default-lp/`](../models/pyomo/checks/default-lp/)). `scripts/compare_builders.py` confirms that for the cases using these options the two builders write the same LP, row by row and column by column ([`builders.md`](../models/pyomo/checks/test-scenarios/builders.md)).
+Of 73 cases, 65 are run-ready, one is a reporting step with no solve of its own (C15's rooftop PV cost), and 7 name the model change they need first. Model changes the tests need are built into both model builders behind options that are off unless a case asks for them (change T2): linopy, the production builder (`models/linopy/sem_linopy.py`, `apply_model_options`), and the Pyomo port, kept as a check (`models/pyomo/extensions.py`). The options are: no fossil share target, a carbon price, the 2025-26 emissions intensity limit, an annual cap on gas-fired generation, unserved energy with a cost and a cap per NEM region, switching off a named constraint, and links inside each state without flow limits or losses. `scripts/check_default_lp.py` confirms that with no case each builder writes, byte for byte, the LP it wrote before these changes, for Renewable 70%, Fossil 97% and Renewable 97% ([`models/pyomo/checks/default-lp/`](../models/pyomo/checks/default-lp/)). `scripts/compare_builders.py` confirms that for the cases using these options the two builders write the same LP, row by row and column by column ([`builders.md`](../models/pyomo/checks/test-scenarios/builders.md)).
 
 | Still needs | Cases |
 | --- | --- |
@@ -115,7 +116,6 @@ Of 73 cases, 65 are run-ready and 8 name the model change they need first. Model
 | Demand, traces, resource limits and transmission aggregated from 15 regions to 5 | C10 aggregated |
 | A life-extended coal technology: on hold by a project decision of 13 December 2026 until Phase 1's base-case match is done | C09 life extension |
 | AEMO demand traces for other scenarios (AEMO's site refused automated download) | C14 low and high |
-| A reporting change, but it needs rooftop PV capacity, life and O&M for 2050 that we have not sourced: GenCost gives only the capital cost (936 $/kW) and says capacity follows AEMO's Step Change, whose 2050 rooftop figure press reports give differently and AEMO's site refused automated download | C15 rooftop PV cost |
 
 ### Time resolution (C06, change T3)
 
@@ -134,6 +134,21 @@ What the sampling does to the 2011 traces, from the built files:
 | Annual hydro inflow (TWh) | 18.05 | 18.05 | 18.05 | 18.05 |
 
 Annual energy barely changes; peak demand does. The half-hourly peak is higher than the 2-hourly sample's in 9 of 15 regions, by 7% to 26% in eight of them and 68% in WNV; in the other six the 2-hourly sample includes the peak half-hour. Peak demand enters the model through the reserve margin (`ConReserveMargin`: firm capacity in each NEM region at least `PeakDemand` plus `OperatingReserve`), as well as through each period's supply balance. One view is that sampling keeps the source data's variability (a mean would smooth peaks and ramps), and CSIRO's documentation (Graham et al. 2025, section 2.1, citing Green 2025) reports 2-hourly steps "found to provide reasonable accuracy relative to shorter time steps". The other is that a single half-hour can miss a peak or a trough inside the period, and that the period mean is the value that keeps each period's energy. C06 measures the effect of both on cost and mix once solved.
+
+### Rooftop PV cost (C15, a reporting step)
+
+SEM's system cost covers the large-scale system only: demand is operational demand, net of rooftop PV, and rooftop PV's cost is not in the objective (Q3). [`scripts/rooftop_cost.py`](../scripts/rooftop_cost.py) adds rooftop PV's annual cost to any run's results, with the inputs in [`rooftop-pv.json`](../data/assumptions/rooftop-pv.json):
+
+| Input | Value | Source |
+| --- | --- | --- |
+| Rooftop and small-scale solar capacity, 2050 | 87 GW | AEMO 2026 ISP, Step Change (pp. 40 and 106); GenCost aligns rooftop PV with Step Change (draft section 5.5.3) |
+| Its generation, 2050 | 117 TWh | GenCost 2026-27 draft, Table 5-1 (p. 58); with 87 GW this is a 15.4% capacity factor |
+| Capital cost, 2050 | 936 $/kW | GenCost, Global NZE post 2050 (Current policies 993, Global NZE by 2050 889) |
+| Fixed O&M | 12 $/kW/year | Our assumption: GenCost's figure for large-scale solar PV, as it gives none for rooftop |
+| Economic life | 25 years | Our assumption: GenCost gives none for rooftop (large-scale PV 30); 25 years gives the higher annual cost |
+| Discount rate | 7% | GenCost |
+
+That is 8,032 $m a year, or 68.6 $/MWh of rooftop output. Applied to CSIRO's published draft results ([`c15-rooftop-cost-published.md`](../data/results/c15-rooftop-cost-published.md)), Renewable 70%'s 127.4 $/MWh becomes 159.2 $/MWh with the cost added and operational demand (252 TWh) kept as the denominator, or 108.8 $/MWh with rooftop output counted as supply too (369 TWh). Fossil 97% goes from 150.5 to 182.3 or 124.6. The cost is the same in every scenario, because rooftop capacity is fixed, so the ranking of scenarios does not change. One view is that the SLCOE answers a narrower question, the cost of the large-scale system that consumers' own investment leaves to be met, so rooftop cost belongs outside it. The other is that the scenarios' shares are often quoted with rooftop output included (Table 5-1), and then its cost belongs in the total too.
 
 Choices in the cases that are ours, not a source's:
 
@@ -168,4 +183,5 @@ Choices in the cases that are ours, not a source's:
 - Clean Energy Council, [AEMO planning places renewables in pole position in the race to net zero](https://www.cleanenergycouncil.org.au/news-resources/aemo-planning-places-renewables-in-pole-position-in-the-race-to-net-zero), 15 December 2023, for the 2024 Draft ISP build rate.
 - Wikipedia, [Electricity sector in Australia](https://en.wikipedia.org/wiki/Electricity_sector_in_Australia), read 13 December 2026, for NEM gas-fired generation in 2022 (from the AER's State of the Energy Market).
 - AEMC, Reliability Standard factsheet (2020), found by search and not opened: AEMC's site refused automated download.
+- AEMO, [2026 Integrated System Plan](https://www.aemo.com.au/-/media/files/major-publications/isp/2026/2026-integrated-system-plan-isp.pdf), June 2026, pp. 40 and 106, for 2050 rooftop and small-scale solar capacity under Step Change (opened 13 December 2026).
 - Wikipedia, [Snowy 2.0 Pumped Storage Power Station](https://en.wikipedia.org/wiki/Snowy_2.0_Pumped_Storage_Power_Station), read 13 December 2026, for its cost, capacity and storage.

@@ -108,7 +108,9 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
         for name in t["cases"]:
             c = overrides.get_case(tests, tid, name)
             row = {"test": tid, "assumption": t["assumption"], "case": name, "label": c["label"],
-                   "run_ready": overrides.run_ready(c), "requires": "; ".join(c.get("requires", []))}
+                   "run_ready": overrides.run_ready(c),
+                   "requires": ("report only, no solve: " + c["report_only"]) if c.get("report_only")
+                   else "; ".join(c.get("requires", []))}
             if row["run_ready"]:
                 try:
                     sv2 = overrides.apply_scalars(c, sv)
