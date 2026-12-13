@@ -417,7 +417,7 @@ class Weeks(unittest.TestCase):
         self.assertAlmostEqual(cost[lab[xl[0]]], 2.0 * 2 * 10.0)
         self.assertAlmostEqual(cost[lab[xl[100]]], 2.0 * 2 * 42.142857)
         self.assertAlmostEqual(cost[lab[int(cap.labels.values)]], 5.0)  # capacity costs unchanged
-        self.assertEqual((info["fuel_rows"], info["fossil_rows"]), (2, 1))
+        self.assertEqual(info["fossil_rows"], 1)
         w = np.array([10.0, 42.142857])
         r = w / w.mean()
         self.assertAlmostEqual(info["fossil_rhs_factor"], (r[0] * 1 + r[1] * 3) / 4)

@@ -30,9 +30,9 @@ except in the coarse variants, which say so.
   weeksK    approximate (item 8): K representative weeks of two-hour periods (choose_weeks: the peak
             week, and K - 1 medoids of a k-means clustering of the weeks' demand, wind and solar),
             laid end to end as multiyear.py's years, so storage and hydro run week by week and each
-            week ends with the storage it started with. weight_weeks makes it annual: operating costs
-            and the fossil share rows weighted by the number of weeks each represents, and each week's
-            fleet availability cap a week's share of the annual one. weeksK-split splits it.
+            week ends with the storage it started with. It is made annual: operating costs, the fossil
+            share rows and one fleet availability cap for the year weighted by the number of weeks each
+            chosen week represents (weight_weeks, annual_fuel_cap). weeksK-split splits it.
   fixwK     fixN with a weeksK-split stage 1.
 
     python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split \\
@@ -164,6 +164,24 @@ def weeks_data(full: dict, weeks: list[int]) -> dict:
     return out
 
 
+def annual_fuel_cap(m, pd_w: dict, weights: list[float], dt: float) -> None:
+    """The fleet availability cap (ConMaxAnnFuelElecProd) over the weighted year, in place of multiyear.py's
+    cap in each block: a cap in each week would stop plant running harder in some weeks than others, as it
+    can over a year (measured on Ren80, 12 weeks: +11.7% against the reference with weekly caps, +1.7% with
+    none)."""
+    import xarray as xr
+    n = len(weights) * WEEK
+    d = sem_linopy.Data(pd_w, list(range(1, n + 1)))
+    F = sem.FuelGenTech_list
+    wh = xr.DataArray([weights[(int(h) - 1) // WEEK] for h in d.H], coords=[d.H])
+    eep, ecc = m.variables["ElecEnergyProd"], m.variables["ElecConvCap"]
+    avail = d.par("MaxAvailability", d.G).sel(GenTech=F)
+    exist = d.par("ElecConvCapExisting", d.G, d.R).sel(GenTech=F)
+    m.remove_constraints("ConMaxAnnFuelElecProdYear")
+    m.add_constraints((eep.sel(GenTech=F) * (wh * dt)).sum("h") - avail * 8760 * ecc.sel(GenTech=F)
+                      <= avail * 8760 * exist, name="ConMaxAnnFuelElecProdWeeks")
+
+
 def rows_of(m, families: list[str], lp) -> np.ndarray:
     """Mask of the LP's rows (named c<label>) in the named constraint families."""
     labels = set()
@@ -176,9 +194,9 @@ def rows_of(m, families: list[str], lp) -> np.ndarray:
 
 def weight_weeks(lp, m, col_h: np.ndarray, weights: list[float], demand_by_week: list[float]) -> dict:
     """Make the k-week LP an annual model with the weeks' weights (after build(weeks=...), which lays the
-    weeks out as multiyear.py's years): operating costs weighted by week (multiyear takes their mean),
-    each week's fleet availability cap as a week's share of the annual cap, and the fossil share rows on
-    weighted generation and demand. Changes lp in place."""
+    weeks out as multiyear.py's years and puts in one annual fleet availability cap, annual_fuel_cap):
+    operating costs weighted by week (multiyear takes their mean) and the fossil share rows on weighted
+    generation and demand. Changes lp in place."""
     k = len(weights)
     w = np.asarray(weights)
     r = w / w.mean()  # relative weights, mean 1
@@ -196,11 +214,8 @@ def weight_weeks(lp, m, col_h: np.ndarray, weights: list[float], demand_by_week:
     idx = np.asarray(a.index_)
     val = np.asarray(a.value_, dtype=float)
     col_of = np.repeat(np.arange(lp.num_col_), np.diff(start))
-    fuel = rows_of(m, ["ConMaxAnnFuelElecProdYear"], lp)
     fossil = rows_of(m, ["ConMaxFossil", "ConMinFossil"], lp)
     ent_t = blk_c[col_of] >= 0
-    sel = fuel[idx] & ent_t
-    val[sel] *= 4380 / WEEK  # a week's production against a week's share of the annual availability
     sel = fossil[idx] & ent_t
     val[sel] *= r[blk_c[col_of[sel]]]
     a.value_ = val
@@ -212,7 +227,7 @@ def weight_weeks(lp, m, col_h: np.ndarray, weights: list[float], demand_by_week:
         lo[i] = lo[i] * f if np.isfinite(lo[i]) else lo[i]
         up[i] = up[i] * f if np.isfinite(up[i]) else up[i]
     lp.row_lower_, lp.row_upper_ = lo, up
-    return {"weeks": k, "fuel_rows": int(fuel.sum()), "fossil_rows": int(fossil.sum()), "fossil_rhs_factor": f}
+    return {"weeks": k, "fossil_rows": int(fossil.sum()), "fossil_rhs_factor": f}
 
 
 def build(gdx: str, scen: str, coarse: int = 1, weeks: int = 0):
@@ -238,6 +253,7 @@ def build(gdx: str, scen: str, coarse: int = 1, weeks: int = 0):
             m, _ = sem_linopy.build(sv, param_data, scen, case={})
         finally:
             sem.scenario_param_data, sem.periods = saved
+        annual_fuel_cap(m, pd_w, wts, float(sv["dt"]))
         return m, prov, sv
     if coarse == 1:
         m, _ = sem_linopy.build(sv, param_data, scen)
