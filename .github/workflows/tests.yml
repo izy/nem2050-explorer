@@ -1,0 +1,44 @@
+# Runs the unit tests (python3 -m unittest discover -s tests) on every pull request and every push
+# to main, so a merge never lands without them. The tests use made-up data and a local web server;
+# none needs CSIRO's or AEMO's files, and none solves the full model.
+#
+# It runs on a GitHub-hosted runner with no secrets.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unittest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v 2>&1 | tee tests.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Unit tests'; echo '```'; tail -n 4 tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
