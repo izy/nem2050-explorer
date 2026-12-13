@@ -129,8 +129,28 @@ WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDisc
 WANTED_FAMILIES = {w[:-1] for w in WANTED}
 
 
-def _solve_arrays(args, record, sf, tmp):
-    """Solve the arrays with cuOpt or HiGHS; returns the primal values and the status."""
+def _load_warm(args, sf):
+    """--warm-start: the primal and dual values from an earlier --stage solve of the same arrays."""
+    import numpy as np
+
+    import inputs
+    if args.warm_start is None:
+        return None, None
+    z = np.load(args.warm_start)
+    x0 = z["x"]
+    y0 = z["y"] if "y" in z.files else None
+    if len(x0) != len(sf.c) or (y0 is not None and len(y0) != len(sf.row_lo)):
+        raise SystemExit(f"--warm-start {args.warm_start}: {len(x0)} primal and "
+                         f"{None if y0 is None else len(y0)} dual values, but the arrays have "
+                         f"{len(sf.c)} columns and {len(sf.row_lo)} rows")
+    info = {"file": args.warm_start.name, "sha256": inputs.sha256_of(args.warm_start), "primal_values": int(len(x0)),
+            "dual_values": 0 if y0 is None else int(len(y0))}
+    return (x0, y0), info
+
+
+def _solve_arrays(args, record, sf, tmp, initial=None):
+    """Solve the arrays with cuOpt or HiGHS; returns the primal values, the status and the dual
+    values (cuOpt only; None otherwise)."""
     t = time.time()
     if args.solver == "cuopt":
         import cuopt_solve
@@ -142,8 +162,10 @@ def _solve_arrays(args, record, sf, tmp):
             record["versions"]["cuopt"] = getattr(cuopt, "__version__", None)
         except ImportError as e:
             raise SystemExit(f"cuOpt is not installed: {e}")
-        res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra)
+        res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra, initial=initial)
     else:
+        if initial is not None:
+            raise SystemExit("--warm-start is for --solver cuopt")
         import standard_form
         options = dict(DEFAULT_HIGHS)
         options["time_limit"] = args.time_limit
@@ -153,6 +175,7 @@ def _solve_arrays(args, record, sf, tmp):
     record["stages"]["solve"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     record["solve_seconds"] = round(time.time() - t, 2)
     x = res.pop("x")
+    y = res.pop("y", None)
     status = res["status"]
     record["result"] = {
         "model_status": status,
@@ -162,7 +185,7 @@ def _solve_arrays(args, record, sf, tmp):
         "solver_detail": {k: v for k, v in res.items() if k not in ("objective", "dual_objective", "status", "params")},
     }
     record["solver"]["params"] = res["params"]
-    return x, status
+    return x, status, y
 
 
 def _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data) -> int:
@@ -229,7 +252,7 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
     stage = args.stage
     if stage == "all":
         sf, pd_, instance, model = _build_arrays(args, record, sv, param_data)
-        x, status = _solve_arrays(args, record, sf, tmp)
+        x, status, _ = _solve_arrays(args, record, sf, tmp)
         del instance, model
         return _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data)
     adir: Path = args.arrays
@@ -340,9 +363,17 @@ def run_solve_stage(args, record, tmp) -> int:
     t = time.time()
     sf = standard_form.StandardForm.load(adir / "arrays.npz", names=False)
     record["stages"]["load_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
-    x, status = _solve_arrays(args, record, sf, tmp)
+    initial, warm_info = _load_warm(args, sf)
+    x, status, y = _solve_arrays(args, record, sf, tmp, initial)
+    if warm_info:
+        record["solver"]["warm_start"] = warm_info
     np.save(adir / "solution.tmp.npy", x)
     os.replace(adir / "solution.tmp.npy", adir / "solution.npy")
+    if y is not None:
+        # Primal and dual together, for --warm-start of a later run on the same arrays.
+        with open(adir / "warm.tmp.npz", "wb") as f:
+            np.savez(f, x=x, y=y)
+        os.replace(adir / "warm.tmp.npz", adir / "warm.npz")
     if args.solve_variants:
         # The loaded model: the same arrays, only c swapped, solved one after another in this process.
         z = np.load(adir / "variants.npz")
@@ -355,7 +386,7 @@ def run_solve_stage(args, record, tmp) -> int:
             sf.c_offset = float(z[f"{name}__offset"][0])
             swap = round(time.time() - t, 3)
             print(f"[variant] {name}", flush=True)
-            xv, st = _solve_arrays(args, record, sf, tmp)
+            xv, st, _ = _solve_arrays(args, record, sf, tmp)
             np.save(adir / f"solution-{name}.npy", xv)
             record["variants"][name] = {"swap_seconds": swap, "solve_seconds": record["solve_seconds"],
                                         "result": record["result"], "peak_mem_mb": round(peak_mb())}
@@ -472,6 +503,9 @@ def main() -> int:
     ap.add_argument("--variants", type=Path, help="--stage variants: JSON file of variants, {name: [change, ...]} (see loaded.py)")
     ap.add_argument("--check-variants", action="store_true", help="--stage variants: compile the whole model for the first variant and confirm only c moved")
     ap.add_argument("--solve-variants", action="store_true", help="--stage solve: after the base, solve each variant in <arrays>/variants.npz")
+    ap.add_argument("--warm-start", type=Path,
+                    help="--stage solve with --solver cuopt: start PDLP from the primal and dual values in this file "
+                    "(warm.npz, written by an earlier --stage solve of the same arrays)")
     ap.add_argument("--stage", choices=["all", "build", "variants", "solve", "check"], default="all",
                     help="with --solver cuopt or highs-mem: run one stage, the arrays passed through --arrays (see run_arrays)")
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
@@ -489,6 +523,8 @@ def main() -> int:
         raise SystemExit("--highs-binary is for --solver highs (the LP-file path)")
     if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
         raise SystemExit("--stage build, solve or check needs --solver cuopt or highs-mem and --arrays")
+    if args.warm_start is not None and (args.stage != "solve" or args.solver != "cuopt"):
+        raise SystemExit("--warm-start goes with --stage solve and --solver cuopt")
     if args.stage == "variants" and args.variants is None:
         raise SystemExit("--stage variants needs --variants")
     if args.gdx is None and args.stage != "solve":
