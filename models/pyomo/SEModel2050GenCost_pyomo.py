@@ -61,6 +61,7 @@ from data_utils_SEMModel2050 import build_dataportal # import function to build 
 
 # Time sets
 import traces  # noqa: E402  (nem2050 change T3: traces at other time steps, for test C06)
+import multiyear  # noqa: E402  (nem2050 change T4: several weather years in one run, for test C08)
 
 
 def periods(dt):
@@ -117,8 +118,11 @@ def build_abstract_model(scalar_values, obj_scale=1e3, split_fossil=False):
     model = AbstractModel()
 
     hl = periods(scalar_values['dt'])  # 1 .. 4380 at SEM's dt of 2 hours (nem2050 change T3)
+    # nem2050 change T4: several weather years laid end to end (multiyear.py); one year unless a case asks
+    hl, _, year_ends = multiyear.blocks(len(hl), multiyear.count(scalar_values))
     model.h = Set(initialize=hl)  # 2 hourly time intervals in a year
     model.h_storage = Set(initialize=hl[1:])  # 2-hourly time intervals for storage SOC dynamics (2 to 4380)
+    model.hYearEnd = Set(initialize=year_ends)  # each year's last period: 4380 for one year (change T4)
     model.hhr = Set(initialize=range(1, 17569))  # half-hour intervals in a year
     model.y = Set(initialize=range(2022, 2056))  # projection years
     model.w = Set(initialize=range(2011, 2026))  # weather years from 2011 to 2025
@@ -306,6 +310,18 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     Follows GAMS lines 218-261 (before the scenario loop), 402-405 (weather year) and 412-424 (the loop). param_data is
     not changed. case, a test case from overrides.get_case, is applied last, with sv the scalar data after
     overrides.apply_scalars; its log goes in case["log"] (nem2050 change T1)."""
+    if case and case.get("weather_years"):  # nem2050 change T4: each year's data, laid end to end
+        years = multiyear.check_case(case)
+        one = {k: v for k, v in case.items() if k != "weather_years"}
+        parts, logs = [], []
+        for y in years:
+            c = dict(one, weather_year=y)
+            parts.append(scenario_param_data(param_data, scen, y, case=c, sv=sv))
+            logs.append(c.get("traces_log"))
+        case["log"] = c.get("log")
+        if any(logs):
+            case["traces_log"] = logs
+        return multiyear.stack(parts, len(parts[0]["HydroChar"]) // len(Region_list))
     if case and case.get("weather_year"):
         weather_year = str(case["weather_year"])
     hl = h_list
@@ -382,4 +398,6 @@ def create_scenario_instance(model, param_data, scen, weather_year=WEATHER_YEAR,
     if case and case.get("model"):  # nem2050 change T2: model changes a test case asks for; none otherwise
         import extensions
         case["model_log"] = extensions.apply(instance, case["model"])
+    if case and case.get("weather_years"):  # nem2050 change T4: per-year rows and mean operating cost
+        case["years_log"] = multiyear.apply_pyomo(instance, len(case["weather_years"]))
     return instance, pd_

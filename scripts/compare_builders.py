@@ -20,11 +20,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(gdx, scenario, test, case, builder, out: Path) -> Path:
+def build(gdx, scenario, test, case, builder, out: Path, tests_file=None) -> Path:
     cmd = [sys.executable, str(ROOT / "models/pyomo/run_sem.py"), "--gdx", gdx, "--scenario", scenario,
            "--out", str(out), "--build-only", "--builder", builder]
     if test:
         cmd += ["--test", test, "--case", case]
+        if tests_file:
+            cmd += ["--tests-file", str(tests_file)]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit(f"{builder} {test} {case}: run_sem.py failed\n{p.stderr[-2000:]}")
@@ -37,14 +39,15 @@ def main() -> int:
     ap.add_argument("--scenario", default="Ren70")
     ap.add_argument("--cases", required=True, help="comma-separated TEST:CASE, or base")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--tests-file", help="another test-scenarios file (default data/assumptions/test-scenarios.json)")
     args = ap.parse_args()
     results = []
     for tc in args.cases.split(","):
         test, case = (tc.split(":") + [""])[:2] if tc != "base" else ("", "")
         with tempfile.TemporaryDirectory(dir="/tmp") as td:
             td = Path(td)
-            py = build(args.gdx, args.scenario, test, case, "pyomo", td / "pyomo")
-            lin = build(args.gdx, args.scenario, test, case, "linopy", td / "linopy")
+            py = build(args.gdx, args.scenario, test, case, "pyomo", td / "pyomo", args.tests_file)
+            lin = build(args.gdx, args.scenario, test, case, "linopy", td / "linopy", args.tests_file)
             js = td / "cmp.json"
             p = subprocess.run([sys.executable, str(ROOT / "scripts/compare_lp.py"), str(py), str(lin),
                                 "--names", str(lin.with_suffix(".names")), "--append-index", "None=0",

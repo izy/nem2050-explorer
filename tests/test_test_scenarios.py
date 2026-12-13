@@ -48,7 +48,7 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("model") or c.get("traces"),
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"),
                                     f"{tid} {name} changes nothing")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
@@ -58,7 +58,7 @@ class Definitions(unittest.TestCase):
     def test_both_directions_where_ready(self):
         # A test with any run-ready case has a run-ready low or high case.
         for tid, t in self.tests["tests"].items():
-            if any(ov.run_ready(c) for c in t["cases"].values()) and tid != "C08":
+            if any(ov.run_ready(c) for c in t["cases"].values()) and tid not in ("C08", "C19"):  # C08: years; C19: low is the snapshot itself
                 self.assertTrue(any(ov.run_ready(t["cases"].get(k, {"requires": [1]})) for k in ("low", "high")), tid)
 
     def test_unknown_case_refused(self):

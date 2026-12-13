@@ -30,6 +30,12 @@ def peak_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 
 
+def trace_label(tl) -> str:
+    """The trace file(s) a case used: one, or one per weather year (change T4)."""
+    tl = tl if isinstance(tl, list) else [tl]
+    return "; ".join(f"{t['file']} sha256 {t['sha256'][:12]}" for t in tl if t)
+
+
 def build_linopy(gdx: str, scenario: str, test: str, case: str, tests_file: str | None) -> dict:
     """In a child process: read the inputs, apply the case, build the linopy model (the production
     builder). Rows and columns are counted as the LP will hold them."""
@@ -49,7 +55,7 @@ def build_linopy(gdx: str, scenario: str, test: str, case: str, tests_file: str 
     if c is not None and c.get("model_log") is not None:
         rec["model_log"] = c["model_log"]
     if c is not None and c.get("traces_log"):
-        rec["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
+        rec["traces"] = trace_label(c['traces_log'])
     return rec
 
 
@@ -78,7 +84,7 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
         names |= {n for e in c["log"] for n in e.get("recomputed", [])}
         if c.get("traces_log"):  # change T3: the instance holds the step's traces and dt
             names |= {"ElecDemand", "VREprofile", "HydroChar", "PeakDemand", "dt"}
-            rec["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
+            rec["traces"] = trace_label(c['traces_log'])
         worst = 0.0
         for n in names:
             comp = getattr(instance, n)
@@ -118,9 +124,9 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
                     sets = [e.get("values_set") for e in c["log"] if "values_set" in e]
                     row["changes"] = len(c.get("changes", []))
                     row["values_set"] = sum(sets)
-                    empty = not (c.get("changes") or c.get("weather_year") or c.get("model") or c.get("traces"))
+                    empty = not (c.get("changes") or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"))
                     if c.get("traces_log"):
-                        row["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
+                        row["traces"] = trace_label(c['traces_log'])
                     row["data_check"] = "fail: a change set nothing" if (sets and min(sets) == 0) or empty else "pass"
                 except (overrides.CaseError, ValueError) as e:  # traces.TraceError is a ValueError
                     row["data_check"] = f"fail: {e}"
