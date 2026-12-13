@@ -514,6 +514,9 @@ def main() -> int:
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
     ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
                     "of the same inputs and scenario) instead of building it again")
+    ap.add_argument("--builder", choices=["pyomo", "linopy"], default="pyomo",
+                    help="--solver highs: build the LP with the Pyomo port (default) or the linopy port "
+                    "(models/linopy/sem_linopy.py), for the side-by-side comparison")
     ap.add_argument("--highs-binary", type=Path,
                     help="--solver highs: solve the LP with this HiGHS executable instead of highspy (a build of the "
                     "same release with one documented change, e.g. HiPO's kMaxBadIter); options go in through an "
@@ -522,6 +525,8 @@ def main() -> int:
                     help="with --highs-binary: JSON describing the build (tag, commit, patch, binary checksum), "
                     "copied into the run record")
     args = ap.parse_args()
+    if args.builder == "linopy" and (args.solver != "highs" or args.from_lp):
+        raise SystemExit("--builder linopy goes with --solver highs and without --from-lp")
     if args.highs_binary is not None and args.solver != "highs":
         raise SystemExit("--highs-binary is for --solver highs (the LP-file path)")
     if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
@@ -545,11 +550,12 @@ def main() -> int:
         shutil.rmtree(tmp)
     tmp.mkdir(parents=True)
     record: dict = {
-        "workflow": "pyomo-sem", "model": "SEM 2026-27, Pyomo port", "model_commit": git_commit(),
+        "workflow": "pyomo-sem", "model": f"SEM 2026-27, {'linopy' if args.builder == 'linopy' else 'Pyomo'} port",
+        "model_commit": git_commit(),
         "scenario": args.scenario, "objective_scaled_by": f"1/{args.obj_scale:g}",
         "python": platform.python_version(), "ld_preload": os.environ.get("LD_PRELOAD"),
         "stages": {}, "_t0": time.time(),
-        "model_options": {"split_fossil": args.split_fossil},
+        "model_options": {"split_fossil": args.split_fossil}, "builder": args.builder,
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
@@ -578,6 +584,7 @@ def main() -> int:
         return run_arrays(args, record, tmp, out, sv, param_data)
 
     lp_path = tmp / f"{args.scenario}.lp"
+    rename = None  # LP name to GAMS name, for the linopy builder's x<label> columns
     if args.from_lp:
         if args.build_only:
             raise SystemExit("--from-lp and --build-only do not go together")
@@ -586,6 +593,29 @@ def main() -> int:
         shutil.copyfile(args.from_lp, lp_path)
         record["from_lp"] = {"path": str(args.from_lp), "sha256": inputs.sha256_of(lp_path),
                              "bytes": lp_path.stat().st_size}
+    elif args.builder == "linopy":
+        # The linopy port (models/linopy/sem_linopy.py): the same LP, built with linopy. Its file names
+        # columns x<label> and rows c<label>; rename maps the columns the report reads to GAMS's names.
+        sys.path.insert(0, str(ROOT / "models" / "linopy"))
+        import linopy
+        import sem_linopy
+        record["versions"]["linopy"] = linopy.__version__
+        t = time.time()
+        lmodel, pd_ = sem_linopy.build(sv, param_data, args.scenario, obj_scale=args.obj_scale,
+                                       split_fossil=args.split_fossil, case=args.case_def)
+        record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                     "columns": int(lmodel.nvars), "rows": int(lmodel.ncons)}
+        t = time.time()
+        sem_linopy.write_lp(lmodel, lp_path)
+        record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                        "bytes": lp_path.stat().st_size}
+        t = time.time()
+        rename = dict(sem_linopy.label_names(lmodel, "var", WANTED_FAMILIES))
+        if args.keep_lp or args.build_only:
+            sem_linopy.write_names(lmodel, lp_path.with_suffix(".names"))
+        del lmodel
+        gc.collect()
+        record["stages"]["names"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     else:
         t = time.time()
         model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
@@ -614,8 +644,7 @@ def main() -> int:
         status, names, values = _solve_with_binary(args, record, options, lp_path, tmp)
         if not args.keep_lp:
             lp_path.unlink()
-        from names import gams_name
-        levels = {gams_name(n): v for n, v in zip(names, values) if n.startswith(WANTED)}
+        levels = _levels(names, values, rename)
         del names, values
         return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
 
@@ -650,10 +679,17 @@ def main() -> int:
     if not args.keep_lp:
         lp_path.unlink()
 
-    from names import gams_name
-    levels = {gams_name(n): v for n, v in zip(names, values) if n.startswith(WANTED)}
+    levels = _levels(names, values, rename)
     del names, values
     return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+
+
+def _levels(names, values, rename=None) -> dict:
+    """The report's columns (WANTED families) by GAMS name. rename maps linopy's x<label> names."""
+    from names import gams_name
+    if rename is not None:
+        return {rename[n]: v for n, v in zip(names, values) if n in rename}
+    return {gams_name(n): v for n, v in zip(names, values) if n.startswith(WANTED)}
 
 
 if __name__ == "__main__":
