@@ -1,0 +1,40 @@
+{
+  "about": "Sweep 1: every run-ready both-ways test case (data/assumptions/test-scenarios.json) solved once, on Renewable 70%, exactly, in this order. Agreed in the project chat on 13 December 2026. Each case is reported against the base solve of the same scenario made the same way (batch A's first entry). A second pass on Fossil 97% follows later for the tests that move Renewable 70%'s total cost by more than 1%. scripts/sweep.py lists a batch's cases; tests/test_sweep.py checks the file covers every run-ready case exactly once.",
+  "scenario": "Ren70",
+  "formulation": {
+    "builder": "linopy",
+    "split_dense": 60,
+    "split_threshold": 1000,
+    "note": "run_sem.py --split-dense 60: the split formulation (models/linopy/speed_variants.py), an exact reformulation with the same optimum; scripts/check_split.py checks a case's split LP against its linopy LP entry for entry"
+  },
+  "solver": {
+    "name": "HiGHS HiPO",
+    "highs_build_run": "49064072095",
+    "ipm_optimality_tolerance": 1e-4,
+    "presolve_rule_off": 4096,
+    "threads": "6 on one slot",
+    "note": "the HiGHS build and tolerance of the 1e-4 references (hipo-correctors #5: v1.16.1, kMaxBadIter 1000); stop on stall as in every NUC solve"
+  },
+  "gpu_checks": {
+    "solver": "cuOpt PDLP 1e-6 on an H100, checks only, never a reference",
+    "budget_usd": 8,
+    "cases": ["C19 build_cap", "C20 no_target", "C05 high", "C12 low", "C13 supply_cap", "C11 high", "C16 high", "C08 2017", "C01 csiro", "C03 low", "C04 low", "C07 high", "C10 low", "C15 v2g", "C17 phes159", "C18 unserved_energy", "C06 mean_2h"]
+  },
+  "batches": [
+    {"name": "A", "about": "Pilots: the sweep path against the 1e-4 reference, then whether the build cap binds, a large cost move, and the trace route",
+     "cases": ["base", "C19 build_cap", "C20 no_target", "C06 mean_2h"]},
+    {"name": "B", "about": "The biggest cost drivers",
+     "cases": ["C05 low", "C05 high", "C05 aemo_by_technology", "C12 low", "C12 high", "C20 low", "C20 low_upper", "C20 high_lower", "C20 high", "C20 intensity", "C13 low", "C13 high", "C13 supply_cap", "C11 low", "C11 high", "C16 low", "C16 high"]},
+    {"name": "C", "about": "Weather years, one at a time",
+     "cases": ["C08 2011", "C08 2012", "C08 2013", "C08 2014", "C08 2015", "C08 2016", "C08 2017", "C08 2018", "C08 2019", "C08 2020", "C08 2021", "C08 2022", "C08 2023", "C08 2024", "C08 2025"]},
+    {"name": "D", "about": "Nuclear",
+     "cases": ["C01 low", "C01 high", "C01 csiro", "C01 allowed_no_foak", "C02 low", "C02 high", "C03 low", "C03 high", "C03 world_average", "C04 low", "C04 high", "C04 nuclear_60", "C04 plus_10"]},
+    {"name": "E", "about": "The rest at base size",
+     "cases": ["C07 low", "C07 high", "C07 half", "C10 low", "C15 low", "C15 high", "C15 v2g", "C17 low", "C17 high", "C17 no_hydrogen", "C17 phes159", "C18 low", "C18 high", "C18 unserved_energy"]},
+    {"name": "F", "about": "Coal fleet caps and price; run-ready, but waiting for the project chat to confirm the 13 December hold on C09 covers only life extension",
+     "hold": "confirm the C09 hold", "cases": ["C09 low", "C09 high"]},
+    {"name": "G", "about": "Larger than base size, one at a time with nothing beside them: hourly steps (10.0M rows, about 12 GB estimated), three weather years (15.0M rows, about 17 GB) and half-hourly steps (20.0M rows, about 23 GB, may not fit the 24 GB cap)",
+     "hold": "NUC memory headroom against estate to be checked first (project chat, 13 December 2026)",
+     "cases": ["C06 low", "C08 multi_year", "C06 high"]}
+  ]
+}

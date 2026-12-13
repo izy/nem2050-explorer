@@ -70,6 +70,17 @@ python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --te
 
 `--test` and `--case` pick a case from [`data/assumptions/test-scenarios.json`](../../data/assumptions/test-scenarios.json) (`--tests-file` for another file). `overrides.py` applies it to the scenario's inputs after the scenario's own assignments; the run refuses a case that still needs a model change. A C06 case (`traces`) needs its trace file, built once with `python3 scripts/build_traces.py --data <SEM v5 data-preparation Data folder> --weather-year 2011 --step 1 0.5 --check <DataUpLoad2050.gdx>`; it is looked for in `NEM_TRACES`, else `build/traces`, and the run record keeps its name and SHA-256 under `test.traces_log`. The run record keeps the case, the file's SHA-256 and how many values each change set, under `test`. For a case that changes fuel prices, read the `solved` view of `results.csv`: the `csiro_reporting` view re-prices coal from the unchanged data. The cases are listed in the [assumptions register](../../docs/assumptions-register.md#run-ready-test-cases), and `scripts/check_test_scenarios.py` dry-runs them without solving ([`checks/test-scenarios/`](checks/test-scenarios/)).
 
+### The split formulation, for the sweeps
+
+```
+python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --test C19 --case build_cap \
+    --split-dense 60 --highs-binary <highs> --out runs/output/linopy-Ren70-C19-build_cap
+```
+
+`--split-dense 60` writes the split formulation of the linopy LP ([`speed_variants.py`](../linopy/speed_variants.py), the speed thread's exact reformulation): each of the 287 dense columns gets a copy per 60-period block, tied to it by a row, and each of the 137 dense rows a partial sum per block and sign. On Renewable 70% that is 5,024,580 rows and 3,382,162 columns against 4,993,628 and 3,351,210, and the largest row goes from 394,200 entries to 5,401. The file is MPS, the original columns keep their `x<label>` names, and the results read back as usual; the run record gives the split's sizes under `formulation`. `--split-threshold` (default 1000) sets how many entries make a row or column dense. With a test case it splits the case's own LP.
+
+[`scripts/check_split.py`](../../scripts/check_split.py) builds a case's linopy LP, splits it, undoes the split and checks the result is the linopy LP entry for entry, with the same costs, bounds and offset, and that every added column and row is a block copy with its link row or a partial sum with its defining row ([`checks/split/`](checks/split/)). [`data/sweeps/sweep-1.json`](../../data/sweeps/sweep-1.json) sets the order in which the run-ready cases are solved, and `scripts/sweep.py` lists a batch's cases.
+
 ### In memory: no LP file (cuOpt on a GPU, or HiGHS)
 
 `--solver cuopt` and `--solver highs-mem` skip the LP file. `standard_form.py` compiles the Pyomo instance to sparse arrays with Pyomo's `LinearStandardFormCompiler` (constraint matrix, objective, row and column bounds, and each row's and column's name in GAMS's form), and the solver takes the arrays through its own API: cuOpt's `DataModel` (`cuopt_solve.py`) or HiGHS's `passModel`. For Renewable 70% the arrays are identical to the GAMS LP: written out once only for the check, `scripts/compare_lp.py` found every coefficient, cost, bound and right-hand side equal at rtol 1e-9 (4,993,628 rows, 3,351,210 columns, 14,199,494 non-zeros). Compiling took 75 s on a 2.3 GHz Xeon, against 155 s to write the LP file, and peak memory with the instance and arrays together was 9.6 GB.
