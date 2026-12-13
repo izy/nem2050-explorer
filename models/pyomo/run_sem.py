@@ -727,7 +727,7 @@ def main() -> int:
 def write_split(lmodel, lp_path: Path, args, record) -> Path:
     """Write the split formulation of the linopy model (speed_variants.split_dense) as MPS beside
     lp_path, and record its size. Exact: every original column keeps its name and its value at the
-    optimum; the added columns (k<i>) and rows (q<i>) are the block copies and partial sums."""
+    optimum; the added columns (SplitCopy, SplitPart) and rows (SplitPartDef, SplitLink) are the block copies and partial sums."""
     import highspy
     import speed_variants
     h = lmodel.to_highspy(set_names=True)

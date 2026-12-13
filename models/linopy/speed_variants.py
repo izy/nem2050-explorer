@@ -31,6 +31,12 @@ except in the coarse variants, which say so.
     python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split \\
         --out-dir out/lp/0
 
+With --gams-names the original columns and rows carry GAMS's names (ElecConvCap(USCBlack,NQ)), as
+in gams-reference's exported LPs, and the split's added ones are Split*(i). A HiGHS raw solution of
+such a split LP becomes one of the original LP (to load into GAMS, ops gams-loadpoint) with
+
+    python3 models/linopy/speed_variants.py --unsplit split.sol.gz original.sol.gz
+
 Writes <out-dir>/<scenario>-<variant>.mps.gz and <out-dir>/lp.json (file, sha256, scenario, label,
 variant, sizes, build/transform/write seconds, peak memory, the HiGHS options the variant needs).
 
@@ -182,14 +188,83 @@ def split_dense(lp, vh: np.ndarray, ch: np.ndarray, block: int, threshold: int =
     new.a_matrix_.index_ = R
     new.a_matrix_.value_ = V
     new.a_matrix_.num_col_, new.a_matrix_.num_row_ = nc3, nr3
-    new.col_names_ = list(lp.col_names_) + [f"k{i}" for i in range(nc3 - nc)]
-    new.row_names_ = list(lp.row_names_) + [f"q{i}" for i in range(nr3 - nr)]
+    # Added columns and rows are named Split<kind>(i), one family each, so a solution's residuals
+    # group them and unsplit_solution can drop them by name.
+    new.col_names_ = (list(lp.col_names_) + [f"SplitCopy({i})" for i in range(len(ukey))]
+                      + [f"SplitPart({i})" for i in range(len(ukey2))])
+    new.row_names_ = (list(lp.row_names_) + [f"SplitPartDef({i})" for i in range(len(ukey2))]
+                      + [f"SplitLink({i})" for i in range(len(ukey))])
     stats = {"block_periods": block, "blocks": K, "threshold": threshold,
              "dense_columns": int(dcol.sum()), "dense_rows": int(drow.sum()),
              "max_column_nnz_before": int(colnnz.max()), "max_row_nnz_before": int(rownnz.max()),
              "max_column_nnz_after": int(np.diff(np.asarray(new.a_matrix_.start_)).max()),
              "max_row_nnz_after": int(np.bincount(R).max())}
     return new, stats
+
+
+SPLIT_PREFIX = "Split"  # the added columns and rows (split_dense); no SEM variable or equation starts so
+
+
+def gams_names(m, lp) -> None:
+    """Rename the LP's original columns and rows (linopy's x<label> and c<label>, the first ones in
+    a split LP) to GAMS's names, ElecConvCap(USCBlack,NQ), as gams-reference's exported MPS has
+    them (sem_linopy.label_names), so a solution loads into GAMS (ops gams-loadpoint) and its
+    residuals group by equation. Added Split* names stay."""
+    def table(coll, kind):
+        n = max(int(np.asarray(coll[f].labels.values).max()) for f in coll) + 1
+        out = np.empty(n, dtype=object)
+        for lp_name, gams in sem_linopy.label_names(m, kind):
+            out[int(lp_name[1:])] = gams
+        return out
+    for attr, coll, kind, prefix in (("col_names_", m.variables, "var", "x"), ("row_names_", m.constraints, "con", "c")):
+        names = list(getattr(lp, attr))
+        tab = table(coll, kind)
+        for i, nm in enumerate(names):
+            if nm.startswith(SPLIT_PREFIX):
+                continue
+            if not nm.startswith(prefix):
+                raise SystemExit(f"gams_names: unexpected name {nm!r}")
+            names[i] = tab[int(nm[1:])]
+        del tab
+        setattr(lp, attr, names)
+
+
+def unsplit_solution(src: Path, dst: Path) -> dict:
+    """A HiGHS raw solution (write_solution_style 0) of a split LP, as one of the original LP: the
+    Split* columns and rows dropped (every original column keeps its value, and each original row's
+    dual is its dual in the original LP), the section counts rewritten, the basis left out. Streams;
+    gzip by file name. Returns the counts kept and dropped."""
+    import gzip as gz
+
+    def opener(path, mode):
+        return gz.open(path, mode + "t", compresslevel=1) if str(path).endswith(".gz") else open(path, mode)
+    lines_in = opener(src, "r")
+    out = opener(dst, "w")
+    kept = {"columns": 0, "rows": 0}
+    dropped = {"columns": 0, "rows": 0}
+    try:
+        it = iter(lines_in)
+        for line in it:
+            s = line.strip()
+            if s.startswith("# Basis"):
+                break
+            if s.startswith("# Columns ") or s.startswith("# Rows "):
+                kind = "columns" if s.startswith("# Columns") else "rows"
+                n = int(s.split()[2])
+                body = []
+                for _ in range(n):
+                    entry = next(it)
+                    if not entry.startswith(SPLIT_PREFIX):
+                        body.append(entry)
+                out.write(f"# {kind.capitalize()} {len(body)}\n")
+                out.writelines(body)
+                kept[kind], dropped[kind] = len(body), n - len(body)  # the same in each section
+                continue
+            out.write(line)
+    finally:
+        lines_in.close()
+        out.close()
+    return {"kept": kept, "dropped": dropped}
 
 
 def read_raw_solution(path: Path) -> dict:
@@ -303,6 +378,11 @@ def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--unsplit"]:
+        if len(sys.argv) != 4:
+            raise SystemExit("usage: speed_variants.py --unsplit <split solution[.gz]> <out[.gz]>")
+        print(json.dumps(unsplit_solution(Path(sys.argv[2]), Path(sys.argv[3]))))
+        return 0
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", required=True)
     ap.add_argument("--scenario", required=True)
@@ -311,6 +391,9 @@ def main() -> int:
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)
     ap.add_argument("--highs-binary", type=Path, help="fixN: the HiGHS executable for stage 1")
+    ap.add_argument("--gams-names", action="store_true",
+                    help="name the LP's original columns and rows as GAMS does (gams_names), so its solution can be "
+                    "loaded into GAMS; with split, unsplit the solution first (--unsplit)")
     ap.add_argument("--stage1-option", action="append", default=[], metavar="'name = value'",
                     help="fixN: a HiGHS option for stage 1 (repeatable)")
     a = ap.parse_args()
@@ -348,6 +431,14 @@ def main() -> int:
         t = time.time()
         lp, rec["split"] = split_dense(lp, label_period(m.variables), label_period(m.constraints), a.block, a.threshold)
         rec["transform_seconds"] = round(time.time() - t, 2)
+    if a.gams_names:
+        t = time.time()
+        gams_names(m, lp)
+        rec["names"] = "gams"
+        rec["names_seconds"] = round(time.time() - t, 2)
+        # sem_linopy's objective is TotalCost / 1e3, as gams-reference's exported LPs (P6).
+        rec["objective_scaled_by"] = "1/1e3"
+    if split or a.gams_names:
         h = highspy.Highs()
         h.setOptionValue("output_flag", False)
         h.passModel(lp)

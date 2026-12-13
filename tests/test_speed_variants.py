@@ -130,6 +130,91 @@ class Split(unittest.TestCase):
 
 
 @unittest.skipIf(sv is None, "needs highspy, linopy and the model")
+class GamsNamesAndUnsplit(unittest.TestCase):
+    """--gams-names and --unsplit: a split LP's solution, written by HiGHS and unsplit, must be the
+    original LP's solution under GAMS's names (what gams-loadpoint loads)."""
+
+    def solve_file(self, lp, d, name):
+        mps = Path(d) / f"{name}.mps"
+        hs = highspy.Highs()
+        hs.setOptionValue("output_flag", False)
+        hs.passModel(lp)
+        hs.writeModel(str(mps))
+        rd = highspy.Highs()  # read back, as the HiGHS executable does
+        rd.setOptionValue("output_flag", False)
+        rd.readModel(str(mps))
+        rd.setOptionValue("solver", "ipm")
+        rd.setOptionValue("run_crossover", "on")
+        rd.run()
+        sol = Path(d) / f"{name}.sol"
+        rd.setOptionValue("write_solution_style", 0)
+        rd.writeSolution(str(sol), 0)
+        return rd, sol
+
+    def test_names_and_unsplit(self):
+        m = small_model()
+        vh, ch = sv.label_period(m.variables), sv.label_period(m.constraints)
+        base = m.to_highspy(set_names=True).getLp()
+        split, _ = sv.split_dense(base, vh, ch, block=5, threshold=10)
+        sv.gams_names(m, base)
+        sv.gams_names(m, split)
+        self.assertIn("ElecConvCap(WindOn)", base.col_names_)
+        self.assertIn("ConDemand(7)", base.row_names_)
+        self.assertIn("ElecEnergyProd(3,OCGTgas)", base.col_names_)
+        self.assertEqual(list(split.col_names_[:base.num_col_]), list(base.col_names_))
+        self.assertTrue(all(n.startswith("Split") for n in split.col_names_[base.num_col_:]))
+        self.assertTrue(all(n.startswith("Split") for n in split.row_names_[base.num_row_:]))
+        with tempfile.TemporaryDirectory() as d:
+            rb, sol_b = self.solve_file(base, d, "base")
+            rs, sol_s = self.solve_file(split, d, "split")
+            self.assertEqual(list(rs.getLp().col_names_), list(split.col_names_))  # names survive the MPS
+            out = Path(d) / "unsplit.sol.gz"
+            counts = sv.unsplit_solution(sol_s, out)
+            self.assertEqual(counts["kept"], {"columns": base.num_col_, "rows": base.num_row_})
+            self.assertEqual(counts["dropped"], {"columns": split.num_col_ - base.num_col_,
+                                                 "rows": split.num_row_ - base.num_row_})
+            got = parse_raw(out)
+            want = parse_raw(sol_b)
+        self.assertEqual(got["status"], "Optimal")
+        self.assertAlmostEqual(got["objective"], want["objective"], delta=1e-6 * abs(want["objective"]))
+        for sec in ("primal_columns", "primal_rows", "dual_rows"):
+            self.assertEqual(list(got[sec]), list(want[sec]), sec)
+        caps = [n for n in want["primal_columns"] if n.startswith(("ElecConvCap", "ElecStoCap"))]
+        for n in caps:
+            self.assertAlmostEqual(got["primal_columns"][n], want["primal_columns"][n], delta=1e-4)
+        # Demand-balance duals (the marginals SEM's reporting reads) carry over.
+        for n, v in want["dual_rows"].items():
+            if n.startswith("ConDemand"):
+                self.assertAlmostEqual(got["dual_rows"][n], v, delta=1e-4 * max(1.0, abs(v)))
+
+
+def parse_raw(path):
+    """Sections of a HiGHS raw solution by name (gzip by suffix)."""
+    import gzip
+    op = gzip.open if str(path).endswith(".gz") else open
+    out = {"status": None, "objective": None}
+    sec = "primal"
+    with op(path, "rt") as f:
+        lines = iter(f.read().splitlines())
+    for line in lines:
+        if line == "Model status":
+            out["status"] = next(lines).strip()
+        elif line.startswith("# Dual"):
+            sec = "dual"
+        elif line.startswith("# Basis"):
+            break
+        elif line.startswith("Objective "):
+            out["objective"] = float(line.split()[1])
+        elif line.startswith(("# Columns ", "# Rows ")):
+            kind = "columns" if "Columns" in line else "rows"
+            d = out.setdefault(f"{sec}_{kind}", {})
+            for _ in range(int(line.split()[2])):
+                name, val = next(lines).rsplit(" ", 1)
+                d[name] = float(val)
+    return out
+
+
+@unittest.skipIf(sv is None, "needs highspy, linopy and the model")
 class Helpers(unittest.TestCase):
     def test_coarse_data_averages_each_group(self):
         pd_ = {"ElecDemand": {("NQ", 1): 10.0, ("NQ", 2): 20.0, ("NQ", 3): 30.0, ("NQ", 4): 50.0},
