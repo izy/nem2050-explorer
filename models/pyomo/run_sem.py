@@ -180,6 +180,12 @@ def _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data) ->
                    check=True, stdout=subprocess.DEVNULL)
     feas = json.loads((tmp / "feasibility.json").read_text())[0]
     record["result"]["feasible"] = feas["feasible"]
+    # The gated groups' largest misses (today only "hourly balance", 1 MW), so the run record and
+    # the status page can say by how much a solution passed or missed the gate.
+    record["result"]["gate"] = {g: {k: o.get(k) for k in ("worst", "max_abs_allowed", "pass", "at", "unit")}
+                                for g, o in feas["groups"].items() if o.get("gate")}
+    hb = feas["groups"].get("hourly balance") or {}
+    record["result"]["hourly_worst_mw"] = hb.get("worst")
     record["result"]["largest_row_violation"] = resid["largest_row_violation"]
     record["result"]["largest_column_bound_violation"] = resid["largest_column_bound_violation"]
     record["stages"]["residuals"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
