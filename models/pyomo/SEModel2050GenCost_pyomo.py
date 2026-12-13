@@ -60,8 +60,16 @@ from data_utils_SEMModel2050 import build_dataportal # import function to build 
 
 
 # Time sets
-h_list = list(range(1, 4381))  # 2 hourly time intervals in a year
-h_list_storage = list(range(2, 4381))  # 2-hourly time intervals for storage SOC dynamics (2 to 4380)
+import traces  # noqa: E402  (nem2050 change T3: traces at other time steps, for test C06)
+
+
+def periods(dt):
+    """The period set h for a step of dt hours: 1 .. 8760/dt (1 .. 4380 at SEM's 2 hours)."""
+    return traces.periods(dt)
+
+
+h_list = periods(2.0)  # 2 hourly time intervals in a year
+h_list_storage = h_list[1:]  # 2-hourly time intervals for storage SOC dynamics (2 to 4380)
 
 GenTech_list = ['USCBlack','USCBlackCCS','CCGTgas','OCGTgas','CCGTgasCCS','RecipGas','RecipH2','SolLargePV','WindOn','WindOffFix','WindOffFloat','NucSMR','NucLarge'] # GenTech generation technology options 
 FuelGenTech_list = ['USCBlack', 'USCBlackCCS', 'CCGTgas', 'OCGTgas', 'CCGTgasCCS','RecipGas', 'RecipH2', 'NucSMR', 'NucLarge'] # subset of GenTech which are fuel based technologies 
@@ -108,8 +116,9 @@ def build_abstract_model(scalar_values, obj_scale=1e3, split_fossil=False):
     Returns the model; create an instance per scenario with create_scenario_instance()."""
     model = AbstractModel()
 
-    model.h = Set(initialize=h_list)  # 2 hourly time intervals in a year
-    model.h_storage = Set(initialize=h_list_storage)  # 2-hourly time intervals for storage SOC dynamics (2 to 4380)
+    hl = periods(scalar_values['dt'])  # 1 .. 4380 at SEM's dt of 2 hours (nem2050 change T3)
+    model.h = Set(initialize=hl)  # 2 hourly time intervals in a year
+    model.h_storage = Set(initialize=hl[1:])  # 2-hourly time intervals for storage SOC dynamics (2 to 4380)
     model.hhr = Set(initialize=range(1, 17569))  # half-hour intervals in a year
     model.y = Set(initialize=range(2022, 2056))  # projection years
     model.w = Set(initialize=range(2011, 2026))  # weather years from 2011 to 2025
@@ -299,6 +308,15 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     overrides.apply_scalars; its log goes in case["log"] (nem2050 change T1)."""
     if case and case.get("weather_year"):
         weather_year = str(case["weather_year"])
+    hl = h_list
+    if case and case.get("traces"):  # nem2050 change T3: traces at another time step (test C06)
+        step, _ = traces.check_spec(case["traces"])
+        if sv is None or float(sv["dt"]) != step:
+            raise ValueError(f"traces at {step:g} h need dt = {step:g}: pass sv from overrides.apply_scalars")
+        tr = traces.load(case["traces"], weather_year)
+        param_data = {**param_data, **tr["data"]}
+        hl = tr["periods"]
+        case["traces_log"] = tr["meta"]
     if scen not in S_list:
         raise ValueError(f"unknown scenario {scen!r}; expected one of {S_list}")
     pd_ = {k: v for k, v in param_data.items() if k not in WEATHER_INDEXED}
@@ -339,7 +357,7 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     pd_['VREprofile'] = {(t, r, int(h)): v for (w, t, r, h), v in param_data['RezProf2050'].items() if w == weather_year}
     pd_['PeakDemand'] = {r: param_data['PeakDemandW'].get((weather_year, r), 0.0) for r in Region_list}
     inflow = param_data['HydroInflow']
-    pd_['HydroChar'] = {(r, h): inflow.get((weather_year, r, str(h)), 0.0) for r in Region_list for h in h_list}
+    pd_['HydroChar'] = {(r, h): inflow.get((weather_year, r, str(h)), 0.0) for r in Region_list for h in hl}
     if case:
         import overrides
         pd_, case["log"] = overrides.apply(case, pd_, param_data, sv)

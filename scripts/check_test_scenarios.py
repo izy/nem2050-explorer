@@ -48,6 +48,8 @@ def build_linopy(gdx: str, scenario: str, test: str, case: str, tests_file: str 
            "constraints": int(m.ncons), "peak_mem_mb": round(peak_mb())}
     if c is not None and c.get("model_log") is not None:
         rec["model_log"] = c["model_log"]
+    if c is not None and c.get("traces_log"):
+        rec["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
     return rec
 
 
@@ -74,6 +76,9 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
         from pyomo.environ import value
         names = {e["param"] for e in c["log"] if "param" in e}
         names |= {n for e in c["log"] for n in e.get("recomputed", [])}
+        if c.get("traces_log"):  # change T3: the instance holds the step's traces and dt
+            names |= {"ElecDemand", "VREprofile", "HydroChar", "PeakDemand", "dt"}
+            rec["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
         worst = 0.0
         for n in names:
             comp = getattr(instance, n)
@@ -111,9 +116,11 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
                     sets = [e.get("values_set") for e in c["log"] if "values_set" in e]
                     row["changes"] = len(c.get("changes", []))
                     row["values_set"] = sum(sets)
-                    empty = not c.get("changes") and not c.get("weather_year") and not c.get("model")
+                    empty = not (c.get("changes") or c.get("weather_year") or c.get("model") or c.get("traces"))
+                    if c.get("traces_log"):
+                        row["traces"] = f"{c['traces_log']['file']} sha256 {c['traces_log']['sha256'][:12]}"
                     row["data_check"] = "fail: a change set nothing" if (sets and min(sets) == 0) or empty else "pass"
-                except overrides.CaseError as e:
+                except (overrides.CaseError, ValueError) as e:  # traces.TraceError is a ValueError
                     row["data_check"] = f"fail: {e}"
             rows.append(row)
     return rows
@@ -174,7 +181,7 @@ def main() -> int:
             if b:
                 r["build"] = b["build"]
                 for k in ("build_seconds", "variables", "constraints", "peak_mem_mb", "instance_matches_data",
-                          "allowed_fuel_regions", "model_log"):
+                          "allowed_fuel_regions", "model_log", "traces"):
                     if k in b:
                         r[k] = b[k]
                 if "variables" in b and "variables" in base:
@@ -187,7 +194,7 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     cols = ["test", "assumption", "case", "label", "run_ready", "requires", "changes", "values_set", "data_check",
-            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "model_log", "peak_mem_mb"]
+            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "model_log", "traces", "peak_mem_mb"]
     with open(args.out / f"dry-run-{args.builder if args.build else 'data'}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
