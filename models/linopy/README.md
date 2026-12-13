@@ -1,8 +1,12 @@
 # SEM 2026-27 in linopy
 
 `sem_linopy.py` builds the same linear program as the Pyomo port (`models/pyomo/`), with
-[linopy](https://github.com/PyPSA/linopy) (MIT). It exists for step 2 of the plan: compare the two
-on the real model, then pick the production version.
+[linopy](https://github.com/PyPSA/linopy) (MIT). It is the production builder: `run_sem.py` builds
+with it by default (with `--solver highs`), after the side-by-side comparison on the real model and
+Isaac's decision of 13 December 2026. The Pyomo port is kept as a check on it: the `builders`
+workflow builds Renewable 70% with both on every model change and fails if the LPs differ
+(`scripts/check_builders.py`). The in-memory paths (`--solver cuopt` or `highs-mem`) and `--from-lp`
+still build with Pyomo.
 
 - **Same equations.** Each constraint follows CSIRO's 2026-27 GAMS model, with the GAMS line
   quoted above it, as the Pyomo port does.
@@ -44,4 +48,35 @@ give the timings to compare.
 python3 models/pyomo/run_sem.py --gdx DataUpLoad2050.gdx --scenario Ren70 --out out/Ren70 --builder linopy
 python3 models/pyomo/run_sem.py ... --builder linopy --build-only   # LP and names file only
 python3 scripts/compare_lp.py pyomo/Ren70.lp linopy/Ren70.lp --names linopy/Ren70.names --append-index None=0
+```
+
+## Test-case model options (change T2)
+
+A test case in `data/assumptions/test-scenarios.json` may ask for model changes as well as data changes. `apply_model_options()` makes them after the base model is built, with the rows, columns and objective terms named as the Pyomo port's `models/pyomo/extensions.py` names them: no fossil share target, a carbon price, the 2025-26 emissions intensity limit, an annual gas generation cap, unserved energy with a cost and a cap per NEM region, named constraints off, links inside each state without flow limits or losses (C10), and a cap on total new capacity of chosen technologies (C19). With no case nothing is added, and `scripts/check_default_lp.py --builder linopy` found the default LP for Ren70, Fossil97 and Ren97 byte for byte the one this builder wrote at commit 39514a8. `scripts/compare_builders.py` compares the linopy and Pyomo LPs for the cases that use these options ([`../pyomo/checks/test-scenarios/builders.md`](../pyomo/checks/test-scenarios/builders.md)).
+
+## Time step (change T3, test C06)
+
+The period set `h` is 1 .. 8760/dt, from the scenario's scalar data (`sem.periods`), and the last period is the set's last rather than 4380. A C06 case sets dt to 1 or 0.5 hours, or keeps 2 with period means, and takes its demand, wind, solar and hydro traces from the file `scripts/build_traces.py` builds (see `models/pyomo/traces.py`). With no case the default LPs are unchanged (`scripts/check_default_lp.py --builder linopy`, Ren70, Fossil97 and Ren97). For Renewable 70% the hourly model has 6.7 million columns and 10.0 million rows and builds in 3.3 s (peak 2.3 GB); the half-hourly one has 13.4 million and 20.0 million and builds in 5.0 s (peak 3.5 GB).
+
+## Several weather years (change T4, test C08)
+
+A case's `weather_years` lays the years' periods end to end (`models/pyomo/multiyear.py`): the state-of-charge balances skip each year's last period, `ConStoNetSOCYear`, `ConHydroInitSoCYear` and `ConMaxAnnFuelElecProdYear` replace their single-year rows, indexed by each year's first period, and the operating cost coefficients are divided by the number of years. With one year none of this runs. The Pyomo port builds the same LP (`scripts/compare_builders.py`, two years of 2011 at 4-hour steps).
+
+## Speed variants (`speed_variants.py`)
+
+`speed_variants.py` writes the scenario's LP in another shape, for the speed tests (the ops
+repository's `speed-lab` workflow). `split` is exact: each capacity column that appears in every
+period's rows gets a copy per block of 60 periods, tied back to it by an equality row, and each
+annual-sum row is built from per-block partial sums (one per coefficient sign, each at least 0).
+The optimum and every original column's value are the same as the base LP's; HiGHS's interior
+point solver (HiPO) factorises it about ten times more cheaply, because no single front holds all
+4,380 periods. On the NUC it solved Renewable 80% in 849 s (speed-lab #1, +2.6 ppm against the
+GAMS reference) and Fossil 97% in 1,166 s against 3,741 s (speed-lab #7, −1.7 ppm).
+
+`coarseN` (N two-hour periods merged, data averaged) and `fixN` (capacities from a coarseN solve,
+fixed, peaking plant free) are approximations and their records say so (`"exact": false`).
+`tests/test_speed_variants.py` checks on a small model that the split gives the same optimum.
+
+```
+python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split --out-dir out/lp/0
 ```

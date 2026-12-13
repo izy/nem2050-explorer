@@ -1,0 +1,136 @@
+{
+ "scenario": "Ren70",
+ "cases": [
+  {
+   "test": "C20",
+   "case": "high",
+   "same_lp": true,
+   "rows": 4993626,
+   "columns": 3351210,
+   "nonzeros": 13411094,
+   "pyomo": {
+    "rows": 4993626,
+    "cols": 3351210,
+    "nnz": 13411094
+   }
+  },
+  {
+   "test": "C20",
+   "case": "intensity",
+   "same_lp": true,
+   "rows": 4993627,
+   "columns": 3351210,
+   "nonzeros": 13936694,
+   "pyomo": {
+    "rows": 4993627,
+    "cols": 3351210,
+    "nnz": 13936694
+   }
+  },
+  {
+   "test": "C18",
+   "case": "unserved_energy",
+   "same_lp": true,
+   "rows": 4993633,
+   "columns": 3416910,
+   "nonzeros": 14330894,
+   "pyomo": {
+    "rows": 4993633,
+    "cols": 3416910,
+    "nnz": 14330894
+   }
+  },
+  {
+   "test": "C13",
+   "case": "supply_cap",
+   "same_lp": true,
+   "rows": 4993629,
+   "columns": 3351210,
+   "nonzeros": 14462294,
+   "pyomo": {
+    "rows": 4993629,
+    "cols": 3351210,
+    "nnz": 14462294
+   }
+  },
+  {
+   "test": "C17",
+   "case": "phes159",
+   "same_lp": true,
+   "rows": 4993627,
+   "columns": 3351210,
+   "nonzeros": 14199493,
+   "pyomo": {
+    "rows": 4993627,
+    "cols": 3351210,
+    "nnz": 14199493
+   }
+  },
+  {
+   "test": "C15",
+   "case": "v2g",
+   "same_lp": true,
+   "rows": 4993628,
+   "columns": 3351210,
+   "nonzeros": 14199494,
+   "pyomo": {
+    "rows": 4993628,
+    "cols": 3351210,
+    "nnz": 14199494
+   }
+  },
+  {
+   "test": "C06",
+   "case": "mean_2h",
+   "same_lp": true,
+   "rows": 4993628,
+   "columns": 3351210,
+   "nonzeros": 14203669,
+   "pyomo": {
+    "rows": 4993628,
+    "cols": 3351210,
+    "nnz": 14203669
+   }
+  },
+  {
+   "test": "C10",
+   "case": "low",
+   "same_lp": true,
+   "rows": 4835948,
+   "columns": 3351210,
+   "nonzeros": 13954214,
+   "pyomo": {
+    "rows": 4835948,
+    "cols": 3351210,
+    "nnz": 13954214
+   }
+  },
+  {
+   "test": "C19",
+   "case": "build_cap",
+   "same_lp": true,
+   "rows": 4993629,
+   "columns": 3351210,
+   "nonzeros": 14199554,
+   "pyomo": {
+    "rows": 4993629,
+    "cols": 3351210,
+    "nnz": 14199554
+   }
+  },
+  {
+   "test": "X08",
+   "case": "two_4h",
+   "same_lp": true,
+   "rows": 4993778,
+   "columns": 3351210,
+   "nonzeros": 14199305,
+   "pyomo": {
+    "rows": 4993778,
+    "cols": 3351210,
+    "nnz": 14199305
+   },
+   "note": "check case, not in test-scenarios.json: weather_years [2011, 2011] with 4-hour traces, so the LP is the 2-hourly model's size"
+  }
+ ]
+}

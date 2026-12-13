@@ -160,7 +160,7 @@ def ConMaxAnnFuelElecProd_rule(m, f, r): # GAMS: ConMaxAnnFuelElecProd(FuelGenTe
 # (6) State of Charge Balance for Electricity Storage 
 
 def ConElecStateOfChargeBalance_rule(m, sto, r, h): # GAMS: ConElecStateOfChargeBalance(ElecStoTech,Region,h).. ElecStateofCharge(ElecStoTech,Region,h+1) =e= ElecStateofCharge(ElecStoTech,Region,h)+ ElecStoEfficiency(ElecStoTech)**(1/2) * ElecChar(ElecStoTech,Region,h) * dt - ElecStoEfficiency(ElecStoTech)**(-1/2) * ElecDischar(ElecStoTech,Region,h) * dt; 
-    if h == 4380:  # last hour or invalid
+    if h in m.hYearEnd:  # last period (4380 at 2-hour steps; changes T3 and T4: each year's last period)
         return Constraint.Skip
     
     eff = get_val(m.ElecStoEfficiency, sto)
@@ -174,7 +174,7 @@ def ConElecStateOfChargeBalance_rule(m, sto, r, h): # GAMS: ConElecStateOfCharge
 # (7) First and last period state of charge 
 
 def ConStoNetSOC_rule(m, sto, r): # GAMS: ConStoNetSOC(ElecStoTech,Region)..     ElecStateofCharge(ElecStoTech,Region,'4380') =g= ElecStateofCharge(ElecStoTech,Region,'1');
-    return m.ElecStateofCharge[sto, r, 4380] >= m.ElecStateofCharge[sto, r, 1]
+    return m.ElecStateofCharge[sto, r, m.h.last()] >= m.ElecStateofCharge[sto, r, 1]  # '4380' at 2-hour steps
 
 
 # (8) Max State of Charge for Electricity Storage
@@ -247,7 +247,7 @@ def ConHydroInitSoC_rule(m, r): #GAMS: ConHydroInitSoC(Region).. HydroStateofCha
 def ConHydroStateOfChargeBalance_rule(m, r, h): # GAMS: ConHydroStateOfChargeBalance(Region,h).. HydroStateofCharge(Region,h+1) =l= HydroStateofCharge(Region,h) + HydroChar(Region,h) * dt - HydroDischar(Region,h) * dt; 
 
     #h_succ = value(m.h_successor[h])
-    if h == 4380:  # last period: GAMS still generates this row, with HydroStateofCharge(Region,h+1) dropped
+    if h in m.hYearEnd:  # last period (each year's, change T4): GAMS still generates this row, with HydroStateofCharge(Region,h+1) dropped
         # nem2050 change M5: CSIRO's July 2026 Pyomo code skipped it; the GAMS model (both versions) has it
         return 0 <= m.HydroStateofCharge[r, h] + m.HydroChar[r, h] * m.dt - m.HydroDischar[r, h] * m.dt
     

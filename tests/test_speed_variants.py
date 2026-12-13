@@ -1,0 +1,191 @@
+"""Checks for models/linopy/speed_variants.py on small models (no GDX needed).
+
+The split reformulation must not change the answer: a small LP with a dense column (a capacity in
+every period's row) and a dense row (an annual sum) is solved before and after splitting, and the
+objective and every original column must agree. The full-size check is the speed-lab runs (ops
+repository), which compare each split solve with the GAMS reference objective.
+
+Run with: python3 -m unittest discover -s tests
+"""
+import sys
+import tempfile
+import unittest
+import warnings
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "models" / "linopy"))
+sys.path.insert(0, str(ROOT / "models" / "pyomo"))
+
+try:
+    import highspy
+    import linopy
+    import pandas as pd
+    import xarray as xr
+    import speed_variants as sv
+except ImportError as e:  # pragma: no cover
+    sv = None
+    MISSING = str(e)
+
+H = 24  # periods in the small model
+
+
+def small_model():
+    """A one-plant, one-store toy with SEM's shape: capacity columns in every period's row, an
+    annual energy cap (a dense row with negative and positive entries) and a store's balance."""
+    h = pd.Index(range(1, H + 1), name="h")
+    g = pd.Index(["WindOn", "OCGTgas"], name="GenTech")
+    prof = xr.DataArray(np.array([[0.2 + 0.6 * abs(np.sin(i / 3)) for i in range(H)], [1.0] * H]).T,
+                        coords=[h, g])
+    demand = xr.DataArray(100 + 30 * np.cos(np.arange(H) / 4), coords=[h])
+    m = linopy.Model()
+    cap = m.add_variables(lower=0, coords=[g], name="ElecConvCap")
+    gen = m.add_variables(lower=0, coords=[h, g], name="ElecEnergyProd")
+    soc = m.add_variables(lower=0, coords=[h], name="ElecStateofCharge")
+    sto = m.add_variables(lower=0, upper=60, name="ElecStoCap")
+    ch = m.add_variables(lower=0, coords=[h], name="ElecChar")
+    dis = m.add_variables(lower=0, coords=[h], name="ElecDischar")
+    m.add_constraints(gen - prof * cap <= 0, name="ConMaxGen")
+    m.add_constraints(gen.sum("GenTech") + dis - ch >= demand, name="ConDemand")
+    m.add_constraints(soc - 4 * sto <= 0, name="ConMaxSoC")
+    m.add_constraints(ch - sto <= 0, name="ConMaxChar")
+    m.add_constraints(dis - sto <= 0, name="ConMaxDischar")
+    with warnings.catch_warnings():  # the last period's absent slot is cut off by the isel below
+        warnings.simplefilter("ignore", linopy.LinopySemanticsWarning)
+        nxt = soc.shift(h=-1)
+        m.add_constraints(
+            (nxt - soc - 0.9 * ch + dis).isel(h=slice(0, H - 1)) == 0, name="ConSoC")
+    # Annual gas cap, written with both signs so the split makes a partial sum for each.
+    m.add_constraints(gen.sel(GenTech="OCGTgas", drop=True).sum("h") - 0.1 * gen.sel(GenTech="WindOn", drop=True).sum("h") <= 300,
+                      name="ConMaxAnnGas")
+    m.add_objective(1000 * cap.sel(GenTech="WindOn", drop=True) + 400 * cap.sel(GenTech="OCGTgas", drop=True) + 50 * sto
+                    + 90 * gen.sel(GenTech="OCGTgas", drop=True).sum("h") + 1 * gen.sel(GenTech="WindOn", drop=True).sum("h"))
+    return m
+
+
+def solve(lp):
+    hs = highspy.Highs()
+    hs.setOptionValue("output_flag", False)
+    hs.passModel(lp)
+    hs.run()
+    assert hs.getModelStatus() == highspy.HighsModelStatus.kOptimal, hs.modelStatusToString(hs.getModelStatus())
+    return hs.getInfo().objective_function_value, np.asarray(hs.getSolution().col_value)
+
+
+@unittest.skipIf(sv is None, f"needs highspy, linopy and the model: {'' if sv else MISSING}")
+class Split(unittest.TestCase):
+    def setUp(self):
+        self.m = small_model()
+        self.lp = self.m.to_highspy(set_names=True).getLp()
+        self.vh = sv.label_period(self.m.variables)
+        self.ch = sv.label_period(self.m.constraints)
+
+    def test_label_period(self):
+        gen = self.m.variables["ElecEnergyProd"].labels
+        self.assertEqual(self.vh[int(gen.sel(h=7, GenTech="WindOn"))], 7)
+        self.assertEqual(self.vh[int(self.m.variables["ElecConvCap"].labels.sel(GenTech="WindOn", drop=True))], -1)
+        self.assertEqual(self.ch[int(self.m.constraints["ConDemand"].labels.sel(h=24))], 24)
+        self.assertEqual(self.ch[int(self.m.constraints["ConMaxAnnGas"].labels)], -1)
+
+    def test_same_optimum(self):
+        new, st = sv.split_dense(self.lp, self.vh, self.ch, block=5, threshold=10)
+        self.assertEqual(st["blocks"], 5)
+        self.assertEqual(st["dense_columns"], 3)  # both capacities and the store
+        self.assertEqual(st["dense_rows"], 1)  # the annual gas cap
+        self.assertLess(st["max_column_nnz_after"], st["max_column_nnz_before"])
+        self.assertLess(st["max_row_nnz_after"], st["max_row_nnz_before"])
+        obj0, x0 = solve(self.lp)
+        obj1, x1 = solve(new)
+        self.assertAlmostEqual(obj0, obj1, delta=1e-6 * abs(obj0))
+        n = self.lp.num_col_
+        caps = [i for i, nm in enumerate(self.lp.col_names_) if self.vh[int(nm[1:])] < 0]
+        np.testing.assert_allclose(x1[caps], x0[caps], rtol=1e-6, atol=1e-6)
+        # The original columns of the split solution satisfy the original rows.
+        A = self.lp.a_matrix_
+        st_, idx, val = np.asarray(A.start_), np.asarray(A.index_), np.asarray(A.value_)
+        act = np.zeros(self.lp.num_row_)
+        np.add.at(act, idx, val * np.repeat(x1[:n], np.diff(st_)))
+        self.assertTrue(np.all(act >= np.asarray(self.lp.row_lower_) - 1e-6))
+        self.assertTrue(np.all(act <= np.asarray(self.lp.row_upper_) + 1e-6))
+        # Block copies and partial sums are new columns, all bounded below by 0, as every SEM column is.
+        self.assertGreater(new.num_col_, n)
+        self.assertTrue(np.all(np.asarray(new.col_lower_)[n:] >= 0))
+
+    def test_fixed_columns_are_not_split(self):
+        lo = np.asarray(self.lp.col_lower_).copy()
+        hi = np.asarray(self.lp.col_upper_).copy()
+        i = int(self.m.variables["ElecConvCap"].labels.sel(GenTech="WindOn", drop=True))
+        j = list(self.lp.col_names_).index(f"x{i}")
+        lo[j] = hi[j] = 150.0
+        self.lp.col_lower_, self.lp.col_upper_ = lo, hi
+        _, st = sv.split_dense(self.lp, self.vh, self.ch, block=5, threshold=10)
+        self.assertEqual(st["dense_columns"], 2)
+
+    def test_one_block_changes_nothing_but_the_names(self):
+        new, st = sv.split_dense(self.lp, self.vh, self.ch, block=H, threshold=10)
+        self.assertEqual(st["blocks"], 1)
+        self.assertAlmostEqual(solve(new)[0], solve(self.lp)[0], delta=1e-6)
+
+
+@unittest.skipIf(sv is None, "needs highspy, linopy and the model")
+class Helpers(unittest.TestCase):
+    def test_coarse_data_averages_each_group(self):
+        pd_ = {"ElecDemand": {("NQ", 1): 10.0, ("NQ", 2): 20.0, ("NQ", 3): 30.0, ("NQ", 4): 50.0},
+               "VREprofile": {("WindOn", "NQ", 1): 0.2, ("WindOn", "NQ", 2): 0.4},
+               "FuelPrice": {"CCGTgas": 13.39}}
+        out = sv.coarse_data(pd_, 2)
+        self.assertEqual(out["ElecDemand"], {("NQ", 1): 15.0, ("NQ", 2): 40.0})
+        self.assertAlmostEqual(out["VREprofile"][("WindOn", "NQ", 1)], 0.3)
+        self.assertIs(out["FuelPrice"], pd_["FuelPrice"])  # untouched
+        self.assertEqual(len(pd_["ElecDemand"]), 4)  # the input is not changed
+
+    def test_tidy_capacities(self):
+        caps = {("TxCap", ("NQ", "CQ")): 100.0, ("TxCap", ("CQ", "NQ")): 102.0,
+                ("ElecConvCap", ("WindOn", "NQ")): 500.0004, ("ElecConvCap", ("CCGTgas", "NQ")): 4e-4,
+                ("ElecStoCap", ("HydPump159", "SNSW")): 0.3}
+        out = sv.tidy_capacities(caps, {"RenCapMax": {("WindOn", "NQ"): 500.0}})
+        self.assertEqual(out[("TxCap", ("NQ", "CQ"))], out[("TxCap", ("CQ", "NQ"))])
+        self.assertEqual(out[("ElecConvCap", ("WindOn", "NQ"))], 500.0)
+        self.assertEqual(out[("ElecConvCap", ("CCGTgas", "NQ"))], 0.0)
+        self.assertEqual(out[("ElecStoCap", ("HydPump159", "SNSW"))], 0.0)
+
+    def test_fix_capacities_leaves_peakers_free(self):
+        m = linopy.Model()
+        g = pd.Index(["WindOn", "OCGTgas"], name="GenTech")
+        r = pd.Index(["NQ"], name="Region")
+        st_ = pd.Index(["BattStor02"], name="ElecStoTech")
+        ra = pd.Index(["CQ"], name="Region_al")
+        m.add_variables(lower=0, coords=[g, r], name="ElecConvCap")
+        m.add_variables(lower=0, coords=[st_, r], name="ElecStoCap")
+        m.add_variables(lower=0, coords=[r, ra], name="TxCap")
+        caps = {("ElecConvCap", ("WindOn", "NQ")): 7.0, ("ElecConvCap", ("OCGTgas", "NQ")): 3.0,
+                ("ElecStoCap", ("BattStor02", "NQ")): 2.0, ("TxCap", ("NQ", "CQ")): 1.0}
+        n = sv.fix_capacities(m, caps, free=("OCGTgas",))
+        self.assertEqual(n, {"fixed": 3, "free": 1})
+        ecc = m.variables["ElecConvCap"]
+        self.assertEqual(float(ecc.lower.sel(GenTech="WindOn", Region="NQ")), 7.0)
+        self.assertEqual(float(ecc.upper.sel(GenTech="WindOn", Region="NQ")), 7.0)
+        self.assertEqual(float(ecc.lower.sel(GenTech="OCGTgas", Region="NQ")), 0.0)
+        self.assertTrue(np.isinf(float(ecc.upper.sel(GenTech="OCGTgas", Region="NQ"))))
+
+    def test_read_raw_solution(self):
+        m = small_model()
+        hs = m.to_highspy(set_names=True)
+        hs.setOptionValue("output_flag", False)
+        hs.run()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "s.sol"
+            hs.setOptionValue("write_solution_style", 0)
+            hs.writeSolution(str(path), 0)
+            vals = sv.read_raw_solution(path)
+        x = np.asarray(hs.getSolution().col_value)
+        names = list(hs.getLp().col_names_)
+        self.assertEqual(len(vals), len(names))
+        for i in (0, 5, len(names) - 1):
+            self.assertAlmostEqual(vals[names[i]], x[i], places=6)
+
+
+if __name__ == "__main__":
+    unittest.main()

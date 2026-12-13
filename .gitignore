@@ -4,6 +4,9 @@ data/sem/raw/
 # Run outputs are uploaded with their run record, not committed
 runs/output/
 
+# Traces built from CSIRO's half-hourly source data (scripts/build_traces.py)
+build/
+
 __pycache__/
 *.py[cod]
 .venv/

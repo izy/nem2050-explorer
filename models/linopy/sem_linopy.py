@@ -44,9 +44,6 @@ try:
 except ImportError:
     pass
 
-LAST_H = sem.h_list[-1]
-
-
 def _index(values, name):
     return pd.Index(values, name=name)
 
@@ -54,13 +51,13 @@ def _index(values, name):
 class Data:
     """One scenario's parameters as xarray arrays (0 where GAMS has no value, as Pyomo's default)."""
 
-    def __init__(self, pd_: dict):
+    def __init__(self, pd_: dict, h_list: list | None = None):
         self.pd_ = pd_
         self.G = _index(sem.GenTech_list, "GenTech")
         self.R = _index(sem.Region_list, "Region")
         self.Ra = _index(sem.Region_list, "Region_al")
         self.ST = _index(sem.ElecStoTech_list, "ElecStoTech")
-        self.H = _index(sem.h_list, "h")
+        self.H = _index(h_list or sem.h_list, "h")  # 1 .. 8760/dt (change T3)
         self.R5 = _index(sem.Region5_list, "Region5")
 
     def par(self, name: str, *idx: pd.Index) -> xr.DataArray:
@@ -81,8 +78,12 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     case (models/pyomo/overrides.py, change T1), applied to the data as the Pyomo port applies it;
     scalar_values is then the scalar data after overrides.apply_scalars."""
     pd_ = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, case=case, sv=scalar_values)
-    d = Data(pd_)
+    k_years = sem.multiyear.count(scalar_values)  # change T4: weather years in this run (1 unless a case asks)
+    n_per = len(sem.periods(scalar_values["dt"]))
+    all_h, year_starts, year_ends = sem.multiyear.blocks(n_per, k_years)
+    d = Data(pd_, all_h)
     G, R, Ra, ST, H, R5 = d.G, d.R, d.Ra, d.ST, d.H, d.R5
+    LAST_H = int(H[-1])  # 4380 at SEM's 2-hour steps
     F = sem.FuelGenTech_list
     V = sem.VREGenTech_list
     sv = scalar_values
@@ -132,6 +133,8 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     eff = d.par("FuelEfficiency", G)
     fuel_c = xr.where(eff != 0, dt * d.par("FuelPrice", G) / eff.where(eff != 0, 1.0) * gj, 0.0) * is_fuel
     c_eep = fuel_c + d.par("ElecConvVariableOM", G) * dt + is_ccs * d.par("CarbStoCost", G) * dt
+    if k_years > 1:  # change T4: operating costs as the mean over the years
+        c_eep = c_eep - (1.0 - 1.0 / k_years) * c_eep
     c_tx = d.par("TxCapCost", R, Ra) * tx_conv
     foak = d.par("FOAKProjCap", G, R)
     const = float((foak * d.par("FOAKProjCapCost", G, R) * cap_conv).sum() + (foak * d.par("ElecConvFixedOM", G)).sum())
@@ -165,16 +168,26 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
                       name="ConMinFuelElecProd")
     # ConMaxAnnFuelElecProd(FuelGenTech,Region).. Sum(h,ElecEnergyProd * dt) =l= MaxAvailability * (ElecConvCap + ElecConvCapExisting) * 8760;
     avail = d.par("MaxAvailability", G).sel(GenTech=F)
-    m.add_constraints((eep.sel(GenTech=F) * dt).sum("h") - avail * 8760 * ecc.sel(GenTech=F)
-                      <= avail * 8760 * exist_gen.sel(GenTech=F), name="ConMaxAnnFuelElecProd")
+    if k_years == 1:
+        m.add_constraints((eep.sel(GenTech=F) * dt).sum("h") - avail * 8760 * ecc.sel(GenTech=F)
+                          <= avail * 8760 * exist_gen.sel(GenTech=F), name="ConMaxAnnFuelElecProd")
+    else:  # change T4: the annual cap in each year, indexed by the year's first period
+        year_of = xr.DataArray([year_starts[(int(h) - 1) // n_per] for h in H], coords=[H], name="h")
+        per_year = (eep.sel(GenTech=F) * dt).groupby(year_of).sum()
+        m.add_constraints(per_year - avail * 8760 * ecc.sel(GenTech=F) <= avail * 8760 * exist_gen.sel(GenTech=F),
+                          name="ConMaxAnnFuelElecProdYear")
     # ConElecStateOfChargeBalance(ElecStoTech,Region,h)$(ord(h) < card(h)).. ElecStateofCharge(h+1) =e= ElecStateofCharge(h)
     #   + ElecStoEfficiency**(1/2) * ElecChar * dt - ElecStoEfficiency**(-1/2) * ElecDischar * dt;
     sto_eff = d.par("ElecStoEfficiency", ST)
-    not_last = xr.DataArray(np.asarray(H) < LAST_H, coords=[H])
+    not_last = xr.DataArray(~np.isin(np.asarray(H), year_ends), coords=[H])  # each year's last period (T4)
     m.add_constraints(soc.shift(h=-1) - soc - (sto_eff ** 0.5 * dt) * cha + (sto_eff ** -0.5 * dt) * dis == 0,
                       name="ConElecStateOfChargeBalance", mask=not_last)
     # ConStoNetSOC(ElecStoTech,Region).. ElecStateofCharge('4380') =g= ElecStateofCharge('1');
-    m.add_constraints(soc.sel(h=LAST_H, drop=True) - soc.sel(h=1, drop=True) >= 0, name="ConStoNetSOC")
+    is_start = xr.DataArray(np.isin(np.asarray(H), year_starts), coords=[H])
+    if k_years == 1:
+        m.add_constraints(soc.sel(h=LAST_H, drop=True) - soc.sel(h=1, drop=True) >= 0, name="ConStoNetSOC")
+    else:  # change T4: each year ends with at least the storage it started with
+        m.add_constraints(soc.shift(h=-(n_per - 1)) - soc >= 0, name="ConStoNetSOCYear", mask=is_start)
     # ConMaxElecStateOfCharge.. ElecStateofCharge =l= ElecStoCap$StoAllowedSet + ElecStoCapExisting;
     m.add_constraints(soc - allow_sto * esc <= exist_sto, name="ConMaxElecStateOfCharge")
     # ConMaxElecDischarSoC.. ElecDischar =l= ElecStateofCharge / dt;
@@ -187,10 +200,16 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     m.add_constraints(esc.sel(ElecStoTech="HydPump159", Region="SNSW") == 0, name="ConMaxPHES159")
     # ConHydroInitSoC(Region).. HydroStateofCharge(Region,'1') =e= HydroChar(Region,'1') * dt;
     hchar = d.par("HydroChar", R, H)
-    m.add_constraints(hsoc.sel(h=1, drop=True) == hchar.sel(h=1, drop=True) * dt, name="ConHydroInitSoC")
+    if k_years == 1:
+        m.add_constraints(hsoc.sel(h=1, drop=True) == hchar.sel(h=1, drop=True) * dt, name="ConHydroInitSoC")
+    else:  # change T4: each year's hydro starts as 2011's does
+        m.add_constraints(hsoc == hchar * dt, name="ConHydroInitSoCYear", mask=is_start)
     # ConHydroStateOfChargeBalance(Region,h).. HydroStateofCharge(h+1) =l= HydroStateofCharge(h) + HydroChar * dt - HydroDischar * dt;
     # (in the last period, h+1 does not exist and drops out, as in GAMS; nem2050 change M5)
-    m.add_constraints(hsoc.shift(h=-1) - hsoc + dt * hdis <= hchar * dt, name="ConHydroStateOfChargeBalance")
+    hsoc_next = hsoc.shift(h=-1)
+    if k_years > 1:  # change T4: no carry from one year's last period into the next year
+        hsoc_next = hsoc_next * xr.DataArray((~np.isin(np.asarray(H), year_ends)).astype(float), coords=[H])
+    m.add_constraints(hsoc_next - hsoc + dt * hdis <= hchar * dt, name="ConHydroStateOfChargeBalance")
     # ConMaxHydroDischarSoC.. HydroDischar =l= HydroStateofCharge / dt;
     m.add_constraints(hdis - hsoc / dt <= 0, name="ConMaxHydroDischarSoC")
     # ConMaxHydroDischarPower.. HydroDischar =l= HydroCap;
@@ -234,7 +253,124 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     else:
         m.add_constraints(fossil - share1 * base_vars <= share1 * base_const, name="ConMaxFossil")
         m.add_constraints(fossil - share2 * base_vars >= share2 * base_const, name="ConMinFossil")
+    if case and case.get("model"):  # nem2050 change T2: model changes a test case asks for; none otherwise
+        case["model_log"] = apply_model_options(m, d, sv, case["model"], obj_scale)
+    if k_years > 1:
+        case["years_log"] = [{"weather_years": k_years, "periods_per_year": n_per, "year_starts": year_starts,
+                              "year_ends": year_ends}]
     return m, pd_
+
+
+
+# ---- Model changes for the both-ways tests (nem2050 change T2), off unless a test case asks ----
+
+def apply_model_options(m: linopy.Model, d: "Data", sv: dict, options: dict, obj_scale: float) -> list:
+    """The linopy form of models/pyomo/extensions.py: the same rows, columns and objective terms,
+    named as the Pyomo port names them, so scripts/compare_lp.py can compare the two LPs."""
+    import extensions  # the Pyomo port's option list and gas technologies
+    unknown = set(options) - set(extensions.OPTIONS)
+    if unknown:
+        raise ValueError(f"unknown model options {sorted(unknown)}; expected some of {extensions.OPTIONS}")
+    G, R, H, R5 = d.G, d.R, d.H, d.R5
+    if sem.multiyear.count(sv) > 1:
+        bad = [o for o in sem.multiyear.NOT_WITH if o in options]
+        if bad:
+            raise ValueError(f"weather_years cannot yet be combined with {bad}: they add annual costs or caps")
+    eep = m.variables["ElecEnergyProd"]
+    dt = float(sv["dt"])
+    gj = float(sv["GJperMWh"])
+    home_loss = float(sv["HomeElecTxLossFactor"])
+    demand = d.par("ElecDemand", R, H)
+    log = []
+    extra = None
+
+    def emissions_coef():
+        # dt * (1 - CaptureRate) * FuelEmissionFactor * GJperMWh / FuelEfficiency, over EmissGenTech
+        eff = d.par("FuelEfficiency", G)
+        ef = d.par("FuelEmissionFactor", G, R)
+        is_emit = xr.DataArray(np.isin(G, sem.EmissGenTech_list).astype(float), coords=[G])
+        coef = xr.where(eff != 0, dt * (1 - d.par("CaptureRate", G)) * ef * gj / eff.where(eff != 0, 1.0), 0.0)
+        return coef * is_emit
+
+    if options.get("fossil_share") == "off":
+        names = [n for n in ("ConMaxFossil", "ConMinFossil", "ConMaxFossilP9", "ConMinFossilP9") if n in m.constraints]
+        for n in names:
+            m.remove_constraints(n)
+        log.append({"fossil_share": "off", "deactivated": names})
+    elif "fossil_share" in options:
+        raise ValueError("fossil_share takes only \"off\"")
+
+    if "carbon_price" in options:
+        p = float(options["carbon_price"])
+        extra = (p * emissions_coef() * eep).sum()
+        log.append({"carbon_price": p})
+
+    if options.get("intensity_limit"):
+        ei = float(sv["EmissionIntensity"])
+        m.add_constraints((emissions_coef() * eep).sum() <= ei * float((demand * dt / (1 - home_loss)).sum()),
+                          name="ConMaxEmisIntensity")
+        log.append({"intensity_limit": ei})
+
+    if "gas_generation_cap_mwh" in options:
+        cap = float(options["gas_generation_cap_mwh"])
+        techs = [f for f in extensions.GAS_GEN_TECH if f in sem.FuelGenTech_list]
+        m.add_constraints((eep.sel(GenTech=techs) * dt).sum() <= cap, name="ConMaxGasGeneration")
+        log.append({"gas_generation_cap_mwh": cap, "technologies": techs})
+
+    if "unserved_energy" in options:
+        u = options["unserved_energy"]
+        cost, share = float(u["cost"]), float(u["cap_share"])
+        use = m.add_variables(lower=0, coords=[R, H], name="UnservedEnergy")
+        old = m.constraints["ConElecDemandSupplyBalance"]
+        lhs, rhs = old.lhs, old.rhs
+        m.remove_constraints("ConElecDemandSupplyBalance")
+        m.add_constraints(lhs - use <= rhs, name="ConElecDemandSupplyBalanceUSE")
+        rmap = dict(sem.generate_sets.generate_RMap())
+        group = xr.DataArray([rmap[r] for r in R], coords=[R], name="Region5")
+        lhs5 = (use * dt).sum("h").groupby(group).sum().reindex(Region5=list(R5))
+        rhs5 = (share * (demand * dt).sum("h")).groupby(group).sum().reindex(Region5=list(R5))
+        m.add_constraints(lhs5 <= rhs5, name="ConMaxUnservedEnergy")
+        term = (cost * dt * use).sum()
+        extra = term if extra is None else extra + term
+        log.append({"unserved_energy": {"cost": cost, "cap_share": share}})
+
+    if "max_new_capacity_mw" in options:
+        b = options["max_new_capacity_mw"]
+        techs = list(b["techs"])
+        unknown_t = [t for t in techs if t not in sem.GenTech_list]
+        if unknown_t:
+            raise ValueError(f"max_new_capacity_mw: unknown technologies {unknown_t}")
+        m.add_constraints(m.variables["ElecConvCap"].sel(GenTech=techs).sum() <= float(b["mw"]), name="ConMaxNewBuild")
+        log.append({"max_new_capacity_mw": float(b["mw"]), "technologies": techs})
+
+    if options.get("copperplate_within_states"):
+        if "unserved_energy" in options:
+            raise ValueError("copperplate_within_states and unserved_energy both replace the demand balance")
+        Ra = d.Ra
+        rmap = dict(sem.generate_sets.generate_RMap())
+        pairs = extensions.intra_state_pairs(rmap.items())
+        intra = xr.DataArray([[(r, ra) in pairs for ra in Ra] for r in R], coords=[R, Ra])
+        exp_, txc = m.variables["ElecRegionExport"], m.variables["TxCap"]
+        allow_tx = (d.par("TxCapCost", R, Ra) != 0).astype(float)
+        m.remove_constraints("ConMaxElecTx")
+        keep = (~intra).expand_dims(h=H).transpose("Region", "Region_al", "h")
+        m.add_constraints(exp_ - allow_tx * txc <= d.par("TxCapExisting", R, Ra), name="ConMaxElecTx", mask=keep)
+        old = m.constraints["ConElecDemandSupplyBalance"]
+        lhs, rhs = old.lhs, old.rhs
+        same = (exp_ * intra.astype(float)).sum("Region").rename({"Region_al": "Region"})
+        m.remove_constraints("ConElecDemandSupplyBalance")
+        m.add_constraints(lhs - float(sv["ImportElecTxLossFactor"]) * same <= rhs, name="ConElecDemandSupplyBalanceState")
+        log.append({"copperplate_within_states": True, "links": len(pairs),
+                    "ConMaxElecTx_rows_off": int(intra.sum()) * len(H)})
+
+    for n in options.get("deactivate", []):
+        m.remove_constraints(n)
+    if options.get("deactivate"):
+        log.append({"deactivated": list(options["deactivate"])})
+
+    if extra is not None:
+        m.add_objective(m.objective.expression + extra * (1.0 / obj_scale), overwrite=True)
+    return log
 
 
 def write_lp(m: linopy.Model, path: Path | str) -> Path:

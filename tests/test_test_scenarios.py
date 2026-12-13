@@ -24,6 +24,12 @@ def have_gdx() -> bool:
     return bool(gdx and Path(gdx).exists() and (os.environ.get("NEM_GDXDUMP") or shutil.which("gdxdump")))
 
 
+def traces_built(case) -> bool:
+    import traces
+    step, method = traces.check_spec(case["traces"])
+    return (traces.default_dir() / traces.file_name(str(case.get("weather_year") or "2011"), step, method)).exists()
+
+
 class Definitions(unittest.TestCase):
     def setUp(self):
         self.tests = ov.load()
@@ -42,7 +48,8 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year"), f"{tid} {name} changes nothing")
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"),
+                                    f"{tid} {name} changes nothing")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
                     self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
@@ -51,7 +58,7 @@ class Definitions(unittest.TestCase):
     def test_both_directions_where_ready(self):
         # A test with any run-ready case has a run-ready low or high case.
         for tid, t in self.tests["tests"].items():
-            if any(ov.run_ready(c) for c in t["cases"].values()) and tid != "C08":
+            if any(ov.run_ready(c) for c in t["cases"].values()) and tid not in ("C08", "C19"):  # C08: years; C19: low is the snapshot itself
                 self.assertTrue(any(ov.run_ready(t["cases"].get(k, {"requires": [1]})) for k in ("low", "high")), tid)
 
     def test_unknown_case_refused(self):
@@ -130,13 +137,33 @@ class AgainstData(unittest.TestCase):
         for tid, t in tests["tests"].items():
             for name in t["cases"]:
                 c = ov.get_case(tests, tid, name)
-                if not ov.run_ready(c):
+                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)):
                     continue
                 sv = ov.apply_scalars(c, self.sv)
                 sem.scenario_param_data(self.raw, "Ren70", case=c, sv=sv)
                 for e in c["log"]:
                     if "values_set" in e:
                         self.assertGreater(e["values_set"], 0, f"{tid} {name}: {e}")
+
+    def test_linopy_model_options(self):
+        # The production builder: with no case, no option rows; each option adds or removes what it says.
+        sys.path.insert(0, str(ROOT / "models" / "linopy"))
+        import sem_linopy
+        tests = ov.load()
+        base, _ = sem_linopy.build(self.sv, self.raw, "Ren70")
+        expect = {("C18", "unserved_energy"): (65700, 5), ("C13", "supply_cap"): (0, 1),
+                  ("C17", "phes159"): (0, -1), ("C20", "high"): (0, -2), ("C20", "intensity"): (0, -1),
+                  ("C10", "low"): (0, -36 * 4380)}
+        for (tid, name), (dv, dc) in expect.items():
+            c = ov.get_case(tests, tid, name)
+            m, _ = sem_linopy.build(ov.apply_scalars(c, self.sv), self.raw, "Ren70", case=c)
+            self.assertEqual((m.nvars - base.nvars, m.ncons - base.ncons), (dv, dc), f"{tid} {name}")
+            self.assertTrue(c["model_log"])
+
+    def test_unknown_model_option_refused(self):
+        import extensions
+        with self.assertRaises(ValueError):
+            extensions.apply(None, {"carbon_tax": 10})
 
     def test_csiro_values_kept_where_cases_restate_them(self):
         tests = ov.load()

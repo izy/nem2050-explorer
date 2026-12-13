@@ -12,7 +12,12 @@ Checked on 13 December 2026 against SEM version 5 (`DataUpLoad2050.gdx`, SHA-256
 | [`data/assumptions/test-ranges.csv`](../data/assumptions/test-ranges.csv) | The 20 contested assumptions (C01 to C20): CSIRO's default, the proposed low and high tests, a source for each end, and the change the model needs |
 | [`data/assumptions/test-scenarios.json`](../data/assumptions/test-scenarios.json) | Each test as run-ready cases (low, high and others): the input changes for the Pyomo model, or the model change a case still needs |
 | [`models/pyomo/overrides.py`](../models/pyomo/overrides.py) | Applies a case to one scenario's inputs; `run_sem.py --test C05 --case low` |
-| [`scripts/check_test_scenarios.py`](../scripts/check_test_scenarios.py) | Dry run with no solves: applies every case and, with `--build`, builds each one's Pyomo instance |
+| [`models/linopy/sem_linopy.py`](../models/linopy/sem_linopy.py), [`models/pyomo/extensions.py`](../models/pyomo/extensions.py) | Model changes some cases need, off unless a case asks for them, in the production builder (linopy) and the check (Pyomo) |
+| [`scripts/build_traces.py`](../scripts/build_traces.py), [`models/pyomo/traces.py`](../models/pyomo/traces.py) | Traces at 2-, 1- or half-hour steps from CSIRO's half-hourly source data, for C06; `--check` confirms the 2-hour build reproduces `DataUpLoad2050.gdx` |
+| [`data/assumptions/rooftop-pv.json`](../data/assumptions/rooftop-pv.json), [`scripts/rooftop_cost.py`](../scripts/rooftop_cost.py) | C15's rooftop PV cost: inputs with sources, and the reporting step that adds it to a run's results |
+| [`scripts/compare_builders.py`](../scripts/compare_builders.py) | Confirms that linopy and Pyomo write the same LP for a case |
+| [`scripts/check_default_lp.py`](../scripts/check_default_lp.py) | Confirms that with no case the default LP is byte for byte unchanged |
+| [`scripts/check_test_scenarios.py`](../scripts/check_test_scenarios.py) | Dry run with no solves: applies every case and, with `--build`, builds each one with linopy or Pyomo |
 | [`scripts/check_register.py`](../scripts/check_register.py) | Checks every "matches" row against its published figure, and with `--gdx` checks every value against CSIRO's file |
 
 `python scripts/check_register.py --gdx <path>/DataUpLoad2050.gdx` passed on 13 December 2026: 115 values equal the file, and 77 published figures agree to their rounding.
@@ -102,30 +107,74 @@ Exchange rates in C02 (A$1.50 per US$, A$1.90 per pound) are our round figures, 
 
 [`test-scenarios.json`](../data/assumptions/test-scenarios.json) turns each test into cases for the Pyomo model: a low and a high case, and for some tests CSIRO's own value or other variants. A case is a list of input changes applied to one scenario after the scenario's own assignments, so it wins over the GAMS code's overrides (the fleet caps, the 4.4 $/GJ coal price, the exclusion of nuclear and CCS). A change to the discount rate, an economic life or a construction period recomputes the annuity factors with the formula in `LoadData2050.gms` (lines 483-485); at 7% the recomputed factors equal those in `DataUpLoad2050.gdx`. Values taken from `ParameterData2050.xlsx` are its 2050 columns, unrounded.
 
-Of 68 cases, 51 are run-ready and 17 name the model change they need first:
+Of 74 cases, 67 are run-ready, one is a reporting step with no solve of its own (C15's rooftop PV cost), and 6 name the model change they need first. Model changes the tests need are built into both model builders behind options that are off unless a case asks for them (change T2): linopy, the production builder (`models/linopy/sem_linopy.py`, `apply_model_options`), and the Pyomo port, kept as a check (`models/pyomo/extensions.py`). The options are: no fossil share target, a carbon price, the 2025-26 emissions intensity limit, an annual cap on gas-fired generation, unserved energy with a cost and a cap per NEM region, switching off a named constraint, links inside each state without flow limits or losses, and a cap on total new capacity of chosen technologies. A case can also run several weather years in one model (change T4). `scripts/check_default_lp.py` confirms that with no case each builder writes, byte for byte, the LP it wrote before these changes, for Renewable 70%, Fossil 97% and Renewable 97% ([`models/pyomo/checks/default-lp/`](../models/pyomo/checks/default-lp/)). `scripts/compare_builders.py` confirms that for the cases using these options the two builders write the same LP, row by row and column by column ([`builders.md`](../models/pyomo/checks/test-scenarios/builders.md)).
 
-| Needs | Cases |
+| Still needs | Cases |
 | --- | --- |
-| Hourly or half-hourly traces from the half-hourly source data | C06 low and high |
-| A new constraint or variable | C07 minimum synchronous capacity, C13 gas supply cap, C18 unserved energy |
-| A multi-year or pathway model | C08 multi-year, C19 pathway |
-| Regions aggregated from 15 to 5 | C10 |
-| A life-extended coal technology (design on hold) | C09 life extension |
-| AEMO demand traces for other scenarios | C14 low and high |
-| 8-hour customer batteries in the customer battery set | C15 vehicle-to-grid |
-| A reporting change only | C15 rooftop PV cost |
-| A capital cost for new 159-hour pumped hydro (none in the data) | C17 |
-| An emissions cost term, or the 2025-26 intensity constraint | C20 low, high and intensity |
+| Regional minimums for synchronous or grid-forming capacity in 2050: AEMO's system strength reports give minimum fault levels (MVA) by node for about ten years, and turning them into a 2050 regional minimum would be our assumption | C07 constraint |
+| A pathway model: investment periods to 2050, with build-rate limits in each | C19 high |
+| Demand, traces, resource limits and transmission aggregated from 15 regions to 5 | C10 aggregated |
+| A life-extended coal technology: on hold by a project decision of 13 December 2026 until Phase 1's base-case match is done | C09 life extension |
+| AEMO's demand traces for its other scenarios, 15 sub-regional files each (`ISP Demand Traces <sub-region> <scenario>.zip`, 2026 ISP page; the page refused automated access). AEMO's 2026 ISP calls the low and high scenarios Slower Growth and Accelerated Transition (Progressive Change and Green Energy Exports in the 2024 ISP) | C14 low and high |
+
+### Time resolution (C06, change T3)
+
+SEM runs in 2-hour steps. `LoadData2050.gms` builds its demand, wind, solar and hydro traces from CSIRO's half-hourly source data (`DdAll.gdx`, `allvre_<year>.gdx`, `HydroData.xlsx`), mapped to periods by `HourMapSet!E3:F4394` in `ParameterData2050.xlsx`. That map gives each 2-hour period one half-hour, the last of its four (half-hour 4h to period h), and lines 436-439 assign each period that half-hour's value. The same sheet holds an hourly map (columns B:C, half-hour 2h to hour h) and a 4-hourly one, with the note "SEM is a 2 hourly model and so only columns E and F are uploaded when maintaining that timestep".
+
+[`scripts/build_traces.py`](../scripts/build_traces.py) rebuilds the traces from those source files at 2-, 1- or half-hour steps, either as SEM does (`sample`: the last half-hour of each period) or as the mean of the period's half-hours (`mean`), with SEM's wind adjustment (`CFAdjust_int`, capped at 1) and peak demand (`PeakDemandW`, the highest period). Its `--check` builds the 2-hour sample traces and compares them with `DataUpLoad2050.gdx` for weather year 2011: demand matches exactly, wind and solar to 6e-16 and hydro to 4e-15 (relative). A case's `traces` entry sets dt to the step and the period set to 1 .. 8760/step in both builders; with no case both still write their default LPs byte for byte.
+
+C06 has three cases: hourly (`low`, 8,760 periods), half-hourly (`high`, 17,520 periods, about four times the 2-hourly model's size, so Ren70 and Ren97 only) and 2-hourly means (`mean_2h`), which separates the effect of sampling from the effect of the step. Built for Renewable 70% with linopy, the hourly model has 6.7 million columns and 10.0 million rows (2-hourly: 3.4 and 5.0 million) and the half-hourly one 13.4 and 20.0 million.
+
+What the sampling does to the 2011 traces, from the built files:
+
+| 2011 traces | 2-hour, sampled (SEM) | 2-hour, mean | Hourly, sampled | Half-hourly |
+| --- | --- | --- | --- | --- |
+| Annual demand (TWh) | 252.21 | 252.07 | 252.13 | 252.07 |
+| Sum of the 15 regions' peak demand (MW) | 63,897 | 59,254 | 68,071 | 70,145 |
+| Annual hydro inflow (TWh) | 18.05 | 18.05 | 18.05 | 18.05 |
+
+Annual energy barely changes; peak demand does. The half-hourly peak is higher than the 2-hourly sample's in 9 of 15 regions, by 7% to 26% in eight of them and 68% in WNV; in the other six the 2-hourly sample includes the peak half-hour. Peak demand enters the model through the reserve margin (`ConReserveMargin`: firm capacity in each NEM region at least `PeakDemand` plus `OperatingReserve`), as well as through each period's supply balance. One view is that sampling keeps the source data's variability (a mean would smooth peaks and ramps), and CSIRO's documentation (Graham et al. 2025, section 2.1, citing Green 2025) reports 2-hourly steps "found to provide reasonable accuracy relative to shorter time steps". The other is that a single half-hour can miss a peak or a trough inside the period, and that the period mean is the value that keeps each period's energy. C06 measures the effect of both on cost and mix once solved.
+
+### Several weather years in one run (C08, change T4)
+
+C08's `multi_year` case builds one 2050 system that must operate through 2011, 2017 and 2019: 2011 has the lowest solar output of the 15 years and is CSIRO's year, 2017 the lowest onshore wind, and 2019 the highest solar and wind together (capacity factors weighted by `RenCapMax`, from `DataUpLoad2050.gdx`). Capacity is shared and operation is per year. The years' periods are laid end to end, and each year stands alone: storage and hydro are not carried from one year into the next, each year must end with at least the storage it started with (`ConStoNetSOCYear`), each year's hydro starts as 2011's does (`ConHydroInitSoCYear`), and the fleet availability cap applies in each year (`ConMaxAnnFuelElecProdYear`). Operating costs are the mean over the years, so the objective is still an annual cost; capital and fixed costs count once. The fossil share target applies to the years' total, and peak demand for the reserve margin is the highest of the three. A carbon price, a gas cap or unserved energy can't yet be combined with several years. With one weather year both builders write the LP they wrote before. linopy and Pyomo write the same LP for two years of 2011 at 4-hour steps (a check small enough to compare row by row), and the three-year case builds with linopy at three times the 2-hourly model's size.
+
+### Build-rate cap on the snapshot (C19, `build_cap`)
+
+C19's `build_cap` case caps new utility-scale wind and solar (large-scale PV, onshore and offshore wind) at 144 GW in total: AEMO's 2024 Draft ISP Step Change build need of 6 GW a year (Clean Energy Council, 15 December 2023), over the 24 years from 2027 to 2050. The 24 years, and applying the rate as one cap on the 2050 snapshot rather than year by year, are our assumption: it limits how much is built, not when. A pathway model with a limit in each period (C19 `high`) is not built yet. linopy and Pyomo write the same LP for this case.
+
+### Rooftop PV cost (C15, a reporting step)
+
+SEM's system cost covers the large-scale system only: demand is operational demand, net of rooftop PV, and rooftop PV's cost is not in the objective (Q3). [`scripts/rooftop_cost.py`](../scripts/rooftop_cost.py) adds rooftop PV's annual cost to any run's results, with the inputs in [`rooftop-pv.json`](../data/assumptions/rooftop-pv.json):
+
+| Input | Value | Source |
+| --- | --- | --- |
+| Rooftop and small-scale solar capacity, 2050 | 87 GW | AEMO 2026 ISP, Step Change (pp. 40 and 106); GenCost aligns rooftop PV with Step Change (draft section 5.5.3) |
+| Its generation, 2050 | 117 TWh | GenCost 2026-27 draft, Table 5-1 (p. 58); with 87 GW this is a 15.4% capacity factor |
+| Capital cost, 2050 | 936 $/kW | GenCost, Global NZE post 2050 (Current policies 993, Global NZE by 2050 889) |
+| Fixed O&M | 12 $/kW/year | Our assumption: GenCost's figure for large-scale solar PV, as it gives none for rooftop |
+| Economic life | 25 years | Our assumption: GenCost gives none for rooftop (large-scale PV 30); 25 years gives the higher annual cost |
+| Discount rate | 7% | GenCost |
+
+That is 8,032 $m a year, or 68.6 $/MWh of rooftop output. Applied to CSIRO's published draft results ([`c15-rooftop-cost-published.md`](../data/results/c15-rooftop-cost-published.md)), Renewable 70%'s 127.4 $/MWh becomes 159.2 $/MWh with the cost added and operational demand (252 TWh) kept as the denominator, or 108.8 $/MWh with rooftop output counted as supply too (369 TWh). Fossil 97% goes from 150.5 to 182.3 or 124.6. The cost is the same in every scenario, because rooftop capacity is fixed, so the ranking of scenarios does not change. One view is that the SLCOE answers a narrower question, the cost of the large-scale system that consumers' own investment leaves to be met, so rooftop cost belongs outside it. The other is that the scenarios' shares are often quoted with rooftop output included (Table 5-1), and then its cost belongs in the total too.
 
 Choices in the cases that are ours, not a source's:
+
+- C06: `LoadData2050.gms` multiplies the half-hourly hydro inflows by `ScalData('scal1')`, which is 2 and is also dt. The inflows are energy per half-hour (MWh), so we keep the factor at 2 at every step, the conversion to MW. The annual inflow then stays at the source total at every step (2011: 18.05 TWh in the model; Tasmania's half-hours sum to 10.28 TWh, against 10.24 TWh in the 2-hourly model). A factor equal to dt would halve the inflow at hourly steps.
+- C06: the `mean` traces average each period's half-hours, then apply SEM's wind adjustment and its cap at 1, in SEM's order. Half-hourly and hourly traces use the 17,520 half-hours that `HourMapSet` maps (365 days; the source files have 17,568).
 
 - C01 to C04 put nuclear back as the 2025-26 model had it: allowed where `FuelAllowed_int` allows it, with the first-of-a-kind projects (1,000 MW large-scale in CNSW and in SEV, a 600 MW SMR in CSA) placed as existing capacity at first-of-a-kind cost. C01's high case keeps CSIRO's ratios: the second large project at half the first's premium (80%), the SMR at 92/120 of it (123%).
 - C04's low case sets 25 years for every technology with a longer life (coal, solar, offshore wind, nuclear, pumped hydro); its high case is 80 years for nuclear, with nuclear back in.
 - C05's AEMO case uses Table 31's central rates. Table 31 gives none for coal, reciprocating engines or nuclear: coal takes the CCGT rate (10.5%), reciprocating engines the OCGT rate (9.0%), and nuclear and transmission stay at 7%.
 - C09's low coal price is the workbook's 2050 low value, 2.995 $/GJ (the draft prints 3.0).
-- C15 scales the VPP battery capacity that SEM counts at 30% availability: 0 for the low case, 70/30 of it for the high.
+- C15 scales the VPP battery capacity that SEM counts at 30% availability: 0 for the low case, 70/30 of it for the high. Its vehicle-to-grid case adds the 8-hour customer batteries in the data (4,314 MW) as existing 8-hour storage, as GAMS does for the 2- and 4-hour sets.
+- C10's low case treats each state as one node: the 36 links between sub-regions of the same state have no flow limit and no import loss, while the 15 sub-regions keep their own demand, wind, solar and hydro traces and resource limits. This isolates the network inside each state; it is not CSIRO's 5-region model, whose aggregated data are not published with SEM v5. Graham et al. (2025, section 3.2) report the 5-region model's SLCOE 16-20% lower. The fossil share target's denominator keeps GAMS's form.
+- C13's supply cap limits annual generation from CCGT, OCGT, CCGT with CCS and reciprocating gas engines to 13.2 TWh, summed over regions.
+- C17's 159-hour pumped hydro case prices new storage in SNSW at Snowy 2.0's A$12 billion for 350 GWh (34.3 $/kWh; Wikipedia, citing The Guardian, 3 October 2025, which reports that the cost will exceed A$12 billion, so this is a lower bound) and switches off `ConMaxPHES159`.
+- C18's unserved-energy case allows up to 0.002% of each NEM region's annual operational demand at 20,000 $/MWh, a placeholder value of lost load until a source is opened.
+- C20's carbon price cases (35, 40, 316 and 517 $/tCO2e) switch off the fossil share target and price every tonne in the objective, counted as the emissions report counts it. Neither the carbon cost nor the unserved-energy cost is in the reported system cost, so results stay comparable with the base. C20 also has a case with no target and no price, and one with the 2025-26 intensity limit of 0.05 tCO2e/MWh from the data.
 
-`scripts/check_test_scenarios.py` applies every case to Renewable 70% and, with `--build`, builds each run-ready case's Pyomo instance in its own process and checks that every value the case set is the value the instance holds. On 13 December 2026 all 51 run-ready cases passed for Renewable 70%: each built in 42 to 49 seconds with a peak of 4.1 GB, and each instance held every value its case set. The nuclear cases add 20 allowed technology-region pairs to the base's 62, and C17's no-hydrogen case removes 15. Results are in [`models/pyomo/checks/test-scenarios/`](../models/pyomo/checks/test-scenarios/). No case has been solved.
+`scripts/check_test_scenarios.py` applies every case to Renewable 70% and, with `--build`, builds each run-ready case in its own process, with linopy or with Pyomo; the Pyomo build also checks that every value the case set is the value the instance holds. On 13 December 2026 all 64 run-ready cases then defined built with linopy: 61 in 1.4 to 2.4 seconds each (peak 1.7 GB) and the three C06 cases in 1.9 to 4.7 seconds (peak 3.5 GB, half-hourly); C10's low case, added later the same day, built in 2.1 seconds with 157,680 fewer rows, and its linopy and Pyomo LPs are the same row by row. In the full dry run after changes T4 and C19 (67 run-ready cases, all built), C08's three-year case built in 5.6 seconds with 10.1 million columns and 15.0 million rows (peak 2.8 GB), and the first 51 built with Pyomo in 42 to 49 seconds (peak 4.1 GB), each instance holding every value its case set; the ten cases added next were built with Pyomo too, and six of them compared with linopy row by row. For C06, the 2-hour mean case's Pyomo and linopy LPs are the same row by row; the hourly case's Pyomo instance holds every trace value and has the same 9,986,828 rows as linopy's (comparing its two LP files row by row needs more than the 15 GB the check machine had); the half-hourly case was built with linopy only. The nuclear cases add 20 allowed technology-region pairs to the base's 62, and C17's no-hydrogen case removes 15. Results are in [`models/pyomo/checks/test-scenarios/`](../models/pyomo/checks/test-scenarios/). No case has been solved.
 
 ## Sources
 
@@ -142,3 +191,5 @@ Choices in the cases that are ours, not a source's:
 - Clean Energy Council, [AEMO planning places renewables in pole position in the race to net zero](https://www.cleanenergycouncil.org.au/news-resources/aemo-planning-places-renewables-in-pole-position-in-the-race-to-net-zero), 15 December 2023, for the 2024 Draft ISP build rate.
 - Wikipedia, [Electricity sector in Australia](https://en.wikipedia.org/wiki/Electricity_sector_in_Australia), read 13 December 2026, for NEM gas-fired generation in 2022 (from the AER's State of the Energy Market).
 - AEMC, Reliability Standard factsheet (2020), found by search and not opened: AEMC's site refused automated download.
+- AEMO, [2026 Integrated System Plan](https://www.aemo.com.au/-/media/files/major-publications/isp/2026/2026-integrated-system-plan-isp.pdf), June 2026, pp. 40 and 106, for 2050 rooftop and small-scale solar capacity under Step Change (opened 13 December 2026).
+- Wikipedia, [Snowy 2.0 Pumped Storage Power Station](https://en.wikipedia.org/wiki/Snowy_2.0_Pumped_Storage_Power_Station), read 13 December 2026, for its cost, capacity and storage.

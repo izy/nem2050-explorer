@@ -1,0 +1,4 @@
+test,assumption,case,label,run_ready,requires,changes,values_set,data_check,build,instance_matches_data,build_seconds,variables,constraints,variables_vs_base,constraints_vs_base,allowed_fuel_regions,model_log,traces,peak_mem_mb
+base,,,Ren70 with no test applied,True,,,,,pass,,45.7,3351225,4993628,,,62,,,4057
+C06,Time resolution,low,"Hourly steps (8,760 a year), each hour's last half-hour as SEM samples",True,,0,0,pass,pass,True,89.5,6701925,9986828,3350700,4993200,62,,traces-2011-1h-sample.csv.gz sha256 6a3d19f6042b,6822
+C06,Time resolution,mean_2h,"2-hour steps, each the mean of its four half-hours instead of the last one",True,,0,0,pass,pass,True,47.8,3351225,4993628,0,0,62,,traces-2011-2h-mean.csv.gz sha256 dde9af6cf0cf,4078

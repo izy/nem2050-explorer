@@ -19,9 +19,11 @@ except in the coarse variants, which say so.
             and storage and hydro balances run on the longer step. A stand-in for the coarse stage of
             a coarse-to-fine solve; its cost differs from CSIRO's model and the record says by how much.
             coarseN-split applies split to the coarse LP.
-  fixN      coarse-to-fine, stage 2: CSIRO's two-hour model with every capacity (ElecConvCap,
-            ElecStoCap, TxCap) fixed at its value in a stage-1 solve of coarseN-split (solved here
-            with --highs-binary, its time in the record as stage1_seconds), dense rows split. Its
+  fixN      coarse-to-fine, stage 2: CSIRO's two-hour model with the capacities (ElecConvCap,
+            ElecStoCap, TxCap) fixed at their values in a stage-1 solve of coarseN-split (solved here
+            with --highs-binary, its time in the record as stage1_seconds), dense rows split. The
+            peaking plant's ElecConvCap (PEAKING) stays free: with every capacity fixed, the coarse
+            capacities leave no room for two-hour peaks and the LP is infeasible (speed-lab #2). Its
             cost is an upper bound on the full model's when it solves, and its gap to the reference
             is the coarse stage's error; it can be infeasible where the coarse capacities miss a
             two-hour peak, and the record says so.
@@ -95,25 +97,25 @@ def coarse_data(pd_: dict, n: int) -> dict:
 
 
 def build(gdx: str, scen: str, coarse: int = 1):
-    """The scenario's linopy model; with coarse > 1, on merged periods (see coarse_data)."""
+    """The scenario's linopy model; with coarse > 1, on merged periods (see coarse_data). sem_linopy
+    takes its period set from dt (1 .. 8760/dt, change T3), so only the data is swapped in here."""
     sv, param_data, prov = inputs.load_gdx(gdx)
     if coarse == 1:
         m, _ = sem_linopy.build(sv, param_data, scen)
         return m, prov, sv
-    if len(sem.h_list) % coarse:
-        raise SystemExit(f"coarse {coarse} does not divide {len(sem.h_list)} periods")
+    n_per = len(sem.periods(float(sv["dt"])))
+    if n_per % coarse:
+        raise SystemExit(f"coarse {coarse} does not divide {n_per} periods")
     full = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, sv=sv)
     pd_c = coarse_data(full, coarse)
     sv = dict(sv)
     sv["dt"] = float(sv["dt"]) * coarse
-    saved = (sem.h_list, sem.scenario_param_data, sem_linopy.LAST_H)
+    saved = sem.scenario_param_data
     try:
-        sem.h_list = list(range(1, len(saved[0]) // coarse + 1))
-        sem_linopy.LAST_H = sem.h_list[-1]
         sem.scenario_param_data = lambda *a, **k: pd_c
         m, _ = sem_linopy.build(sv, param_data, scen)
     finally:
-        sem.h_list, sem.scenario_param_data, sem_linopy.LAST_H = saved
+        sem.scenario_param_data = saved
     return m, prov, sv
 
 
@@ -261,11 +263,12 @@ def tidy_capacities(caps: dict, pd_: dict) -> dict:
     """Make stage 1's interior-point values exactly feasible for the capacity-only rows: values under
     1e-3 MW to 0, TxCap symmetric (ConTxSymmetry, the mean of the two directions), ElecConvCap within
     RenCapMax (ConMaxRen) and ElecStoCap(HydPump159, SNSW) at 0 (ConMaxPHES159)."""
-    out = {k: (0.0 if v < 1e-3 else v) for k, v in caps.items()}
-    for (fam, key), v in list(out.items()):
+    small = {k: (0.0 if v < 1e-3 else v) for k, v in caps.items()}
+    out = dict(small)
+    for (fam, key), v in small.items():
         if fam == "TxCap":
             a, b = key
-            out[(fam, key)] = (v + out.get((fam, (b, a)), v)) / 2
+            out[(fam, key)] = (v + small.get((fam, (b, a)), v)) / 2
         elif fam == "ElecConvCap" and key[0] in sem.VREGenTech_list:
             cap = pd_.get("RenCapMax", {}).get(key)
             if cap is not None:
@@ -292,8 +295,10 @@ def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
                 continue
             lo[pos] = hi[pos] = caps[(fam, key)]
             n["fixed"] += 1
-        var.lower = lab.copy(data=lo)
-        var.upper = lab.copy(data=hi)
+        if hasattr(var, "update"):  # linopy 0.10
+            var.update(lower=lab.copy(data=lo), upper=lab.copy(data=hi))
+        else:
+            var.lower, var.upper = lab.copy(data=lo), lab.copy(data=hi)
     return n
 
 
@@ -301,7 +306,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", required=True)
     ap.add_argument("--scenario", required=True)
-    ap.add_argument("--variant", required=True, help="base, split, coarseN or coarseN-split (N = periods merged)")
+    ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split or fixN (N = periods merged)")
     ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)

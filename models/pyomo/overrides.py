@@ -12,7 +12,8 @@ A change is one of:
                                                 code override, such as nuclear's exclusion)
     {"param": P, "index": I, "restore_from": Q} P[k] = Q[k] from DataUpLoad2050.gdx, for the keys
                                                 of Q that I selects (FOAK capacity placed as
-                                                existing capacity, as GAMS line 422 does)
+                                                existing capacity, as GAMS line 422 does);
+                                                with "factor": f, P[k] = Q[k] * f
     {"scalar": S, "value": x}                   a scalar, such as DiscountRate
     {"rate_by_tech": {tech: rate}, "default": r} a discount rate for each technology's annuity
 
@@ -20,15 +21,21 @@ I selects keys: "*" (every key P has), one key (a string, or a list for a tuple 
 {"keys": [key, ...]}, or {"first": name or [names]} (every key whose first element is one of
 the names). Every
 key must already exist in P: a change that names a missing key is refused, so a typo cannot
-silently do nothing.
+silently do nothing. "add": true on a "value" change lets it add one-dimensional keys that P lacks
+(a capital cost for a technology the data price at nothing), and only those.
 
 When a change touches the discount rate, an economic life or a construction period, the
 annuity factors are computed again with LoadData2050.gms lines 483-485:
 
     (1+r)^build * r(1+r)^life / ((1+r)^life - 1)
 
-A case may also set "weather_year" (2011 to 2025) and list "requires": model changes it needs
-that are not built yet. A case with an empty "requires" is run-ready.
+A case may also set "weather_year" (2011 to 2025), "model": options for extensions.py (model
+changes that are off unless asked for), "traces": {"step_hours": 2, 1 or 0.5, "method": "sample"
+or "mean"} (traces.py: dt becomes the step and the demand, wind, solar and hydro traces come from
+a file scripts/build_traces.py writes), "weather_years": [2011, ...] (multiyear.py: one system
+operated through several weather years), and list "requires": model changes it needs that are not
+built yet. A case with an empty "requires" is run-ready, unless it is "report_only": the name of a
+script that computes the case from a solved run's results, with no solve of its own.
 """
 from __future__ import annotations
 
@@ -69,7 +76,9 @@ def get_case(tests: dict, test_id: str, case: str) -> dict:
 
 
 def run_ready(case: dict) -> bool:
-    return not case.get("requires")
+    """A case the model can be built and solved for. A "report_only" case (C15's rooftop cost) needs
+    no solve: it names the script that computes it from a run's results."""
+    return not case.get("requires") and not case.get("report_only")
 
 
 def annuity(rate: float, life: float, build: float) -> float:
@@ -101,6 +110,12 @@ def apply_scalars(case: dict, sv: dict) -> dict:
     """The scalar values the abstract model is built with, after the case's scalar changes."""
     sv = dict(sv)
     touched = False
+    if case.get("weather_years"):  # change T4: several weather years in one run
+        import multiyear
+        sv["WeatherYearCount"] = len(multiyear.check_case(case))
+    if case.get("traces"):  # change T3: dt is the traces' step
+        import traces
+        sv["dt"], _ = traces.check_spec(case["traces"])
     for ch in case.get("changes", []):
         if "scalar" in ch:
             if ch["scalar"] not in sv:
@@ -138,12 +153,17 @@ def apply(case: dict, pd_: dict, raw: dict, sv: dict) -> tuple[dict, list]:
             src = raw[ch["restore_from"]]
             keys = _keys(ch["restore_from"], src, ch.get("index", "*"))
             table = dict(out.get(p, {}))
+            f = float(ch.get("factor", 1.0))
             for k in keys:
-                table[k] = float(src[k])
+                table[k] = float(src[k]) * f
         else:
             if p not in out:
                 raise CaseError(f"unknown parameter {p!r}")
             table = dict(out[p])
+            if ch.get("add"):
+                if "value" not in ch or not isinstance(ch.get("index"), str):
+                    raise CaseError(f"{p}: \"add\" goes with \"value\" and one string key")
+                table.setdefault(ch["index"], 0.0)
             keys = _keys(p, table, ch.get("index", "*"))
             for k in keys:
                 if "value" in ch:
@@ -174,4 +194,4 @@ def summary(case: dict, log: list) -> dict:
     """What the run record keeps about the case."""
     return {"test": case["test"], "case": case["case"], "label": case.get("label"),
             "file": case.get("file"), "weather_year": case.get("weather_year"),
-            "changes": log}
+            "traces": case.get("traces_log") or case.get("traces"), "changes": log}

@@ -1,12 +1,14 @@
 """Dry-run check of the both-ways test cases in data/assumptions/test-scenarios.json. No solves.
 
 For every case: is it run-ready, does each change select keys that exist and set at least one
-value, and (with --build) does the Pyomo instance build with the case applied. Each build runs in
-its own process, so its time and peak memory are its own. Writes <out>/dry-run.csv and
-<out>/dry-run.md.
+value, and (with --build) does the model build with the case applied: with linopy, the production
+builder, or with Pyomo, which also checks that the built instance holds every value the case set. Each build runs in
+its own process, so its time and peak memory are its own. Writes <out>/dry-run-<builder>.csv
+and .md (dry-run-data.* without --build).
 
     PATH=/opt/gdx:$PATH python3 scripts/check_test_scenarios.py --gdx <DataUpLoad2050.gdx> \\
-        --scenario Ren70 --out models/pyomo/checks/test-scenarios [--build] [--workers 2] [--only C05,C08]
+        --scenario Ren70 --out models/pyomo/checks/test-scenarios [--build [--builder linopy|pyomo]] [--workers 2]
+        [--only C05,C08]
 """
 from __future__ import annotations
 
@@ -28,11 +30,41 @@ def peak_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 
 
+def trace_label(tl) -> str:
+    """The trace file(s) a case used: one, or one per weather year (change T4)."""
+    tl = tl if isinstance(tl, list) else [tl]
+    return "; ".join(f"{t['file']} sha256 {t['sha256'][:12]}" for t in tl if t)
+
+
+def build_linopy(gdx: str, scenario: str, test: str, case: str, tests_file: str | None) -> dict:
+    """In a child process: read the inputs, apply the case, build the linopy model (the production
+    builder). Rows and columns are counted as the LP will hold them."""
+    import inputs
+    import overrides
+    sys.path.insert(0, str(ROOT / "models" / "linopy"))
+    import sem_linopy
+    sv, raw, prov = inputs.load_gdx(gdx)
+    c = None
+    if test != "base":
+        c = overrides.get_case(overrides.load(tests_file), test, case)
+        sv = overrides.apply_scalars(c, sv)
+    t = time.time()
+    m, pd_ = sem_linopy.build(sv, raw, scenario, case=c)
+    rec = {"test": test, "case": case, "build_seconds": round(time.time() - t, 1), "variables": int(m.nvars),
+           "constraints": int(m.ncons), "peak_mem_mb": round(peak_mb())}
+    if c is not None and c.get("model_log") is not None:
+        rec["model_log"] = c["model_log"]
+    if c is not None and c.get("traces_log"):
+        rec["traces"] = trace_label(c['traces_log'])
+    return rec
+
+
 def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | None) -> dict:
-    """In a child process: read the inputs, apply the case, build the instance."""
+    """In a child process: read the inputs, apply the case, build the Pyomo instance."""
     import inputs
     import overrides
     import SEModel2050GenCost_pyomo as sem
+    from pyomo.environ import Constraint
     t0 = time.time()
     sv, raw, prov = inputs.load_gdx(gdx)
     t_read = time.time() - t0
@@ -50,6 +82,9 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
         from pyomo.environ import value
         names = {e["param"] for e in c["log"] if "param" in e}
         names |= {n for e in c["log"] for n in e.get("recomputed", [])}
+        if c.get("traces_log"):  # change T3: the instance holds the step's traces and dt
+            names |= {"ElecDemand", "VREprofile", "HydroChar", "PeakDemand", "dt"}
+            rec["traces"] = trace_label(c['traces_log'])
         worst = 0.0
         for n in names:
             comp = getattr(instance, n)
@@ -60,8 +95,11 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
                     worst = max(worst, abs(got - v) / max(1.0, abs(v)))
         rec["instance_matches_data"] = worst < 1e-12
         rec["params_checked"] = sorted(names)
+        if c.get("model_log") is not None:
+            rec["model_log"] = c["model_log"]
     rec.update({"read_seconds": round(t_read, 1), "build_seconds": round(build_s, 1),
-                "variables": instance.nvariables(), "constraints": instance.nconstraints(),
+                "variables": instance.nvariables(),
+                "constraints": sum(1 for _ in instance.component_data_objects(Constraint, active=True)),
                 "allowed_fuel_regions": len(instance.AllowFuelMap),
                 "peak_mem_mb": round(peak_mb())})
     return rec
@@ -76,7 +114,9 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
         for name in t["cases"]:
             c = overrides.get_case(tests, tid, name)
             row = {"test": tid, "assumption": t["assumption"], "case": name, "label": c["label"],
-                   "run_ready": overrides.run_ready(c), "requires": "; ".join(c.get("requires", []))}
+                   "run_ready": overrides.run_ready(c),
+                   "requires": ("report only, no solve: " + c["report_only"]) if c.get("report_only")
+                   else "; ".join(c.get("requires", []))}
             if row["run_ready"]:
                 try:
                     sv2 = overrides.apply_scalars(c, sv)
@@ -84,9 +124,11 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
                     sets = [e.get("values_set") for e in c["log"] if "values_set" in e]
                     row["changes"] = len(c.get("changes", []))
                     row["values_set"] = sum(sets)
-                    empty = not c.get("changes") and not c.get("weather_year")
+                    empty = not (c.get("changes") or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"))
+                    if c.get("traces_log"):
+                        row["traces"] = trace_label(c['traces_log'])
                     row["data_check"] = "fail: a change set nothing" if (sets and min(sets) == 0) or empty else "pass"
-                except overrides.CaseError as e:
+                except (overrides.CaseError, ValueError) as e:  # traces.TraceError is a ValueError
                     row["data_check"] = f"fail: {e}"
             rows.append(row)
     return rows
@@ -98,14 +140,18 @@ def main() -> int:
     ap.add_argument("--scenario", default="Ren70")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tests-file")
-    ap.add_argument("--build", action="store_true", help="also build each run-ready case's Pyomo instance")
+    ap.add_argument("--build", action="store_true", help="also build each run-ready case's model")
+    ap.add_argument("--builder", choices=["linopy", "pyomo"], default="linopy",
+                    help="linopy (production; counts the LP's rows and columns) or pyomo (the check; also "
+                         "confirms the instance holds every value the case set)")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--only", help="comma-separated test ids")
     ap.add_argument("--child", nargs=2, metavar=("TEST", "CASE"), help=argparse.SUPPRESS)
     args = ap.parse_args()
 
     if args.child:
-        print(json.dumps(build_one(args.gdx, args.scenario, *args.child, args.tests_file)))
+        fn = build_linopy if args.builder == "linopy" else build_one
+        print(json.dumps(fn(args.gdx, args.scenario, *args.child, args.tests_file)))
         return 0
 
     import inputs
@@ -122,7 +168,7 @@ def main() -> int:
 
         def run(job):
             cmd = [sys.executable, __file__, "--gdx", args.gdx, "--scenario", args.scenario, "--out", str(args.out),
-                   "--child", job[0], job[1] or "-"]
+                   "--builder", args.builder, "--child", job[0], job[1] or "-"]
             if args.tests_file:
                 cmd += ["--tests-file", args.tests_file]
             p = subprocess.run(cmd, capture_output=True, text=True)
@@ -143,7 +189,7 @@ def main() -> int:
             if b:
                 r["build"] = b["build"]
                 for k in ("build_seconds", "variables", "constraints", "peak_mem_mb", "instance_matches_data",
-                          "allowed_fuel_regions"):
+                          "allowed_fuel_regions", "model_log", "traces"):
                     if k in b:
                         r[k] = b[k]
                 if "variables" in b and "variables" in base:
@@ -156,8 +202,8 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     cols = ["test", "assumption", "case", "label", "run_ready", "requires", "changes", "values_set", "data_check",
-            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "peak_mem_mb"]
-    with open(args.out / "dry-run.csv", "w", newline="") as f:
+            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "model_log", "traces", "peak_mem_mb"]
+    with open(args.out / f"dry-run-{args.builder if args.build else 'data'}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
@@ -165,10 +211,11 @@ def main() -> int:
     ready = [r for r in cases if r["run_ready"]]
     ok = [r for r in ready if r.get("data_check") == "pass" and (not args.build or r.get("build") == "pass")]
     meta = {"scenario": args.scenario, "inputs": prov, "tests_file": tests["_file"], "built": args.build,
+            "builder": args.builder if args.build else None,
             "cases": len(cases), "run_ready": len(ready), "passed": len(ok)}
-    lines = [f"# Dry run of the test cases ({args.scenario}, no solves)", "",
+    lines = [f"# Dry run of the test cases ({args.scenario}, {args.builder if args.build else 'data only'}, no solves)", "",
              f"```\n{json.dumps(meta, indent=1)}\n```", "",
-             "| Test | Case | Run-ready | Data check | Build | Build s | Variables vs base | Constraints vs base | Allowed fuel-region pairs | Peak MB |",
+             "| Test | Case | Run-ready | Data check | Build | Build s | Variables vs base | Active constraints vs base | Allowed fuel-region pairs | Peak MB |",
              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         lines.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
@@ -176,7 +223,7 @@ def main() -> int:
             r.get("data_check", ""), r.get("build", ""), r.get("build_seconds", ""),
             r.get("variables_vs_base", r.get("variables", "")), r.get("constraints_vs_base", r.get("constraints", "")),
             r.get("allowed_fuel_regions", ""), r.get("peak_mem_mb", "")))
-    (args.out / "dry-run.md").write_text("\n".join(lines) + "\n")
+    (args.out / f"dry-run-{args.builder if args.build else 'data'}.md").write_text("\n".join(lines) + "\n")
     print(json.dumps(meta))
     return 0 if len(ok) == len(ready) else 1
 

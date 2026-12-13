@@ -775,18 +775,34 @@
    "assumption": "Time resolution",
    "cases": {
     "low": {
-     "label": "Hourly steps",
+     "label": "Hourly steps (8,760 a year), each hour's last half-hour as SEM samples",
      "changes": [],
-     "requires": [
-      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
-     ]
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step",
+     "traces": {
+      "step_hours": 1,
+      "method": "sample"
+     }
     },
     "high": {
-     "label": "Half-hourly steps",
+     "label": "Half-hourly steps (17,520 a year), the source data's own resolution",
      "changes": [],
-     "requires": [
-      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
-     ]
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; about four times the 2-hourly model's size, so Ren70 and Ren97 only",
+     "traces": {
+      "step_hours": 0.5,
+      "method": "sample"
+     }
+    },
+    "mean_2h": {
+     "label": "2-hour steps, each the mean of its four half-hours instead of the last one",
+     "changes": [],
+     "requires": [],
+     "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; separates the effect of sampling from the effect of the step",
+     "traces": {
+      "step_hours": 2,
+      "method": "mean"
+     }
     }
    }
   },
@@ -929,10 +945,14 @@
      "weather_year": "2025"
     },
     "multi_year": {
-     "label": "Several weather years in one run",
+     "label": "One system operated through 2011, 2017 and 2019",
      "changes": [],
-     "requires": [
-      "A multi-year model: periods and storage over several years"
+     "requires": [],
+     "note": "2011: lowest solar output of the 15 years, CSIRO's year; 2017: lowest onshore wind; 2019: highest solar and wind together (capacity factors weighted by RenCapMax, our check of the .gdx). The choice of three years is ours; the model is three times the 2-hourly model's size",
+     "weather_years": [
+      "2011",
+      "2017",
+      "2019"
      ]
     }
    }
@@ -1000,10 +1020,19 @@
    "assumption": "Geography",
    "cases": {
     "low": {
-     "label": "5 regions",
+     "label": "Each state as one node: links between sub-regions of the same state unlimited and lossless",
+     "changes": [],
+     "requires": [],
+     "note": "Our approximation of a 5-region model: it removes the network limits and losses inside each state but keeps the 15 sub-regions' demand, wind, solar and hydro traces and resource limits",
+     "model": {
+      "copperplate_within_states": true
+     }
+    },
+    "aggregated": {
+     "label": "5 regions, with demand, traces and resources aggregated",
      "changes": [],
      "requires": [
-      "Regions, traces and transmission aggregated from 15 to 5"
+      "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
      ]
     }
    }
@@ -1294,9 +1323,10 @@
     "supply_cap": {
      "label": "Gas-fired generation capped at 13.2 TWh a year, the NEM's 2022 level",
      "changes": [],
-     "requires": [
-      "A new constraint on annual generation from CCGTgas, OCGTgas and RecipGas"
-     ]
+     "requires": [],
+     "model": {
+      "gas_generation_cap_mwh": 13200000.0
+     }
     }
    }
   },
@@ -1353,18 +1383,28 @@
      "requires": []
     },
     "v2g": {
-     "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours)",
-     "changes": [],
-     "requires": [
-      "8-hour customer batteries in the customer battery set (model change M7 undone)"
-     ]
+     "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours) as existing 8-hour storage",
+     "changes": [
+      {
+       "param": "ElecStoCapExisting",
+       "index": {
+        "first": [
+         "BattStor08"
+        ]
+       },
+       "restore_from": "ExistingCustBatt",
+       "factor": 8.0
+      }
+     ],
+     "requires": [],
+     "note": "ExistingCustBatt is in MW; existing storage is held in MWh, so x8 hours, as GAMS does for the 2- and 4-hour sets"
     },
     "rooftop_cost": {
-     "label": "System cost with rooftop PV cost added",
+     "label": "System cost with rooftop PV's annual cost added (87 GW at 936 $/kW)",
      "changes": [],
-     "requires": [
-      "A reporting change only; no new solve"
-     ]
+     "requires": [],
+     "note": "No solve: applies to any run's results.csv, or to the published results; inputs and sources in data/assumptions/rooftop-pv.json",
+     "report_only": "scripts/rooftop_cost.py"
     }
    }
   },
@@ -1482,11 +1522,22 @@
      "requires": []
     },
     "phes159": {
-     "label": "New 159-hour pumped hydro allowed",
-     "changes": [],
-     "requires": [
-      "A capital cost for new 159-hour pumped hydro (none in the data), then ConMaxPHES159 off"
-     ]
+     "label": "New 159-hour pumped hydro allowed in SNSW at Snowy 2.0's cost per kWh (34.3 $/kWh)",
+     "changes": [
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump159",
+       "value": 34285.71428571428,
+       "add": true
+      }
+     ],
+     "requires": [],
+     "note": "A$12 billion for 350 GWh (Wikipedia, Snowy 2.0, citing The Guardian, 3 October 2025, which reports the cost now exceeds A$12 billion): a lower bound; our assumption that new 159-hour storage costs what Snowy 2.0 does per kWh",
+     "model": {
+      "deactivate": [
+       "ConMaxPHES159"
+      ]
+     }
     }
    }
   },
@@ -1516,11 +1567,16 @@
      "requires": []
     },
     "unserved_energy": {
-     "label": "Unserved energy allowed up to 0.002% of each region's annual demand",
+     "label": "Unserved energy allowed up to 0.002% of each NEM region's annual demand, at 20,000 $/MWh",
      "changes": [],
-     "requires": [
-      "An unserved-energy variable with a cost and a cap per region"
-     ]
+     "requires": [],
+     "note": "0.002%: NEM reliability standard (NER 3.9.3C(a), not opened). 20,000 $/MWh is our placeholder value of lost load until a source is opened",
+     "model": {
+      "unserved_energy": {
+       "cost": 20000.0,
+       "cap_share": 2e-05
+      }
+     }
     }
    }
   },
@@ -1533,6 +1589,23 @@
      "requires": [
       "A multi-year pathway model"
      ]
+    },
+    "build_cap": {
+     "label": "2050 snapshot with new utility-scale wind and solar capped at 144 GW (6 GW a year for 24 years)",
+     "changes": [],
+     "requires": [],
+     "note": "6 GW a year: AEMO's 2024 Draft ISP Step Change build need (Clean Energy Council, 15 December 2023). 24 years (2027 to 2050) and applying it as one cumulative cap on the snapshot are our assumption: it limits the total, not the timing",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "SolLargePV",
+        "WindOn",
+        "WindOffFix",
+        "WindOffFloat"
+       ],
+       "mw": 144000.0
+      }
+     }
     }
    }
   },
@@ -1540,25 +1613,57 @@
    "assumption": "Emissions framing",
    "cases": {
     "low": {
-     "label": "Carbon price 35 to 40 $/t, no fossil share",
+     "label": "Carbon price 35 $/tCO2e, no fossil share target",
      "changes": [],
-     "requires": [
-      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 35.0
+     }
+    },
+    "low_upper": {
+     "label": "Carbon price 40 $/tCO2e, no fossil share target",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 40.0
+     }
+    },
+    "high_lower": {
+     "label": "Carbon price 316 $/tCO2e, no fossil share target",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 316.0
+     }
     },
     "high": {
-     "label": "Carbon price 316 to 517 $/t, no fossil share",
+     "label": "Carbon price 517 $/tCO2e, no fossil share target",
      "changes": [],
-     "requires": [
-      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 517.0
+     }
+    },
+    "no_target": {
+     "label": "No fossil share target and no carbon price: least cost",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off"
+     }
     },
     "intensity": {
-     "label": "Emissions intensity limit 0.05 tCO2e/MWh, no fossil share",
+     "label": "Emissions intensity limit 0.05 tCO2e/MWh (in the data), no fossil share target",
      "changes": [],
-     "requires": [
-      "ConMaxEmisIntensity back in the model (2025-26 form)"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "intensity_limit": true
+     }
     }
    }
   }

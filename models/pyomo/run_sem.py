@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and solve one SEM 2026-27 scenario with Pyomo and HiGHS or cuOpt, and write its results.
+"""Build and solve one SEM 2026-27 scenario with linopy or Pyomo and HiGHS or cuOpt, and write its results.
 
     python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/pyomo-Ren70
     python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --out runs/output/cuopt-Ren70 \
@@ -7,8 +7,12 @@
 
 Steps, each timed in the run record:
   1. read the inputs from CSIRO's DataUpLoad2050.gdx (inputs.py, gdxdump from GAMS-dev/gdx, MIT);
-  2. build the scenario's Pyomo instance (SEModel2050GenCost_pyomo.py);
-  3. write it as an LP file with GAMS-style names (Pyomo's LP writer), then free the Pyomo model;
+  2. build the scenario's model: with the linopy port (models/linopy/sem_linopy.py, the default
+     builder since 13 December 2026, about 3 s), or with --builder pyomo the Pyomo instance
+     (SEModel2050GenCost_pyomo.py, about 30 s), kept as a check that both build the same LP
+     (scripts/check_builders.py);
+  3. write it as an LP file (linopy's x<label>/c<label> names, mapped back to GAMS's names for the
+     report; Pyomo's writer gives GAMS-style names), then free the model;
   4. read the LP into HiGHS and solve (by default HiPO, no crossover, 1e-4, presolve_rule_off 4096,
      1 thread, as the reference runs that passed; see README);
   5. report the scenario the way the GAMS model does (report.py), and convert and compare it
@@ -90,17 +94,24 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     t = time.time()
     rep = report.compute(args.scenario, levels, pd_, sv)
     report.write_dumps(tmp / "report", rep, param_data, sv)
-    # slcoe: the solved view (fuel at the prices the solve used, coal 4.4 $/GJ, A-series in the
-    # assumptions register); slcoe_csiro_reporting: CSIRO's reporting view ($4/GJ coal), from results.csv.
-    record["result"]["slcoe"] = next(iter(rep["AverageCost"].values()), None)
-    record["result"]["slcoe_view"] = "solved"
+    # slcoe: average cost as SEM reports it (the csiro_reporting view: annual cost at the reported fuel
+    # prices, coal $4/GJ, over demand), from results.csv; None without an optimal solve.
+    # average_cost_at_solve_prices: GAMS's AverageCost at the prices the solve used (coal 4.4 $/GJ,
+    # A-series in the assumptions register), i.e. the cost items of the objective over demand. It sits
+    # above slcoe by the ratio of objective to reported annual cost (about 1.0035 for Ren80, 1.026 for
+    # Fossil97). Until 13 December 2026 this value was the record's slcoe.
+    record["result"]["slcoe"] = None
+    record["result"]["slcoe_view"] = "csiro_reporting"
+    record["result"]["average_cost_at_solve_prices"] = next(iter(rep["AverageCost"].values()), None)
     if status_ok:
         subprocess.run([sys.executable, str(ROOT / "scripts/sem_results.py"), str(tmp / "report"), str(tmp / "results.csv")], check=True)
         import csv
         with open(tmp / "results.csv", newline="") as f:
             for r in csv.DictReader(f):
-                if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] == "csiro_reporting":
-                    record["result"]["slcoe_csiro_reporting"] = float(r["value"])
+                if r["table"] == "average_cost" and r["item"] == "Total" and r["view"] in ("csiro_reporting", "both"):
+                    # "both": the two views agree (no coal in the mix), so sem_results.py writes one row.
+                    record["result"]["slcoe"] = float(r["value"])
+                    record["result"]["slcoe_csiro_reporting"] = float(r["value"])  # the same, kept for older readers
         checks = {}
         for view, suffix in (("csiro_reporting", ""), ("solved", "-solved")):
             subprocess.run([sys.executable, str(ROOT / "scripts/compare_results.py"), "--results", str(tmp / "results.csv"),
@@ -514,9 +525,11 @@ def main() -> int:
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
     ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
                     "of the same inputs and scenario) instead of building it again")
-    ap.add_argument("--builder", choices=["pyomo", "linopy"], default="pyomo",
-                    help="--solver highs: build the LP with the Pyomo port (default) or the linopy port "
-                    "(models/linopy/sem_linopy.py), for the side-by-side comparison")
+    ap.add_argument("--builder", choices=["pyomo", "linopy"],
+                    help="--solver highs: build the LP with the linopy port (models/linopy/sem_linopy.py; the "
+                    "default, Isaac's decision of 13 December 2026) or the Pyomo port, which is kept as a check "
+                    "that both build the same LP (scripts/check_builders.py). The in-memory solvers (cuopt, "
+                    "highs-mem) and --from-lp use the Pyomo port")
     ap.add_argument("--highs-binary", type=Path,
                     help="--solver highs: solve the LP with this HiGHS executable instead of highspy (a build of the "
                     "same release with one documented change, e.g. HiPO's kMaxBadIter); options go in through an "
@@ -527,6 +540,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.builder == "linopy" and (args.solver != "highs" or args.from_lp):
         raise SystemExit("--builder linopy goes with --solver highs and without --from-lp")
+    if args.builder is None:
+        args.builder = "linopy" if args.solver == "highs" and not args.from_lp else "pyomo"
     if args.highs_binary is not None and args.solver != "highs":
         raise SystemExit("--highs-binary is for --solver highs (the LP-file path)")
     if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
@@ -572,6 +587,8 @@ def main() -> int:
     if args.test:  # nem2050 change T1: a both-ways test case, applied after the scenario's own data
         import overrides
         args.case_def = overrides.get_case(overrides.load(args.tests_file), args.test, args.case)
+        if args.case_def.get("report_only"):
+            raise SystemExit(f"{args.test} {args.case} needs no solve: run {args.case_def['report_only']} on a run's results.csv")
         if not overrides.run_ready(args.case_def):
             raise SystemExit(f"{args.test} {args.case} is not run-ready: it needs {args.case_def['requires']}")
         sv = overrides.apply_scalars(args.case_def, sv)

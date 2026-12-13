@@ -46,6 +46,8 @@ def compute(scen: str, levels: dict[str, float], pd_: dict, sv: dict) -> dict[st
     x = collect(levels)
     g = lambda p, k: pd_.get(p, {}).get(k, 0.0)  # noqa: E731  (GAMS: missing = 0)
     dt, gj = sv["dt"], sv["GJperMWh"]
+    if sv.get("WeatherYearCount", 1) > 1:  # change T4: annual figures are the mean over the weather years
+        dt = dt / sv["WeatherYearCount"]
     home = sv["HomeElecTxLossFactor"]
     regions, gens, stos = sem.Region_list, sem.GenTech_list, sem.ElecStoTech_list
 
