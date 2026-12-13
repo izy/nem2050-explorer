@@ -218,5 +218,93 @@ class RawSolution(unittest.TestCase):
         self.assertEqual(values, [4.0, 0.0])
 
 
+class WarmStart(unittest.TestCase):
+    """--warm-start: the earlier run's primal and dual go to cuOpt's DataModel; wrong sizes are refused."""
+
+    def _fake_cuopt(self, calls):
+        import types
+
+        import numpy as np
+
+        class DataModel:
+            def __getattr__(self, name):
+                return lambda *a: calls.setdefault(name, a)
+
+        class Settings:
+            def set_parameter(self, k, v):
+                pass
+
+        class Sol:
+            def get_primal_solution(self):
+                return np.array([1.0, 2.0])
+
+            def get_dual_solution(self):
+                return np.array([0.5])
+
+            def get_lp_stats(self):
+                return {"nb_iterations": 3}
+
+            def get_termination_status(self):
+                return "Optimal"
+
+            def get_primal_objective(self):
+                return 3.0
+
+            get_dual_objective = get_primal_objective
+
+            def get_solve_time(self):
+                return 0.1
+
+        lp = types.SimpleNamespace(DataModel=DataModel, SolverSettings=Settings, Solve=lambda dm, st: Sol())
+        params = types.SimpleNamespace(get_solver_parameter_names=lambda: [
+            "method", "time_limit", "relative_primal_tolerance", "relative_dual_tolerance",
+            "relative_gap_tolerance", "log_to_console"])
+        mods = {"cuopt": types.ModuleType("cuopt"), "cuopt.linear_programming": lp,
+                "cuopt.linear_programming.solver": types.ModuleType("s"),
+                "cuopt.linear_programming.solver.solver_parameters": params}
+        mods["cuopt"].linear_programming = lp
+        return mods
+
+    def _sf(self):
+        import types
+
+        import numpy as np
+        import scipy.sparse as sp
+        return types.SimpleNamespace(A=sp.csr_matrix(np.array([[1.0, 1.0]])), row_lo=np.array([3.0]),
+                                     row_hi=np.array([3.0]), col_lo=np.zeros(2), col_hi=np.full(2, 10.0),
+                                     c=np.array([1.0, 1.0]), c_offset=0.0)
+
+    def test_initial_values_reach_cuopt_and_the_dual_comes_back(self):
+        from unittest import mock
+
+        import numpy as np
+
+        import cuopt_solve
+        calls = {}
+        with mock.patch.dict(sys.modules, self._fake_cuopt(calls)):
+            res = cuopt_solve.solve(self._sf(), 1e-6, initial=(np.array([1.0, 2.0]), np.array([0.5])))
+            np.testing.assert_array_equal(calls["set_initial_primal_solution"][0], [1.0, 2.0])
+            np.testing.assert_array_equal(calls["set_initial_dual_solution"][0], [0.5])
+            self.assertEqual(res["warm_start"], {"primal_values": 2, "dual_values": 1})
+            np.testing.assert_array_equal(res["y"], [0.5])
+            with self.assertRaises(SystemExit):
+                cuopt_solve.solve(self._sf(), 1e-6, initial=(np.array([1.0]), None))
+
+    def test_load_warm_checks_sizes(self):
+        import types
+
+        import numpy as np
+
+        import run_sem
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "warm.npz"
+            np.savez(p, x=np.array([1.0, 2.0]), y=np.array([0.5]))
+            (x0, y0), info = run_sem._load_warm(types.SimpleNamespace(warm_start=p), self._sf())
+            self.assertEqual((info["primal_values"], info["dual_values"]), (2, 1))
+            np.savez(p, x=np.array([1.0, 2.0, 3.0]), y=np.array([0.5]))
+            with self.assertRaises(SystemExit):
+                run_sem._load_warm(types.SimpleNamespace(warm_start=p), self._sf())
+
+
 if __name__ == "__main__":
     unittest.main()
