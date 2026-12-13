@@ -361,4 +361,7 @@ def create_scenario_instance(model, param_data, scen, weather_year=WEATHER_YEAR,
     # FossilEnergyShare1=FossilEnergyShare(S)+0.001; FossilEnergyShare2=FossilEnergyShare(S)-0.001;
     instance.FossilEnergyShare1 = FossilEnergyShare[scen] + FOSSIL_SHARE_BAND
     instance.FossilEnergyShare2 = FossilEnergyShare[scen] - FOSSIL_SHARE_BAND
+    if case and case.get("model"):  # nem2050 change T2: model changes a test case asks for; none otherwise
+        import extensions
+        case["model_log"] = extensions.apply(instance, case["model"])
     return instance, pd_

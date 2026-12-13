@@ -137,6 +137,7 @@ Each change is marked `nem2050 change <id>` in the code where it is made. Line n
 | Id | Change |
 | --- | --- |
 | T1 | `scenario_param_data` and `create_scenario_instance` take an optional test case (`overrides.py`), applied after the scenario's own data; `run_sem.py --test --case` passes it. With no case the model is unchanged. |
+| T2 | `create_scenario_instance` applies a case's `model` options (`extensions.py`): fossil share target off, carbon price, the 2025-26 emissions intensity limit, an annual gas generation cap, unserved energy, named constraints off. None run without a case: `scripts/check_default_lp.py` found the default LP byte for byte unchanged for Ren70, Fossil97 and Ren97. |
 
 ### Engineering (no effect on the linear program)
 

@@ -33,6 +33,7 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
     import inputs
     import overrides
     import SEModel2050GenCost_pyomo as sem
+    from pyomo.environ import Constraint
     t0 = time.time()
     sv, raw, prov = inputs.load_gdx(gdx)
     t_read = time.time() - t0
@@ -60,8 +61,11 @@ def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | N
                     worst = max(worst, abs(got - v) / max(1.0, abs(v)))
         rec["instance_matches_data"] = worst < 1e-12
         rec["params_checked"] = sorted(names)
+        if c.get("model_log") is not None:
+            rec["model_log"] = c["model_log"]
     rec.update({"read_seconds": round(t_read, 1), "build_seconds": round(build_s, 1),
-                "variables": instance.nvariables(), "constraints": instance.nconstraints(),
+                "variables": instance.nvariables(),
+                "constraints": sum(1 for _ in instance.component_data_objects(Constraint, active=True)),
                 "allowed_fuel_regions": len(instance.AllowFuelMap),
                 "peak_mem_mb": round(peak_mb())})
     return rec
@@ -84,7 +88,7 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
                     sets = [e.get("values_set") for e in c["log"] if "values_set" in e]
                     row["changes"] = len(c.get("changes", []))
                     row["values_set"] = sum(sets)
-                    empty = not c.get("changes") and not c.get("weather_year")
+                    empty = not c.get("changes") and not c.get("weather_year") and not c.get("model")
                     row["data_check"] = "fail: a change set nothing" if (sets and min(sets) == 0) or empty else "pass"
                 except overrides.CaseError as e:
                     row["data_check"] = f"fail: {e}"
@@ -143,7 +147,7 @@ def main() -> int:
             if b:
                 r["build"] = b["build"]
                 for k in ("build_seconds", "variables", "constraints", "peak_mem_mb", "instance_matches_data",
-                          "allowed_fuel_regions"):
+                          "allowed_fuel_regions", "model_log"):
                     if k in b:
                         r[k] = b[k]
                 if "variables" in b and "variables" in base:
@@ -156,7 +160,7 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     cols = ["test", "assumption", "case", "label", "run_ready", "requires", "changes", "values_set", "data_check",
-            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "peak_mem_mb"]
+            "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "model_log", "peak_mem_mb"]
     with open(args.out / "dry-run.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
@@ -168,7 +172,7 @@ def main() -> int:
             "cases": len(cases), "run_ready": len(ready), "passed": len(ok)}
     lines = [f"# Dry run of the test cases ({args.scenario}, no solves)", "",
              f"```\n{json.dumps(meta, indent=1)}\n```", "",
-             "| Test | Case | Run-ready | Data check | Build | Build s | Variables vs base | Constraints vs base | Allowed fuel-region pairs | Peak MB |",
+             "| Test | Case | Run-ready | Data check | Build | Build s | Variables vs base | Active constraints vs base | Allowed fuel-region pairs | Peak MB |",
              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         lines.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
