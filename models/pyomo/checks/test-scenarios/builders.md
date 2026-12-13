@@ -1,0 +1,12 @@
+# linopy and Pyomo LPs compared (Ren70)
+
+`scripts/compare_lp.py` row by row and column by column, by name (rtol 1e-9).
+
+| Test | Case | Same LP | Rows | Columns | Non-zeros |
+| --- | --- | --- | --- | --- | --- |
+| C20 | high | yes | 4993626 | 3351210 | 13411094 |
+| C20 | intensity | yes | 4993627 | 3351210 | 13936694 |
+| C18 | unserved_energy | yes | 4993633 | 3416910 | 14330894 |
+| C13 | supply_cap | yes | 4993629 | 3351210 | 14462294 |
+| C17 | phes159 | yes | 4993627 | 3351210 | 14199493 |
+| C15 | v2g | yes | 4993628 | 3351210 | 14199494 |

@@ -1,0 +1,18 @@
+{
+ "commit": "39514a89789f4de97360d9e6954542339f8d1b10",
+ "builder": "linopy",
+ "lp": {
+  "Ren70": {
+   "sha256": "ff60b2558f59960c83783b4bc29bbc799db940fc7e798105ef50ec69fb915efc",
+   "bytes": 440356482
+  },
+  "Fossil97": {
+   "sha256": "09a917c401c8445e5bf749c4bdeac1eeb5f148f371eb68736586130b262edea5",
+   "bytes": 440356484
+  },
+  "Ren97": {
+   "sha256": "848883fcf512f2e4734e58dcc0a930b2b2ce2e90a8232ab53b30052d066c3b18",
+   "bytes": 440356483
+  }
+ }
+}

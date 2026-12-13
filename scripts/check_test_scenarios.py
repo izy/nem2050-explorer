@@ -1,12 +1,14 @@
 """Dry-run check of the both-ways test cases in data/assumptions/test-scenarios.json. No solves.
 
 For every case: is it run-ready, does each change select keys that exist and set at least one
-value, and (with --build) does the Pyomo instance build with the case applied. Each build runs in
-its own process, so its time and peak memory are its own. Writes <out>/dry-run.csv and
-<out>/dry-run.md.
+value, and (with --build) does the model build with the case applied: with linopy, the production
+builder, or with Pyomo, which also checks that the built instance holds every value the case set. Each build runs in
+its own process, so its time and peak memory are its own. Writes <out>/dry-run-<builder>.csv
+and .md (dry-run-data.* without --build).
 
     PATH=/opt/gdx:$PATH python3 scripts/check_test_scenarios.py --gdx <DataUpLoad2050.gdx> \\
-        --scenario Ren70 --out models/pyomo/checks/test-scenarios [--build] [--workers 2] [--only C05,C08]
+        --scenario Ren70 --out models/pyomo/checks/test-scenarios [--build [--builder linopy|pyomo]] [--workers 2]
+        [--only C05,C08]
 """
 from __future__ import annotations
 
@@ -28,8 +30,29 @@ def peak_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 
 
+def build_linopy(gdx: str, scenario: str, test: str, case: str, tests_file: str | None) -> dict:
+    """In a child process: read the inputs, apply the case, build the linopy model (the production
+    builder). Rows and columns are counted as the LP will hold them."""
+    import inputs
+    import overrides
+    sys.path.insert(0, str(ROOT / "models" / "linopy"))
+    import sem_linopy
+    sv, raw, prov = inputs.load_gdx(gdx)
+    c = None
+    if test != "base":
+        c = overrides.get_case(overrides.load(tests_file), test, case)
+        sv = overrides.apply_scalars(c, sv)
+    t = time.time()
+    m, pd_ = sem_linopy.build(sv, raw, scenario, case=c)
+    rec = {"test": test, "case": case, "build_seconds": round(time.time() - t, 1), "variables": int(m.nvars),
+           "constraints": int(m.ncons), "peak_mem_mb": round(peak_mb())}
+    if c is not None and c.get("model_log") is not None:
+        rec["model_log"] = c["model_log"]
+    return rec
+
+
 def build_one(gdx: str, scenario: str, test: str, case: str, tests_file: str | None) -> dict:
-    """In a child process: read the inputs, apply the case, build the instance."""
+    """In a child process: read the inputs, apply the case, build the Pyomo instance."""
     import inputs
     import overrides
     import SEModel2050GenCost_pyomo as sem
@@ -102,14 +125,18 @@ def main() -> int:
     ap.add_argument("--scenario", default="Ren70")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tests-file")
-    ap.add_argument("--build", action="store_true", help="also build each run-ready case's Pyomo instance")
+    ap.add_argument("--build", action="store_true", help="also build each run-ready case's model")
+    ap.add_argument("--builder", choices=["linopy", "pyomo"], default="linopy",
+                    help="linopy (production; counts the LP's rows and columns) or pyomo (the check; also "
+                         "confirms the instance holds every value the case set)")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--only", help="comma-separated test ids")
     ap.add_argument("--child", nargs=2, metavar=("TEST", "CASE"), help=argparse.SUPPRESS)
     args = ap.parse_args()
 
     if args.child:
-        print(json.dumps(build_one(args.gdx, args.scenario, *args.child, args.tests_file)))
+        fn = build_linopy if args.builder == "linopy" else build_one
+        print(json.dumps(fn(args.gdx, args.scenario, *args.child, args.tests_file)))
         return 0
 
     import inputs
@@ -126,7 +153,7 @@ def main() -> int:
 
         def run(job):
             cmd = [sys.executable, __file__, "--gdx", args.gdx, "--scenario", args.scenario, "--out", str(args.out),
-                   "--child", job[0], job[1] or "-"]
+                   "--builder", args.builder, "--child", job[0], job[1] or "-"]
             if args.tests_file:
                 cmd += ["--tests-file", args.tests_file]
             p = subprocess.run(cmd, capture_output=True, text=True)
@@ -161,7 +188,7 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     cols = ["test", "assumption", "case", "label", "run_ready", "requires", "changes", "values_set", "data_check",
             "build", "instance_matches_data", "build_seconds", "variables", "constraints", "variables_vs_base", "constraints_vs_base", "allowed_fuel_regions", "model_log", "peak_mem_mb"]
-    with open(args.out / "dry-run.csv", "w", newline="") as f:
+    with open(args.out / f"dry-run-{args.builder if args.build else 'data'}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
@@ -169,8 +196,9 @@ def main() -> int:
     ready = [r for r in cases if r["run_ready"]]
     ok = [r for r in ready if r.get("data_check") == "pass" and (not args.build or r.get("build") == "pass")]
     meta = {"scenario": args.scenario, "inputs": prov, "tests_file": tests["_file"], "built": args.build,
+            "builder": args.builder if args.build else None,
             "cases": len(cases), "run_ready": len(ready), "passed": len(ok)}
-    lines = [f"# Dry run of the test cases ({args.scenario}, no solves)", "",
+    lines = [f"# Dry run of the test cases ({args.scenario}, {args.builder if args.build else 'data only'}, no solves)", "",
              f"```\n{json.dumps(meta, indent=1)}\n```", "",
              "| Test | Case | Run-ready | Data check | Build | Build s | Variables vs base | Active constraints vs base | Allowed fuel-region pairs | Peak MB |",
              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -180,7 +208,7 @@ def main() -> int:
             r.get("data_check", ""), r.get("build", ""), r.get("build_seconds", ""),
             r.get("variables_vs_base", r.get("variables", "")), r.get("constraints_vs_base", r.get("constraints", "")),
             r.get("allowed_fuel_regions", ""), r.get("peak_mem_mb", "")))
-    (args.out / "dry-run.md").write_text("\n".join(lines) + "\n")
+    (args.out / f"dry-run-{args.builder if args.build else 'data'}.md").write_text("\n".join(lines) + "\n")
     print(json.dumps(meta))
     return 0 if len(ok) == len(ready) else 1
 

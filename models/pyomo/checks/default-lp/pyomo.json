@@ -1,5 +1,6 @@
 {
  "commit": "5fb8acda0427eda909706c955401f9fb41797015",
+ "builder": "pyomo",
  "lp": {
   "Ren70": {
    "sha256": "6b876fe5541b2f71de5235aef85018d5a4c1a5255cc27b79a0d02774d6d30a93",
