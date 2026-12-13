@@ -27,6 +27,13 @@ except in the coarse variants, which say so.
             cost is an upper bound on the full model's when it solves, and its gap to the reference
             is the coarse stage's error; it can be infeasible where the coarse capacities miss a
             two-hour peak, and the record says so.
+  weeksK    approximate (item 8): K representative weeks of two-hour periods (choose_weeks: the peak
+            week, and K - 1 medoids of a k-means clustering of the weeks' demand, wind and solar),
+            laid end to end as multiyear.py's years, so storage and hydro run week by week and each
+            week ends with the storage it started with. weight_weeks makes it annual: operating costs
+            and the fossil share rows weighted by the number of weeks each represents, and each week's
+            fleet availability cap a week's share of the annual one. weeksK-split splits it.
+  fixwK     fixN with a weeksK-split stage 1.
 
     python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split \\
         --out-dir out/lp/0
@@ -102,10 +109,136 @@ def coarse_data(pd_: dict, n: int) -> dict:
     return out
 
 
-def build(gdx: str, scen: str, coarse: int = 1):
+WEEK = 84  # two-hour periods in a week; 52 whole weeks (4,368 periods) make the year, the last 12 periods are left out
+
+
+def choose_weeks(full: dict, k: int, seed: int = 1) -> tuple[list[int], list[float]]:
+    """Item 8: k representative weeks of the 52 and their weights in weeks (summing to 4,380 periods / 84).
+    The week with the highest peak of demand less wind and solar is always kept, as its own cluster of one;
+    the other k - 1 are the medoids of a k-means clustering of the weeks' regional demand, wind and solar
+    profiles (each period's value, standardised), each weighted by its cluster's size."""
+    from scipy.cluster.vq import kmeans2
+    n_weeks = 52
+    series = {}
+    for name in TIME_PARAMS[:2]:  # ElecDemand, VREprofile: what the weeks must represent
+        for key, v in full.get(name, {}).items():
+            *rest, h = key
+            series.setdefault((name, *rest), np.zeros(n_weeks * WEEK))
+            if int(h) <= n_weeks * WEEK:
+                series[(name, *rest)][int(h) - 1] = float(v)
+    keys = sorted(series, key=str)
+    mat = np.stack([series[k_] for k_ in keys])  # series x periods
+    feats = mat.reshape(len(keys), n_weeks, WEEK).transpose(1, 0, 2).reshape(n_weeks, -1)
+    sd = feats.std(axis=0)
+    z = (feats - feats.mean(axis=0)) / np.where(sd > 0, sd, 1.0)
+    demand = sum(series[k_] for k_ in keys if k_[0] == "ElecDemand")
+    peak_week = int(np.argmax(demand.reshape(n_weeks, WEEK).max(axis=1)))
+    rest = [w for w in range(n_weeks) if w != peak_week]
+    chosen, sizes = [peak_week], [1]
+    if k > 1:
+        cent, lab = kmeans2(z[rest], k - 1, seed=seed, minit="++")
+        for c in range(k - 1):
+            members = [rest[i] for i in np.nonzero(lab == c)[0]]
+            if not members:
+                continue
+            d = ((z[members] - cent[c]) ** 2).sum(axis=1)
+            chosen.append(members[int(np.argmin(d))])
+            sizes.append(len(members))
+    total_weeks = 4380 / WEEK  # the year's 4,380 periods, so annual sums keep their scale
+    weights = [s_ * total_weeks / n_weeks for s_ in sizes]
+    order = np.argsort(chosen)
+    return [chosen[i] for i in order], [weights[i] for i in order]
+
+
+def weeks_data(full: dict, weeks: list[int]) -> dict:
+    """The chosen weeks' periods laid end to end (multiyear.py's layout: block b is periods b*84+1 .. b*84+84)."""
+    out = dict(full)
+    for name in TIME_PARAMS:
+        acc = {}
+        for key, v in full.get(name, {}).items():
+            *rest, h = key
+            w, j = divmod(int(h) - 1, WEEK)
+            if w in weeks:
+                acc[(*rest, weeks.index(w) * WEEK + j + 1)] = v
+        out[name] = acc
+    return out
+
+
+def rows_of(m, families: list[str], lp) -> np.ndarray:
+    """Mask of the LP's rows (named c<label>) in the named constraint families."""
+    labels = set()
+    for f in families:
+        if f in m.constraints:
+            v = np.asarray(m.constraints[f].labels.values).ravel()
+            labels.update(v[v >= 0].tolist())
+    return np.array([int(n[1:]) in labels for n in lp.row_names_], dtype=bool)
+
+
+def weight_weeks(lp, m, col_h: np.ndarray, weights: list[float], demand_by_week: list[float]) -> dict:
+    """Make the k-week LP an annual model with the weeks' weights (after build(weeks=...), which lays the
+    weeks out as multiyear.py's years): operating costs weighted by week (multiyear takes their mean),
+    each week's fleet availability cap as a week's share of the annual cap, and the fossil share rows on
+    weighted generation and demand. Changes lp in place."""
+    k = len(weights)
+    w = np.asarray(weights)
+    r = w / w.mean()  # relative weights, mean 1
+    col_h = col_h[np.array([int(n[1:]) for n in lp.col_names_])]  # label -> period, as LP columns (x<label>)
+    blk_c = np.where(col_h > 0, (col_h - 1) // WEEK, -1)
+    cost = np.asarray(lp.col_cost_, dtype=float)
+    timed = blk_c >= 0
+    cost[timed] = cost[timed] * k * w[blk_c[timed]]
+    lp.col_cost_ = cost
+    a = lp.a_matrix_
+    import highspy
+    if a.format_ != highspy.MatrixFormat.kColwise:
+        raise SystemExit("weight_weeks needs a column-wise matrix")
+    start = np.asarray(a.start_)
+    idx = np.asarray(a.index_)
+    val = np.asarray(a.value_, dtype=float)
+    col_of = np.repeat(np.arange(lp.num_col_), np.diff(start))
+    fuel = rows_of(m, ["ConMaxAnnFuelElecProdYear"], lp)
+    fossil = rows_of(m, ["ConMaxFossil", "ConMinFossil"], lp)
+    ent_t = blk_c[col_of] >= 0
+    sel = fuel[idx] & ent_t
+    val[sel] *= 4380 / WEEK  # a week's production against a week's share of the annual availability
+    sel = fossil[idx] & ent_t
+    val[sel] *= r[blk_c[col_of[sel]]]
+    a.value_ = val
+    lp.a_matrix_ = a
+    d = np.asarray(demand_by_week)
+    f = float((r * d).sum() / d.sum())
+    lo, up = np.asarray(lp.row_lower_, float), np.asarray(lp.row_upper_, float)
+    for i in np.nonzero(fossil)[0]:
+        lo[i] = lo[i] * f if np.isfinite(lo[i]) else lo[i]
+        up[i] = up[i] * f if np.isfinite(up[i]) else up[i]
+    lp.row_lower_, lp.row_upper_ = lo, up
+    return {"weeks": k, "fuel_rows": int(fuel.sum()), "fossil_rows": int(fossil.sum()), "fossil_rhs_factor": f}
+
+
+def build(gdx: str, scen: str, coarse: int = 1, weeks: int = 0):
     """The scenario's linopy model; with coarse > 1, on merged periods (see coarse_data). sem_linopy
-    takes its period set from dt (1 .. 8760/dt, change T3), so only the data is swapped in here."""
+    takes its period set from dt (1 .. 8760/dt, change T3), so only the data is swapped in here.
+    weeks > 0 (item 8): that many representative weeks (choose_weeks), built as multiyear.py's years of
+    84 periods each; weight_weeks then makes it annual. The chosen weeks and weights go in sv."""
     sv, param_data, prov = inputs.load_gdx(gdx)
+    if weeks:
+        full = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, sv=sv)
+        chosen, wts = choose_weeks(full, weeks)
+        pd_w = weeks_data(full, chosen)
+        home_loss = float(sv["HomeElecTxLossFactor"])
+        dem = [sum(float(v) for (r_, h), v in pd_w["ElecDemand"].items() if (int(h) - 1) // WEEK == b) / (1 - home_loss)
+               for b in range(len(chosen))]
+        sv = dict(sv)
+        sv["WeatherYearCount"] = len(chosen)
+        sv["_weeks"], sv["_week_weights"], sv["_week_demand"] = chosen, wts, dem
+        saved = sem.scenario_param_data, sem.periods
+        try:
+            sem.scenario_param_data = lambda *a, **k: pd_w
+            sem.periods = lambda dt: list(range(1, WEEK + 1))
+            m, _ = sem_linopy.build(sv, param_data, scen, case={})
+        finally:
+            sem.scenario_param_data, sem.periods = saved
+        return m, prov, sv
     if coarse == 1:
         m, _ = sem_linopy.build(sv, param_data, scen)
         return m, prov, sv
@@ -457,14 +590,19 @@ def read_raw_solution(path: Path) -> dict:
 
 
 def stage1(gdx: str, scen: str, coarse: int, block: int, threshold: int, binary: Path, work: Path,
-           options: list[str]) -> tuple[dict, dict]:
-    """Solve coarseN-split with the HiGHS executable; return capacity values by (family, coords) and a record."""
+           options: list[str], weeks: int = 0) -> tuple[dict, dict]:
+    """Solve coarseN-split (or, with weeks, weeksK-split) with the HiGHS executable; return capacity values
+    by (family, coords) and a record."""
     import subprocess
     import highspy
-    rec = {"stage1_variant": f"coarse{coarse}-split"}
+    rec = {"stage1_variant": f"weeks{weeks}-split" if weeks else f"coarse{coarse}-split"}
     t = time.time()
-    m, _, _ = build(gdx, scen, coarse)
+    m, _, sv1 = build(gdx, scen, 1 if weeks else coarse, weeks)
     lp = m.to_highspy(set_names=True).getLp()
+    if weeks:
+        rec["stage1_weeks"] = {"chosen": [int(w) + 1 for w in sv1["_weeks"]],
+                               "weights": [round(x, 4) for x in sv1["_week_weights"]]}
+        weight_weeks(lp, m, label_period(m.variables), sv1["_week_weights"], sv1["_week_demand"])
     lp, _ = split_dense(lp, label_period(m.variables), label_period(m.constraints), block, threshold)
     h = highspy.Highs()
     h.setOptionValue("output_flag", False)
@@ -546,6 +684,15 @@ def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
     return n
 
 
+def highs_options_for(mods: list[str]) -> str:
+    """The HiGHS options a variant's modifiers ask for (items 3 and 5), which the solve appends after its
+    own (ops highs/solve_lp.sh): -ipx and -dual replace HiPO, -xover turns crossover on."""
+    if "ipx" in mods and "dual" in mods:
+        raise SystemExit("-ipx and -dual are two different solvers")
+    hopts = {"ipx": ["solver ipx"], "dual": ["solver simplex", "simplex_strategy 1"], "xover": ["run_crossover on"]}
+    return ";".join(o for k in ("ipx", "dual", "xover") if k in mods for o in hopts[k])
+
+
 def main() -> int:
     if sys.argv[1:2] == ["--expand"]:
         if len(sys.argv) != 5:
@@ -560,8 +707,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", required=True)
     ap.add_argument("--scenario", required=True)
-    ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split or fixN (N = periods merged); base and split take "
-                    "modifiers -gw (unit rescaling), -prune and -xover (crossover on), e.g. split-gw-prune")
+    ap.add_argument("--variant", required=True, help="base, split, coarseN, coarseN-split, fixN (N = periods merged), weeksK, weeksK-split or fixwK "
+                    "(K representative weeks); base and split take "
+                    "modifiers -gw (unit rescaling), -prune, -xover (crossover on), -ipx (IPX instead of HiPO) and "
+                    "-dual (dual simplex instead of HiPO), e.g. split-gw-prune")
     ap.add_argument("--block", type=int, default=60, help="split: periods per block (default 60, 73 blocks)")
     ap.add_argument("--threshold", type=int, default=1000, help="split: a row or column with more entries is dense")
     ap.add_argument("--out-dir", required=True, type=Path)
@@ -573,28 +722,33 @@ def main() -> int:
                     help="fixN: a HiGHS option for stage 1 (repeatable)")
     a = ap.parse_args()
     mods = []
-    m_ = re.fullmatch(r"(base|split)((?:-(?:gw|prune|xover))+)", a.variant)
+    m_ = re.fullmatch(r"(base|split)((?:-(?:gw|prune|xover|ipx|dual))+)", a.variant)
     base_variant = a.variant
     if m_:
         base_variant, mods = m_.group(1), m_.group(2).strip("-").split("-")
-    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix([0-9]+))", base_variant)
+    highs_options_for(mods)  # refuses -ipx with -dual before anything is built
+    mt = re.fullmatch(r"(base|split|coarse([0-9]+)(-split)?|fix(w?)([0-9]+)|weeks([0-9]+)(-split)?)", base_variant)
     if not mt:
         raise SystemExit(f"unknown variant {a.variant!r}")
-    fix = int(mt.group(4) or 0)
+    fix_weeks = int(mt.group(5)) if mt.group(4) else 0  # fixwK: stage 1 is weeksK-split
+    fix = int(mt.group(5) or 0)
     coarse = int(mt.group(2) or 1)
-    split = base_variant == "split" or bool(mt.group(3)) or fix > 0
+    weeks = int(mt.group(6) or 0)
+    if (mt.group(6) and not 1 <= weeks <= 52) or (mt.group(4) and not 1 <= fix_weeks <= 52):
+        raise SystemExit("weeksK and fixwK take 1 to 52 weeks")
+    split = base_variant == "split" or bool(mt.group(3)) or fix > 0 or bool(mt.group(7))
     if fix and not a.highs_binary:
         raise SystemExit("fixN needs --highs-binary for its stage-1 solve")
     import highspy
     rec = {"scenario": a.scenario, "variant": a.variant, "label": f"{a.scenario}-{a.variant}",
-           "coarse_periods_merged": coarse, "exact": coarse == 1 and not fix}
+           "coarse_periods_merged": coarse, "exact": coarse == 1 and not fix and not weeks}
     if fix:
-        caps, r1 = stage1(a.gdx, a.scenario, fix, a.block, a.threshold, a.highs_binary,
-                          a.out_dir.parent / f"{a.out_dir.name}-stage1", a.stage1_option)
+        caps, r1 = stage1(a.gdx, a.scenario, 1 if fix_weeks else fix, a.block, a.threshold, a.highs_binary,
+                          a.out_dir.parent / f"{a.out_dir.name}-stage1", a.stage1_option, weeks=fix_weeks)
         rec.update(r1)
-        rec["coarse_periods_merged"] = fix
+        rec["coarse_periods_merged"] = 1 if fix_weeks else fix
     t = time.time()
-    m, prov, sv = build(a.gdx, a.scenario, coarse)
+    m, prov, sv = build(a.gdx, a.scenario, coarse, weeks)
     if fix:
         pd_ = sem.scenario_param_data(inputs.load_gdx(a.gdx)[1], a.scenario, sem.WEATHER_YEAR, sv=sv)
         rec["capacity_columns"] = fix_capacities(m, tidy_capacities(caps, pd_), free=PEAKING)
@@ -607,6 +761,9 @@ def main() -> int:
     lp = h.getLp()
     rec["to_highs_seconds"] = round(time.time() - t, 2)
     rec["rows_before"], rec["columns_before"], rec["nnz_before"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
+    if weeks:
+        rec["weeks"] = {"chosen": [int(w) + 1 for w in sv["_weeks"]], "weights": [round(x, 4) for x in sv["_week_weights"]]}
+        rec["weeks"].update(weight_weeks(lp, m, label_period(m.variables), sv["_week_weights"], sv["_week_demand"]))
     if "prune" in mods:
         t = time.time()
         lp, rec["prune"] = prune(lp)
@@ -626,14 +783,14 @@ def main() -> int:
         to_gw(lp)
         rec["units"] = "GW, GWh; objective in $m"
         rec["objective_factor"] = 1000.0  # the record's objective times this is the original LP's
-    if split or a.gams_names or mods:
+    if split or a.gams_names or mods or weeks:
         h = highspy.Highs()
         h.setOptionValue("output_flag", False)
         h.passModel(lp)
     rec["rows"], rec["columns"], rec["nnz"] = lp.num_row_, lp.num_col_, len(lp.a_matrix_.index_)
     # split: HiGHS's doubleton-equation and free-column rules are left on (only the aggregator, 4096,
     # is off, as for every reference run); measured locally, the split LP keeps its small fronts.
-    rec["highs_options"] = "run_crossover on" if "xover" in mods else ""
+    rec["highs_options"] = highs_options_for(mods)
     rec["modifiers"] = mods
     a.out_dir.mkdir(parents=True, exist_ok=True)
     mps = a.out_dir / f"{rec['label']}.mps"
