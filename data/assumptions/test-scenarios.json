@@ -1294,9 +1294,10 @@
     "supply_cap": {
      "label": "Gas-fired generation capped at 13.2 TWh a year, the NEM's 2022 level",
      "changes": [],
-     "requires": [
-      "A new constraint on annual generation from CCGTgas, OCGTgas and RecipGas"
-     ]
+     "requires": [],
+     "model": {
+      "gas_generation_cap_mwh": 13200000.0
+     }
     }
    }
   },
@@ -1353,11 +1354,21 @@
      "requires": []
     },
     "v2g": {
-     "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours)",
-     "changes": [],
-     "requires": [
-      "8-hour customer batteries in the customer battery set (model change M7 undone)"
-     ]
+     "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours) as existing 8-hour storage",
+     "changes": [
+      {
+       "param": "ElecStoCapExisting",
+       "index": {
+        "first": [
+         "BattStor08"
+        ]
+       },
+       "restore_from": "ExistingCustBatt",
+       "factor": 8.0
+      }
+     ],
+     "requires": [],
+     "note": "ExistingCustBatt is in MW; existing storage is held in MWh, so x8 hours, as GAMS does for the 2- and 4-hour sets"
     },
     "rooftop_cost": {
      "label": "System cost with rooftop PV cost added",
@@ -1482,11 +1493,22 @@
      "requires": []
     },
     "phes159": {
-     "label": "New 159-hour pumped hydro allowed",
-     "changes": [],
-     "requires": [
-      "A capital cost for new 159-hour pumped hydro (none in the data), then ConMaxPHES159 off"
-     ]
+     "label": "New 159-hour pumped hydro allowed in SNSW at Snowy 2.0's cost per kWh (34.3 $/kWh)",
+     "changes": [
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump159",
+       "value": 34285.71428571428,
+       "add": true
+      }
+     ],
+     "requires": [],
+     "note": "A$12 billion for 350 GWh (Wikipedia, Snowy 2.0, citing The Guardian, 3 October 2025, which reports the cost now exceeds A$12 billion): a lower bound; our assumption that new 159-hour storage costs what Snowy 2.0 does per kWh",
+     "model": {
+      "deactivate": [
+       "ConMaxPHES159"
+      ]
+     }
     }
    }
   },
@@ -1516,11 +1538,16 @@
      "requires": []
     },
     "unserved_energy": {
-     "label": "Unserved energy allowed up to 0.002% of each region's annual demand",
+     "label": "Unserved energy allowed up to 0.002% of each NEM region's annual demand, at 20,000 $/MWh",
      "changes": [],
-     "requires": [
-      "An unserved-energy variable with a cost and a cap per region"
-     ]
+     "requires": [],
+     "note": "0.002%: NEM reliability standard (NER 3.9.3C(a), not opened). 20,000 $/MWh is our placeholder value of lost load until a source is opened",
+     "model": {
+      "unserved_energy": {
+       "cost": 20000.0,
+       "cap_share": 2e-05
+      }
+     }
     }
    }
   },
@@ -1540,25 +1567,57 @@
    "assumption": "Emissions framing",
    "cases": {
     "low": {
-     "label": "Carbon price 35 to 40 $/t, no fossil share",
+     "label": "Carbon price 35 $/tCO2e, no fossil share target",
      "changes": [],
-     "requires": [
-      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 35.0
+     }
+    },
+    "low_upper": {
+     "label": "Carbon price 40 $/tCO2e, no fossil share target",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 40.0
+     }
+    },
+    "high_lower": {
+     "label": "Carbon price 316 $/tCO2e, no fossil share target",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 316.0
+     }
     },
     "high": {
-     "label": "Carbon price 316 to 517 $/t, no fossil share",
+     "label": "Carbon price 517 $/tCO2e, no fossil share target",
      "changes": [],
-     "requires": [
-      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 517.0
+     }
+    },
+    "no_target": {
+     "label": "No fossil share target and no carbon price: least cost",
+     "changes": [],
+     "requires": [],
+     "model": {
+      "fossil_share": "off"
+     }
     },
     "intensity": {
-     "label": "Emissions intensity limit 0.05 tCO2e/MWh, no fossil share",
+     "label": "Emissions intensity limit 0.05 tCO2e/MWh (in the data), no fossil share target",
      "changes": [],
-     "requires": [
-      "ConMaxEmisIntensity back in the model (2025-26 form)"
-     ]
+     "requires": [],
+     "model": {
+      "fossil_share": "off",
+      "intensity_limit": true
+     }
     }
    }
   }

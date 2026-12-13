@@ -42,7 +42,7 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year"), f"{tid} {name} changes nothing")
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("model"), f"{tid} {name} changes nothing")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
                     self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
@@ -137,6 +137,25 @@ class AgainstData(unittest.TestCase):
                 for e in c["log"]:
                     if "values_set" in e:
                         self.assertGreater(e["values_set"], 0, f"{tid} {name}: {e}")
+
+    def test_linopy_model_options(self):
+        # The production builder: with no case, no option rows; each option adds or removes what it says.
+        sys.path.insert(0, str(ROOT / "models" / "linopy"))
+        import sem_linopy
+        tests = ov.load()
+        base, _ = sem_linopy.build(self.sv, self.raw, "Ren70")
+        expect = {("C18", "unserved_energy"): (65700, 5), ("C13", "supply_cap"): (0, 1),
+                  ("C17", "phes159"): (0, -1), ("C20", "high"): (0, -2), ("C20", "intensity"): (0, -1)}
+        for (tid, name), (dv, dc) in expect.items():
+            c = ov.get_case(tests, tid, name)
+            m, _ = sem_linopy.build(ov.apply_scalars(c, self.sv), self.raw, "Ren70", case=c)
+            self.assertEqual((m.nvars - base.nvars, m.ncons - base.ncons), (dv, dc), f"{tid} {name}")
+            self.assertTrue(c["model_log"])
+
+    def test_unknown_model_option_refused(self):
+        import extensions
+        with self.assertRaises(ValueError):
+            extensions.apply(None, {"carbon_tax": 10})
 
     def test_csiro_values_kept_where_cases_restate_them(self):
         tests = ov.load()

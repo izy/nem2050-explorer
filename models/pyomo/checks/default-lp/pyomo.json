@@ -1,0 +1,18 @@
+{
+ "commit": "5fb8acda0427eda909706c955401f9fb41797015",
+ "builder": "pyomo",
+ "lp": {
+  "Ren70": {
+   "sha256": "6b876fe5541b2f71de5235aef85018d5a4c1a5255cc27b79a0d02774d6d30a93",
+   "bytes": 987869376
+  },
+  "Fossil97": {
+   "sha256": "dc342d321a98e8c9ff827912df6560f792cd4f975b4a53da90a8b2b267e2f321",
+   "bytes": 987869377
+  },
+  "Ren97": {
+   "sha256": "50f280592ce6928490e8f971dc0de5975037921942f9d39ad80e8bc337710720",
+   "bytes": 987869376
+  }
+ }
+}

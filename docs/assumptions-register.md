@@ -12,7 +12,10 @@ Checked on 13 December 2026 against SEM version 5 (`DataUpLoad2050.gdx`, SHA-256
 | [`data/assumptions/test-ranges.csv`](../data/assumptions/test-ranges.csv) | The 20 contested assumptions (C01 to C20): CSIRO's default, the proposed low and high tests, a source for each end, and the change the model needs |
 | [`data/assumptions/test-scenarios.json`](../data/assumptions/test-scenarios.json) | Each test as run-ready cases (low, high and others): the input changes for the Pyomo model, or the model change a case still needs |
 | [`models/pyomo/overrides.py`](../models/pyomo/overrides.py) | Applies a case to one scenario's inputs; `run_sem.py --test C05 --case low` |
-| [`scripts/check_test_scenarios.py`](../scripts/check_test_scenarios.py) | Dry run with no solves: applies every case and, with `--build`, builds each one's Pyomo instance |
+| [`models/linopy/sem_linopy.py`](../models/linopy/sem_linopy.py), [`models/pyomo/extensions.py`](../models/pyomo/extensions.py) | Model changes some cases need, off unless a case asks for them, in the production builder (linopy) and the check (Pyomo) |
+| [`scripts/compare_builders.py`](../scripts/compare_builders.py) | Confirms that linopy and Pyomo write the same LP for a case |
+| [`scripts/check_default_lp.py`](../scripts/check_default_lp.py) | Confirms that with no case the default LP is byte for byte unchanged |
+| [`scripts/check_test_scenarios.py`](../scripts/check_test_scenarios.py) | Dry run with no solves: applies every case and, with `--build`, builds each one with linopy or Pyomo |
 | [`scripts/check_register.py`](../scripts/check_register.py) | Checks every "matches" row against its published figure, and with `--gdx` checks every value against CSIRO's file |
 
 `python scripts/check_register.py --gdx <path>/DataUpLoad2050.gdx` passed on 13 December 2026: 115 values equal the file, and 77 published figures agree to their rounding.
@@ -102,20 +105,17 @@ Exchange rates in C02 (A$1.50 per US$, A$1.90 per pound) are our round figures, 
 
 [`test-scenarios.json`](../data/assumptions/test-scenarios.json) turns each test into cases for the Pyomo model: a low and a high case, and for some tests CSIRO's own value or other variants. A case is a list of input changes applied to one scenario after the scenario's own assignments, so it wins over the GAMS code's overrides (the fleet caps, the 4.4 $/GJ coal price, the exclusion of nuclear and CCS). A change to the discount rate, an economic life or a construction period recomputes the annuity factors with the formula in `LoadData2050.gms` (lines 483-485); at 7% the recomputed factors equal those in `DataUpLoad2050.gdx`. Values taken from `ParameterData2050.xlsx` are its 2050 columns, unrounded.
 
-Of 68 cases, 51 are run-ready and 17 name the model change they need first:
+Of 71 cases, 61 are run-ready and 10 name the model change they need first. Model changes the tests need are built into both model builders behind options that are off unless a case asks for them (change T2): linopy, the production builder (`models/linopy/sem_linopy.py`, `apply_model_options`), and the Pyomo port, kept as a check (`models/pyomo/extensions.py`). The options are: no fossil share target, a carbon price, the 2025-26 emissions intensity limit, an annual cap on gas-fired generation, unserved energy with a cost and a cap per NEM region, and switching off a named constraint. `scripts/check_default_lp.py` confirms that with no case each builder writes, byte for byte, the LP it wrote before these changes, for Renewable 70%, Fossil 97% and Renewable 97% ([`models/pyomo/checks/default-lp/`](../models/pyomo/checks/default-lp/)). `scripts/compare_builders.py` confirms that for the cases using these options the two builders write the same LP, row by row and column by column ([`builders.md`](../models/pyomo/checks/test-scenarios/builders.md)).
 
-| Needs | Cases |
+| Still needs | Cases |
 | --- | --- |
 | Hourly or half-hourly traces from the half-hourly source data | C06 low and high |
-| A new constraint or variable | C07 minimum synchronous capacity, C13 gas supply cap, C18 unserved energy |
+| Regional minimums for synchronous or grid-forming capacity (AEMO's system strength reports; AEMO's site refused automated download) | C07 constraint |
 | A multi-year or pathway model | C08 multi-year, C19 pathway |
 | Regions aggregated from 15 to 5 | C10 |
-| A life-extended coal technology (design on hold) | C09 life extension |
-| AEMO demand traces for other scenarios | C14 low and high |
-| 8-hour customer batteries in the customer battery set | C15 vehicle-to-grid |
+| A life-extended coal technology: on hold by a project decision of 13 December 2026 until Phase 1's base-case match is done | C09 life extension |
+| AEMO demand traces for other scenarios (AEMO's site refused automated download) | C14 low and high |
 | A reporting change only | C15 rooftop PV cost |
-| A capital cost for new 159-hour pumped hydro (none in the data) | C17 |
-| An emissions cost term, or the 2025-26 intensity constraint | C20 low, high and intensity |
 
 Choices in the cases that are ours, not a source's:
 
@@ -123,9 +123,13 @@ Choices in the cases that are ours, not a source's:
 - C04's low case sets 25 years for every technology with a longer life (coal, solar, offshore wind, nuclear, pumped hydro); its high case is 80 years for nuclear, with nuclear back in.
 - C05's AEMO case uses Table 31's central rates. Table 31 gives none for coal, reciprocating engines or nuclear: coal takes the CCGT rate (10.5%), reciprocating engines the OCGT rate (9.0%), and nuclear and transmission stay at 7%.
 - C09's low coal price is the workbook's 2050 low value, 2.995 $/GJ (the draft prints 3.0).
-- C15 scales the VPP battery capacity that SEM counts at 30% availability: 0 for the low case, 70/30 of it for the high.
+- C15 scales the VPP battery capacity that SEM counts at 30% availability: 0 for the low case, 70/30 of it for the high. Its vehicle-to-grid case adds the 8-hour customer batteries in the data (4,314 MW) as existing 8-hour storage, as GAMS does for the 2- and 4-hour sets.
+- C13's supply cap limits annual generation from CCGT, OCGT, CCGT with CCS and reciprocating gas engines to 13.2 TWh, summed over regions.
+- C17's 159-hour pumped hydro case prices new storage in SNSW at Snowy 2.0's A$12 billion for 350 GWh (34.3 $/kWh; Wikipedia, citing The Guardian, 3 October 2025, which reports that the cost will exceed A$12 billion, so this is a lower bound) and switches off `ConMaxPHES159`.
+- C18's unserved-energy case allows up to 0.002% of each NEM region's annual operational demand at 20,000 $/MWh, a placeholder value of lost load until a source is opened.
+- C20's carbon price cases (35, 40, 316 and 517 $/tCO2e) switch off the fossil share target and price every tonne in the objective, counted as the emissions report counts it. Neither the carbon cost nor the unserved-energy cost is in the reported system cost, so results stay comparable with the base. C20 also has a case with no target and no price, and one with the 2025-26 intensity limit of 0.05 tCO2e/MWh from the data.
 
-`scripts/check_test_scenarios.py` applies every case to Renewable 70% and, with `--build`, builds each run-ready case's Pyomo instance in its own process and checks that every value the case set is the value the instance holds. On 13 December 2026 all 51 run-ready cases passed for Renewable 70%: each built in 42 to 49 seconds with a peak of 4.1 GB, and each instance held every value its case set. The nuclear cases add 20 allowed technology-region pairs to the base's 62, and C17's no-hydrogen case removes 15. Results are in [`models/pyomo/checks/test-scenarios/`](../models/pyomo/checks/test-scenarios/). No case has been solved.
+`scripts/check_test_scenarios.py` applies every case to Renewable 70% and, with `--build`, builds each run-ready case in its own process, with linopy or with Pyomo; the Pyomo build also checks that every value the case set is the value the instance holds. On 13 December 2026 all 61 run-ready cases built with linopy in 1.4 to 2.9 seconds each (peak 1.7 GB), and the first 51 built with Pyomo in 42 to 49 seconds (peak 4.1 GB), each instance holding every value its case set; the ten cases added since were built with Pyomo too, and six of them compared with linopy row by row. The nuclear cases add 20 allowed technology-region pairs to the base's 62, and C17's no-hydrogen case removes 15. Results are in [`models/pyomo/checks/test-scenarios/`](../models/pyomo/checks/test-scenarios/). No case has been solved.
 
 ## Sources
 
@@ -142,3 +146,4 @@ Choices in the cases that are ours, not a source's:
 - Clean Energy Council, [AEMO planning places renewables in pole position in the race to net zero](https://www.cleanenergycouncil.org.au/news-resources/aemo-planning-places-renewables-in-pole-position-in-the-race-to-net-zero), 15 December 2023, for the 2024 Draft ISP build rate.
 - Wikipedia, [Electricity sector in Australia](https://en.wikipedia.org/wiki/Electricity_sector_in_Australia), read 13 December 2026, for NEM gas-fired generation in 2022 (from the AER's State of the Energy Market).
 - AEMC, Reliability Standard factsheet (2020), found by search and not opened: AEMC's site refused automated download.
+- Wikipedia, [Snowy 2.0 Pumped Storage Power Station](https://en.wikipedia.org/wiki/Snowy_2.0_Pumped_Storage_Power_Station), read 13 December 2026, for its cost, capacity and storage.

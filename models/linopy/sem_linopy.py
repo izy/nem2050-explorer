@@ -234,7 +234,88 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     else:
         m.add_constraints(fossil - share1 * base_vars <= share1 * base_const, name="ConMaxFossil")
         m.add_constraints(fossil - share2 * base_vars >= share2 * base_const, name="ConMinFossil")
+    if case and case.get("model"):  # nem2050 change T2: model changes a test case asks for; none otherwise
+        case["model_log"] = apply_model_options(m, d, sv, case["model"], obj_scale)
     return m, pd_
+
+
+
+# ---- Model changes for the both-ways tests (nem2050 change T2), off unless a test case asks ----
+
+def apply_model_options(m: linopy.Model, d: "Data", sv: dict, options: dict, obj_scale: float) -> list:
+    """The linopy form of models/pyomo/extensions.py: the same rows, columns and objective terms,
+    named as the Pyomo port names them, so scripts/compare_lp.py can compare the two LPs."""
+    import extensions  # the Pyomo port's option list and gas technologies
+    unknown = set(options) - set(extensions.OPTIONS)
+    if unknown:
+        raise ValueError(f"unknown model options {sorted(unknown)}; expected some of {extensions.OPTIONS}")
+    G, R, H, R5 = d.G, d.R, d.H, d.R5
+    eep = m.variables["ElecEnergyProd"]
+    dt = float(sv["dt"])
+    gj = float(sv["GJperMWh"])
+    home_loss = float(sv["HomeElecTxLossFactor"])
+    demand = d.par("ElecDemand", R, H)
+    log = []
+    extra = None
+
+    def emissions_coef():
+        # dt * (1 - CaptureRate) * FuelEmissionFactor * GJperMWh / FuelEfficiency, over EmissGenTech
+        eff = d.par("FuelEfficiency", G)
+        ef = d.par("FuelEmissionFactor", G, R)
+        is_emit = xr.DataArray(np.isin(G, sem.EmissGenTech_list).astype(float), coords=[G])
+        coef = xr.where(eff != 0, dt * (1 - d.par("CaptureRate", G)) * ef * gj / eff.where(eff != 0, 1.0), 0.0)
+        return coef * is_emit
+
+    if options.get("fossil_share") == "off":
+        names = [n for n in ("ConMaxFossil", "ConMinFossil", "ConMaxFossilP9", "ConMinFossilP9") if n in m.constraints]
+        for n in names:
+            m.remove_constraints(n)
+        log.append({"fossil_share": "off", "deactivated": names})
+    elif "fossil_share" in options:
+        raise ValueError("fossil_share takes only \"off\"")
+
+    if "carbon_price" in options:
+        p = float(options["carbon_price"])
+        extra = (p * emissions_coef() * eep).sum()
+        log.append({"carbon_price": p})
+
+    if options.get("intensity_limit"):
+        ei = float(sv["EmissionIntensity"])
+        m.add_constraints((emissions_coef() * eep).sum() <= ei * float((demand * dt / (1 - home_loss)).sum()),
+                          name="ConMaxEmisIntensity")
+        log.append({"intensity_limit": ei})
+
+    if "gas_generation_cap_mwh" in options:
+        cap = float(options["gas_generation_cap_mwh"])
+        techs = [f for f in extensions.GAS_GEN_TECH if f in sem.FuelGenTech_list]
+        m.add_constraints((eep.sel(GenTech=techs) * dt).sum() <= cap, name="ConMaxGasGeneration")
+        log.append({"gas_generation_cap_mwh": cap, "technologies": techs})
+
+    if "unserved_energy" in options:
+        u = options["unserved_energy"]
+        cost, share = float(u["cost"]), float(u["cap_share"])
+        use = m.add_variables(lower=0, coords=[R, H], name="UnservedEnergy")
+        old = m.constraints["ConElecDemandSupplyBalance"]
+        lhs, rhs = old.lhs, old.rhs
+        m.remove_constraints("ConElecDemandSupplyBalance")
+        m.add_constraints(lhs - use <= rhs, name="ConElecDemandSupplyBalanceUSE")
+        rmap = dict(sem.generate_sets.generate_RMap())
+        group = xr.DataArray([rmap[r] for r in R], coords=[R], name="Region5")
+        lhs5 = (use * dt).sum("h").groupby(group).sum().reindex(Region5=list(R5))
+        rhs5 = (share * (demand * dt).sum("h")).groupby(group).sum().reindex(Region5=list(R5))
+        m.add_constraints(lhs5 <= rhs5, name="ConMaxUnservedEnergy")
+        term = (cost * dt * use).sum()
+        extra = term if extra is None else extra + term
+        log.append({"unserved_energy": {"cost": cost, "cap_share": share}})
+
+    for n in options.get("deactivate", []):
+        m.remove_constraints(n)
+    if options.get("deactivate"):
+        log.append({"deactivated": list(options["deactivate"])})
+
+    if extra is not None:
+        m.add_objective(m.objective.expression + extra * (1.0 / obj_scale), overwrite=True)
+    return log
 
 
 def write_lp(m: linopy.Model, path: Path | str) -> Path:

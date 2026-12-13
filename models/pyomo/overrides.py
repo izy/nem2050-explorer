@@ -12,7 +12,8 @@ A change is one of:
                                                 code override, such as nuclear's exclusion)
     {"param": P, "index": I, "restore_from": Q} P[k] = Q[k] from DataUpLoad2050.gdx, for the keys
                                                 of Q that I selects (FOAK capacity placed as
-                                                existing capacity, as GAMS line 422 does)
+                                                existing capacity, as GAMS line 422 does);
+                                                with "factor": f, P[k] = Q[k] * f
     {"scalar": S, "value": x}                   a scalar, such as DiscountRate
     {"rate_by_tech": {tech: rate}, "default": r} a discount rate for each technology's annuity
 
@@ -20,15 +21,17 @@ I selects keys: "*" (every key P has), one key (a string, or a list for a tuple 
 {"keys": [key, ...]}, or {"first": name or [names]} (every key whose first element is one of
 the names). Every
 key must already exist in P: a change that names a missing key is refused, so a typo cannot
-silently do nothing.
+silently do nothing. "add": true on a "value" change lets it add one-dimensional keys that P lacks
+(a capital cost for a technology the data price at nothing), and only those.
 
 When a change touches the discount rate, an economic life or a construction period, the
 annuity factors are computed again with LoadData2050.gms lines 483-485:
 
     (1+r)^build * r(1+r)^life / ((1+r)^life - 1)
 
-A case may also set "weather_year" (2011 to 2025) and list "requires": model changes it needs
-that are not built yet. A case with an empty "requires" is run-ready.
+A case may also set "weather_year" (2011 to 2025), "model": options for extensions.py (model
+changes that are off unless asked for), and list "requires": model changes it needs that are not
+built yet. A case with an empty "requires" is run-ready.
 """
 from __future__ import annotations
 
@@ -138,12 +141,17 @@ def apply(case: dict, pd_: dict, raw: dict, sv: dict) -> tuple[dict, list]:
             src = raw[ch["restore_from"]]
             keys = _keys(ch["restore_from"], src, ch.get("index", "*"))
             table = dict(out.get(p, {}))
+            f = float(ch.get("factor", 1.0))
             for k in keys:
-                table[k] = float(src[k])
+                table[k] = float(src[k]) * f
         else:
             if p not in out:
                 raise CaseError(f"unknown parameter {p!r}")
             table = dict(out[p])
+            if ch.get("add"):
+                if "value" not in ch or not isinstance(ch.get("index"), str):
+                    raise CaseError(f"{p}: \"add\" goes with \"value\" and one string key")
+                table.setdefault(ch["index"], 0.0)
             keys = _keys(p, table, ch.get("index", "*"))
             for k in keys:
                 if "value" in ch:
