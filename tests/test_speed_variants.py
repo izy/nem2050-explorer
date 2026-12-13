@@ -352,3 +352,66 @@ class Helpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(sv is None, "needs highspy, linopy and the model")
+class Weeks(unittest.TestCase):
+    """Item 8: representative weeks."""
+
+    def full_data(self):
+        n = 4380
+        rng = np.random.default_rng(0)
+        hrs = np.arange(1, n + 1)
+        dem = 1000 + 200 * np.sin(hrs / 700) + 50 * rng.standard_normal(n)
+        dem[84 * 30 + 10] = 5000  # week 31 holds the peak
+        return {"ElecDemand": {("NQ", int(h)): float(v) for h, v in zip(hrs, dem)},
+                "VREprofile": {("WindOn", "NQ", int(h)): float(abs(np.sin(h / 50))) for h in hrs},
+                "HydroChar": {("TAS", int(h)): 1.0 for h in hrs}, "Other": {"a": 1}}
+
+    def test_choose_weeks(self):
+        full = self.full_data()
+        weeks, wts = sv.choose_weeks(full, 6)
+        self.assertEqual(len(weeks), 6)
+        self.assertEqual(weeks, sorted(weeks))
+        self.assertIn(30, weeks)
+        self.assertAlmostEqual(sum(wts), 4380 / 84)
+        self.assertAlmostEqual(wts[weeks.index(30)], 4380 / 84 / 52)
+
+    def test_weeks_data_lays_weeks_end_to_end(self):
+        full = self.full_data()
+        out = sv.weeks_data(full, [2, 30])
+        self.assertEqual(len(out["ElecDemand"]), 168)
+        self.assertEqual(out["ElecDemand"][("NQ", 1)], full["ElecDemand"][("NQ", 2 * 84 + 1)])
+        self.assertEqual(out["ElecDemand"][("NQ", 85)], full["ElecDemand"][("NQ", 30 * 84 + 1)])
+        self.assertEqual(out["VREprofile"][("WindOn", "NQ", 168)], full["VREprofile"][("WindOn", "NQ", 30 * 84 + 84)])
+        self.assertEqual(out["Other"], {"a": 1})
+
+    def test_weight_weeks(self):
+        h = pd.Index(range(1, 169), name="h")
+        m = linopy.Model()
+        x = m.add_variables(lower=0, coords=[h], name="ElecEnergyProd")
+        cap = m.add_variables(lower=0, name="ElecConvCap")
+        m.add_constraints(x >= 1, name="ConElecDemandSupplyBalance")
+        starts = xr.DataArray([1, 85], coords=[pd.Index([1, 85], name="h")])
+        year_of = xr.DataArray([1 if i <= 84 else 85 for i in h], coords=[h], name="h")
+        m.add_constraints(x.groupby(year_of).sum() - 8760 * cap <= 0, name="ConMaxAnnFuelElecProdYear")
+        m.add_constraints(x.sum() <= 1000, name="ConMaxFossil")
+        m.add_objective((2.0 * x).sum() + 5.0 * cap)
+        lp = m.to_highspy(set_names=True).getLp()
+        cost0 = np.array(lp.col_cost_)
+        a0 = np.array(lp.a_matrix_.value_)
+        info = sv.weight_weeks(lp, m, sv.label_period(m.variables), [10.0, 42.142857], [1.0, 3.0])
+        cost = np.array(lp.col_cost_)
+        names = list(lp.col_names_)
+        lab = {int(n[1:]): j for j, n in enumerate(names)}
+        xl = np.asarray(x.labels.values)
+        self.assertAlmostEqual(cost[lab[xl[0]]], 2.0 * 2 * 10.0)
+        self.assertAlmostEqual(cost[lab[xl[100]]], 2.0 * 2 * 42.142857)
+        self.assertAlmostEqual(cost[lab[int(cap.labels.values)]], 5.0)  # capacity costs unchanged
+        self.assertEqual((info["fuel_rows"], info["fossil_rows"]), (2, 1))
+        w = np.array([10.0, 42.142857])
+        r = w / w.mean()
+        self.assertAlmostEqual(info["fossil_rhs_factor"], (r[0] * 1 + r[1] * 3) / 4)
+        ups = np.array(lp.row_upper_)
+        self.assertAlmostEqual(ups[np.isfinite(ups)].max(), 1000 * info["fossil_rhs_factor"])
+        self.assertEqual(len(np.array(lp.a_matrix_.value_)), len(a0))
