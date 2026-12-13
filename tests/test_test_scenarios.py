@@ -1,0 +1,150 @@
+"""Checks on the both-ways test cases (data/assumptions/test-scenarios.json, models/pyomo/overrides.py).
+
+The checks against DataUpLoad2050.gdx run only when NEM_SEM_GDX names the file and gdxdump is
+available (scripts/build_gdx.sh); otherwise they are skipped.
+
+Run with: python3 -m unittest discover -s tests
+"""
+import csv
+import os
+import shutil
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "models" / "pyomo"))
+import overrides as ov  # noqa: E402
+
+RANGES = ROOT / "data" / "assumptions" / "test-ranges.csv"
+
+
+def have_gdx() -> bool:
+    gdx = os.environ.get("NEM_SEM_GDX")
+    return bool(gdx and Path(gdx).exists() and (os.environ.get("NEM_GDXDUMP") or shutil.which("gdxdump")))
+
+
+class Definitions(unittest.TestCase):
+    def setUp(self):
+        self.tests = ov.load()
+
+    def test_every_range_has_cases(self):
+        with open(RANGES, newline="") as f:
+            ids = [r["id"] for r in csv.DictReader(f)]
+        self.assertEqual(sorted(self.tests["tests"]), ids)
+
+    def test_cases_are_well_formed(self):
+        ready = 0
+        for tid, t in self.tests["tests"].items():
+            self.assertTrue(t["assumption"])
+            for name, c in t["cases"].items():
+                self.assertTrue(c["label"], f"{tid} {name}")
+                self.assertIsInstance(c["requires"], list)
+                if ov.run_ready(c):
+                    ready += 1
+                    self.assertTrue(c["changes"] or c.get("weather_year"), f"{tid} {name} changes nothing")
+                for ch in c["changes"]:
+                    kinds = [k for k in ov.CHANGE_KINDS if k in ch]
+                    self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
+        self.assertGreaterEqual(ready, 50)
+
+    def test_both_directions_where_ready(self):
+        # A test with any run-ready case has a run-ready low or high case.
+        for tid, t in self.tests["tests"].items():
+            if any(ov.run_ready(c) for c in t["cases"].values()) and tid != "C08":
+                self.assertTrue(any(ov.run_ready(t["cases"].get(k, {"requires": [1]})) for k in ("low", "high")), tid)
+
+    def test_unknown_case_refused(self):
+        with self.assertRaises(ov.CaseError):
+            ov.get_case(self.tests, "C05", "middle")
+
+
+class Apply(unittest.TestCase):
+    raw = {"FuelPrice": {"CCGTgas": 13.39, "USCBlack": 3.69},
+           "FuelAllowed_int": {("NucLarge", "CNSW"): 1.0, ("CCGTgas", "CNSW"): 1.0},
+           "FOAKProjCap": {("NucLarge", "CNSW"): 1000.0}}
+    sv = {"DiscountRate": 0.07, "TxEconomicLife_Yrs": 50.0, "TxConstructPeriod_Yrs": 2.0, "TxCapCostConversion": 0.0}
+
+    def pd(self):
+        return {"FuelPrice": {"CCGTgas": 13.39, "USCBlack": 4.4},
+                "FuelAllowed_int": {("NucLarge", "CNSW"): 0.0, ("CCGTgas", "CNSW"): 1.0},
+                "ElecConvCapExisting": {}, "ElecConvEconomicLife_Yrs": {"CCGTgas": 25.0},
+                "ElecConvConstructPeriod_Yrs": {"CCGTgas": 2.0}, "ElecConvCapCostConversion": {"CCGTgas": 0.1},
+                "ElecStoEconomicLife_Yrs": {"BattStor02": 20.0}, "ElecStoConstructPeriod_Yrs": {"BattStor02": 1.0},
+                "ElecStoCapCostConversion": {"BattStor02": 0.1}}
+
+    def test_annuity_matches_sem(self):
+        # TxCapCostConversion in DataUpLoad2050.gdx: 7%, 50 years, 2 years to build.
+        self.assertAlmostEqual(ov.annuity(0.07, 50, 2), 0.0829592817378968, places=14)
+
+    def test_value_scale_restore(self):
+        pd_ = self.pd()
+        case = {"changes": [{"param": "FuelPrice", "index": "CCGTgas", "value": 9.0},
+                            {"param": "FuelPrice", "index": "USCBlack", "scale": 0.5},
+                            {"param": "FuelAllowed_int", "index": {"first": "NucLarge"}, "restore": True},
+                            {"param": "ElecConvCapExisting", "index": {"first": ["NucLarge"]}, "restore_from": "FOAKProjCap"}]}
+        out, log = ov.apply(case, pd_, self.raw, self.sv)
+        self.assertEqual(out["FuelPrice"], {"CCGTgas": 9.0, "USCBlack": 2.2})
+        self.assertEqual(out["FuelAllowed_int"][("NucLarge", "CNSW")], 1.0)
+        self.assertEqual(out["ElecConvCapExisting"], {("NucLarge", "CNSW"): 1000.0})
+        self.assertEqual(pd_["FuelPrice"]["CCGTgas"], 13.39)  # the input is not changed
+        self.assertEqual([e["values_set"] for e in log], [1, 1, 1, 1])
+
+    def test_missing_key_refused(self):
+        with self.assertRaises(ov.CaseError):
+            ov.apply({"changes": [{"param": "FuelPrice", "index": "CCGTGas", "value": 9.0}]}, self.pd(), self.raw, self.sv)
+        with self.assertRaises(ov.CaseError):
+            ov.apply({"changes": [{"param": "FuelPrice", "index": "*", "value": 1, "scale": 2}]}, self.pd(), self.raw, self.sv)
+
+    def test_discount_rate_recomputes_annuities(self):
+        case = {"changes": [{"scalar": "DiscountRate", "value": 0.03}]}
+        sv = ov.apply_scalars(case, self.sv)
+        self.assertAlmostEqual(sv["TxCapCostConversion"], ov.annuity(0.03, 50, 2))
+        out, _ = ov.apply(case, self.pd(), self.raw, sv)
+        self.assertAlmostEqual(out["ElecConvCapCostConversion"]["CCGTgas"], ov.annuity(0.03, 25, 2))
+        self.assertAlmostEqual(out["ElecStoCapCostConversion"]["BattStor02"], ov.annuity(0.03, 20, 1))
+
+    def test_rate_by_technology(self):
+        case = {"changes": [{"rate_by_tech": {"CCGTgas": 0.105}, "default": 0.07}]}
+        out, _ = ov.apply(case, self.pd(), self.raw, self.sv)
+        self.assertAlmostEqual(out["ElecConvCapCostConversion"]["CCGTgas"], ov.annuity(0.105, 25, 2))
+        self.assertAlmostEqual(out["ElecStoCapCostConversion"]["BattStor02"], ov.annuity(0.07, 20, 1))
+
+
+@unittest.skipUnless(have_gdx(), "needs NEM_SEM_GDX and gdxdump")
+class AgainstData(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import inputs
+        cls.sv, cls.raw, _ = inputs.load_gdx(os.environ["NEM_SEM_GDX"])
+
+    def test_annuities_reproduce_the_data_at_7_percent(self):
+        out, _ = ov.apply({"changes": [{"rate_by_tech": {}, "default": 0.07}]}, dict(self.raw), self.raw, self.sv)
+        for name in ("ElecConvCapCostConversion", "ElecStoCapCostConversion"):
+            for k, v in self.raw[name].items():
+                self.assertAlmostEqual(out[name][k], v, places=12, msg=f"{name} {k}")
+
+    def test_every_ready_case_sets_values(self):
+        import SEModel2050GenCost_pyomo as sem
+        tests = ov.load()
+        for tid, t in tests["tests"].items():
+            for name in t["cases"]:
+                c = ov.get_case(tests, tid, name)
+                if not ov.run_ready(c):
+                    continue
+                sv = ov.apply_scalars(c, self.sv)
+                sem.scenario_param_data(self.raw, "Ren70", case=c, sv=sv)
+                for e in c["log"]:
+                    if "values_set" in e:
+                        self.assertGreater(e["values_set"], 0, f"{tid} {name}: {e}")
+
+    def test_csiro_values_kept_where_cases_restate_them(self):
+        tests = ov.load()
+        c12 = tests["tests"]["C12"]["cases"]
+        for ch in c12["low"]["changes"] + c12["high"]["changes"]:
+            table = self.raw[ch["param"]]
+            self.assertIn(ch["index"], table)
+
+
+if __name__ == "__main__":
+    unittest.main()

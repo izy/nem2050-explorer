@@ -1,0 +1,70 @@
+test,assumption,case,label,run_ready,requires,changes,values_set,data_check,build,instance_matches_data,build_seconds,variables,constraints,variables_vs_base,constraints_vs_base,allowed_fuel_regions,peak_mem_mb
+base,,,Ren70 with no test applied,True,,,,,pass,,42.4,3351225,4993628,,,62,4076
+C01,Nuclear first-of-a-kind premium,low,Nuclear allowed; FOAK projects placed with no premium,True,,6,29,pass,pass,True,44.7,3351225,4993628,0,0,82,4090
+C01,Nuclear first-of-a-kind premium,high,"Nuclear allowed; FOAK premium 160% on the first large project, 80% on the second, SMR 123%",True,,6,29,pass,pass,True,43.3,3351225,4993628,0,0,82,4091
+C01,Nuclear first-of-a-kind premium,csiro,"Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 92%)",True,,3,26,pass,pass,True,44.0,3351225,4993628,0,0,82,4085
+C01,Nuclear first-of-a-kind premium,allowed_no_foak,Nuclear allowed; no FOAK projects placed,True,,1,20,pass,pass,True,43.5,3351225,4993628,0,0,82,4092
+C02,"Nuclear capital cost, large-scale, 2050",low,"Nuclear allowed as in C01 csiro; large-scale capital cost 6,700 $/kW (FOAK costs scaled alike)",True,,5,29,pass,pass,True,45.4,3351225,4993628,0,0,82,4081
+C02,"Nuclear capital cost, large-scale, 2050",high,"Nuclear allowed as in C01 csiro; large-scale capital cost 24,000 $/kW (FOAK costs scaled alike)",True,,5,29,pass,pass,True,43.3,3351225,4993628,0,0,82,4085
+C03,Nuclear annual capacity factor,low,Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.6,True,,4,28,pass,pass,True,44.0,3351225,4993628,0,0,82,4090
+C03,Nuclear annual capacity factor,high,Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.93,True,,4,28,pass,pass,True,46.1,3351225,4993628,0,0,82,4084
+C03,Nuclear annual capacity factor,world_average,Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.83,True,,4,28,pass,pass,True,44.1,3351225,4993628,0,0,82,4082
+C04,Economic life (amortisation period),low,"25 years for every technology that has more (coal, solar, offshore wind, nuclear, pumped hydro)",True,,11,11,pass,pass,True,44.0,3351225,4993628,0,0,62,4075
+C04,Economic life (amortisation period),high,Nuclear allowed as in C01 csiro; 80-year life for nuclear,True,,5,28,pass,pass,True,44.3,3351225,4993628,0,0,82,4087
+C04,Economic life (amortisation period),nuclear_60,Nuclear allowed as in C01 csiro; 60-year life for nuclear,True,,5,28,pass,pass,True,44.7,3351225,4993628,0,0,82,4085
+C04,Economic life (amortisation period),plus_10,Every technology's life 10 years longer,True,,20,20,pass,pass,True,43.7,3351225,4993628,0,0,62,4069
+C05,"Discount rate (real, pre-tax)",low,3% for every technology and transmission,True,,1,0,pass,pass,True,43.0,3351225,4993628,0,0,62,4076
+C05,"Discount rate (real, pre-tax)",high,10% for every technology and transmission,True,,1,0,pass,pass,True,44.5,3351225,4993628,0,0,62,4078
+C05,"Discount rate (real, pre-tax)",aemo_by_technology,AEMO Draft 2025 IASR Table 31 central rates by technology; transmission and nuclear stay at 7%,True,,1,0,pass,pass,True,45.2,3351225,4993628,0,0,62,4072
+C06,Time resolution,low,Hourly steps,False,"Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow",,,,,,,,,,,,
+C06,Time resolution,high,Half-hourly steps,False,"Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow",,,,,,,,,,,,
+C07,System strength and inertia,low,No system strength remediation cost,True,,1,4,pass,pass,True,44.1,3351225,4993628,0,0,62,4076
+C07,System strength and inertia,high,Twice AEMO's 60.5 $/kW,True,,1,4,pass,pass,True,45.1,3351225,4993628,0,0,62,4075
+C07,System strength and inertia,half,Half AEMO's 60.5 $/kW,True,,1,4,pass,pass,True,45.1,3351225,4993628,0,0,62,4074
+C07,System strength and inertia,constraint,A minimum synchronous or grid-forming capacity per region,False,A new constraint and its regional minimums,,,,,,,,,,,,
+C08,Weather year,2011,Weather year 2011,True,,0,0,pass,pass,True,44.9,3351225,4993628,0,0,62,4076
+C08,Weather year,2012,Weather year 2012,True,,0,0,pass,pass,True,43.8,3351225,4993628,0,0,62,4079
+C08,Weather year,2013,Weather year 2013,True,,0,0,pass,pass,True,43.2,3351225,4993628,0,0,62,4074
+C08,Weather year,2014,Weather year 2014,True,,0,0,pass,pass,True,43.7,3351225,4993628,0,0,62,4070
+C08,Weather year,2015,Weather year 2015,True,,0,0,pass,pass,True,44.6,3351225,4993628,0,0,62,4074
+C08,Weather year,2016,Weather year 2016,True,,0,0,pass,pass,True,44.3,3351225,4993628,0,0,62,4079
+C08,Weather year,2017,Weather year 2017,True,,0,0,pass,pass,True,44.5,3351225,4993628,0,0,62,4076
+C08,Weather year,2018,Weather year 2018,True,,0,0,pass,pass,True,44.9,3351225,4993628,0,0,62,4082
+C08,Weather year,2019,Weather year 2019,True,,0,0,pass,pass,True,44.3,3351225,4993628,0,0,62,4074
+C08,Weather year,2020,Weather year 2020,True,,0,0,pass,pass,True,45.7,3351225,4993628,0,0,62,4076
+C08,Weather year,2021,Weather year 2021,True,,0,0,pass,pass,True,48.7,3351225,4993628,0,0,62,4076
+C08,Weather year,2022,Weather year 2022,True,,0,0,pass,pass,True,48.6,3351225,4993628,0,0,62,4077
+C08,Weather year,2023,Weather year 2023,True,,0,0,pass,pass,True,48.1,3351225,4993628,0,0,62,4076
+C08,Weather year,2024,Weather year 2024,True,,0,0,pass,pass,True,45.7,3351225,4993628,0,0,62,4073
+C08,Weather year,2025,Weather year 2025,True,,0,0,pass,pass,True,44.9,3351225,4993628,0,0,62,4079
+C08,Weather year,multi_year,Several weather years in one run,False,A multi-year model: periods and storage over several years,,,,,,,,,,,,
+C09,Existing fleet and fossil limits,low,"Coal fleet cap 0.53, CCGT 0.47 (as CSIRO), coal at GenCost's low 2050 price",True,,2,3,pass,pass,True,43.9,3351225,4993628,0,0,62,4081
+C09,Existing fleet and fossil limits,high,"Coal and CCGT fleet caps 0.89, coal at 4.4 $/GJ in every scenario",True,,2,4,pass,pass,True,46.0,3351225,4993628,0,0,62,4068
+C09,Existing fleet and fossil limits,life_extension,Life-extended existing coal,False,"A life-extended coal technology (design drafted 12 Dec 2026, on hold)",,,,,,,,,,,,
+C10,Geography,low,5 regions,False,"Regions, traces and transmission aggregated from 15 to 5",,,,,,,,,,,,
+C11,Transmission and renewable zone costs,low,Interconnector and renewable zone transmission costs x0.75,True,,2,45,pass,pass,True,46.0,3351225,4993628,0,0,62,4070
+C11,Transmission and renewable zone costs,high,Interconnector and renewable zone transmission costs x2.0,True,,2,45,pass,pass,True,47.8,3351225,4993628,0,0,62,4076
+C12,Technology cost trajectories,low,Every capital cost from GenCost's Global NZE by 2050 scenario (2050),True,,19,19,pass,pass,True,46.3,3351225,4993628,0,0,62,4072
+C12,Technology cost trajectories,high,Every capital cost from GenCost's Current policies scenario (2050),True,,19,19,pass,pass,True,46.8,3351225,4993628,0,0,62,4080
+C13,Gas price and supply,low,Gas at GenCost's low 2050 price,True,,1,4,pass,pass,True,45.6,3351225,4993628,0,0,62,4074
+C13,Gas price and supply,high,Gas at GenCost's high 2050 price,True,,1,4,pass,pass,True,44.5,3351225,4993628,0,0,62,4073
+C13,Gas price and supply,supply_cap,"Gas-fired generation capped at 13.2 TWh a year, the NEM's 2022 level",False,"A new constraint on annual generation from CCGTgas, OCGTgas and RecipGas",,,,,,,,,,,,
+C14,Demand and electrification,low,AEMO Progressive Change demand,False,"AEMO's demand traces for this scenario, loaded and checked",,,,,,,,,,,,
+C14,Demand and electrification,high,AEMO Green Energy demand,False,"AEMO's demand traces for this scenario, loaded and checked",,,,,,,,,,,,
+C15,Rooftop solar and home batteries,low,No VPP batteries,True,,1,15,pass,pass,True,45.1,3351225,4993628,0,0,62,4075
+C15,Rooftop solar and home batteries,high,"VPP batteries at 70% availability (July 2026 value), in place of 30%",True,,1,15,pass,pass,True,45.9,3351225,4993628,0,0,62,4078
+C15,Rooftop solar and home batteries,v2g,"Vehicle-to-grid batteries counted (4,314 MW, 8 hours)",False,8-hour customer batteries in the customer battery set (model change M7 undone),,,,,,,,,,,,
+C15,Rooftop solar and home batteries,rooftop_cost,System cost with rooftop PV cost added,False,A reporting change only; no new solve,,,,,,,,,,,,
+C16,Storage costs,low,"Batteries at Global NZE by 2050, pumped hydro at Current policies (2050)",True,,6,6,pass,pass,True,46.6,3351225,4993628,0,0,62,4069
+C16,Storage costs,high,"Batteries at Current policies (2050), pumped hydro x1.75",True,,4,6,pass,pass,True,45.9,3351225,4993628,0,0,62,4080
+C17,Firming above 90% renewables,low,Hydrogen at GenCost's low 2050 price,True,,1,1,pass,pass,True,46.0,3351225,4993628,0,0,62,4070
+C17,Firming above 90% renewables,high,Hydrogen at GenCost's high 2050 price,True,,1,1,pass,pass,True,45.1,3351225,4993628,0,0,62,4074
+C17,Firming above 90% renewables,no_hydrogen,No hydrogen engines,True,,1,15,pass,pass,True,46.1,3351225,4993628,0,0,47,4070
+C17,Firming above 90% renewables,phes159,New 159-hour pumped hydro allowed,False,"A capital cost for new 159-hour pumped hydro (none in the data), then ConMaxPHES159 off",,,,,,,,,,,,
+C18,Reliability standard,low,Operating reserve x0.5,True,,1,5,pass,pass,True,46.4,3351225,4993628,0,0,62,4070
+C18,Reliability standard,high,Operating reserve x2.0,True,,1,5,pass,pass,True,45.7,3351225,4993628,0,0,62,4069
+C18,Reliability standard,unserved_energy,Unserved energy allowed up to 0.002% of each region's annual demand,False,An unserved-energy variable with a cost and a cap per region,,,,,,,,,,,,
+C19,Snapshot versus pathway,high,A pathway to 2050 with build-rate caps,False,A multi-year pathway model,,,,,,,,,,,,
+C20,Emissions framing,low,"Carbon price 35 to 40 $/t, no fossil share",False,"An emissions cost term in the objective, with the fossil share band opened to 0 to 1",,,,,,,,,,,,
+C20,Emissions framing,high,"Carbon price 316 to 517 $/t, no fossil share",False,"An emissions cost term in the objective, with the fossil share band opened to 0 to 1",,,,,,,,,,,,
+C20,Emissions framing,intensity,"Emissions intensity limit 0.05 tCO2e/MWh, no fossil share",False,ConMaxEmisIntensity back in the model (2025-26 form),,,,,,,,,,,,

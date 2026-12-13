@@ -62,6 +62,14 @@ The run writes `run-record.json`, which records the model commit, the input file
 
 HiGHS defaults are the settings that passed in the GAMS reference runs (HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, `hipo_block_size` 128), with one thread, as planned for running many scenarios side by side. Run 20 used six threads, and a one-thread solve of Ren70 has not yet finished with HiPO (see above), so add `--highs threads=4` for now. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
 
+### A both-ways test case
+
+```
+python3 models/pyomo/run_sem.py --gdx <DataUpLoad2050.gdx> --scenario Ren70 --test C05 --case low --out runs/output/pyomo-Ren70-C05-low
+```
+
+`--test` and `--case` pick a case from [`data/assumptions/test-scenarios.json`](../../data/assumptions/test-scenarios.json) (`--tests-file` for another file). `overrides.py` applies it to the scenario's inputs after the scenario's own assignments; the run refuses a case that still needs a model change. The run record keeps the case, the file's SHA-256 and how many values each change set, under `test`. For a case that changes fuel prices, read the `solved` view of `results.csv`: the `csiro_reporting` view re-prices coal from the unchanged data. The cases are listed in the [assumptions register](../../docs/assumptions-register.md#run-ready-test-cases), and `scripts/check_test_scenarios.py` dry-runs them without solving ([`checks/test-scenarios/`](checks/test-scenarios/)).
+
 ### In memory: no LP file (cuOpt on a GPU, or HiGHS)
 
 `--solver cuopt` and `--solver highs-mem` skip the LP file. `standard_form.py` compiles the Pyomo instance to sparse arrays with Pyomo's `LinearStandardFormCompiler` (constraint matrix, objective, row and column bounds, and each row's and column's name in GAMS's form), and the solver takes the arrays through its own API: cuOpt's `DataModel` (`cuopt_solve.py`) or HiGHS's `passModel`. For Renewable 70% the arrays are identical to the GAMS LP: written out once only for the check, `scripts/compare_lp.py` found every coefficient, cost, bound and right-hand side equal at rtol 1e-9 (4,993,628 rows, 3,351,210 columns, 14,199,494 non-zeros). Compiling took 75 s on a 2.3 GHz Xeon, against 155 s to write the LP file, and peak memory with the instance and arrays together was 9.6 GB.
@@ -123,6 +131,12 @@ Each change is marked `nem2050 change <id>` in the code where it is made. Line n
 | --- | --- | --- |
 | S1 | The objective is divided by 1,000 (`--obj-scale`), as patch P6 does in the GAMS reference runs. Equations are unchanged, and reported costs are in dollars. | Keeps the costs HiPO sees small; on Ren70 it saved about 10 iterations, and 1e6 overshot |
 | S2 | HiGHS (HiPO) in place of Gurobi's barrier, with the options above. | Free solver; no licence for anyone re-running results |
+
+### Tests (off unless asked for)
+
+| Id | Change |
+| --- | --- |
+| T1 | `scenario_param_data` and `create_scenario_instance` take an optional test case (`overrides.py`), applied after the scenario's own data; `run_sem.py --test --case` passes it. With no case the model is unchanged. |
 
 ### Engineering (no effect on the linear program)
 

@@ -1,0 +1,1566 @@
+{
+ "about": "Input overrides for the both-ways tests C01 to C20 in test-ranges.csv. Each case changes one scenario's inputs after the scenario's own assignments; apply with models/pyomo/run_sem.py --test <id> --case <name>. Units are DataUpLoad2050.gdx's ($/MW, $/MWh, $/GJ, fractions, years). A case with an empty 'requires' is run-ready; the others name the model change they need. Values from ParameterData2050.xlsx (SEM v5, CSIRO, CC BY 4.0) are its 2050 columns, unrounded.",
+ "format": "models/pyomo/overrides.py",
+ "tests": {
+  "C01": {
+   "assumption": "Nuclear first-of-a-kind premium",
+   "cases": {
+    "low": {
+     "label": "Nuclear allowed; FOAK projects placed with no premium",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
+        ]
+       },
+       "scale": 0.45454545454545453
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "scale": 0.625
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "scale": 0.5208333333333334
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Nuclear allowed; FOAK premium 160% on the first large project, 80% on the second, SMR 123%",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
+        ]
+       },
+       "scale": 1.1818181818181817
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "scale": 1.125
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "scale": 1.1597222222222223
+      }
+     ],
+     "requires": [],
+     "note": "The second-project and SMR premiums keep CSIRO's ratios (half, and 92/120); our assumption"
+    },
+    "csiro": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 92%)",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": []
+    },
+    "allowed_no_foak": {
+     "label": "Nuclear allowed; no FOAK projects placed",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C02": {
+   "assumption": "Nuclear capital cost, large-scale, 2050",
+   "cases": {
+    "low": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,700 $/kW (FOAK costs scaled alike)",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,000 $/kW (FOAK costs scaled alike)",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 24000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.4984384759525295
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C03": {
+   "assumption": "Nuclear annual capacity factor",
+   "cases": {
+    "low": {
+     "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.6",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "MaxAvailability",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 0.6
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.93",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "MaxAvailability",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 0.93
+      }
+     ],
+     "requires": []
+    },
+    "world_average": {
+     "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.83",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "MaxAvailability",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 0.83
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C04": {
+   "assumption": "Economic life (amortisation period)",
+   "cases": {
+    "low": {
+     "label": "25 years for every technology that has more (coal, solar, offshore wind, nuclear, pumped hydro)",
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Nuclear allowed as in C01 csiro; 80-year life for nuclear",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 80
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 80
+      }
+     ],
+     "requires": []
+    },
+    "nuclear_60": {
+     "label": "Nuclear allowed as in C01 csiro; 60-year life for nuclear",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60
+      }
+     ],
+     "requires": []
+    },
+    "plus_10": {
+     "label": "Every technology's life 10 years longer",
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 40.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 50.0
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C05": {
+   "assumption": "Discount rate (real, pre-tax)",
+   "cases": {
+    "low": {
+     "label": "3% for every technology and transmission",
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "10% for every technology and transmission",
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": []
+    },
+    "aemo_by_technology": {
+     "label": "AEMO Draft 2025 IASR Table 31 central rates by technology; transmission and nuclear stay at 7%",
+     "changes": [
+      {
+       "rate_by_tech": {
+        "OCGTgas": 0.09,
+        "RecipGas": 0.09,
+        "RecipH2": 0.09,
+        "CCGTgas": 0.105,
+        "CCGTgasCCS": 0.105,
+        "USCBlack": 0.105,
+        "USCBlackCCS": 0.105,
+        "SolLargePV": 0.07,
+        "WindOn": 0.075,
+        "WindOffFix": 0.075,
+        "WindOffFloat": 0.075,
+        "BattStor02": 0.08,
+        "BattStor04": 0.08,
+        "BattStor08": 0.08,
+        "HydPump10": 0.085,
+        "HydPump24": 0.085,
+        "HydPump48": 0.085,
+        "HydPump159": 0.085
+       },
+       "default": 0.07
+      }
+     ],
+     "requires": [],
+     "note": "Table 31 has no coal, reciprocating engine or nuclear rate: coal takes CCGT's 10.5% and reciprocating engines OCGT's 9.0% (our assumption); nuclear, not in these scenarios, keeps 7%"
+    }
+   }
+  },
+  "C06": {
+   "assumption": "Time resolution",
+   "cases": {
+    "low": {
+     "label": "Hourly steps",
+     "changes": [],
+     "requires": [
+      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
+     ]
+    },
+    "high": {
+     "label": "Half-hourly steps",
+     "changes": [],
+     "requires": [
+      "Traces at this step built from the half-hourly source data (DdAll.gdx, allvre_*.gdx), not in DataUpLoad2050.gdx; the period set h and dt follow"
+     ]
+    }
+   }
+  },
+  "C07": {
+   "assumption": "System strength and inertia",
+   "cases": {
+    "low": {
+     "label": "No system strength remediation cost",
+     "changes": [
+      {
+       "param": "IBRRemediationCost",
+       "index": "*",
+       "value": 0.0
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Twice AEMO's 60.5 $/kW",
+     "changes": [
+      {
+       "param": "IBRRemediationCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": []
+    },
+    "half": {
+     "label": "Half AEMO's 60.5 $/kW",
+     "changes": [
+      {
+       "param": "IBRRemediationCost",
+       "index": "*",
+       "scale": 0.5
+      }
+     ],
+     "requires": []
+    },
+    "constraint": {
+     "label": "A minimum synchronous or grid-forming capacity per region",
+     "changes": [],
+     "requires": [
+      "A new constraint and its regional minimums"
+     ]
+    }
+   }
+  },
+  "C08": {
+   "assumption": "Weather year",
+   "cases": {
+    "2011": {
+     "label": "Weather year 2011",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2011"
+    },
+    "2012": {
+     "label": "Weather year 2012",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2012"
+    },
+    "2013": {
+     "label": "Weather year 2013",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2013"
+    },
+    "2014": {
+     "label": "Weather year 2014",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2014"
+    },
+    "2015": {
+     "label": "Weather year 2015",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2015"
+    },
+    "2016": {
+     "label": "Weather year 2016",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2016"
+    },
+    "2017": {
+     "label": "Weather year 2017",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2017"
+    },
+    "2018": {
+     "label": "Weather year 2018",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2018"
+    },
+    "2019": {
+     "label": "Weather year 2019",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2019"
+    },
+    "2020": {
+     "label": "Weather year 2020",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2020"
+    },
+    "2021": {
+     "label": "Weather year 2021",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2021"
+    },
+    "2022": {
+     "label": "Weather year 2022",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2022"
+    },
+    "2023": {
+     "label": "Weather year 2023",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2023"
+    },
+    "2024": {
+     "label": "Weather year 2024",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2024"
+    },
+    "2025": {
+     "label": "Weather year 2025",
+     "changes": [],
+     "requires": [],
+     "weather_year": "2025"
+    },
+    "multi_year": {
+     "label": "Several weather years in one run",
+     "changes": [],
+     "requires": [
+      "A multi-year model: periods and storage over several years"
+     ]
+    }
+   }
+  },
+  "C09": {
+   "assumption": "Existing fleet and fossil limits",
+   "cases": {
+    "low": {
+     "label": "Coal fleet cap 0.53, CCGT 0.47 (as CSIRO), coal at GenCost's low 2050 price",
+     "changes": [
+      {
+       "param": "MaxAvailability",
+       "index": "USCBlack",
+       "value": 0.53
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "USCBlack",
+         "USCBlackCCS"
+        ]
+       },
+       "value": 2.9946505833333332
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Coal and CCGT fleet caps 0.89, coal at 4.4 $/GJ in every scenario",
+     "changes": [
+      {
+       "param": "MaxAvailability",
+       "index": {
+        "keys": [
+         "USCBlack",
+         "CCGTgas"
+        ]
+       },
+       "value": 0.89
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "USCBlack",
+         "USCBlackCCS"
+        ]
+       },
+       "value": 4.4
+      }
+     ],
+     "requires": []
+    },
+    "life_extension": {
+     "label": "Life-extended existing coal",
+     "changes": [],
+     "requires": [
+      "A life-extended coal technology (design drafted 12 Dec 2026, on hold)"
+     ]
+    }
+   }
+  },
+  "C10": {
+   "assumption": "Geography",
+   "cases": {
+    "low": {
+     "label": "5 regions",
+     "changes": [],
+     "requires": [
+      "Regions, traces and transmission aggregated from 15 to 5"
+     ]
+    }
+   }
+  },
+  "C11": {
+   "assumption": "Transmission and renewable zone costs",
+   "cases": {
+    "low": {
+     "label": "Interconnector and renewable zone transmission costs x0.75",
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Interconnector and renewable zone transmission costs x2.0",
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C12": {
+   "assumption": "Technology cost trajectories",
+   "cases": {
+    "low": {
+     "label": "Every capital cost from GenCost's Global NZE by 2050 scenario (2050)",
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "USCBlack",
+       "value": 5832000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "USCBlackCCS",
+       "value": 11364000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "CCGTgas",
+       "value": 2026000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "OCGTgas",
+       "value": 1039000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "CCGTgasCCS",
+       "value": 4622000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "RecipGas",
+       "value": 2125000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "RecipH2",
+       "value": 2585000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucSMR",
+       "value": 12269000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 9734000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "value": 328000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "value": 196000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump48",
+       "value": 128000.0
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Every capital cost from GenCost's Current policies scenario (2050)",
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "USCBlack",
+       "value": 5699000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "USCBlackCCS",
+       "value": 11644000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "CCGTgas",
+       "value": 2002000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "OCGTgas",
+       "value": 1028000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "CCGTgasCCS",
+       "value": 5095000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "RecipGas",
+       "value": 2100000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "RecipH2",
+       "value": 2555000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucSMR",
+       "value": 15260000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 9513000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "value": 328000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "value": 196000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump48",
+       "value": 128000.0
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C13": {
+   "assumption": "Gas price and supply",
+   "cases": {
+    "low": {
+     "label": "Gas at GenCost's low 2050 price",
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Gas at GenCost's high 2050 price",
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      }
+     ],
+     "requires": []
+    },
+    "supply_cap": {
+     "label": "Gas-fired generation capped at 13.2 TWh a year, the NEM's 2022 level",
+     "changes": [],
+     "requires": [
+      "A new constraint on annual generation from CCGTgas, OCGTgas and RecipGas"
+     ]
+    }
+   }
+  },
+  "C14": {
+   "assumption": "Demand and electrification",
+   "cases": {
+    "low": {
+     "label": "AEMO Progressive Change demand",
+     "changes": [],
+     "requires": [
+      "AEMO's demand traces for this scenario, loaded and checked"
+     ]
+    },
+    "high": {
+     "label": "AEMO Green Energy demand",
+     "changes": [],
+     "requires": [
+      "AEMO's demand traces for this scenario, loaded and checked"
+     ]
+    }
+   }
+  },
+  "C15": {
+   "assumption": "Rooftop solar and home batteries",
+   "cases": {
+    "low": {
+     "label": "No VPP batteries",
+     "changes": [
+      {
+       "param": "ElecStoCapExisting",
+       "index": {
+        "first": [
+         "BattStor02"
+        ]
+       },
+       "value": 0.0
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "VPP batteries at 70% availability (July 2026 value), in place of 30%",
+     "changes": [
+      {
+       "param": "ElecStoCapExisting",
+       "index": {
+        "first": [
+         "BattStor02"
+        ]
+       },
+       "scale": 2.3333333333333335
+      }
+     ],
+     "requires": []
+    },
+    "v2g": {
+     "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours)",
+     "changes": [],
+     "requires": [
+      "8-hour customer batteries in the customer battery set (model change M7 undone)"
+     ]
+    },
+    "rooftop_cost": {
+     "label": "System cost with rooftop PV cost added",
+     "changes": [],
+     "requires": [
+      "A reporting change only; no new solve"
+     ]
+    }
+   }
+  },
+  "C16": {
+   "assumption": "Storage costs",
+   "cases": {
+    "low": {
+     "label": "Batteries at Global NZE by 2050, pumped hydro at Current policies (2050)",
+     "changes": [
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "value": 328000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "value": 196000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump48",
+       "value": 128000.0
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Batteries at Current policies (2050), pumped hydro x1.75",
+     "changes": [
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": {
+        "keys": [
+         "HydPump10",
+         "HydPump24",
+         "HydPump48"
+        ]
+       },
+       "scale": 1.75
+      }
+     ],
+     "requires": []
+    }
+   }
+  },
+  "C17": {
+   "assumption": "Firming above 90% renewables",
+   "cases": {
+    "low": {
+     "label": "Hydrogen at GenCost's low 2050 price",
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": "RecipH2",
+       "value": 24.93175902682776
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Hydrogen at GenCost's high 2050 price",
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": "RecipH2",
+       "value": 29.643284478234985
+      }
+     ],
+     "requires": []
+    },
+    "no_hydrogen": {
+     "label": "No hydrogen engines",
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "RecipH2"
+        ]
+       },
+       "value": 0.0
+      }
+     ],
+     "requires": []
+    },
+    "phes159": {
+     "label": "New 159-hour pumped hydro allowed",
+     "changes": [],
+     "requires": [
+      "A capital cost for new 159-hour pumped hydro (none in the data), then ConMaxPHES159 off"
+     ]
+    }
+   }
+  },
+  "C18": {
+   "assumption": "Reliability standard",
+   "cases": {
+    "low": {
+     "label": "Operating reserve x0.5",
+     "changes": [
+      {
+       "param": "OperatingReserve",
+       "index": "*",
+       "scale": 0.5
+      }
+     ],
+     "requires": []
+    },
+    "high": {
+     "label": "Operating reserve x2.0",
+     "changes": [
+      {
+       "param": "OperatingReserve",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": []
+    },
+    "unserved_energy": {
+     "label": "Unserved energy allowed up to 0.002% of each region's annual demand",
+     "changes": [],
+     "requires": [
+      "An unserved-energy variable with a cost and a cap per region"
+     ]
+    }
+   }
+  },
+  "C19": {
+   "assumption": "Snapshot versus pathway",
+   "cases": {
+    "high": {
+     "label": "A pathway to 2050 with build-rate caps",
+     "changes": [],
+     "requires": [
+      "A multi-year pathway model"
+     ]
+    }
+   }
+  },
+  "C20": {
+   "assumption": "Emissions framing",
+   "cases": {
+    "low": {
+     "label": "Carbon price 35 to 40 $/t, no fossil share",
+     "changes": [],
+     "requires": [
+      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
+     ]
+    },
+    "high": {
+     "label": "Carbon price 316 to 517 $/t, no fossil share",
+     "changes": [],
+     "requires": [
+      "An emissions cost term in the objective, with the fossil share band opened to 0 to 1"
+     ]
+    },
+    "intensity": {
+     "label": "Emissions intensity limit 0.05 tCO2e/MWh, no fossil share",
+     "changes": [],
+     "requires": [
+      "ConMaxEmisIntensity back in the model (2025-26 form)"
+     ]
+    }
+   }
+  }
+ }
+}

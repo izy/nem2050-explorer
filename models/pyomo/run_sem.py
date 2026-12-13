@@ -225,7 +225,7 @@ def _build_arrays(args, record, sv, param_data):
     import standard_form
     t = time.time()
     model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
-    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+    instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario, case=args.case_def, sv=sv)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
     sf = standard_form.compile_instance(instance)
@@ -293,7 +293,7 @@ def run_arrays(args, record, tmp, out, sv, param_data) -> int:
     sf = standard_form.StandardForm.load(adir / "arrays.npz")
     x = np.load(adir / "solution.npy")
     record["stages"]["load_arrays_check"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
-    pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR)
+    pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR, case=args.case_def, sv=sv)
     return _check_arrays(args, record, tmp, out, sf, x, record["result"]["model_status"], pd_, sv, param_data)
 
 
@@ -312,7 +312,7 @@ def run_variants_stage(args, record, tmp, adir, sv, param_data) -> int:
     variants = json.loads(Path(args.variants).read_text())
     t = time.time()
     model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
-    instance, _ = sem.create_scenario_instance(model, param_data, args.scenario)
+    instance, _ = sem.create_scenario_instance(model, param_data, args.scenario, case=args.case_def, sv=sv)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
     sf = standard_form.StandardForm.load(adir / "arrays.npz")
@@ -506,6 +506,9 @@ def main() -> int:
     ap.add_argument("--warm-start", type=Path,
                     help="--stage solve with --solver cuopt: start PDLP from the primal and dual values in this file "
                     "(warm.npz, written by an earlier --stage solve of the same arrays)")
+    ap.add_argument("--test", help="a both-ways test from data/assumptions/test-scenarios.json, such as C05 (with --case)")
+    ap.add_argument("--case", help="the test's case, such as low or high")
+    ap.add_argument("--tests-file", type=Path, help="test definitions (default data/assumptions/test-scenarios.json)")
     ap.add_argument("--stage", choices=["all", "build", "variants", "solve", "check"], default="all",
                     help="with --solver cuopt or highs-mem: run one stage, the arrays passed through --arrays (see run_arrays)")
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
@@ -529,6 +532,9 @@ def main() -> int:
         raise SystemExit("--stage variants needs --variants")
     if args.gdx is None and args.stage != "solve":
         raise SystemExit("--gdx is required")
+    if (args.test is None) != (args.case is None):
+        raise SystemExit("--test and --case go together")
+    args.case_def = None
 
     import inputs
     import SEModel2050GenCost_pyomo as sem
@@ -557,6 +563,13 @@ def main() -> int:
     t = time.time()
     sv, param_data, prov = inputs.load_gdx(args.gdx)
     record["inputs"] = prov
+    if args.test:  # nem2050 change T1: a both-ways test case, applied after the scenario's own data
+        import overrides
+        args.case_def = overrides.get_case(overrides.load(args.tests_file), args.test, args.case)
+        if not overrides.run_ready(args.case_def):
+            raise SystemExit(f"{args.test} {args.case} is not run-ready: it needs {args.case_def['requires']}")
+        sv = overrides.apply_scalars(args.case_def, sv)
+        record["test"] = args.case_def  # its "log" (values set per change) is filled in when the data are built
     record["stages"]["read_inputs"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     if args.solver != "highs":
         if args.from_lp or args.build_only or args.keep_lp:
@@ -569,14 +582,14 @@ def main() -> int:
         if args.build_only:
             raise SystemExit("--from-lp and --build-only do not go together")
         # The report needs only the scenario's parameter data, not the Pyomo instance.
-        pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR)
+        pd_ = sem.scenario_param_data(param_data, args.scenario, sem.WEATHER_YEAR, case=args.case_def, sv=sv)
         shutil.copyfile(args.from_lp, lp_path)
         record["from_lp"] = {"path": str(args.from_lp), "sha256": inputs.sha256_of(lp_path),
                              "bytes": lp_path.stat().st_size}
     else:
         t = time.time()
         model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
-        instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
+        instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario, case=args.case_def, sv=sv)
         record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
 
         t = time.time()
