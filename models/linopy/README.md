@@ -77,6 +77,12 @@ GAMS reference) and Fossil 97% in 1,166 s against 3,741 s (speed-lab #7, −1.7 
 fixed, peaking plant free) are approximations and their records say so (`"exact": false`).
 `tests/test_speed_variants.py` checks on a small model that the split gives the same optimum.
 
+With `--gams-names` the LP's original columns and rows carry GAMS's names, as in gams-reference's exported
+LPs, and the split's added ones are `SplitCopy`, `SplitPart`, `SplitPartDef` and `SplitLink`. `--unsplit`
+turns a HiGHS raw solution of the split LP into one of the original LP: it drops the added names and keeps
+every original column's value and every original row's dual. The ops `gams-loadpoint` workflow can then
+load it into GAMS for the 46 checks. The test checks this against a solve of the unsplit LP.
+
 ```
 python3 models/linopy/speed_variants.py --gdx DataUpLoad2050.gdx --scenario Ren80 --variant split --out-dir out/lp/0
 ```
