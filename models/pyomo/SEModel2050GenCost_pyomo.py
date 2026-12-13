@@ -291,11 +291,14 @@ def build_abstract_model(scalar_values, obj_scale=1e3, split_fossil=False):
 WEATHER_INDEXED = ('DdProf2050', 'RezProf2050', 'HydroInflow', 'PeakDemandW')
 
 
-def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR):
+def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, sv=None):
     """The data one scenario solves with, assigned the way SEModel2050GenCost.gms does.
 
     Follows GAMS lines 218-261 (before the scenario loop), 402-405 (weather year) and 412-424 (the loop). param_data is
-    not changed."""
+    not changed. case, a test case from overrides.get_case, is applied last, with sv the scalar data after
+    overrides.apply_scalars; its log goes in case["log"] (nem2050 change T1)."""
+    if case and case.get("weather_year"):
+        weather_year = str(case["weather_year"])
     if scen not in S_list:
         raise ValueError(f"unknown scenario {scen!r}; expected one of {S_list}")
     pd_ = {k: v for k, v in param_data.items() if k not in WEATHER_INDEXED}
@@ -337,12 +340,15 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR):
     pd_['PeakDemand'] = {r: param_data['PeakDemandW'].get((weather_year, r), 0.0) for r in Region_list}
     inflow = param_data['HydroInflow']
     pd_['HydroChar'] = {(r, h): inflow.get((weather_year, r, str(h)), 0.0) for r in Region_list for h in h_list}
+    if case:
+        import overrides
+        pd_, case["log"] = overrides.apply(case, pd_, param_data, sv)
     return pd_
 
 
-def create_scenario_instance(model, param_data, scen, weather_year=WEATHER_YEAR):
+def create_scenario_instance(model, param_data, scen, weather_year=WEATHER_YEAR, case=None, sv=None):
     """Build one scenario's concrete model (CSIRO's loop body, without the solve)."""
-    pd_ = scenario_param_data(param_data, scen, weather_year)
+    pd_ = scenario_param_data(param_data, scen, weather_year, case=case, sv=sv)
     # AllowFuelMap(FuelGenTech,Region)=yes$FuelAllowed_int(FuelGenTech,Region); (in the loop)
     allow_fuel_map = [(t, r) for (t, r), v in pd_['FuelAllowed_int'].items() if v != 0.0]
     data = build_dataportal(pd_, Region_list, allow_fuel_map)
