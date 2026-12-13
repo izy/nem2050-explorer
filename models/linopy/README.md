@@ -1,0 +1,47 @@
+# SEM 2026-27 in linopy
+
+`sem_linopy.py` builds the same linear program as the Pyomo port (`models/pyomo/`), with
+[linopy](https://github.com/PyPSA/linopy) (MIT). It exists for step 2 of the plan: compare the two
+on the real model, then pick the production version.
+
+- **Same equations.** Each constraint follows CSIRO's 2026-27 GAMS model, with the GAMS line
+  quoted above it, as the Pyomo port does.
+- **Same data.** The scenario's parameters come from the Pyomo port's `scenario_param_data()`. That
+  function holds every 2026-27 data change (M- and D-items in `models/pyomo/README.md`), so the two
+  builds can't drift apart on data. Only those lists and that function are imported, not a Pyomo
+  model.
+- **Same LP.** On Renewable 70% the two LP files match row by row and column by column:
+  4,993,628 rows, 3,351,210 columns and 14,199,494 non-zeros. Every coefficient, bound and cost
+  agrees to within 1e-9 (`scripts/compare_lp.py` with `--names`). The same holds for a both-ways
+  test case: C01 "low" on Renewable 70% has 3,351,211 columns, including the fixed column that
+  carries the FOAK cost constant, and 14,287,094 non-zeros in both files.
+- **Test cases.** `--test`/`--case` (change T1, `models/pyomo/overrides.py`) apply to the linopy
+  build too, through the same `scenario_param_data()`.
+- **Same solve and checks.** `run_sem.py --builder linopy` writes the LP with linopy and then solves,
+  reports and runs the 46 checks exactly as for Pyomo. Only the build changes.
+
+## Names
+
+linopy names columns `x<label>` and rows `c<label>` in the LP file. Its
+`explicit_coordinate_names` option writes names like `ElecEnergyProd(USCBlack,NQ,1)`, but it looks
+up each name in Python and took over 10 minutes on this model. Instead, `label_names()` gives each
+label's GAMS name. `run_sem.py` uses it for the columns the report reads, and `write_names()`
+writes every name for `compare_lp.py --names`.
+
+## First local build (Renewable 70%, 4-core cloud container)
+
+| | linopy | Pyomo |
+|---|---|---|
+| build the model | 1.8 s | 51 s |
+| write the LP file | 3.7 s | 172 s |
+| peak memory, build and write | 2.4 GB | 6.3 GB |
+| LP file size | 440 MB | 988 MB |
+
+Reading the inputs takes about 7 s for either. The NUC runs (`pyomo-sem` with `builder: linopy`)
+give the timings to compare.
+
+```
+python3 models/pyomo/run_sem.py --gdx DataUpLoad2050.gdx --scenario Ren70 --out out/Ren70 --builder linopy
+python3 models/pyomo/run_sem.py ... --builder linopy --build-only   # LP and names file only
+python3 scripts/compare_lp.py pyomo/Ren70.lp linopy/Ren70.lp --names linopy/Ren70.names --append-index None=0
+```
