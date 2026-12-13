@@ -12,7 +12,11 @@ on the real model, then pick the production version.
   model.
 - **Same LP.** On Renewable 70% the two LP files match row by row and column by column:
   4,993,628 rows, 3,351,210 columns and 14,199,494 non-zeros. Every coefficient, bound and cost
-  agrees to within 1e-9 (`scripts/compare_lp.py` with `--names`).
+  agrees to within 1e-9 (`scripts/compare_lp.py` with `--names`). The same holds for a both-ways
+  test case: C01 "low" on Renewable 70% has 3,351,211 columns, including the fixed column that
+  carries the FOAK cost constant, and 14,287,094 non-zeros in both files.
+- **Test cases.** `--test`/`--case` (change T1, `models/pyomo/overrides.py`) apply to the linopy
+  build too, through the same `scenario_param_data()`.
 - **Same solve and checks.** `run_sem.py --builder linopy` writes the LP with linopy and then solves,
   reports and runs the 46 checks exactly as for Pyomo. Only the build changes.
 

@@ -602,7 +602,7 @@ def main() -> int:
         record["versions"]["linopy"] = linopy.__version__
         t = time.time()
         lmodel, pd_ = sem_linopy.build(sv, param_data, args.scenario, obj_scale=args.obj_scale,
-                                       split_fossil=args.split_fossil)
+                                       split_fossil=args.split_fossil, case=args.case_def)
         record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
                                      "columns": int(lmodel.nvars), "rows": int(lmodel.ncons)}
         t = time.time()

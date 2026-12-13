@@ -76,9 +76,11 @@ class Data:
 
 
 def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1e3,
-          split_fossil: bool = False) -> tuple[linopy.Model, dict]:
-    """The scenario's linopy model and its parameter data (for the report)."""
-    pd_ = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR)
+          split_fossil: bool = False, case: dict | None = None) -> tuple[linopy.Model, dict]:
+    """The scenario's linopy model and its parameter data (for the report). case: a both-ways test
+    case (models/pyomo/overrides.py, change T1), applied to the data as the Pyomo port applies it;
+    scalar_values is then the scalar data after overrides.apply_scalars."""
+    pd_ = sem.scenario_param_data(param_data, scen, sem.WEATHER_YEAR, case=case, sv=scalar_values)
     d = Data(pd_)
     G, R, Ra, ST, H, R5 = d.G, d.R, d.Ra, d.ST, d.H, d.R5
     F = sem.FuelGenTech_list
@@ -133,8 +135,13 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     c_tx = d.par("TxCapCost", R, Ra) * tx_conv
     foak = d.par("FOAKProjCap", G, R)
     const = float((foak * d.par("FOAKProjCapCost", G, R) * cap_conv).sum() + (foak * d.par("ElecConvFixedOM", G)).sum())
-    m.add_objective(((c_ecc * ecc).sum() + (c_esc * esc).sum() + (c_eep * eep).sum() + (c_tx * txc).sum() + const)
-                    * (1.0 / obj_scale))
+    obj = (c_ecc * ecc).sum() + (c_esc * esc).sum() + (c_eep * eep).sum() + (c_tx * txc).sum()
+    if const != 0.0:
+        # The FOAK terms are a constant. linopy takes no constant in an objective, so it goes on a column
+        # fixed at 1, as Pyomo's LP writer does with ONE_VAR_CONSTANT (only when the constant is not 0).
+        one = m.add_variables(lower=1, upper=1, name="ONE_VAR_CONSTANT")
+        obj = obj + const * one
+    m.add_objective(obj * (1.0 / obj_scale))
 
     # ---- Constraints (GAMS lines 319-368)
     # ConElecDemandSupplyBalance(Region,h).. Sum(Region_al,ElecRegionExport(Region,Region_al,h)) + ElecDemand(Region,h)/(1-HomeElecTxLossFactor)
