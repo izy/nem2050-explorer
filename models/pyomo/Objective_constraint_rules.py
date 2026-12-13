@@ -379,6 +379,26 @@ def ConMinFossil_rule(m):
     return _fossil_generation(m) >= m.FossilEnergyShare2 * _fossil_share_base(m)
 
 
+# Option split_fossil, as patch P9 in the ops repository's gams-reference (gams/splitfossil.gms):
+# the two dense, nearly parallel fossil-share rows restated through two defined totals. Same
+# feasible set and optimum (both totals are non-negative at every feasible point); a different
+# matrix for the solver. Names as in P9, so the two can be compared.
+def ConFossilGenP9_rule(m):
+    return m.FossilGenP9 == _fossil_generation(m)
+
+
+def ConTotalGenP9_rule(m):
+    return m.TotalGenP9 == _fossil_share_base(m)
+
+
+def ConMaxFossilP9_rule(m):
+    return m.FossilGenP9 <= m.FossilEnergyShare1 * m.TotalGenP9
+
+
+def ConMinFossilP9_rule(m):
+    return m.FossilGenP9 >= m.FossilEnergyShare2 * m.TotalGenP9
+
+
 # ''' Function to attach all components to the model '''
 
 # def add_constraints_and_objective(model):

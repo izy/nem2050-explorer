@@ -50,6 +50,10 @@ from Objective_constraint_rules import ( # import objective function and constra
     ConReserveMargin_rule,
     ConMaxFossil_rule,
     ConMinFossil_rule,
+    ConFossilGenP9_rule,
+    ConTotalGenP9_rule,
+    ConMaxFossilP9_rule,
+    ConMinFossilP9_rule,
 )
 
 from data_utils_SEMModel2050 import build_dataportal # import function to build DataPortal
@@ -98,7 +102,7 @@ WEATHER_YEAR = '2011'  # GAMS lines 402-405 assign weather year 2011
 
 
 
-def build_abstract_model(scalar_values, obj_scale=1e3):
+def build_abstract_model(scalar_values, obj_scale=1e3, split_fossil=False):
     """CSIRO's AbstractModel declarations, with the 2026-27 changes.
 
     Returns the model; create an instance per scenario with create_scenario_instance()."""
@@ -267,8 +271,17 @@ def build_abstract_model(scalar_values, obj_scale=1e3):
     model.ConReserveMargin = Constraint(model.Region5, rule=ConReserveMargin_rule)
     # 2026-27: ConMaxEmisIntensity leaves the model (GAMS line 391 comments it out) and two fossil-share
     # constraints join it (nem2050 change M3).
-    model.ConMaxFossil = Constraint(rule=ConMaxFossil_rule)
-    model.ConMinFossil = Constraint(rule=ConMinFossil_rule)
+    if split_fossil:
+        # Option split_fossil (patch P9 in gams-reference): the same band through two defined totals.
+        model.FossilGenP9 = Var(domain=NonNegativeReals)
+        model.TotalGenP9 = Var(domain=NonNegativeReals)
+        model.ConFossilGenP9 = Constraint(rule=ConFossilGenP9_rule)
+        model.ConTotalGenP9 = Constraint(rule=ConTotalGenP9_rule)
+        model.ConMaxFossilP9 = Constraint(rule=ConMaxFossilP9_rule)
+        model.ConMinFossilP9 = Constraint(rule=ConMinFossilP9_rule)
+    else:
+        model.ConMaxFossil = Constraint(rule=ConMaxFossil_rule)
+        model.ConMinFossil = Constraint(rule=ConMinFossil_rule)
 
     return model
 

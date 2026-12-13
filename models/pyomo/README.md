@@ -56,6 +56,8 @@ Scenarios: `Fossil97`, `Fossil95`, `Fossil90`, `Fossil80`, `Fossil70`, `Fossil60
 
 The run writes `run-record.json`, which records the model commit, the input file's SHA-256, package versions, HiGHS options, each stage's time and peak memory, `solve_seconds` and `peak_mem_mb`. It also writes the GAMS-style report dumps, `results.csv` from `scripts/sem_results.py`, and `comparison*.csv` and `comparison*.md` from `scripts/compare_results.py` with `config/match-tolerances.json`. Add `--keep-lp` to keep the LP file for `scripts/compare_lp.py`, or `--build-only` to stop after writing it.
 
+`--highs-binary <path>` solves the LP with a separate HiGHS executable instead of highspy: for example, a build of the same HiGHS release with one documented change, such as HiPO's `kMaxBadIter`. The options go in through an options file and the solution comes back through HiGHS's raw solution file, matched to the model by column name. The run record keeps the binary's path, SHA-256 and version, and with `--highs-build <json>` the build's description too (tag, commit, patch). If run_sem.py is killed, the solver dies with it.
+
 HiGHS defaults are the settings that passed in the GAMS reference runs (HiPO, no crossover, `ipm_optimality_tolerance` 1e-4, `presolve_rule_off` 4096, `hipo_block_size` 128), with one thread, as planned for running many scenarios side by side. Run 20 used six threads, and a one-thread solve of Ren70 has not yet finished with HiPO (see above), so add `--highs threads=4` for now. Change them with `--highs name=value`. HiPO is not in the plain `highspy` wheel. It needs `highspy-extras` (Apache-2.0 and BSD-3-Clause), which `requirements.txt` pins.
 
 ### In memory: no LP file (cuOpt on a GPU, or HiGHS)

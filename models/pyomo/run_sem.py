@@ -195,7 +195,7 @@ def _build_arrays(args, record, sv, param_data):
     import SEModel2050GenCost_pyomo as sem
     import standard_form
     t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
     instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
@@ -282,7 +282,7 @@ def run_variants_stage(args, record, tmp, adir, sv, param_data) -> int:
     import standard_form
     variants = json.loads(Path(args.variants).read_text())
     t = time.time()
-    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+    model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
     instance, _ = sem.create_scenario_instance(model, param_data, args.scenario)
     record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     t = time.time()
@@ -363,6 +363,87 @@ def run_solve_stage(args, record, tmp) -> int:
     return 0 if status == "Optimal" else 1
 
 
+def _pdeathsig_kill():
+    """In the HiGHS child: die with the parent, so killing run_sem.py (pyomo-sem's stop on stall, or
+    its hard timeout) never leaves the solver running."""
+    import ctypes
+    import signal
+    ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+
+
+def read_raw_solution(path: Path):
+    """HiGHS's raw solution file (write_solution_style 0): the model status, then under
+    "# Primal solution values" the objective and "# Columns N" followed by N "name value" lines."""
+    status, objective, names, values = None, None, [], []
+    with open(path) as f:
+        lines = iter(f)
+        for line in lines:
+            line = line.strip()
+            if line == "Model status":
+                status = next(lines).strip()
+            elif line == "# Primal solution values":
+                for line in lines:
+                    line = line.strip()
+                    if line.startswith("Objective"):
+                        objective = float(line.split()[1])
+                    elif line.startswith("# Columns"):
+                        n = int(line.split()[2])
+                        for _ in range(n):
+                            name, value = next(lines).split()
+                            names.append(name)
+                            values.append(float(value))
+                        return status, objective, names, values
+    return status, objective, names, values
+
+
+def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path):
+    """Solve the LP file with an external HiGHS executable (--highs-binary). Same options as the
+    highspy path, through an options file; the log goes to highs.log as usual."""
+    import re
+    import inputs
+    binary = args.highs_binary.resolve()
+    record["solver"]["binary"] = {"path": str(binary), "sha256": inputs.sha256_of(binary)}
+    if args.highs_build is not None:
+        record["solver"]["build"] = json.loads(args.highs_build.read_text())
+    try:
+        record["solver"]["binary"]["version"] = subprocess.run(
+            [str(binary), "--version"], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()[0]
+    except Exception as e:  # noqa: BLE001  (recorded, not fatal)
+        record["solver"]["binary"]["version"] = f"unknown ({e})"
+    sol = tmp / "solution.sol"
+    opt = tmp / "highs.opt"
+    lines = [f"{k} = {v}" for k, v in options.items()]
+    lines += [f"log_file = {tmp / 'highs.log'}", "write_solution_to_file = true",
+              f"solution_file = {sol}", "write_solution_style = 0"]
+    opt.write_text("\n".join(lines) + "\n")
+    t = time.time()
+    with open(tmp / "highs.stdout", "w") as out_f:
+        rc = subprocess.run([str(binary), "--options_file", str(opt), str(lp_path)], stdout=out_f,
+                            stderr=subprocess.STDOUT, preexec_fn=_pdeathsig_kill).returncode
+    solve_seconds = time.time() - t
+    log = (tmp / "highs.log").read_text(errors="replace") if (tmp / "highs.log").exists() else ""
+    m = re.search(r"^Model status\s*:\s*(.+?)\s*$", log, re.M)
+    status = m.group(1) if m else f"no model status (rc {rc})"
+    names, values, objective = [], [], None
+    if sol.exists():
+        sol_status, objective, names, values = read_raw_solution(sol)
+        status = sol_status or status
+        sol.unlink()  # 3 million lines; the levels go into results.csv
+    it = re.search(r"HiPO iterations:\s*(\d+)", log) or re.search(r"IPM\s+iterations:\s*(\d+)", log)
+    record["solve_seconds"] = round(solve_seconds, 2)
+    record["result"] = {
+        "model_status": status,
+        "objective_scaled": objective,
+        "objective": objective * args.obj_scale if objective is not None else None,
+        "ipm_iterations": int(it.group(1)) if it else None,
+        "primal_dual_gap": None,
+        "max_primal_infeasibility": None,
+        "max_dual_infeasibility": None,
+        "binary_return_code": rc,
+    }
+    return status, names, values
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gdx", help="GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx")
@@ -379,6 +460,9 @@ def main() -> int:
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
+    ap.add_argument("--split-fossil", action="store_true",
+                    help="restate ConMaxFossil and ConMinFossil through two defined totals, as patch P9 in gams-reference "
+                         "(same feasible set and optimum, a different matrix for the solver)")
     ap.add_argument("--variants", type=Path, help="--stage variants: JSON file of variants, {name: [change, ...]} (see loaded.py)")
     ap.add_argument("--check-variants", action="store_true", help="--stage variants: compile the whole model for the first variant and confirm only c moved")
     ap.add_argument("--solve-variants", action="store_true", help="--stage solve: after the base, solve each variant in <arrays>/variants.npz")
@@ -387,7 +471,16 @@ def main() -> int:
     ap.add_argument("--arrays", type=Path, help="folder for arrays.npz, solution.npy and the stage records (--stage build, solve, check)")
     ap.add_argument("--from-lp", type=Path, help="solve this LP file (from an earlier --keep-lp or --build-only run "
                     "of the same inputs and scenario) instead of building it again")
+    ap.add_argument("--highs-binary", type=Path,
+                    help="--solver highs: solve the LP with this HiGHS executable instead of highspy (a build of the "
+                    "same release with one documented change, e.g. HiPO's kMaxBadIter); options go in through an "
+                    "options file and the solution comes back through HiGHS's raw solution file, matched by name")
+    ap.add_argument("--highs-build", type=Path,
+                    help="with --highs-binary: JSON describing the build (tag, commit, patch, binary checksum), "
+                    "copied into the run record")
     args = ap.parse_args()
+    if args.highs_binary is not None and args.solver != "highs":
+        raise SystemExit("--highs-binary is for --solver highs (the LP-file path)")
     if args.stage != "all" and (args.solver == "highs" or args.arrays is None):
         raise SystemExit("--stage build, solve or check needs --solver cuopt or highs-mem and --arrays")
     if args.stage == "variants" and args.variants is None:
@@ -408,6 +501,7 @@ def main() -> int:
         "scenario": args.scenario, "objective_scaled_by": f"1/{args.obj_scale:g}",
         "python": platform.python_version(), "ld_preload": os.environ.get("LD_PRELOAD"),
         "stages": {}, "_t0": time.time(),
+        "model_options": {"split_fossil": args.split_fossil},
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
@@ -439,7 +533,7 @@ def main() -> int:
                              "bytes": lp_path.stat().st_size}
     else:
         t = time.time()
-        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale)
+        model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
         instance, pd_ = sem.create_scenario_instance(model, param_data, args.scenario)
         record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
 
@@ -460,6 +554,15 @@ def main() -> int:
     options["time_limit"] = args.time_limit
     options.update(parse_option(s) for s in args.highs)
     record["solver"] = {"name": "HiGHS", "options": options}
+
+    if args.highs_binary is not None:
+        status, names, values = _solve_with_binary(args, record, options, lp_path, tmp)
+        if not args.keep_lp:
+            lp_path.unlink()
+        from names import gams_name
+        levels = {gams_name(n): v for n, v in zip(names, values) if n.startswith(WANTED)}
+        del names, values
+        return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
 
     h = highspy.Highs()
     t = time.time()
