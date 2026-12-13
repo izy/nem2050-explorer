@@ -200,5 +200,23 @@ class Loaded(unittest.TestCase):
             np.testing.assert_array_equal(lm2.objective()[0], c2)
 
 
+class RawSolution(unittest.TestCase):
+    """--highs-binary reads the solution back from HiGHS's raw solution file (write_solution_style 0)."""
+
+    def test_read_raw_solution(self):
+        import run_sem
+        text = ("Model status\nOptimal\n\n# Primal solution values\nFeasible\nObjective 8\n# Columns 2\n"
+                "ElecEnergyProd(USCBlack_NQ_1) 4\nTxCap(NQ_CQ) 0\n# Rows 1\nc1 4\n\n# Dual solution values\n"
+                "Feasible\n# Columns 2\nElecEnergyProd(USCBlack_NQ_1) 0\nTxCap(NQ_CQ) 1\n")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "s.sol"
+            p.write_text(text)
+            status, obj, names, values = run_sem.read_raw_solution(p)
+        self.assertEqual(status, "Optimal")
+        self.assertEqual(obj, 8.0)
+        self.assertEqual(names, ["ElecEnergyProd(USCBlack_NQ_1)", "TxCap(NQ_CQ)"])
+        self.assertEqual(values, [4.0, 0.0])
+
+
 if __name__ == "__main__":
     unittest.main()
