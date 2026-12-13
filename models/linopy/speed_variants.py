@@ -254,21 +254,46 @@ def stage1(gdx: str, scen: str, coarse: int, block: int, threshold: int, binary:
     return caps, rec
 
 
-def fix_capacities(m, caps: dict) -> int:
-    """Fix the full model's capacity columns at stage 1's values."""
-    n = 0
+PEAKING = tuple(sem.PeakingGenTech_list)  # OCGTgas, RecipGas, RecipH2: left free by fixN
+
+
+def tidy_capacities(caps: dict, pd_: dict) -> dict:
+    """Make stage 1's interior-point values exactly feasible for the capacity-only rows: values under
+    1e-3 MW to 0, TxCap symmetric (ConTxSymmetry, the mean of the two directions), ElecConvCap within
+    RenCapMax (ConMaxRen) and ElecStoCap(HydPump159, SNSW) at 0 (ConMaxPHES159)."""
+    out = {k: (0.0 if v < 1e-3 else v) for k, v in caps.items()}
+    for (fam, key), v in list(out.items()):
+        if fam == "TxCap":
+            a, b = key
+            out[(fam, key)] = (v + out.get((fam, (b, a)), v)) / 2
+        elif fam == "ElecConvCap" and key[0] in sem.VREGenTech_list:
+            cap = pd_.get("RenCapMax", {}).get(key)
+            if cap is not None:
+                out[(fam, key)] = min(v, float(cap))
+    out[("ElecStoCap", ("HydPump159", "SNSW"))] = 0.0
+    return out
+
+
+def fix_capacities(m, caps: dict, free: tuple = ()) -> dict:
+    """Fix the full model's capacity columns at caps, except ElecConvCap of the techs in free,
+    which keep their own bounds (lower bound 0)."""
+    n = {"fixed": 0, "free": 0}
     for fam in CAPACITY:
         var = m.variables[fam]
         lab = var.labels
         coords = [[str(c) for c in lab.coords[d].values] for d in lab.dims]
-        arr = np.zeros(lab.shape)
+        lo = np.zeros(lab.shape)
+        hi = np.full(lab.shape, np.inf)
         v = np.asarray(lab.values)
         for pos in zip(*np.nonzero(v >= 0)):
-            arr[pos] = caps[(fam, tuple(coords[k][i] for k, i in enumerate(pos)))]
-            n += 1
-        da = lab.copy(data=arr)
-        var.lower = da
-        var.upper = da
+            key = tuple(coords[k][i] for k, i in enumerate(pos))
+            if fam == "ElecConvCap" and key[0] in free:
+                n["free"] += 1
+                continue
+            lo[pos] = hi[pos] = caps[(fam, key)]
+            n["fixed"] += 1
+        var.lower = lab.copy(data=lo)
+        var.upper = lab.copy(data=hi)
     return n
 
 
@@ -303,7 +328,9 @@ def main() -> int:
     t = time.time()
     m, prov, sv = build(a.gdx, a.scenario, coarse)
     if fix:
-        rec["fixed_capacity_columns"] = fix_capacities(m, caps)
+        pd_ = sem.scenario_param_data(inputs.load_gdx(a.gdx)[1], a.scenario, sem.WEATHER_YEAR, sv=sv)
+        rec["capacity_columns"] = fix_capacities(m, tidy_capacities(caps, pd_), free=PEAKING)
+        rec["left_free"] = f"ElecConvCap of {', '.join(PEAKING)}"
     rec["inputs"] = prov
     rec["dt_hours"] = float(sv["dt"])
     rec["build_seconds"] = round(time.time() - t, 2)
