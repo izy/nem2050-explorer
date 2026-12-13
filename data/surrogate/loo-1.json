@@ -1,0 +1,157 @@
+{
+ "item": 14,
+ "library": "data/targets/gencost-2026-27-draft-slcoe.csv",
+ "input": "renewable share target (%)",
+ "share": {
+  "Fossil97": 3,
+  "Fossil95": 5,
+  "Fossil90": 10,
+  "Fossil80": 20,
+  "Fossil70": 30,
+  "Fossil60": 40,
+  "Even": 50,
+  "Ren60": 60,
+  "Ren70": 70,
+  "Ren80": 80,
+  "Ren90": 90,
+  "Ren95": 95,
+  "Ren97": 97
+ },
+ "methods": [
+  "linear",
+  "pchip",
+  "poly2",
+  "poly3"
+ ],
+ "seconds_per_prediction": 6.472940564903842e-05,
+ "summary": {
+  "linear": {
+   "total_annual_cost_pct_interior": {
+    "mean_abs": 0.75,
+    "max_abs": 2.87,
+    "worst": "Ren90"
+   },
+   "total_annual_cost_pct_ends": {
+    "mean_abs": 0.34,
+    "max_abs": 0.55,
+    "worst": "Ren97"
+   },
+   "average_cost_pct_interior": {
+    "mean_abs": 0.75,
+    "max_abs": 2.81,
+    "worst": "Ren90"
+   },
+   "average_cost_pct_ends": {
+    "mean_abs": 0.32,
+    "max_abs": 0.57,
+    "worst": "Ren97"
+   },
+   "generation_mix_pp_ends": {
+    "mean_abs": 0.19,
+    "max_abs": 1.22,
+    "worst": "Onshore wind in Ren97"
+   },
+   "generation_mix_pp_interior": {
+    "mean_abs": 0.28,
+    "max_abs": 2.33,
+    "worst": "CCGT in Fossil60"
+   }
+  },
+  "pchip": {
+   "total_annual_cost_pct_interior": {
+    "mean_abs": 0.26,
+    "max_abs": 1.46,
+    "worst": "Ren90"
+   },
+   "total_annual_cost_pct_ends": {
+    "mean_abs": 0.1,
+    "max_abs": 0.14,
+    "worst": "Ren97"
+   },
+   "average_cost_pct_interior": {
+    "mean_abs": 0.27,
+    "max_abs": 1.4,
+    "worst": "Ren90"
+   },
+   "average_cost_pct_ends": {
+    "mean_abs": 0.09,
+    "max_abs": 0.16,
+    "worst": "Ren97"
+   },
+   "generation_mix_pp_ends": {
+    "mean_abs": 0.19,
+    "max_abs": 1.21,
+    "worst": "Onshore wind in Ren97"
+   },
+   "generation_mix_pp_interior": {
+    "mean_abs": 0.22,
+    "max_abs": 2.1,
+    "worst": "Black coal USC in Ren70"
+   }
+  },
+  "poly2": {
+   "total_annual_cost_pct_interior": {
+    "mean_abs": 1.82,
+    "max_abs": 3.84,
+    "worst": "Ren80"
+   },
+   "total_annual_cost_pct_ends": {
+    "mean_abs": 3.35,
+    "max_abs": 5.02,
+    "worst": "Ren97"
+   },
+   "average_cost_pct_interior": {
+    "mean_abs": 1.81,
+    "max_abs": 3.87,
+    "worst": "Ren80"
+   },
+   "average_cost_pct_ends": {
+    "mean_abs": 3.33,
+    "max_abs": 4.99,
+    "worst": "Ren97"
+   },
+   "generation_mix_pp_ends": {
+    "mean_abs": 1.0,
+    "max_abs": 5.57,
+    "worst": "OCGT in Ren97"
+   },
+   "generation_mix_pp_interior": {
+    "mean_abs": 0.73,
+    "max_abs": 5.34,
+    "worst": "CCGT in Fossil60"
+   }
+  },
+  "poly3": {
+   "total_annual_cost_pct_interior": {
+    "mean_abs": 0.97,
+    "max_abs": 2.82,
+    "worst": "Ren90"
+   },
+   "total_annual_cost_pct_ends": {
+    "mean_abs": 2.01,
+    "max_abs": 2.79,
+    "worst": "Ren97"
+   },
+   "average_cost_pct_interior": {
+    "mean_abs": 0.97,
+    "max_abs": 2.76,
+    "worst": "Ren90"
+   },
+   "average_cost_pct_ends": {
+    "mean_abs": 2.01,
+    "max_abs": 2.78,
+    "worst": "Ren97"
+   },
+   "generation_mix_pp_ends": {
+    "mean_abs": 0.61,
+    "max_abs": 3.31,
+    "worst": "Solar PV in Ren97"
+   },
+   "generation_mix_pp_interior": {
+    "mean_abs": 0.44,
+    "max_abs": 3.62,
+    "worst": "CCGT in Fossil60"
+   }
+  }
+ }
+}
