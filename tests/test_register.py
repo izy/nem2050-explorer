@@ -79,7 +79,9 @@ class TestRanges(unittest.TestCase):
             for field in ("assumption", "csiro_default", "low_test", "high_test", "low_source", "high_source",
                           "source_status", "csiro_choice_cuts"):
                 self.assertTrue(r[field].strip(), f"{r['id']} has no {field}")
-            self.assertTrue(r["source_status"].startswith(("opened", "to confirm")), r["id"])
+            self.assertTrue(r["source_status"].startswith(("opened", "to confirm", "our assumption")), r["id"])
+            if "our assumption" in r["source_status"]:  # say so where the value is used, with the reasoning
+                self.assertIn("our assumption", (r["low_source"] + r["high_source"]).lower(), r["id"])
 
 
 class Document(unittest.TestCase):
