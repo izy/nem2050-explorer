@@ -7,7 +7,7 @@ gives each 2-hour period h one half-hour, 4h (the last of the four). The same sh
 hourly map in columns B:C (half-hour 2h to hour h) and a 4-hourly one in H:I; the sheet notes
 that "SEM is a 2 hourly model and so only columns E and F are uploaded".
 
-build() makes the traces at a step of 2, 1 or 0.5 hours, either the way SEM does ("sample": the
+build() makes the traces at a step of 4, 2, 1 or 0.5 hours, either the way SEM does ("sample": the
 last half-hour of each period) or as the mean of the period's half-hours ("mean"). As in
 LoadData2050.gms lines 436-446, for every step and method:
 
@@ -40,7 +40,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STEPS = {2.0: 4, 1.0: 2, 0.5: 1}  # step in hours: half-hours per period
+STEPS = {4.0: 8, 2.0: 4, 1.0: 2, 0.5: 1}  # step in hours: half-hours per period (4-hourly: HourMapSet H:I)
 METHODS = ("sample", "mean")
 HALF_HOURS = 17520  # 365 days: HourMapSet maps half-hours 1 to 17520 (the sources have 17568)
 HYDRO_FACTOR = 2.0  # MWh per half-hour to MW
@@ -122,7 +122,7 @@ def build(dd: dict, vre: dict, hydro: dict, cfa: dict, weather_year: str, step: 
 
 
 def tag(step: float) -> str:
-    return {2.0: "2h", 1.0: "1h", 0.5: "30min"}[float(step)]
+    return {4.0: "4h", 2.0: "2h", 1.0: "1h", 0.5: "30min"}[float(step)]
 
 
 def file_name(weather_year: str, step: float, method: str) -> str:

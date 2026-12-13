@@ -945,10 +945,14 @@
      "weather_year": "2025"
     },
     "multi_year": {
-     "label": "Several weather years in one run",
+     "label": "One system operated through 2011, 2017 and 2019",
      "changes": [],
-     "requires": [
-      "A multi-year model: periods and storage over several years"
+     "requires": [],
+     "note": "2011: lowest solar output of the 15 years, CSIRO's year; 2017: lowest onshore wind; 2019: highest solar and wind together (capacity factors weighted by RenCapMax, our check of the .gdx). The choice of three years is ours; the model is three times the 2-hourly model's size",
+     "weather_years": [
+      "2011",
+      "2017",
+      "2019"
      ]
     }
    }
@@ -1585,6 +1589,23 @@
      "requires": [
       "A multi-year pathway model"
      ]
+    },
+    "build_cap": {
+     "label": "2050 snapshot with new utility-scale wind and solar capped at 144 GW (6 GW a year for 24 years)",
+     "changes": [],
+     "requires": [],
+     "note": "6 GW a year: AEMO's 2024 Draft ISP Step Change build need (Clean Energy Council, 15 December 2023). 24 years (2027 to 2050) and applying it as one cumulative cap on the snapshot are our assumption: it limits the total, not the timing",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "SolLargePV",
+        "WindOn",
+        "WindOffFix",
+        "WindOffFloat"
+       ],
+       "mw": 144000.0
+      }
+     }
     }
    }
   },

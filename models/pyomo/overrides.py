@@ -32,7 +32,8 @@ annuity factors are computed again with LoadData2050.gms lines 483-485:
 A case may also set "weather_year" (2011 to 2025), "model": options for extensions.py (model
 changes that are off unless asked for), "traces": {"step_hours": 2, 1 or 0.5, "method": "sample"
 or "mean"} (traces.py: dt becomes the step and the demand, wind, solar and hydro traces come from
-a file scripts/build_traces.py writes), and list "requires": model changes it needs that are not
+a file scripts/build_traces.py writes), "weather_years": [2011, ...] (multiyear.py: one system
+operated through several weather years), and list "requires": model changes it needs that are not
 built yet. A case with an empty "requires" is run-ready, unless it is "report_only": the name of a
 script that computes the case from a solved run's results, with no solve of its own.
 """
@@ -109,6 +110,9 @@ def apply_scalars(case: dict, sv: dict) -> dict:
     """The scalar values the abstract model is built with, after the case's scalar changes."""
     sv = dict(sv)
     touched = False
+    if case.get("weather_years"):  # change T4: several weather years in one run
+        import multiyear
+        sv["WeatherYearCount"] = len(multiyear.check_case(case))
     if case.get("traces"):  # change T3: dt is the traces' step
         import traces
         sv["dt"], _ = traces.check_spec(case["traces"])

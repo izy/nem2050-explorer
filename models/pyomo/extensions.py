@@ -23,6 +23,10 @@ Options:
                                      regions its annual energy is at most s x that region's annual
                                      demand (C18)
     "deactivate": [name, ...]        named constraints off, such as ConMaxPHES159 (C17)
+    "max_new_capacity_mw": {"techs": [...], "mw": x}
+                                     new capacity of the listed technologies, summed over regions,
+                                     at most x MW (ConMaxNewBuild): a cumulative build-rate cap on
+                                     the 2050 snapshot (C19)
     "copperplate_within_states": true
                                      links between two sub-regions of the same NEM region (state)
                                      have no flow limit (their ConMaxElecTx rows are off) and no
@@ -39,7 +43,7 @@ from __future__ import annotations
 
 GAS_GEN_TECH = ("CCGTgas", "OCGTgas", "CCGTgasCCS", "RecipGas")
 OPTIONS = ("fossil_share", "carbon_price", "intensity_limit", "gas_generation_cap_mwh", "unserved_energy", "deactivate",
-           "copperplate_within_states")
+           "copperplate_within_states", "max_new_capacity_mw")
 
 
 def intra_state_pairs(rmap) -> set:
@@ -113,6 +117,16 @@ def apply(instance, options: dict) -> list:
         m.ConMaxUnservedEnergy = Constraint(m.Region5, rule=cap)
         extra_cost += m.UnservedEnergyCost * sum(m.UnservedEnergy[r, h] * m.dt for r in m.Region for h in m.h)
         log.append({"unserved_energy": {"cost": float(u["cost"]), "cap_share": float(u["cap_share"])}})
+
+    if "max_new_capacity_mw" in options:
+        b = options["max_new_capacity_mw"]
+        techs = list(b["techs"])
+        unknown_t = [t for t in techs if t not in m.GenTech]
+        if unknown_t:
+            raise ValueError(f"max_new_capacity_mw: unknown technologies {unknown_t}")
+        m.MaxNewCapacity = Param(mutable=True, initialize=float(b["mw"]))
+        m.ConMaxNewBuild = Constraint(expr=sum(m.ElecConvCap[t, r] for t in techs for r in m.Region) <= m.MaxNewCapacity)
+        log.append({"max_new_capacity_mw": float(b["mw"]), "technologies": techs})
 
     if options.get("copperplate_within_states"):
         if "unserved_energy" in options:
