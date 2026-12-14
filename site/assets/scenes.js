@@ -13,7 +13,7 @@ const SCENES = (() => {
   const sun = (x, y, cls = "") => at(x, y,
     `<g class="rays">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="0" y1="-13" x2="0" y2="-18" transform="rotate(${a})"/>`).join("")}</g><circle r="9"/>`,
     `sun ${cls}`);
-  const moon = (x, y) => at(x, y, `<path d="M4,-9 A9,9 0 1,0 4,9 A7,7 0 1,1 4,-9Z"/>`, "moon");
+  const moon = (x, y) => at(x, y, `<circle class="disc" r="9"/><circle class="cut" cx="5" cy="-3" r="8"/>`, "moon");
   const cloud = (x, y, cls = "") => at(x, y,
     `<path d="M-14,4 a6,6 0 0,1 2,-11 a8,8 0 0,1 15,-3 a6,6 0 0,1 10,6 a5,5 0 0,1 -1,8Z"/>`, `cloud ${cls}`);
   const blade = (a, len) => `<path d="M0,0 C2.2,-4 1.6,-${len * 0.6} 0,-${len} C-1.6,-${len * 0.6} -2.2,-4 0,0Z" transform="rotate(${a})"/>`;

@@ -227,7 +227,7 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 .scene .blades, .scene .hand { transform-origin: 0 0; }
 .scene .ground { stroke: var(--rule); stroke-width: 1.5; }
 .scene .sun circle { fill: #f5b841; } .scene .rays line { stroke: #f5b841; stroke-width: 2; stroke-linecap: round; }
-.scene .moon path { fill: #e8e2c8; }
+.scene .moon .disc { fill: #e8e2c8; } .scene .moon .cut { fill: #0a1220; }
 .scene .cloud path { fill: #9aa5ad; }
 .scene .pole, .scene .blades path, .scene .hub { fill: #dfe4e7; }
 .scene .pv { fill: #1f3f6e; stroke: #6fa0e6; } .scene .pvline { stroke: #6fa0e6; stroke-width: .6; fill: none; } .scene .leg { stroke: var(--text-secondary); }
