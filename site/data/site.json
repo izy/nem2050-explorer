@@ -198,6 +198,96 @@
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
       "test_id": "C05/high"
      }
+    },
+    {
+     "annual_change_m": 2746.0,
+     "annual_change_pct": 8.541,
+     "average_cost_from_published": 138.28,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "aemo_by_technology",
+     "change_pct": 8.541,
+     "change_per_mwh": 10.887,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "annual capital charge of 6 technologies × 1.05 to 1.46"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "storage annual capital charge of 7 technologies × 1.09 to 1.28"
+       },
+       {
+        "kind": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 150 up, storage capacity 90 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 46.87,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Finance cost by technology, as AEMO sets it: 7% to 10.5% a year depending on the technology (coal and gas dearest) instead of 7% for all; transmission stays at 7%."
+     },
+     "label": "AEMO's rates: 7% to 10.5% a year depending on the technology, coal and gas dearest",
+     "mix_moves": [
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Gas",
+       17.6
+      ],
+      [
+       "Wind",
+       -1.3
+      ],
+      [
+       "Solar",
+       1.2
+      ],
+      [
+       "Hydro",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 27.41,
+      "Hydro": 6.37,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.88,
+      "Wind": 49.34
+     },
+     "record": {
+      "gpu_run_id": "49244501563",
+      "nuc_annual_cost_rel_diff": -1.51e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "aemo_by_technology",
+      "summary": "Ren70 C05 aemo_by_technology cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 113.88 s, solve 193.44 s, total 359.8 s, feasible true, US$ 0.251"
+     },
+     "run": "data/results/batch-b/results.json#C05/aemo_by_technology",
+     "short": "AEMO's rates by technology",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C05/aemo_by_technology"
+     }
     }
    ],
    "csiro": "7% a year, after inflation.",
@@ -208,9 +298,476 @@
     23.905
    ],
    "short_title": "Cost of borrowing",
-   "tested": 2,
+   "tested": 3,
    "title": "The cost of borrowing (the discount rate)",
    "why_it_matters": null
+  },
+  {
+   "being_checked": 1,
+   "cases": [
+    {
+     "case": "no_target",
+     "confidence": "being_checked",
+     "label": "No fixed share and no carbon price: the model picks the cheapest mix",
+     "note": "The cheapest mix is close to the 70% mix, with a little more coal.",
+     "short": "Model picks the cheapest mix"
+    },
+    {
+     "annual_change_m": 503.0,
+     "annual_change_pct": 1.563,
+     "average_cost_from_published": 129.39,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": 1.563,
+     "change_per_mwh": 1.993,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "carbon price of 35 $/tCO2e on every tonne emitted"
+       },
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 37.25,
+     "intent": {
+      "expected_cost": "either",
+      "label": "A carbon price instead of the target: the requirement that fossil fuels supply 30% of energy (what makes this Renewable 70%) is removed, and fossil generation pays 35 $ a tonne of CO2e."
+     },
+     "label": "Carbon price of $35 a tonne instead of a fixed share",
+     "mix_moves": [
+      [
+       "Coal",
+       -10.9
+      ],
+      [
+       "Solar",
+       5.7
+      ],
+      [
+       "Gas",
+       2.7
+      ],
+      [
+       "Wind",
+       2.6
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 6.69,
+      "Gas": 12.5,
+      "Hydro": 6.19,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 21.39,
+      "Wind": 53.24
+     },
+     "record": {
+      "gpu_run_id": "49245777580",
+      "nuc_annual_cost_rel_diff": -2.63e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C20 low cuOpt pdlp 1E-7: Optimal, build 183.91 s (cached), solve 340.12 s, total 590.24 s, feasible true, US$ 0.425"
+     },
+     "run": "data/results/batch-b/results.json#C20/low",
+     "short": "$35 a tonne carbon price",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/low"
+     }
+    },
+    {
+     "annual_change_m": 672.0,
+     "annual_change_pct": 2.09,
+     "average_cost_from_published": 130.06,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low_upper",
+     "change_pct": 2.09,
+     "change_per_mwh": 2.664,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "carbon price of 40 $/tCO2e on every tonne emitted"
+       },
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 32.99,
+     "intent": {
+      "expected_cost": "either",
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 40 $ a tonne of CO2e."
+     },
+     "label": "Carbon price of $40 a tonne instead of a fixed share",
+     "mix_moves": [
+      [
+       "Coal",
+       -11.5
+      ],
+      [
+       "Solar",
+       6.4
+      ],
+      [
+       "Wind",
+       2.7
+      ],
+      [
+       "Gas",
+       2.6
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 6.04,
+      "Gas": 12.43,
+      "Hydro": 6.17,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 22.02,
+      "Wind": 53.34
+     },
+     "record": {
+      "gpu_run_id": "49245888759",
+      "nuc_annual_cost_rel_diff": -2.63e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C20 low_upper cuOpt pdlp 1E-7: Optimal, build 178.3 s (cached), solve 739.13 s, total 985.08 s, feasible true, US$ 0.913"
+     },
+     "run": "data/results/batch-b/results.json#C20/low_upper",
+     "short": "$40 a tonne carbon price",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/low_upper"
+     }
+    },
+    {
+     "annual_change_m": 3117.0,
+     "annual_change_pct": 9.695,
+     "average_cost_from_published": 139.75,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high_lower",
+     "change_pct": 9.695,
+     "change_per_mwh": 12.359,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "carbon price of 316 $/tCO2e on every tonne emitted"
+       },
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 11.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e."
+     },
+     "label": "Carbon price of $316 a tonne instead of a fixed share",
+     "mix_moves": [
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Solar",
+       15.8
+      ],
+      [
+       "Wind",
+       5.3
+      ],
+      [
+       "Gas",
+       -2.8
+      ],
+      [
+       "Hydro",
+       -0.8
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 7.02,
+      "Hydro": 5.53,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 31.49,
+      "Wind": 55.95
+     },
+     "record": {
+      "gpu_run_id": "49245995926",
+      "nuc_annual_cost_rel_diff": -2.63e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C20 high_lower cuOpt pdlp 1E-7: Optimal, build 180.84 s (cached), solve 374.91 s, total 622.97 s, feasible true, US$ 0.47"
+     },
+     "run": "data/results/batch-b/results.json#C20/high_lower",
+     "short": "$316 a tonne carbon price",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/high_lower"
+     }
+    },
+    {
+     "annual_change_m": 7119.0,
+     "annual_change_pct": 22.143,
+     "average_cost_from_published": 155.61,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 22.143,
+     "change_per_mwh": 28.226,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "carbon price of 517 $/tCO2e on every tonne emitted"
+       },
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 1.59,
+     "intent": {
+      "expected_cost": "either",
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 517 $ a tonne of CO2e."
+     },
+     "label": "Carbon price of $517 a tonne instead of a fixed share",
+     "mix_moves": [
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Solar",
+       16.8
+      ],
+      [
+       "Gas",
+       -9.0
+      ],
+      [
+       "Hydrogen",
+       5.5
+      ],
+      [
+       "Wind",
+       5.0
+      ],
+      [
+       "Hydro",
+       -0.8
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 0.82,
+      "Hydro": 5.48,
+      "Hydrogen": 5.54,
+      "Nuclear": 0.0,
+      "Solar": 32.47,
+      "Wind": 55.69
+     },
+     "record": {
+      "gpu_run_id": "49246105299",
+      "nuc_annual_cost_rel_diff": -2.63e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C20 high cuOpt pdlp 1E-7: Optimal, build 167.6 s (cached), solve 768.74 s, total 999.21 s, feasible true, US$ 0.951"
+     },
+     "run": "data/results/batch-b/results.json#C20/high",
+     "short": "$517 a tonne carbon price",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/high"
+     }
+    },
+    {
+     "annual_change_m": 2895.0,
+     "annual_change_pct": 9.004,
+     "average_cost_from_published": 138.87,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "intensity",
+     "change_pct": 9.004,
+     "change_per_mwh": 11.477,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "emissions intensity limit added (the data's 2025-26 limit)"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,627 and 3,351,210",
+       "rows added: ConMaxEmisIntensity 1",
+       "rows removed: fossil share ceiling 1, fossil share floor 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 12.61,
+     "intent": {
+      "expected_cost": "either",
+      "label": "An emissions limit instead of the target: the 30% fossil share requirement is removed, and emissions are held to at most 0.05 tonnes of CO2e per MWh on average."
+     },
+     "label": "A strict limit on emissions instead of a fixed share",
+     "mix_moves": [
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Solar",
+       15.5
+      ],
+      [
+       "Wind",
+       5.1
+      ],
+      [
+       "Gas",
+       -2.3
+      ],
+      [
+       "Hydro",
+       -0.7
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 7.47,
+      "Hydro": 5.61,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 31.18,
+      "Wind": 55.73
+     },
+     "record": {
+      "gpu_run_id": "49246215088",
+      "nuc_annual_cost_rel_diff": -2.63e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C20 intensity cuOpt pdlp 1E-7: Optimal, build 162.61 s (cached), solve 395.78 s, total 619.75 s, feasible true, US$ 0.493"
+     },
+     "run": "data/results/batch-b/results.json#C20/intensity",
+     "short": "Emissions limit",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/intensity"
+     }
+    }
+   ],
+   "csiro": "A fixed fossil share (30% here); no carbon price.",
+   "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
+   "id": "C20",
+   "range_pct": [
+    1.563,
+    22.143
+   ],
+   "short_title": "Fixed or cheapest mix",
+   "tested": 5,
+   "title": "A fixed mix, or the cheapest mix",
+   "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
   },
   {
    "being_checked": 0,
@@ -410,6 +967,441 @@
    "short_title": "First nuclear plants",
    "tested": 2,
    "title": "If the first nuclear plants are built",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -2073.0,
+     "annual_change_pct": -6.448,
+     "average_cost_from_published": 119.19,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -6.448,
+     "change_per_mwh": -8.219,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.697"
+       },
+       {
+        "kind": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: hourly generation 262,800 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 46.0,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Cheaper gas: 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price)."
+     },
+     "label": "A low gas price",
+     "mix_moves": [
+      [
+       "Gas",
+       17.8
+      ],
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Wind",
+       -0.3
+      ],
+      [
+       "Hydro",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 27.62,
+      "Hydro": 6.37,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.35
+     },
+     "record": {
+      "gpu_run_id": "49245220022",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": null,
+      "summary": "Ren70 C13 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 163.18 s, solve 140.19 s, total 369.04 s, feasible true, US$ 0.193"
+     },
+     "run": "data/results/batch-b/results.json#C13/low",
+     "short": "Cheaper gas",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C13/low"
+     }
+    },
+    {
+     "annual_change_m": 783.0,
+     "annual_change_pct": 2.435,
+     "average_cost_from_published": 130.5,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 2.435,
+     "change_per_mwh": 3.104,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3"
+       },
+       {
+        "kind": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: hourly generation 262,800 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 56.19,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Dearer gas: 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price)."
+     },
+     "label": "A high gas price",
+     "mix_moves": [
+      [
+       "Gas",
+       -3.8
+      ],
+      [
+       "Coal",
+       3.7
+      ],
+      [
+       "Solar",
+       1.3
+      ],
+      [
+       "Wind",
+       -1.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 21.24,
+      "Gas": 5.94,
+      "Hydro": 6.27,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.94,
+      "Wind": 49.6
+     },
+     "record": {
+      "gpu_run_id": "49245327750",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": null,
+      "summary": "Ren70 C13 high cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 153.62 s, solve 154.86 s, total 371.79 s, feasible true, US$ 0.206"
+     },
+     "run": "data/results/batch-b/results.json#C13/high",
+     "short": "Dearer gas",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C13/high"
+     }
+    },
+    {
+     "annual_change_m": 245.0,
+     "annual_change_pct": 0.761,
+     "average_cost_from_published": 128.37,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "supply_cap",
+     "change_pct": 0.761,
+     "change_per_mwh": 0.97,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "gas-fired generation capped at 13.2 TWh a year"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxGasGeneration 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 58.02,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Limited gas: all gas-fired power stations together may generate at most 13.2 TWh a year, the NEM's 2022 level."
+     },
+     "label": "A limit on how much gas can be burned",
+     "mix_moves": [
+      [
+       "Gas",
+       -5.1
+      ],
+      [
+       "Coal",
+       4.8
+      ],
+      [
+       "Solar",
+       1.9
+      ],
+      [
+       "Wind",
+       -1.6
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 22.39,
+      "Gas": 4.71,
+      "Hydro": 6.27,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 17.53,
+      "Wind": 49.09
+     },
+     "record": {
+      "gpu_run_id": "49246326991",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": null,
+      "summary": "Ren70 C13 supply_cap cuOpt pdlp 1E-7: Optimal, build 148.62 s (cached), solve 209.49 s, total 416.88 s, feasible true, US$ 0.269"
+     },
+     "run": "data/results/batch-b/results.json#C13/supply_cap",
+     "short": "Gas limited to its 2022 level",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C13/supply_cap"
+     }
+    }
+   ],
+   "csiro": "Mid-range price, unlimited gas.",
+   "detail": "A mid-range gas price, with as much gas as the model wants.",
+   "id": "C13",
+   "range_pct": [
+    -6.448,
+    2.435
+   ],
+   "short_title": "Gas price and supply",
+   "tested": 3,
+   "title": "Gas price and supply",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -527.0,
+     "annual_change_pct": -1.64,
+     "average_cost_from_published": 125.31,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -1.64,
+     "change_per_mwh": -2.091,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "renewable zone transmission cost in 13 places × 0.75"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "interconnector cost in 32 places × 0.75"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 down, transmission capacity 32 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.8,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Cheaper transmission: new interconnectors and renewable zone connections cost a quarter less."
+     },
+     "label": "75% of those costs",
+     "mix_moves": [
+      [
+       "Gas",
+       -1.3
+      ],
+      [
+       "Coal",
+       1.1
+      ],
+      [
+       "Wind",
+       0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.67,
+      "Gas": 8.44,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.94
+     },
+     "record": {
+      "gpu_run_id": "49245552803",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": null,
+      "summary": "Ren70 C11 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 166.25 s, solve 193.55 s, total 424.75 s, feasible true, US$ 0.256"
+     },
+     "run": "data/results/batch-b/results.json#C11/low",
+     "short": "A quarter cheaper",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C11/low"
+     }
+    },
+    {
+     "annual_change_m": 1812.0,
+     "annual_change_pct": 5.637,
+     "average_cost_from_published": 134.58,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 5.637,
+     "change_per_mwh": 7.186,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "renewable zone transmission cost in 13 places × 2"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "interconnector cost in 32 places × 2"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 up, transmission capacity 32 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.75,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Dearer transmission: new interconnectors and renewable zone connections cost twice as much."
+     },
+     "label": "Double those costs",
+     "mix_moves": [
+      [
+       "Gas",
+       1.8
+      ],
+      [
+       "Coal",
+       -1.7
+      ],
+      [
+       "Solar",
+       -0.9
+      ],
+      [
+       "Wind",
+       0.8
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 15.85,
+      "Gas": 11.59,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.75,
+      "Wind": 51.47
+     },
+     "record": {
+      "gpu_run_id": "49245665847",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": null,
+      "summary": "Ren70 C11 high cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 154.56 s, solve 109.1 s, total 324.61 s, feasible true, US$ 0.152"
+     },
+     "run": "data/results/batch-b/results.json#C11/high",
+     "short": "Twice as dear",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C11/high"
+     }
+    }
+   ],
+   "csiro": "AEMO's published costs.",
+   "detail": "AEMO's published transmission costs.",
+   "id": "C11",
+   "range_pct": [
+    -1.64,
+    5.637
+   ],
+   "short_title": "Transmission cost",
+   "tested": 2,
+   "title": "The cost of transmission lines",
    "why_it_matters": null
   },
   {
@@ -1087,41 +2079,6 @@
    "being_checked": 1,
    "cases": [
     {
-     "case": "no_target",
-     "confidence": "being_checked",
-     "label": "No fixed share and no carbon price: the model picks the cheapest mix",
-     "note": "The cheapest mix is close to the 70% mix, with a little more coal.",
-     "short": "Model picks the cheapest mix"
-    },
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "Carbon price of $35 a tonne instead of a fixed share"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "Carbon price of $517 a tonne instead of a fixed share"
-    },
-    {
-     "case": "intensity",
-     "confidence": "not_tested",
-     "label": "A strict limit on emissions instead of a fixed share"
-    }
-   ],
-   "csiro": "A fixed fossil share (30% here); no carbon price.",
-   "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
-   "id": "C20",
-   "range_pct": null,
-   "short_title": "Fixed or cheapest mix",
-   "tested": 0,
-   "title": "A fixed mix, or the cheapest mix",
-   "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
      "case": "build_cap",
      "confidence": "being_checked",
      "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
@@ -1251,57 +2208,6 @@
    "short_title": "Number of regions",
    "tested": 0,
    "title": "How many regions the model uses",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "75% of those costs"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "Double those costs"
-    }
-   ],
-   "csiro": "AEMO's published costs.",
-   "detail": "AEMO's published transmission costs.",
-   "id": "C11",
-   "range_pct": null,
-   "short_title": "Transmission cost",
-   "tested": 0,
-   "title": "The cost of transmission lines",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "A low gas price"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "A high gas price"
-    },
-    {
-     "case": "supply_cap",
-     "confidence": "not_tested",
-     "label": "A limit on how much gas can be burned"
-    }
-   ],
-   "csiro": "Mid-range price, unlimited gas.",
-   "detail": "A mid-range gas price, with as much gas as the model wants.",
-   "id": "C13",
-   "range_pct": null,
-   "short_title": "Gas price and supply",
-   "tested": 0,
-   "title": "Gas price and supply",
    "why_it_matters": null
   },
   {
@@ -1856,6 +2762,15 @@
   }
  ],
  "mix_thresholds_pp": {
+  "data/results/batch-b/results.json": {
+   "Coal": 0.006,
+   "Gas": 0.012,
+   "Hydro": 0.072,
+   "Hydrogen": 0.004,
+   "Nuclear": 0.0,
+   "Solar": 0.026,
+   "Wind": 0.041
+  },
   "data/results/trial-1/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,

@@ -119,17 +119,37 @@
         {
           "case": "low",
           "label": "Carbon price of $35 a tonne instead of a fixed share",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "$35 a tonne carbon price"
+        },
+        {
+          "case": "low_upper",
+          "label": "Carbon price of $40 a tonne instead of a fixed share",
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "$40 a tonne carbon price"
+        },
+        {
+          "case": "high_lower",
+          "label": "Carbon price of $316 a tonne instead of a fixed share",
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "$316 a tonne carbon price"
         },
         {
           "case": "high",
           "label": "Carbon price of $517 a tonne instead of a fixed share",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "$517 a tonne carbon price"
         },
         {
           "case": "intensity",
           "label": "A strict limit on emissions instead of a fixed share",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "Emissions limit"
         }
       ],
       "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
@@ -258,6 +278,13 @@
           "confidence": "checked",
           "result": "data/results/trial-1/results.json",
           "short": "10%"
+        },
+        {
+          "case": "aemo_by_technology",
+          "label": "AEMO's rates: 7% to 10.5% a year depending on the technology, coal and gas dearest",
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "AEMO's rates by technology"
         }
       ],
       "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
@@ -348,12 +375,16 @@
         {
           "case": "low",
           "label": "75% of those costs",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "A quarter cheaper"
         },
         {
           "case": "high",
           "label": "Double those costs",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "Twice as dear"
         }
       ],
       "detail": "AEMO's published transmission costs.",
@@ -390,17 +421,23 @@
         {
           "case": "low",
           "label": "A low gas price",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "Cheaper gas"
         },
         {
           "case": "high",
           "label": "A high gas price",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "Dearer gas"
         },
         {
           "case": "supply_cap",
           "label": "A limit on how much gas can be burned",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-b/results.json",
+          "short": "Gas limited to its 2022 level"
         }
       ],
       "detail": "A mid-range gas price, with as much gas as the model wants.",
