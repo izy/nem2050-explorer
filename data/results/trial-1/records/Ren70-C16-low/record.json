@@ -1,0 +1,85 @@
+{
+ "test": "C16",
+ "case": "low",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde"
+ },
+ "test_file_blob": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+ "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Cheaper batteries: battery build costs 30% to 34% lower (GenCost's fastest-falling path); pumped hydro unchanged.",
+  "expected_cost": "down",
+  "rule": "makes something cheaper (batteries)",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "cost:cheaper",
+   "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695",
+   "count": 3,
+   "inputs": [
+    "ElecStoCapCost"
+   ]
+  }
+ ],
+ "plain": [
+  "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695 [making something cheaper]"
+ ],
+ "kinds": [
+  "cost:cheaper"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecStoCapCost": 3
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecStoCap": {
+    "up": 0,
+    "down": 45
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  }
+ },
+ "model_plain": [
+  "costs changed: ElecStoCap 0 up 45 down"
+ ]
+}

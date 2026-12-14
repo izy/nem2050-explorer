@@ -14,8 +14,18 @@
    "reported_rows": "each of the 46 gated rows within the allowance config/match-tolerances.json gives CSIRO's checks, measured against the NUC answer instead of CSIRO's figure (scripts/compare_runs.py)"
   },
   "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only",
-  "batch_sample_covers_unsampled": "Isaac, 14 December 2026, 1:48 pm: the 6 NUC cases solved in pyomo-sem #15 are the batch's sample; a case without its own NUC check (C08 2019, whose NUC solves stalled in #15 and #16) goes on the site once it passes the automatic checks, provided every sample case agreed"
+  "batch_sample_covers_unsampled": "Isaac, 14 December 2026, 1:48 pm: the 6 NUC cases solved in pyomo-sem #15 are the batch's sample; a case without its own NUC check (C08 2019, whose NUC solves stalled in #15 and #16) goes on the site once it passes the automatic checks, provided every sample case agreed",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "intent": "each case's hand-written label, expected direction of total cost (up, down or either) and kinds of change, in data/assumptions/test-scenarios.json, written before the run",
+   "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow), stored in data/results/trial-1/records",
+   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
+   "nuc_sample": "at least one case of each kind of change, every 'either' case, every held result and the three biggest movers; NUC re-checks get 30 minutes, and a time-limited answer counts when its gap is under 1e-4, it passes 1 MW and its total cost agrees with the GPU's within 0.1%",
+   "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's six GPU and NUC pairs",
+   "tracing": "each published result carries its test ID, test-file version and model version"
+  }
  },
+ "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
  "base": {
   "gpu": {
    "annual_cost_musd": 32149.877,
@@ -42,6 +52,7 @@
    },
    "emissions_mt": 55.557
   },
+  "total_cost_musd": 32447.259,
   "gpu_checks": {
    "run_id": "49200328814",
    "status": "Optimal",
@@ -88,10 +99,19 @@
   "nuc_agreement": {
    "annual_cost_rel_diff": -1.65e-05,
    "cost_within_0_1pct": true,
+   "total_cost_rel_diff": -1.416e-05,
+   "total_cost_within_0_1pct": true,
    "gated_rows": 46,
    "rows_outside_allowance": [],
    "rows_agree": true,
-   "agrees": true
+   "agrees": true,
+   "nuc_status": {
+    "status": "Optimal",
+    "time_limited_accepted": null,
+    "gap_at_time_limit": null,
+    "hourly_balance_worst_mw": null,
+    "counts": true
+   }
   }
  },
  "assumptions": [
@@ -127,6 +147,7 @@
       },
       "emissions_mt": 57.142
      },
+     "total_cost_musd": 22996.523,
      "change_vs_base": {
       "annual_cost_musd": -9539.124,
       "annual_cost_pct": -29.671,
@@ -150,7 +171,9 @@
        "Nuclear": 0.0,
        "Batteries": 0.214,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -9450.736,
+      "total_cost_pct": -29.1265
      },
      "gpu_checks": {
       "run_id": "49208122786",
@@ -170,8 +193,101 @@
       "csiro_checks_info": "Gated rows: 46, passed 25, failed or missing 21.",
       "summary": "Ren70 C05 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 165.07 s (cached), solve 168.09 s, total 401.76 s, feasible true, US$ 0.214"
      },
+     "intent": {
+      "label": "Cheaper finance: every new power station, storage plant and transmission line is paid off at 3% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/low",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208122786"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 4.86,
+       "Gas": -5.48,
+       "Hydro": -0.09,
+       "Solar": 1.17,
+       "Wind": -0.47
+      },
+      "text": "generation share: gas −5.5 points, coal +4.9 points, solar +1.2 points, wind −0.5 points, hydro −0.09 points"
+     },
+     "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.19e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.162e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": null,
+        "counts": true
+       }
+      },
+      "needed": true,
+      "why": [
+       "covers its kind (cost scaling)",
+       "one of the three biggest movers"
+      ],
+      "done": true
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": true
     },
     {
      "end": "high",
@@ -201,6 +317,7 @@
       },
       "emissions_mt": 45.385
      },
+     "total_cost_musd": 39835.405,
      "change_vs_base": {
       "annual_cost_musd": 7685.528,
       "annual_cost_pct": 23.905,
@@ -224,7 +341,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.657,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 7388.146,
+      "total_cost_pct": 22.7697
      },
      "gpu_checks": {
       "run_id": "49201730462",
@@ -244,8 +363,83 @@
       "csiro_checks_info": "Gated rows: 46, passed 26, failed or missing 20.",
       "summary": "Ren70 C05 high cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.8 s, solve 148.15 s, total 375.56 s, feasible true, US$ 0.201"
      },
-     "passes": true,
-     "publish": "yes"
+     "intent": {
+      "label": "Dearer finance: everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/high",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49201730462"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 17.82,
+       "Hydro": 0.06,
+       "Solar": -0.23,
+       "Wind": -0.06
+      },
+      "text": "generation share: gas +17.8 points, coal −17.6 points, solar −0.2 points, hydro +0.06 points, wind −0.06 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "one of the three biggest movers"
+      ],
+      "done": false
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample",
+     "biggest_mover": true
     }
    ],
    "nuc_sample": {
@@ -303,10 +497,19 @@
     "agreement": {
      "annual_cost_rel_diff": -1.19e-05,
      "cost_within_0_1pct": true,
+     "total_cost_rel_diff": -1.162e-05,
+     "total_cost_within_0_1pct": true,
      "gated_rows": 46,
      "rows_outside_allowance": [],
      "rows_agree": true,
-     "agrees": true
+     "agrees": true,
+     "nuc_status": {
+      "status": "Optimal",
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "hourly_balance_worst_mw": null,
+      "counts": true
+     }
     },
     "gpu_checks": {
      "run_id": "49208122786",
@@ -360,6 +563,7 @@
       },
       "emissions_mt": 55.889
      },
+     "total_cost_musd": 33447.81,
      "change_vs_base": {
       "annual_cost_musd": 977.338,
       "annual_cost_pct": 3.04,
@@ -383,7 +587,9 @@
        "Nuclear": 2.6,
        "Batteries": -0.284,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 1000.551,
+      "total_cost_pct": 3.0836
      },
      "gpu_checks": {
       "run_id": "49208176952",
@@ -403,8 +609,69 @@
       "csiro_checks_info": "Gated rows: 46, passed 22, failed or missing 24.",
       "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
      },
-     "passes": true,
-     "publish": "yes"
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.455 to 0.625 of the data's",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 3,506 $m a year"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/low",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208176952"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 1.59,
+       "Gas": -1.46,
+       "Hydro": 0.07,
+       "Solar": -2.6,
+       "Wind": -5.07,
+       "Nuclear": 7.46
+      },
+      "text": "generation share: nuclear +7.5 points, wind −5.1 points, solar −2.6 points, coal +1.6 points, gas −1.5 points, hydro +0.07 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": false
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample",
+     "biggest_mover": false
     },
     {
      "end": "high",
@@ -434,6 +701,7 @@
       },
       "emissions_mt": 55.889
      },
+     "total_cost_musd": 37049.049,
      "change_vs_base": {
       "annual_cost_musd": 4578.577,
       "annual_cost_pct": 14.241,
@@ -457,7 +725,9 @@
        "Nuclear": 2.6,
        "Batteries": -0.284,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 4601.79,
+      "total_cost_pct": 14.1824
      },
      "gpu_checks": {
       "run_id": "49208167943",
@@ -477,8 +747,89 @@
       "csiro_checks_info": "Gated rows: 46, passed 22, failed or missing 24.",
       "summary": "Ren70 C01 high cuOpt pdlp 1E-7 warm from 49203306846: Optimal, build 144.53 s (cached), solve 57.13 s, total 262.21 s, feasible true, US$ 0.078"
      },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built with a higher first-of-a-kind premium than CSIRO's (160% on the first large plant, 80% on the second, 123% on the first small modular reactor).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 1.12 to 1.18 of the data's",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 7,107 $m a year"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/high",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208167943"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 1.59,
+       "Gas": -1.46,
+       "Hydro": 0.07,
+       "Solar": -2.6,
+       "Wind": -5.07,
+       "Nuclear": 7.46
+      },
+      "text": "generation share: nuclear +7.5 points, wind −5.1 points, solar −2.6 points, coal +1.6 points, gas −1.5 points, hydro +0.07 points"
+     },
+     "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.46e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.39e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": null,
+        "counts": true
+       }
+      },
+      "needed": true,
+      "why": [
+       "covers its kind (adding an option)",
+       "covers its kind (forcing a build)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": true
     },
     {
      "end": "extra",
@@ -508,6 +859,7 @@
       },
       "emissions_mt": 55.556
      },
+     "total_cost_musd": 32447.232,
      "change_vs_base": {
       "annual_cost_musd": 0.028,
       "annual_cost_pct": 0.0,
@@ -531,7 +883,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.002,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -0.026,
+      "total_cost_pct": -0.0001
      },
      "gpu_checks": {
       "run_id": "49208486120",
@@ -551,8 +905,51 @@
       "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
       "summary": "Ren70 C01 allowed_no_foak cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 162.42 s, solve 83.08 s, total 310.07 s, feasible true, US$ 0.12"
      },
+     "intent": {
+      "label": "Nuclear allowed, with no plants forced to build.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/allowed_no_foak",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208486120"
+     },
+     "mix": {
+      "moves": {},
+      "text": "the mix barely moves"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": false
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     }
    ],
    "nuc_sample": {
@@ -610,10 +1007,19 @@
     "agreement": {
      "annual_cost_rel_diff": -1.46e-05,
      "cost_within_0_1pct": true,
+     "total_cost_rel_diff": -1.39e-05,
+     "total_cost_within_0_1pct": true,
      "gated_rows": 46,
      "rows_outside_allowance": [],
      "rows_agree": true,
-     "agrees": true
+     "agrees": true,
+     "nuc_status": {
+      "status": "Optimal",
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "hourly_balance_worst_mw": null,
+      "counts": true
+     }
     },
     "gpu_checks": {
      "run_id": "49208167943",
@@ -667,6 +1073,7 @@
       },
       "emissions_mt": 55.586
      },
+     "total_cost_musd": 31339.827,
      "change_vs_base": {
       "annual_cost_musd": -1108.951,
       "annual_cost_pct": -3.449,
@@ -690,7 +1097,9 @@
        "Nuclear": 0.0,
        "Batteries": 0.919,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -1107.432,
+      "total_cost_pct": -3.413
      },
      "gpu_checks": {
       "run_id": "49208318160",
@@ -710,8 +1119,89 @@
       "csiro_checks_info": "Gated rows: 46, passed 31, failed or missing 15.",
       "summary": "Ren70 C09 coal_easier cuOpt pdlp 1E-7 warm from 49203965560: Optimal, build 163.61 s (cached), solve 70.83 s, total 297.8 s, feasible true, US$ 0.099"
      },
+     "intent": {
+      "label": "Coal and combined-cycle gas plants allowed up to an 89% capacity factor, and coal at GenCost's low price.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit and makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of black coal × 0.681",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "annual capacity factor cap: combined-cycle gas 0.47 → 0.89; black coal 0.64 → 0.89",
+        "count": 2
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of black coal with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: hourly generation 131,400 down",
+       "30 coefficients changed, in annual capacity factor limits (30 rows)"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C09/coal_easier",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208318160"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.09,
+       "Gas": -0.09,
+       "Solar": 1.4,
+       "Wind": -1.4
+      },
+      "text": "generation share: solar +1.4 points, wind −1.4 points, coal +0.09 points, gas −0.09 points"
+     },
+     "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -4.9e-06,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -6.8e-06,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": null,
+        "counts": true
+       }
+      },
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)"
+      ],
+      "done": true
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     },
     {
      "end": "high",
@@ -741,6 +1231,7 @@
       },
       "emissions_mt": 45.202
      },
+     "total_cost_musd": 33055.528,
      "change_vs_base": {
       "annual_cost_musd": 844.586,
       "annual_cost_pct": 2.627,
@@ -764,7 +1255,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.208,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 608.269,
+      "total_cost_pct": 1.8746
      },
      "gpu_checks": {
       "run_id": "49204779172",
@@ -784,8 +1277,56 @@
       "csiro_checks_info": "Gated rows: 46, passed 35, failed or missing 11.",
       "summary": "Ren70 C09 coal_harder cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 155.15 s, solve 157.51 s, total 382.62 s, feasible true, US$ 0.212"
      },
+     "intent": {
+      "label": "Coal plants limited to a 53% capacity factor instead of 64%.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "annual capacity factor cap: black coal 0.64 → 0.53",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "15 coefficients changed, in annual capacity factor limits (15 rows)"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C09/coal_harder",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49204779172"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -13.96,
+       "Gas": 13.84,
+       "Solar": 0.13,
+       "Wind": -0.03
+      },
+      "text": "generation share: coal −14.0 points, gas +13.8 points, solar +0.1 points, wind −0.03 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": false
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     }
    ],
    "nuc_sample": {
@@ -843,10 +1384,19 @@
     "agreement": {
      "annual_cost_rel_diff": -4.9e-06,
      "cost_within_0_1pct": true,
+     "total_cost_rel_diff": -6.8e-06,
+     "total_cost_within_0_1pct": true,
      "gated_rows": 46,
      "rows_outside_allowance": [],
      "rows_agree": true,
-     "agrees": true
+     "agrees": true,
+     "nuc_status": {
+      "status": "Optimal",
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "hourly_balance_worst_mw": null,
+      "counts": true
+     }
     },
     "gpu_checks": {
      "run_id": "49208318160",
@@ -900,6 +1450,7 @@
       },
       "emissions_mt": 55.498
      },
+     "total_cost_musd": 31930.066,
      "change_vs_base": {
       "annual_cost_musd": -527.958,
       "annual_cost_pct": -1.642,
@@ -923,7 +1474,9 @@
        "Nuclear": 0.0,
        "Batteries": 2.091,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -517.193,
+      "total_cost_pct": -1.594
      },
      "gpu_checks": {
       "run_id": "49205651439",
@@ -943,8 +1496,56 @@
       "csiro_checks_info": "Gated rows: 46, passed 30, failed or missing 16.",
       "summary": "Ren70 C16 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 162.96 s, solve 97.27 s, total 324.51 s, feasible true, US$ 0.137"
      },
+     "intent": {
+      "label": "Cheaper batteries: battery build costs 30% to 34% lower (GenCost's fastest-falling path); pumped hydro unchanged.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (batteries)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: storage capacity 45 down"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C16/low",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49205651439"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.66,
+       "Gas": -0.81,
+       "Solar": 3.88,
+       "Wind": -3.74
+      },
+      "text": "generation share: solar +3.9 points, wind −3.7 points, gas −0.8 points, coal +0.7 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": false
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     },
     {
      "end": "high",
@@ -974,6 +1575,7 @@
       },
       "emissions_mt": 55.417
      },
+     "total_cost_musd": 32637.645,
      "change_vs_base": {
       "annual_cost_musd": 195.873,
       "annual_cost_pct": 0.609,
@@ -997,7 +1599,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.491,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 190.387,
+      "total_cost_pct": 0.5868
      },
      "gpu_checks": {
       "run_id": "49208141193",
@@ -1017,8 +1621,73 @@
       "csiro_checks_info": "Gated rows: 46, passed 42, failed or missing 4.",
       "summary": "Ren70 C16 high cuOpt pdlp 1E-7 warm from 49206447698: Optimal, build 167.1 s (cached), solve 105.77 s, total 337.59 s, feasible true, US$ 0.137"
      },
+     "intent": {
+      "label": "Dearer storage: batteries 13% to 15% dearer (GenCost's slowest-falling path) and pumped hydro 75% dearer.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (storage)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage capital cost of 6 technologies × 1.13 to 1.75",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: storage capacity 90 up"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C16/high",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208141193"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.32,
+       "Gas": 0.33,
+       "Solar": -0.95,
+       "Wind": 0.94
+      },
+      "text": "generation share: solar −0.9 points, wind +0.9 points, gas +0.3 points, coal −0.3 points"
+     },
+     "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.3e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.36e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": null,
+        "counts": true
+       }
+      },
+      "needed": false,
+      "why": [],
+      "done": true
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     }
    ],
    "nuc_sample": {
@@ -1076,10 +1745,19 @@
     "agreement": {
      "annual_cost_rel_diff": -1.3e-05,
      "cost_within_0_1pct": true,
+     "total_cost_rel_diff": -1.36e-05,
+     "total_cost_within_0_1pct": true,
      "gated_rows": 46,
      "rows_outside_allowance": [],
      "rows_agree": true,
-     "agrees": true
+     "agrees": true,
+     "nuc_status": {
+      "status": "Optimal",
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "hourly_balance_worst_mw": null,
+      "counts": true
+     }
     },
     "gpu_checks": {
      "run_id": "49208141193",
@@ -1133,6 +1811,7 @@
       },
       "emissions_mt": 55.494
      },
+     "total_cost_musd": 31411.244,
      "change_vs_base": {
       "annual_cost_musd": -1047.265,
       "annual_cost_pct": -3.257,
@@ -1156,7 +1835,9 @@
        "Nuclear": 0.0,
        "Batteries": 2.98,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -1036.014,
+      "total_cost_pct": -3.1929
      },
      "gpu_checks": {
       "run_id": "49207170221",
@@ -1176,8 +1857,87 @@
       "csiro_checks_info": "Gated rows: 46, passed 30, failed or missing 16.",
       "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
      },
+     "intent": {
+      "label": "Build costs from GenCost's fastest-falling path (Global NZE by 2050): solar, wind, batteries and both CCS plants cheaper; coal, gas, hydrogen engines and nuclear slightly dearer; pumped hydro unchanged.",
+      "expected_cost": "either",
+      "rule": "mixed: some costs fall and others rise",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695",
+        "count": 3
+       },
+       {
+        "kind": "cost:mixed",
+        "kind_name": "cost scaling",
+        "text": "capital cost of 7 technologies × 0.85 to 1.01",
+        "count": 7
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "capital cost of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 105 up and 90 down, storage capacity 45 down"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C12/low",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49207170221"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.62,
+       "Gas": -0.87,
+       "Solar": 6.7,
+       "Wind": -6.43
+      },
+      "text": "generation share: solar +6.7 points, wind −6.4 points, gas −0.9 points, coal +0.6 points"
+     },
+     "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -6e-06,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -4.66e-06,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": null,
+        "counts": true
+       }
+      },
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true
+     },
      "passes": true,
-     "publish": "yes"
+     "publish": "yes",
+     "biggest_mover": false
     },
     {
      "end": "high",
@@ -1207,6 +1967,7 @@
       },
       "emissions_mt": 55.436
      },
+     "total_cost_musd": 33574.299,
      "change_vs_base": {
       "annual_cost_musd": 1131.783,
       "annual_cost_pct": 3.52,
@@ -1230,7 +1991,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.572,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": 1127.04,
+      "total_cost_pct": 3.4735
      },
      "gpu_checks": {
       "run_id": "49209666276",
@@ -1250,8 +2013,70 @@
       "csiro_checks_info": "Gated rows: 46, passed 38, failed or missing 8.",
       "summary": "Ren70 C12 high cuOpt pdlp 1E-7 warm from 49207924782: Optimal, build 149.18 s (cached), solve 87.46 s, total 298.23 s, feasible true, US$ 0.115"
      },
-     "passes": true,
-     "publish": "yes"
+     "intent": {
+      "label": "Build costs from GenCost's slowest-falling path (Current policies): solar, wind, batteries, both CCS plants and small nuclear dearer; coal, gas, hydrogen engines and large nuclear slightly cheaper; pumped hydro unchanged.",
+      "expected_cost": "either",
+      "rule": "mixed: some costs fall and others rise",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15",
+        "count": 3
+       },
+       {
+        "kind": "cost:mixed",
+        "kind_name": "cost scaling",
+        "text": "capital cost of 7 technologies × 0.99 to 1.15",
+        "count": 7
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "capital cost of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 105 up and 90 down, storage capacity 45 up"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C12/high",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49209666276"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.26,
+       "Gas": 0.29,
+       "Solar": -1.32,
+       "Wind": 1.28
+      },
+      "text": "generation share: solar −1.3 points, wind +1.3 points, gas +0.3 points, coal −0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": false
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample",
+     "biggest_mover": false
     }
    ],
    "nuc_sample": {
@@ -1309,10 +2134,19 @@
     "agreement": {
      "annual_cost_rel_diff": -6e-06,
      "cost_within_0_1pct": true,
+     "total_cost_rel_diff": -4.66e-06,
+     "total_cost_within_0_1pct": true,
      "gated_rows": 46,
      "rows_outside_allowance": [],
      "rows_agree": true,
-     "agrees": true
+     "agrees": true,
+     "nuc_status": {
+      "status": "Optimal",
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "hourly_balance_worst_mw": null,
+      "counts": true
+     }
     },
     "gpu_checks": {
      "run_id": "49207170221",
@@ -1366,6 +2200,7 @@
       },
       "emissions_mt": 54.354
      },
+     "total_cost_musd": 30669.69,
      "change_vs_base": {
       "annual_cost_musd": -1781.698,
       "annual_cost_pct": -5.542,
@@ -1389,7 +2224,9 @@
        "Nuclear": 0.0,
        "Batteries": 7.958,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -1777.568,
+      "total_cost_pct": -5.4783
      },
      "gpu_checks": {
       "run_id": "49208113277",
@@ -1409,8 +2246,61 @@
       "csiro_checks_info": "Gated rows: 46, passed 27, failed or missing 19.",
       "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
      },
-     "passes": true,
-     "publish": "yes"
+     "intent": {
+      "label": "Weather year 2019 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2019 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,748 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,234 up and 37,466 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,894 coefficients changed, in wind and solar output rows (109,273 rows)"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C08/2019",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208113277"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.21,
+       "Gas": -0.48,
+       "Hydro": -1.24,
+       "Solar": 3.45,
+       "Wind": -1.93
+      },
+      "text": "generation share: solar +3.5 points, wind −1.9 points, hydro −1.2 points, gas −0.5 points, coal +0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "first of its kind (swapping data)",
+       "expected cost 'either'"
+      ],
+      "done": false
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample",
+     "biggest_mover": false
     },
     {
      "end": "extra",
@@ -1440,6 +2330,7 @@
       },
       "emissions_mt": 55.556
      },
+     "total_cost_musd": 32447.232,
      "change_vs_base": {
       "annual_cost_musd": 0.024,
       "annual_cost_pct": 0.0,
@@ -1463,7 +2354,9 @@
        "Nuclear": 0.0,
        "Batteries": -0.002,
        "Pumped hydro": 0.0
-      }
+      },
+      "total_cost_musd": -0.027,
+      "total_cost_pct": -0.0001
      },
      "gpu_checks": {
       "run_id": "49208401936",
@@ -1483,8 +2376,44 @@
       "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
       "summary": "Ren70 C08 2011 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 160.0 s, solve 70.51 s, total 293.1 s, feasible true, US$ 0.102"
      },
-     "passes": true,
-     "publish": "yes"
+     "intent": {
+      "label": "Weather year 2011, the base's own year, set explicitly as a control: nothing should change.",
+      "expected_cost": "either",
+      "rule": "changes nothing: nothing should change",
+      "kinds": []
+     },
+     "change_record": {
+      "items": [],
+      "structural": false,
+      "model_plain": [
+       "no difference: the built model is the base's"
+      ],
+      "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C08/2011",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "run_test_file_sha256": "d61d2e09e96ccddc651b271c407def949d6c8c25865d125626e7eeaa70f60075",
+      "gpu_run": "49208401936"
+     },
+     "mix": {
+      "moves": {},
+      "text": "the mix barely moves"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": false
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample",
+     "biggest_mover": false
     }
    ],
    "nuc_sample": {
@@ -1492,5 +2421,93 @@
     "status": "not solved"
    }
   }
- ]
+ ],
+ "mix_thresholds": {
+  "Coal": 0.006,
+  "Gas": 0.007,
+  "Hydro": 0.024,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.007,
+  "Wind": 0.011
+ },
+ "mix_thresholds_from": "6 GPU and NUC pairs that agree on cost: the largest generation share gap per technology, percentage points",
+ "nuc_sample": {
+  "C05 low": {
+   "why": [
+    "covers its kind (cost scaling)",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C05 high": {
+   "why": [
+    "one of the three biggest movers"
+   ],
+   "done": false
+  },
+  "C01 low": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": false
+  },
+  "C01 high": {
+   "why": [
+    "covers its kind (adding an option)",
+    "covers its kind (forcing a build)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C09 coal_easier": {
+   "why": [
+    "covers its kind (changing a limit)"
+   ],
+   "done": true
+  },
+  "C12 low": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C12 high": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": false
+  },
+  "C08 2019": {
+   "why": [
+    "first of its kind (swapping data)",
+    "expected cost 'either'"
+   ],
+   "done": false
+  },
+  "C08 2011": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": false
+  }
+ },
+ "for_isaac": {
+  "held": [],
+  "biggest_movers": [
+   {
+    "case": "C05 low",
+    "total_cost_pct": -29.1265
+   },
+   {
+    "case": "C05 high",
+    "total_cost_pct": 22.7697
+   },
+   {
+    "case": "C01 high",
+    "total_cost_pct": 14.1824
+   }
+  ]
+ }
 }
