@@ -1,0 +1,25 @@
+{
+ "about": "Trial batch 1 (14 December 2026): five contested assumptions, each at a low and a high end fixed from published sources before any run, solved from Renewable 70% on the GPU, with one case per assumption re-solved on the NUC. Cases are from data/assumptions/test-scenarios.json; ranges and sources are in data/assumptions/test-ranges.csv.",
+ "scenario": "Ren70",
+ "status": "proposed, waiting for Isaac's approval",
+ "pass_test": {
+  "set_by": "Isaac, 14 December 2026 (validation note fix 1): an assumption test is meant to differ from CSIRO, so CSIRO's 46 checks are reported but are not the pass test",
+  "gpu_answer": ["model status Optimal", "every hourly demand-supply balance row within 1 MW (scripts/check_feasibility.py)"],
+  "nuc_agreement": {
+   "applies_to": "the case of each assumption re-solved on the NUC; the other end of that assumption is published once its own GPU answer passes and its sample agrees",
+   "annual_cost": "GPU and NUC annual system cost (SEM reporting view) within 0.1% of each other",
+   "change_vs_base": "GPU and NUC change against their own Ren70 base solve within 0.1 percentage points",
+   "generation_mix": "each technology group's share of generation within 1 percentage point",
+   "why": "Both solvers stop at a relative tolerance of 1e-4; two GPU solves of Ren80 at 1e-4 differed by 12 ppm in annual cost, and NUC solves at 1e-4 match GAMS within 5 ppm. 0.1% is about 32 $m a year or 0.13 $/MWh on Ren70, well below the smallest effect worth showing, while leaving room for the solvers' tolerance."
+  }
+ },
+ "gpu": {"workflow": "gpu-pyomo-cuopt (ops)", "builder": "Pyomo (the in-memory GPU path; it builds the same LP as linopy, checked row by row)", "solver": "cuOpt PDLP", "tolerance": "1e-4", "warm_start": "from this batch's Ren70 base GPU run where the arrays have the same length"},
+ "nuc": {"workflow": "pyomo-sem (ops)", "builder": "linopy", "solver": "HiGHS HiPO 1e-4, patched build of hipo-correctors #5 (run 49064072095)", "settings": "as sweep 1 (data/sweeps/sweep-1.json)"},
+ "assumptions": [
+  {"test": "C05", "name": "Discount rate", "low": "low", "high": "high", "nuc_sample": "low"},
+  {"test": "C01", "name": "Nuclear first-of-a-kind premium", "low": "low", "high": "high", "nuc_sample": "high"},
+  {"test": "C09", "name": "Coal limits and price", "low": "coal_easier", "high": "coal_harder", "nuc_sample": "coal_easier"},
+  {"test": "C16", "name": "Storage costs", "low": "low", "high": "high", "nuc_sample": "high"},
+  {"test": "C08", "name": "Weather year", "low": "2019", "high": "multi_year", "nuc_sample": "2019"}
+ ]
+}
