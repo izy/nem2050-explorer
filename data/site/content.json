@@ -2,7 +2,7 @@
   "about": "Words and settings for the public website (docs/). scripts/build_site.py joins this file with CSIRO's published results (data/targets) and our stored runs (data/runs) into docs/data/site.json, which the page reads. Every assumption in data/assumptions/test-ranges.csv appears here once. To add a result, add a case with its run folder and its base run folder, then rebuild. Confidence levels: checked (answer confirmed by a second, independent solve), one_run (one run of our copy of the model, not yet confirmed a second way), not_tested.",
   "site": {
     "title": "NEM 2050 explorer",
-    "title_note": "working title",
+    "title_note": "",
     "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
     "notice": "Early version. Results are being added as the runs finish; anything not yet run is marked \"not tested yet\".",
     "repository": "https://github.com/izy/nem2050-explorer"

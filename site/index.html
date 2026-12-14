@@ -3,18 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEM 2050 explorer (working title)</title>
+<title>NEM 2050 explorer</title>
 <meta name="description" content="An independent look at what Australia's main power grid could cost in 2050, and how much the answer depends on assumptions.">
 <link rel="stylesheet" href="assets/style.css">
 <script src="assets/app.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
-<header class="site-header">
-  <div class="wrap">
-    <p class="brand"><span id="site-title">NEM 2050 explorer</span> <span class="muted" id="site-title-note">(working title)</span></p>
+<header class="site-header" id="top">
+  <div class="wrap topbar">
+    <a class="brand" href="#top"><span id="site-title">NEM 2050 explorer</span> <span class="brand-note" id="site-title-note"></span></a>
+    <div class="nav-block">
+      <p class="eyebrow">An independent, open model of Australia's 2050 grid</p>
+      <nav class="site-nav" aria-label="Sections">
+        <ul>
+          <li><a href="#start">Starting point</a></li>
+          <li><a href="#assumptions">Assumptions</a></li>
+          <li><a href="#mixes">Why 70%</a></li>
+          <li><a href="#confidence">How sure</a></li>
+          <li><a href="#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <div class="wrap hero-band">
     <h1 id="tagline">What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?</h1>
+    <p class="hero-figure"><span class="hero-value" data-fill="base-cost">…</span> <span class="hero-unit">per MWh at <span data-fill="base-label">70% renewables</span>, the cheapest of CSIRO's thirteen mixes</span></p>
     <p class="notice" id="notice" hidden></p>
+    <p class="hero-links"><a class="button" href="#assumptions">What if the assumptions change?</a></p>
   </div>
 </header>
 
