@@ -145,5 +145,5 @@ def mix_statement(change_pp: dict[str, float], thresholds: dict[str, float]) -> 
     moved = {t: round(v, 2) for t, v in change_pp.items() if abs(v) > thresholds.get(t, 0.0) and abs(v) >= 0.005}
     if not moved:
         return {"moves": {}, "text": "the mix barely moves"}
-    parts = [f"{t.lower()} {'+' if v > 0 else '−'}{abs(v):.1f} points" for t, v in sorted(moved.items(), key=lambda kv: -abs(kv[1]))]
+    parts = [f"{t.lower()} {'+' if v > 0 else '−'}{abs(v):.{1 if abs(v) >= 0.1 else 2}f} points" for t, v in sorted(moved.items(), key=lambda kv: -abs(kv[1]))]
     return {"moves": moved, "text": "generation share: " + ", ".join(parts)}
