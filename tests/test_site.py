@@ -110,6 +110,59 @@ class DataFile(unittest.TestCase):
             self.assertAlmostEqual(pts[s["renewable_share"]], s["average_cost"], places=2)
 
 
+class InputChecks(unittest.TestCase):
+    """Isaac, 14 December 2026: intent before the run, change record after, gate, tracing, mix wording."""
+
+    def trial(self, **case_fields):
+        import copy
+        import tempfile
+        trial = copy.deepcopy(json.loads((ROOT / "data/results/trial-1/results.json").read_text()))
+        c = next(x for x in next(a for a in trial["assumptions"] if a["test"] == "C05")["cases"] if x["case"] == "low")
+        c.update(case_fields)
+        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, dir=ROOT / "data/results")
+        json.dump(trial, f)
+        f.close()
+        self.addCleanup(Path(f.name).unlink)
+        return Path(f.name)
+
+    def case(self, path):
+        base = {"average_cost": 127.4}
+        return b.trial_case(path, "C05", "low", base, ["Coal", "Gas", "Hydrogen", "Nuclear", "Hydro", "Wind", "Solar"])
+
+    def test_intent_record_and_trace_are_carried(self):
+        out = self.case(self.trial(
+            intent={"label": "Borrowing costs 3% a year instead of 7%", "expected_cost": "down"},
+            change_record={"items": [{"kind": "cost scaling", "text": "discount rate 7% to 3% for every technology"}], "structural": False},
+            trace={"test_id": "C05/low", "test_file_version": "abc1234", "model_version": "def5678"}))
+        self.assertEqual(out["intent"]["expected_cost"], "down")
+        self.assertEqual(out["change_record"]["items"][0]["kind"], "cost scaling")
+        self.assertEqual(out["trace"], {"test_id": "C05/low", "test_file_version": "abc1234", "model_version": "def5678"})
+
+    def test_cost_against_the_expected_direction_is_held(self):
+        # C05 low lowers total cost; a case expected to raise it must not reach the page.
+        with self.assertRaisesRegex(ValueError, "against the expected up"):
+            self.case(self.trial(intent={"label": "x", "expected_cost": "up"}))
+        self.case(self.trial(intent={"label": "x", "expected_cost": "either"}))
+
+    def test_held_cases_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "held"):
+            self.case(self.trial(gate="held", held_reason="record forces a build the label does not mention"))
+
+    def test_mix_changes_within_the_solver_gap_are_not_stated(self):
+        trial = json.loads((ROOT / "data/results/trial-1/results.json").read_text())
+        thr = b.mix_thresholds(trial)
+        for a in b.build()["assumptions"]:
+            for c in a["cases"]:
+                for tech, pp in c.get("mix_moves", []):
+                    self.assertGreater(abs(pp), thr[tech], (a["id"], c["case"], tech))
+
+    def test_every_published_trial_result_carries_its_test_id(self):
+        for a in b.build()["assumptions"]:
+            for c in a["cases"]:
+                if c["confidence"] == "checked" and "#" in c.get("run", ""):
+                    self.assertEqual(c["trace"]["test_id"], f"{a['id']}/{c['case']}")
+
+
 class Page(unittest.TestCase):
     def setUp(self):
         self.html = (SITE / "index.html").read_text()

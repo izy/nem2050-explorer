@@ -252,20 +252,7 @@ function drawCards(data) {
     card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
     body.append(el("p", { class: "card-head" }, a.title));
     body.append(el("p", {}, `CSIRO: ${a.csiro}`));
-    r.checked.forEach((c) => {
-      const p = el("p", { class: "result" });
-      p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
-      const yr = c.annual_change_m != null
-        ? `, about $${fmt(Math.abs(c.annual_change_m) / 1000, 1)} billion a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
-      p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
-      body.append(p);
-      const W = 360, L = 60, bh = 12;
-      const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
-      s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
-      mixBar(s, c.base_mix_share_pct, groups, L, 0, W - L, bh, { name: "before" });
-      mixBar(s, c.mix_share_pct, groups, L, bh + 6, W - L, bh, { name: "after" });
-      body.append(s);
-    });
+    r.checked.forEach((c) => body.append(caseResult(c, groups)));
     const more = el("details", { class: "more" });
     more.append(el("summary", {}, "More"));
     if (a.detail) more.append(el("p", {}, a.detail));
@@ -284,6 +271,75 @@ function drawCards(data) {
   });
   if (!deltas.length) box.append(el("p", { class: "tnote" }, "No result is double-checked yet. Bars appear as each one is."));
 }
+// One tested case: its result, how the mix moves, what it was meant to do beside what it changed,
+// and which test and model versions produced it.
+const EXPECT = { up: "cost goes up", down: "cost goes down", either: "cost could go either way" };
+function caseResult(c, groups) {
+  const box = el("div", { class: "case" });
+  const p = el("p", { class: "result" });
+  p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
+  const yr = c.annual_change_m != null
+    ? `, about $${fmt(Math.abs(c.annual_change_m) / 1000, 1)} billion a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
+  p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
+  box.append(p);
+  // Mix: only shifts bigger than the gap two solvers can show on the same case are stated.
+  const moves = c.mix_moves || [];
+  if (moves.length) {
+    const words = moves.slice(0, 3).map(([g], i) =>
+      `${i ? g.toLowerCase() : g} ${fmt(c.base_mix_share_pct[g], 0)}% \u2192 ${fmt(c.mix_share_pct[g], 0)}%`).filter((w, i) => {
+      const [g] = moves[i];
+      return Math.round(c.base_mix_share_pct[g]) !== Math.round(c.mix_share_pct[g]);
+    });
+    box.append(el("p", { class: "mixline" }, words.length ? `Share of electricity: ${words.join(", ")}.` : "The mix barely moves."));
+    if (words.length) {
+      const W = 360, L = 60, bh = 12;
+      const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
+      s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
+      mixBar(s, c.base_mix_share_pct, groups, L, 0, W - L, bh, { name: "before" });
+      mixBar(s, c.mix_share_pct, groups, L, bh + 6, W - L, bh, { name: "after" });
+      box.append(s);
+    }
+  } else if (c.mix_share_pct) {
+    box.append(el("p", { class: "mixline" }, "The mix barely moves."));
+  }
+  // The test's intent, written before the run, beside what the model actually changed.
+  if (c.intent || c.change_record) {
+    const ir = el("div", { class: "intent-record" });
+    const left = el("div");
+    left.append(el("p", { class: "ir-h" }, "Meant to"));
+    if (c.intent) {
+      left.append(el("p", {}, c.intent.label));
+      left.append(el("p", { class: "muted" }, `Expected: ${EXPECT[c.intent.expected_cost]}.`));
+    }
+    const right = el("div");
+    right.append(el("p", { class: "ir-h" }, "What changed in the model"));
+    if (c.change_record) {
+      const ul = el("ul");
+      c.change_record.items.forEach((i) => ul.append(el("li", {}, i.text)));
+      right.append(ul);
+      if (c.change_record.model_plain && c.change_record.model_plain.length) {
+        const m = el("details", { class: "more" });
+        m.append(el("summary", {}, "From the built model"));
+        const ml = el("ul");
+        c.change_record.model_plain.forEach((t) => ml.append(el("li", {}, t)));
+        m.append(ml);
+        right.append(m);
+      }
+      if (c.change_record.structural) right.append(el("p", { class: "muted" }, "A change to how the model is built, not only to its numbers."));
+    }
+    ir.append(left, right);
+    box.append(ir);
+  }
+  if (c.trace) {
+    const t = c.trace;
+    const bits = [`Test ${t.test_id}`];
+    if (t.test_file_version) bits.push(`test file ${t.test_file_version}`);
+    if (t.model_version) bits.push(`model ${t.model_version}`);
+    box.append(el("p", { class: "trace" }, bits.join(" \u00b7 ")));
+  }
+  return box;
+}
+
 // Open the assumption a link points at.
 function openFromHash() {
   const m = /^#a-(\w+)$/.exec(location.hash);

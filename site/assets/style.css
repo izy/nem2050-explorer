@@ -333,3 +333,13 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 @media (prefers-reduced-motion: reduce) { .scene *, .tbar { animation: none !important; } }
 .scene-cap { margin: 4px 0 0; font-size: .78rem; color: var(--text-secondary); max-width: 280px; }
 @media (max-width: 600px) { .tval .nm { display: none; } }
+/* A tested case: result, mix line, intent beside change record, versions. */
+.case { margin: 8px 0 14px; }
+.case .mixline { margin: 2px 0; }
+.intent-record { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 8px 0 4px; padding: 8px 12px; background: var(--surface-2); border-radius: 6px; }
+.intent-record p { margin: 2px 0; }
+.intent-record ul { margin: 2px 0; padding-left: 18px; }
+.intent-record .ir-h { font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+.intent-record div > p:not(.ir-h):not(.muted), .intent-record li { color: var(--text-primary); }
+@media (max-width: 600px) { .intent-record { grid-template-columns: 1fr; } }
+.case .trace { font-size: .74rem; color: var(--text-secondary); margin: 2px 0 0; }
