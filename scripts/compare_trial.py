@@ -225,14 +225,15 @@ def main() -> int:
                     "gpu_checks": base_checks, "nuc": nbase, "nuc_agreement": base_ag},
            "assumptions": []}
 
-    # Mix thresholds: the six GPU and NUC pairs of the trial (the base and five samples) that agree.
+    # Mix thresholds: every GPU and NUC pair of the trial that agrees on total cost (Isaac set
+    # the rule on the first six pairs; later NUC re-checks widen the gap seen, so they count too).
     pairs = []
     if base_ag and base_ag["agrees"]:
         pairs.append((gbase["generation_share_pct"], nbase["generation_share_pct"]))
-    for asm in trial["assumptions"]:
-        if asm["test"] == "C08":
-            continue  # its NUC solves came after the six pairs Isaac named
-        gd, nd = a.gpu / f"{asm['test']}-{asm['nuc_sample']}", a.nuc / f"{scen}-{asm['test']}-{asm['nuc_sample']}"
+    for nd in sorted(a.nuc.glob(f"{scen}-*")):
+        gd = a.gpu / nd.name[len(scen) + 1:]
+        if not (gd / "results.csv").exists() or not (nd / "results.csv").exists():
+            continue
         ag = agreement(gd, nd)
         if ag and ag["agrees"]:
             pairs.append((summary(load(gd / "results.csv"))["generation_share_pct"],

@@ -22,7 +22,7 @@
    "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow), stored in data/results/trial-1/records",
    "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
    "nuc_sample": "at least one case of each kind of change, every 'either' case, every held result and the three biggest movers; NUC re-checks get 30 minutes, and a time-limited answer counts when its gap is under 1e-4, it passes 1 MW and its total cost agrees with the GPU's within 0.1%",
-   "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's six GPU and NUC pairs",
+   "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's GPU and NUC pairs that agree on total cost (six when set, every later NUC re-check added)",
    "tracing": "each published result carries its test ID, test-file version and model version"
   }
  },

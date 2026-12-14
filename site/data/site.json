@@ -1,7 +1,7 @@
 {
  "assumptions": [
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
      "annual_change_m": -9539.0,
@@ -102,10 +102,102 @@
      }
     },
     {
+     "annual_change_m": 7686.0,
+     "annual_change_pct": 23.905,
+     "average_cost_from_published": 157.86,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
      "case": "high",
-     "confidence": "being_checked",
+     "change_pct": 23.905,
+     "change_per_mwh": 30.473,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "transmission annual capital charge × 1.47"
+       },
+       {
+        "kind": "input",
+        "text": "discount rate 7% → 10%"
+       },
+       {
+        "kind": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 45.38,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Dearer finance: everything new is paid off at 10% a year instead of 7%."
+     },
      "label": "10%",
-     "short": "10%"
+     "mix_moves": [
+      [
+       "Gas",
+       17.8
+      ],
+      [
+       "Coal",
+       -17.6
+      ],
+      [
+       "Solar",
+       -0.2
+      ],
+      [
+       "Hydro",
+       0.1
+      ],
+      [
+       "Wind",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 27.6,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.43,
+      "Wind": 50.61
+     },
+     "record": {
+      "gpu_run_id": "49201730462",
+      "nuc_annual_cost_rel_diff": -1.19e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C05 high cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.8 s, solve 148.15 s, total 375.56 s, feasible true, US$ 0.201"
+     },
+     "run": "data/results/trial-1/results.json#C05/high",
+     "short": "10%",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C05/high"
+     }
     }
    ],
    "csiro": "7% a year, after inflation.",
@@ -113,21 +205,107 @@
    "id": "C05",
    "range_pct": [
     -29.671,
-    -29.671
+    23.905
    ],
    "short_title": "Cost of borrowing",
-   "tested": 1,
+   "tested": 2,
    "title": "The cost of borrowing (the discount rate)",
    "why_it_matters": null
   },
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": 977.0,
+     "annual_change_pct": 3.04,
+     "average_cost_from_published": 131.27,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
      "case": "low",
-     "confidence": "being_checked",
+     "change_pct": 3.04,
+     "change_per_mwh": 3.875,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.455 to 0.625 of the data's"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 3,506 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.89,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium."
+     },
      "label": "The first nuclear plants are built, with no extra cost for being first",
-     "short": "Built, no extra cost for being first"
+     "mix_moves": [
+      [
+       "Nuclear",
+       7.5
+      ],
+      [
+       "Wind",
+       -5.1
+      ],
+      [
+       "Solar",
+       -2.6
+      ],
+      [
+       "Coal",
+       1.6
+      ],
+      [
+       "Gas",
+       -1.5
+      ],
+      [
+       "Hydro",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.32,
+      "Hydro": 6.37,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "record": {
+      "gpu_run_id": "49208176952",
+      "nuc_annual_cost_rel_diff": -1.46e-05,
+      "nuc_sample": "own",
+      "nuc_sample_case": "high",
+      "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
+     },
+     "run": "data/results/trial-1/results.json#C01/low",
+     "short": "Built, no extra cost for being first",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C01/low"
+     }
     },
     {
      "annual_change_m": 4579.0,
@@ -226,12 +404,200 @@
    "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
    "id": "C01",
    "range_pct": [
-    14.241,
+    3.04,
     14.241
    ],
    "short_title": "First nuclear plants",
-   "tested": 1,
+   "tested": 2,
    "title": "If the first nuclear plants are built",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -1047.0,
+     "annual_change_pct": -3.257,
+     "average_cost_from_published": 123.25,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -3.257,
+     "change_per_mwh": -4.152,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695"
+       },
+       {
+        "kind": "cost:mixed",
+        "text": "capital cost of 7 technologies × 0.85 to 1.01"
+       },
+       {
+        "kind": "input",
+        "text": "capital cost of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 105 up and 90 down, storage capacity 45 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.49,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Build costs from GenCost's fastest-falling path (Global NZE by 2050): solar, wind, batteries and both CCS plants cheaper; coal, gas, hydrogen engines and nuclear slightly dearer; pumped hydro unchanged."
+     },
+     "label": "Faster falls (global net zero by 2050)",
+     "mix_moves": [
+      [
+       "Solar",
+       6.7
+      ],
+      [
+       "Wind",
+       -6.4
+      ],
+      [
+       "Gas",
+       -0.9
+      ],
+      [
+       "Coal",
+       0.6
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.2,
+      "Gas": 8.91,
+      "Hydro": 6.28,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 22.37,
+      "Wind": 44.24
+     },
+     "record": {
+      "gpu_run_id": "49207170221",
+      "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
+     },
+     "run": "data/results/trial-1/results.json#C12/low",
+     "short": "Faster falls",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C12/low"
+     }
+    },
+    {
+     "annual_change_m": 1132.0,
+     "annual_change_pct": 3.52,
+     "average_cost_from_published": 131.88,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 3.52,
+     "change_per_mwh": 4.487,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15"
+       },
+       {
+        "kind": "cost:mixed",
+        "text": "capital cost of 7 technologies × 0.99 to 1.15"
+       },
+       {
+        "kind": "input",
+        "text": "capital cost of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 105 up and 90 down, storage capacity 45 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.44,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Build costs from GenCost's slowest-falling path (Current policies): solar, wind, batteries, both CCS plants and small nuclear dearer; coal, gas, hydrogen engines and large nuclear slightly cheaper; pumped hydro unchanged."
+     },
+     "label": "Slower falls (current policies)",
+     "mix_moves": [
+      [
+       "Wind",
+       1.3
+      ],
+      [
+       "Solar",
+       -1.3
+      ],
+      [
+       "Coal",
+       -0.3
+      ],
+      [
+       "Gas",
+       0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.32,
+      "Gas": 10.08,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.34,
+      "Wind": 51.96
+     },
+     "record": {
+      "gpu_run_id": "49209666276",
+      "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample": "own",
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C12 high cuOpt pdlp 1E-7 warm from 49207924782: Optimal, build 149.18 s (cached), solve 87.46 s, total 298.23 s, feasible true, US$ 0.115"
+     },
+     "run": "data/results/trial-1/results.json#C12/high",
+     "short": "Slower falls",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C12/high"
+     }
+    }
+   ],
+   "csiro": "CSIRO's central projection.",
+   "detail": "A central projection of how technology costs fall to 2050.",
+   "id": "C12",
+   "range_pct": [
+    -3.257,
+    3.52
+   ],
+   "short_title": "Technology costs",
+   "tested": 2,
+   "title": "How fast technology costs fall",
    "why_it_matters": null
   },
   {
@@ -409,114 +775,6 @@
    "short_title": "Coal and gas limits",
    "tested": 2,
    "title": "Limits on coal and gas plants, and the coal price",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
-     "annual_change_m": -1047.0,
-     "annual_change_pct": -3.257,
-     "average_cost_from_published": 123.25,
-     "base_emissions_mt": 55.56,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.78,
-      "Hydro": 6.29,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.67,
-      "Wind": 50.67
-     },
-     "case": "low",
-     "change_pct": -3.257,
-     "change_per_mwh": -4.152,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.662 to 0.695"
-       },
-       {
-        "kind": "cost:mixed",
-        "text": "capital cost of 7 technologies × 0.85 to 1.01"
-       },
-       {
-        "kind": "input",
-        "text": "capital cost of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 105 up and 90 down, storage capacity 45 down"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 55.49,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Build costs from GenCost's fastest-falling path (Global NZE by 2050): solar, wind, batteries and both CCS plants cheaper; coal, gas, hydrogen engines and nuclear slightly dearer; pumped hydro unchanged."
-     },
-     "label": "Faster falls (global net zero by 2050)",
-     "mix_moves": [
-      [
-       "Solar",
-       6.7
-      ],
-      [
-       "Wind",
-       -6.4
-      ],
-      [
-       "Gas",
-       -0.9
-      ],
-      [
-       "Coal",
-       0.6
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 18.2,
-      "Gas": 8.91,
-      "Hydro": 6.28,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 22.37,
-      "Wind": 44.24
-     },
-     "record": {
-      "gpu_run_id": "49207170221",
-      "nuc_annual_cost_rel_diff": -6e-06,
-      "nuc_sample": "own",
-      "nuc_sample_case": "low",
-      "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
-     },
-     "run": "data/results/trial-1/results.json#C12/low",
-     "short": "Faster falls",
-     "trace": {
-      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C12/low"
-     }
-    },
-    {
-     "case": "high",
-     "confidence": "being_checked",
-     "label": "Slower falls (current policies)",
-     "short": "Slower falls"
-    }
-   ],
-   "csiro": "CSIRO's central projection.",
-   "detail": "A central projection of how technology costs fall to 2050.",
-   "id": "C12",
-   "range_pct": [
-    -3.257,
-    -3.257
-   ],
-   "short_title": "Technology costs",
-   "tested": 1,
-   "title": "How fast technology costs fall",
    "why_it_matters": null
   },
   {
@@ -1519,13 +1777,13 @@
  ],
  "mix_thresholds_pp": {
   "data/results/trial-1/results.json": {
-   "Coal": 0.006,
-   "Gas": 0.007,
-   "Hydro": 0.024,
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.027,
    "Hydrogen": 0.0,
    "Nuclear": 0.001,
-   "Solar": 0.007,
-   "Wind": 0.011
+   "Solar": 0.008,
+   "Wind": 0.021
   }
  },
  "scenarios": [
