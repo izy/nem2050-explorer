@@ -9,8 +9,8 @@ const MIX_VAR = {
 // Label ink on each fill: dark on the light hues, white on the dark ones.
 const MIX_INK = { Coal: "#191919", Gas: "#191919", Hydrogen: "#fff", Nuclear: "#191919", Hydro: "#fff", Wind: "#fff", Solar: "#191919" };
 const CONF = {
-  published: "Published", reproduced: "Reproduced", checked: "Checked",
-  one_run: "One run", estimate: "Estimate", not_tested: "Not tested yet",
+  published: "CSIRO's figure", reproduced: "We get the same", checked: "Double-checked",
+  one_run: "Early result", estimate: "Estimate", not_tested: "Not tested yet",
 };
 
 const nf = (d) => new Intl.NumberFormat("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -207,7 +207,7 @@ function drawEffects(fig, data) {
     hover(hit, () => [r.a.title, r.c.label,
       `${signed(r.c.change_pct, 2)}%, or ${money(r.c.change_per_mwh)} per MWh`,
       `About $${fmt(r.c.average_cost_from_published, 1)} per MWh instead of $${fmt(data.base.average_cost, 1)}`,
-      `Confidence: ${CONF[r.c.confidence]}`]);
+      CONF[r.c.confidence]]);
     s.append(hit);
   });
   fig.append(s);
@@ -218,7 +218,7 @@ function money(x) {
   const r = Number(x.toFixed(2));
   return r === 0 ? "$0.00" : (r > 0 ? "+$" : "\u2212$") + fmt(Math.abs(r), 2);
 }
-function lowerFirst(s) { return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+function lowerFirst(s) { return /^[A-Z](?=[a-z ])/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
 function width(fig) { return Math.max(300, Math.round(fig.getBoundingClientRect().width || 640)); }
 function clip(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
@@ -263,16 +263,15 @@ function drawLists(data) {
         const b = mixShares(c.base_mix_gwh), n = mixShares(c.mix_gwh);
         const moves = Object.keys(n).map((k) => [k, n[k] - b[k]]).filter(([, d]) => Math.abs(d) >= 0.5)
           .sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]));
-        const mixText = moves.length
-          ? "Mix: " + moves.map(([k, d]) => `${k} ${signed(d, 1)} points`).join(", ") + "."
-          : "The mix barely moves (no source changes by half a point or more).";
+        const said = moves.slice(0, 3).filter(([k]) => Math.round(b[k]) !== Math.round(n[k]));
+        const mixText = said.length
+          ? said.map(([k], i) => `${i ? lowerFirst(k) : k}${i ? "" : "'s share of the electricity made"} ${n[k] > b[k] ? "rises" : "falls"} from ${fmt(b[k], 0)}% to ${fmt(n[k], 0)}%`).join(", ") + "."
+          : "The mix of sources barely changes.";
         const meta = el("div", { class: "meta" });
         const em = (c.emissions_mt != null && c.base_emissions_mt != null && Math.abs(c.emissions_mt - c.base_emissions_mt) >= 0.5)
-          ? ` Emissions: ${fmt(c.emissions_mt, 1)} instead of ${fmt(c.base_emissions_mt, 1)} million tonnes a year.` : "";
+          ? ` Emissions ${c.emissions_mt > c.base_emissions_mt ? "rise" : "fall"} from ${fmt(c.base_emissions_mt, 1)} to ${fmt(c.emissions_mt, 1)} million tonnes a year.` : "";
         meta.append(document.createTextNode(
-          `${c.note ? c.note + " " : ""}About $${fmt(c.average_cost_from_published, 1)} per MWh instead of $${fmt(data.base.average_cost, 1)}. ${mixText}${em} Run: `));
-        meta.append(el("a", { href: `${data.site.repository}/tree/main/${c.run}` }, c.run_ref || c.run));
-        meta.append(document.createTextNode("."));
+          `${c.note ? c.note + " " : ""}${r === 0 ? "" : `About $${fmt(c.average_cost_from_published, 1)} per MWh instead of $${fmt(data.base.average_cost, 1)}. `}${mixText}${em}`));
         li.append(meta);
       }
       ul.append(li);
@@ -331,25 +330,25 @@ function drawCurve(fig, data) {
     if (!p) { tip.hide(); cross.setAttribute("visibility", "hidden"); return; }
     cross.setAttribute("x1", sx(share)); cross.setAttribute("x2", sx(share)); cross.setAttribute("visibility", "visible");
     if (pub[share]) {
-      tip.show(e, [`${share}% renewable`, `$${fmt(pub[share].average_cost, 1)} per MWh`, "Published by CSIRO"]);
+      tip.show(e, [`${share}% renewable`, `$${fmt(pub[share].average_cost, 1)} per MWh`, "CSIRO's figure"]);
     } else {
       tip.show(e, [`${share}% renewable`, `About $${fmt(p[1], 1)} per MWh`,
-        `Estimate between published mixes: off by ${fmt(acc.mean_pct, 2)}% on average, ${fmt(acc.max_pct, 1)}% at worst, in testing`]);
+        `Our estimate between CSIRO's mixes, usually within ${fmt(acc.mean_pct, 1)}%`]);
     }
   });
   hit.addEventListener("mouseleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
   s.append(hit);
   fig.append(s);
   const lg = el("ul", { class: "legend" });
-  const l1 = el("li"); l1.append(el("span", { class: "swatch", style: "background:var(--accent);border-radius:50%" }), document.createTextNode("Published by CSIRO"));
-  const l2 = el("li"); l2.append(el("span", { class: "swatch", style: "background:none;border-top:2px dashed var(--text-secondary);border-radius:0;height:0;width:18px" }), document.createTextNode("Estimate between published mixes"));
+  const l1 = el("li"); l1.append(el("span", { class: "swatch", style: "background:var(--accent);border-radius:50%" }), document.createTextNode("CSIRO's figures"));
+  const l2 = el("li"); l2.append(el("span", { class: "swatch", style: "background:none;border-top:2px dashed var(--text-secondary);border-radius:0;height:0;width:18px" }), document.createTextNode("Our estimate in between"));
   lg.append(l1, l2);
   fig.append(lg);
-  fig.append(tableView("Show as a table", ["Mix", "Renewable share", "$ per MWh", "Total, $ billion a year", "Emissions, Mt CO₂e"],
+  fig.append(tableView("Show as a table", ["Mix", "Renewable share", "$ per MWh", "Total, $ billion a year", "Emissions, million tonnes a year"],
     sc.map((p) => [mixName(p), `${p.renewable_share}%`, fmt(p.average_cost, 1), fmt(p.annual_cost_m / 1000, 1), fmt(p.emissions_mt, 1)])));
   document.getElementById("curve-caption").textContent =
-    `Average 2050 cost, $ per MWh in 2026 dollars. Dots: CSIRO's thirteen published mixes (GenCost 2026-27 consultation draft). ` +
-    `Dashed line: our estimate between them, a smooth curve through the published points; tested by leaving each mix out in turn, it was off by ${fmt(acc.mean_pct, 2)}% on average and ${fmt(acc.max_pct, 1)}% at worst.`;
+    `Average 2050 cost, $ per MWh in today's dollars. Dots: CSIRO's thirteen mixes (GenCost 2026-27 draft). ` +
+    `Dashed line: our estimate in between, usually within ${fmt(acc.mean_pct, 1)}% of the real figure and ${fmt(acc.max_pct, 1)}% at worst when we tested it.`;
 }
 function mixName(p) {
   if (p.id === "Even") return "Even mix";

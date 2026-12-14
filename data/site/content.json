@@ -73,27 +73,27 @@
     {
       "id": "C06",
       "title": "How finely the model looks at time",
-      "csiro": "The model steps through 2050 in 2-hour blocks. Each block takes the demand, wind and sunshine of its last half-hour.",
-      "why_it_matters": "Short spikes in demand, and how batteries charge and discharge within a few hours, can be missed or overstated by coarse steps.",
+      "csiro": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
+      "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps.",
       "cases": [
         {
           "case": "mean_2h",
-          "label": "Each 2-hour block uses the average of its four half-hours",
+          "label": "Use the average over each 2 hours instead of a snapshot",
           "run": "data/runs/pyomo-sem-14/Ren70-C06-mean_2h",
           "base_run": "data/runs/pyomo-sem-13/Ren70",
           "confidence": "one_run",
           "run_ref": "pyomo-sem #14 (base: pyomo-sem #13)",
-          "short": "Average of each 2 hours",
-          "note": "Averaging smooths out the ups and downs inside each block, so the model builds about 4.5 GW less storage (27.2 GW down to 22.7 GW)."
+          "short": "Average over each 2 hours",
+          "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage."
         },
         {
           "case": "low",
-          "label": "1-hour steps",
+          "label": "Hourly steps",
           "confidence": "not_tested"
         },
         {
           "case": "high",
-          "label": "Half-hour steps",
+          "label": "Half-hourly steps",
           "confidence": "not_tested"
         }
       ]
@@ -126,7 +126,7 @@
         },
         {
           "case": "intensity",
-          "label": "An emissions limit of 0.05 tonnes per MWh instead of a fixed share",
+          "label": "A strict limit on emissions instead of a fixed share",
           "confidence": "not_tested"
         }
       ]
@@ -139,13 +139,13 @@
       "cases": [
         {
           "case": "build_cap",
-          "label": "New wind and solar farms capped at 144 GW in total (6 GW a year to 2050)",
+          "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
           "run": "data/runs/pyomo-sem-12/Ren70-C19-build_cap",
           "base_run": "data/runs/pyomo-sem-12/Ren70",
           "confidence": "one_run",
           "run_ref": "pyomo-sem #12",
           "short": "Wind and solar capped at 144 GW",
-          "note": "The 70% renewables mix builds about 63 GW of large-scale wind and solar, well under the cap, so the cap never bites."
+          "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites."
         },
         {
           "case": "high",
@@ -157,16 +157,16 @@
     {
       "id": "C01",
       "title": "Extra cost of the first nuclear plants",
-      "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data add 120% to the cost of the first large plant and 60% to the second.",
+      "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
       "cases": [
         {
           "case": "low",
-          "label": "Nuclear allowed, no first-of-a-kind premium",
+          "label": "Nuclear allowed, with no extra cost for the first plants",
           "confidence": "not_tested"
         },
         {
           "case": "high",
-          "label": "Nuclear allowed, 160% premium",
+          "label": "Nuclear allowed, with the first plant costing 160% more",
           "confidence": "not_tested"
         }
       ]
@@ -174,16 +174,16 @@
     {
       "id": "C02",
       "title": "What a nuclear plant costs to build",
-      "csiro": "About $9,600 per kW for a large plant in 2050, based on Korean build costs.",
+      "csiro": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
       "cases": [
         {
           "case": "low",
-          "label": "$6,700 per kW",
+          "label": "$6,700 per kilowatt",
           "confidence": "not_tested"
         },
         {
           "case": "high",
-          "label": "$24,000 per kW",
+          "label": "$24,000 per kilowatt",
           "confidence": "not_tested"
         }
       ]
@@ -225,7 +225,7 @@
     {
       "id": "C05",
       "title": "The cost of borrowing",
-      "csiro": "A 7% real discount rate for every technology.",
+      "csiro": "Money to build every kind of plant costs 7% a year, after inflation.",
       "cases": [
         {
           "case": "low",
@@ -242,16 +242,16 @@
     {
       "id": "C07",
       "title": "Keeping the grid stable",
-      "csiro": "Wind and solar farms pay an extra $60.5 per kW for grid stability services.",
+      "csiro": "Wind and solar farms carry an extra cost to keep the grid stable.",
       "cases": [
         {
           "case": "low",
-          "label": "No extra charge",
+          "label": "No extra cost",
           "confidence": "not_tested"
         },
         {
           "case": "high",
-          "label": "Double the charge",
+          "label": "Double the extra cost",
           "confidence": "not_tested"
         }
       ]
@@ -339,16 +339,16 @@
     {
       "id": "C13",
       "title": "Gas price and supply",
-      "csiro": "$13.39 per GJ, with as much gas as the model wants.",
+      "csiro": "A mid-range gas price, with as much gas as the model wants.",
       "cases": [
         {
           "case": "low",
-          "label": "$9.34 per GJ",
+          "label": "A low gas price",
           "confidence": "not_tested"
         },
         {
           "case": "high",
-          "label": "$17.45 per GJ",
+          "label": "A high gas price",
           "confidence": "not_tested"
         },
         {
@@ -361,7 +361,7 @@
     {
       "id": "C14",
       "title": "How much electricity we use",
-      "csiro": "AEMO's central forecast: 252 TWh a year by 2050.",
+      "csiro": "AEMO's central forecast of how much electricity we'll use in 2050.",
       "cases": [
         {
           "case": "low",
