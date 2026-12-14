@@ -111,6 +111,71 @@ def compute(scen: str, levels: dict[str, float], pd_: dict, sv: dict) -> dict[st
     return rep
 
 
+# quantities.csv: one row per generating technology and region, hydro region, storage technology and
+# region, and transmission link. Units are in the column names. Capacities include what exists before
+# the solve (as the report's RElecConvCapAll and RElecStoCapAll do); the new_ columns are what the
+# model built. Storage power is its energy over the technology's duration. Generation is annual (the
+# mean over the weather years for a multi-year case), as TotalGeneration is. No costs.
+QUANTITY_FIELDS = ["kind", "technology", "region", "link", "capacity_mw", "new_capacity_mw",
+                   "storage_energy_mwh", "new_storage_energy_mwh", "generation_gwh"]
+
+
+def quantities(levels: dict[str, float], pd_: dict, sv: dict) -> list[dict]:
+    """Capacity, storage (power and energy), generation by technology and region, and transmission
+    by link, from a solved scenario's levels (the same `levels` and `pd_` as compute)."""
+    x = collect(levels)
+    g = lambda p, k: pd_.get(p, {}).get(k, 0.0)  # noqa: E731  (GAMS: missing = 0)
+    dt = sv["dt"]
+    if sv.get("WeatherYearCount", 1) > 1:  # as compute: annual figures are the mean over the weather years
+        dt = dt / sv["WeatherYearCount"]
+    regions = sem.Region_list
+    prod = defaultdict(float)
+    for (t, r, _h), v in x.get("ElecEnergyProd", {}).items():
+        prod[(t, r)] += v * dt
+    hydro = defaultdict(float)
+    for (r, _h), v in x.get("HydroDischar", {}).items():
+        hydro[r] += v * dt
+    existing_gen = pd_.get("ElecConvCapExisting", {})
+    existing_sto = pd_.get("ElecStoCapExisting", {})
+    rows: list[dict] = []
+
+    def add(kind, technology="", region="", link="", **values):
+        row = {"kind": kind, "technology": technology, "region": region, "link": link}
+        row.update({k: round(v, 6) for k, v in values.items()})
+        rows.append(row)
+
+    for t in sem.GenTech_list:
+        for r in regions:
+            new = x.get("ElecConvCap", {}).get((t, r), 0.0)
+            add("generation", t, r, capacity_mw=new + existing_gen.get((t, r), 0.0), new_capacity_mw=new,
+                generation_gwh=prod[(t, r)] / 1e3)
+    for r in regions:
+        add("hydro", "Hydro", r, capacity_mw=g("HydroCap", r), new_capacity_mw=0.0, generation_gwh=hydro[r] / 1e3)
+    for t in sem.ElecStoTech_list:
+        hours = g("Duration_Hrs", t)
+        for r in regions:
+            new = x.get("ElecStoCap", {}).get((t, r), 0.0)
+            energy = new + existing_sto.get((t, r), 0.0)
+            add("storage", t, r, capacity_mw=energy / hours if hours else 0.0,
+                new_capacity_mw=new / hours if hours else 0.0, storage_energy_mwh=energy, new_storage_energy_mwh=new)
+    tx_new = x.get("TxCap", {})
+    tx_existing = pd_.get("TxCapExisting", {})
+    # Every link the model may build (TxCapCost set, as TxAllowedSet), has, or built.
+    links = ({k for k, v in pd_.get("TxCapCost", {}).items() if v} | {k for k, v in tx_existing.items() if v}
+             | {k for k, v in tx_new.items() if v})
+    for a, b in sorted(links):
+        new = tx_new.get((a, b), 0.0)
+        add("transmission", link=f"{a}-{b}", capacity_mw=new + tx_existing.get((a, b), 0.0), new_capacity_mw=new)
+    return rows
+
+
+def write_quantities(path: Path, rows: list[dict]) -> None:
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=QUANTITY_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+
+
 def write_dumps(folder: Path, rep: dict[str, dict], param_data: dict, sv: dict) -> None:
     """Write the report and the four inputs as gdxdump-style CSVs for scripts/sem_results.py."""
     folder.mkdir(parents=True, exist_ok=True)

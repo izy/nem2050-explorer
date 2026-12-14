@@ -16,7 +16,9 @@ Steps, each timed in the run record:
   4. read the LP into HiGHS and solve (by default HiPO, no crossover, 1e-4, presolve_rule_off 4096,
      1 thread, as the reference runs that passed; see README);
   5. report the scenario the way the GAMS model does (report.py), and convert and compare it
-     with scripts/sem_results.py and scripts/compare_results.py.
+     with scripts/sem_results.py and scripts/compare_results.py; write quantities.csv beside
+     results.csv (capacity, storage power and energy, and generation by technology and region,
+     transmission by link; units in the header, no costs).
 
 With --split-dense BLOCK (linopy builder only), step 3 writes the split formulation instead, as MPS:
 models/linopy/speed_variants.py's exact reformulation, in which each dense column (a capacity in every
@@ -112,6 +114,9 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     record["result"]["average_cost_at_solve_prices"] = next(iter(rep["AverageCost"].values()), None)
     if status_ok:
         subprocess.run([sys.executable, str(ROOT / "scripts/sem_results.py"), str(tmp / "report"), str(tmp / "results.csv")], check=True)
+        # quantities.csv beside results.csv: capacity, storage (power and energy) and generation by
+        # technology and region, and transmission by link, from the same levels; no costs (report.py).
+        report.write_quantities(tmp / "quantities.csv", report.quantities(levels, pd_, sv))
         import csv
         with open(tmp / "results.csv", newline="") as f:
             for r in csv.DictReader(f):
