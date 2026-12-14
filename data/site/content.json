@@ -4,16 +4,16 @@
     "title": "NEM 2050 explorer",
     "title_note": "",
     "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
-    "notice": "Early version. Results are being added as the runs finish; anything not yet run is marked \"not tested yet\".",
+    "notice": "Early version: results appear as each one is double-checked.",
     "repository": "https://github.com/izy/nem2050-explorer"
   },
   "base": {
     "scenario": "Ren70",
     "label": "70% renewables",
-    "why": "CSIRO's GenCost 2026-27 draft models thirteen mixes for the 2050 grid, from 3% to 97% renewable. The 70% renewable mix has the lowest cost, so it is our starting point.",
+    "why": "The cheapest of CSIRO's thirteen 2050 mixes.",
     "reproduced": {
       "run": "data/runs/pyomo-sem-12/Ren70",
-      "statement": "Our own copy of CSIRO's model, rebuilt in free, open-source software, gives the same answer: all 46 published figures we check match."
+      "statement": "Our copy of CSIRO's model gets the same answer."
     }
   },
   "mix_groups": [
@@ -73,7 +73,7 @@
     {
       "id": "C06",
       "title": "How finely the model looks at time",
-      "csiro": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
+      "csiro": "2-hour steps, a snapshot at the end of each.",
       "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps.",
       "cases": [
         {
@@ -96,12 +96,14 @@
           "label": "Half-hourly steps",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
+      "short_title": "Time steps"
     },
     {
       "id": "C20",
       "title": "A fixed mix, or the cheapest mix",
-      "csiro": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
+      "csiro": "A fixed fossil share (30% here); no carbon price.",
       "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one.",
       "cases": [
         {
@@ -129,12 +131,14 @@
           "label": "A strict limit on emissions instead of a fixed share",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
+      "short_title": "Fixed or cheapest mix"
     },
     {
       "id": "C19",
       "title": "How fast we can build",
-      "csiro": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
+      "csiro": "No limit on how fast wind and solar go up.",
       "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix.",
       "cases": [
         {
@@ -152,12 +156,14 @@
           "label": "A year-by-year path to 2050 with build-rate limits",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
+      "short_title": "Build speed"
     },
     {
       "id": "C01",
       "title": "If the first nuclear plants are built",
-      "csiro": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
+      "csiro": "No nuclear. If built, the first plant costs 120% extra.",
       "cases": [
         {
           "case": "low",
@@ -171,12 +177,14 @@
           "confidence": "being_checked",
           "run_ref": "gpu-pyomo-cuopt #59 (base #55), trial 1"
         }
-      ]
+      ],
+      "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
+      "short_title": "First nuclear plants"
     },
     {
       "id": "C02",
       "title": "What a nuclear plant costs to build",
-      "csiro": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
+      "csiro": "About $9,600 per kilowatt.",
       "cases": [
         {
           "case": "low",
@@ -188,12 +196,14 @@
           "label": "$24,000 per kilowatt",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
+      "short_title": "Nuclear build cost"
     },
     {
       "id": "C03",
       "title": "How much of the time nuclear plants run",
-      "csiro": "Nuclear plants can run up to 90% of the time; the model decides how much.",
+      "csiro": "Up to 90% of the time.",
       "cases": [
         {
           "case": "low",
@@ -205,12 +215,14 @@
           "label": "Up to 93% of the time",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
+      "short_title": "Nuclear running time"
     },
     {
       "id": "C04",
       "title": "How long power plants are paid off over",
-      "csiro": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
+      "csiro": "25 to 30 years.",
       "cases": [
         {
           "case": "low",
@@ -222,12 +234,14 @@
           "label": "Up to 80 years for plants licensed that long",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
+      "short_title": "Pay-off period"
     },
     {
       "id": "C05",
       "title": "The cost of borrowing (the discount rate)",
-      "csiro": "Money to build every kind of plant costs 7% a year, after inflation.",
+      "csiro": "7% a year, after inflation.",
       "cases": [
         {
           "case": "low",
@@ -239,12 +253,14 @@
           "label": "10%",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
+      "short_title": "Cost of borrowing"
     },
     {
       "id": "C07",
       "title": "Keeping the grid stable",
-      "csiro": "Wind and solar farms carry an extra cost to keep the grid stable.",
+      "csiro": "An extra cost on wind and solar farms.",
       "cases": [
         {
           "case": "low",
@@ -256,12 +272,14 @@
           "label": "Double the extra cost",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
+      "short_title": "Grid stability cost"
     },
     {
       "id": "C08",
       "title": "Which year's weather",
-      "csiro": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
+      "csiro": "2011, a costly year for the grid.",
       "cases": [
         {
           "case": "2019",
@@ -273,12 +291,14 @@
           "label": "Three different weather years in one run",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
+      "short_title": "Weather year"
     },
     {
       "id": "C09",
       "title": "Limits on coal and gas plants, and the coal price",
-      "csiro": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
+      "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
       "cases": [
         {
           "case": "coal_easier",
@@ -290,24 +310,28 @@
           "label": "Harder for coal: coal plants can run at most 53% of the time",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
+      "short_title": "Coal and gas limits"
     },
     {
       "id": "C10",
       "title": "How many regions the model uses",
-      "csiro": "15 regions, so limits on power flows inside each state are counted.",
+      "csiro": "15 regions.",
       "cases": [
         {
           "case": "low",
           "label": "One region per state",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "15 regions, so limits on power flows inside each state are counted.",
+      "short_title": "Number of regions"
     },
     {
       "id": "C11",
       "title": "The cost of transmission lines",
-      "csiro": "AEMO's published transmission costs.",
+      "csiro": "AEMO's published costs.",
       "cases": [
         {
           "case": "low",
@@ -319,12 +343,14 @@
           "label": "Double those costs",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "AEMO's published transmission costs.",
+      "short_title": "Transmission cost"
     },
     {
       "id": "C12",
       "title": "How fast technology costs fall",
-      "csiro": "A central projection of how technology costs fall to 2050.",
+      "csiro": "CSIRO's central projection.",
       "cases": [
         {
           "case": "low",
@@ -336,12 +362,14 @@
           "label": "Slower falls (current policies)",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "A central projection of how technology costs fall to 2050.",
+      "short_title": "Technology costs"
     },
     {
       "id": "C13",
       "title": "Gas price and supply",
-      "csiro": "A mid-range gas price, with as much gas as the model wants.",
+      "csiro": "Mid-range price, unlimited gas.",
       "cases": [
         {
           "case": "low",
@@ -358,12 +386,14 @@
           "label": "A limit on how much gas can be burned",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "A mid-range gas price, with as much gas as the model wants.",
+      "short_title": "Gas price and supply"
     },
     {
       "id": "C14",
       "title": "How much electricity we use",
-      "csiro": "AEMO's central forecast of how much electricity we'll use in 2050.",
+      "csiro": "AEMO's central forecast.",
       "cases": [
         {
           "case": "low",
@@ -375,12 +405,14 @@
           "label": "AEMO's higher-growth forecast",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
+      "short_title": "Electricity use"
     },
     {
       "id": "C15",
       "title": "Rooftop solar and home batteries",
-      "csiro": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
+      "csiro": "Outside the model; their cost isn't counted.",
       "cases": [
         {
           "case": "low",
@@ -392,12 +424,14 @@
           "label": "70% of home batteries and electric cars help the grid",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
+      "short_title": "Rooftop solar and batteries"
     },
     {
       "id": "C16",
       "title": "Battery and pumped hydro costs",
-      "csiro": "A central projection of battery and pumped hydro costs.",
+      "csiro": "CSIRO's central projection.",
       "cases": [
         {
           "case": "low",
@@ -409,12 +443,14 @@
           "label": "Dearer storage, with pumped hydro 75% over budget",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "A central projection of battery and pumped hydro costs.",
+      "short_title": "Storage costs"
     },
     {
       "id": "C17",
       "title": "Backup for the last few per cent",
-      "csiro": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
+      "csiro": "Hydrogen engines fill the gaps.",
       "cases": [
         {
           "case": "low",
@@ -426,12 +462,14 @@
           "label": "Dearer hydrogen",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
+      "short_title": "Last few per cent"
     },
     {
       "id": "C18",
       "title": "How reliable the grid must be",
-      "csiro": "Every bit of demand is met at every moment, with a reserve on top.",
+      "csiro": "All demand met, plus a reserve.",
       "cases": [
         {
           "case": "low",
@@ -443,7 +481,9 @@
           "label": "Double the reserve",
           "confidence": "not_tested"
         }
-      ]
+      ],
+      "detail": "Every bit of demand is met at every moment, with a reserve on top.",
+      "short_title": "Reliability"
     }
   ]
 }

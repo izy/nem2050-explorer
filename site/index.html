@@ -19,7 +19,6 @@
           <li><a href="#start">Starting point</a></li>
           <li><a href="#assumptions">Assumptions</a></li>
           <li><a href="#mixes">Why 70%</a></li>
-          <li><a href="#confidence">How sure</a></li>
           <li><a href="#about">About</a></li>
         </ul>
       </nav>
@@ -33,75 +32,71 @@
   </div>
 </header>
 
+<nav class="jump" id="jump" aria-label="Jump to">
+  <div class="wrap jump-row">
+    <a class="jump-home" href="#top"><span class="jl"><span data-fill="base-label">70% renewables</span>: </span><strong data-fill="base-cost">…</strong> per MWh</a>
+    <ul>
+      <li><a href="#start">Starting point</a></li>
+      <li><a href="#assumptions">Assumptions</a></li>
+      <li><a href="#mixes">Why 70%</a></li>
+      <li><a href="#about">About</a></li>
+    </ul>
+  </div>
+</nav>
+
 <main class="wrap">
   <noscript><p class="notice">This page needs JavaScript to draw its charts. The numbers are also in <a href="data/site.json">site.json</a>.</p></noscript>
 
   <section id="start" aria-labelledby="start-h">
-    <h2 id="start-h">The starting point: <span data-fill="base-label">70% renewables</span></h2>
-    <div class="hero">
-      <div class="hero-number">
-        <p class="big"><span data-fill="base-cost">…</span> <span class="unit">per MWh</span></p>
-        <p class="sub">average cost of supplying the grid's electricity in 2050, in today's dollars (2026)</p>
-        <p class="sub">About <strong data-fill="base-annual">…</strong> a year in total.</p>
-        <p class="badge-row" data-fill="base-confidence"></p>
-      </div>
-      <div class="hero-text">
-        <p data-fill="base-why"></p>
-        <p>The cost covers building and running large power stations, wind and solar farms, batteries and pumped hydro, their fuel, and new transmission lines. It is not a household bill: poles and wires in the street, retail costs and rooftop solar are not included.</p>
-      </div>
-    </div>
-    <h3>Where the electricity comes from in 2050</h3>
-    <figure class="chart" id="mix-chart" aria-describedby="mix-caption"></figure>
-    <p class="caption" id="mix-caption">Share of the year's generation, <span data-fill="base-label">70% renewables</span> mix. Source: CSIRO GenCost 2026-27 consultation draft.</p>
+    <h2 id="start-h">The starting point</h2>
+    <p class="lead"><span data-fill="base-label">70% renewables</span>: <strong data-fill="base-cost">…</strong> per MWh, about <strong data-fill="base-annual">…</strong> a year. <span data-fill="base-why"></span> <span class="badge-row inline" data-fill="base-confidence"></span></p>
+    <figure class="chart" id="mix-chart"></figure>
+    <details class="more">
+      <summary>More about these numbers</summary>
+      <div id="mix-more"></div>
+      <p>The cost covers large power stations, wind and solar farms, storage, fuel and new transmission lines, in today's dollars. It is not a household bill: poles and wires, retail costs and rooftop solar are left out.</p>
+    </details>
   </section>
 
   <section id="assumptions" aria-labelledby="assumptions-h">
-    <h2 id="assumptions-h">What if the assumptions were different?</h2>
-    <p>Every model rests on assumptions that reasonable people dispute. Below, each one is changed on its own, starting from the 70% renewables mix, and the bar shows whether the 2050 cost goes up or down. A result appears only once it has been double-checked; until then the assumption is listed below as being checked or not tested yet, and we don't guess its effect.</p>
-    <figure class="chart" id="effects-chart" aria-describedby="effects-caption"></figure>
-    <p class="caption" id="effects-caption">Change in the average 2050 cost from changing one assumption, per cent. Each bar compares our copy of the model with and without that one change.</p>
-    <div id="tested-list"></div>
-    <h3>Coming next</h3>
-    <p class="muted">Each will be run both ways, cheaper and dearer, where that makes sense.</p>
-    <ul class="untested" id="untested-list"></ul>
+    <h2 id="assumptions-h">What if the assumptions change?</h2>
+    <p class="lead">Each row is one of CSIRO's assumptions. Its bar shows how far changing it moves the cost from <strong data-fill="base-cost">…</strong>. Tap a row for details.</p>
+    <div class="tornado" id="cards"></div>
   </section>
 
   <section id="mixes" aria-labelledby="mixes-h">
     <h2 id="mixes-h">Why start at 70% renewables?</h2>
-    <p>CSIRO modelled thirteen mixes for 2050, from 3% to 97% renewable. Each sets the share of fossil-fuelled generation and lets the model find the cheapest grid that meets it. Cost falls as renewables rise to about 60 to 70%, then climbs as the last few per cent need more storage and backup.</p>
-    <figure class="chart" id="curve-chart" aria-describedby="curve-caption"></figure>
-    <p class="caption" id="curve-caption"></p>
-  </section>
-
-  <section id="confidence" aria-labelledby="confidence-h">
-    <h2 id="confidence-h">How sure are we?</h2>
-    <p>Every number on this page carries one of these labels.</p>
-    <dl class="levels">
-      <dt><span class="badge badge-published">CSIRO's figure</span></dt>
-      <dd>Straight from CSIRO's GenCost 2026-27 draft report.</dd>
-      <dt><span class="badge badge-reproduced">We get the same</span></dt>
-      <dd>Our own copy of CSIRO's model gives the same answer, so we can fairly test its assumptions.</dd>
-      <dt><span class="badge badge-checked">Double-checked</span></dt>
-      <dd>We changed an assumption and confirmed the answer a second, independent way.</dd>
-      <dt><span class="badge badge-being_checked">Being checked</span></dt>
-      <dd>We have an answer, and it is being confirmed a second, independent way. It goes on this page once it is.</dd>
-      <dt><span class="badge badge-estimate">Estimate</span></dt>
-      <dd>Read off a smooth curve between CSIRO's figures.</dd>
-      <dt><span class="badge badge-not_tested">Not tested yet</span></dt>
-      <dd>No answer yet.</dd>
-    </dl>
-    <p>A model is only as good as its inputs. It shows what follows from a set of assumptions, not what will happen.</p>
+    <p class="lead">It's the cheapest of CSIRO's thirteen mixes.</p>
+    <div class="two-up">
+      <figure class="chart" id="curve-chart"></figure>
+      <figure class="chart" id="mixes-chart"></figure>
+    </div>
+    <details class="more">
+      <summary>How to read these</summary>
+      <p id="curve-caption"></p>
+      <p>Right: where each mix's electricity comes from. Each mix fixes the share from fossil fuels and lets the model find the cheapest grid that meets it.</p>
+    </details>
   </section>
 
   <section id="about" aria-labelledby="about-h">
-    <h2 id="about-h">About this site</h2>
-    <p>It reruns CSIRO's Simple Electricity Model, the model behind the 2050 results in CSIRO's GenCost report, after first checking that our copy reproduces CSIRO's published answers. The code, inputs and every run are public in <a id="repo-link" href="https://github.com/izy/nem2050-explorer">the project's repository</a>.</p>
-    <h3>Credits</h3>
-    <ul class="credits">
-      <li>Published 2050 results: Graham, P., Hayward, J., Foster, J. and Havas, L., <a href="https://doi.org/10.25919/hzm1-sj46">GenCost project data</a>, CSIRO, GenCost 2026-27 consultation draft. © CSIRO, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Numbers unchanged; grouped and charted here.</li>
-      <li>Model: CSIRO's Simple Electricity Model, version 5 (<a href="https://doi.org/10.25919/kqv8-7m04">doi:10.25919/kqv8-7m04</a>). © CSIRO, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We changed the model to test assumptions; the changes are listed in the repository.</li>
-      <li>AEMO data used in the model (demand, weather and cost inputs): © AEMO, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's copyright permissions</a>, with AEMO as the author.</li>
+    <h2 id="about-h">About</h2>
+    <p class="lead">An independent rerun of CSIRO's model, so its assumptions can be tested in the open. Code, inputs and runs are in <a id="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
+    <ul class="levels-inline">
+      <li><span class="badge badge-published">CSIRO's figure</span> from CSIRO's GenCost 2026-27 draft</li>
+      <li><span class="badge badge-reproduced">We get the same</span> our copy of the model matches</li>
+      <li><span class="badge badge-checked">Double-checked</span> confirmed two independent ways</li>
+      <li><span class="badge badge-being_checked">Being checked</span> answer not shown until confirmed</li>
+      <li><span class="badge badge-estimate">Estimate</span> read off a curve between CSIRO's figures</li>
+      <li><span class="badge badge-not_tested">Not tested yet</span> no answer yet</li>
     </ul>
+    <details class="more">
+      <summary>Credits</summary>
+      <ul class="credits">
+        <li>Published 2050 results: Graham, P., Hayward, J., Foster, J. and Havas, L., <a href="https://doi.org/10.25919/hzm1-sj46">GenCost project data</a>, CSIRO, GenCost 2026-27 consultation draft. © CSIRO, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Numbers unchanged; grouped and charted here.</li>
+        <li>Model: CSIRO's Simple Electricity Model, version 5 (<a href="https://doi.org/10.25919/kqv8-7m04">doi:10.25919/kqv8-7m04</a>). © CSIRO, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We changed the model to test assumptions; the changes are listed in the repository.</li>
+        <li>AEMO data used in the model (demand, weather and cost inputs): © AEMO, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's copyright permissions</a>, with AEMO as the author.</li>
+      </ul>
+    </details>
   </section>
 </main>
 
