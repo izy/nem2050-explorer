@@ -38,6 +38,11 @@ class DataFile(unittest.TestCase):
                 if c["confidence"] == "not_tested":
                     self.assertNotIn("run", c, (a["id"], c["case"]))
                     continue
+                if c["confidence"] == "checked":
+                    self.assertIn("run", c, (a["id"], c["case"]))
+                if "run" not in c:
+                    self.assertIn("run_ref", c, (a["id"], c["case"]))
+                    continue
                 for key in ("run", "base_run"):
                     folder = ROOT / c[key]
                     self.assertTrue((folder / "results.csv").is_file(), folder)
@@ -52,7 +57,7 @@ class DataFile(unittest.TestCase):
         base = content["base"]["scenario"]
         for a in content["assumptions"]:
             for c in a["cases"]:
-                if c["confidence"] == "not_tested":
+                if "run" not in c:
                     continue
                 case_rec = json.loads((ROOT / c["run"] / "run-record.json").read_text())
                 base_rec = json.loads((ROOT / c["base_run"] / "run-record.json").read_text())
@@ -60,6 +65,29 @@ class DataFile(unittest.TestCase):
                 self.assertEqual(base_rec["scenario"], base)
                 self.assertNotIn("test", base_rec, f"{c['base_run']} is not a base run")
                 self.assertEqual((case_rec["test"]["test"], case_rec["test"]["case"]), (a["id"], c["case"]))
+
+    def test_only_double_checked_results_carry_numbers(self):
+        for a in b.build()["assumptions"]:
+            for c in a["cases"]:
+                shown = c["confidence"] == "checked"
+                self.assertEqual("change_pct" in c, shown, (a["id"], c["case"]))
+                self.assertEqual("run" in c, shown, (a["id"], c["case"]))
+
+    def test_case_names_match_the_test_file(self):
+        content = json.loads(b.CONTENT.read_text())
+        tests = json.loads((ROOT / "data/assumptions/test-scenarios.json").read_text())["tests"]
+        for a in content["assumptions"]:
+            if a["id"] not in tests:
+                continue
+            for c in a["cases"]:
+                self.assertIn(c["case"], tests[a["id"]]["cases"], (a["id"], c["case"]))
+
+    def test_nuclear_reads_as_built_not_allowed(self):
+        content = json.loads(b.CONTENT.read_text())
+        c01 = next(a for a in content["assumptions"] if a["id"] == "C01")
+        text = " ".join([c01["title"], c01["csiro"]] + [c["label"] for c in c01["cases"]])
+        self.assertNotIn("allowed", text.lower())
+        self.assertIn("built", text)
 
     def test_published_starting_point(self):
         data = b.build()

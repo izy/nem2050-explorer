@@ -49,7 +49,10 @@ SHARE = {
     "Ren95": 95, "Ren97": 97,
 }
 REPORTING_VIEWS = {"both", "csiro_reporting"}
-CONFIDENCE = {"checked", "one_run", "not_tested"}
+# Only results that pass both checks are shown (Isaac, 14 December 2026): checked. A case that has
+# run but not passed both checks is being_checked and the page shows no number for it.
+CONFIDENCE = {"checked", "being_checked", "not_tested"}
+SHOWN = {"checked"}
 
 
 def rnd(x: float, nd: int = 4) -> float:
@@ -160,7 +163,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             for k in ("short", "note"):
                 if c.get(k):
                     item[k] = c[k]
-            if conf != "not_tested":
+            if conf in SHOWN:
                 case_run = run_summary(root / c["run"], groups)
                 base_run = run_summary(root / c["base_run"], groups)
                 d_avg = case_run["average_cost"] - base_run["average_cost"]
@@ -181,7 +184,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                     "record": run_meta(root / c["run"]),
                 })
             cases.append(item)
-        tested = [c for c in cases if c["confidence"] != "not_tested"]
+        tested = [c for c in cases if c["confidence"] in SHOWN]
         assumptions.append({
             "id": a["id"],
             "title": a["title"],
@@ -189,6 +192,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             "why_it_matters": a.get("why_it_matters"),
             "cases": cases,
             "tested": len(tested),
+            "being_checked": sum(c["confidence"] == "being_checked" for c in cases),
             "range_pct": [min(c["change_pct"] for c in tested), max(c["change_pct"] for c in tested)] if tested else None,
         })
     # Tested first, biggest effect first; untested keep the content file's order.

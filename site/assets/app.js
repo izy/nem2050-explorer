@@ -10,7 +10,7 @@ const MIX_VAR = {
 const MIX_INK = { Coal: "#191919", Gas: "#191919", Hydrogen: "#fff", Nuclear: "#191919", Hydro: "#fff", Wind: "#fff", Solar: "#191919" };
 const CONF = {
   published: "CSIRO's figure", reproduced: "We get the same", checked: "Double-checked",
-  one_run: "Early result", estimate: "Estimate", not_tested: "Not tested yet",
+  being_checked: "Being checked", estimate: "Estimate", not_tested: "Not tested yet",
 };
 
 const nf = (d) => new Intl.NumberFormat("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -145,10 +145,12 @@ function drawMix(fig, data) {
 function drawEffects(fig, data) {
   const rows = [];
   data.assumptions.forEach((a) => a.cases.forEach((c) => {
-    if (c.confidence !== "not_tested") rows.push({ a, c });
+    if (c.confidence === "checked") rows.push({ a, c });
   }));
   if (!rows.length) {
-    fig.append(el("p", { class: "muted" }, "No results yet."));
+    fig.append(el("p", { class: "muted" }, "No results yet. Each result appears here once it has been double-checked; the first are being checked now."));
+    const cap = document.getElementById("effects-caption");
+    if (cap) cap.hidden = true;
     return;
   }
   const maxAbs = Math.max(...rows.map((r) => Math.abs(r.c.change_pct)));
@@ -236,7 +238,9 @@ function drawLists(data) {
   data.assumptions.forEach((a) => {
     if (a.tested === 0) {
       const li = el("li");
-      li.append(el("strong", {}, a.title));
+      const head = el("strong", {}, a.title + " ");
+      head.append(badge(a.being_checked ? "being_checked" : "not_tested"));
+      li.append(head);
       li.append(el("span", { class: "muted" }, `CSIRO: ${a.csiro} To test: ${a.cases.map((c) => lowerFirst(c.label)).join("; ")}.`));
       untested.append(li);
       return;
@@ -255,7 +259,7 @@ function drawLists(data) {
       left.append(document.createTextNode(c.label + " "));
       left.append(badge(c.confidence));
       li.append(left);
-      if (c.confidence === "not_tested") {
+      if (c.confidence !== "checked") {
         li.append(el("span", { class: "val muted" }, "—"));
       } else {
         const r = Number(c.change_pct.toFixed(2));
