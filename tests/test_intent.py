@@ -92,8 +92,9 @@ class CostDirection(unittest.TestCase):
         for tid, te in tests["tests"].items():
             for name, case in te["cases"].items():
                 it = case.get("intent")
-                if it is None or case.get("model") or case.get("traces") or case.get("weather_year"):
-                    continue
+                if it is None or case.get("model") or case.get("traces") or case.get("weather_year") \
+                        or not case.get("changes") or not ov.run_ready(case):
+                    continue  # no data edits to judge from (a model option, or a change still to build)
                 signs = set()
                 ok = True
                 for ch in case["changes"]:
