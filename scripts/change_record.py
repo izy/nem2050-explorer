@@ -470,18 +470,34 @@ def _without_constant(m: dict) -> dict:
     return m
 
 
+FAMILY = {  # the LP's column and row families, in plain words
+    "ElecConvCap": "generating capacity", "ElecStoCap": "storage capacity", "TxCap": "transmission capacity",
+    "ElecEnergyProd": "hourly generation", "ElecRegionExport": "hourly flows between regions",
+    "ElecStateofCharge": "storage levels", "ElecDischar": "storage discharge", "ElecChar": "storage charging",
+    "HydroStateofCharge": "hydro storage levels", "HydroDischar": "hydro output",
+    "ConElecDemandSupplyBalance": "hourly demand balances", "ConVREGenDefinition": "wind and solar output rows",
+    "ConMaxFuelElecProd": "hourly output limits", "ConMinFuelElecProd": "hourly minimum output rows",
+    "ConMaxAnnFuelElecProd": "annual capacity factor limits", "ConElecStateOfChargeBalance": "storage balances",
+    "ConMaxElecTx": "transmission flow limits", "ConMaxRen": "resource limits", "ConReserveMargin": "reserve margins",
+    "ConMaxFossil": "fossil share ceiling", "ConMinFossil": "fossil share floor", "ConMaxPHES159": "159-hour pumped hydro limit",
+    "ConHydroStateOfChargeBalance": "hydro storage balances", "ConHydroInitSoC": "hydro starting level", "ConMaxHydroDischarPower": "hydro output limits",
+}
+
+
 def model_summary(md: dict) -> list[str]:
     """The built-model comparison in a few plain lines."""
     if not md:
         return ["built model not compared"]
     out = []
+    fam = lambda k: FAMILY.get(k, k)
     b, c = md["base"], md["case"]
     if md["periods"]["base"] != md["periods"]["case"]:
         out.append(f"time periods {md['periods']['base']:,} → {md['periods']['case']:,} (structural)")
     if (b["rows"], b["cols"]) != (c["rows"], c["cols"]):
         out.append(f"size {b['rows']:,} rows and {b['cols']:,} columns → {c['rows']:,} and {c['cols']:,}")
-    fmt = lambda d: ", ".join(f"{k} {v:,}" for k, v in sorted(d.items(), key=lambda kv: -kv[1]))
-    fmt2 = lambda d: ", ".join(f"{k} {v['up']:,} up {v['down']:,} down" for k, v in sorted(d.items()))
+    fmt = lambda d: ", ".join(f"{fam(k)} {v:,}" for k, v in sorted(d.items(), key=lambda kv: -kv[1]))
+    fmt2 = lambda d: ", ".join(f"{fam(k)} " + " and ".join(f"{n:,} {w}" for w, n in (("up", v["up"]), ("down", v["down"])) if n)
+                               for k, v in sorted(d.items()))
     for key, text in (("columns_added", "columns added"), ("columns_removed", "columns removed"),
                       ("rows_added", "rows added"), ("rows_removed", "rows removed")):
         if md.get(key):
@@ -491,11 +507,12 @@ def model_summary(md: dict) -> list[str]:
         if md.get(key):
             out.append(f"{text}: {fmt2(md[key])}")
     if md["coefficient_changes"]["entries"]:
-        out.append(f"coefficients changed: {md['coefficient_changes']['entries']:,} in rows "
-                   + fmt(md["coefficient_changes"]["rows"]))
+        out.append(f"{md['coefficient_changes']['entries']:,} coefficients changed, in "
+                   + ", ".join(f"{fam(k)} ({v:,} rows)" for k, v in sorted(md["coefficient_changes"]["rows"].items(), key=lambda kv: -kv[1])))
     oc = md["objective_constant"]
     if _changed(oc["base"], oc["case"]):
-        out.append(f"objective constant {oc['base']:,.6g} → {oc['case']:,.6g}")
+        k = md.get("objective_scale", 1e3) / 1e6  # the LP's objective is in $ / objective_scale
+        out.append(f"fixed cost in the objective {oc['base'] * k:,.0f} → {oc['case'] * k:,.0f} $m a year")
     return out or ["no difference: the built model is the base's"]
 
 
@@ -533,6 +550,10 @@ def record(gdx: Path, scenario: str, test: str, case: str, tests_file: Path | No
     diff = input_diff(pd0, pd1, sv0, sv1)
     items = describe(cdef, diff, pd1)
     md = model_diff(Path(base_lp), base_names, Path(case_lp), case_names) if base_lp and case_lp else None
+    if md is not None:
+        rr = Path(base_lp).parent / "run-record.json"
+        by = json.loads(rr.read_text()).get("objective_scaled_by", "1/1000") if rr.exists() else "1/1000"
+        md["objective_scale"] = float(by.split("/", 1)[1])
     intent = (tests["tests"][test]["cases"][case] or {}).get("intent")
     return {
         "test": test, "case": case, "scenario": scenario,

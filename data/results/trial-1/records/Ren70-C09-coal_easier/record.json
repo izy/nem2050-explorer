@@ -1,0 +1,109 @@
+{
+ "test": "C09",
+ "case": "coal_easier",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde"
+ },
+ "test_file_blob": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+ "model_commit": "b6563ba7e5fecec0bc7db109e07a5a0b7c16bcf8",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Coal and combined-cycle gas plants allowed up to an 89% capacity factor, and coal at GenCost's low price.",
+  "expected_cost": "down",
+  "rule": "relaxes or removes a limit and makes something cheaper: so cost cannot be higher",
+  "kinds": [
+   "changing a limit",
+   "cost scaling"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "fuel price of black coal with CCS changed, but it is not allowed (no effect)",
+   "count": 1,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "fuel price of black coal × 0.681",
+   "count": 1,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "limit:relaxed",
+   "text": "annual capacity factor cap: combined-cycle gas 0.47 → 0.89; black coal 0.64 → 0.89",
+   "count": 2,
+   "inputs": [
+    "MaxAvailability"
+   ]
+  }
+ ],
+ "plain": [
+  "fuel price of black coal × 0.681 [making something cheaper]",
+  "annual capacity factor cap: combined-cycle gas 0.47 → 0.89; black coal 0.64 → 0.89 [relaxing a limit]",
+  "fuel price of black coal with CCS changed, but it is not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:cheaper",
+  "limit:relaxed"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "FuelPrice": 2,
+  "MaxAvailability": 2
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecEnergyProd": {
+    "up": 0,
+    "down": 131400
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxAnnFuelElecProd": 30
+   },
+   "entries": 30
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  }
+ },
+ "model_plain": [
+  "costs changed: ElecEnergyProd 0 up 131,400 down",
+  "coefficients changed: 30 in rows ConMaxAnnFuelElecProd 30"
+ ]
+}
