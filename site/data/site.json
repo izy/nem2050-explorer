@@ -21,7 +21,7 @@
      "change_per_mwh": -1.379,
      "confidence": "one_run",
      "emissions_mt": 55.57,
-     "label": "Each 2-hour block uses the average of its four half-hours",
+     "label": "Use the average over each 2 hours instead of a snapshot",
      "mix_gwh": {
       "Coal": 48954.5,
       "Gas": 26918.2,
@@ -31,7 +31,7 @@
       "Solar": 45331.8,
       "Wind": 138416.7
      },
-     "note": "Averaging smooths out the ups and downs inside each block, so the model builds about 4.5 GW less storage (27.2 GW down to 22.7 GW).",
+     "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
      "record": {
       "builder": "linopy",
       "model": "SEM 2026-27, linopy port",
@@ -43,20 +43,20 @@
      },
      "run": "data/runs/pyomo-sem-14/Ren70-C06-mean_2h",
      "run_ref": "pyomo-sem #14 (base: pyomo-sem #13)",
-     "short": "Average of each 2 hours"
+     "short": "Average over each 2 hours"
     },
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "1-hour steps"
+     "label": "Hourly steps"
     },
     {
      "case": "high",
      "confidence": "not_tested",
-     "label": "Half-hour steps"
+     "label": "Half-hourly steps"
     }
    ],
-   "csiro": "The model steps through 2050 in 2-hour blocks. Each block takes the demand, wind and sunshine of its last half-hour.",
+   "csiro": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
    "id": "C06",
    "range_pct": [
     -1.082,
@@ -64,7 +64,7 @@
    ],
    "tested": 1,
    "title": "How finely the model looks at time",
-   "why_it_matters": "Short spikes in demand, and how batteries charge and discharge within a few hours, can be missed or overstated by coarse steps."
+   "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
   },
   {
    "cases": [
@@ -124,7 +124,7 @@
     {
      "case": "intensity",
      "confidence": "not_tested",
-     "label": "An emissions limit of 0.05 tonnes per MWh instead of a fixed share"
+     "label": "A strict limit on emissions instead of a fixed share"
     }
    ],
    "csiro": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
@@ -158,7 +158,7 @@
      "change_per_mwh": 0.0,
      "confidence": "one_run",
      "emissions_mt": 55.55,
-     "label": "New wind and solar farms capped at 144 GW in total (6 GW a year to 2050)",
+     "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
      "mix_gwh": {
       "Coal": 48758.3,
       "Gas": 27157.3,
@@ -168,7 +168,7 @@
       "Solar": 43459.7,
       "Wind": 140572.6
      },
-     "note": "The 70% renewables mix builds about 63 GW of large-scale wind and solar, well under the cap, so the cap never bites.",
+     "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
      "record": {
       "builder": "linopy",
       "model": "SEM 2026-27, linopy port",
@@ -203,15 +203,15 @@
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "Nuclear allowed, no first-of-a-kind premium"
+     "label": "Nuclear allowed, with no extra cost for the first plants"
     },
     {
      "case": "high",
      "confidence": "not_tested",
-     "label": "Nuclear allowed, 160% premium"
+     "label": "Nuclear allowed, with the first plant costing 160% more"
     }
    ],
-   "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data add 120% to the cost of the first large plant and 60% to the second.",
+   "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
    "id": "C01",
    "range_pct": null,
    "tested": 0,
@@ -223,15 +223,15 @@
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "$6,700 per kW"
+     "label": "$6,700 per kilowatt"
     },
     {
      "case": "high",
      "confidence": "not_tested",
-     "label": "$24,000 per kW"
+     "label": "$24,000 per kilowatt"
     }
    ],
-   "csiro": "About $9,600 per kW for a large plant in 2050, based on Korean build costs.",
+   "csiro": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
    "id": "C02",
    "range_pct": null,
    "tested": 0,
@@ -291,7 +291,7 @@
      "label": "10%"
     }
    ],
-   "csiro": "A 7% real discount rate for every technology.",
+   "csiro": "Money to build every kind of plant costs 7% a year, after inflation.",
    "id": "C05",
    "range_pct": null,
    "tested": 0,
@@ -303,15 +303,15 @@
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "No extra charge"
+     "label": "No extra cost"
     },
     {
      "case": "high",
      "confidence": "not_tested",
-     "label": "Double the charge"
+     "label": "Double the extra cost"
     }
    ],
-   "csiro": "Wind and solar farms pay an extra $60.5 per kW for grid stability services.",
+   "csiro": "Wind and solar farms carry an extra cost to keep the grid stable.",
    "id": "C07",
    "range_pct": null,
    "tested": 0,
@@ -418,12 +418,12 @@
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "$9.34 per GJ"
+     "label": "A low gas price"
     },
     {
      "case": "high",
      "confidence": "not_tested",
-     "label": "$17.45 per GJ"
+     "label": "A high gas price"
     },
     {
      "case": "supply_cap",
@@ -431,7 +431,7 @@
      "label": "A limit on how much gas can be burned"
     }
    ],
-   "csiro": "$13.39 per GJ, with as much gas as the model wants.",
+   "csiro": "A mid-range gas price, with as much gas as the model wants.",
    "id": "C13",
    "range_pct": null,
    "tested": 0,
@@ -451,7 +451,7 @@
      "label": "AEMO's higher-growth forecast"
     }
    ],
-   "csiro": "AEMO's central forecast: 252 TWh a year by 2050.",
+   "csiro": "AEMO's central forecast of how much electricity we'll use in 2050.",
    "id": "C14",
    "range_pct": null,
    "tested": 0,

@@ -104,6 +104,14 @@ class Page(unittest.TestCase):
         self.assertGreaterEqual(gb["renewable_pct_of_generation"], gb["target_renewable_pct"])
         self.assertAlmostEqual(gb["renewable_pct_of_generation"] + gb["fossil_pct_of_generation"], 100, places=1)
 
+    def test_no_technical_run_references_on_the_page(self):
+        # The site is for the general public: run names and links stay in the data files and repo.
+        js = (SITE / "assets/app.js").read_text()
+        for word in ("run_ref", "c.run", "tree/main", "pyomo", "Confidence:"):
+            self.assertNotIn(word, js)
+        for word in ("pyomo", "linopy", "HiGHS", "GAMS", "PCHIP"):
+            self.assertNotIn(word, self.html)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
