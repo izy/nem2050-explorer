@@ -214,3 +214,120 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 @media (max-width: 860px) { .two-up { grid-template-columns: 1fr; } }
 .levels-inline { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 28px; font-size: .88rem; color: var(--text-secondary); }
 .levels-inline .badge { margin-right: 6px; }
+/* Cartoon scenes inside each assumption row (scenes.js). They play three times when a row opens, then rest. */
+.card-body { display: grid; grid-template-columns: 1fr minmax(200px, 280px); gap: 6px 24px; max-width: none; align-items: start; }
+.card-text { grid-column: 1; grid-row: 1; max-width: 72ch; }
+.scene-box { grid-column: 2; grid-row: 1; }
+.scene-box:empty { display: none; }
+@media (max-width: 700px) { .card-body { grid-template-columns: 1fr; } .scene-box { grid-row: 1; grid-column: 1; } .card-text { grid-row: 2; } }
+.scene { display: block; width: 100%; max-width: 280px; height: auto; background: var(--surface-2); border-radius: 8px; cursor: pointer; margin-top: 6px; }
+/* Only animated shapes scale or turn about their own box; the drawing's own rotate() attributes stay as drawn. */
+.scene .flame, .scene .level, .scene .wave, .scene .needle, .scene .node, .scene .mixbar.renew,
+.scene .rise, .scene .pop, .scene .kick, .scene .shrink, .scene .bob, .scene .unlock, .scene .puff { transform-box: fill-box; }
+.scene .blades, .scene .hand { transform-origin: 0 0; }
+.scene .ground { stroke: var(--rule); stroke-width: 1.5; }
+.scene .sun circle { fill: #f5b841; } .scene .rays line { stroke: #f5b841; stroke-width: 2; stroke-linecap: round; }
+.scene .moon path { fill: #e8e2c8; }
+.scene .cloud path { fill: #9aa5ad; }
+.scene .pole, .scene .blades path, .scene .hub { fill: #dfe4e7; }
+.scene .pv { fill: #1f3f6e; stroke: #6fa0e6; } .scene .pvline { stroke: #6fa0e6; stroke-width: .6; fill: none; } .scene .leg { stroke: var(--text-secondary); }
+.scene .coal .plant { fill: var(--mix-coal); } .scene .coal .stack { fill: #b9521d; } .scene .win { fill: #1b2228; }
+.scene .puff { fill: #8f979c; opacity: .85; } .scene .puff.light { fill: #dfe4e7; }
+.scene .gas .plant { fill: var(--mix-gas); } .scene .gas .stack { fill: #00806a; } .scene .flame { fill: #f5b841; transform-origin: 50% 100%; }
+.scene .tower { fill: #c9d1d6; } .scene .band { stroke: var(--mix-nuclear); stroke-width: 3; }
+.scene .roof { fill: #8a5a44; } .scene .wall { fill: #3a4750; } .scene .lamp { fill: #f5d97a; }
+.scene .pylon { stroke: var(--text-secondary); stroke-width: 1.5; fill: none; }
+.scene .wire { stroke: #6b767d; stroke-width: 1.2; fill: none; }
+.scene .wire.pulse { stroke: #f5b841; stroke-width: 2.5; stroke-dasharray: 14 400; stroke-linecap: round; }
+.scene .shell { fill: none; stroke: #dfe4e7; stroke-width: 2; } .scene .cap { fill: #dfe4e7; }
+.scene .level { fill: var(--mix-hydro); transform-origin: 50% 100%; }
+.scene .coin-top { fill: #f5b841; stroke: #b8860b; stroke-width: .8; } .scene .coin-side { fill: #c99627; }
+.scene .face { fill: none; stroke: #dfe4e7; stroke-width: 2; } .scene .hand { stroke: #f5b841; stroke-width: 2; stroke-linecap: round; }
+.scene .car { fill: var(--mix-wind); } .scene .tyre { fill: #222; stroke: #888; }
+.scene .scene-text { fill: #f1f3f4; font-size: 10px; font-weight: 600; }
+.scene .crane { stroke: #f5b841; stroke-width: 2; fill: none; } .scene .hook { fill: #f5b841; }
+.scene .track, .scene .tick-mark { stroke: #6b767d; stroke-width: 1.5; }
+.scene .pct { fill: #f5b841; font-size: 30px; font-weight: 700; }
+.scene .demand { stroke: #f1f3f4; stroke-width: 2; fill: none; }
+.scene .step { stroke: #f5b841; stroke-width: 1.5; stroke-dasharray: 2 3; }
+.scene .flash { fill: #fff; opacity: 0; }
+.scene .wave { stroke: var(--mix-wind); stroke-width: 2.5; fill: none; transform-origin: 50% 50%; }
+.scene .gauge { stroke: #6b767d; stroke-width: 5; fill: none; } .scene .needle { stroke: #f5b841; stroke-width: 2.5; stroke-linecap: round; transform-origin: 50% 100%; }
+.scene .node { fill: var(--mix-wind); transform-origin: 50% 50%; } .scene .link { stroke: var(--text-secondary); stroke-width: 1.5; fill: none; stroke-dasharray: 4 4; }
+.scene .tag { fill: #f5b841; } .scene .tag-hole { fill: var(--surface-2); } .scene .shrink .scene-text { fill: #191919; }
+.scene .pipe { stroke: #6b767d; stroke-width: 6; fill: none; } .scene .pipe-flow { stroke: var(--mix-gas); stroke-width: 2; fill: none; stroke-dasharray: 4 6; }
+.scene .hill { fill: #2f3d33; } .scene .pool { fill: var(--mix-wind); } .scene .water { stroke: var(--mix-wind); stroke-width: 2.5; fill: none; stroke-dasharray: 3 5; }
+.scene .night { fill: #0a1220; } .scene .h2 { fill: var(--mix-hydrogen); }
+.scene .plug { stroke: #f5b841; stroke-width: 1.5; fill: none; }
+.scene .mixbar.fossil { fill: var(--mix-coal); } .scene .mixbar.renew { fill: var(--mix-wind); transform-origin: 0 50%; }
+.scene .lock-body { fill: #f5b841; } .scene .lock-loop { stroke: #f5b841; stroke-width: 2.5; fill: none; }
+.scene .rise, .scene .pop, .scene .kick { transform-origin: 50% 100%; }
+.scene .shrink, .scene .bob, .scene .unlock { transform-origin: 50% 50%; }
+
+/* Motion: only while .play is on, three runs of about four seconds, then the still picture. */
+.scene.play { --n: 3; }
+.scene .d1 { animation-delay: 0s !important; } .scene .d2 { animation-delay: .4s !important; } .scene .d3 { animation-delay: .8s !important; }
+.scene .d4 { animation-delay: 1.2s !important; } .scene .d5 { animation-delay: 1.6s !important; } .scene .d6 { animation-delay: 2s !important; } .scene .d7 { animation-delay: 2.4s !important; }
+.scene.play .blades { animation: sc-spin 2s linear 6; }
+.scene.play .gusty .blades { animation: sc-spin 1.3s ease-in-out 9; }
+.scene.play .still .blades { animation: sc-spin 12s linear 1; }
+.scene.play .puff { animation: sc-puff 2s ease-out 6 backwards; }
+.scene.play .rise { animation: sc-rise 4s ease-out var(--n) backwards; }
+.scene.play .drop { animation: sc-drop 4s ease-in var(--n) backwards; }
+.scene.play .drop.late { animation-delay: 2s; }
+.scene.play .onoff { animation: sc-onoff 4s ease-in-out var(--n); }
+.scene.play .hand.fast { animation: sc-spin 1s linear 12; } .scene.play .hand.slow { animation: sc-spin 12s linear 1; }
+.scene.play .pay { animation: sc-pay 4s ease-out var(--n) backwards; }
+.scene.play .grow { animation: sc-pop 4s ease-out var(--n) backwards; }
+.scene.play .bob { animation: sc-bob 1s ease-in-out 12; }
+.scene.play .demand { stroke-dasharray: 320; animation: sc-draw 4s linear var(--n) backwards; }
+.scene.play .step { animation: sc-blink 4s linear var(--n) backwards; }
+.scene.play .wobble { animation: sc-wobble 4s ease-in-out var(--n); }
+.scene.play .drift { animation: sc-drift 4s linear var(--n) backwards; }
+.scene.play .drift.late { animation-delay: 1.5s; }
+.scene.play .dim { animation: sc-dim 4s linear var(--n); }
+.scene.play .limited { animation: sc-limit 4s ease-in-out var(--n); }
+.scene.play .needle { animation: sc-needle 4s ease-in-out var(--n); }
+.scene.play .pop { animation: sc-pop 4s cubic-bezier(.3,1.6,.6,1) var(--n) backwards; }
+.scene.play .flow { stroke-dasharray: 4 4; animation: sc-flow 1s linear 12; }
+.scene.play .pulse { animation: sc-pulse 2s linear 6; }
+.scene.play .shrink { animation: sc-shrink 4s ease-in-out var(--n); }
+.scene.play .flicker .flame { animation: sc-flicker .5s ease-in-out 24 alternate; }
+.scene.play .pipe-flow { animation: sc-flow 1s linear 12; }
+.scene.play .lamp { animation: sc-lamp 4s steps(1) var(--n) backwards; }
+.scene.play .charge .level { animation: sc-charge 4s ease-in-out var(--n); }
+.scene.play .reserve .level { animation: sc-reserve 2s ease-in-out 6; }
+.scene.play .kick { animation: sc-kick 4s ease-in-out var(--n); }
+.scene.play .slide { animation: sc-slide 4s ease-in-out var(--n); }
+.scene.play .unlock { animation: sc-unlock 4s ease-in-out var(--n); }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@keyframes sc-puff { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(6px,-20px) scale(1.5); } }
+@keyframes sc-rise { 0% { transform: scaleY(0); } 45%, 100% { transform: scaleY(1); } }
+@keyframes sc-drop { 0% { transform: translateY(-70px); opacity: 0; } 15% { opacity: 1; } 35%, 100% { transform: translateY(0); opacity: 1; } }
+@keyframes sc-onoff { 0%, 60%, 100% { opacity: 1; } 70%, 88% { opacity: .3; } }
+@keyframes sc-pay { 0% { transform: translateY(-30px); opacity: 0; } 25%, 100% { transform: translateY(0); opacity: 1; } }
+@keyframes sc-pop { 0% { transform: scale(0); } 30%, 100% { transform: scale(1); } }
+@keyframes sc-bob { 50% { transform: translateY(-6px); } }
+@keyframes sc-draw { 0% { stroke-dashoffset: 320; } 80%, 100% { stroke-dashoffset: 0; } }
+@keyframes sc-blink { 0% { opacity: 0; } 20%, 100% { opacity: 1; } }
+@keyframes sc-wobble { 0% { transform: scaleY(1.4); } 15% { transform: scaleY(-1.2); } 30% { transform: scaleY(.9); } 45% { transform: scaleY(-.6); } 60%, 100% { transform: scaleY(.25); } }
+@keyframes sc-drift { 0% { transform: translateX(-20px); } 100% { transform: translateX(270px); } }
+@keyframes sc-dim { 0%, 20%, 70%, 100% { opacity: 1; } 35%, 55% { opacity: .35; } }
+@keyframes sc-limit { 0%, 30%, 100% { opacity: 1; } 50%, 80% { opacity: .4; } }
+@keyframes sc-needle { 0%, 100% { transform: rotate(-60deg); } 50% { transform: rotate(60deg); } }
+@keyframes sc-flow { to { stroke-dashoffset: -16; } }
+@keyframes sc-pulse { 0% { stroke-dashoffset: 14; } 100% { stroke-dashoffset: -230; } }
+@keyframes sc-shrink { 0%, 15% { transform: scale(1.3); } 60%, 100% { transform: scale(.7); } }
+@keyframes sc-flicker { from { transform: scaleY(.75); } to { transform: scaleY(1.15); } }
+@keyframes sc-lamp { 0% { fill: #1b2228; } 30%, 100% { fill: #f5d97a; } }
+@keyframes sc-charge { 0% { transform: scaleY(.1); } 50% { transform: scaleY(1); } 100% { transform: scaleY(.1); } }
+@keyframes sc-reserve { 50% { opacity: .55; } }
+@keyframes sc-kick { 0%, 30% { opacity: .35; transform: none; } 40% { transform: translateY(-2px); } 45%, 100% { opacity: 1; transform: none; } }
+@keyframes sc-slide { 0%, 20%, 100% { transform: scaleX(1); } 50%, 70% { transform: scaleX(1.2); } 85% { transform: scaleX(.85); } }
+@keyframes sc-unlock { 0%, 20% { transform: none; } 30%, 90% { transform: translateY(-4px) rotate(-12deg); } 100% { transform: none; } }
+/* Tornado bars grow out from $127.4 when drawn. */
+.tbar.down { transform-origin: 100% 50%; } .tbar.up { transform-origin: 0 50%; }
+.tbar { animation: sc-grow .7s ease-out; }
+@keyframes sc-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .scene *, .tbar { animation: none !important; } }
+.scene-cap { margin: 4px 0 0; font-size: .78rem; color: var(--text-secondary); max-width: 280px; }

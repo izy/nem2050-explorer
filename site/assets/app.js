@@ -236,7 +236,11 @@ function drawCards(data) {
     }
     sum.append(track);
     card.append(sum);
-    const body = el("div", { class: "card-body" });
+    const outer = el("div", { class: "card-body" });
+    const sceneBox = el("div", { class: "scene-box" });
+    const body = el("div", { class: "card-text" });
+    outer.append(sceneBox, body);
+    card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
     body.append(el("p", { class: "card-head" }, a.title));
     body.append(el("p", {}, `CSIRO: ${a.csiro}`));
     r.checked.forEach((c) => {
@@ -264,7 +268,7 @@ function drawCards(data) {
     });
     more.append(ul);
     body.append(more);
-    card.append(body);
+    card.append(outer);
     box.append(card);
   });
   if (!deltas.length) box.append(el("p", { class: "tnote" }, "No result is double-checked yet. Bars appear as each one is."));
