@@ -8,6 +8,16 @@
    "cases": {
     "low": {
      "label": "Nuclear allowed; FOAK projects placed with no premium",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -80,6 +90,16 @@
     },
     "high": {
      "label": "Nuclear allowed; FOAK premium 160% on the first large project, 80% on the second, SMR 123%",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built with a higher first-of-a-kind premium than CSIRO's (160% on the first large plant, 80% on the second, 123% on the first small modular reactor).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -153,6 +173,16 @@
     },
     "csiro": {
      "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 92%)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -189,6 +219,15 @@
     },
     "allowed_no_foak": {
      "label": "Nuclear allowed; no FOAK projects placed",
+     "intent": {
+      "label": "Nuclear allowed, with no plants forced to build.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -210,6 +249,17 @@
    "cases": {
     "low": {
      "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,700 $/kW (FOAK costs scaled alike)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -260,6 +310,17 @@
     },
     "high": {
      "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,000 $/kW (FOAK costs scaled alike)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW and its first-of-a-kind cost scaled to match.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -315,6 +376,17 @@
    "cases": {
     "low": {
      "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.6",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to a 60% capacity factor.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and adds or tightens a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -361,6 +433,17 @@
     },
     "high": {
      "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.93",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear allowed up to a 93% capacity factor.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and relaxes or removes a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -407,6 +490,17 @@
     },
     "world_average": {
      "label": "Nuclear allowed as in C01 csiro; fleet capacity factor cap 0.83",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to the world average 83% capacity factor.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and adds or tightens a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -458,6 +552,15 @@
    "cases": {
     "low": {
      "label": "25 years for every technology that has more (coal, solar, offshore wind, nuclear, pumped hydro)",
+     "intent": {
+      "label": "Economic life cut to 25 years for every technology with a longer one.",
+      "expected_cost": "up",
+      "rule": "makes something dearer: so cost cannot be lower",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecConvEconomicLife_Yrs",
@@ -519,6 +622,17 @@
     },
     "high": {
      "label": "Nuclear allowed as in C01 csiro; 80-year life for nuclear",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with an 80-year life for nuclear.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -565,6 +679,17 @@
     },
     "nuclear_60": {
      "label": "Nuclear allowed as in C01 csiro; 60-year life for nuclear",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with a 60-year life for nuclear.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -611,6 +736,15 @@
     },
     "plus_10": {
      "label": "Every technology's life 10 years longer",
+     "intent": {
+      "label": "Every technology's economic life 10 years longer.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecConvEconomicLife_Yrs",
@@ -804,6 +938,15 @@
    "cases": {
     "low": {
      "label": "Hourly steps (8,760 a year), each hour's last half-hour as SEM samples",
+     "intent": {
+      "label": "Hourly time steps instead of 2-hour steps.",
+      "expected_cost": "either",
+      "rule": "changes the time steps: so either direction",
+      "kinds": [
+       "changing time steps"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step",
@@ -814,6 +957,15 @@
     },
     "high": {
      "label": "Half-hourly steps (17,520 a year), the source data's own resolution",
+     "intent": {
+      "label": "Half-hourly time steps instead of 2-hour steps.",
+      "expected_cost": "either",
+      "rule": "changes the time steps: so either direction",
+      "kinds": [
+       "changing time steps"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; about four times the 2-hourly model's size, so Ren70 and Ren97 only",
@@ -848,6 +1000,15 @@
    "cases": {
     "low": {
      "label": "No system strength remediation cost",
+     "intent": {
+      "label": "No system strength cost.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "IBRRemediationCost",
@@ -859,6 +1020,15 @@
     },
     "high": {
      "label": "Twice AEMO's 60.5 $/kW",
+     "intent": {
+      "label": "System strength cost doubled.",
+      "expected_cost": "up",
+      "rule": "makes something dearer: so cost cannot be lower",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "IBRRemediationCost",
@@ -870,6 +1040,15 @@
     },
     "half": {
      "label": "Half AEMO's 60.5 $/kW",
+     "intent": {
+      "label": "System strength cost halved.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "IBRRemediationCost",
@@ -881,6 +1060,15 @@
     },
     "constraint": {
      "label": "A minimum synchronous or grid-forming capacity per region",
+     "intent": {
+      "label": "A minimum of synchronous or grid-forming capacity in each region.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "A new constraint and its regional minimums"
@@ -893,96 +1081,238 @@
    "cases": {
     "2011": {
      "label": "Weather year 2011",
+     "intent": {
+      "label": "Weather year 2011, the base's own year, set explicitly as a control: nothing should change.",
+      "expected_cost": "either",
+      "rule": "changes nothing: nothing should change",
+      "kinds": [],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2011"
     },
     "2012": {
      "label": "Weather year 2012",
+     "intent": {
+      "label": "Weather year 2012 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2012"
     },
     "2013": {
      "label": "Weather year 2013",
+     "intent": {
+      "label": "Weather year 2013 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2013"
     },
     "2014": {
      "label": "Weather year 2014",
+     "intent": {
+      "label": "Weather year 2014 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2014"
     },
     "2015": {
      "label": "Weather year 2015",
+     "intent": {
+      "label": "Weather year 2015 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2015"
     },
     "2016": {
      "label": "Weather year 2016",
+     "intent": {
+      "label": "Weather year 2016 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2016"
     },
     "2017": {
      "label": "Weather year 2017",
+     "intent": {
+      "label": "Weather year 2017 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2017"
     },
     "2018": {
      "label": "Weather year 2018",
+     "intent": {
+      "label": "Weather year 2018 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2018"
     },
     "2019": {
      "label": "Weather year 2019",
+     "intent": {
+      "label": "Weather year 2019 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2019"
     },
     "2020": {
      "label": "Weather year 2020",
+     "intent": {
+      "label": "Weather year 2020 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2020"
     },
     "2021": {
      "label": "Weather year 2021",
+     "intent": {
+      "label": "Weather year 2021 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2021"
     },
     "2022": {
      "label": "Weather year 2022",
+     "intent": {
+      "label": "Weather year 2022 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2022"
     },
     "2023": {
      "label": "Weather year 2023",
+     "intent": {
+      "label": "Weather year 2023 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2023"
     },
     "2024": {
      "label": "Weather year 2024",
+     "intent": {
+      "label": "Weather year 2024 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2024"
     },
     "2025": {
      "label": "Weather year 2025",
+     "intent": {
+      "label": "Weather year 2025 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "weather_year": "2025"
     },
     "multi_year": {
      "label": "One system operated through 2011, 2017 and 2019",
+     "intent": {
+      "label": "One system that must get through the weather of 2011, 2017 and 2019.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "2011: lowest solar output of the 15 years, CSIRO's year; 2017: lowest onshore wind; 2019: highest solar and wind together (capacity factors weighted by RenCapMax, our check of the .gdx). The choice of three years is ours; the model is three times the 2-hourly model's size",
@@ -999,6 +1329,16 @@
    "cases": {
     "low": {
      "label": "Coal fleet cap 0.53, CCGT 0.47 (as CSIRO), coal at GenCost's low 2050 price",
+     "intent": {
+      "label": "Coal at GenCost's low price, with coal plants limited to a 53% capacity factor.",
+      "expected_cost": "either",
+      "rule": "makes something cheaper and adds or tightens a limit: so either direction",
+      "kinds": [
+       "cost scaling",
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "MaxAvailability",
@@ -1020,6 +1360,15 @@
     },
     "high": {
      "label": "Coal and CCGT fleet caps 0.89, coal at 4.4 $/GJ in every scenario",
+     "intent": {
+      "label": "Coal and combined-cycle gas plants allowed up to an 89% capacity factor; coal stays at 4.4 $/GJ.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit: so cost cannot be higher",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "MaxAvailability",
@@ -1046,6 +1395,16 @@
     },
     "coal_easier": {
      "label": "Trial batch, easier for coal: coal and CCGT fleet caps 0.89, coal at GenCost's low 2050 price (both ends of Apx Table B.9 that lower a coal system's cost)",
+     "intent": {
+      "label": "Coal and combined-cycle gas plants allowed up to an 89% capacity factor, and coal at GenCost's low price.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit and makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "MaxAvailability",
@@ -1072,6 +1431,15 @@
     },
     "coal_harder": {
      "label": "Trial batch, harder for coal: coal fleet cap 0.53, CCGT 0.47 (as CSIRO), coal at 4.4 $/GJ (as CSIRO)",
+     "intent": {
+      "label": "Coal plants limited to a 53% capacity factor instead of 64%.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "MaxAvailability",
@@ -1083,6 +1451,15 @@
     },
     "life_extension": {
      "label": "Life-extended existing coal",
+     "intent": {
+      "label": "Existing coal plants allowed to keep running with a life extension.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "A life-extended coal technology (design drafted 12 Dec 2026, on hold)"
@@ -1095,6 +1472,15 @@
    "cases": {
     "low": {
      "label": "Each state as one node: links between sub-regions of the same state unlimited and lossless",
+     "intent": {
+      "label": "Each state run as one node: no limits or losses on links inside a state.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit: so cost cannot be higher",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "Our approximation of a 5-region model: it removes the network limits and losses inside each state but keeps the 15 sub-regions' demand, wind, solar and hydro traces and resource limits",
@@ -1104,6 +1490,15 @@
     },
     "aggregated": {
      "label": "5 regions, with demand, traces and resources aggregated",
+     "intent": {
+      "label": "5 regions instead of 15, with demand and resources added together.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
@@ -1472,6 +1867,15 @@
    "cases": {
     "low": {
      "label": "AEMO Progressive Change demand",
+     "intent": {
+      "label": "AEMO's Progressive Change demand instead of Step Change.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "AEMO's demand traces for this scenario, loaded and checked"
@@ -1479,6 +1883,15 @@
     },
     "high": {
      "label": "AEMO Green Energy demand",
+     "intent": {
+      "label": "AEMO's Green Energy demand instead of Step Change.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "AEMO's demand traces for this scenario, loaded and checked"
@@ -1491,6 +1904,15 @@
    "cases": {
     "low": {
      "label": "No VPP batteries",
+     "intent": {
+      "label": "No home (VPP) batteries.",
+      "expected_cost": "up",
+      "rule": "removes an option: so cost cannot be lower",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapExisting",
@@ -1506,6 +1928,15 @@
     },
     "high": {
      "label": "VPP batteries at 70% availability (July 2026 value), in place of 30%",
+     "intent": {
+      "label": "Home (VPP) batteries available 70% of the time instead of 30%.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapExisting",
@@ -1521,6 +1952,15 @@
     },
     "v2g": {
      "label": "Vehicle-to-grid batteries counted (4,314 MW, 8 hours) as existing 8-hour storage",
+     "intent": {
+      "label": "Electric vehicle batteries counted as free 8-hour storage.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapExisting",
@@ -1641,6 +2081,15 @@
    "cases": {
     "low": {
      "label": "Hydrogen at GenCost's low 2050 price",
+     "intent": {
+      "label": "Hydrogen at GenCost's low price.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelPrice",
@@ -1652,6 +2101,15 @@
     },
     "high": {
      "label": "Hydrogen at GenCost's high 2050 price",
+     "intent": {
+      "label": "Hydrogen at GenCost's high price.",
+      "expected_cost": "up",
+      "rule": "makes something dearer: so cost cannot be lower",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelPrice",
@@ -1663,6 +2121,15 @@
     },
     "no_hydrogen": {
      "label": "No hydrogen engines",
+     "intent": {
+      "label": "No hydrogen engines can be built anywhere.",
+      "expected_cost": "up",
+      "rule": "removes an option: so cost cannot be lower",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelAllowed_int",
@@ -1678,6 +2145,16 @@
     },
     "phes159": {
      "label": "New 159-hour pumped hydro allowed in SNSW at Snowy 2.0's cost per kWh (34.3 $/kWh)",
+     "intent": {
+      "label": "New 159-hour pumped hydro allowed in southern NSW, priced at Snowy 2.0's cost.",
+      "expected_cost": "either",
+      "rule": "relaxes or removes a limit and changes costs (direction not claimed): so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapCost",
@@ -1701,6 +2178,15 @@
    "cases": {
     "low": {
      "label": "Operating reserve x0.5",
+     "intent": {
+      "label": "Operating reserve halved.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit: so cost cannot be higher",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "OperatingReserve",
@@ -1712,6 +2198,15 @@
     },
     "high": {
      "label": "Operating reserve x2.0",
+     "intent": {
+      "label": "Operating reserve doubled.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "OperatingReserve",
@@ -1723,6 +2218,15 @@
     },
     "unserved_energy": {
      "label": "Unserved energy allowed up to 0.002% of each NEM region's annual demand, at 20,000 $/MWh",
+     "intent": {
+      "label": "A little unserved energy allowed (up to 0.002% of demand) at 20,000 $/MWh.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "0.002%: NEM reliability standard (NER 3.9.3C(a), not opened). 20,000 $/MWh is our placeholder value of lost load until a source is opened",
@@ -1740,6 +2244,15 @@
    "cases": {
     "high": {
      "label": "A pathway to 2050 with build-rate caps",
+     "intent": {
+      "label": "A pathway to 2050 with build-rate caps.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [
       "A multi-year pathway model"
