@@ -116,6 +116,18 @@ def run_summary(folder: Path, groups: list[dict]) -> dict:
     }
 
 
+def sample_agrees(trial: dict, a: dict) -> bool:
+    """The assumption's own NUC sample agrees; or, where the batch records that its NUC cases stand
+    as the sample for a case with none of its own, every NUC case solved in the batch agrees."""
+    own = a["nuc_sample"].get("agreement")
+    if own is not None:
+        return bool(own["agrees"])
+    if not trial["pass_test"].get("batch_sample_covers_unsampled"):
+        return False
+    solved = [x["nuc_sample"]["agreement"] for x in trial["assumptions"] if x["nuc_sample"].get("agreement")]
+    return bool(solved) and all(g["agrees"] for g in solved)
+
+
 def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -> dict:
     """A case from a trial batch's results.json (data/results/trial-*/), published only if the
     batch marks it so: its own GPU answer passes (Optimal, hourly balance within 1 MW) and the
@@ -125,7 +137,7 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     c = next(x for x in a["cases"] if x["case"] == case)
     chk = c["gpu_checks"]
     if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
-            and a["nuc_sample"]["agreement"]["agrees"]):
+            and sample_agrees(trial, a)):
         raise ValueError(f"{test} {case}: not marked for publishing in {path}")
     tb = trial["base"]["gpu"]
     ch = c["change_vs_base"]
@@ -143,7 +155,8 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
         "run": f"{path.relative_to(ROOT) if path.is_absolute() else path}#{test}/{case}",
         "record": {"gpu_run_id": chk["run_id"], "summary": chk["summary"],
                    "nuc_sample_case": a["nuc_sample"]["case"],
-                   "nuc_annual_cost_rel_diff": a["nuc_sample"]["agreement"]["annual_cost_rel_diff"]},
+                   "nuc_annual_cost_rel_diff": (a["nuc_sample"].get("agreement") or {}).get("annual_cost_rel_diff"),
+                   "nuc_sample": "own" if a["nuc_sample"].get("agreement") else "batch"},
     }
 
 
