@@ -1,0 +1,92 @@
+table,item,unit,scenario,value,view
+generation,Hydro,GWh,Ren70,17449.045215,both
+generation,Black coal USC,GWh,Ren70,48758.31252,both
+generation,Black coal USC with CCS,GWh,Ren70,0.0,both
+generation,CCGT,GWh,Ren70,2.652315,both
+generation,OCGT,GWh,Ren70,27153.167865,both
+generation,CCGT with CCS,GWh,Ren70,0.0,both
+generation,Reciprocating gas,GWh,Ren70,1.4369,both
+generation,Reciprocating hydrogen,GWh,Ren70,0.030897,both
+generation,Solar PV,GWh,Ren70,43459.672901,both
+generation,Onshore wind,GWh,Ren70,140572.631425,both
+generation,Offshore wind fixed,GWh,Ren70,0.0,both
+generation,Offshore wind floating,GWh,Ren70,0.0,both
+generation,Nuclear SMR,GWh,Ren70,0.0,both
+generation,Nuclear large scale,GWh,Ren70,0.0,both
+generation,Total,GWh,Ren70,277396.950039,both
+capacity,Hydro,GW,Ren70,5.38512,both
+capacity,Black coal USC,GW,Ren70,8.696902,both
+capacity,Black coal USC with CCS,GW,Ren70,0.0,both
+capacity,CCGT,GW,Ren70,0.000649,both
+capacity,OCGT,GW,Ren70,16.441683,both
+capacity,CCGT with CCS,GW,Ren70,0.0,both
+capacity,Reciprocating gas,GW,Ren70,0.00047,both
+capacity,Reciprocating hydrogen,GW,Ren70,3.3e-05,both
+capacity,Solar PV,GW,Ren70,20.961736,both
+capacity,Onshore wind,GW,Ren70,42.470469,both
+capacity,Offshore wind fixed,GW,Ren70,0.0,both
+capacity,Offshore wind floating,GW,Ren70,0.0,both
+capacity,Nuclear SMR,GW,Ren70,0.0,both
+capacity,Nuclear large scale,GW,Ren70,0.0,both
+capacity,Storage,GW,Ren70,27.176428,both
+capacity,Battery storage 2hrs,GW,Ren70,18.627421,both
+capacity,Battery storage 4hrs,GW,Ren70,1.928325,both
+capacity,Battery storage 8hrs,GW,Ren70,1.917176,both
+capacity,Pumped hydro 10 hrs,GW,Ren70,0.800256,both
+capacity,Pumped hydro 24 hrs,GW,Ren70,0.000215,both
+capacity,Pumped hydro 48 hrs,GW,Ren70,1.701779,both
+capacity,Pumped hydro 159 hrs,GW,Ren70,2.201258,both
+capacity,Total,GW,Ren70,121.133491,both
+emissions,Total,MtCO2e,Ren70,55.553328,both
+annual_cost,VRECapitalCost,2026 $m,Ren70,11151.603955,solved
+average_cost,VRECapitalCost,2026 $/MWh,Ren70,44.215341,solved
+annual_cost,PeakingCapitalCost,2026 $m,Ren70,1663.918646,solved
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren70,6.597323,solved
+annual_cost,BLFossilCapitalCost,2026 $m,Ren70,4617.977448,solved
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren70,18.309962,solved
+annual_cost,NuclearCapitalCost,2026 $m,Ren70,0.0,solved
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren70,0.0,solved
+annual_cost,StorageCost,2026 $m,Ren70,1901.4365,solved
+average_cost,StorageCost,2026 $/MWh,Ren70,7.539065,solved
+annual_cost,OandMCost,2026 $m,Ren70,2974.455342,solved
+average_cost,OandMCost,2026 $/MWh,Ren70,11.79351,solved
+annual_cost,IBRCost,2026 $m,Ren70,341.772432,solved
+average_cost,IBRCost,2026 $/MWh,Ren70,1.355104,solved
+annual_cost,ConnectCost,2026 $m,Ren70,1463.105225,solved
+average_cost,ConnectCost,2026 $/MWh,Ren70,5.801111,solved
+annual_cost,FuelCost,2026 $m,Ren70,6446.710482,solved
+average_cost,FuelCost,2026 $/MWh,Ren70,25.560763,solved
+annual_cost,CCSCost,2026 $m,Ren70,0.0,solved
+average_cost,CCSCost,2026 $/MWh,Ren70,0.0,solved
+annual_cost,REZTranCost,2026 $m,Ren70,1574.232317,solved
+average_cost,REZTranCost,2026 $/MWh,Ren70,6.241723,solved
+annual_cost,OtherTranCost,2026 $m,Ren70,312.489104,solved
+average_cost,OtherTranCost,2026 $/MWh,Ren70,1.238998,solved
+annual_cost,Total,2026 $m,Ren70,32447.701452,solved
+average_cost,Total,2026 $/MWh,Ren70,128.652899,solved
+annual_cost,VRECapitalCost,2026 $m,Ren70,11151.603955,csiro_reporting
+average_cost,VRECapitalCost,2026 $/MWh,Ren70,44.215341,csiro_reporting
+annual_cost,PeakingCapitalCost,2026 $m,Ren70,1663.918646,csiro_reporting
+average_cost,PeakingCapitalCost,2026 $/MWh,Ren70,6.597323,csiro_reporting
+annual_cost,BLFossilCapitalCost,2026 $m,Ren70,4617.977448,csiro_reporting
+average_cost,BLFossilCapitalCost,2026 $/MWh,Ren70,18.309962,csiro_reporting
+annual_cost,NuclearCapitalCost,2026 $m,Ren70,0.0,csiro_reporting
+average_cost,NuclearCapitalCost,2026 $/MWh,Ren70,0.0,csiro_reporting
+annual_cost,StorageCost,2026 $m,Ren70,1901.4365,csiro_reporting
+average_cost,StorageCost,2026 $/MWh,Ren70,7.539065,csiro_reporting
+annual_cost,OandMCost,2026 $m,Ren70,2974.455342,csiro_reporting
+average_cost,OandMCost,2026 $/MWh,Ren70,11.79351,csiro_reporting
+annual_cost,IBRCost,2026 $m,Ren70,341.772432,csiro_reporting
+average_cost,IBRCost,2026 $/MWh,Ren70,1.355104,csiro_reporting
+annual_cost,ConnectCost,2026 $m,Ren70,1463.105225,csiro_reporting
+average_cost,ConnectCost,2026 $/MWh,Ren70,5.801111,csiro_reporting
+annual_cost,FuelCost,2026 $m,Ren70,6149.43909,csiro_reporting
+average_cost,FuelCost,2026 $/MWh,Ren70,24.382102,csiro_reporting
+annual_cost,CCSCost,2026 $m,Ren70,0.0,csiro_reporting
+average_cost,CCSCost,2026 $/MWh,Ren70,0.0,csiro_reporting
+annual_cost,REZTranCost,2026 $m,Ren70,1574.232317,csiro_reporting
+average_cost,REZTranCost,2026 $/MWh,Ren70,6.241723,csiro_reporting
+annual_cost,OtherTranCost,2026 $m,Ren70,312.489104,csiro_reporting
+average_cost,OtherTranCost,2026 $/MWh,Ren70,1.238998,csiro_reporting
+annual_cost,Total,2026 $m,Ren70,32150.43006,csiro_reporting
+average_cost,Total,2026 $/MWh,Ren70,127.474239,csiro_reporting

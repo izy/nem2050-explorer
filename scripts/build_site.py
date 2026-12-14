@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Build the data file the public website reads: site/data/site.json.
+
+    python3 scripts/build_site.py [--out site/data/site.json]
+
+Joins three sources, all in this repository:
+
+- data/site/content.json: the page's words, the assumptions shown and which stored run answers
+  each test case;
+- data/targets/gencost-2026-27-draft-slcoe.csv: CSIRO's published 2050 results for the thirteen
+  GenCost 2026-27 scenarios (CC BY 4.0);
+- data/runs/<workflow>-<run number>/<case>/results.csv and run-record.json: our stored runs, as
+  the ops workflows wrote them.
+
+A test case's effect is its run against its base run, both from our copy of the model and both
+in the SEM reporting view (the view CSIRO publishes), so a difference between our base and
+CSIRO's rounded figure does not leak into the change. The page shows that change on top of
+CSIRO's published starting point.
+
+Between the thirteen published scenarios the cost curve is a PCHIP fit on the renewable share
+(the surrogate scored in data/surrogate/loo-1.md). The curve is computed here, once, so the page
+needs no maths library.
+
+The output is deterministic: numbers are rounded and keys sorted, so tests/test_site.py can check
+that the committed file matches a fresh build.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTENT = ROOT / "data/site/content.json"
+TARGETS = ROOT / "data/targets/gencost-2026-27-draft-slcoe.csv"
+RANGES = ROOT / "data/assumptions/test-ranges.csv"
+LOO = ROOT / "data/surrogate/loo-1.json"
+OUT = ROOT / "site/data/site.json"
+
+# Renewable share (%) each published scenario is named for, as in scripts/surrogate_loo.py.
+SHARE = {
+    "Fossil97": 3, "Fossil95": 5, "Fossil90": 10, "Fossil80": 20, "Fossil70": 30,
+    "Fossil60": 40, "Even": 50, "Ren60": 60, "Ren70": 70, "Ren80": 80, "Ren90": 90,
+    "Ren95": 95, "Ren97": 97,
+}
+REPORTING_VIEWS = {"both", "csiro_reporting"}
+CONFIDENCE = {"checked", "one_run", "not_tested"}
+
+
+def rnd(x: float, nd: int = 4) -> float:
+    return float(round(float(x), nd))
+
+
+def load_targets(path: Path = TARGETS) -> dict:
+    """{(table, item): {scenario: value}}"""
+    out: dict = defaultdict(dict)
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            out[(r["table"], r["item"])][r["scenario"]] = float(r["value"])
+    return out
+
+
+def load_run(folder: Path) -> dict:
+    """{(table, item): value} from a stored run's results.csv, SEM reporting view."""
+    out = {}
+    with open(folder / "results.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["view"] in REPORTING_VIEWS:
+                out[(r["table"], r["item"])] = float(r["value"])
+    return out
+
+
+def run_meta(folder: Path) -> dict:
+    rec = json.loads((folder / "run-record.json").read_text())
+    res = rec.get("result", {})
+    return {
+        "model": rec.get("model"),
+        "model_commit": rec.get("model_commit"),
+        "builder": rec.get("builder"),
+        "solver": (rec.get("solver") or {}).get("name"),
+        "status": res.get("model_status"),
+        "solve_seconds": rec.get("solve_seconds"),
+        "peak_mem_mb": rec.get("peak_mem_mb"),
+    }
+
+
+def mix(values: dict, groups: list[dict]) -> dict:
+    """Generation (GWh) by public group, from {item: GWh}."""
+    return {g["name"]: rnd(sum(values.get(i, 0.0) for i in g["items"]), 1) for g in groups}
+
+
+def run_summary(folder: Path, groups: list[dict]) -> dict:
+    v = load_run(folder)
+    gen = {item: val for (t, item), val in v.items() if t == "generation"}
+    return {
+        "average_cost": v[("average_cost", "Total")],
+        "annual_cost_m": v[("annual_cost", "Total")],
+        "emissions_mt": v.get(("emissions", "Total")),
+        "generation_gwh": v[("generation", "Total")],
+        "mix_gwh": mix(gen, groups),
+    }
+
+
+def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path = ROOT) -> dict:
+    content = json.loads(content_path.read_text())
+    t = load_targets(targets_path)
+    groups = content["mix_groups"]
+    scen = sorted(SHARE, key=SHARE.get)
+
+    def published(s: str) -> dict:
+        gen = {item: vals[s] for (table, item), vals in t.items() if table == "generation"}
+        return {
+            "id": s,
+            "renewable_share": SHARE[s],
+            "average_cost": rnd(t[("average_cost", "Total")][s], 2),
+            "annual_cost_m": rnd(t[("annual_cost", "Total")][s], 0),
+            "emissions_mt": rnd(t[("emissions", "Total")][s], 2),
+            "generation_gwh": rnd(t[("generation", "Total")][s], 0),
+            "mix_gwh": mix(gen, groups),
+        }
+
+    scenarios = [published(s) for s in scen]
+    base_id = content["base"]["scenario"]
+    base = next(s for s in scenarios if s["id"] == base_id)
+
+    # Cost curve between published scenarios: PCHIP on the renewable share, every whole per cent.
+    x = np.array([SHARE[s] for s in scen], dtype=float)
+    y = np.array([t[("average_cost", "Total")][s] for s in scen])
+    f = PchipInterpolator(x, y, extrapolate=False)
+    xs = np.arange(int(x[0]), int(x[-1]) + 1)
+    loo = json.loads(LOO.read_text()) if LOO.exists() else {}
+    curve = {
+        "method": "PCHIP on the renewable share, fitted to the thirteen published scenarios",
+        "points": [[int(xi), rnd(f(xi), 2)] for xi in xs],
+        "accuracy": surrogate_accuracy(loo),
+    }
+
+    rep = content["base"]["reproduced"]
+    rep_folder = root / rep["run"]
+    reproduced = {
+        "statement": rep["statement"],
+        "average_cost": rnd(load_run(rep_folder)[("average_cost", "Total")], 2),
+        "run": rep["run"],
+        "record": run_meta(rep_folder),
+    }
+
+    assumptions = []
+    for a in content["assumptions"]:
+        cases = []
+        for c in a["cases"]:
+            conf = c["confidence"]
+            if conf not in CONFIDENCE:
+                raise ValueError(f"{a['id']} {c['case']}: unknown confidence {conf!r}")
+            item = {"case": c["case"], "label": c["label"], "confidence": conf}
+            for k in ("short", "note"):
+                if c.get(k):
+                    item[k] = c[k]
+            if conf != "not_tested":
+                case_run = run_summary(root / c["run"], groups)
+                base_run = run_summary(root / c["base_run"], groups)
+                d_avg = case_run["average_cost"] - base_run["average_cost"]
+                pct_avg = d_avg / base_run["average_cost"] * 100
+                pct_annual = (case_run["annual_cost_m"] / base_run["annual_cost_m"] - 1) * 100
+                item.update({
+                    "change_pct": rnd(pct_avg, 3),
+                    "change_per_mwh": rnd(d_avg, 3),
+                    "annual_change_pct": rnd(pct_annual, 3),
+                    "average_cost_from_published": rnd(base["average_cost"] * (1 + pct_avg / 100), 2),
+                    "mix_gwh": case_run["mix_gwh"],
+                    "base_mix_gwh": base_run["mix_gwh"],
+                    "emissions_mt": rnd(case_run["emissions_mt"], 2) if case_run["emissions_mt"] is not None else None,
+                    "base_emissions_mt": rnd(base_run["emissions_mt"], 2) if base_run["emissions_mt"] is not None else None,
+                    "run": c["run"],
+                    "base_run": c["base_run"],
+                    "run_ref": c.get("run_ref"),
+                    "record": run_meta(root / c["run"]),
+                })
+            cases.append(item)
+        tested = [c for c in cases if c["confidence"] != "not_tested"]
+        assumptions.append({
+            "id": a["id"],
+            "title": a["title"],
+            "csiro": a["csiro"],
+            "why_it_matters": a.get("why_it_matters"),
+            "cases": cases,
+            "tested": len(tested),
+            "range_pct": [min(c["change_pct"] for c in tested), max(c["change_pct"] for c in tested)] if tested else None,
+        })
+    # Tested first, biggest effect first; untested keep the content file's order.
+    order = {a["id"]: i for i, a in enumerate(content["assumptions"])}
+    assumptions.sort(key=lambda a: (a["tested"] == 0,
+                                    -max(abs(v) for v in a["range_pct"]) if a["range_pct"] else 0,
+                                    order[a["id"]]))
+
+    return {
+        "site": content["site"],
+        "base": {**base, "label": content["base"]["label"], "why": content["base"]["why"], "reproduced": reproduced},
+        "mix_groups": [{k: g[k] for k in ("name", "note") if k in g} for g in groups],
+        "scenarios": scenarios,
+        "curve": curve,
+        "assumptions": assumptions,
+    }
+
+
+def surrogate_accuracy(loo: dict) -> dict:
+    """Mean and worst leave-one-out error on average cost for interior scenarios, PCHIP."""
+    ac = loo.get("summary", {}).get("pchip", {}).get("average_cost_pct_interior", {})
+    return {"mean_pct": ac.get("mean_abs"), "max_pct": ac.get("max_abs"),
+            "source": "data/surrogate/loo-1.md"}
+
+
+def dumps(data: dict) -> str:
+    return json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", type=Path, default=OUT)
+    args = ap.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(dumps(build()))
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

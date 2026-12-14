@@ -1,0 +1,1220 @@
+{
+ "assumptions": [
+  {
+   "cases": [
+    {
+     "annual_change_pct": -1.138,
+     "average_cost_from_published": 126.02,
+     "base_emissions_mt": 55.55,
+     "base_mix_gwh": {
+      "Coal": 48764.6,
+      "Gas": 27151.0,
+      "Hydro": 17475.5,
+      "Hydrogen": 0.1,
+      "Nuclear": 0.0,
+      "Solar": 43459.5,
+      "Wind": 140573.3
+     },
+     "base_run": "data/runs/pyomo-sem-13/Ren70",
+     "case": "mean_2h",
+     "change_pct": -1.082,
+     "change_per_mwh": -1.379,
+     "confidence": "one_run",
+     "emissions_mt": 55.57,
+     "label": "Each 2-hour block uses the average of its four half-hours",
+     "mix_gwh": {
+      "Coal": 48954.5,
+      "Gas": 26918.2,
+      "Hydro": 17438.8,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 45331.8,
+      "Wind": 138416.7
+     },
+     "note": "Averaging smooths out the ups and downs inside each block, so the model builds about 4.5 GW less storage (27.2 GW down to 22.7 GW).",
+     "record": {
+      "builder": "linopy",
+      "model": "SEM 2026-27, linopy port",
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "peak_mem_mb": 5795,
+      "solve_seconds": 990.01,
+      "solver": "HiGHS",
+      "status": "Optimal"
+     },
+     "run": "data/runs/pyomo-sem-14/Ren70-C06-mean_2h",
+     "run_ref": "pyomo-sem #14 (base: pyomo-sem #13)",
+     "short": "Average of each 2 hours"
+    },
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "1-hour steps"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Half-hour steps"
+    }
+   ],
+   "csiro": "The model steps through 2050 in 2-hour blocks. Each block takes the demand, wind and sunshine of its last half-hour.",
+   "id": "C06",
+   "range_pct": [
+    -1.082,
+    -1.082
+   ],
+   "tested": 1,
+   "title": "How finely the model looks at time",
+   "why_it_matters": "Short spikes in demand, and how batteries charge and discharge within a few hours, can be missed or overstated by coarse steps."
+  },
+  {
+   "cases": [
+    {
+     "annual_change_pct": -0.117,
+     "average_cost_from_published": 127.25,
+     "base_emissions_mt": 55.55,
+     "base_mix_gwh": {
+      "Coal": 48758.0,
+      "Gas": 27157.6,
+      "Hydro": 17494.6,
+      "Hydrogen": 0.1,
+      "Nuclear": 0.0,
+      "Solar": 43459.6,
+      "Wind": 140574.2
+     },
+     "base_run": "data/runs/pyomo-sem-12/Ren70",
+     "case": "no_target",
+     "change_pct": -0.117,
+     "change_per_mwh": -0.15,
+     "confidence": "one_run",
+     "emissions_mt": 58.91,
+     "label": "No fixed share and no carbon price: the model picks the cheapest mix",
+     "mix_gwh": {
+      "Coal": 53341.4,
+      "Gas": 26751.8,
+      "Hydro": 17468.7,
+      "Hydrogen": 0.1,
+      "Nuclear": 0.0,
+      "Solar": 40826.9,
+      "Wind": 137748.7
+     },
+     "note": "The cheapest mix is close to the 70% mix, with a little more coal.",
+     "record": {
+      "builder": "linopy",
+      "model": "SEM 2026-27, linopy port",
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "peak_mem_mb": 5955,
+      "solve_seconds": 1324.09,
+      "solver": "HiGHS",
+      "status": "Optimal"
+     },
+     "run": "data/runs/pyomo-sem-12/Ren70-C20-no_target",
+     "run_ref": "pyomo-sem #12",
+     "short": "Model picks the cheapest mix"
+    },
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Carbon price of $35 a tonne instead of a fixed share"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Carbon price of $517 a tonne instead of a fixed share"
+    },
+    {
+     "case": "intensity",
+     "confidence": "not_tested",
+     "label": "An emissions limit of 0.05 tonnes per MWh instead of a fixed share"
+    }
+   ],
+   "csiro": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
+   "id": "C20",
+   "range_pct": [
+    -0.117,
+    -0.117
+   ],
+   "tested": 1,
+   "title": "A fixed mix, or the cheapest mix",
+   "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
+  },
+  {
+   "cases": [
+    {
+     "annual_change_pct": 0.0,
+     "average_cost_from_published": 127.4,
+     "base_emissions_mt": 55.55,
+     "base_mix_gwh": {
+      "Coal": 48758.0,
+      "Gas": 27157.6,
+      "Hydro": 17494.6,
+      "Hydrogen": 0.1,
+      "Nuclear": 0.0,
+      "Solar": 43459.6,
+      "Wind": 140574.2
+     },
+     "base_run": "data/runs/pyomo-sem-12/Ren70",
+     "case": "build_cap",
+     "change_pct": 0.0,
+     "change_per_mwh": 0.0,
+     "confidence": "one_run",
+     "emissions_mt": 55.55,
+     "label": "New wind and solar farms capped at 144 GW in total (6 GW a year to 2050)",
+     "mix_gwh": {
+      "Coal": 48758.3,
+      "Gas": 27157.3,
+      "Hydro": 17449.0,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 43459.7,
+      "Wind": 140572.6
+     },
+     "note": "The 70% renewables mix builds about 63 GW of large-scale wind and solar, well under the cap, so the cap never bites.",
+     "record": {
+      "builder": "linopy",
+      "model": "SEM 2026-27, linopy port",
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "peak_mem_mb": 6009,
+      "solve_seconds": 1476.36,
+      "solver": "HiGHS",
+      "status": "Optimal"
+     },
+     "run": "data/runs/pyomo-sem-12/Ren70-C19-build_cap",
+     "run_ref": "pyomo-sem #12",
+     "short": "Wind and solar capped at 144 GW"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "A year-by-year path to 2050 with build-rate limits"
+    }
+   ],
+   "csiro": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
+   "id": "C19",
+   "range_pct": [
+    0.0,
+    0.0
+   ],
+   "tested": 1,
+   "title": "How fast we can build",
+   "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Nuclear allowed, no first-of-a-kind premium"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Nuclear allowed, 160% premium"
+    }
+   ],
+   "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data add 120% to the cost of the first large plant and 60% to the second.",
+   "id": "C01",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Extra cost of the first nuclear plants",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "$6,700 per kW"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "$24,000 per kW"
+    }
+   ],
+   "csiro": "About $9,600 per kW for a large plant in 2050, based on Korean build costs.",
+   "id": "C02",
+   "range_pct": null,
+   "tested": 0,
+   "title": "What a nuclear plant costs to build",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "At most 60% of the time"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Up to 93% of the time"
+    }
+   ],
+   "csiro": "Nuclear plants can run up to 90% of the time; the model decides how much.",
+   "id": "C03",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How much of the time nuclear plants run",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "25 years"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Up to 80 years for plants licensed that long"
+    }
+   ],
+   "csiro": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
+   "id": "C04",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How long power plants are paid off over",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "3%"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "10%"
+    }
+   ],
+   "csiro": "A 7% real discount rate for every technology.",
+   "id": "C05",
+   "range_pct": null,
+   "tested": 0,
+   "title": "The cost of borrowing",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "No extra charge"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Double the charge"
+    }
+   ],
+   "csiro": "Wind and solar farms pay an extra $60.5 per kW for grid stability services.",
+   "id": "C07",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Keeping the grid stable",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Each year from 2011 to 2025, one at a time"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Several weather years in one run"
+    }
+   ],
+   "csiro": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
+   "id": "C08",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Which year's weather",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Tighter coal limit and cheaper coal"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Coal and gas allowed to run up to 89% of the time"
+    }
+   ],
+   "csiro": "No coal, gas, wind or solar plant built today is counted in 2050; coal plants can run at most 64% of the time and efficient gas plants 47%.",
+   "id": "C09",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Existing power plants and limits on coal and gas",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "One region per state"
+    }
+   ],
+   "csiro": "15 regions, so limits on power flows inside each state are counted.",
+   "id": "C10",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How many regions the model uses",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "75% of those costs"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Double those costs"
+    }
+   ],
+   "csiro": "AEMO's published transmission costs.",
+   "id": "C11",
+   "range_pct": null,
+   "tested": 0,
+   "title": "The cost of transmission lines",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Faster falls (global net zero by 2050)"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Slower falls (current policies)"
+    }
+   ],
+   "csiro": "A central projection of how technology costs fall to 2050.",
+   "id": "C12",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How fast technology costs fall",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "$9.34 per GJ"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "$17.45 per GJ"
+    },
+    {
+     "case": "supply_cap",
+     "confidence": "not_tested",
+     "label": "A limit on how much gas can be burned"
+    }
+   ],
+   "csiro": "$13.39 per GJ, with as much gas as the model wants.",
+   "id": "C13",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Gas price and supply",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "AEMO's lower-growth forecast"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "AEMO's higher-growth forecast"
+    }
+   ],
+   "csiro": "AEMO's central forecast: 252 TWh a year by 2050.",
+   "id": "C14",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How much electricity we use",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Home batteries don't help the grid"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "70% of home batteries and electric cars help the grid"
+    }
+   ],
+   "csiro": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
+   "id": "C15",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Rooftop solar and home batteries",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Cheaper storage"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Dearer storage, with pumped hydro 75% over budget"
+    }
+   ],
+   "csiro": "A central projection of battery and pumped hydro costs.",
+   "id": "C16",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Battery and pumped hydro costs",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Cheaper hydrogen"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Dearer hydrogen"
+    }
+   ],
+   "csiro": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
+   "id": "C17",
+   "range_pct": null,
+   "tested": 0,
+   "title": "Backup for the last few per cent",
+   "why_it_matters": null
+  },
+  {
+   "cases": [
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Half the reserve"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Double the reserve"
+    }
+   ],
+   "csiro": "Every bit of demand is met at every moment, with a reserve on top.",
+   "id": "C18",
+   "range_pct": null,
+   "tested": 0,
+   "title": "How reliable the grid must be",
+   "why_it_matters": null
+  }
+ ],
+ "base": {
+  "annual_cost_m": 32149.0,
+  "average_cost": 127.4,
+  "emissions_mt": 55.6,
+  "generation_gwh": 277588.0,
+  "id": "Ren70",
+  "label": "70% renewables",
+  "mix_gwh": {
+   "Coal": 48770.0,
+   "Gas": 27146.0,
+   "Hydro": 17641.0,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.0,
+   "Solar": 43460.0,
+   "Wind": 140571.0
+  },
+  "renewable_share": 70,
+  "reproduced": {
+   "average_cost": 127.47,
+   "record": {
+    "builder": "linopy",
+    "model": "SEM 2026-27, linopy port",
+    "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+    "peak_mem_mb": 5984,
+    "solve_seconds": 1212.14,
+    "solver": "HiGHS",
+    "status": "Optimal"
+   },
+   "run": "data/runs/pyomo-sem-12/Ren70",
+   "statement": "Our own copy of CSIRO's model, rebuilt in free, open-source software, gives the same answer: all 46 published figures we check match."
+  },
+  "why": "CSIRO's GenCost 2026-27 draft models thirteen mixes for the 2050 grid, from 3% to 97% renewable. The 70% renewable mix has the lowest cost, so it is our starting point."
+ },
+ "curve": {
+  "accuracy": {
+   "max_pct": 1.4,
+   "mean_pct": 0.27,
+   "source": "data/surrogate/loo-1.md"
+  },
+  "method": "PCHIP on the renewable share, fitted to the thirteen published scenarios",
+  "points": [
+   [
+    3,
+    150.5
+   ],
+   [
+    4,
+    149.74
+   ],
+   [
+    5,
+    149.0
+   ],
+   [
+    6,
+    148.27
+   ],
+   [
+    7,
+    147.54
+   ],
+   [
+    8,
+    146.83
+   ],
+   [
+    9,
+    146.14
+   ],
+   [
+    10,
+    145.5
+   ],
+   [
+    11,
+    144.89
+   ],
+   [
+    12,
+    144.31
+   ],
+   [
+    13,
+    143.74
+   ],
+   [
+    14,
+    143.19
+   ],
+   [
+    15,
+    142.65
+   ],
+   [
+    16,
+    142.12
+   ],
+   [
+    17,
+    141.61
+   ],
+   [
+    18,
+    141.1
+   ],
+   [
+    19,
+    140.6
+   ],
+   [
+    20,
+    140.1
+   ],
+   [
+    21,
+    139.61
+   ],
+   [
+    22,
+    139.12
+   ],
+   [
+    23,
+    138.65
+   ],
+   [
+    24,
+    138.18
+   ],
+   [
+    25,
+    137.72
+   ],
+   [
+    26,
+    137.27
+   ],
+   [
+    27,
+    136.82
+   ],
+   [
+    28,
+    136.37
+   ],
+   [
+    29,
+    135.94
+   ],
+   [
+    30,
+    135.5
+   ],
+   [
+    31,
+    135.06
+   ],
+   [
+    32,
+    134.62
+   ],
+   [
+    33,
+    134.18
+   ],
+   [
+    34,
+    133.75
+   ],
+   [
+    35,
+    133.32
+   ],
+   [
+    36,
+    132.9
+   ],
+   [
+    37,
+    132.49
+   ],
+   [
+    38,
+    132.1
+   ],
+   [
+    39,
+    131.74
+   ],
+   [
+    40,
+    131.4
+   ],
+   [
+    41,
+    131.07
+   ],
+   [
+    42,
+    130.75
+   ],
+   [
+    43,
+    130.44
+   ],
+   [
+    44,
+    130.13
+   ],
+   [
+    45,
+    129.84
+   ],
+   [
+    46,
+    129.56
+   ],
+   [
+    47,
+    129.31
+   ],
+   [
+    48,
+    129.08
+   ],
+   [
+    49,
+    128.87
+   ],
+   [
+    50,
+    128.7
+   ],
+   [
+    51,
+    128.55
+   ],
+   [
+    52,
+    128.4
+   ],
+   [
+    53,
+    128.25
+   ],
+   [
+    54,
+    128.12
+   ],
+   [
+    55,
+    128.0
+   ],
+   [
+    56,
+    127.89
+   ],
+   [
+    57,
+    127.79
+   ],
+   [
+    58,
+    127.71
+   ],
+   [
+    59,
+    127.64
+   ],
+   [
+    60,
+    127.6
+   ],
+   [
+    61,
+    127.57
+   ],
+   [
+    62,
+    127.54
+   ],
+   [
+    63,
+    127.51
+   ],
+   [
+    64,
+    127.48
+   ],
+   [
+    65,
+    127.46
+   ],
+   [
+    66,
+    127.44
+   ],
+   [
+    67,
+    127.42
+   ],
+   [
+    68,
+    127.41
+   ],
+   [
+    69,
+    127.4
+   ],
+   [
+    70,
+    127.4
+   ],
+   [
+    71,
+    127.44
+   ],
+   [
+    72,
+    127.54
+   ],
+   [
+    73,
+    127.7
+   ],
+   [
+    74,
+    127.91
+   ],
+   [
+    75,
+    128.16
+   ],
+   [
+    76,
+    128.45
+   ],
+   [
+    77,
+    128.76
+   ],
+   [
+    78,
+    129.1
+   ],
+   [
+    79,
+    129.45
+   ],
+   [
+    80,
+    129.8
+   ],
+   [
+    81,
+    130.18
+   ],
+   [
+    82,
+    130.62
+   ],
+   [
+    83,
+    131.12
+   ],
+   [
+    84,
+    131.68
+   ],
+   [
+    85,
+    132.3
+   ],
+   [
+    86,
+    132.99
+   ],
+   [
+    87,
+    133.76
+   ],
+   [
+    88,
+    134.59
+   ],
+   [
+    89,
+    135.51
+   ],
+   [
+    90,
+    136.5
+   ],
+   [
+    91,
+    137.78
+   ],
+   [
+    92,
+    139.47
+   ],
+   [
+    93,
+    141.42
+   ],
+   [
+    94,
+    143.51
+   ],
+   [
+    95,
+    145.6
+   ],
+   [
+    96,
+    147.77
+   ],
+   [
+    97,
+    150.1
+   ]
+  ]
+ },
+ "mix_groups": [
+  {
+   "name": "Coal",
+   "note": "new high-efficiency black coal plants"
+  },
+  {
+   "name": "Gas"
+  },
+  {
+   "name": "Hydrogen"
+  },
+  {
+   "name": "Nuclear"
+  },
+  {
+   "name": "Hydro"
+  },
+  {
+   "name": "Wind"
+  },
+  {
+   "name": "Solar",
+   "note": "large-scale solar farms; rooftop solar is outside the model"
+  }
+ ],
+ "scenarios": [
+  {
+   "annual_cost_m": 37966.0,
+   "average_cost": 150.5,
+   "emissions_mt": 162.9,
+   "generation_gwh": 265122.0,
+   "id": "Fossil97",
+   "mix_gwh": {
+    "Coal": 162882.0,
+    "Gas": 81511.0,
+    "Hydro": 17646.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 0.0,
+    "Wind": 3083.0
+   },
+   "renewable_share": 3
+  },
+  {
+   "annual_cost_m": 37575.0,
+   "average_cost": 149.0,
+   "emissions_mt": 160.1,
+   "generation_gwh": 264975.0,
+   "id": "Fossil95",
+   "mix_gwh": {
+    "Coal": 161302.0,
+    "Gas": 78047.0,
+    "Hydro": 17565.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 1257.0,
+    "Wind": 6804.0
+   },
+   "renewable_share": 5
+  },
+  {
+   "annual_cost_m": 36725.0,
+   "average_cost": 145.5,
+   "emissions_mt": 152.0,
+   "generation_gwh": 264685.0,
+   "id": "Fossil90",
+   "mix_gwh": {
+    "Coal": 154138.0,
+    "Gas": 72600.0,
+    "Hydro": 17563.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 7236.0,
+    "Wind": 13148.0
+   },
+   "renewable_share": 10
+  },
+  {
+   "annual_cost_m": 35355.0,
+   "average_cost": 140.1,
+   "emissions_mt": 135.7,
+   "generation_gwh": 265769.0,
+   "id": "Fossil80",
+   "mix_gwh": {
+    "Coal": 139094.0,
+    "Gas": 62422.0,
+    "Hydro": 17611.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 14684.0,
+    "Wind": 31958.0
+   },
+   "renewable_share": 20
+  },
+  {
+   "annual_cost_m": 34186.0,
+   "average_cost": 135.5,
+   "emissions_mt": 117.4,
+   "generation_gwh": 267735.0,
+   "id": "Fossil70",
+   "mix_gwh": {
+    "Coal": 118041.0,
+    "Gas": 58255.0,
+    "Hydro": 17607.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 20289.0,
+    "Wind": 53543.0
+   },
+   "renewable_share": 30
+  },
+  {
+   "annual_cost_m": 33161.0,
+   "average_cost": 131.4,
+   "emissions_mt": 99.8,
+   "generation_gwh": 269377.0,
+   "id": "Fossil60",
+   "mix_gwh": {
+    "Coal": 98336.0,
+    "Gas": 52738.0,
+    "Hydro": 17593.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 22844.0,
+    "Wind": 77866.0
+   },
+   "renewable_share": 40
+  },
+  {
+   "annual_cost_m": 32472.0,
+   "average_cost": 128.7,
+   "emissions_mt": 85.7,
+   "generation_gwh": 270649.0,
+   "id": "Even",
+   "mix_gwh": {
+    "Coal": 83017.0,
+    "Gas": 42836.0,
+    "Hydro": 17566.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 29288.0,
+    "Wind": 97942.0
+   },
+   "renewable_share": 50
+  },
+  {
+   "annual_cost_m": 32170.0,
+   "average_cost": 127.6,
+   "emissions_mt": 71.1,
+   "generation_gwh": 273211.0,
+   "id": "Ren60",
+   "mix_gwh": {
+    "Coal": 66527.0,
+    "Gas": 34105.0,
+    "Hydro": 17568.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 33722.0,
+    "Wind": 121289.0
+   },
+   "renewable_share": 60
+  },
+  {
+   "annual_cost_m": 32149.0,
+   "average_cost": 127.4,
+   "emissions_mt": 55.6,
+   "generation_gwh": 277588.0,
+   "id": "Ren70",
+   "mix_gwh": {
+    "Coal": 48770.0,
+    "Gas": 27146.0,
+    "Hydro": 17641.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 43460.0,
+    "Wind": 140571.0
+   },
+   "renewable_share": 70
+  },
+  {
+   "annual_cost_m": 32752.0,
+   "average_cost": 129.8,
+   "emissions_mt": 35.0,
+   "generation_gwh": 284831.0,
+   "id": "Ren80",
+   "mix_gwh": {
+    "Coal": 18594.0,
+    "Gas": 32101.0,
+    "Hydro": 17565.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 64931.0,
+    "Wind": 151640.0
+   },
+   "renewable_share": 80
+  },
+  {
+   "annual_cost_m": 34416.0,
+   "average_cost": 136.5,
+   "emissions_mt": 16.4,
+   "generation_gwh": 302940.0,
+   "id": "Ren90",
+   "mix_gwh": {
+    "Coal": 0.0,
+    "Gas": 25473.0,
+    "Hydro": 17634.0,
+    "Hydrogen": 0.0,
+    "Nuclear": 0.0,
+    "Solar": 93252.0,
+    "Wind": 166581.0
+   },
+   "renewable_share": 90
+  },
+  {
+   "annual_cost_m": 36731.0,
+   "average_cost": 145.6,
+   "emissions_mt": 8.3,
+   "generation_gwh": 312905.0,
+   "id": "Ren95",
+   "mix_gwh": {
+    "Coal": 0.0,
+    "Gas": 12863.0,
+    "Hydro": 17611.0,
+    "Hydrogen": 6113.0,
+    "Nuclear": 0.0,
+    "Solar": 102480.0,
+    "Wind": 173838.0
+   },
+   "renewable_share": 95
+  },
+  {
+   "annual_cost_m": 37867.0,
+   "average_cost": 150.1,
+   "emissions_mt": 5.1,
+   "generation_gwh": 312347.0,
+   "id": "Ren97",
+   "mix_gwh": {
+    "Coal": 0.0,
+    "Gas": 7819.0,
+    "Hydro": 17578.0,
+    "Hydrogen": 11582.0,
+    "Nuclear": 0.0,
+    "Solar": 102434.0,
+    "Wind": 172934.0
+   },
+   "renewable_share": 97
+  }
+ ],
+ "site": {
+  "notice": "Early version. Results are being added as the runs finish; anything not yet run is marked \"not tested yet\".",
+  "repository": "https://github.com/izy/nem2050-explorer",
+  "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
+  "title": "NEM 2050 explorer",
+  "title_note": "working title"
+ }
+}

@@ -1,0 +1,100 @@
+{
+  "workflow": "pyomo-sem",
+  "model": "SEM 2026-27, linopy port",
+  "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+  "scenario": "Ren70",
+  "objective_scaled_by": "1/1000",
+  "python": "3.12.3",
+  "ld_preload": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+  "stages": {
+    "read_inputs": {
+      "seconds": 3.33,
+      "peak_mem_mb": 1379
+    },
+    "build": {
+      "seconds": 1.03,
+      "peak_mem_mb": 1678,
+      "columns": 3351210,
+      "rows": 4993628
+    },
+    "write_lp": {
+      "seconds": 1.55,
+      "peak_mem_mb": 2408,
+      "bytes": 440356482
+    },
+    "names": {
+      "seconds": 0.66,
+      "peak_mem_mb": 2408
+    },
+    "report": {
+      "seconds": 0.43,
+      "peak_mem_mb": 5984
+    }
+  },
+  "model_options": {
+    "split_fossil": false
+  },
+  "builder": "linopy",
+  "versions": {
+    "pyomo": "6.11.0",
+    "highspy": "1.16.1",
+    "linopy": "0.10.1"
+  },
+  "inputs": {
+    "file": "DataUpLoad2050.gdx",
+    "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+    "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+  },
+  "solver": {
+    "name": "HiGHS",
+    "options": {
+      "solver": "hipo",
+      "run_crossover": "off",
+      "ipm_optimality_tolerance": 0.0001,
+      "presolve_rule_off": 4096,
+      "threads": 8,
+      "hipo_block_size": 128,
+      "time_limit": 7200.0,
+      "log_dev_level": 1
+    },
+    "binary": {
+      "path": "/opt/actions-runner/_work/nem2050-explorer-ops/nem2050-explorer-ops/highs-bin/highs",
+      "sha256": "46d082745b0a14e0cf17847a2e09d18d95f5f7eab866927a6d57d0e919f35387",
+      "version": "HiGHS version 1.16.1 Githash ae2dc9e. Copyright (c) 2026 under MIT licence terms"
+    },
+    "build": {
+      "highs_tag": "v1.16.1",
+      "highs_commit": "ae2dc9ee986af5687dc9c0bf2759f3d5e8b558da",
+      "cmake_flags": "-DCMAKE_BUILD_TYPE=Release -DFAST_BUILD=ON -DHIPO=ON -DBUILD_OPENBLAS=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_SHARED_EXTRAS_LIB=OFF -DBUILD_TESTING=OFF",
+      "patch": "kMaxBadIter 5 -> 1000 (highs/ipm/hipo/ipm/Parameters.h), nothing else",
+      "patch_diff": "diff --git a/highs/ipm/hipo/ipm/Parameters.h b/highs/ipm/hipo/ipm/Parameters.h\nindex 1138e0c..14e3210 100644\n--- a/highs/ipm/hipo/ipm/Parameters.h\n+++ b/highs/ipm/hipo/ipm/Parameters.h\n@@ -11 +11 @@ const double kIpmTolDefault = 1e-8;\n-const Int kMaxBadIter = 5;\n+const Int kMaxBadIter = 1000;",
+      "kmax_bad_iter": 1000,
+      "patch_sha256": null,
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "openblas": "",
+      "binary_sha256": "46d082745b0a14e0cf17847a2e09d18d95f5f7eab866927a6d57d0e919f35387",
+      "version": "HiGHS version 1.16.1 Githash ae2dc9e. Copyright (c) 2026 under MIT licence terms\nIncludes third-party software components, see THIRD_PARTY_NOTICES.md for full details"
+    }
+  },
+  "solve_seconds": 1212.14,
+  "result": {
+    "model_status": "Optimal",
+    "objective_scaled": 32447688.37044493,
+    "objective": 32447688370.44493,
+    "ipm_iterations": 166,
+    "primal_dual_gap": null,
+    "max_primal_infeasibility": null,
+    "max_dual_infeasibility": null,
+    "binary_return_code": 0,
+    "slcoe": 127.474195,
+    "slcoe_view": "csiro_reporting",
+    "average_cost_at_solve_prices": 128.65284721785798,
+    "slcoe_csiro_reporting": 127.474195,
+    "checks": {
+      "csiro_reporting": "Gated rows: 46, passed 46, failed or missing 0.",
+      "solved": "Gated rows: 46, passed 43, failed or missing 3."
+    }
+  },
+  "peak_mem_mb": 5984,
+  "total_seconds": 1221.0
+}

@@ -1,0 +1,164 @@
+{
+  "workflow": "pyomo-sem",
+  "model": "SEM 2026-27, linopy port",
+  "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+  "scenario": "Ren70",
+  "objective_scaled_by": "1/1000",
+  "python": "3.12.3",
+  "ld_preload": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+  "stages": {
+    "read_inputs": {
+      "seconds": 3.33,
+      "peak_mem_mb": 1372
+    },
+    "build": {
+      "seconds": 1.08,
+      "peak_mem_mb": 1719,
+      "columns": 3351210,
+      "rows": 4993628
+    },
+    "write_lp": {
+      "seconds": 17.31,
+      "peak_mem_mb": 4701,
+      "bytes": 539130464
+    },
+    "names": {
+      "seconds": 0.67,
+      "peak_mem_mb": 4701
+    },
+    "report": {
+      "seconds": 0.43,
+      "peak_mem_mb": 5795
+    }
+  },
+  "model_options": {
+    "split_fossil": false
+  },
+  "builder": "linopy",
+  "formulation": {
+    "split_dense": {
+      "block_periods": 60,
+      "threshold": 1000,
+      "blocks": 73,
+      "dense_columns": 287,
+      "dense_rows": 137,
+      "max_column_nnz_before": 13142,
+      "max_row_nnz_before": 394200,
+      "max_column_nnz_after": 181,
+      "max_row_nnz_after": 5401,
+      "before": {
+        "rows": 4993628,
+        "columns": 3351210,
+        "nnz": 14203669
+      },
+      "after": {
+        "rows": 5024580,
+        "columns": 3382162,
+        "nnz": 14265573
+      }
+    }
+  },
+  "versions": {
+    "pyomo": "6.11.0",
+    "highspy": "1.16.1",
+    "linopy": "0.10.1"
+  },
+  "inputs": {
+    "file": "DataUpLoad2050.gdx",
+    "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+    "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+  },
+  "test": {
+    "label": "2-hour steps, each the mean of its four half-hours instead of the last one",
+    "changes": [],
+    "requires": [],
+    "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; separates the effect of sampling from the effect of the step",
+    "traces": {
+      "step_hours": 2,
+      "method": "mean"
+    },
+    "test": "C06",
+    "case": "mean_2h",
+    "file": {
+      "path": "data/assumptions/test-scenarios.json",
+      "sha256": "7acc3805a1a9b3c2d670d062744624d1d46fd972e2c997215ef1fdf99592afe3"
+    },
+    "traces_log": {
+      "file": "traces-2011-2h-mean.csv.gz",
+      "sha256": "dde9af6cf0cf36b888bb7d9cff9a936b750494f97f9f750c69a5f0954db0cc91",
+      "weather_year": "2011",
+      "step_hours": 2.0,
+      "method": "mean",
+      "records": {
+        "DdProf2050": 65700,
+        "RezProf2050": 112535,
+        "HydroInflow": 17520,
+        "PeakDemandW": 15
+      },
+      "sources": {
+        "DdAll.gdx": "feb3304ac29599d410e3994f8a28442f8ad320f3eb4a51edaa64a5a45f85410d",
+        "allvre_2011.gdx": "ab775873c4cebda7892b96f1c16d43e5ad530e738c433ae8b3b13db01d3753a1",
+        "HydroData.xlsx": "0ecc29719f31c09091ec45677f4440f57d959f138e6122a3ea19f7cfbd8ff102",
+        "ParameterData2050.xlsx": "765e2803d4d62758ec62a1f431c3a4e6b481252a3606be84134f8e5cfdc6ff2c"
+      },
+      "builder": {
+        "script": "scripts/build_traces.py",
+        "module": "models/pyomo/traces.py",
+        "module_sha256": "a199775a48093db88e71244a4b9b5c73352bbcbb7f4ef514252484d323bc83cb"
+      }
+    },
+    "log": []
+  },
+  "solver": {
+    "name": "HiGHS",
+    "options": {
+      "solver": "hipo",
+      "run_crossover": "off",
+      "ipm_optimality_tolerance": 0.0001,
+      "presolve_rule_off": 4096,
+      "threads": 8,
+      "hipo_block_size": 128,
+      "time_limit": 7200.0,
+      "log_dev_level": 1
+    },
+    "binary": {
+      "path": "/opt/actions-runner/_work/nem2050-explorer-ops/nem2050-explorer-ops/highs-bin/highs",
+      "sha256": "46d082745b0a14e0cf17847a2e09d18d95f5f7eab866927a6d57d0e919f35387",
+      "version": "HiGHS version 1.16.1 Githash ae2dc9e. Copyright (c) 2026 under MIT licence terms"
+    },
+    "build": {
+      "highs_tag": "v1.16.1",
+      "highs_commit": "ae2dc9ee986af5687dc9c0bf2759f3d5e8b558da",
+      "cmake_flags": "-DCMAKE_BUILD_TYPE=Release -DFAST_BUILD=ON -DHIPO=ON -DBUILD_OPENBLAS=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_SHARED_EXTRAS_LIB=OFF -DBUILD_TESTING=OFF",
+      "patch": "kMaxBadIter 5 -> 1000 (highs/ipm/hipo/ipm/Parameters.h), nothing else",
+      "patch_diff": "diff --git a/highs/ipm/hipo/ipm/Parameters.h b/highs/ipm/hipo/ipm/Parameters.h\nindex 1138e0c..14e3210 100644\n--- a/highs/ipm/hipo/ipm/Parameters.h\n+++ b/highs/ipm/hipo/ipm/Parameters.h\n@@ -11 +11 @@ const double kIpmTolDefault = 1e-8;\n-const Int kMaxBadIter = 5;\n+const Int kMaxBadIter = 1000;",
+      "kmax_bad_iter": 1000,
+      "patch_sha256": null,
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "openblas": "",
+      "binary_sha256": "46d082745b0a14e0cf17847a2e09d18d95f5f7eab866927a6d57d0e919f35387",
+      "version": "HiGHS version 1.16.1 Githash ae2dc9e. Copyright (c) 2026 under MIT licence terms\nIncludes third-party software components, see THIRD_PARTY_NOTICES.md for full details"
+    }
+  },
+  "solve_seconds": 990.01,
+  "result": {
+    "model_status": "Optimal",
+    "objective_scaled": 32083156.52972263,
+    "objective": 32083156529.72263,
+    "ipm_iterations": 168,
+    "primal_dual_gap": null,
+    "max_primal_infeasibility": null,
+    "max_dual_infeasibility": null,
+    "binary_return_code": 0,
+    "slcoe": 126.095184,
+    "slcoe_view": "csiro_reporting",
+    "average_cost_at_solve_prices": 127.2792555087913,
+    "slcoe_csiro_reporting": 126.095184,
+    "checks": {
+      "csiro_reporting": "Gated rows: 46, passed 39, failed or missing 7.",
+      "solved": "Gated rows: 46, passed 40, failed or missing 6."
+    }
+  },
+  "peak_mem_mb": 5795,
+  "total_seconds": 1014.71
+}

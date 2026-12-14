@@ -12,3 +12,7 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 *.part
+
+# Cloudflare Wrangler local state
+.wrangler/
+.dev.vars*
