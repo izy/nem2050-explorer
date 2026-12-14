@@ -1007,6 +1007,43 @@
      ],
      "requires": []
     },
+    "coal_easier": {
+     "label": "Trial batch, easier for coal: coal and CCGT fleet caps 0.89, coal at GenCost's low 2050 price (both ends of Apx Table B.9 that lower a coal system's cost)",
+     "changes": [
+      {
+       "param": "MaxAvailability",
+       "index": {
+        "keys": [
+         "USCBlack",
+         "CCGTgas"
+        ]
+       },
+       "value": 0.89
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "USCBlack",
+         "USCBlackCCS"
+        ]
+       },
+       "value": 2.9946505833333332
+      }
+     ],
+     "requires": []
+    },
+    "coal_harder": {
+     "label": "Trial batch, harder for coal: coal fleet cap 0.53, CCGT 0.47 (as CSIRO), coal at 4.4 $/GJ (as CSIRO)",
+     "changes": [
+      {
+       "param": "MaxAvailability",
+       "index": "USCBlack",
+       "value": 0.53
+      }
+     ],
+     "requires": []
+    },
     "life_extension": {
      "label": "Life-extended existing coal",
      "changes": [],
