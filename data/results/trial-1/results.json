@@ -1,0 +1,1495 @@
+{
+ "trial": "trial-1.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "set_by": "Isaac, 14 December 2026 (validation note fix 1): an assumption test is meant to differ from CSIRO, so CSIRO's 46 checks are reported but are not the pass test",
+  "gpu_answer": [
+   "model status Optimal",
+   "every hourly demand-supply balance row within 1 MW (scripts/check_feasibility.py)"
+  ],
+  "nuc_agreement": {
+   "applies_to": "the case of each assumption re-solved on the NUC; the other end of that assumption is published once its own GPU answer passes and its sample agrees",
+   "annual_cost": "GPU and NUC annual system cost (SEM reporting view) within 0.1% of each other",
+   "why": "The margin set in the Phase 1 validation note and the Decisions log (14 December 2026, 11:57 am): it is what the 0.1% stopping test kept (cost within 0.10%, mix moves within 14% of the allowance). Both solvers here stop at 1e-4; two GPU solves of Ren80 at 1e-4 differed by 12 ppm in annual cost.",
+   "reported_rows": "each of the 46 gated rows within the allowance config/match-tolerances.json gives CSIRO's checks, measured against the NUC answer instead of CSIRO's figure (scripts/compare_runs.py)"
+  },
+  "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only"
+ },
+ "base": {
+  "gpu": {
+   "annual_cost_musd": 32149.877,
+   "average_cost_per_mwh": 127.472,
+   "generation_share_pct": {
+    "Coal": 17.584,
+    "Gas": 9.784,
+    "Hydrogen": 0.0,
+    "Hydro": 6.291,
+    "Solar": 15.666,
+    "Wind": 50.675,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.7,
+    "Gas": 16.439,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.961,
+    "Wind": 42.469,
+    "Nuclear": 0.0,
+    "Batteries": 22.475,
+    "Pumped hydro": 4.703
+   },
+   "emissions_mt": 55.557
+  },
+  "gpu_checks": {
+   "run_id": "49200328814",
+   "status": "Optimal",
+   "hourly_balance_worst_mw": 0.541,
+   "optimal": true,
+   "within_1mw": true,
+   "tolerance": 1e-06,
+   "candidate_all_rows_worst": {
+    "value": 4.512,
+    "group": "annual limits",
+    "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+   },
+   "candidate_all_rows_within_1": false,
+   "candidate_duality_gap": 1.8886187372623294e-06,
+   "candidate_gap_within_0_1pct": true,
+   "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
+   "summary": "Ren70 cuOpt pdlp 0.000001 warm from 49199009600: Optimal, build 156.61 s (cached), solve 204.37 s, total 419.19 s, feasible true, US$ 0.26"
+  },
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_agreement": {
+   "annual_cost_rel_diff": -1.65e-05,
+   "cost_within_0_1pct": true,
+   "gated_rows": 46,
+   "rows_outside_allowance": [],
+   "rows_agree": true,
+   "agrees": true
+  }
+ },
+ "assumptions": [
+  {
+   "test": "C05",
+   "name": "Discount rate",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "gpu": {
+      "annual_cost_musd": 22610.753,
+      "average_cost_per_mwh": 89.6501,
+      "generation_share_pct": {
+       "Coal": 22.444,
+       "Gas": 4.305,
+       "Hydrogen": 0.0,
+       "Hydro": 6.204,
+       "Solar": 16.839,
+       "Wind": 50.207,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 11.286,
+       "Gas": 13.494,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.628,
+       "Wind": 41.144,
+       "Nuclear": 0.0,
+       "Batteries": 22.689,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 57.142
+     },
+     "change_vs_base": {
+      "annual_cost_musd": -9539.124,
+      "annual_cost_pct": -29.671,
+      "average_cost_per_mwh": -37.8219,
+      "generation_share_pp": {
+       "Coal": 4.86,
+       "Gas": -5.479,
+       "Hydrogen": 0.0,
+       "Hydro": -0.087,
+       "Solar": 1.173,
+       "Wind": -0.468,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 2.586,
+       "Gas": -2.945,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.667,
+       "Wind": -1.325,
+       "Nuclear": 0.0,
+       "Batteries": 0.214,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208122786",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.097,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 0.097,
+       "group": "hourly balance",
+       "row": "ConElecDemandSupplyBalance(SNSW,2380)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.9283507284597176e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 25, failed or missing 21.",
+      "summary": "Ren70 C05 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 165.07 s (cached), solve 168.09 s, total 401.76 s, feasible true, US$ 0.214"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "gpu": {
+      "annual_cost_musd": 39835.405,
+      "average_cost_per_mwh": 157.9446,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 27.604,
+       "Hydrogen": 0.0,
+       "Hydro": 6.352,
+       "Solar": 15.431,
+       "Wind": 50.613,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 25.558,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.414,
+       "Wind": 41.698,
+       "Nuclear": 0.0,
+       "Batteries": 21.818,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 45.385
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 7685.528,
+      "annual_cost_pct": 23.905,
+      "average_cost_per_mwh": 30.4726,
+      "generation_share_pp": {
+       "Coal": -17.584,
+       "Gas": 17.82,
+       "Hydrogen": 0.0,
+       "Hydro": 0.061,
+       "Solar": -0.235,
+       "Wind": -0.062,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.7,
+       "Gas": 9.119,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.547,
+       "Wind": -0.771,
+       "Nuclear": 0.0,
+       "Batteries": -0.657,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49201730462",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.979,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-06,
+      "candidate_all_rows_worst": {
+       "value": 10.922,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(CCGTgas,SNW)"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 1.9072465405288844e-06,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 26, failed or missing 20.",
+      "summary": "Ren70 C05 high cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.8 s, solve 148.15 s, total 375.56 s, feasible true, US$ 0.201"
+     },
+     "passes": true,
+     "publish": "yes"
+    }
+   ],
+   "nuc_sample": {
+    "case": "low",
+    "nuc": {
+     "annual_cost_musd": 22611.023,
+     "average_cost_per_mwh": 89.6511,
+     "generation_share_pct": {
+      "Coal": 22.443,
+      "Gas": 4.305,
+      "Hydrogen": 0.0,
+      "Hydro": 6.207,
+      "Solar": 16.84,
+      "Wind": 50.205,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 11.286,
+      "Gas": 13.493,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 22.629,
+      "Wind": 41.144,
+      "Nuclear": 0.0,
+      "Batteries": 22.688,
+      "Pumped hydro": 4.704
+     },
+     "emissions_mt": 57.145
+    },
+    "nuc_change": {
+     "annual_cost_musd": -9539.385,
+     "annual_cost_pct": -29.671,
+     "average_cost_per_mwh": -37.8231,
+     "generation_share_pp": {
+      "Coal": 4.865,
+      "Gas": -5.482,
+      "Hydrogen": 0.0,
+      "Hydro": -0.092,
+      "Solar": 1.175,
+      "Wind": -0.466,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 2.588,
+      "Gas": -2.948,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": 1.667,
+      "Wind": -1.327,
+      "Nuclear": 0.0,
+      "Batteries": 0.215,
+      "Pumped hydro": 0.0
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -1.19e-05,
+     "cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true
+    },
+    "gpu_checks": {
+     "run_id": "49208122786",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.097,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-07,
+     "candidate_all_rows_worst": {
+      "value": 0.097,
+      "group": "hourly balance",
+      "row": "ConElecDemandSupplyBalance(SNSW,2380)"
+     },
+     "candidate_all_rows_within_1": true,
+     "candidate_duality_gap": 1.9283507284597176e-07,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 25, failed or missing 21.",
+     "summary": "Ren70 C05 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 165.07 s (cached), solve 168.09 s, total 401.76 s, feasible true, US$ 0.214"
+    }
+   }
+  },
+  {
+   "test": "C01",
+   "name": "Nuclear: the first plants are built (first-of-a-kind premium)",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "gpu": {
+      "annual_cost_musd": 33127.215,
+      "average_cost_per_mwh": 131.3471,
+      "generation_share_pct": {
+       "Coal": 19.178,
+       "Gas": 8.325,
+       "Hydrogen": 0.0,
+       "Hydro": 6.365,
+       "Solar": 13.068,
+       "Wind": 45.607,
+       "Nuclear": 7.458
+      },
+      "capacity_gw": {
+       "Coal": 9.379,
+       "Gas": 14.398,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 17.146,
+       "Wind": 37.627,
+       "Nuclear": 2.6,
+       "Batteries": 22.191,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.889
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 977.338,
+      "annual_cost_pct": 3.04,
+      "average_cost_per_mwh": 3.8751,
+      "generation_share_pp": {
+       "Coal": 1.594,
+       "Gas": -1.459,
+       "Hydrogen": 0.0,
+       "Hydro": 0.074,
+       "Solar": -2.598,
+       "Wind": -5.068,
+       "Nuclear": 7.458
+      },
+      "capacity_gw": {
+       "Coal": 0.679,
+       "Gas": -2.041,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -3.815,
+       "Wind": -4.842,
+       "Nuclear": 2.6,
+       "Batteries": -0.284,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208176952",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.011,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 1.002,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(NucLarge,SEV)"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 1.6251578710554583e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 22, failed or missing 24.",
+      "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "gpu": {
+      "annual_cost_musd": 36728.454,
+      "average_cost_per_mwh": 145.6258,
+      "generation_share_pct": {
+       "Coal": 19.178,
+       "Gas": 8.325,
+       "Hydrogen": 0.0,
+       "Hydro": 6.365,
+       "Solar": 13.068,
+       "Wind": 45.607,
+       "Nuclear": 7.458
+      },
+      "capacity_gw": {
+       "Coal": 9.379,
+       "Gas": 14.398,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 17.146,
+       "Wind": 37.627,
+       "Nuclear": 2.6,
+       "Batteries": 22.191,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.889
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 4578.577,
+      "annual_cost_pct": 14.241,
+      "average_cost_per_mwh": 18.1538,
+      "generation_share_pp": {
+       "Coal": 1.594,
+       "Gas": -1.459,
+       "Hydrogen": 0.0,
+       "Hydro": 0.074,
+       "Solar": -2.598,
+       "Wind": -5.068,
+       "Nuclear": 7.458
+      },
+      "capacity_gw": {
+       "Coal": 0.679,
+       "Gas": -2.041,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -3.815,
+       "Wind": -4.842,
+       "Nuclear": 2.6,
+       "Batteries": -0.284,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208167943",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.011,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 1.002,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(NucLarge,SEV)"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 1.4671893794235175e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 22, failed or missing 24.",
+      "summary": "Ren70 C01 high cuOpt pdlp 1E-7 warm from 49203306846: Optimal, build 144.53 s (cached), solve 57.13 s, total 262.21 s, feasible true, US$ 0.078"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "extra",
+     "case": "allowed_no_foak",
+     "gpu": {
+      "annual_cost_musd": 32149.905,
+      "average_cost_per_mwh": 127.4722,
+      "generation_share_pct": {
+       "Coal": 17.58,
+       "Gas": 9.787,
+       "Hydrogen": 0.0,
+       "Hydro": 6.291,
+       "Solar": 15.667,
+       "Wind": 50.675,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.699,
+       "Gas": 16.442,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.961,
+       "Wind": 42.47,
+       "Nuclear": 0.0,
+       "Batteries": 22.473,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.556
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 0.028,
+      "annual_cost_pct": 0.0,
+      "average_cost_per_mwh": 0.0002,
+      "generation_share_pp": {
+       "Coal": -0.004,
+       "Gas": 0.003,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.001,
+       "Wind": 0.0,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.001,
+       "Gas": 0.003,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.0,
+       "Wind": 0.001,
+       "Nuclear": 0.0,
+       "Batteries": -0.002,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208486120",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.102,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 0.102,
+       "group": "hourly balance",
+       "row": "ConElecDemandSupplyBalance(SNSW,1102)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.9696956082441988e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
+      "summary": "Ren70 C01 allowed_no_foak cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 162.42 s, solve 83.08 s, total 310.07 s, feasible true, US$ 0.12"
+     },
+     "passes": true,
+     "publish": "yes"
+    }
+   ],
+   "nuc_sample": {
+    "case": "high",
+    "nuc": {
+     "annual_cost_musd": 36728.99,
+     "average_cost_per_mwh": 145.6279,
+     "generation_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.328,
+      "Hydrogen": 0.0,
+      "Hydro": 6.348,
+      "Solar": 13.075,
+      "Wind": 45.61,
+      "Nuclear": 7.459
+     },
+     "capacity_gw": {
+      "Coal": 9.379,
+      "Gas": 14.397,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 17.153,
+      "Wind": 37.624,
+      "Nuclear": 2.6,
+      "Batteries": 22.193,
+      "Pumped hydro": 4.704
+     },
+     "emissions_mt": 55.885
+    },
+    "nuc_change": {
+     "annual_cost_musd": 4578.582,
+     "annual_cost_pct": 14.241,
+     "average_cost_per_mwh": 18.1537,
+     "generation_share_pp": {
+      "Coal": 1.602,
+      "Gas": -1.459,
+      "Hydrogen": 0.0,
+      "Hydro": 0.049,
+      "Solar": -2.59,
+      "Wind": -5.061,
+      "Nuclear": 7.459
+     },
+     "capacity_gw": {
+      "Coal": 0.681,
+      "Gas": -2.044,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": -3.809,
+      "Wind": -4.847,
+      "Nuclear": 2.6,
+      "Batteries": -0.28,
+      "Pumped hydro": 0.0
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -1.46e-05,
+     "cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true
+    },
+    "gpu_checks": {
+     "run_id": "49208167943",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.011,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-07,
+     "candidate_all_rows_worst": {
+      "value": 1.002,
+      "group": "annual limits",
+      "row": "ConMaxAnnFuelElecProd(NucLarge,SEV)"
+     },
+     "candidate_all_rows_within_1": false,
+     "candidate_duality_gap": 1.4671893794235175e-07,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 22, failed or missing 24.",
+     "summary": "Ren70 C01 high cuOpt pdlp 1E-7 warm from 49203306846: Optimal, build 144.53 s (cached), solve 57.13 s, total 262.21 s, feasible true, US$ 0.078"
+    }
+   }
+  },
+  {
+   "test": "C09",
+   "name": "Coal limits and price",
+   "cases": [
+    {
+     "end": "low",
+     "case": "coal_easier",
+     "gpu": {
+      "annual_cost_musd": 31040.926,
+      "average_cost_per_mwh": 123.0751,
+      "generation_share_pct": {
+       "Coal": 17.672,
+       "Gas": 9.693,
+       "Hydrogen": 0.0,
+       "Hydro": 6.296,
+       "Solar": 17.065,
+       "Wind": 49.274,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 6.907,
+       "Gas": 17.656,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.925,
+       "Wind": 41.057,
+       "Nuclear": 0.0,
+       "Batteries": 23.394,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.586
+     },
+     "change_vs_base": {
+      "annual_cost_musd": -1108.951,
+      "annual_cost_pct": -3.449,
+      "average_cost_per_mwh": -4.3969,
+      "generation_share_pp": {
+       "Coal": 0.088,
+       "Gas": -0.091,
+       "Hydrogen": 0.0,
+       "Hydro": 0.005,
+       "Solar": 1.399,
+       "Wind": -1.401,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -1.793,
+       "Gas": 1.217,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.964,
+       "Wind": -1.412,
+       "Nuclear": 0.0,
+       "Batteries": 0.919,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208318160",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.029,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 0.043,
+       "group": "annual limits",
+       "row": "ConMaxFossil"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 9.132812097459856e-08,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 31, failed or missing 15.",
+      "summary": "Ren70 C09 coal_easier cuOpt pdlp 1E-7 warm from 49203965560: Optimal, build 163.61 s (cached), solve 70.83 s, total 297.8 s, feasible true, US$ 0.099"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "high",
+     "case": "coal_harder",
+     "gpu": {
+      "annual_cost_musd": 32994.463,
+      "average_cost_per_mwh": 130.8208,
+      "generation_share_pct": {
+       "Coal": 3.619,
+       "Gas": 23.627,
+       "Hydrogen": 0.0,
+       "Hydro": 6.305,
+       "Solar": 15.8,
+       "Wind": 50.65,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 2.157,
+       "Gas": 22.965,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 21.042,
+       "Wind": 42.412,
+       "Nuclear": 0.0,
+       "Batteries": 22.267,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 45.202
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 844.586,
+      "annual_cost_pct": 2.627,
+      "average_cost_per_mwh": 3.3488,
+      "generation_share_pp": {
+       "Coal": -13.965,
+       "Gas": 13.843,
+       "Hydrogen": 0.0,
+       "Hydro": 0.014,
+       "Solar": 0.134,
+       "Wind": -0.025,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -6.543,
+       "Gas": 6.526,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.081,
+       "Wind": -0.057,
+       "Nuclear": 0.0,
+       "Batteries": -0.208,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49204779172",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.019,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-06,
+      "candidate_all_rows_worst": {
+       "value": 0.776,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(CCGTgas,SNW)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.3989009999510244e-06,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 35, failed or missing 11.",
+      "summary": "Ren70 C09 coal_harder cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 155.15 s, solve 157.51 s, total 382.62 s, feasible true, US$ 0.212"
+     },
+     "passes": true,
+     "publish": "yes"
+    }
+   ],
+   "nuc_sample": {
+    "case": "coal_easier",
+    "nuc": {
+     "annual_cost_musd": 31041.077,
+     "average_cost_per_mwh": 123.0757,
+     "generation_share_pct": {
+      "Coal": 17.67,
+      "Gas": 9.686,
+      "Hydrogen": 0.0,
+      "Hydro": 6.32,
+      "Solar": 17.06,
+      "Wind": 49.263,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 6.909,
+      "Gas": 17.654,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 22.925,
+      "Wind": 41.058,
+      "Nuclear": 0.0,
+      "Batteries": 23.393,
+      "Pumped hydro": 4.703
+     },
+     "emissions_mt": 55.593
+    },
+    "nuc_change": {
+     "annual_cost_musd": -1109.331,
+     "annual_cost_pct": -3.45,
+     "average_cost_per_mwh": -4.3985,
+     "generation_share_pp": {
+      "Coal": 0.092,
+      "Gas": -0.101,
+      "Hydrogen": 0.0,
+      "Hydro": 0.021,
+      "Solar": 1.395,
+      "Wind": -1.408,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": -1.789,
+      "Gas": 1.213,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": 1.963,
+      "Wind": -1.413,
+      "Nuclear": 0.0,
+      "Batteries": 0.92,
+      "Pumped hydro": -0.001
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -4.9e-06,
+     "cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true
+    },
+    "gpu_checks": {
+     "run_id": "49208318160",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.029,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-07,
+     "candidate_all_rows_worst": {
+      "value": 0.043,
+      "group": "annual limits",
+      "row": "ConMaxFossil"
+     },
+     "candidate_all_rows_within_1": true,
+     "candidate_duality_gap": 9.132812097459856e-08,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 31, failed or missing 15.",
+     "summary": "Ren70 C09 coal_easier cuOpt pdlp 1E-7 warm from 49203965560: Optimal, build 163.61 s (cached), solve 70.83 s, total 297.8 s, feasible true, US$ 0.099"
+    }
+   }
+  },
+  {
+   "test": "C16",
+   "name": "Storage costs",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "gpu": {
+      "annual_cost_musd": 31621.919,
+      "average_cost_per_mwh": 125.3787,
+      "generation_share_pct": {
+       "Coal": 18.245,
+       "Gas": 8.977,
+       "Hydrogen": 0.0,
+       "Hydro": 6.3,
+       "Solar": 19.547,
+       "Wind": 46.932,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 9.015,
+       "Gas": 14.777,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 26.137,
+       "Wind": 39.141,
+       "Nuclear": 0.0,
+       "Batteries": 24.566,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.498
+     },
+     "change_vs_base": {
+      "annual_cost_musd": -527.958,
+      "annual_cost_pct": -1.642,
+      "average_cost_per_mwh": -2.0933,
+      "generation_share_pp": {
+       "Coal": 0.661,
+       "Gas": -0.807,
+       "Hydrogen": 0.0,
+       "Hydro": 0.009,
+       "Solar": 3.881,
+       "Wind": -3.743,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.315,
+       "Gas": -1.662,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 5.176,
+       "Wind": -3.328,
+       "Nuclear": 0.0,
+       "Batteries": 2.091,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49205651439",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.101,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-06,
+      "candidate_all_rows_worst": {
+       "value": 0.25,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(USCBlack,SQ)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.9806315431277863e-06,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 30, failed or missing 16.",
+      "summary": "Ren70 C16 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 162.96 s, solve 97.27 s, total 324.51 s, feasible true, US$ 0.137"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "gpu": {
+      "annual_cost_musd": 32345.75,
+      "average_cost_per_mwh": 128.2487,
+      "generation_share_pct": {
+       "Coal": 17.265,
+       "Gas": 10.111,
+       "Hydrogen": 0.0,
+       "Hydro": 6.293,
+       "Solar": 14.718,
+       "Wind": 51.613,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.54,
+       "Gas": 16.915,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 19.693,
+       "Wind": 43.276,
+       "Nuclear": 0.0,
+       "Batteries": 21.984,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.417
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 195.873,
+      "annual_cost_pct": 0.609,
+      "average_cost_per_mwh": 0.7767,
+      "generation_share_pp": {
+       "Coal": -0.319,
+       "Gas": 0.327,
+       "Hydrogen": 0.0,
+       "Hydro": 0.002,
+       "Solar": -0.948,
+       "Wind": 0.938,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.16,
+       "Gas": 0.476,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -1.268,
+       "Wind": 0.807,
+       "Nuclear": 0.0,
+       "Batteries": -0.491,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208141193",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.281,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 1.312,
+       "group": "annual limits",
+       "row": "ConMaxFossil"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 3.057237939499816e-08,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 42, failed or missing 4.",
+      "summary": "Ren70 C16 high cuOpt pdlp 1E-7 warm from 49206447698: Optimal, build 167.1 s (cached), solve 105.77 s, total 337.59 s, feasible true, US$ 0.137"
+     },
+     "passes": true,
+     "publish": "yes"
+    }
+   ],
+   "nuc_sample": {
+    "case": "high",
+    "nuc": {
+     "annual_cost_musd": 32346.17,
+     "average_cost_per_mwh": 128.2503,
+     "generation_share_pct": {
+      "Coal": 17.264,
+      "Gas": 10.109,
+      "Hydrogen": 0.0,
+      "Hydro": 6.302,
+      "Solar": 14.721,
+      "Wind": 51.604,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 8.54,
+      "Gas": 16.912,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 19.698,
+      "Wind": 43.273,
+      "Nuclear": 0.0,
+      "Batteries": 21.988,
+      "Pumped hydro": 4.703
+     },
+     "emissions_mt": 55.415
+    },
+    "nuc_change": {
+     "annual_cost_musd": 195.762,
+     "annual_cost_pct": 0.609,
+     "average_cost_per_mwh": 0.7761,
+     "generation_share_pp": {
+      "Coal": -0.314,
+      "Gas": 0.322,
+      "Hydrogen": 0.0,
+      "Hydro": 0.003,
+      "Solar": -0.944,
+      "Wind": 0.933,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": -0.158,
+      "Gas": 0.471,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": -1.264,
+      "Wind": 0.802,
+      "Nuclear": 0.0,
+      "Batteries": -0.485,
+      "Pumped hydro": -0.001
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -1.3e-05,
+     "cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true
+    },
+    "gpu_checks": {
+     "run_id": "49208141193",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.281,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-07,
+     "candidate_all_rows_worst": {
+      "value": 1.312,
+      "group": "annual limits",
+      "row": "ConMaxFossil"
+     },
+     "candidate_all_rows_within_1": false,
+     "candidate_duality_gap": 3.057237939499816e-08,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 42, failed or missing 4.",
+     "summary": "Ren70 C16 high cuOpt pdlp 1E-7 warm from 49206447698: Optimal, build 167.1 s (cached), solve 105.77 s, total 337.59 s, feasible true, US$ 0.137"
+    }
+   }
+  },
+  {
+   "test": "C12",
+   "name": "Technology build costs",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "gpu": {
+      "annual_cost_musd": 31102.612,
+      "average_cost_per_mwh": 123.3197,
+      "generation_share_pct": {
+       "Coal": 18.202,
+       "Gas": 8.913,
+       "Hydrogen": 0.0,
+       "Hydro": 6.275,
+       "Solar": 22.367,
+       "Wind": 44.242,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 9.029,
+       "Gas": 14.342,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 30.096,
+       "Wind": 36.975,
+       "Nuclear": 0.0,
+       "Batteries": 25.455,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.494
+     },
+     "change_vs_base": {
+      "annual_cost_musd": -1047.265,
+      "annual_cost_pct": -3.257,
+      "average_cost_per_mwh": -4.1523,
+      "generation_share_pp": {
+       "Coal": 0.618,
+       "Gas": -0.871,
+       "Hydrogen": 0.0,
+       "Hydro": -0.016,
+       "Solar": 6.701,
+       "Wind": -6.433,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.329,
+       "Gas": -2.097,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 9.135,
+       "Wind": -5.494,
+       "Nuclear": 0.0,
+       "Batteries": 2.98,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49207170221",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.127,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-06,
+      "candidate_all_rows_worst": {
+       "value": 1.937,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 1.0906003755202125e-06,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 30, failed or missing 16.",
+      "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
+     },
+     "passes": true,
+     "publish": "yes"
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "gpu": {
+      "annual_cost_musd": 33281.66,
+      "average_cost_per_mwh": 131.9595,
+      "generation_share_pct": {
+       "Coal": 17.325,
+       "Gas": 10.077,
+       "Hydrogen": 0.0,
+       "Hydro": 6.299,
+       "Solar": 14.343,
+       "Wind": 51.957,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.561,
+       "Gas": 16.912,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 19.148,
+       "Wind": 43.466,
+       "Nuclear": 0.0,
+       "Batteries": 21.903,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.436
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 1131.783,
+      "annual_cost_pct": 3.52,
+      "average_cost_per_mwh": 4.4875,
+      "generation_share_pp": {
+       "Coal": -0.259,
+       "Gas": 0.293,
+       "Hydrogen": 0.0,
+       "Hydro": 0.008,
+       "Solar": -1.323,
+       "Wind": 1.282,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.139,
+       "Gas": 0.473,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -1.813,
+       "Wind": 0.997,
+       "Nuclear": 0.0,
+       "Batteries": -0.572,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49209666276",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.456,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 1.062,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+      },
+      "candidate_all_rows_within_1": false,
+      "candidate_duality_gap": 1.7080986324996933e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 38, failed or missing 8.",
+      "summary": "Ren70 C12 high cuOpt pdlp 1E-7 warm from 49207924782: Optimal, build 149.18 s (cached), solve 87.46 s, total 298.23 s, feasible true, US$ 0.115"
+     },
+     "passes": true,
+     "publish": "yes"
+    }
+   ],
+   "nuc_sample": {
+    "case": "low",
+    "nuc": {
+     "annual_cost_musd": 31102.798,
+     "average_cost_per_mwh": 123.3204,
+     "generation_share_pct": {
+      "Coal": 18.2,
+      "Gas": 8.916,
+      "Hydrogen": 0.0,
+      "Hydro": 6.271,
+      "Solar": 22.371,
+      "Wind": 44.242,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 9.028,
+      "Gas": 14.343,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 30.099,
+      "Wind": 36.973,
+      "Nuclear": 0.0,
+      "Batteries": 25.455,
+      "Pumped hydro": 4.703
+     },
+     "emissions_mt": 55.49
+    },
+    "nuc_change": {
+     "annual_cost_musd": -1047.61,
+     "annual_cost_pct": -3.258,
+     "average_cost_per_mwh": -4.1538,
+     "generation_share_pp": {
+      "Coal": 0.622,
+      "Gas": -0.871,
+      "Hydrogen": 0.0,
+      "Hydro": -0.028,
+      "Solar": 6.706,
+      "Wind": -6.429,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 0.33,
+      "Gas": -2.098,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": 9.137,
+      "Wind": -5.498,
+      "Nuclear": 0.0,
+      "Batteries": 2.982,
+      "Pumped hydro": -0.001
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -6e-06,
+     "cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true
+    },
+    "gpu_checks": {
+     "run_id": "49207170221",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.127,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-06,
+     "candidate_all_rows_worst": {
+      "value": 1.937,
+      "group": "annual limits",
+      "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+     },
+     "candidate_all_rows_within_1": false,
+     "candidate_duality_gap": 1.0906003755202125e-06,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 30, failed or missing 16.",
+     "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
+    }
+   }
+  },
+  {
+   "test": "C08",
+   "name": "Weather year",
+   "cases": [
+    {
+     "end": "low",
+     "case": "2019",
+     "gpu": {
+      "annual_cost_musd": 30368.179,
+      "average_cost_per_mwh": 120.5862,
+      "generation_share_pct": {
+       "Coal": 17.792,
+       "Gas": 9.299,
+       "Hydrogen": 0.0,
+       "Hydro": 5.047,
+       "Solar": 19.12,
+       "Wind": 48.742,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.821,
+       "Gas": 11.436,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.931,
+       "Wind": 37.387,
+       "Nuclear": 0.0,
+       "Batteries": 30.433,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.354
+     },
+     "change_vs_base": {
+      "annual_cost_musd": -1781.698,
+      "annual_cost_pct": -5.542,
+      "average_cost_per_mwh": -6.8858,
+      "generation_share_pp": {
+       "Coal": 0.208,
+       "Gas": -0.485,
+       "Hydrogen": 0.0,
+       "Hydro": -1.244,
+       "Solar": 3.454,
+       "Wind": -1.933,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.121,
+       "Gas": -5.003,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.03,
+       "Wind": -5.082,
+       "Nuclear": 0.0,
+       "Batteries": 7.958,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208113277",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.001,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 0.044,
+       "group": "annual limits",
+       "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.994781419351946e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 27, failed or missing 19.",
+      "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample"
+    },
+    {
+     "end": "extra",
+     "case": "2011",
+     "gpu": {
+      "annual_cost_musd": 32149.901,
+      "average_cost_per_mwh": 127.4721,
+      "generation_share_pct": {
+       "Coal": 17.581,
+       "Gas": 9.787,
+       "Hydrogen": 0.0,
+       "Hydro": 6.291,
+       "Solar": 15.667,
+       "Wind": 50.675,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.699,
+       "Gas": 16.441,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.961,
+       "Wind": 42.47,
+       "Nuclear": 0.0,
+       "Batteries": 22.473,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.556
+     },
+     "change_vs_base": {
+      "annual_cost_musd": 0.024,
+      "annual_cost_pct": 0.0,
+      "average_cost_per_mwh": 0.0001,
+      "generation_share_pp": {
+       "Coal": -0.003,
+       "Gas": 0.003,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.001,
+       "Wind": 0.0,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.001,
+       "Gas": 0.002,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.0,
+       "Wind": 0.001,
+       "Nuclear": 0.0,
+       "Batteries": -0.002,
+       "Pumped hydro": 0.0
+      }
+     },
+     "gpu_checks": {
+      "run_id": "49208401936",
+      "status": "Optimal",
+      "hourly_balance_worst_mw": 0.049,
+      "optimal": true,
+      "within_1mw": true,
+      "tolerance": 1e-07,
+      "candidate_all_rows_worst": {
+       "value": 0.049,
+       "group": "hourly balance",
+       "row": "ConElecDemandSupplyBalance(SEV,917)"
+      },
+      "candidate_all_rows_within_1": true,
+      "candidate_duality_gap": 1.8583691362359677e-07,
+      "candidate_gap_within_0_1pct": true,
+      "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
+      "summary": "Ren70 C08 2011 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 160.0 s, solve 70.51 s, total 293.1 s, feasible true, US$ 0.102"
+     },
+     "passes": false,
+     "publish": "waiting for the NUC sample"
+    }
+   ],
+   "nuc_sample": {
+    "case": "2019",
+    "status": "not yet solved"
+   }
+  }
+ ]
+}
