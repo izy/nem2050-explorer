@@ -116,6 +116,22 @@ def run_summary(folder: Path, groups: list[dict]) -> dict:
     }
 
 
+def mix_thresholds(trial: dict) -> dict:
+    """Per technology, the largest generation-share gap (percentage points) between the GPU and NUC
+    answers of the same case in this batch: its base and each NUC sample (Isaac, 14 December 2026).
+    A mix change no bigger than this is not stated on the page."""
+    if trial.get("mix_thresholds"):  # written by the trial batch itself, so the gate and the page share it
+        return {t: float(v) for t, v in trial["mix_thresholds"].items()}
+    pairs = [(trial["base"]["gpu"], trial["base"]["nuc"])]
+    for a in trial["assumptions"]:
+        ns = a["nuc_sample"]
+        if "nuc" in ns:
+            c = next(x for x in a["cases"] if x["case"] == ns["case"])
+            pairs.append((c["gpu"], ns["nuc"]))
+    techs = pairs[0][0]["generation_share_pct"].keys()
+    return {t: max(abs(g["generation_share_pct"][t] - n["generation_share_pct"][t]) for g, n in pairs) for t in techs}
+
+
 def sample_agrees(trial: dict, a: dict) -> bool:
     """The assumption's own NUC sample agrees; or, where the batch records that its NUC cases stand
     as the sample for a case with none of its own, every NUC case solved in the batch agrees."""
@@ -139,10 +155,35 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
             and sample_agrees(trial, a)):
         raise ValueError(f"{test} {case}: not marked for publishing in {path}")
+    if c.get("gate", "pass") != "pass":
+        raise ValueError(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
     tb = trial["base"]["gpu"]
     ch = c["change_vs_base"]
+    intent = c.get("intent")
+    if intent:
+        expected = intent["expected_cost"]
+        if expected not in ("up", "down", "either"):
+            raise ValueError(f"{test} {case}: expected_cost must be up, down or either")
+        moved = ch["annual_cost_musd"]
+        if (expected == "up" and moved < 0) or (expected == "down" and moved > 0):
+            raise ValueError(f"{test} {case}: total cost moved {moved:+.0f} $m against the expected {expected}")
+    thr = mix_thresholds(trial)
+    share_pp = {n: ch["generation_share_pp"].get(n, 0.0) for n in names}
+    moves = sorted(([n, rnd(v, 1)] for n, v in share_pp.items() if abs(v) > thr.get(n, 0.0) and abs(v) >= 0.05),
+                   key=lambda m: -abs(m[1]))
+    trace = {"test_id": f"{test}/{case}"}
+    trace.update({k: v for k, v in (c.get("trace") or {}).items() if k in ("test_id", "test_file_version", "model_version") and v})
     pct_avg = ch["average_cost_per_mwh"] / tb["average_cost_per_mwh"] * 100
-    return {
+    extra = {"mix_moves": moves, "trace": trace}
+    if intent:
+        extra["intent"] = {"label": intent["label"], "expected_cost": intent["expected_cost"]}
+    if c.get("change_record"):
+        rec = c["change_record"]
+        extra["change_record"] = {"items": [{"kind": i["kind"], "text": i["text"]} for i in rec["items"]],
+                                  "structural": bool(rec.get("structural"))}
+        if rec.get("model_plain"):
+            extra["change_record"]["model_plain"] = list(rec["model_plain"])
+    return extra | {
         "change_pct": rnd(pct_avg, 3),
         "change_per_mwh": rnd(ch["average_cost_per_mwh"], 3),
         "annual_change_pct": rnd(ch["annual_cost_pct"], 3),
@@ -269,8 +310,13 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
         "fossil_groups": sorted(fossil_groups),
     }
 
+    # Mix thresholds, one set per trial batch the page draws on.
+    trials = sorted({c["result"] for a in content["assumptions"] for c in a["cases"] if c.get("result")})
+    mix_thr = {t: {k: rnd(v, 3) for k, v in mix_thresholds(json.loads((root / t).read_text())).items()} for t in trials}
+
     return {
         "site": content["site"],
+        "mix_thresholds_pp": mix_thr,
         "generation_basis": generation_basis,
         "base": {**base, "label": content["base"]["label"], "why": content["base"]["why"], "reproduced": reproduced},
         "mix_groups": [{k: g[k] for k in ("name", "note") if k in g} for g in groups],
