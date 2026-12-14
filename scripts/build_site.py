@@ -10,7 +10,9 @@ Joins three sources, all in this repository:
 - data/targets/gencost-2026-27-draft-slcoe.csv: CSIRO's published 2050 results for the thirteen
   GenCost 2026-27 scenarios (CC BY 4.0);
 - data/runs/<workflow>-<run number>/<case>/results.csv and run-record.json: our stored runs, as
-  the ops workflows wrote them.
+  the ops workflows wrote them;
+- data/results/trial-*/results.json: trial batches of assumption tests, each case with its
+  checks and a publish flag; only cases marked publish "yes" are shown.
 
 A test case's effect is its run against its base run, both from our copy of the model and both
 in the SEM reporting view (the view CSIRO publishes), so a difference between our base and
@@ -97,6 +99,11 @@ def mix(values: dict, groups: list[dict]) -> dict:
     return {g["name"]: rnd(sum(values.get(i, 0.0) for i in g["items"]), 1) for g in groups}
 
 
+def shares(m: dict) -> dict:
+    total = sum(m.values()) or 1.0
+    return {k: rnd(v / total * 100, 2) for k, v in m.items()}
+
+
 def run_summary(folder: Path, groups: list[dict]) -> dict:
     v = load_run(folder)
     gen = {item: val for (t, item), val in v.items() if t == "generation"}
@@ -106,6 +113,37 @@ def run_summary(folder: Path, groups: list[dict]) -> dict:
         "emissions_mt": v.get(("emissions", "Total")),
         "generation_gwh": v[("generation", "Total")],
         "mix_gwh": mix(gen, groups),
+    }
+
+
+def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -> dict:
+    """A case from a trial batch's results.json (data/results/trial-*/), published only if the
+    batch marks it so: its own GPU answer passes (Optimal, hourly balance within 1 MW) and the
+    NUC re-solve of its assumption's sample case agrees."""
+    trial = json.loads(path.read_text())
+    a = next(x for x in trial["assumptions"] if x["test"] == test)
+    c = next(x for x in a["cases"] if x["case"] == case)
+    chk = c["gpu_checks"]
+    if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
+            and a["nuc_sample"]["agreement"]["agrees"]):
+        raise ValueError(f"{test} {case}: not marked for publishing in {path}")
+    tb = trial["base"]["gpu"]
+    ch = c["change_vs_base"]
+    pct_avg = ch["average_cost_per_mwh"] / tb["average_cost_per_mwh"] * 100
+    return {
+        "change_pct": rnd(pct_avg, 3),
+        "change_per_mwh": rnd(ch["average_cost_per_mwh"], 3),
+        "annual_change_pct": rnd(ch["annual_cost_pct"], 3),
+        "annual_change_m": rnd(ch["annual_cost_musd"], 0),
+        "average_cost_from_published": rnd(base["average_cost"] * (1 + pct_avg / 100), 2),
+        "mix_share_pct": {n: rnd(c["gpu"]["generation_share_pct"].get(n, 0.0), 2) for n in names},
+        "base_mix_share_pct": {n: rnd(tb["generation_share_pct"].get(n, 0.0), 2) for n in names},
+        "emissions_mt": rnd(c["gpu"]["emissions_mt"], 2),
+        "base_emissions_mt": rnd(tb["emissions_mt"], 2),
+        "run": f"{path.relative_to(ROOT) if path.is_absolute() else path}#{test}/{case}",
+        "record": {"gpu_run_id": chk["run_id"], "summary": chk["summary"],
+                   "nuc_sample_case": a["nuc_sample"]["case"],
+                   "nuc_annual_cost_rel_diff": a["nuc_sample"]["agreement"]["annual_cost_rel_diff"]},
     }
 
 
@@ -163,7 +201,9 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             for k in ("short", "note"):
                 if c.get(k):
                     item[k] = c[k]
-            if conf in SHOWN:
+            if conf in SHOWN and c.get("result"):
+                item.update(trial_case(root / c["result"], a["id"], c["case"], base, [g["name"] for g in groups]))
+            elif conf in SHOWN:
                 case_run = run_summary(root / c["run"], groups)
                 base_run = run_summary(root / c["base_run"], groups)
                 d_avg = case_run["average_cost"] - base_run["average_cost"]
@@ -174,8 +214,8 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                     "change_per_mwh": rnd(d_avg, 3),
                     "annual_change_pct": rnd(pct_annual, 3),
                     "average_cost_from_published": rnd(base["average_cost"] * (1 + pct_avg / 100), 2),
-                    "mix_gwh": case_run["mix_gwh"],
-                    "base_mix_gwh": base_run["mix_gwh"],
+                    "mix_share_pct": shares(case_run["mix_gwh"]),
+                    "base_mix_share_pct": shares(base_run["mix_gwh"]),
                     "emissions_mt": rnd(case_run["emissions_mt"], 2) if case_run["emissions_mt"] is not None else None,
                     "base_emissions_mt": rnd(base_run["emissions_mt"], 2) if base_run["emissions_mt"] is not None else None,
                     "run": c["run"],

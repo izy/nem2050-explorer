@@ -206,7 +206,9 @@ function drawCards(data) {
   const rows = effectRows(data);
   const base = data.base.average_cost;
   const deltas = rows.flatMap((r) => r.checked.map((c) => c.average_cost_from_published - base));
-  const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * 1.7));
+  // Leave room beside the longest bar for its label; more room on a narrow screen.
+  const room = window.innerWidth < 600 ? 2.4 : 1.7;
+  const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * room));
   const pos = (v) => `${(v + ext) / (2 * ext) * 100}%`;
   box.before(progress(rows));
   // Header row: which way is cheaper.
@@ -221,13 +223,20 @@ function drawCards(data) {
     sum.append(el("span", { class: "card-title" }, a.short_title || a.title));
     const track = el("span", { class: "track" });
     if (r.checked.length) {
-      r.checked.forEach((c) => {
+      // One lane per tested case, so two ends on the same side never hide each other.
+      const lane = 16, cs = [...r.checked].sort((p, q) => (p.change_per_mwh || 0) - (q.change_per_mwh || 0));
+      track.style.height = `${8 + cs.length * lane}px`;
+      cs.forEach((c, i) => {
         const v = c.average_cost_from_published - base;
-        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}` });
+        const top = 5 + i * lane;
+        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}`, title: `${c.short || c.label}: ${money(v, 1)} per MWh` });
         bar.style.left = pos(Math.min(0, v));
-        bar.style.width = `${Math.abs(v) / (2 * ext) * 100}%`;
+        bar.style.width = `${Math.max(0.4, Math.abs(v) / (2 * ext) * 100)}%`;
+        bar.style.top = `${top}px`;
         track.append(bar);
-        const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` }, money(v, 1));
+        const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` });
+        lab.append(el("strong", {}, money(v, 1)), el("span", { class: "nm" }, ` ${c.short || c.label}`));
+        lab.style.top = `${top - 3}px`;
         lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
         track.append(lab);
       });
@@ -246,13 +255,15 @@ function drawCards(data) {
     r.checked.forEach((c) => {
       const p = el("p", { class: "result" });
       p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
-      p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh`));
+      const yr = c.annual_change_m != null
+        ? `, about $${fmt(Math.abs(c.annual_change_m) / 1000, 1)} billion a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
+      p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
       body.append(p);
       const W = 360, L = 60, bh = 12;
       const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
       s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
-      mixBar(s, c.base_mix_gwh, groups, L, 0, W - L, bh, { name: "before" });
-      mixBar(s, c.mix_gwh, groups, L, bh + 6, W - L, bh, { name: "after" });
+      mixBar(s, c.base_mix_share_pct, groups, L, 0, W - L, bh, { name: "before" });
+      mixBar(s, c.mix_share_pct, groups, L, bh + 6, W - L, bh, { name: "after" });
       body.append(s);
     });
     const more = el("details", { class: "more" });

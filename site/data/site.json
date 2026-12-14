@@ -1,6 +1,466 @@
 {
  "assumptions": [
   {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -9539.0,
+     "annual_change_pct": -29.671,
+     "average_cost_from_published": 89.6,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -29.671,
+     "change_per_mwh": -37.822,
+     "confidence": "checked",
+     "emissions_mt": 57.14,
+     "label": "3%",
+     "mix_share_pct": {
+      "Coal": 22.44,
+      "Gas": 4.3,
+      "Hydro": 6.2,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.84,
+      "Wind": 50.21
+     },
+     "record": {
+      "gpu_run_id": "49208122786",
+      "nuc_annual_cost_rel_diff": -1.19e-05,
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C05 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 165.07 s (cached), solve 168.09 s, total 401.76 s, feasible true, US$ 0.214"
+     },
+     "run": "data/results/trial-1/results.json#C05/low",
+     "short": "3%"
+    },
+    {
+     "annual_change_m": 7686.0,
+     "annual_change_pct": 23.905,
+     "average_cost_from_published": 157.86,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 23.905,
+     "change_per_mwh": 30.473,
+     "confidence": "checked",
+     "emissions_mt": 45.38,
+     "label": "10%",
+     "mix_share_pct": {
+      "Coal": 0.0,
+      "Gas": 27.6,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.43,
+      "Wind": 50.61
+     },
+     "record": {
+      "gpu_run_id": "49201730462",
+      "nuc_annual_cost_rel_diff": -1.19e-05,
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C05 high cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.8 s, solve 148.15 s, total 375.56 s, feasible true, US$ 0.201"
+     },
+     "run": "data/results/trial-1/results.json#C05/high",
+     "short": "10%"
+    }
+   ],
+   "csiro": "7% a year, after inflation.",
+   "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
+   "id": "C05",
+   "range_pct": [
+    -29.671,
+    23.905
+   ],
+   "short_title": "Cost of borrowing",
+   "tested": 2,
+   "title": "The cost of borrowing (the discount rate)",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": 977.0,
+     "annual_change_pct": 3.04,
+     "average_cost_from_published": 131.27,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": 3.04,
+     "change_per_mwh": 3.875,
+     "confidence": "checked",
+     "emissions_mt": 55.89,
+     "label": "The first nuclear plants are built, with no extra cost for being first",
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.32,
+      "Hydro": 6.37,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "record": {
+      "gpu_run_id": "49208176952",
+      "nuc_annual_cost_rel_diff": -1.46e-05,
+      "nuc_sample_case": "high",
+      "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
+     },
+     "run": "data/results/trial-1/results.json#C01/low",
+     "short": "Built, no extra cost for being first"
+    },
+    {
+     "annual_change_m": 4579.0,
+     "annual_change_pct": 14.241,
+     "average_cost_from_published": 145.54,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 14.241,
+     "change_per_mwh": 18.154,
+     "confidence": "checked",
+     "emissions_mt": 55.89,
+     "label": "The first nuclear plants are built, with the first costing 160% more",
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.32,
+      "Hydro": 6.37,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "record": {
+      "gpu_run_id": "49208167943",
+      "nuc_annual_cost_rel_diff": -1.46e-05,
+      "nuc_sample_case": "high",
+      "summary": "Ren70 C01 high cuOpt pdlp 1E-7 warm from 49203306846: Optimal, build 144.53 s (cached), solve 57.13 s, total 262.21 s, feasible true, US$ 0.078"
+     },
+     "run": "data/results/trial-1/results.json#C01/high",
+     "short": "Built, the first costing 160% more"
+    }
+   ],
+   "csiro": "No nuclear. If built, the first plant costs 120% extra.",
+   "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
+   "id": "C01",
+   "range_pct": [
+    3.04,
+    14.241
+   ],
+   "short_title": "First nuclear plants",
+   "tested": 2,
+   "title": "If the first nuclear plants are built",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -1047.0,
+     "annual_change_pct": -3.257,
+     "average_cost_from_published": 123.25,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -3.257,
+     "change_per_mwh": -4.152,
+     "confidence": "checked",
+     "emissions_mt": 55.49,
+     "label": "Faster falls (global net zero by 2050)",
+     "mix_share_pct": {
+      "Coal": 18.2,
+      "Gas": 8.91,
+      "Hydro": 6.28,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 22.37,
+      "Wind": 44.24
+     },
+     "record": {
+      "gpu_run_id": "49207170221",
+      "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
+     },
+     "run": "data/results/trial-1/results.json#C12/low",
+     "short": "Faster falls"
+    },
+    {
+     "annual_change_m": 1132.0,
+     "annual_change_pct": 3.52,
+     "average_cost_from_published": 131.88,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 3.52,
+     "change_per_mwh": 4.487,
+     "confidence": "checked",
+     "emissions_mt": 55.44,
+     "label": "Slower falls (current policies)",
+     "mix_share_pct": {
+      "Coal": 17.32,
+      "Gas": 10.08,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.34,
+      "Wind": 51.96
+     },
+     "record": {
+      "gpu_run_id": "49209666276",
+      "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample_case": "low",
+      "summary": "Ren70 C12 high cuOpt pdlp 1E-7 warm from 49207924782: Optimal, build 149.18 s (cached), solve 87.46 s, total 298.23 s, feasible true, US$ 0.115"
+     },
+     "run": "data/results/trial-1/results.json#C12/high",
+     "short": "Slower falls"
+    }
+   ],
+   "csiro": "CSIRO's central projection.",
+   "detail": "A central projection of how technology costs fall to 2050.",
+   "id": "C12",
+   "range_pct": [
+    -3.257,
+    3.52
+   ],
+   "short_title": "Technology costs",
+   "tested": 2,
+   "title": "How fast technology costs fall",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -1109.0,
+     "annual_change_pct": -3.449,
+     "average_cost_from_published": 123.01,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "coal_easier",
+     "change_pct": -3.449,
+     "change_per_mwh": -4.397,
+     "confidence": "checked",
+     "emissions_mt": 55.59,
+     "label": "Easier for coal: coal and gas plants can run up to 89% of the time, and coal is cheaper",
+     "mix_share_pct": {
+      "Coal": 17.67,
+      "Gas": 9.69,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 17.07,
+      "Wind": 49.27
+     },
+     "record": {
+      "gpu_run_id": "49208318160",
+      "nuc_annual_cost_rel_diff": -4.9e-06,
+      "nuc_sample_case": "coal_easier",
+      "summary": "Ren70 C09 coal_easier cuOpt pdlp 1E-7 warm from 49203965560: Optimal, build 163.61 s (cached), solve 70.83 s, total 297.8 s, feasible true, US$ 0.099"
+     },
+     "run": "data/results/trial-1/results.json#C09/coal_easier",
+     "short": "Easier for coal"
+    },
+    {
+     "annual_change_m": 845.0,
+     "annual_change_pct": 2.627,
+     "average_cost_from_published": 130.75,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "coal_harder",
+     "change_pct": 2.627,
+     "change_per_mwh": 3.349,
+     "confidence": "checked",
+     "emissions_mt": 45.2,
+     "label": "Harder for coal: coal plants can run at most 53% of the time",
+     "mix_share_pct": {
+      "Coal": 3.62,
+      "Gas": 23.63,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.8,
+      "Wind": 50.65
+     },
+     "record": {
+      "gpu_run_id": "49204779172",
+      "nuc_annual_cost_rel_diff": -4.9e-06,
+      "nuc_sample_case": "coal_easier",
+      "summary": "Ren70 C09 coal_harder cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 155.15 s, solve 157.51 s, total 382.62 s, feasible true, US$ 0.212"
+     },
+     "run": "data/results/trial-1/results.json#C09/coal_harder",
+     "short": "Harder for coal"
+    }
+   ],
+   "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
+   "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
+   "id": "C09",
+   "range_pct": [
+    -3.449,
+    2.627
+   ],
+   "short_title": "Coal and gas limits",
+   "tested": 2,
+   "title": "Limits on coal and gas plants, and the coal price",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -528.0,
+     "annual_change_pct": -1.642,
+     "average_cost_from_published": 125.31,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -1.642,
+     "change_per_mwh": -2.093,
+     "confidence": "checked",
+     "emissions_mt": 55.5,
+     "label": "Cheaper storage",
+     "mix_share_pct": {
+      "Coal": 18.25,
+      "Gas": 8.98,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 19.55,
+      "Wind": 46.93
+     },
+     "record": {
+      "gpu_run_id": "49205651439",
+      "nuc_annual_cost_rel_diff": -1.3e-05,
+      "nuc_sample_case": "high",
+      "summary": "Ren70 C16 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 162.96 s, solve 97.27 s, total 324.51 s, feasible true, US$ 0.137"
+     },
+     "run": "data/results/trial-1/results.json#C16/low",
+     "short": "Cheaper storage"
+    },
+    {
+     "annual_change_m": 196.0,
+     "annual_change_pct": 0.609,
+     "average_cost_from_published": 128.18,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 0.609,
+     "change_per_mwh": 0.777,
+     "confidence": "checked",
+     "emissions_mt": 55.42,
+     "label": "Dearer storage, with pumped hydro 75% over budget",
+     "mix_share_pct": {
+      "Coal": 17.27,
+      "Gas": 10.11,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.72,
+      "Wind": 51.61
+     },
+     "record": {
+      "gpu_run_id": "49208141193",
+      "nuc_annual_cost_rel_diff": -1.3e-05,
+      "nuc_sample_case": "high",
+      "summary": "Ren70 C16 high cuOpt pdlp 1E-7 warm from 49206447698: Optimal, build 167.1 s (cached), solve 105.77 s, total 337.59 s, feasible true, US$ 0.137"
+     },
+     "run": "data/results/trial-1/results.json#C16/high",
+     "short": "Dearer storage"
+    }
+   ],
+   "csiro": "CSIRO's central projection.",
+   "detail": "A central projection of battery and pumped hydro costs.",
+   "id": "C16",
+   "range_pct": [
+    -1.642,
+    0.609
+   ],
+   "short_title": "Storage costs",
+   "tested": 2,
+   "title": "Battery and pumped hydro costs",
+   "why_it_matters": null
+  },
+  {
    "being_checked": 1,
    "cases": [
     {
@@ -91,29 +551,6 @@
    "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
   },
   {
-   "being_checked": 2,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "being_checked",
-     "label": "The first nuclear plants are built, with no extra cost for being first"
-    },
-    {
-     "case": "high",
-     "confidence": "being_checked",
-     "label": "The first nuclear plants are built, with the first costing 160% more"
-    }
-   ],
-   "csiro": "No nuclear. If built, the first plant costs 120% extra.",
-   "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
-   "id": "C01",
-   "range_pct": null,
-   "short_title": "First nuclear plants",
-   "tested": 0,
-   "title": "If the first nuclear plants are built",
-   "why_it_matters": null
-  },
-  {
    "being_checked": 0,
    "cases": [
     {
@@ -188,29 +625,6 @@
     {
      "case": "low",
      "confidence": "not_tested",
-     "label": "3%"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "10%"
-    }
-   ],
-   "csiro": "7% a year, after inflation.",
-   "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
-   "id": "C05",
-   "range_pct": null,
-   "short_title": "Cost of borrowing",
-   "tested": 0,
-   "title": "The cost of borrowing (the discount rate)",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
      "label": "No extra cost"
     },
     {
@@ -229,11 +643,11 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 0,
+   "being_checked": 1,
    "cases": [
     {
      "case": "2019",
-     "confidence": "not_tested",
+     "confidence": "being_checked",
      "label": "The weather of 2019, a year with plenty of sun and wind"
     },
     {
@@ -249,29 +663,6 @@
    "short_title": "Weather year",
    "tested": 0,
    "title": "Which year's weather",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "coal_easier",
-     "confidence": "not_tested",
-     "label": "Easier for coal: coal and gas plants can run up to 89% of the time, and coal is cheaper"
-    },
-    {
-     "case": "coal_harder",
-     "confidence": "not_tested",
-     "label": "Harder for coal: coal plants can run at most 53% of the time"
-    }
-   ],
-   "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
-   "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
-   "id": "C09",
-   "range_pct": null,
-   "short_title": "Coal and gas limits",
-   "tested": 0,
-   "title": "Limits on coal and gas plants, and the coal price",
    "why_it_matters": null
   },
   {
@@ -313,29 +704,6 @@
    "short_title": "Transmission cost",
    "tested": 0,
    "title": "The cost of transmission lines",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "Faster falls (global net zero by 2050)"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "Slower falls (current policies)"
-    }
-   ],
-   "csiro": "CSIRO's central projection.",
-   "detail": "A central projection of how technology costs fall to 2050.",
-   "id": "C12",
-   "range_pct": null,
-   "short_title": "Technology costs",
-   "tested": 0,
-   "title": "How fast technology costs fall",
    "why_it_matters": null
   },
   {
@@ -410,29 +778,6 @@
    "short_title": "Rooftop solar and batteries",
    "tested": 0,
    "title": "Rooftop solar and home batteries",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "Cheaper storage"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "Dearer storage, with pumped hydro 75% over budget"
-    }
-   ],
-   "csiro": "CSIRO's central projection.",
-   "detail": "A central projection of battery and pumped hydro costs.",
-   "id": "C16",
-   "range_pct": null,
-   "short_title": "Storage costs",
-   "tested": 0,
-   "title": "Battery and pumped hydro costs",
    "why_it_matters": null
   },
   {

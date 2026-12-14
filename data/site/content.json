@@ -168,14 +168,16 @@
         {
           "case": "low",
           "label": "The first nuclear plants are built, with no extra cost for being first",
-          "confidence": "being_checked",
-          "run_ref": "gpu-pyomo-cuopt #58 (base #55), trial 1"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Built, no extra cost for being first"
         },
         {
           "case": "high",
           "label": "The first nuclear plants are built, with the first costing 160% more",
-          "confidence": "being_checked",
-          "run_ref": "gpu-pyomo-cuopt #59 (base #55), trial 1"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Built, the first costing 160% more"
         }
       ],
       "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
@@ -246,12 +248,16 @@
         {
           "case": "low",
           "label": "3%",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "3%"
         },
         {
           "case": "high",
           "label": "10%",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "10%"
         }
       ],
       "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
@@ -284,7 +290,8 @@
         {
           "case": "2019",
           "label": "The weather of 2019, a year with plenty of sun and wind",
-          "confidence": "not_tested"
+          "confidence": "being_checked",
+          "run_ref": "trial 1 (data/results/trial-1), NUC re-check stalled"
         },
         {
           "case": "multi_year",
@@ -303,12 +310,16 @@
         {
           "case": "coal_easier",
           "label": "Easier for coal: coal and gas plants can run up to 89% of the time, and coal is cheaper",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Easier for coal"
         },
         {
           "case": "coal_harder",
           "label": "Harder for coal: coal plants can run at most 53% of the time",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Harder for coal"
         }
       ],
       "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
@@ -355,12 +366,16 @@
         {
           "case": "low",
           "label": "Faster falls (global net zero by 2050)",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Faster falls"
         },
         {
           "case": "high",
           "label": "Slower falls (current policies)",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Slower falls"
         }
       ],
       "detail": "A central projection of how technology costs fall to 2050.",
@@ -436,12 +451,16 @@
         {
           "case": "low",
           "label": "Cheaper storage",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Cheaper storage"
         },
         {
           "case": "high",
           "label": "Dearer storage, with pumped hydro 75% over budget",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "Dearer storage"
         }
       ],
       "detail": "A central projection of battery and pumped hydro costs.",

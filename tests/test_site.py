@@ -38,6 +38,16 @@ class DataFile(unittest.TestCase):
                 if c["confidence"] == "not_tested":
                     self.assertNotIn("run", c, (a["id"], c["case"]))
                     continue
+                if c["confidence"] == "checked" and "result" in c:
+                    # A trial-batch case: shown only if the batch marks it for publishing.
+                    trial = json.loads((ROOT / c["result"]).read_text())
+                    t = next(x for x in trial["assumptions"] if x["test"] == a["id"])
+                    tc = next(x for x in t["cases"] if x["case"] == c["case"])
+                    self.assertEqual(tc["publish"], "yes", (a["id"], c["case"]))
+                    self.assertTrue(tc["gpu_checks"]["optimal"] and tc["gpu_checks"]["within_1mw"], (a["id"], c["case"]))
+                    self.assertTrue(t["nuc_sample"]["agreement"]["agrees"], a["id"])
+                    self.assertEqual(trial["scenario"], content["base"]["scenario"])
+                    continue
                 if c["confidence"] == "checked":
                     self.assertIn("run", c, (a["id"], c["case"]))
                 if "run" not in c:
