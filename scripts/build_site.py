@@ -188,7 +188,9 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
         assumptions.append({
             "id": a["id"],
             "title": a["title"],
+            "short_title": a.get("short_title", a["title"]),
             "csiro": a["csiro"],
+            "detail": a.get("detail"),
             "why_it_matters": a.get("why_it_matters"),
             "cases": cases,
             "tested": len(tested),

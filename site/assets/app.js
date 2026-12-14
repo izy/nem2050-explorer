@@ -91,205 +91,196 @@ function tableView(summary, head, rows, numericFrom = 1) {
     tb.append(row);
   });
   t.append(tb);
-  d.append(t);
+  const sc = el("div", { class: "table-scroll" });
+  sc.append(t);
+  d.append(sc);
   return d;
 }
 
-// 1. Generation mix: one 100% bar.
-function drawMix(fig, data) {
-  const groups = data.mix_groups.map((g) => g.name);
-  const mix = data.base.mix_gwh;
-  const total = groups.reduce((s, g) => s + mix[g], 0);
-  const W = width(fig), H = 56, gap = 2;
-  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
-    "aria-label": "Generation mix: " + groups.filter((g) => mix[g] > 0).map((g) => `${g} ${fmt(mix[g] / total * 100, 0)}%`).join(", ") });
-  let x = 0;
-  const shown = groups.filter((g) => mix[g] > 0);
-  shown.forEach((g, i) => {
-    const w = mix[g] / total * W;
-    const share = mix[g] / total * 100;
-    const segW = Math.max(0, w - (i < shown.length - 1 ? gap : 0));
-    const r = svg("rect", { x, y: 0, width: segW, height: H, rx: 4, fill: cssVar(MIX_VAR[g]), tabindex: 0, class: "focus-ring" });
-    hover(r, () => [g, `${fmt(share, 1)}% of generation`, `${fmt(mix[g] / 1000, 1)} TWh a year`]);
-    s.append(r);
-    if (segW > 8 * (g.length + 5)) {
-      s.append(svg("text", { x: x + 10, y: H / 2 + 5, "font-weight": 600, style: `fill:${MIX_INK[g]};pointer-events:none` }, `${g} ${fmt(share, 0)}%`));
-    }
-    x += w;
-  });
-  fig.append(s);
-  const lg = el("ul", { class: "legend" });
-  groups.forEach((g) => {
-    const li = el("li");
-    li.append(el("span", { class: "swatch", style: `background:var(${MIX_VAR[g]})` }));
-    li.append(document.createTextNode(mix[g] > 0 ? `${g} ${fmt(mix[g] / total * 100, 0)}%` : `${g}: none`));
-    lg.append(li);
-  });
-  fig.append(lg);
-  const notes = data.mix_groups.filter((g) => g.note).map((g) => `${g.name}: ${g.note}.`).join(" ");
-  if (notes) fig.append(el("p", { class: "caption" }, notes + " Nuclear is not allowed in these runs."));
-  const gb = data.generation_basis;
-  if (gb && Math.round(gb.renewable_pct_of_generation) !== gb.target_renewable_pct) {
-    fig.append(el("p", { class: "caption", id: "mix-basis" },
-      `Why ${fmt(gb.renewable_pct_of_generation, 0)}% and not ${gb.target_renewable_pct}%? The ${gb.target_renewable_pct}% target is measured ` +
-      "against the electricity customers use, plus network losses. The bar shows everything the power stations and " +
-      `wind and solar farms produce (${fmt(gb.generation_twh, 0)} TWh), which is more: it counts all the wind and ` +
-      "solar output available, including power spilled when it isn't needed, and power lost charging and discharging storage. " +
-      `Measured that way, renewables make ${fmt(gb.renewable_pct_of_generation, 0)}% and fossil fuels ${fmt(gb.fossil_pct_of_generation, 0)}%.`));
-  }
-  fig.append(tableView("Show as a table", ["Source", "TWh a year", "Share"],
-    groups.map((g) => [g, fmt(mix[g] / 1000, 1), `${fmt(mix[g] / total * 100, 1)}%`])));
-}
 
-// 2. Effects: one diverging bar per tested case.
-function drawEffects(fig, data) {
-  const rows = [];
-  data.assumptions.forEach((a) => a.cases.forEach((c) => {
-    if (c.confidence === "checked") rows.push({ a, c });
-  }));
-  if (!rows.length) {
-    fig.append(el("p", { class: "muted" }, "No results yet. Each result appears here once it has been double-checked; the first are being checked now."));
-    const cap = document.getElementById("effects-caption");
-    if (cap) cap.hidden = true;
-    return;
-  }
-  const maxAbs = Math.max(...rows.map((r) => Math.abs(r.c.change_pct)));
-  const ext = Math.max(2, Math.ceil(maxAbs * 1.25));
-  const W = width(fig);
-  const narrow = W < 600;
-  const labelW = narrow ? 0 : Math.round(W * 0.34), rowH = narrow ? 76 : 54, top = 26, bottom = 30;
-  const H = top + rows.length * rowH + bottom;
-  const x0 = narrow ? 44 : labelW + 20, x1 = W - 56;
-  const sx = (v) => x0 + (v + ext) / (2 * ext) * (x1 - x0);
-  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
-    "aria-label": "Change in average 2050 cost: " + rows.map((r) => `${r.a.title}, ${r.c.label}: ${signed(r.c.change_pct, 2)}%`).join("; ") });
-  // grid and ticks
-  const step = ext <= 2 ? 0.5 : ext <= 6 ? 1 : ext <= 12 ? 2 : 5;
-  const tickStep = narrow && step < 1 ? 1 : step;
-  for (let v = -ext; v <= ext + 1e-9; v += tickStep) {
-    const x = sx(v);
-    const cls = Math.abs(v) < 1e-9 ? "zero" : "gridline";
-    if (narrow) {
-      // Gridlines only beside the bars, so they don't cross the labels above them.
-      rows.forEach((_, i) => s.append(svg("line", { x1: x, x2: x, y1: top + i * rowH + 42, y2: top + i * rowH + 66, class: cls })));
-      s.append(svg("line", { x1: x, x2: x, y1: H - bottom - 4, y2: H - bottom + 4, class: cls }));
-    } else {
-      s.append(svg("line", { x1: x, x2: x, y1: top - 6, y2: H - bottom + 4, class: cls }));
-    }
-    const g = svg("g", { class: "tick" });
-    g.append(svg("text", { x, y: H - bottom + 20, "text-anchor": "middle" }, `${signed(v, tickStep < 1 ? 1 : 0)}%`));
-    s.append(g);
-  }
-  s.append(svg("text", { x: sx(-ext / 2), y: 14, "text-anchor": "middle", class: "secondary" }, "← cheaper"));
-  s.append(svg("text", { x: sx(ext / 2), y: 14, "text-anchor": "middle", class: "secondary" }, "dearer →"));
-  rows.forEach((r, i) => {
-    const y = top + i * rowH;
-    const cy = narrow ? y + 54 : y + rowH / 2;
-    if (narrow) {
-      s.append(svg("text", { x: 0, y: y + 16, "font-weight": 600, class: "halo" }, r.a.title));
-      s.append(svg("text", { x: 0, y: y + 33, class: "secondary halo" }, r.c.short || r.c.label));
-    } else {
-      s.append(svg("text", { x: 0, y: cy - 4, "font-weight": 600 }, clip(r.a.title, Math.floor(labelW / 7.5))));
-      s.append(svg("text", { x: 0, y: cy + 14, class: "secondary" }, clip(r.c.short || r.c.label, Math.floor(labelW / 6.6))));
-    }
-    const v = r.c.change_pct;
-    const xa = sx(Math.min(0, v)), xb = sx(Math.max(0, v));
-    const barH = 18;
-    const rounded = Number(v.toFixed(2));
-    if (rounded === 0) {
-      s.append(svg("circle", { cx: sx(0), cy, r: 5, fill: cssVar("--neutral") }));
-    } else {
-      s.append(svg("rect", { x: xa, y: cy - barH / 2, width: Math.max(2, xb - xa), height: barH, rx: 4,
-        fill: cssVar(v < 0 ? "--down" : "--up") }));
-    }
-    const label = rounded === 0 ? "no change" : `${signed(v, 2)}%`;
-    const lx = v < 0 ? xa - 8 : (rounded === 0 ? sx(0) + 12 : xb + 8);
-    s.append(svg("text", { x: lx, y: cy + 5, "text-anchor": v < 0 ? "end" : "start", "font-weight": 600, class: "halo" }, label));
-    const hit = svg("rect", { x: 0, y, width: W, height: rowH, class: "hit focus-ring", tabindex: 0 });
-    hover(hit, () => [r.a.title, r.c.label,
-      `${signed(r.c.change_pct, 2)}%, or ${money(r.c.change_per_mwh)} per MWh`,
-      `About $${fmt(r.c.average_cost_from_published, 1)} per MWh instead of $${fmt(data.base.average_cost, 1)}`,
-      CONF[r.c.confidence]]);
-    s.append(hit);
-  });
-  fig.append(s);
-  fig.append(tableView("Show as a table", ["Assumption", "Change tested", "Change in cost", "Per MWh", "Confidence"],
-    rows.map((r) => [r.a.title, r.c.label, `${signed(r.c.change_pct, 2)}%`, money(r.c.change_per_mwh), CONF[r.c.confidence]]), 2));
-}
-function money(x) {
-  const r = Number(x.toFixed(2));
-  return r === 0 ? "$0.00" : (r > 0 ? "+$" : "\u2212$") + fmt(Math.abs(r), 2);
+function money(x, d = 1) {
+  const r = Number(x.toFixed(d));
+  return r === 0 ? "$0" : (r > 0 ? "+$" : "\u2212$") + fmt(Math.abs(r), d);
 }
 function lowerFirst(s) { return /^[A-Z](?=[a-z ])/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
 function width(fig) { return Math.max(300, Math.round(fig.getBoundingClientRect().width || 640)); }
-function clip(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
-
-function mixShares(m) {
-  const t = Object.values(m).reduce((a, b) => a + b, 0);
-  const out = {};
-  for (const [k, v] of Object.entries(m)) out[k] = v / t * 100;
-  return out;
+function clip(s, n) { return s.length > n ? s.slice(0, n - 1) + "\u2026" : s; }
+function shares(m, groups) {
+  const t = groups.reduce((a, g) => a + (m[g] || 0), 0);
+  return Object.fromEntries(groups.map((g) => [g, (m[g] || 0) / t * 100]));
+}
+function mixName(p) {
+  if (p.id === "Even") return "Even mix";
+  return p.id.startsWith("Fossil") ? `Fossil ${p.id.slice(6)}%` : `Renewable ${p.id.slice(3)}%`;
 }
 
-// 2b. One block per tested assumption, then the untested list.
-function drawLists(data) {
-  const tested = document.getElementById("tested-list");
-  const untested = document.getElementById("untested-list");
-  data.assumptions.forEach((a) => {
-    if (a.tested === 0) {
-      const li = el("li");
-      const head = el("strong", {}, a.title + " ");
-      head.append(badge(a.being_checked ? "being_checked" : "not_tested"));
-      li.append(head);
-      li.append(el("span", { class: "muted" }, `CSIRO: ${a.csiro} To test: ${a.cases.map((c) => lowerFirst(c.label)).join("; ")}.`));
-      untested.append(li);
-      return;
+// One stacked 100% bar of a generation mix, drawn into an svg at (x, y, w, h). Labels inside wide segments.
+function mixBar(s, mix, groups, x, y, w, h, opts = {}) {
+  const sh = shares(mix, groups);
+  const shown = groups.filter((g) => sh[g] > 0);
+  let cx = x;
+  shown.forEach((g, i) => {
+    const sw = sh[g] / 100 * w;
+    const segW = Math.max(0, sw - (i < shown.length - 1 ? 2 : 0));
+    const r = svg("rect", { x: cx, y, width: segW, height: h, rx: Math.min(4, h / 3), fill: cssVar(MIX_VAR[g]) });
+    if (opts.hover !== false) hover(r, () => [g, `${fmt(sh[g], 0)}% of the electricity made${opts.name ? ` (${opts.name})` : ""}`]);
+    s.append(r);
+    if (opts.labels && segW > 8 * (g.length + 5)) {
+      s.append(svg("text", { x: cx + 10, y: y + h / 2 + 5, "font-weight": 600, style: `fill:${MIX_INK[g]};pointer-events:none` }, `${g} ${fmt(sh[g], 0)}%`));
     }
-    const box = el("article", { class: "assumption", id: `a-${a.id}` });
-    const h = el("h3", {}, a.title);
-    box.append(h);
-    const dl = el("dl");
-    dl.append(el("dt", {}, "CSIRO's choice"), el("dd", {}, a.csiro));
-    if (a.why_it_matters) dl.append(el("dt", {}, "Why it matters"), el("dd", {}, a.why_it_matters));
-    box.append(dl);
-    const ul = el("ul", { class: "cases" });
-    a.cases.forEach((c) => {
-      const li = el("li");
-      const left = el("div");
-      left.append(document.createTextNode(c.label + " "));
-      left.append(badge(c.confidence));
-      li.append(left);
-      if (c.confidence !== "checked") {
-        li.append(el("span", { class: "val muted" }, "—"));
-      } else {
-        const r = Number(c.change_pct.toFixed(2));
-        li.append(el("span", { class: "val" }, r === 0 ? "no change" : `${signed(c.change_pct, 2)}%`));
-        const b = mixShares(c.base_mix_gwh), n = mixShares(c.mix_gwh);
-        const moves = Object.keys(n).map((k) => [k, n[k] - b[k]]).filter(([, d]) => Math.abs(d) >= 0.5)
-          .sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]));
-        const said = moves.slice(0, 3).filter(([k]) => Math.round(b[k]) !== Math.round(n[k]));
-        const mixText = said.length
-          ? said.map(([k], i) => `${i ? lowerFirst(k) : k}${i ? "" : "'s share of the electricity made"} ${n[k] > b[k] ? "rises" : "falls"} from ${fmt(b[k], 0)}% to ${fmt(n[k], 0)}%`).join(", ") + "."
-          : "The mix of sources barely changes.";
-        const meta = el("div", { class: "meta" });
-        const em = (c.emissions_mt != null && c.base_emissions_mt != null && Math.abs(c.emissions_mt - c.base_emissions_mt) >= 0.5)
-          ? ` Emissions ${c.emissions_mt > c.base_emissions_mt ? "rise" : "fall"} from ${fmt(c.base_emissions_mt, 1)} to ${fmt(c.emissions_mt, 1)} million tonnes a year.` : "";
-        meta.append(document.createTextNode(
-          `${c.note ? c.note + " " : ""}${r === 0 ? "" : `About $${fmt(c.average_cost_from_published, 1)} per MWh instead of $${fmt(data.base.average_cost, 1)}. `}${mixText}${em}`));
-        li.append(meta);
-      }
-      ul.append(li);
-    });
-    box.append(ul);
-    tested.append(box);
+    cx += sw;
   });
 }
+function legend(groups, mix) {
+  const lg = el("ul", { class: "legend" });
+  const sh = mix ? shares(mix, groups) : null;
+  groups.forEach((g) => {
+    if (sh && sh[g] === 0) return;
+    const li = el("li");
+    li.append(el("span", { class: "swatch", style: `background:var(${MIX_VAR[g]})` }));
+    li.append(document.createTextNode(sh ? `${g} ${fmt(sh[g], 0)}%` : g));
+    lg.append(li);
+  });
+  return lg;
+}
 
-// 3. Cost against renewable share.
+// 1. The starting point's mix: one 100% bar, with the detail under "More about these numbers".
+function drawMix(fig, data) {
+  const groups = data.mix_groups.map((g) => g.name);
+  const mix = data.base.mix_gwh;
+  const W = width(fig), H = 48;
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Where the electricity comes from in 2050" });
+  mixBar(s, mix, groups, 0, 0, W, H, { labels: true });
+  fig.append(s);
+  fig.append(legend(groups, mix));
+  const more = document.getElementById("mix-more");
+  more.textContent = "";
+  const gb = data.generation_basis;
+  if (gb && Math.round(gb.renewable_pct_of_generation) !== gb.target_renewable_pct) {
+    more.append(el("p", { id: "mix-basis" },
+      `Why ${fmt(gb.renewable_pct_of_generation, 0)}% and not ${gb.target_renewable_pct}%? The target counts what customers use; ` +
+      "the bar counts everything made, including spare wind and solar output and power lost in storage."));
+  }
+  const notes = data.mix_groups.filter((g) => g.note).map((g) => `${g.name}: ${g.note}.`).join(" ");
+  more.append(el("p", {}, `${notes} Nuclear is not part of these runs.`));
+  const total = groups.reduce((a, g) => a + mix[g], 0);
+  more.append(tableView("Show as a table", ["Source", "TWh a year", "Share"],
+    groups.map((g) => [g, fmt(mix[g] / 1000, 1), `${fmt(mix[g] / total * 100, 1)}%`])));
+}
+
+// 2. All assumptions in one chart. A double-checked result is a bar from the starting cost; the rest say why
+// there is no bar yet. Each row jumps to its card.
+function effectRows(data) {
+  const rows = data.assumptions.map((a) => {
+    const checked = a.cases.filter((c) => c.confidence === "checked");
+    const status = checked.length ? "checked" : (a.being_checked ? "being_checked" : "not_tested");
+    const size = checked.length ? Math.max(...checked.map((c) => Math.abs(c.average_cost_from_published - data.base.average_cost))) : -1;
+    return { a, checked, status, size };
+  });
+  const rank = { checked: 0, being_checked: 1, not_tested: 2 };
+  return rows.sort((p, q) => rank[p.status] - rank[q.status] || q.size - p.size);
+}
+// How many assumptions are tested so far, as one segmented bar.
+function progress(rows) {
+  const n = { checked: 0, being_checked: 0, not_tested: 0 };
+  rows.forEach((r) => { n[r.status] += 1; });
+  const wrap = el("div", { class: "progress" });
+  const bar = el("div", { class: "progress-bar", role: "img",
+    "aria-label": Object.entries(n).map(([k, v]) => `${CONF[k]}: ${v}`).join(", ") });
+  const key = el("div", { class: "progress-key" });
+  Object.entries(n).forEach(([k, v]) => {
+    if (v) bar.append(el("span", { class: `seg seg-${k}`, style: `flex:${v}` }));
+    const item = el("span", { class: "key" });
+    item.append(el("i", { class: `seg-${k}` }), document.createTextNode(`${CONF[k]} ${v}`));
+    key.append(item);
+  });
+  wrap.append(bar, key);
+  return wrap;
+}
+
+// 2b. One short card per assumption, detail behind "More".
+function drawCards(data) {
+  const box = document.getElementById("cards");
+  box.textContent = "";
+  const groups = data.mix_groups.map((g) => g.name);
+  const rows = effectRows(data);
+  const base = data.base.average_cost;
+  const deltas = rows.flatMap((r) => r.checked.map((c) => c.average_cost_from_published - base));
+  const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * 1.7));
+  const pos = (v) => `${(v + ext) / (2 * ext) * 100}%`;
+  box.before(progress(rows));
+  // Header row: which way is cheaper.
+  const head = el("div", { class: "trow thead", "aria-hidden": "true" });
+  head.append(el("span"), el("span", { class: "track" }));
+  head.lastChild.append(el("span", { class: "dir left" }, "← cheaper"), el("span", { class: "dir mid" }, `$${fmt(base, 1)}`), el("span", { class: "dir right" }, "dearer →"));
+  box.append(head);
+  rows.forEach((r) => {
+    const a = r.a;
+    const card = el("details", { class: "card", id: `a-${a.id}` });
+    const sum = el("summary", { class: "trow" });
+    sum.append(el("span", { class: "card-title" }, a.short_title || a.title));
+    const track = el("span", { class: "track" });
+    if (r.checked.length) {
+      r.checked.forEach((c) => {
+        const v = c.average_cost_from_published - base;
+        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}` });
+        bar.style.left = pos(Math.min(0, v));
+        bar.style.width = `${Math.abs(v) / (2 * ext) * 100}%`;
+        track.append(bar);
+        const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` }, money(v, 1));
+        lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
+        track.append(lab);
+      });
+    } else {
+      track.append(el("span", { class: "tstatus" }, CONF[r.status].toLowerCase()));
+    }
+    sum.append(track);
+    card.append(sum);
+    const body = el("div", { class: "card-body" });
+    body.append(el("p", { class: "card-head" }, a.title));
+    body.append(el("p", {}, `CSIRO: ${a.csiro}`));
+    r.checked.forEach((c) => {
+      const p = el("p", { class: "result" });
+      p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
+      p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh`));
+      body.append(p);
+      const W = 360, L = 60, bh = 12;
+      const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
+      s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
+      mixBar(s, c.base_mix_gwh, groups, L, 0, W - L, bh, { name: "before" });
+      mixBar(s, c.mix_gwh, groups, L, bh + 6, W - L, bh, { name: "after" });
+      body.append(s);
+    });
+    const more = el("details", { class: "more" });
+    more.append(el("summary", {}, "More"));
+    if (a.detail) more.append(el("p", {}, a.detail));
+    if (a.why_it_matters) more.append(el("p", {}, a.why_it_matters));
+    const ul = el("ul", { class: "cases" });
+    a.cases.forEach((c) => {
+      const li = el("li", {}, c.label + " ");
+      li.append(badge(c.confidence));
+      if (c.confidence === "checked" && c.note) li.append(el("div", { class: "muted" }, c.note));
+      ul.append(li);
+    });
+    more.append(ul);
+    body.append(more);
+    card.append(body);
+    box.append(card);
+  });
+  if (!deltas.length) box.append(el("p", { class: "tnote" }, "No result is double-checked yet. Bars appear as each one is."));
+}
+// Open the assumption a link points at.
+function openFromHash() {
+  const m = /^#a-(\w+)$/.exec(location.hash);
+  const d = m && document.getElementById(`a-${m[1]}`);
+  if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "start" }); }
+}
+
+// 3a. Cost against renewable share.
 function drawCurve(fig, data) {
   const pts = data.curve.points;
   const sc = data.scenarios;
-  const W = width(fig), H = W < 600 ? 280 : 340, L = 48, R = 16, T = 20, B = 46;
+  const W = width(fig), H = Math.round(Math.min(340, Math.max(240, W * 0.62))), L = 44, R = 12, T = 22, B = 40;
   const ys = sc.map((s) => s.average_cost).concat(pts.map((p) => p[1]));
   const yMin = Math.floor((Math.min(...ys) - 4) / 10) * 10, yMax = Math.ceil((Math.max(...ys) + 2) / 10) * 10;
   const sx = (v) => L + v / 100 * (W - L - R);
@@ -299,28 +290,27 @@ function drawCurve(fig, data) {
   for (let v = yMin; v <= yMax; v += 10) {
     s.append(svg("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), class: "gridline" }));
     const g = svg("g", { class: "tick" });
-    g.append(svg("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end" }, fmt(v, 0)));
+    g.append(svg("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end" }, `$${fmt(v, 0)}`));
     s.append(g);
   }
-  for (let v = 0; v <= 100; v += W < 600 ? 20 : 10) {
+  for (let v = 0; v <= 100; v += W < 520 ? 25 : 10) {
     const g = svg("g", { class: "tick" });
-    g.append(svg("text", { x: sx(v), y: H - B + 20, "text-anchor": "middle" }, `${v}%`));
+    g.append(svg("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle" }, `${v}%`));
     s.append(g);
   }
   s.append(svg("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "axis" }));
-  s.append(svg("text", { x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle", class: "secondary" }, "Share of generation from renewables"));
-  s.append(svg("text", { x: 0, y: 12, class: "secondary" }, "$ per MWh"));
+  s.append(svg("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "secondary" }, "Renewable share"));
+  s.append(svg("text", { x: 0, y: 12, class: "secondary" }, "Cost per MWh"));
   const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
   s.append(svg("path", { d, fill: "none", stroke: cssVar("--text-secondary"), "stroke-width": 2, "stroke-dasharray": "5 4" }));
   const base = data.base;
   sc.forEach((p) => {
     const isBase = p.id === base.id;
     s.append(svg("circle", { cx: sx(p.renewable_share), cy: sy(p.average_cost), r: isBase ? 7 : 5,
-      fill: isBase ? cssVar("--accent") : cssVar("--surface-1"), stroke: cssVar("--accent"), "stroke-width": 2 }));
+      fill: isBase ? cssVar("--brand") : cssVar("--surface-1"), stroke: isBase ? cssVar("--brand") : cssVar("--accent"), "stroke-width": 2 }));
   });
-  const bx = sx(base.renewable_share), by = sy(base.average_cost);
-  s.append(svg("text", { x: bx, y: by + 26, "text-anchor": "middle", "font-weight": 600 }, `${base.renewable_share}%: $${fmt(base.average_cost, 1)}, lowest`));
-  // hover: nearest whole per cent
+  s.append(svg("text", { x: sx(base.renewable_share), y: sy(base.average_cost) + 24, "text-anchor": "middle", "font-weight": 600 },
+    `${base.renewable_share}%: $${fmt(base.average_cost, 1)}`));
   const cross = svg("line", { y1: T, y2: H - B, class: "axis", visibility: "hidden" });
   s.append(cross);
   const hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, class: "hit" });
@@ -333,12 +323,9 @@ function drawCurve(fig, data) {
     const p = pts.find((q) => q[0] === share);
     if (!p) { tip.hide(); cross.setAttribute("visibility", "hidden"); return; }
     cross.setAttribute("x1", sx(share)); cross.setAttribute("x2", sx(share)); cross.setAttribute("visibility", "visible");
-    if (pub[share]) {
-      tip.show(e, [`${share}% renewable`, `$${fmt(pub[share].average_cost, 1)} per MWh`, "CSIRO's figure"]);
-    } else {
-      tip.show(e, [`${share}% renewable`, `About $${fmt(p[1], 1)} per MWh`,
-        `Our estimate between CSIRO's mixes, usually within ${fmt(acc.mean_pct, 1)}%`]);
-    }
+    tip.show(e, pub[share]
+      ? [`${share}% renewable`, `$${fmt(pub[share].average_cost, 1)} per MWh`, "CSIRO's figure"]
+      : [`${share}% renewable`, `About $${fmt(p[1], 1)} per MWh`, "Estimate"]);
   });
   hit.addEventListener("mouseleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
   s.append(hit);
@@ -348,15 +335,31 @@ function drawCurve(fig, data) {
   const l2 = el("li"); l2.append(el("span", { class: "swatch", style: "background:none;border-top:2px dashed var(--text-secondary);border-radius:0;height:0;width:18px" }), document.createTextNode("Our estimate in between"));
   lg.append(l1, l2);
   fig.append(lg);
-  fig.append(tableView("Show as a table", ["Mix", "Renewable share", "$ per MWh", "Total, $ billion a year", "Emissions, million tonnes a year"],
-    sc.map((p) => [mixName(p), `${p.renewable_share}%`, fmt(p.average_cost, 1), fmt(p.annual_cost_m / 1000, 1), fmt(p.emissions_mt, 1)])));
   document.getElementById("curve-caption").textContent =
-    `Average 2050 cost, $ per MWh in today's dollars. Dots: CSIRO's thirteen mixes (GenCost 2026-27 draft). ` +
-    `Dashed line: our estimate in between, usually within ${fmt(acc.mean_pct, 1)}% of the real figure and ${fmt(acc.max_pct, 1)}% at worst when we tested it.`;
+    `Left: average 2050 cost of each of CSIRO's thirteen mixes, in today's dollars. The dashed line is our estimate in between, ` +
+    `usually within ${fmt(acc.mean_pct, 1)}% (${fmt(acc.max_pct, 1)}% at worst when we tested it).`;
 }
-function mixName(p) {
-  if (p.id === "Even") return "Even mix";
-  return p.id.startsWith("Fossil") ? `Fossil ${p.id.slice(6)}%` : `Renewable ${p.id.slice(3)}%`;
+
+// 3b. Small mix bars: where each of CSIRO's mixes gets its electricity.
+function drawMixes(fig, data) {
+  const groups = data.mix_groups.map((g) => g.name);
+  const sc = data.scenarios;
+  const W = width(fig), labelW = 42, costW = 56, rowH = 20, gap = 4, T = 22;
+  const H = T + sc.length * (rowH + gap);
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Generation mix of each of CSIRO's thirteen mixes" });
+  s.append(svg("text", { x: 0, y: 12, class: "secondary" }, "Renewable"));
+  s.append(svg("text", { x: W, y: 12, class: "secondary", "text-anchor": "end" }, "Cost"));
+  sc.forEach((p, i) => {
+    const y = T + i * (rowH + gap), isBase = p.id === data.base.id;
+    s.append(svg("text", { x: 0, y: y + rowH / 2 + 4, "font-weight": isBase ? 700 : 400, class: isBase ? "" : "secondary" }, `${p.renewable_share}%`));
+    mixBar(s, p.mix_gwh, groups, labelW, y, W - labelW - costW, rowH, { name: mixName(p) });
+    s.append(svg("text", { x: W, y: y + rowH / 2 + 4, "text-anchor": "end", "font-weight": isBase ? 700 : 400, class: isBase ? "" : "secondary" }, `$${fmt(p.average_cost, 0)}`));
+    if (isBase) s.append(svg("rect", { x: labelW - 3, y: y - 2, width: W - labelW - costW + 6, height: rowH + 4, fill: "none", stroke: cssVar("--brand"), "stroke-width": 1.5, rx: 4 }));
+  });
+  fig.append(s);
+  fig.append(legend(groups));
+  fig.append(tableView("Show as a table", ["Mix", "$ per MWh", "Total, $ billion a year", "Emissions, million tonnes"].concat(groups),
+    sc.map((p) => { const sh = shares(p.mix_gwh, groups); return [mixName(p), fmt(p.average_cost, 1), fmt(p.annual_cost_m / 1000, 1), fmt(p.emissions_mt, 1)].concat(groups.map((g) => `${fmt(sh[g], 0)}%`)); })));
 }
 
 function render(data) {
@@ -372,8 +375,10 @@ function render(data) {
   document.getElementById("site-title").textContent = site.title;
   document.getElementById("site-title-note").textContent = site.title_note ? `(${site.title_note})` : "";
   document.getElementById("repo-link").href = site.repository;
-  drawLists(data);
+  drawCards(data);
   drawCharts(data);
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
   let lastW = window.innerWidth, timer = 0;
   window.addEventListener("resize", () => {
     if (window.innerWidth === lastW) return;
@@ -381,11 +386,17 @@ function render(data) {
     clearTimeout(timer);
     timer = setTimeout(() => drawCharts(data), 150);
   });
+  // Show the jump bar once the header has scrolled away.
+  const jump = document.getElementById("jump"), header = document.getElementById("top");
+  if (jump && header && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => jump.classList.toggle("shown", !e.isIntersecting), { threshold: 0 }).observe(header);
+  } else if (jump) jump.classList.add("shown");
 }
 function drawCharts(data) {
-  const figs = [["mix-chart", drawMix], ["effects-chart", drawEffects], ["curve-chart", drawCurve]];
+  const figs = [["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
   figs.forEach(([id, draw]) => {
     const f = document.getElementById(id);
+    if (!f) return;
     const open = [...f.querySelectorAll("details")].map((d) => d.open);
     f.textContent = "";
     draw(f, data);
