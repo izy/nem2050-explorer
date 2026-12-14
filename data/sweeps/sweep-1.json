@@ -32,7 +32,7 @@
     {"name": "E", "about": "The rest at base size",
      "cases": ["C07 low", "C07 high", "C07 half", "C10 low", "C15 low", "C15 high", "C15 v2g", "C17 low", "C17 high", "C17 no_hydrogen", "C17 phes159", "C18 low", "C18 high", "C18 unserved_energy"]},
     {"name": "F", "about": "Coal fleet caps and price; run-ready, but waiting for the project chat to confirm the 13 December hold on C09 covers only life extension",
-     "hold": "confirm the C09 hold", "cases": ["C09 low", "C09 high"]},
+     "hold": "confirm the C09 hold", "cases": ["C09 low", "C09 high", "C09 coal_easier", "C09 coal_harder"]},
     {"name": "G", "about": "Larger than base size, one at a time with nothing beside them: hourly steps (10.0M rows, about 12 GB estimated), three weather years (15.0M rows, about 17 GB) and half-hourly steps (20.0M rows, about 23 GB, may not fit the 24 GB cap)",
      "hold": "NUC memory headroom against estate to be checked first (project chat, 13 December 2026)",
      "cases": ["C06 low", "C08 multi_year", "C06 high"]}
