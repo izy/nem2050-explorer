@@ -2,7 +2,7 @@
 
 An independent, open replication of the 2050 electricity-system modelling in CSIRO's GenCost report, with tests of its assumptions and a public scenario explorer.
 
-**Status:** Phase 0, setting up. There are no results yet.
+**Status:** our copy of CSIRO's model reproduces its thirteen published 2050 scenarios. Assumption tests are under way, and the public website is in [`site/`](site/).
 
 ## What this project does
 
@@ -26,6 +26,14 @@ Python 3.12. Install the pinned packages with `pip install -r requirements.txt`,
 Run HiGHS (highspy) with jemalloc as the memory allocator; the Dockerfile installs it and preloads it (`LD_PRELOAD`). HiGHS 1.16.1's interior point solver builds a new factorisation object every iteration and resizes buffers for about 1.2 million supernodes, and the allocator's speed shows. On SEM's Ren70 scenario, against glibc with `MALLOC_ARENA_MAX=2`, jemalloc took 7.2 s per iteration on 6 threads (glibc 8.5) and 9.5 s on 1 thread (glibc 13.0), and memory stayed flat. On 1 thread, glibc's grew about 228 MB per iteration. With glibc's default arenas memory grew about 107 MB per iteration on 6 threads, so the Dockerfile also sets `MALLOC_ARENA_MAX=2` in case jemalloc is not loaded. Outside the container, install jemalloc (`libjemalloc2` on Debian and Ubuntu) and start Python with it preloaded: `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 python ...`.
 
 CSIRO's model files are not stored here. [data/sem/README.md](data/sem/README.md) explains how to download them and which version matches which GenCost report.
+
+## Website
+
+[`site/`](site/) is the public website: one static page that reads `site/data/site.json`. No framework and no build step on the host.
+
+- `python3 scripts/build_site.py` rebuilds `site/data/site.json` from the page's words and settings ([`data/site/content.json`](data/site/content.json)), CSIRO's published results ([`data/targets/`](data/targets/)) and our stored runs ([`data/runs/`](data/runs/)). `tests/test_site.py` fails if the committed file is stale.
+- To look at it locally: `cd site && python3 -m http.server`, then open http://localhost:8000.
+- Hosting: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](wrangler.jsonc). Cloudflare's Git integration deploys on every push to `main`, so merging is the only way to deploy.
 
 ## Independence and attribution
 

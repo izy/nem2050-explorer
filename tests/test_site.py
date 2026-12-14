@@ -1,0 +1,108 @@
+"""The public website (site/): its data file is current, every number has a source, and it stays
+independent of CSIRO and AEMO in name while crediting both."""
+import csv
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_site as b  # noqa: E402
+
+SITE = ROOT / "site"
+
+
+class DataFile(unittest.TestCase):
+    def test_committed_site_json_is_current(self):
+        committed = (SITE / "data/site.json").read_text()
+        self.assertEqual(committed, b.dumps(b.build()),
+                         "site/data/site.json is stale: run python3 scripts/build_site.py")
+
+    def test_every_assumption_appears_once(self):
+        content = json.loads(b.CONTENT.read_text())
+        ids = [a["id"] for a in content["assumptions"]]
+        with open(b.RANGES, newline="") as f:
+            register = [r["id"] for r in csv.DictReader(f)]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(ids) - set(register), set(), "site lists an assumption not in test-ranges.csv")
+        missing = set(register) - set(ids)
+        self.assertEqual(missing, set(), f"assumptions in test-ranges.csv not on the site: {missing}")
+
+    def test_results_come_from_stored_runs(self):
+        content = json.loads(b.CONTENT.read_text())
+        for a in content["assumptions"]:
+            for c in a["cases"]:
+                self.assertIn(c["confidence"], b.CONFIDENCE, (a["id"], c["case"]))
+                if c["confidence"] == "not_tested":
+                    self.assertNotIn("run", c, (a["id"], c["case"]))
+                    continue
+                for key in ("run", "base_run"):
+                    folder = ROOT / c[key]
+                    self.assertTrue((folder / "results.csv").is_file(), folder)
+                    self.assertTrue((folder / "run-record.json").is_file(), folder)
+                    rec = json.loads((folder / "run-record.json").read_text())
+                    self.assertEqual(rec.get("result", {}).get("model_status"), "Optimal", folder)
+                    for k in ("model_commit", "solve_seconds", "peak_mem_mb", "solver", "inputs"):
+                        self.assertIn(k, rec, f"{folder}: run record lacks {k}")
+
+    def test_changes_are_against_a_base_of_the_same_scenario(self):
+        content = json.loads(b.CONTENT.read_text())
+        base = content["base"]["scenario"]
+        for a in content["assumptions"]:
+            for c in a["cases"]:
+                if c["confidence"] == "not_tested":
+                    continue
+                case_rec = json.loads((ROOT / c["run"] / "run-record.json").read_text())
+                base_rec = json.loads((ROOT / c["base_run"] / "run-record.json").read_text())
+                self.assertEqual(case_rec["scenario"], base)
+                self.assertEqual(base_rec["scenario"], base)
+                self.assertNotIn("test", base_rec, f"{c['base_run']} is not a base run")
+                self.assertEqual((case_rec["test"]["test"], case_rec["test"]["case"]), (a["id"], c["case"]))
+
+    def test_published_starting_point(self):
+        data = b.build()
+        self.assertEqual(data["base"]["id"], "Ren70")
+        self.assertAlmostEqual(data["base"]["average_cost"], 127.4, places=1)
+        costs = {s["id"]: s["average_cost"] for s in data["scenarios"]}
+        self.assertEqual(min(costs, key=costs.get), "Ren70", "the starting point is the lowest-cost mix")
+        pts = dict((int(x), y) for x, y in data["curve"]["points"])
+        for s in data["scenarios"]:
+            self.assertAlmostEqual(pts[s["renewable_share"]], s["average_cost"], places=2)
+
+
+class Page(unittest.TestCase):
+    def setUp(self):
+        self.html = (SITE / "index.html").read_text()
+
+    def test_independent_name(self):
+        title = re.search(r"<title>(.*?)</title>", self.html, re.S).group(1)
+        for word in ("GenCost", "CSIRO", "AEMO"):
+            self.assertNotIn(word, title)
+        site = json.loads(b.CONTENT.read_text())["site"]
+        for word in ("GenCost", "CSIRO", "AEMO"):
+            self.assertNotIn(word, site["title"])
+
+    def test_credits(self):
+        self.assertIn("not affiliated with or endorsed by CSIRO or AEMO", self.html)
+        self.assertIn("https://creativecommons.org/licenses/by/4.0/", self.html)
+        self.assertIn("https://doi.org/10.25919/hzm1-sj46", self.html)
+        self.assertIn("https://doi.org/10.25919/kqv8-7m04", self.html)
+        self.assertIn("https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions", self.html)
+
+    def test_no_third_party_scripts_or_styles(self):
+        for path in SITE.rglob("*.html"):
+            text = path.read_text()
+            for m in re.finditer(r'<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"', text):
+                self.assertFalse(re.match(r"(https?:)?//", m.group(1)), f"{path}: {m.group(0)}")
+
+    def test_hosting_config_points_at_the_site(self):
+        text = (ROOT / "wrangler.jsonc").read_text()
+        cfg = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
+        self.assertEqual(Path(cfg["assets"]["directory"]).resolve(), SITE.resolve())
+        self.assertNotIn("main", cfg, "no Worker code yet: static assets only")
+
+
+if __name__ == "__main__":
+    unittest.main()

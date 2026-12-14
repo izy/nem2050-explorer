@@ -1,0 +1,14 @@
+// The public website: static files in site/, served by Cloudflare Workers (static assets, no
+// Worker code yet). Cloudflare's Git integration (Workers Builds) runs `npx wrangler deploy` on
+// every push to main, so merging to main is how the site deploys. No build step: the page reads
+// site/data/site.json, which scripts/build_site.py writes and tests/test_site.py keeps current.
+{
+  "name": "nem2050-explorer",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}
