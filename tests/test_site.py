@@ -169,7 +169,7 @@ class InputChecks(unittest.TestCase):
         import tempfile
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
-        for sub in ("data/site", "data/results/trial-1", "data/targets", "data/runs", "data/surrogate"):
+        for sub in ("data/site", "data/results", "data/targets", "data/runs", "data/surrogate"):
             src = ROOT / sub
             if src.exists():
                 shutil.copytree(src, tmp / sub)

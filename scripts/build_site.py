@@ -162,6 +162,9 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     chk = c["gpu_checks"]
     if c.get("gate", "pass") != "pass":
         raise NotPublishable(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
+    own = c.get("nuc_check") or {}
+    if own.get("needed") and not (own.get("agreement") or {}).get("agrees"):
+        raise NotPublishable(f"{test} {case}: its own NUC re-check is needed and has not agreed yet")
     if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
             and sample_agrees(trial, a)):
         raise NotPublishable(f"{test} {case}: not marked for publishing ({c.get('publish')!r}) in {path}")
