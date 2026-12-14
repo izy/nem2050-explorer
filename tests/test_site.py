@@ -146,6 +146,19 @@ class Page(unittest.TestCase):
             for m in re.finditer(r'<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"', text):
                 self.assertFalse(re.match(r"(https?:)?//", m.group(1)), f"{path}: {m.group(0)}")
 
+    def test_every_assumption_has_a_cartoon_without_numbers(self):
+        js = (SITE / "assets/scenes.js").read_text()
+        ids = [a["id"] for a in json.loads(b.CONTENT.read_text())["assumptions"]]
+        for aid in ids:
+            m = re.search(rf'^    {aid}: \["([^"]+)",', js, re.M)
+            self.assertIsNotNone(m, f"no scene for {aid}")
+            self.assertNotRegex(m.group(1), r"\d", f"{aid}: scene caption shows a number")
+        # Words drawn inside the scenes carry no numbers either (results appear only once checked).
+        for t in re.findall(r'label\(\d+, \d+, "([^"]*)"', js) + re.findall(r">([^<>{}$\n]*)</text>", js):
+            self.assertNotRegex(t, r"\d", t)
+        css = (SITE / "assets/style.css").read_text()
+        self.assertIn("prefers-reduced-motion: reduce", css)
+
     def test_hosting_config_points_at_the_site(self):
         text = (ROOT / "wrangler.jsonc").read_text()
         cfg = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
