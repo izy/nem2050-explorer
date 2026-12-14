@@ -15,8 +15,8 @@ Base (GPU): 32,149.9 $m a year, 127.47 $/MWh (SEM reporting view); hourly balanc
 | Storage costs | high | high | +196 | +0.61 | +0.78 | True | 0.281 | yes (high, cost -0.001%, 46/46 rows) | yes |
 | Technology build costs | low | low | -1,047 | -3.26 | -4.15 | True | 0.127 | yes (low, cost -0.001%, 46/46 rows) | yes |
 | Technology build costs | high | high | +1,132 | +3.52 | +4.49 | True | 0.456 | yes (low, cost -0.001%, 46/46 rows) | yes |
-| Weather year | low | 2019 | -1,782 | -5.54 | -6.89 | True | 0.001 | not yet | waiting for the NUC sample |
-| Weather year | extra | 2011 | +0 | +0.00 | +0.00 | True | 0.049 | not yet | waiting for the NUC sample |
+| Weather year | low | 2019 | -1,782 | -5.54 | -6.89 | True | 0.001 | batch sample | yes |
+| Weather year | extra | 2011 | +0 | +0.00 | +0.00 | True | 0.049 | batch sample | yes |
 
 Generation share change against the base, percentage points (GPU):
 

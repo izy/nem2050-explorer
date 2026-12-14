@@ -13,7 +13,8 @@
    "why": "The margin set in the Phase 1 validation note and the Decisions log (14 December 2026, 11:57 am): it is what the 0.1% stopping test kept (cost within 0.10%, mix moves within 14% of the allowance). Both solvers here stop at 1e-4; two GPU solves of Ren80 at 1e-4 differed by 12 ppm in annual cost.",
    "reported_rows": "each of the 46 gated rows within the allowance config/match-tolerances.json gives CSIRO's checks, measured against the NUC answer instead of CSIRO's figure (scripts/compare_runs.py)"
   },
-  "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only"
+  "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only",
+  "batch_sample_covers_unsampled": "Isaac, 14 December 2026, 1:48 pm: the 6 NUC cases solved in pyomo-sem #15 are the batch's sample; a case without its own NUC check (C08 2019, whose NUC solves stalled in #15 and #16) goes on the site once it passes the automatic checks, provided every sample case agreed"
  },
  "base": {
   "gpu": {
@@ -1408,8 +1409,8 @@
       "csiro_checks_info": "Gated rows: 46, passed 27, failed or missing 19.",
       "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample"
+     "passes": true,
+     "publish": "yes"
     },
     {
      "end": "extra",
@@ -1482,13 +1483,13 @@
       "csiro_checks_info": "Gated rows: 46, passed 46, failed or missing 0.",
       "summary": "Ren70 C08 2011 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 160.0 s, solve 70.51 s, total 293.1 s, feasible true, US$ 0.102"
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample"
+     "passes": true,
+     "publish": "yes"
     }
    ],
    "nuc_sample": {
     "case": "2019",
-    "status": "not yet solved"
+    "status": "not solved"
    }
   }
  ]
