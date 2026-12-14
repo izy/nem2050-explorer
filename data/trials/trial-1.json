@@ -1,7 +1,7 @@
 {
  "about": "Trial batch 1 (14 December 2026): five contested assumptions, each at a low and a high end fixed from published sources before any run, solved from Renewable 70% on the GPU, with one case per assumption re-solved on the NUC. Cases are from data/assumptions/test-scenarios.json; ranges and sources are in data/assumptions/test-ranges.csv.",
  "scenario": "Ren70",
- "status": "approved by Isaac, 14 December 2026, 12:10 pm (AEST): option B, GenCost's cost scenarios (C12) in place of the 3-year weather run, which is a model change and waits; weather year 2019 runs alone",
+ "status": "approved by Isaac, 14 December 2026, 12:10 pm (AEST): option B, GenCost's cost scenarios (C12) in place of the 3-year weather run, which is a model change and waits; weather year 2019 runs alone. Extra runs: C01 allowed_no_foak (nuclear allowed, no plants placed) and the C08 2011 control. No more NUC trial solves after pyomo-sem #15 (coordinator, 1:48 pm)",
  "pass_test": {
   "set_by": "Isaac, 14 December 2026 (validation note fix 1): an assumption test is meant to differ from CSIRO, so CSIRO's 46 checks are reported but are not the pass test",
   "gpu_answer": [
@@ -20,8 +20,9 @@
   "workflow": "gpu-pyomo-cuopt (ops)",
   "builder": "Pyomo (the in-memory GPU path; it builds the same LP as linopy, checked row by row)",
   "solver": "cuOpt PDLP",
-  "tolerance": "1e-4",
-  "warm_start": "from this batch's Ren70 base GPU run where the arrays have the same length"
+  "tolerance": "1e-7 (one attempt each, from 14 December 2026, 1:50 pm). The base and five cases first solved at 1e-6 passed there and keep those answers; at 1e-4 the base missed 1 MW by 242 MW",
+  "warm_start": "from this batch's Ren70 base GPU run where the arrays have the same length",
+  "parallel": "each case in its own lane (ops PR 89), dispatches staggered by 40 s to stay under Modal's app-creation rate limit"
  },
  "nuc": {
   "workflow": "pyomo-sem (ops)",
@@ -41,10 +42,14 @@
   },
   {
    "test": "C01",
-   "name": "Nuclear first-of-a-kind premium",
+   "name": "Nuclear: the first plants are built (first-of-a-kind premium)",
    "low": "low",
    "high": "high",
-   "nuc_sample": "high"
+   "nuc_sample": "high",
+   "site_wording": "if the first nuclear plants are built (2.0 GW large-scale in CNSW and SEV, 0.6 GW SMR in CSA, placed as in CSIRO's 2025-26 runs), never 'if nuclear is allowed' (Isaac, 14 December 2026, 1:38 pm)",
+   "extra": [
+    "allowed_no_foak"
+   ]
   },
   {
    "test": "C09",
@@ -73,7 +78,10 @@
    "low": "2019",
    "high": null,
    "nuc_sample": "2019",
-   "note": "One end only: CSIRO's 2011 is the costliest of 2011-2023 (Graham et al. 2025). 2019's traces are CSIRO's own, in DataUpLoad2050.gdx, as 2011's are, so no data-source control is needed. The 3-year run (multi_year) is a model change and waits."
+   "note": "One end only: CSIRO's 2011 is the costliest of 2011-2023 (Graham et al. 2025). 2019's traces are CSIRO's own, in DataUpLoad2050.gdx, as 2011's are, so no data-source control is needed. The 3-year run (multi_year) is a model change and waits. The 2011 case is the control, through the same weather-year path as 2019; it should reproduce the base.",
+   "extra": [
+    "2011"
+   ]
   }
  ]
 }
