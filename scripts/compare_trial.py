@@ -167,7 +167,11 @@ def main() -> int:
                                    "agreement": ag, "gpu_checks": gpu_checks(gdir)}
             sample_agrees = ag["agrees"]
         else:
-            entry["nuc_sample"] = {"case": sample, "status": "not yet solved"}
+            entry["nuc_sample"] = {"case": sample, "status": "not solved"}
+            if trial["pass_test"].get("batch_sample_covers_unsampled"):
+                # Isaac, 14 December 2026, 1:48 pm: the NUC cases already solved are the batch's sample;
+                # every other case goes on the site once it passes the automatic checks.
+                sample_agrees = "batch"
         for end, case in [("low", asm.get("low")), ("high", asm.get("high"))] + [("extra", x) for x in asm.get("extra", [])]:
             if not case:
                 continue
@@ -178,6 +182,9 @@ def main() -> int:
             s = summary(load(gdir / "results.csv"))
             chk = gpu_checks(gdir)
             passed = chk["optimal"] and chk["within_1mw"] and bool(sample_agrees) and base_checks["within_1mw"]
+            if sample_agrees == "batch":
+                samples = [x["nuc_sample"]["agreement"]["agrees"] for x in out["assumptions"] if x["nuc_sample"].get("agreement")]
+                passed = passed and bool(samples) and all(samples)
             entry["cases"].append({"end": end, "case": case, "gpu": s, "change_vs_base": change(s, gbase),
                                    "gpu_checks": chk, "passes": passed,
                                    "publish": "yes" if passed else ("waiting for the NUC sample" if sample_agrees is None
