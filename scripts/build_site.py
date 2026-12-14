@@ -144,6 +144,14 @@ def sample_agrees(trial: dict, a: dict) -> bool:
     return bool(solved) and all(g["agrees"] for g in solved)
 
 
+NO_MOVE_PCT = 0.01  # 1e-4 of the base, in per cent
+
+
+class NotPublishable(Exception):
+    """A trial case that may not go on the page yet: held, waiting for its NUC check, or moving
+    against its expected direction. The page shows it as being checked, with no number."""
+
+
 def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -> dict:
     """A case from a trial batch's results.json (data/results/trial-*/), published only if the
     batch marks it so: its own GPU answer passes (Optimal, hourly balance within 1 MW) and the
@@ -152,11 +160,11 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     a = next(x for x in trial["assumptions"] if x["test"] == test)
     c = next(x for x in a["cases"] if x["case"] == case)
     chk = c["gpu_checks"]
+    if c.get("gate", "pass") != "pass":
+        raise NotPublishable(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
     if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
             and sample_agrees(trial, a)):
-        raise ValueError(f"{test} {case}: not marked for publishing in {path}")
-    if c.get("gate", "pass") != "pass":
-        raise ValueError(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
+        raise NotPublishable(f"{test} {case}: not marked for publishing ({c.get('publish')!r}) in {path}")
     tb = trial["base"]["gpu"]
     ch = c["change_vs_base"]
     intent = c.get("intent")
@@ -164,9 +172,11 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
         expected = intent["expected_cost"]
         if expected not in ("up", "down", "either"):
             raise ValueError(f"{test} {case}: expected_cost must be up, down or either")
-        moved = ch["annual_cost_musd"]
-        if (expected == "up" and moved < 0) or (expected == "down" and moved > 0):
-            raise ValueError(f"{test} {case}: total cost moved {moved:+.0f} $m against the expected {expected}")
+        # Total system cost (the solve's objective) where the batch gives it, else the reporting view's
+        # annual cost; a move under 1e-4 of the base counts as no move.
+        pct = ch.get("total_cost_pct", ch["annual_cost_pct"])
+        if abs(pct) >= NO_MOVE_PCT and ((expected == "up" and pct < 0) or (expected == "down" and pct > 0)):
+            raise NotPublishable(f"{test} {case}: total cost moved {pct:+.3f}% against the expected {expected}")
     thr = mix_thresholds(trial)
     share_pp = {n: ch["generation_share_pp"].get(n, 0.0) for n in names}
     moves = sorted(([n, rnd(v, 1)] for n, v in share_pp.items() if abs(v) > thr.get(n, 0.0) and abs(v) >= 0.05),
@@ -193,7 +203,7 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
         "base_mix_share_pct": {n: rnd(tb["generation_share_pct"].get(n, 0.0), 2) for n in names},
         "emissions_mt": rnd(c["gpu"]["emissions_mt"], 2),
         "base_emissions_mt": rnd(tb["emissions_mt"], 2),
-        "run": f"{path.relative_to(ROOT) if path.is_absolute() else path}#{test}/{case}",
+        "run": f"{'/'.join(path.parts[-4:])}#{test}/{case}",
         "record": {"gpu_run_id": chk["run_id"], "summary": chk["summary"],
                    "nuc_sample_case": a["nuc_sample"]["case"],
                    "nuc_annual_cost_rel_diff": (a["nuc_sample"].get("agreement") or {}).get("annual_cost_rel_diff"),
@@ -256,7 +266,10 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                 if c.get(k):
                     item[k] = c[k]
             if conf in SHOWN and c.get("result"):
-                item.update(trial_case(root / c["result"], a["id"], c["case"], base, [g["name"] for g in groups]))
+                try:
+                    item.update(trial_case(root / c["result"], a["id"], c["case"], base, [g["name"] for g in groups]))
+                except NotPublishable:
+                    item["confidence"] = "being_checked"
             elif conf in SHOWN:
                 case_run = run_summary(root / c["run"], groups)
                 base_run = run_summary(root / c["base_run"], groups)
