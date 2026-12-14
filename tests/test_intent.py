@@ -52,7 +52,9 @@ class Intent(unittest.TestCase):
                 where = f"{tid} {name}"
                 self.assertEqual(set(it), {"label", "expected_cost", "rule", "kinds", "written"}, where)
                 self.assertIn(it["expected_cost"], DIRECTIONS, where)
-                self.assertTrue(it["kinds"] and set(it["kinds"]) <= KINDS, where)
+                self.assertTrue(set(it["kinds"]) <= KINDS, where)
+                if not it["kinds"]:  # a control: a case that should change nothing (C08 2011)
+                    self.assertEqual(it["expected_cost"], "either", where)
                 self.assertGreater(len(it["label"]), 20, where)
                 self.assertRegex(it["written"], r"^\d{4}-\d{2}-\d{2}$", where)
 
