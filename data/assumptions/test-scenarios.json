@@ -1,6 +1,7 @@
 {
  "about": "Input overrides for the both-ways tests C01 to C20 in test-ranges.csv. Each case changes one scenario's inputs after the scenario's own assignments; apply with models/pyomo/run_sem.py --test <id> --case <name>. Units are DataUpLoad2050.gdx's ($/MW, $/MWh, $/GJ, fractions, years). A case with an empty 'requires' is run-ready; the others name the model change they need. Values from ParameterData2050.xlsx (SEM v5, CSIRO, CC BY 4.0) are its 2050 columns, unrounded.",
  "format": "models/pyomo/overrides.py",
+ "intent_format": "Each case's 'intent' is written by hand before the case runs (project rule of 14 December 2026): 'label', a plain-English statement of what the case is meant to do; 'expected_cost', the expected direction of total annual system cost against the same scenario's base solve made the same way: 'up' (cannot be lower), 'down' (cannot be higher) or 'either'; 'rule', why; 'kinds', the kinds of change it makes, from: cost scaling, adding an option, changing a limit, forcing a build, swapping data, changing time steps; 'written', the date. Total cost is the solve's own objective (every cost at the case's own prices, carbon charges included), not $/MWh and not the csiro_reporting view. The rules: adding an option or relaxing a limit cannot raise total cost; making something dearer, adding a limit or forcing a build cannot lower it; weather years, time steps and changes that mix both are 'either'. A move smaller than the solves' tolerance (1e-4 relative) is no move, and fits any expected direction.",
  "tests": {
   "C01": {
    "assumption": "Nuclear first-of-a-kind premium",
@@ -721,6 +722,15 @@
    "cases": {
     "low": {
      "label": "3% for every technology and transmission",
+     "intent": {
+      "label": "Cheaper finance: every new power station, storage plant and transmission line is paid off at 3% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "scalar": "DiscountRate",
@@ -731,6 +741,15 @@
     },
     "high": {
      "label": "10% for every technology and transmission",
+     "intent": {
+      "label": "Dearer finance: everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "scalar": "DiscountRate",
@@ -741,6 +760,15 @@
     },
     "aemo_by_technology": {
      "label": "AEMO Draft 2025 IASR Table 31 central rates by technology; transmission and nuclear stay at 7%",
+     "intent": {
+      "label": "Finance cost by technology, as AEMO sets it: 7% to 10.5% a year depending on the technology (coal and gas dearest) instead of 7% for all; transmission stays at 7%.",
+      "expected_cost": "up",
+      "rule": "makes something dearer: no rate falls below 7% and most rise",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "rate_by_tech": {
@@ -796,6 +824,15 @@
     },
     "mean_2h": {
      "label": "2-hour steps, each the mean of its four half-hours instead of the last one",
+     "intent": {
+      "label": "The same 2-hour steps, but each step's demand, wind, solar and hydro inflow are the average of its four half-hours instead of the last half-hour alone.",
+      "expected_cost": "either",
+      "rule": "a different time series: either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "Traces built by scripts/build_traces.py from CSIRO's half-hourly source data (DdAll.gdx, allvre_<year>.gdx, HydroData.xlsx); dt and the period set h follow the step; separates the effect of sampling from the effect of the step",
@@ -1079,6 +1116,15 @@
    "cases": {
     "low": {
      "label": "Interconnector and renewable zone transmission costs x0.75",
+     "intent": {
+      "label": "Cheaper transmission: new interconnectors and renewable zone connections cost a quarter less.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "TxCapCost",
@@ -1095,6 +1141,15 @@
     },
     "high": {
      "label": "Interconnector and renewable zone transmission costs x2.0",
+     "intent": {
+      "label": "Dearer transmission: new interconnectors and renewable zone connections cost twice as much.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "TxCapCost",
@@ -1116,6 +1171,15 @@
    "cases": {
     "low": {
      "label": "Every capital cost from GenCost's Global NZE by 2050 scenario (2050)",
+     "intent": {
+      "label": "Build costs from GenCost's fastest-falling path (Global NZE by 2050): solar, wind, batteries and both CCS plants cheaper; coal, gas, hydrogen engines and nuclear slightly dearer; pumped hydro unchanged.",
+      "expected_cost": "either",
+      "rule": "mixed: some costs fall and others rise",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecConvCapCost",
@@ -1217,6 +1281,15 @@
     },
     "high": {
      "label": "Every capital cost from GenCost's Current policies scenario (2050)",
+     "intent": {
+      "label": "Build costs from GenCost's slowest-falling path (Current policies): solar, wind, batteries, both CCS plants and small nuclear dearer; coal, gas, hydrogen engines and large nuclear slightly cheaper; pumped hydro unchanged.",
+      "expected_cost": "either",
+      "rule": "mixed: some costs fall and others rise",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecConvCapCost",
@@ -1323,6 +1396,15 @@
    "cases": {
     "low": {
      "label": "Gas at GenCost's low 2050 price",
+     "intent": {
+      "label": "Cheaper gas: 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (gas)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelPrice",
@@ -1341,6 +1423,15 @@
     },
     "high": {
      "label": "Gas at GenCost's high 2050 price",
+     "intent": {
+      "label": "Dearer gas: 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "up",
+      "rule": "makes something dearer (gas)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "FuelPrice",
@@ -1359,6 +1450,15 @@
     },
     "supply_cap": {
      "label": "Gas-fired generation capped at 13.2 TWh a year, the NEM's 2022 level",
+     "intent": {
+      "label": "Limited gas: all gas-fired power stations together may generate at most 13.2 TWh a year, the NEM's 2022 level.",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1450,6 +1550,15 @@
    "cases": {
     "low": {
      "label": "Batteries at Global NZE by 2050, pumped hydro at Current policies (2050)",
+     "intent": {
+      "label": "Cheaper batteries: battery build costs 30% to 34% lower (GenCost's fastest-falling path); pumped hydro unchanged.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (batteries)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapCost",
@@ -1486,6 +1595,15 @@
     },
     "high": {
      "label": "Batteries at Current policies (2050), pumped hydro x1.75",
+     "intent": {
+      "label": "Dearer storage: batteries 13% to 15% dearer (GenCost's slowest-falling path) and pumped hydro 75% dearer.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (storage)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [
       {
        "param": "ElecStoCapCost",
@@ -1629,6 +1747,15 @@
     },
     "build_cap": {
      "label": "2050 snapshot with new utility-scale wind and solar capped at 144 GW (6 GW a year for 24 years)",
+     "intent": {
+      "label": "A build limit: new large-scale solar and wind (onshore and offshore) together may total at most 144 GW, as if built at 6 GW a year from 2027 to 2050.",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "note": "6 GW a year: AEMO's 2024 Draft ISP Step Change build need (Clean Energy Council, 15 December 2023). 24 years (2027 to 2050) and applying it as one cumulative cap on the snapshot are our assumption: it limits the total, not the timing",
@@ -1651,6 +1778,16 @@
    "cases": {
     "low": {
      "label": "Carbon price 35 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the requirement that fossil fuels supply 30% of energy (what makes this Renewable 70%) is removed, and fossil generation pays 35 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1660,6 +1797,16 @@
     },
     "low_upper": {
      "label": "Carbon price 40 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 40 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1669,6 +1816,16 @@
     },
     "high_lower": {
      "label": "Carbon price 316 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1678,6 +1835,16 @@
     },
     "high": {
      "label": "Carbon price 517 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 517 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1687,6 +1854,15 @@
     },
     "no_target": {
      "label": "No fossil share target and no carbon price: least cost",
+     "intent": {
+      "label": "No target and no carbon price: the 30% fossil share requirement is removed and the model builds whatever is cheapest.",
+      "expected_cost": "down",
+      "rule": "removes a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {
@@ -1695,6 +1871,15 @@
     },
     "intensity": {
      "label": "Emissions intensity limit 0.05 tCO2e/MWh (in the data), no fossil share target",
+     "intent": {
+      "label": "An emissions limit instead of the target: the 30% fossil share requirement is removed, and emissions are held to at most 0.05 tonnes of CO2e per MWh on average.",
+      "expected_cost": "either",
+      "rule": "removes one limit (can lower cost) and adds another (can raise it)",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-14"
+     },
      "changes": [],
      "requires": [],
      "model": {

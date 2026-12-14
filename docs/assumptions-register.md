@@ -117,6 +117,12 @@ Of 76 cases, 69 are run-ready, one is a reporting step with no solve of its own 
 | A life-extended coal technology: on hold by a project decision of 13 December 2026 until Phase 1's base-case match is done | C09 life extension |
 | AEMO's demand traces for its other scenarios, 15 sub-regional files each (`ISP Demand Traces <sub-region> <scenario>.zip`, 2026 ISP page; the page refused automated access). AEMO's 2026 ISP calls the low and high scenarios Slower Growth and Accelerated Transition (Progressive Change and Green Energy Exports in the 2024 ISP) | C14 low and high |
 
+### Intent and expected cost direction
+
+Each case gets a hand-written `intent` in `test-scenarios.json` before it runs (project rule of 14 December 2026): a plain-English label of what the case is meant to do, the expected direction of total annual system cost against the same scenario's base solve (`up`, `down` or `either`), the rule behind it, and the kinds of change it makes. Total cost is the solve's own objective, not $/MWh, because a case that changes demand can move the two in opposite directions. The rules are certain ones: adding an option or relaxing a limit cannot raise total cost; making something dearer, adding a limit or forcing a build cannot lower it. Weather years, time steps and cases that mix both kinds are `either`. The field list is under `intent_format` in the file.
+
+Sweep 1's batches A and B have one (20 cases). For a case that only changes cost inputs, `tests/test_intent.py` checks the stated direction against Renewable 70%'s own data: C12's two cost paths each make some technologies cheaper and others dearer, so both are `either`, and AEMO's rates by technology (C05) are all at or above 7%, so that case is `up`. Batch A's results fit: C19 build_cap moved total cost by less than the solve tolerance, C20 no_target fell 0.117% and C06 mean_2h fell 1.14% (pyomo-sem #12 to #14).
+
 ### Time resolution (C06, change T3)
 
 SEM runs in 2-hour steps. `LoadData2050.gms` builds its demand, wind, solar and hydro traces from CSIRO's half-hourly source data (`DdAll.gdx`, `allvre_<year>.gdx`, `HydroData.xlsx`), mapped to periods by `HourMapSet!E3:F4394` in `ParameterData2050.xlsx`. That map gives each 2-hour period one half-hour, the last of its four (half-hour 4h to period h), and lines 436-439 assign each period that half-hour's value. The same sheet holds an hourly map (columns B:C, half-hour 2h to hour h) and a 4-hourly one, with the note "SEM is a 2 hourly model and so only columns E and F are uploaded when maintaining that timestep".
