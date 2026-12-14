@@ -962,6 +962,16 @@
    ]
   ]
  },
+ "generation_basis": {
+  "fossil_groups": [
+   "Coal",
+   "Gas"
+  ],
+  "fossil_pct_of_generation": 27.3,
+  "generation_twh": 277.6,
+  "renewable_pct_of_generation": 72.7,
+  "target_renewable_pct": 70
+ },
  "mix_groups": [
   {
    "name": "Coal",

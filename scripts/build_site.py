@@ -197,8 +197,22 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                                     -max(abs(v) for v in a["range_pct"]) if a["range_pct"] else 0,
                                     order[a["id"]]))
 
+    # The renewable target counts against demand plus network losses; the bar shows all generation,
+    # which also counts spilled wind and solar output and storage losses, so the shares differ.
+    fossil_groups = {"Coal", "Gas"}
+    gen_total = sum(base["mix_gwh"].values())
+    fossil_gen = sum(v for k, v in base["mix_gwh"].items() if k in fossil_groups)
+    generation_basis = {
+        "target_renewable_pct": SHARE[base_id],
+        "renewable_pct_of_generation": rnd((1 - fossil_gen / gen_total) * 100, 1),
+        "fossil_pct_of_generation": rnd(fossil_gen / gen_total * 100, 1),
+        "generation_twh": rnd(gen_total / 1000, 1),
+        "fossil_groups": sorted(fossil_groups),
+    }
+
     return {
         "site": content["site"],
+        "generation_basis": generation_basis,
         "base": {**base, "label": content["base"]["label"], "why": content["base"]["why"], "reproduced": reproduced},
         "mix_groups": [{k: g[k] for k in ("name", "note") if k in g} for g in groups],
         "scenarios": scenarios,

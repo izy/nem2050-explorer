@@ -91,6 +91,19 @@ class Page(unittest.TestCase):
         self.assertIn("https://doi.org/10.25919/kqv8-7m04", self.html)
         self.assertIn("https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions", self.html)
 
+    def test_licence_line(self):
+        footer = self.html[self.html.index('<footer'):]
+        self.assertIn("results, data and text are licensed under", footer)
+        self.assertIn("https://creativecommons.org/licenses/by/4.0/", footer)
+        self.assertTrue((ROOT / "LICENSE").read_text().startswith("MIT License"))
+        self.assertIn("CC BY 4.0", (ROOT / "LICENSE-results.md").read_text())
+
+    def test_generation_basis_note_holds(self):
+        gb = b.build()["generation_basis"]
+        # The bar's renewable share is above the target because generation exceeds the target's base.
+        self.assertGreaterEqual(gb["renewable_pct_of_generation"], gb["target_renewable_pct"])
+        self.assertAlmostEqual(gb["renewable_pct_of_generation"] + gb["fossil_pct_of_generation"], 100, places=1)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()

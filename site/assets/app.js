@@ -128,6 +128,15 @@ function drawMix(fig, data) {
   fig.append(lg);
   const notes = data.mix_groups.filter((g) => g.note).map((g) => `${g.name}: ${g.note}.`).join(" ");
   if (notes) fig.append(el("p", { class: "caption" }, notes + " Nuclear is not allowed in these runs."));
+  const gb = data.generation_basis;
+  if (gb && Math.round(gb.renewable_pct_of_generation) !== gb.target_renewable_pct) {
+    fig.append(el("p", { class: "caption", id: "mix-basis" },
+      `Why ${fmt(gb.renewable_pct_of_generation, 0)}% and not ${gb.target_renewable_pct}%? The ${gb.target_renewable_pct}% target is measured ` +
+      "against the electricity customers use, plus network losses. The bar shows everything the power stations and " +
+      `wind and solar farms produce (${fmt(gb.generation_twh, 0)} TWh), which is more: it counts all the wind and ` +
+      "solar output available, including power spilled when it isn't needed, and power lost charging and discharging storage. " +
+      `Measured that way, renewables make ${fmt(gb.renewable_pct_of_generation, 0)}% and fossil fuels ${fmt(gb.fossil_pct_of_generation, 0)}%.`));
+  }
   fig.append(tableView("Show as a table", ["Source", "TWh a year", "Share"],
     groups.map((g) => [g, fmt(mix[g] / 1000, 1), `${fmt(mix[g] / total * 100, 1)}%`])));
 }

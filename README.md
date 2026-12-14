@@ -45,4 +45,4 @@ AEMO data is used under [AEMO's copyright permission](https://www.aemo.com.au/pr
 
 ## Licence
 
-The licence for this project's own code is still to be decided.
+The project's own code is under the [MIT licence](LICENSE). Its results, data and text are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); see [LICENSE-results.md](LICENSE-results.md). CSIRO's and AEMO's material keeps its own terms and credits, above.
