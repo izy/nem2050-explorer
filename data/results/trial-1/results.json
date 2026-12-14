@@ -21,7 +21,7 @@
    "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow), stored in data/results/trial-1/records",
    "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
    "nuc_sample": "at least one case of each kind of change, every 'either' case, every held result and the three biggest movers; NUC re-checks get 30 minutes, and a time-limited answer counts when its gap is under 1e-4, it passes 1 MW and its total cost agrees with the GPU's within 0.1%",
-   "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's six GPU and NUC pairs",
+   "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's GPU and NUC pairs that agree on total cost (six when set, every later NUC re-check added)",
    "tracing": "each published result carries its test ID, test-file version and model version"
   }
  },
@@ -431,14 +431,31 @@
       "text": "generation share: gas +17.8 points, coal −17.6 points, solar −0.2 points, hydro +0.06 points, wind −0.06 points"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.41e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.427e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": 4.086497028765734e-06,
+        "counts": true
+       }
+      },
       "needed": true,
       "why": [
        "one of the three biggest movers"
       ],
-      "done": false
+      "done": true
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample",
+     "passes": true,
+     "publish": "yes",
      "biggest_mover": true
     }
    ],
@@ -663,14 +680,33 @@
       "text": "generation share: nuclear +7.5 points, wind −5.1 points, solar −2.6 points, coal +1.6 points, gas −1.5 points, hydro +0.07 points"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.62e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.539e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": 7.213471803879656e-05,
+        "counts": true
+       }
+      },
       "needed": true,
       "why": [
+       "covers its kind (adding an option)",
+       "covers its kind (forcing a build)",
        "expected cost 'either'"
       ],
-      "done": false
+      "done": true
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample",
+     "passes": true,
+     "publish": "yes",
      "biggest_mover": false
     },
     {
@@ -820,8 +856,6 @@
       },
       "needed": true,
       "why": [
-       "covers its kind (adding an option)",
-       "covers its kind (forcing a build)",
        "expected cost 'either'",
        "one of the three biggest movers"
       ],
@@ -1539,9 +1573,26 @@
       "text": "generation share: solar +3.9 points, wind −3.7 points, gas −0.8 points, coal +0.7 points"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.72e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.406e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": 7.928836566861719e-06,
+        "counts": true
+       }
+      },
       "needed": false,
       "why": [],
-      "done": false
+      "done": true
      },
      "passes": true,
      "publish": "yes",
@@ -2068,14 +2119,31 @@
       "text": "generation share: solar −1.3 points, wind +1.3 points, gas +0.3 points, coal −0.3 points"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.59e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.494e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": 0.0,
+        "counts": true
+       }
+      },
       "needed": true,
       "why": [
        "expected cost 'either'"
       ],
-      "done": false
+      "done": true
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample",
+     "passes": true,
+     "publish": "yes",
      "biggest_mover": false
     }
    ],
@@ -2405,14 +2473,31 @@
       "text": "the mix barely moves"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -1.58e-05,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": -1.499e-05,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Optimal",
+        "time_limited_accepted": null,
+        "gap_at_time_limit": null,
+        "hourly_balance_worst_mw": 2.5237641239073128e-06,
+        "counts": true
+       }
+      },
       "needed": true,
       "why": [
        "expected cost 'either'"
       ],
-      "done": false
+      "done": true
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample",
+     "passes": true,
+     "publish": "yes",
      "biggest_mover": false
     }
    ],
@@ -2423,15 +2508,15 @@
   }
  ],
  "mix_thresholds": {
-  "Coal": 0.006,
-  "Gas": 0.007,
-  "Hydro": 0.024,
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.027,
   "Hydrogen": 0.0,
   "Nuclear": 0.001,
-  "Solar": 0.007,
-  "Wind": 0.011
+  "Solar": 0.008,
+  "Wind": 0.021
  },
- "mix_thresholds_from": "6 GPU and NUC pairs that agree on cost: the largest generation share gap per technology, percentage points",
+ "mix_thresholds_from": "11 GPU and NUC pairs that agree on cost: the largest generation share gap per technology, percentage points",
  "nuc_sample": {
   "C05 low": {
    "why": [
@@ -2444,18 +2529,18 @@
    "why": [
     "one of the three biggest movers"
    ],
-   "done": false
+   "done": true
   },
   "C01 low": {
    "why": [
+    "covers its kind (adding an option)",
+    "covers its kind (forcing a build)",
     "expected cost 'either'"
    ],
-   "done": false
+   "done": true
   },
   "C01 high": {
    "why": [
-    "covers its kind (adding an option)",
-    "covers its kind (forcing a build)",
     "expected cost 'either'",
     "one of the three biggest movers"
    ],
@@ -2477,7 +2562,7 @@
    "why": [
     "expected cost 'either'"
    ],
-   "done": false
+   "done": true
   },
   "C08 2019": {
    "why": [
@@ -2490,7 +2575,7 @@
    "why": [
     "expected cost 'either'"
    ],
-   "done": false
+   "done": true
   }
  },
  "for_isaac": {
