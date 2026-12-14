@@ -43,9 +43,8 @@ class DataFile(unittest.TestCase):
                     trial = json.loads((ROOT / c["result"]).read_text())
                     t = next(x for x in trial["assumptions"] if x["test"] == a["id"])
                     tc = next(x for x in t["cases"] if x["case"] == c["case"])
-                    self.assertEqual(tc["publish"], "yes", (a["id"], c["case"]))
-                    self.assertTrue(tc["gpu_checks"]["optimal"] and tc["gpu_checks"]["within_1mw"], (a["id"], c["case"]))
-                    self.assertTrue(b.sample_agrees(trial, t), a["id"])
+                    # Whether it is shown is decided by the build (InputChecks); here, that it exists.
+                    self.assertIn("gpu_checks", tc, (a["id"], c["case"]))
                     self.assertEqual(trial["scenario"], content["base"]["scenario"])
                     continue
                 if c["confidence"] == "checked":
@@ -140,13 +139,49 @@ class InputChecks(unittest.TestCase):
 
     def test_cost_against_the_expected_direction_is_held(self):
         # C05 low lowers total cost; a case expected to raise it must not reach the page.
-        with self.assertRaisesRegex(ValueError, "against the expected up"):
+        with self.assertRaisesRegex(b.NotPublishable, "against the expected up"):
             self.case(self.trial(intent={"label": "x", "expected_cost": "up"}))
         self.case(self.trial(intent={"label": "x", "expected_cost": "either"}))
 
     def test_held_cases_are_refused(self):
-        with self.assertRaisesRegex(ValueError, "held"):
+        with self.assertRaisesRegex(b.NotPublishable, "held"):
             self.case(self.trial(gate="held", held_reason="record forces a build the label does not mention"))
+
+    def test_a_move_under_1e4_counts_as_no_move(self):
+        path = self.trial(intent={"label": "x", "expected_cost": "up"})
+        trial = json.loads(path.read_text())
+        c = next(x for x in next(a for a in trial["assumptions"] if a["test"] == "C05")["cases"] if x["case"] == "low")
+        c["change_vs_base"]["total_cost_pct"] = -0.005
+        path.write_text(json.dumps(trial))
+        self.case(path)
+
+    def test_direction_uses_total_cost_when_given(self):
+        path = self.trial(intent={"label": "x", "expected_cost": "down"})
+        trial = json.loads(path.read_text())
+        c = next(x for x in next(a for a in trial["assumptions"] if a["test"] == "C05")["cases"] if x["case"] == "low")
+        c["change_vs_base"]["total_cost_pct"] = 2.0
+        path.write_text(json.dumps(trial))
+        with self.assertRaises(b.NotPublishable):
+            self.case(path)
+
+    def test_cases_not_yet_published_show_as_being_checked(self):
+        import shutil
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        for sub in ("data/site", "data/results/trial-1", "data/targets", "data/runs", "data/surrogate"):
+            src = ROOT / sub
+            if src.exists():
+                shutil.copytree(src, tmp / sub)
+        trial = json.loads((tmp / "data/results/trial-1/results.json").read_text())
+        c = next(x for x in next(a for a in trial["assumptions"] if a["test"] == "C05")["cases"] if x["case"] == "high")
+        c["publish"] = "waiting for the NUC sample"
+        (tmp / "data/results/trial-1/results.json").write_text(json.dumps(trial))
+        out = b.build(tmp / "data/site/content.json", b.TARGETS, root=tmp)
+        c05 = next(a for a in out["assumptions"] if a["id"] == "C05")
+        high = next(c for c in c05["cases"] if c["case"] == "high")
+        self.assertEqual(high["confidence"], "being_checked")
+        self.assertNotIn("change_pct", high)
 
     def test_mix_changes_within_the_solver_gap_are_not_stated(self):
         trial = json.loads((ROOT / "data/results/trial-1/results.json").read_text())
