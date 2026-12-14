@@ -15,7 +15,7 @@ Base (GPU): total cost 32,447.3 $m a year (the solve's objective); 32,149.9 $m a
 | Storage costs | high | +190 | +0.59 | up | pass | 0.281 | agrees (-0.0014%) | yes |
 | Technology build costs | low | -1,036 | -3.19 | either | pass | 0.127 | agrees (-0.0005%) | yes |
 | Technology build costs | high | +1,127 | +3.47 | either | pass | 0.456 | agrees (-0.0015%) | yes |
-| Weather year | 2019 | -1,778 | -5.48 | either | pass | 0.001 | needed: first of its kind (swapping data); expected cost 'either' | waiting for the NUC sample |
+| Weather year | 2019 | -1,778 | -5.48 | either | pass | 0.001 | agrees (+0.0000%) | yes |
 | Weather year | 2011 | -0 | -0.00 | either | pass | 0.049 | agrees (-0.0015%) | yes |
 
 ## For Isaac
@@ -116,7 +116,7 @@ Base (GPU): total cost 32,447.3 $m a year (the solve's objective); 32,149.9 $m a
 - Built model: no difference: the built model is the base's
 - Mix: the mix barely moves.
 
-Mix thresholds (largest GPU and NUC generation share gap, points): Coal 0.007, Gas 0.008, Hydro 0.027, Hydrogen 0.0, Nuclear 0.001, Solar 0.008, Wind 0.021.
+Mix thresholds (largest GPU and NUC generation share gap, points): Coal 0.007, Gas 0.008, Hydro 0.03, Hydrogen 0.0, Nuclear 0.001, Solar 0.008, Wind 0.021.
 
 Generation share change against the base, percentage points (GPU):
 
@@ -150,4 +150,5 @@ NUC re-checks against the GPU answers:
 | C16 high | -0.0014% | -0.0013% | 46/46 | Optimal | yes |
 | C12 low | -0.0005% | -0.0006% | 46/46 | Optimal | yes |
 | C12 high | -0.0015% | -0.0016% | 46/46 | Optimal | yes |
+| C08 2019 | +0.0000% | -0.0000% | 46/46 | Time limit reached, accepted at gap 3.3e-09 | yes |
 | C08 2011 | -0.0015% | -0.0016% | 46/46 | Optimal | yes |

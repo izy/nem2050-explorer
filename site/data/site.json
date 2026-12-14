@@ -416,6 +416,110 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -1782.0,
+     "annual_change_pct": -5.542,
+     "average_cost_from_published": 120.52,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "2019",
+     "change_pct": -5.402,
+     "change_per_mwh": -6.886,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2019 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,748 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,234 up and 37,466 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,894 coefficients changed, in wind and solar output rows (109,273 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.35,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2019 instead of 2011."
+     },
+     "label": "The weather of 2019, a year with plenty of sun and wind",
+     "mix_moves": [
+      [
+       "Solar",
+       3.5
+      ],
+      [
+       "Wind",
+       -1.9
+      ],
+      [
+       "Hydro",
+       -1.2
+      ],
+      [
+       "Gas",
+       -0.5
+      ],
+      [
+       "Coal",
+       0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.79,
+      "Gas": 9.3,
+      "Hydro": 5.05,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 19.12,
+      "Wind": 48.74
+     },
+     "record": {
+      "gpu_run_id": "49208113277",
+      "nuc_annual_cost_rel_diff": -0.0,
+      "nuc_sample": "own",
+      "nuc_sample_case": "2019",
+      "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
+     },
+     "run": "data/results/trial-1/results.json#C08/2019",
+     "short": "2019 weather",
+     "trace": {
+      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2019"
+     }
+    },
+    {
+     "case": "multi_year",
+     "confidence": "not_tested",
+     "label": "Three different weather years in one run"
+    }
+   ],
+   "csiro": "2011, a costly year for the grid.",
+   "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
+   "id": "C08",
+   "range_pct": [
+    -5.402,
+    -5.402
+   ],
+   "short_title": "Weather year",
+   "tested": 1,
+   "title": "Which year's weather",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -1047.0,
      "annual_change_pct": -3.257,
      "average_cost_from_published": 123.25,
@@ -1132,30 +1236,6 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 1,
-   "cases": [
-    {
-     "case": "2019",
-     "confidence": "being_checked",
-     "label": "The weather of 2019, a year with plenty of sun and wind",
-     "short": "2019 weather"
-    },
-    {
-     "case": "multi_year",
-     "confidence": "not_tested",
-     "label": "Three different weather years in one run"
-    }
-   ],
-   "csiro": "2011, a costly year for the grid.",
-   "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
-   "id": "C08",
-   "range_pct": null,
-   "short_title": "Weather year",
-   "tested": 0,
-   "title": "Which year's weather",
-   "why_it_matters": null
-  },
-  {
    "being_checked": 0,
    "cases": [
     {
@@ -1779,7 +1859,7 @@
   "data/results/trial-1/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
-   "Hydro": 0.027,
+   "Hydro": 0.03,
    "Hydrogen": 0.0,
    "Nuclear": 0.001,
    "Solar": 0.008,

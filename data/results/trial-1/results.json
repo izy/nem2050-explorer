@@ -2359,15 +2359,32 @@
       "text": "generation share: solar +3.5 points, wind −1.9 points, hydro −1.2 points, gas −0.5 points, coal +0.2 points"
      },
      "nuc_check": {
+      "agreement": {
+       "annual_cost_rel_diff": -0.0,
+       "cost_within_0_1pct": true,
+       "total_cost_rel_diff": 0.0,
+       "total_cost_within_0_1pct": true,
+       "gated_rows": 46,
+       "rows_outside_allowance": [],
+       "rows_agree": true,
+       "agrees": true,
+       "nuc_status": {
+        "status": "Time limit reached",
+        "time_limited_accepted": true,
+        "gap_at_time_limit": 3.2605480129294236e-09,
+        "hourly_balance_worst_mw": 0.0,
+        "counts": true
+       }
+      },
       "needed": true,
       "why": [
-       "first of its kind (swapping data)",
+       "covers its kind (swapping data)",
        "expected cost 'either'"
       ],
-      "done": false
+      "done": true
      },
-     "passes": false,
-     "publish": "waiting for the NUC sample",
+     "passes": true,
+     "publish": "yes",
      "biggest_mover": false
     },
     {
@@ -2503,20 +2520,104 @@
    ],
    "nuc_sample": {
     "case": "2019",
-    "status": "not solved"
+    "nuc": {
+     "annual_cost_musd": 30368.181,
+     "average_cost_per_mwh": 120.5862,
+     "generation_share_pct": {
+      "Coal": 17.798,
+      "Gas": 9.302,
+      "Hydrogen": 0.0,
+      "Hydro": 5.017,
+      "Solar": 19.126,
+      "Wind": 48.757,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 8.821,
+      "Gas": 11.436,
+      "Hydrogen": 0.0,
+      "Hydro": 5.385,
+      "Solar": 20.931,
+      "Wind": 37.387,
+      "Nuclear": 0.0,
+      "Batteries": 30.433,
+      "Pumped hydro": 4.703
+     },
+     "emissions_mt": 54.353
+    },
+    "nuc_change": {
+     "annual_cost_musd": -1782.227,
+     "annual_cost_pct": -5.543,
+     "average_cost_per_mwh": -6.888,
+     "generation_share_pp": {
+      "Coal": 0.22,
+      "Gas": -0.485,
+      "Hydrogen": 0.0,
+      "Hydro": -1.282,
+      "Solar": 3.461,
+      "Wind": -1.914,
+      "Nuclear": 0.0
+     },
+     "capacity_gw": {
+      "Coal": 0.123,
+      "Gas": -5.005,
+      "Hydrogen": 0.0,
+      "Hydro": 0.0,
+      "Solar": -0.031,
+      "Wind": -5.084,
+      "Nuclear": 0.0,
+      "Batteries": 7.96,
+      "Pumped hydro": -0.001
+     }
+    },
+    "agreement": {
+     "annual_cost_rel_diff": -0.0,
+     "cost_within_0_1pct": true,
+     "total_cost_rel_diff": 0.0,
+     "total_cost_within_0_1pct": true,
+     "gated_rows": 46,
+     "rows_outside_allowance": [],
+     "rows_agree": true,
+     "agrees": true,
+     "nuc_status": {
+      "status": "Time limit reached",
+      "time_limited_accepted": true,
+      "gap_at_time_limit": 3.2605480129294236e-09,
+      "hourly_balance_worst_mw": 0.0,
+      "counts": true
+     }
+    },
+    "gpu_checks": {
+     "run_id": "49208113277",
+     "status": "Optimal",
+     "hourly_balance_worst_mw": 0.001,
+     "optimal": true,
+     "within_1mw": true,
+     "tolerance": 1e-07,
+     "candidate_all_rows_worst": {
+      "value": 0.044,
+      "group": "annual limits",
+      "row": "ConMaxAnnFuelElecProd(USCBlack,SNW)"
+     },
+     "candidate_all_rows_within_1": true,
+     "candidate_duality_gap": 1.994781419351946e-07,
+     "candidate_gap_within_0_1pct": true,
+     "csiro_checks_info": "Gated rows: 46, passed 27, failed or missing 19.",
+     "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
+    }
    }
   }
  ],
  "mix_thresholds": {
   "Coal": 0.007,
   "Gas": 0.008,
-  "Hydro": 0.027,
+  "Hydro": 0.03,
   "Hydrogen": 0.0,
   "Nuclear": 0.001,
   "Solar": 0.008,
   "Wind": 0.021
  },
- "mix_thresholds_from": "11 GPU and NUC pairs that agree on cost: the largest generation share gap per technology, percentage points",
+ "mix_thresholds_from": "12 GPU and NUC pairs that agree on cost: the largest generation share gap per technology, percentage points",
  "nuc_sample": {
   "C05 low": {
    "why": [
@@ -2566,10 +2667,10 @@
   },
   "C08 2019": {
    "why": [
-    "first of its kind (swapping data)",
+    "covers its kind (swapping data)",
     "expected cost 'either'"
    ],
-   "done": false
+   "done": true
   },
   "C08 2011": {
    "why": [
