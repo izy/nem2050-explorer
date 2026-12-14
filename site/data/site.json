@@ -35,6 +35,7 @@
      "record": {
       "gpu_run_id": "49208122786",
       "nuc_annual_cost_rel_diff": -1.19e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "low",
       "summary": "Ren70 C05 low cuOpt pdlp 1E-7 warm from 49200898911: Optimal, build 165.07 s (cached), solve 168.09 s, total 401.76 s, feasible true, US$ 0.214"
      },
@@ -73,6 +74,7 @@
      "record": {
       "gpu_run_id": "49201730462",
       "nuc_annual_cost_rel_diff": -1.19e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "low",
       "summary": "Ren70 C05 high cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.8 s, solve 148.15 s, total 375.56 s, feasible true, US$ 0.201"
      },
@@ -127,6 +129,7 @@
      "record": {
       "gpu_run_id": "49208176952",
       "nuc_annual_cost_rel_diff": -1.46e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "high",
       "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
      },
@@ -165,6 +168,7 @@
      "record": {
       "gpu_run_id": "49208167943",
       "nuc_annual_cost_rel_diff": -1.46e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "high",
       "summary": "Ren70 C01 high cuOpt pdlp 1E-7 warm from 49203306846: Optimal, build 144.53 s (cached), solve 57.13 s, total 262.21 s, feasible true, US$ 0.078"
      },
@@ -182,6 +186,66 @@
    "short_title": "First nuclear plants",
    "tested": 2,
    "title": "If the first nuclear plants are built",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -1782.0,
+     "annual_change_pct": -5.542,
+     "average_cost_from_published": 120.52,
+     "base_emissions_mt": 55.56,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.78,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "case": "2019",
+     "change_pct": -5.402,
+     "change_per_mwh": -6.886,
+     "confidence": "checked",
+     "emissions_mt": 54.35,
+     "label": "The weather of 2019, a year with plenty of sun and wind",
+     "mix_share_pct": {
+      "Coal": 17.79,
+      "Gas": 9.3,
+      "Hydro": 5.05,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 19.12,
+      "Wind": 48.74
+     },
+     "record": {
+      "gpu_run_id": "49208113277",
+      "nuc_annual_cost_rel_diff": null,
+      "nuc_sample": "batch",
+      "nuc_sample_case": "2019",
+      "summary": "Ren70 C08 2019 cuOpt pdlp 1E-7 warm from 49200328814: Optimal, build 154.79 s, solve 1120.19 s, total 1340.93 s, feasible true, US$ 1.39"
+     },
+     "run": "data/results/trial-1/results.json#C08/2019",
+     "short": "2019 weather"
+    },
+    {
+     "case": "multi_year",
+     "confidence": "not_tested",
+     "label": "Three different weather years in one run"
+    }
+   ],
+   "csiro": "2011, a costly year for the grid.",
+   "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
+   "id": "C08",
+   "range_pct": [
+    -5.402,
+    -5.402
+   ],
+   "short_title": "Weather year",
+   "tested": 1,
+   "title": "Which year's weather",
    "why_it_matters": null
   },
   {
@@ -219,6 +283,7 @@
      "record": {
       "gpu_run_id": "49207170221",
       "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample": "own",
       "nuc_sample_case": "low",
       "summary": "Ren70 C12 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 163.77 s, solve 74.48 s, total 300.47 s, feasible true, US$ 0.108"
      },
@@ -257,6 +322,7 @@
      "record": {
       "gpu_run_id": "49209666276",
       "nuc_annual_cost_rel_diff": -6e-06,
+      "nuc_sample": "own",
       "nuc_sample_case": "low",
       "summary": "Ren70 C12 high cuOpt pdlp 1E-7 warm from 49207924782: Optimal, build 149.18 s (cached), solve 87.46 s, total 298.23 s, feasible true, US$ 0.115"
      },
@@ -311,6 +377,7 @@
      "record": {
       "gpu_run_id": "49208318160",
       "nuc_annual_cost_rel_diff": -4.9e-06,
+      "nuc_sample": "own",
       "nuc_sample_case": "coal_easier",
       "summary": "Ren70 C09 coal_easier cuOpt pdlp 1E-7 warm from 49203965560: Optimal, build 163.61 s (cached), solve 70.83 s, total 297.8 s, feasible true, US$ 0.099"
      },
@@ -349,6 +416,7 @@
      "record": {
       "gpu_run_id": "49204779172",
       "nuc_annual_cost_rel_diff": -4.9e-06,
+      "nuc_sample": "own",
       "nuc_sample_case": "coal_easier",
       "summary": "Ren70 C09 coal_harder cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 155.15 s, solve 157.51 s, total 382.62 s, feasible true, US$ 0.212"
      },
@@ -403,6 +471,7 @@
      "record": {
       "gpu_run_id": "49205651439",
       "nuc_annual_cost_rel_diff": -1.3e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "high",
       "summary": "Ren70 C16 low cuOpt pdlp 0.000001 warm from 49200328814: Optimal, build 162.96 s, solve 97.27 s, total 324.51 s, feasible true, US$ 0.137"
      },
@@ -441,6 +510,7 @@
      "record": {
       "gpu_run_id": "49208141193",
       "nuc_annual_cost_rel_diff": -1.3e-05,
+      "nuc_sample": "own",
       "nuc_sample_case": "high",
       "summary": "Ren70 C16 high cuOpt pdlp 1E-7 warm from 49206447698: Optimal, build 167.1 s (cached), solve 105.77 s, total 337.59 s, feasible true, US$ 0.137"
      },
@@ -640,29 +710,6 @@
    "short_title": "Grid stability cost",
    "tested": 0,
    "title": "Keeping the grid stable",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
-     "case": "2019",
-     "confidence": "being_checked",
-     "label": "The weather of 2019, a year with plenty of sun and wind"
-    },
-    {
-     "case": "multi_year",
-     "confidence": "not_tested",
-     "label": "Three different weather years in one run"
-    }
-   ],
-   "csiro": "2011, a costly year for the grid.",
-   "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
-   "id": "C08",
-   "range_pct": null,
-   "short_title": "Weather year",
-   "tested": 0,
-   "title": "Which year's weather",
    "why_it_matters": null
   },
   {

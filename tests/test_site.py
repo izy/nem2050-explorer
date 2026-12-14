@@ -45,7 +45,7 @@ class DataFile(unittest.TestCase):
                     tc = next(x for x in t["cases"] if x["case"] == c["case"])
                     self.assertEqual(tc["publish"], "yes", (a["id"], c["case"]))
                     self.assertTrue(tc["gpu_checks"]["optimal"] and tc["gpu_checks"]["within_1mw"], (a["id"], c["case"]))
-                    self.assertTrue(t["nuc_sample"]["agreement"]["agrees"], a["id"])
+                    self.assertTrue(b.sample_agrees(trial, t), a["id"])
                     self.assertEqual(trial["scenario"], content["base"]["scenario"])
                     continue
                 if c["confidence"] == "checked":

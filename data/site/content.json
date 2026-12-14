@@ -290,8 +290,9 @@
         {
           "case": "2019",
           "label": "The weather of 2019, a year with plenty of sun and wind",
-          "confidence": "being_checked",
-          "run_ref": "trial 1 (data/results/trial-1), NUC re-check stalled"
+          "confidence": "checked",
+          "result": "data/results/trial-1/results.json",
+          "short": "2019 weather"
         },
         {
           "case": "multi_year",
