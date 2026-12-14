@@ -333,8 +333,9 @@ function caseResult(c, groups) {
   if (c.trace) {
     const t = c.trace;
     const bits = [`Test ${t.test_id}`];
-    if (t.test_file_version) bits.push(`test file ${t.test_file_version}`);
-    if (t.model_version) bits.push(`model ${t.model_version}`);
+    const short = (v) => (/^[0-9a-f]{12,}$/.test(v) ? v.slice(0, 7) : v);
+    if (t.test_file_version) bits.push(`test file ${short(t.test_file_version)}`);
+    if (t.model_version) bits.push(`model ${short(t.model_version)}`);
     box.append(el("p", { class: "trace" }, bits.join(" \u00b7 ")));
   }
   return box;
