@@ -507,6 +507,11 @@ def main() -> int:
     ap.add_argument("--obj-scale", type=float, default=1e3, help="divide the objective by this (default 1e3, as patch P6)")
     ap.add_argument("--highs", action="append", default=[], metavar="NAME=VALUE", help="HiGHS option; repeatable; wins over the defaults")
     ap.add_argument("--time-limit", type=float, default=3600.0, help="seconds (default 3600)")
+    ap.add_argument("--accept-time-limit-gap", type=float, default=None, metavar="GAP",
+                    help="HiGHS from an LP file: count a solve stopped by the time limit as an answer when it returned a "
+                    "solution and HiPO's last relative primal-dual gap is at most GAP (Isaac, 14 December 2026: NUC "
+                    "re-checks get a 30-minute limit, and a time-limited answer counts when its gap is under 1e-4, it "
+                    "passes 1 MW and its cost agrees with the GPU's within 0.1%)")
     ap.add_argument("--keep-lp", action="store_true")
     ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
     ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt"], default="highs",
@@ -653,6 +658,7 @@ def main() -> int:
         rename = dict(sem_linopy.label_names(lmodel, "var", WANTED_FAMILIES))
         if args.keep_lp or args.build_only:
             sem_linopy.write_names(lmodel, lp_path.with_suffix(".names"))
+        balance_rows = _balance_rows(lmodel)
         del lmodel
         gc.collect()
         record["stages"]["names"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
@@ -675,6 +681,8 @@ def main() -> int:
         print(json.dumps(record, indent=2))
         return 0
 
+    if args.builder != "linopy" or args.from_lp:
+        balance_rows = None
     options = dict(DEFAULT_HIGHS)
     options["time_limit"] = args.time_limit
     options.update(parse_option(s) for s in args.highs)
@@ -684,9 +692,10 @@ def main() -> int:
         status, names, values = _solve_with_binary(args, record, options, lp_path, tmp)
         if not args.keep_lp:
             lp_path.unlink()
+        ok = _judge_lp_answer(args, record, tmp, status, names, values, balance_rows)
         levels = _levels(names, values, rename)
         del names, values
-        return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+        return finish(args, record, tmp, out, levels, pd_, sv, param_data, ok)
 
     h = highspy.Highs()
     t = time.time()
@@ -719,9 +728,88 @@ def main() -> int:
     if not args.keep_lp:
         lp_path.unlink()
 
+    ok = _judge_lp_answer(args, record, tmp, status, names, values, balance_rows)
     levels = _levels(names, values, rename)
     del names, values
-    return finish(args, record, tmp, out, levels, pd_, sv, param_data, status == "Optimal")
+    return finish(args, record, tmp, out, levels, pd_, sv, param_data, ok)
+
+
+def _balance_rows(lmodel) -> dict | None:
+    """The hourly demand-supply balance rows of a linopy model, as plain arrays, so the answer's 1 MW
+    check needs no LP file and no residuals pass: coefficients and column labels per row, the
+    right-hand side and the sign, and each row's region and period for naming the worst one."""
+    import numpy as np
+    name = "ConElecDemandSupplyBalance"
+    if name not in lmodel.constraints:
+        return None
+    c = lmodel.constraints[name]
+    dims = [d for d in c.labels.dims]
+    coords = [c.labels.coords[d].values for d in dims]
+    n = int(np.prod([len(x) for x in coords])) if coords else 1
+    nterm = c.vars.shape[-1]
+    return {"name": name, "dims": dims, "coords": [list(map(str, x)) for x in coords],
+            "coeffs": np.asarray(c.coeffs.values, dtype=float).reshape(n, nterm),
+            "vars": np.asarray(c.vars.values, dtype=np.int64).reshape(n, nterm),
+            "rhs": np.asarray(c.rhs.values, dtype=float).reshape(n),
+            "sign": np.asarray(c.sign.values).reshape(n),
+            "labels": np.asarray(c.labels.values, dtype=np.int64).reshape(n)}
+
+
+def _balance_check(rows: dict, names: list, values: list) -> dict:
+    """The largest violation of an hourly balance row (MW), from the solution's x<label> columns."""
+    import numpy as np
+    lab = np.full(int(rows["vars"].max()) + 1, np.nan)
+    for nm, v in zip(names, values):
+        if nm.startswith("x") and nm[1:].isdigit():
+            k = int(nm[1:])
+            if k < lab.size:
+                lab[k] = v
+    vars_ = rows["vars"]
+    x = np.where(vars_ >= 0, lab[np.clip(vars_, 0, None)], 0.0)
+    missing = int(np.isnan(x[vars_ >= 0]).sum())
+    x = np.nan_to_num(x)
+    lhs = (rows["coeffs"] * x).sum(axis=1)
+    sign = rows["sign"].astype(str)
+    viol = np.where(sign == "=", np.abs(lhs - rows["rhs"]),
+                    np.where(sign == "<=", np.maximum(lhs - rows["rhs"], 0), np.maximum(rows["rhs"] - lhs, 0)))
+    viol = np.where(rows["labels"] >= 0, viol, 0.0)
+    i = int(np.argmax(viol))
+    idx = np.unravel_index(i, [len(c) for c in rows["coords"]]) if rows["coords"] else ()
+    at = f"{rows['name']}({','.join(rows['coords'][d][j] for d, j in enumerate(idx))})"
+    return {"rows": int((rows["labels"] >= 0).sum()), "worst_mw": float(viol[i]), "at": at,
+            "over_1mw": int((viol > 1.0).sum()), "within_1mw": bool(viol[i] <= 1.0), "columns_missing": missing}
+
+
+def _last_hipo_gap(log: str) -> float | None:
+    """HiPO's relative primal-dual gap at its last iteration row: |primal - dual| / |primal|."""
+    import re
+    last = None
+    for m in re.finditer(r"^\s*\d+\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+[-+0-9.eE]+\s+[-+0-9.eE]+\s+[-+0-9.eE]+\s+[0-9.]+\s", log, re.M):
+        last = m
+    if not last:
+        return None
+    p, d = float(last.group(1)), float(last.group(2))
+    return abs(p - d) / abs(p) if p else None
+
+
+def _judge_lp_answer(args, record, tmp, status, names, values, balance_rows) -> bool:
+    """Whether an LP-file solve's answer counts: Optimal, or (with --accept-time-limit-gap) stopped by
+    the time limit with a solution and a small enough gap. Records the 1 MW balance check either way."""
+    ok = status == "Optimal"
+    if balance_rows is not None and values:
+        record["result"]["hourly_balance"] = _balance_check(balance_rows, names, values)
+    if not ok and args.accept_time_limit_gap is not None and "time limit" in str(status).lower():
+        log = (tmp / "highs.log").read_text(errors="replace") if (tmp / "highs.log").exists() else ""
+        gap = _last_hipo_gap(log)
+        record["result"]["gap_at_time_limit"] = gap
+        hb = record["result"].get("hourly_balance") or {}
+        accepted = bool(values) and gap is not None and gap <= args.accept_time_limit_gap and hb.get("within_1mw", False)
+        record["result"]["time_limited_accepted"] = accepted
+        record["result"]["time_limited_rule"] = (f"accepted when a solution came back, HiPO's last gap <= "
+                                                 f"{args.accept_time_limit_gap:g} and every hourly balance within 1 MW; "
+                                                 "cost agreement with the GPU (0.1%) is judged by scripts/compare_trial.py")
+        ok = accepted
+    return ok
 
 
 def write_split(lmodel, lp_path: Path, args, record) -> Path:
