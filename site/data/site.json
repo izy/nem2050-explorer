@@ -1,48 +1,13 @@
 {
  "assumptions": [
   {
+   "being_checked": 1,
    "cases": [
     {
-     "annual_change_pct": -1.138,
-     "average_cost_from_published": 126.02,
-     "base_emissions_mt": 55.55,
-     "base_mix_gwh": {
-      "Coal": 48764.6,
-      "Gas": 27151.0,
-      "Hydro": 17475.5,
-      "Hydrogen": 0.1,
-      "Nuclear": 0.0,
-      "Solar": 43459.5,
-      "Wind": 140573.3
-     },
-     "base_run": "data/runs/pyomo-sem-13/Ren70",
      "case": "mean_2h",
-     "change_pct": -1.082,
-     "change_per_mwh": -1.379,
-     "confidence": "one_run",
-     "emissions_mt": 55.57,
+     "confidence": "being_checked",
      "label": "Use the average over each 2 hours instead of a snapshot",
-     "mix_gwh": {
-      "Coal": 48954.5,
-      "Gas": 26918.2,
-      "Hydro": 17438.8,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 45331.8,
-      "Wind": 138416.7
-     },
      "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
-     "record": {
-      "builder": "linopy",
-      "model": "SEM 2026-27, linopy port",
-      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
-      "peak_mem_mb": 5795,
-      "solve_seconds": 990.01,
-      "solver": "HiGHS",
-      "status": "Optimal"
-     },
-     "run": "data/runs/pyomo-sem-14/Ren70-C06-mean_2h",
-     "run_ref": "pyomo-sem #14 (base: pyomo-sem #13)",
      "short": "Average over each 2 hours"
     },
     {
@@ -58,57 +23,19 @@
    ],
    "csiro": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
    "id": "C06",
-   "range_pct": [
-    -1.082,
-    -1.082
-   ],
-   "tested": 1,
+   "range_pct": null,
+   "tested": 0,
    "title": "How finely the model looks at time",
    "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
   },
   {
+   "being_checked": 1,
    "cases": [
     {
-     "annual_change_pct": -0.117,
-     "average_cost_from_published": 127.25,
-     "base_emissions_mt": 55.55,
-     "base_mix_gwh": {
-      "Coal": 48758.0,
-      "Gas": 27157.6,
-      "Hydro": 17494.6,
-      "Hydrogen": 0.1,
-      "Nuclear": 0.0,
-      "Solar": 43459.6,
-      "Wind": 140574.2
-     },
-     "base_run": "data/runs/pyomo-sem-12/Ren70",
      "case": "no_target",
-     "change_pct": -0.117,
-     "change_per_mwh": -0.15,
-     "confidence": "one_run",
-     "emissions_mt": 58.91,
+     "confidence": "being_checked",
      "label": "No fixed share and no carbon price: the model picks the cheapest mix",
-     "mix_gwh": {
-      "Coal": 53341.4,
-      "Gas": 26751.8,
-      "Hydro": 17468.7,
-      "Hydrogen": 0.1,
-      "Nuclear": 0.0,
-      "Solar": 40826.9,
-      "Wind": 137748.7
-     },
      "note": "The cheapest mix is close to the 70% mix, with a little more coal.",
-     "record": {
-      "builder": "linopy",
-      "model": "SEM 2026-27, linopy port",
-      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
-      "peak_mem_mb": 5955,
-      "solve_seconds": 1324.09,
-      "solver": "HiGHS",
-      "status": "Optimal"
-     },
-     "run": "data/runs/pyomo-sem-12/Ren70-C20-no_target",
-     "run_ref": "pyomo-sem #12",
      "short": "Model picks the cheapest mix"
     },
     {
@@ -129,57 +56,19 @@
    ],
    "csiro": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
    "id": "C20",
-   "range_pct": [
-    -0.117,
-    -0.117
-   ],
-   "tested": 1,
+   "range_pct": null,
+   "tested": 0,
    "title": "A fixed mix, or the cheapest mix",
    "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
   },
   {
+   "being_checked": 1,
    "cases": [
     {
-     "annual_change_pct": 0.0,
-     "average_cost_from_published": 127.4,
-     "base_emissions_mt": 55.55,
-     "base_mix_gwh": {
-      "Coal": 48758.0,
-      "Gas": 27157.6,
-      "Hydro": 17494.6,
-      "Hydrogen": 0.1,
-      "Nuclear": 0.0,
-      "Solar": 43459.6,
-      "Wind": 140574.2
-     },
-     "base_run": "data/runs/pyomo-sem-12/Ren70",
      "case": "build_cap",
-     "change_pct": 0.0,
-     "change_per_mwh": 0.0,
-     "confidence": "one_run",
-     "emissions_mt": 55.55,
+     "confidence": "being_checked",
      "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
-     "mix_gwh": {
-      "Coal": 48758.3,
-      "Gas": 27157.3,
-      "Hydro": 17449.0,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 43459.7,
-      "Wind": 140572.6
-     },
      "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
-     "record": {
-      "builder": "linopy",
-      "model": "SEM 2026-27, linopy port",
-      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
-      "peak_mem_mb": 6009,
-      "solve_seconds": 1476.36,
-      "solver": "HiGHS",
-      "status": "Optimal"
-     },
-     "run": "data/runs/pyomo-sem-12/Ren70-C19-build_cap",
-     "run_ref": "pyomo-sem #12",
      "short": "Wind and solar capped at 144 GW"
     },
     {
@@ -190,35 +79,34 @@
    ],
    "csiro": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
    "id": "C19",
-   "range_pct": [
-    0.0,
-    0.0
-   ],
-   "tested": 1,
+   "range_pct": null,
+   "tested": 0,
    "title": "How fast we can build",
    "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
   },
   {
+   "being_checked": 2,
    "cases": [
     {
      "case": "low",
-     "confidence": "not_tested",
-     "label": "Nuclear allowed, with no extra cost for the first plants"
+     "confidence": "being_checked",
+     "label": "The first nuclear plants are built, with no extra cost for being first"
     },
     {
      "case": "high",
-     "confidence": "not_tested",
-     "label": "Nuclear allowed, with the first plant costing 160% more"
+     "confidence": "being_checked",
+     "label": "The first nuclear plants are built, with the first costing 160% more"
     }
    ],
-   "csiro": "Nuclear power is not part of the 2026-27 runs. CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
+   "csiro": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
    "id": "C01",
    "range_pct": null,
    "tested": 0,
-   "title": "Extra cost of the first nuclear plants",
+   "title": "If the first nuclear plants are built",
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -239,6 +127,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -259,6 +148,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -279,6 +169,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -295,10 +186,11 @@
    "id": "C05",
    "range_pct": null,
    "tested": 0,
-   "title": "The cost of borrowing",
+   "title": "The cost of borrowing (the discount rate)",
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -319,16 +211,17 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
-     "case": "low",
+     "case": "2019",
      "confidence": "not_tested",
-     "label": "Each year from 2011 to 2025, one at a time"
+     "label": "The weather of 2019, a year with plenty of sun and wind"
     },
     {
-     "case": "high",
+     "case": "multi_year",
      "confidence": "not_tested",
-     "label": "Several weather years in one run"
+     "label": "Three different weather years in one run"
     }
    ],
    "csiro": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
@@ -339,26 +232,28 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
-     "case": "low",
+     "case": "coal_easier",
      "confidence": "not_tested",
-     "label": "Tighter coal limit and cheaper coal"
+     "label": "Easier for coal: coal and gas plants can run up to 89% of the time, and coal is cheaper"
     },
     {
-     "case": "high",
+     "case": "coal_harder",
      "confidence": "not_tested",
-     "label": "Coal and gas allowed to run up to 89% of the time"
+     "label": "Harder for coal: coal plants can run at most 53% of the time"
     }
    ],
-   "csiro": "No coal, gas, wind or solar plant built today is counted in 2050; coal plants can run at most 64% of the time and efficient gas plants 47%.",
+   "csiro": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
    "id": "C09",
    "range_pct": null,
    "tested": 0,
-   "title": "Existing power plants and limits on coal and gas",
+   "title": "Limits on coal and gas plants, and the coal price",
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -374,6 +269,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -394,6 +290,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -414,6 +311,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -439,6 +337,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -459,6 +358,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -479,6 +379,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -499,6 +400,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
@@ -519,6 +421,7 @@
    "why_it_matters": null
   },
   {
+   "being_checked": 0,
    "cases": [
     {
      "case": "low",
