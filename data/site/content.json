@@ -109,10 +109,8 @@
         {
           "case": "no_target",
           "label": "No fixed share and no carbon price: the model picks the cheapest mix",
-          "run": "data/runs/pyomo-sem-12/Ren70-C20-no_target",
-          "base_run": "data/runs/pyomo-sem-12/Ren70",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #12",
+          "confidence": "checked",
+          "result": "data/results/batch-a/results.json",
           "short": "Model picks the cheapest mix",
           "note": "The cheapest mix is close to the 70% mix, with a little more coal."
         },
@@ -164,10 +162,8 @@
         {
           "case": "build_cap",
           "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
-          "run": "data/runs/pyomo-sem-12/Ren70-C19-build_cap",
-          "base_run": "data/runs/pyomo-sem-12/Ren70",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #12",
+          "confidence": "checked",
+          "result": "data/results/batch-a/results.json",
           "short": "Wind and solar capped at 144 GW",
           "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites."
         },
@@ -514,8 +510,8 @@
         {
           "case": "low",
           "label": "One region per state",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #24 (re-solve alone; #23 ran out of memory)"
+          "confidence": "checked",
+          "result": "data/results/batch-def-2/results.json"
         }
       ],
       "detail": "15 regions, so limits on power flows inside each state are counted.",
@@ -723,8 +719,8 @@
         {
           "case": "unserved_energy",
           "label": "A tiny share of demand (at most 0.002%) may go unmet, at $20,000 per megawatt-hour",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #24 (re-solve for the 1 MW check)",
+          "confidence": "checked",
+          "result": "data/results/batch-def-2/results.json",
           "short": "A little unmet demand allowed"
         }
       ],

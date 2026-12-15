@@ -303,14 +303,86 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -38.0,
+     "annual_change_pct": -0.117,
+     "average_cost_from_published": 127.25,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "no_target",
-     "confidence": "being_checked",
+     "change_pct": -0.117,
+     "change_per_mwh": -0.15,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:relaxed",
+        "text": "fossil share target removed"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 58.91,
+     "intent": {
+      "expected_cost": "down",
+      "label": "No target and no carbon price: the 30% fossil share requirement is removed and the model builds whatever is cheapest."
+     },
      "label": "No fixed share and no carbon price: the model picks the cheapest mix",
+     "mix_moves": [
+      [
+       "Coal",
+       1.7
+      ],
+      [
+       "Solar",
+       -0.9
+      ],
+      [
+       "Wind",
+       -0.8
+      ],
+      [
+       "Gas",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.32,
+      "Gas": 9.69,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.78,
+      "Wind": 49.88
+     },
      "note": "The cheapest mix is close to the 70% mix, with a little more coal.",
-     "short": "Model picks the cheapest mix"
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.000249,
+      "nuc_run_id": "49470547254",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-a/results.json#C20/no_target",
+     "short": "Model picks the cheapest mix",
+     "trace": {
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C20/no_target"
+     }
     },
     {
      "annual_change_m": 503.0,
@@ -761,11 +833,11 @@
    "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
    "id": "C20",
    "range_pct": [
-    1.563,
+    -0.117,
     22.143
    ],
    "short_title": "Fixed or cheapest mix",
-   "tested": 5,
+   "tested": 6,
    "title": "A fixed mix, or the cheapest mix",
    "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
   },
@@ -1955,6 +2027,105 @@
    "short_title": "Gas price and supply",
    "tested": 3,
    "title": "Gas price and supply",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -2045.0,
+     "annual_change_pct": -6.361,
+     "average_cost_from_published": 119.3,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": -6.361,
+     "change_per_mwh": -8.109,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:relaxed",
+        "text": "links within each state unlimited and lossless"
+       }
+      ],
+      "model_plain": [
+       "time periods 4,380 → 0 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 4,835,948 and 3,351,210",
+       "rows added: ConElecDemandSupplyBalanceState 65,700",
+       "rows removed: transmission flow limits 157,680, hourly demand balances 65,700"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 45.91,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Each state run as one node: no limits or losses on links inside a state."
+     },
+     "label": "One region per state",
+     "mix_moves": [
+      [
+       "Gas",
+       6.1
+      ],
+      [
+       "Coal",
+       -5.3
+      ],
+      [
+       "Solar",
+       -1.0
+      ],
+      [
+       "Hydro",
+       0.2
+      ],
+      [
+       "Wind",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 12.28,
+      "Gas": 15.92,
+      "Hydro": 6.53,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.68,
+      "Wind": 50.6
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49470547254",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def-2/results.json#C10/low",
+     "trace": {
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C10/low"
+     }
+    }
+   ],
+   "csiro": "15 regions.",
+   "detail": "15 regions, so limits on power flows inside each state are counted.",
+   "id": "C10",
+   "range_pct": [
+    -6.361,
+    -6.361
+   ],
+   "short_title": "Number of regions",
+   "tested": 1,
+   "title": "How many regions the model uses",
    "why_it_matters": null
   },
   {
@@ -4483,7 +4654,7 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
      "annual_change_m": -64.0,
@@ -4613,10 +4784,68 @@
      }
     },
     {
+     "annual_change_m": 0.0,
+     "annual_change_pct": 0.0,
+     "average_cost_from_published": 127.4,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "unserved_energy",
-     "confidence": "being_checked",
+     "change_pct": 0.0,
+     "change_per_mwh": 0.0,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "unserved energy allowed (up to 0.002% of each region's demand, at 20,000 $/MWh)"
+       }
+      ],
+      "model_plain": [
+       "time periods 4,380 → 0 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,633 and 3,416,910",
+       "columns added: UnservedEnergy 65,700",
+       "rows added: ConElecDemandSupplyBalanceUSE 65,700, ConMaxUnservedEnergy 5",
+       "rows removed: hourly demand balances 65,700"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.55,
+     "intent": {
+      "expected_cost": "down",
+      "label": "A little unserved energy allowed (up to 0.002% of demand) at 20,000 $/MWh."
+     },
      "label": "A tiny share of demand (at most 0.002%) may go unmet, at $20,000 per megawatt-hour",
-     "short": "A little unmet demand allowed"
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.67
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49470547254",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def-2/results.json#C18/unserved_energy",
+     "short": "A little unmet demand allowed",
+     "trace": {
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C18/unserved_energy"
+     }
     }
    ],
    "csiro": "All demand met, plus a reserve.",
@@ -4627,9 +4856,92 @@
     0.402
    ],
    "short_title": "Reliability",
-   "tested": 2,
+   "tested": 3,
    "title": "How reliable the grid must be",
    "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": 0.0,
+     "annual_change_pct": 0.0,
+     "average_cost_from_published": 127.4,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "build_cap",
+     "change_pct": 0.0,
+     "change_per_mwh": 0.001,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "new large-scale solar, onshore wind, fixed offshore wind, floating offshore wind capped at 144 GW in total"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.55,
+     "intent": {
+      "expected_cost": "up",
+      "label": "A build limit: new large-scale solar and wind (onshore and offshore) together may total at most 144 GW, as if built at 6 GW a year from 2027 to 2050."
+     },
+     "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.27,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.69
+     },
+     "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49470547254",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-a/results.json#C19/build_cap",
+     "short": "Wind and solar capped at 144 GW",
+     "trace": {
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C19/build_cap"
+     }
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "A year-by-year path to 2050 with build-rate limits"
+    }
+   ],
+   "csiro": "No limit on how fast wind and solar go up.",
+   "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
+   "id": "C19",
+   "range_pct": [
+    0.0,
+    0.0
+   ],
+   "short_title": "Build speed",
+   "tested": 1,
+   "title": "How fast we can build",
+   "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
   },
   {
    "being_checked": 0,
@@ -4920,49 +5232,6 @@
    "tested": 0,
    "title": "How finely the model looks at time",
    "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
-     "case": "build_cap",
-     "confidence": "being_checked",
-     "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
-     "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
-     "short": "Wind and solar capped at 144 GW"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "A year-by-year path to 2050 with build-rate limits"
-    }
-   ],
-   "csiro": "No limit on how fast wind and solar go up.",
-   "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
-   "id": "C19",
-   "range_pct": null,
-   "short_title": "Build speed",
-   "tested": 0,
-   "title": "How fast we can build",
-   "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "being_checked",
-     "label": "One region per state"
-    }
-   ],
-   "csiro": "15 regions.",
-   "detail": "15 regions, so limits on power flows inside each state are counted.",
-   "id": "C10",
-   "range_pct": null,
-   "short_title": "Number of regions",
-   "tested": 0,
-   "title": "How many regions the model uses",
-   "why_it_matters": null
   },
   {
    "being_checked": 0,
@@ -5447,6 +5716,15 @@
   }
  ],
  "mix_thresholds_pp": {
+  "data/results/batch-a/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
   "data/results/batch-b/results.json": {
    "Coal": 0.006,
    "Gas": 0.012,
@@ -5457,6 +5735,15 @@
    "Wind": 0.041
   },
   "data/results/batch-c/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/batch-def-2/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
