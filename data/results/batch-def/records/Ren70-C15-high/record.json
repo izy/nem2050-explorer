@@ -1,0 +1,98 @@
+{
+ "test": "C15",
+ "case": "high",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde"
+ },
+ "test_file_blob": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+ "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Home (VPP) batteries available 70% of the time instead of 30%.",
+  "expected_cost": "down",
+  "rule": "adds an option: so cost cannot be higher",
+  "kinds": [
+   "adding an option"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "option:added",
+   "text": "free existing 2-hour batteries added in 15 places (+11,178 MWh, no capital cost)",
+   "count": 15,
+   "inputs": [
+    "ElecStoCapExisting"
+   ]
+  }
+ ],
+ "plain": [
+  "free existing 2-hour batteries added in 15 places (+11,178 MWh, no capital cost) [adding an option]"
+ ],
+ "kinds": [
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecStoCapExisting": 15
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConMaxElecStateOfCharge": {
+    "up": 65700,
+    "down": 0
+   },
+   "ConMaxElecDischarPower": {
+    "up": 65700,
+    "down": 0
+   },
+   "ConMaxElecCharPower": {
+    "up": 65700,
+    "down": 0
+   },
+   "ConReserveMargin": {
+    "up": 5,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "right-hand sides changed: ConMaxElecCharPower 65,700 up, ConMaxElecDischarPower 65,700 up, ConMaxElecStateOfCharge 65,700 up, reserve margins 5 up"
+ ]
+}

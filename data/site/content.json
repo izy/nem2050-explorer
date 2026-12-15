@@ -198,6 +198,13 @@
           "confidence": "checked",
           "result": "data/results/trial-1/results.json",
           "short": "Built, the first costing 160% more"
+        },
+        {
+          "case": "csiro",
+          "label": "The first nuclear plants are built, at CSIRO's own extra cost for being first (120% for the first large plant)",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Built, at CSIRO's extra cost"
         }
       ],
       "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
@@ -210,13 +217,17 @@
       "cases": [
         {
           "case": "low",
-          "label": "$6,700 per kilowatt",
-          "confidence": "not_tested"
+          "label": "$6,700 per kilowatt, with the first three nuclear plants built",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Cheaper nuclear, first plants built"
         },
         {
           "case": "high",
-          "label": "$24,000 per kilowatt",
-          "confidence": "not_tested"
+          "label": "$24,000 per kilowatt, with the first three nuclear plants built",
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "short": "Dearer nuclear, first plants built"
         }
       ],
       "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
@@ -229,13 +240,24 @@
       "cases": [
         {
           "case": "low",
-          "label": "At most 60% of the time",
-          "confidence": "not_tested"
+          "label": "At most 60% of the time, with the first three nuclear plants built",
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "short": "Nuclear runs 60% of the time"
         },
         {
           "case": "high",
-          "label": "Up to 93% of the time",
-          "confidence": "not_tested"
+          "label": "Up to 93% of the time, with the first three nuclear plants built",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Nuclear runs 93% of the time"
+        },
+        {
+          "case": "world_average",
+          "label": "Nuclear plants built, running at most 83% of the time, the world average",
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "short": "World-average running time"
         }
       ],
       "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
@@ -249,12 +271,29 @@
         {
           "case": "low",
           "label": "25 years",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
         },
         {
           "case": "high",
-          "label": "Up to 80 years for plants licensed that long",
-          "confidence": "not_tested"
+          "label": "Nuclear plants built and paid off over 80 years",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Nuclear over 80 years"
+        },
+        {
+          "case": "nuclear_60",
+          "label": "Nuclear plants built and paid off over 60 years",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Nuclear over 60 years"
+        },
+        {
+          "case": "plus_10",
+          "label": "Every kind of plant paid off over 10 more years",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "10 more years for all"
         }
       ],
       "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
@@ -298,12 +337,21 @@
         {
           "case": "low",
           "label": "No extra cost",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
         },
         {
           "case": "high",
           "label": "Double the extra cost",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
+        },
+        {
+          "case": "half",
+          "label": "Half the extra cost",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Half the extra cost"
         }
       ],
       "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
@@ -439,6 +487,20 @@
           "confidence": "checked",
           "result": "data/results/trial-1/results.json",
           "short": "Harder for coal"
+        },
+        {
+          "case": "low",
+          "label": "Cheaper coal, but coal plants can run at most 53% of the time",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Cheaper coal, less running"
+        },
+        {
+          "case": "high",
+          "label": "Coal and gas plants can run up to 89% of the time, at today's coal price",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Coal and gas run more"
         }
       ],
       "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
@@ -452,7 +514,8 @@
         {
           "case": "low",
           "label": "One region per state",
-          "confidence": "not_tested"
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #24 (re-solve alone; #23 ran out of memory)"
         }
       ],
       "detail": "15 regions, so limits on power flows inside each state are counted.",
@@ -561,12 +624,22 @@
         {
           "case": "low",
           "label": "Home batteries don't help the grid",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
         },
         {
           "case": "high",
-          "label": "70% of home batteries and electric cars help the grid",
-          "confidence": "not_tested"
+          "label": "Home batteries help the grid 70% of the time, not 30%",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Home batteries help more"
+        },
+        {
+          "case": "v2g",
+          "label": "Electric car batteries help the grid, counted as free 8-hour storage",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Electric cars help the grid"
         }
       ],
       "detail": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
@@ -603,12 +676,28 @@
         {
           "case": "low",
           "label": "Cheaper hydrogen",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
         },
         {
           "case": "high",
           "label": "Dearer hydrogen",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
+        },
+        {
+          "case": "no_hydrogen",
+          "label": "No hydrogen engines at all",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "No hydrogen"
+        },
+        {
+          "case": "phes159",
+          "label": "New pumped hydro holding about a week of power in southern NSW, at Snowy 2.0's cost",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "short": "Snowy-style pumped hydro"
         }
       ],
       "detail": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
@@ -622,12 +711,21 @@
         {
           "case": "low",
           "label": "Half the reserve",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
         },
         {
           "case": "high",
           "label": "Double the reserve",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json"
+        },
+        {
+          "case": "unserved_energy",
+          "label": "A tiny share of demand (at most 0.002%) may go unmet, at $20,000 per megawatt-hour",
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #24 (re-solve for the 1 MW check)",
+          "short": "A little unmet demand allowed"
         }
       ],
       "detail": "Every bit of demand is met at every moment, with a reserve on top.",
