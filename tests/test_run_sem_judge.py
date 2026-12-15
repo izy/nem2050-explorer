@@ -42,6 +42,23 @@ class Judge(unittest.TestCase):
         self.assertEqual(res["at"], "ConElecDemandSupplyBalance(A,2)")
         self.assertFalse(res["within_1mw"])
 
+    def test_replaced_balance_rows_are_checked(self):
+        """unserved_energy and copperplate_within_states rename the balance rows; the check finds them."""
+        import linopy
+        import pandas as pd
+        for name in ("ConElecDemandSupplyBalanceUSE", "ConElecDemandSupplyBalanceState"):
+            m = linopy.Model()
+            r = pd.Index(["A", "B"], name="Region")
+            h = pd.Index([1, 2, 3], name="h")
+            x = m.add_variables(lower=0, coords=[r, h], name="gen")
+            u = m.add_variables(lower=0, coords=[r, h], name="use")
+            m.add_constraints(-x - u <= -pd.DataFrame([[5, 6, 7], [1, 2, 3]], index=r, columns=h), name=name)
+            rows = rs._balance_rows(m)
+            self.assertIsNotNone(rows, name)
+            res = rs._balance_check(rows, self.names, [5, 6, 4, 1, 2, 3] + [0, 0, 1, 0, 0, 0])
+            self.assertAlmostEqual(res["worst_mw"], 2.0)  # (A,3): 4 + 1 supplied against 7
+            self.assertEqual(res["at"], f"{name}(A,3)")
+
     def test_time_limited_answer_accepted(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

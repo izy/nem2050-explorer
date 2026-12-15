@@ -739,13 +739,19 @@ def main() -> int:
     return finish(args, record, tmp, out, levels, pd_, sv, param_data, ok)
 
 
+BALANCE_ROWS = ("ConElecDemandSupplyBalance", "ConElecDemandSupplyBalanceUSE", "ConElecDemandSupplyBalanceState")
+
+
 def _balance_rows(lmodel) -> dict | None:
     """The hourly demand-supply balance rows of a linopy model, as plain arrays, so the answer's 1 MW
     check needs no LP file and no residuals pass: coefficients and column labels per row, the
     right-hand side and the sign, and each row's region and period for naming the worst one."""
     import numpy as np
-    name = "ConElecDemandSupplyBalance"
-    if name not in lmodel.constraints:
+    # Two extensions replace the balance rows under another name (sem_linopy.apply_extensions):
+    # unserved_energy (ConElecDemandSupplyBalanceUSE: unserved energy joins supply) and
+    # copperplate_within_states (ConElecDemandSupplyBalanceState). Check whichever the model has.
+    name = next((n for n in BALANCE_ROWS if n in lmodel.constraints), None)
+    if name is None:
         return None
     c = lmodel.constraints[name]
     dims = [d for d in c.labels.dims]
