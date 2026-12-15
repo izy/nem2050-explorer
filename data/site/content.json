@@ -226,6 +226,7 @@
           "case": "high",
           "label": "$24,000 per kilowatt, with the first three nuclear plants built",
           "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
           "short": "Dearer nuclear, first plants built"
         }
       ],
@@ -241,6 +242,7 @@
           "case": "low",
           "label": "At most 60% of the time, with the first three nuclear plants built",
           "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
           "short": "Nuclear runs 60% of the time"
         },
         {
@@ -254,6 +256,7 @@
           "case": "world_average",
           "label": "Nuclear plants built, running at most 83% of the time, the world average",
           "confidence": "being_checked",
+          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
           "short": "World-average running time"
         }
       ],
@@ -511,7 +514,8 @@
         {
           "case": "low",
           "label": "One region per state",
-          "confidence": "being_checked"
+          "confidence": "being_checked",
+          "run_ref": "pyomo-sem #24 (re-solve alone; #23 ran out of memory)"
         }
       ],
       "detail": "15 regions, so limits on power flows inside each state are counted.",
@@ -720,6 +724,7 @@
           "case": "unserved_energy",
           "label": "A tiny share of demand (at most 0.002%) may go unmet, at $20,000 per megawatt-hour",
           "confidence": "being_checked",
+          "run_ref": "pyomo-sem #24 (re-solve for the 1 MW check)",
           "short": "A little unmet demand allowed"
         }
       ],
