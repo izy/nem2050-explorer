@@ -333,6 +333,7 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 @media (prefers-reduced-motion: reduce) { .scene *, .tbar { animation: none !important; } }
 .scene-cap { margin: 4px 0 0; font-size: .78rem; color: var(--text-secondary); max-width: 280px; }
 @media (max-width: 600px) { .tval .nm { display: none; } }
+@media (max-width: 1000px) { .tval .ot { display: none; } }
 /* A tested case: result, mix line, intent beside change record, versions. */
 .case { margin: 8px 0 14px; }
 .case .mixline { margin: 2px 0; }

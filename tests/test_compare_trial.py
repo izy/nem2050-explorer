@@ -199,7 +199,7 @@ class OnTop(unittest.TestCase):
     """Isaac, 16 December 2026: a nuclear case shown on top of the first plants being built (C01 csiro),
     only where it forces the same plants at the same first-of-a-kind costs."""
 
-    def results(self, forced_case: str):
+    def results(self, forced_case: str, extra_items=()):
         tmp = Path(tempfile.mkdtemp(dir=ROOT / "data/results"))
         self.addCleanup(shutil.rmtree, tmp)
         nuc = tmp / "nuc"
@@ -210,10 +210,14 @@ class OnTop(unittest.TestCase):
             (tmp / "records" / f"Ren70-C08-{case}").mkdir(parents=True)
             rec = copy.deepcopy(RECORD)
             rec["items"] = [{"kind": "build:forced", "text": forced, "count": 3}]
+            if case == "2013":
+                rec["items"] += [dict(i) for i in extra_items]
             (tmp / "records" / f"Ren70-C08-{case}" / "record.json").write_text(json.dumps(rec))
         tests = copy.deepcopy(TESTS["tests"])
         for k in ("2012", "2013"):
             tests["C08"]["cases"][k]["intent"].update(expected_cost="either", kinds=["forcing a build"])
+        if extra_items:
+            tests["C08"]["cases"]["2013"]["intent"]["kinds"].append("cost scaling")
         trial = copy.deepcopy(TRIAL)
         trial["_name"] = "t.json"
         trial["builders"] = {"run": "1", "matched": ["C08:2012", "C08:2013"]}
@@ -239,9 +243,29 @@ class OnTop(unittest.TestCase):
         self.assertEqual(c["on_top_of"]["change_pct"], ref["change_pct"])
         self.assertEqual(c["mix_moves"], [])  # same mix as the reference
 
-    def test_refused_where_the_forced_plants_or_their_costs_differ(self):
+    SCALED = "3 plants forced to build (2,600 MW); their first-of-a-kind cost × 2.5 of the data's"
+
+    def test_refused_where_the_first_plants_cost_more_with_no_build_cost_change(self):
         with self.assertRaisesRegex(ValueError, "forced builds differ"):
-            self.shown(self.results("3 plants forced to build (2,600 MW); their first-of-a-kind cost × 2.5 of the data's"))
+            self.shown(self.results(self.SCALED))
+
+    def test_accepted_where_the_first_plants_scale_with_the_cases_own_build_cost(self):
+        """C02: every nuclear plant, the first ones included, at the case's build cost (Isaac, 16 Dec 2026)."""
+        _, c = self.shown(self.results(self.SCALED, [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 2.5", "count": 1}]))
+        self.assertEqual(c["on_top_of"]["test_id"], "C08/2012")
+
+    def test_refused_where_the_scaling_is_not_the_build_cost_change(self):
+        with self.assertRaisesRegex(ValueError, "not the case's own build-cost change"):
+            self.shown(self.results(self.SCALED, [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 1.5", "count": 1}]))
+        with self.assertRaisesRegex(ValueError, "not the case's own build-cost change"):
+            self.shown(self.results(self.SCALED, [{"kind": "cost:dearer", "text": "annual capital charge of large-scale nuclear × 2.5", "count": 1}]))
+
+    def test_refused_where_the_plants_or_places_differ(self):
+        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+            self.shown(self.results("3 plants forced to build (2,600 MW in CNSW, CSA, NQ)"))
+        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+            self.shown(self.results("3 plants forced to build (2,600 MW in CNSW, CSA, NQ); their first-of-a-kind cost × 2.5 of the data's",
+                                    [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 2.5", "count": 1}]))
 
 
 if __name__ == "__main__":

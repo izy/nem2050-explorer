@@ -213,17 +213,25 @@
       "cases": [
         {
           "case": "low",
-          "label": "$6,700 per kilowatt, with the first three nuclear plants built",
+          "label": "If every nuclear plant, the first ones included, costs $6,700 per kilowatt",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "short": "Cheaper nuclear, first plants built"
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants at CSIRO's costs"
+          },
+          "short": "$6,700/kW for all"
         },
         {
           "case": "high",
-          "label": "$24,000 per kilowatt, with the first three nuclear plants built",
+          "label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "short": "Dearer nuclear, first plants built"
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants at CSIRO's costs"
+          },
+          "short": "$24,000/kW for all"
         }
       ],
       "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
@@ -236,7 +244,7 @@
       "cases": [
         {
           "case": "low",
-          "label": "At most 60% of the time, with the first three nuclear plants built",
+          "label": "If nuclear plants run at most 60% of the time",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "measured_from": {
@@ -247,7 +255,7 @@
         },
         {
           "case": "high",
-          "label": "Up to 93% of the time, with the first three nuclear plants built",
+          "label": "If nuclear plants can run up to 93% of the time",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "measured_from": {
@@ -258,7 +266,7 @@
         },
         {
           "case": "world_average",
-          "label": "Nuclear plants built, running at most 83% of the time, the world average",
+          "label": "If nuclear plants run at most 83% of the time, the world average",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "measured_from": {
@@ -284,7 +292,7 @@
         },
         {
           "case": "high",
-          "label": "Nuclear plants built and paid off over 80 years",
+          "label": "If nuclear plants are paid off over 80 years",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "measured_from": {
@@ -295,7 +303,7 @@
         },
         {
           "case": "nuclear_60",
-          "label": "Nuclear plants built and paid off over 60 years",
+          "label": "If nuclear plants are paid off over 60 years",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "measured_from": {

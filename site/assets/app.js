@@ -243,9 +243,12 @@ function drawCards(data) {
         bar.style.top = `${top}px`;
         track.append(bar);
         const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` });
-        lab.append(el("strong", {}, money(v, 1)), el("span", { class: "nm" }, ` ${caseName(c)}`));
+        const nm = el("span", { class: "nm" }, ` ${c.short || c.label}`);
+        if (c.on_top_of) nm.append(el("span", { class: "ot" }, ", on top of first plants"));
+        lab.append(el("strong", {}, money(v, 1)), nm);
         lab.style.top = `${top - 3}px`;
         lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
+        lab.dataset.zero = parseFloat(pos(0));
         track.append(lab);
       });
     } else {
@@ -278,6 +281,22 @@ function drawCards(data) {
     box.append(card);
   });
   if (!deltas.length) box.append(el("p", { class: "tnote" }, "No result is double-checked yet. Bars appear as each one is."));
+  // A label that would run past the edge of the chart goes on the other side of the centre line instead,
+  // which is empty in its lane (one lane per case).
+  requestAnimationFrame(() => fitLabels(box));
+}
+function fitLabels(box) {
+  box.querySelectorAll(".track .tval").forEach((lab) => {
+    const z = Number(lab.dataset.zero), up = lab.classList.contains("up");
+    // Back to the bar's own end first, then flip if it runs past the edge at this width.
+    if (lab.dataset.home) { lab.setAttribute("style", lab.dataset.home); } else { lab.dataset.home = lab.getAttribute("style"); }
+    const tr = lab.parentElement.getBoundingClientRect(), b = lab.getBoundingClientRect();
+    if (up && b.right > tr.right + 1) {
+      lab.style.left = ""; lab.style.right = `calc(${100 - z}% + 6px)`;
+    } else if (!up && b.left < tr.left - 1) {
+      lab.style.right = ""; lab.style.left = `calc(${z}% + 6px)`;
+    }
+  });
 }
 // One tested case: its result, how the mix moves, what it was meant to do beside what it changed,
 // and which test and model versions produced it.
@@ -291,7 +310,7 @@ function caseResult(c, groups) {
     ? `, about $${m < 950 ? `${fmt(m, 0)} million` : `${fmt(m / 1000, 1)} billion`} a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
   if (c.on_top_of) {
     const t = c.on_top_of;
-    p.append(document.createTextNode(` ${c.short || c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
+    p.append(document.createTextNode(` ${c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
       `$${fmt(c.average_cost_from_published, 1)} per MWh in all, against $${fmt(t.average_cost_from_published, 1)} from ${t.label} alone${yr}.`));
   } else {
     p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
@@ -471,7 +490,7 @@ function render(data) {
     if (window.innerWidth === lastW) return;
     lastW = window.innerWidth;
     clearTimeout(timer);
-    timer = setTimeout(() => drawCharts(data), 150);
+    timer = setTimeout(() => { drawCharts(data); fitLabels(document.getElementById("cards")); }, 150);
   });
   // Show the jump bar once the header has scrolled away.
   const jump = document.getElementById("jump"), header = document.getElementById("top");

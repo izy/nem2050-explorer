@@ -4,216 +4,6 @@
    "being_checked": 0,
    "cases": [
     {
-     "annual_change_m": 2273.0,
-     "annual_change_pct": 7.07,
-     "average_cost_from_published": 136.41,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "low",
-     "change_pct": 7.07,
-     "change_per_mwh": 9.012,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "capital cost of large-scale nuclear × 0.697"
-       },
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.697 of the data's"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 15 down",
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
-       "fixed cost in the objective 0 → 4,887 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "effect_per_mwh": 9.01,
-     "emissions_mt": 56.96,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match."
-     },
-     "label": "$6,700 per kilowatt, with the first three nuclear plants built",
-     "mix_moves": [
-      [
-       "Nuclear",
-       12.0
-      ],
-      [
-       "Wind",
-       -9.0
-      ],
-      [
-       "Coal",
-       3.8
-      ],
-      [
-       "Gas",
-       -3.5
-      ],
-      [
-       "Solar",
-       -3.3
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 21.38,
-      "Gas": 6.24,
-      "Hydro": 6.38,
-      "Hydrogen": 0.0,
-      "Nuclear": 12.0,
-      "Solar": 12.32,
-      "Wind": 41.68
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 0.000103,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C02/low",
-     "short": "Cheaper nuclear, first plants built",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C02/low"
-     }
-    },
-    {
-     "annual_change_m": 10214.0,
-     "annual_change_pct": 31.77,
-     "average_cost_from_published": 167.88,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "high",
-     "change_pct": 31.77,
-     "change_per_mwh": 40.499,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:dearer",
-        "text": "capital cost of large-scale nuclear × 2.5"
-       },
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 2.5 of the data's"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 15 up",
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
-       "fixed cost in the objective 0 → 12,743 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "effect_per_mwh": 40.48,
-     "emissions_mt": 55.88,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW and its first-of-a-kind cost scaled to match."
-     },
-     "label": "$24,000 per kilowatt, with the first three nuclear plants built",
-     "mix_moves": [
-      [
-       "Nuclear",
-       7.5
-      ],
-      [
-       "Wind",
-       -5.1
-      ],
-      [
-       "Solar",
-       -2.6
-      ],
-      [
-       "Coal",
-       1.6
-      ],
-      [
-       "Gas",
-       -1.5
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 19.18,
-      "Gas": 8.33,
-      "Hydro": 6.36,
-      "Hydrogen": 0.0,
-      "Nuclear": 7.46,
-      "Solar": 13.07,
-      "Wind": 45.61
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 2.2e-05,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C02/high",
-     "short": "Dearer nuclear, first plants built",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C02/high"
-     }
-    }
-   ],
-   "csiro": "About $9,600 per kilowatt.",
-   "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
-   "id": "C02",
-   "range_pct": [
-    7.07,
-    31.77
-   ],
-   "short_title": "Nuclear build cost",
-   "tested": 2,
-   "title": "What a nuclear plant costs to build",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
      "annual_change_m": -9539.0,
      "annual_change_pct": -29.671,
      "average_cost_from_published": 89.6,
@@ -1064,6 +854,199 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -1405.0,
+     "annual_change_pct": -4.371,
+     "average_cost_from_published": 136.41,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "low",
+     "change_pct": -4.371,
+     "change_per_mwh": -5.572,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "capital cost of large-scale nuclear × 0.697"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.697 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 4,887 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -5.569,
+     "emissions_mt": 56.96,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match."
+     },
+     "label": "If every nuclear plant, the first ones included, costs $6,700 per kilowatt",
+     "mix_moves": [
+      [
+       "Nuclear",
+       4.5
+      ],
+      [
+       "Wind",
+       -3.9
+      ],
+      [
+       "Coal",
+       2.2
+      ],
+      [
+       "Gas",
+       -2.1
+      ],
+      [
+       "Solar",
+       -0.8
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 21.38,
+      "Gas": 6.24,
+      "Hydro": 6.38,
+      "Hydrogen": 0.0,
+      "Nuclear": 12.0,
+      "Solar": 12.32,
+      "Wind": 41.68
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants at CSIRO's costs",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.000103,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C02/low",
+     "short": "$6,700/kW for all",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C02/low"
+     }
+    },
+    {
+     "annual_change_m": 6536.0,
+     "annual_change_pct": 20.329,
+     "average_cost_from_published": 167.88,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "high",
+     "change_pct": 20.329,
+     "change_per_mwh": 25.915,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "capital cost of large-scale nuclear × 2.5"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 2.5 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 12,743 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 25.9,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW and its first-of-a-kind cost scaled to match."
+     },
+     "label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.36,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants at CSIRO's costs",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 2.2e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C02/high",
+     "short": "$24,000/kW for all",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C02/high"
+     }
+    }
+   ],
+   "csiro": "About $9,600 per kilowatt.",
+   "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
+   "id": "C02",
+   "range_pct": [
+    -4.371,
+    20.329
+   ],
+   "short_title": "Nuclear build cost",
+   "tested": 2,
+   "title": "What a nuclear plant costs to build",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": 977.0,
      "annual_change_pct": 3.04,
      "average_cost_from_published": 131.27,
@@ -1859,7 +1842,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with an 80-year life for nuclear."
      },
-     "label": "Nuclear plants built and paid off over 80 years",
+     "label": "If nuclear plants are paid off over 80 years",
      "mix_moves": [],
      "mix_share_pct": {
       "Coal": 19.18,
@@ -1941,7 +1924,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with a 60-year life for nuclear."
      },
-     "label": "Nuclear plants built and paid off over 60 years",
+     "label": "If nuclear plants are paid off over 60 years",
      "mix_moves": [],
      "mix_share_pct": {
       "Coal": 19.18,
@@ -4249,7 +4232,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to a 60% capacity factor."
      },
-     "label": "At most 60% of the time, with the first three nuclear plants built",
+     "label": "If nuclear plants run at most 60% of the time",
      "mix_moves": [
       [
        "Nuclear",
@@ -4343,7 +4326,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear allowed up to a 93% capacity factor."
      },
-     "label": "Up to 93% of the time, with the first three nuclear plants built",
+     "label": "If nuclear plants can run up to 93% of the time",
      "mix_moves": [
       [
        "Nuclear",
@@ -4441,7 +4424,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to the world average 83% capacity factor."
      },
-     "label": "Nuclear plants built, running at most 83% of the time, the world average",
+     "label": "If nuclear plants run at most 83% of the time, the world average",
      "mix_moves": [
       [
        "Nuclear",
