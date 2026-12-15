@@ -9,11 +9,11 @@
   },
   "solver": {
     "name": "HiGHS HiPO",
-    "highs_build_run": "49064072095",
+    "highs_build_run": "49424059150",
     "ipm_optimality_tolerance": 1e-4,
     "presolve_rule_off": 4096,
     "threads": "6 on one slot",
-    "note": "the HiGHS build and tolerance of the 1e-4 references (hipo-correctors #5: v1.16.1, kMaxBadIter 1000); stop on stall as in every NUC solve"
+    "note": "the tolerance of the 1e-4 references; HiGHS v1.16.1 with kMaxBadIter 1000 and the time-limit answer, from ops highs-build run 49424059150 (kept to 14 Mar 2027; SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3, the same binary as run 49233724013, which batch C used). The file named hipo-correctors #5 (49064072095, kMaxBadIter 1000 only) until 15 Dec 2026. Stop on stall as in every NUC solve"
   },
   "gpu_checks": {
     "solver": "cuOpt PDLP 1e-6 on an H100, checks only, never a reference",
