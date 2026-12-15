@@ -1,0 +1,199 @@
+"""scripts/compare_trial.py's judging on small made-up run records: a case judged on its NUC answer
+alone (Isaac, 15 December 2026), a GPU answer against its NUC re-check (total cost within 0.1%; the
+46-row allowance rule is gone), the fixed mix thresholds, and scripts/build_site.py's use of both."""
+import copy
+import csv
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_site as b  # noqa: E402
+import compare_trial as ct  # noqa: E402
+
+GEN = {"Hydro": 17000, "Black coal USC": 0, "CCGT": 3000, "OCGT": 500, "Reciprocating gas": 200,
+       "Reciprocating hydrogen": 10, "Solar PV": 90000, "Onshore wind": 120000}
+TESTS = {"tests": {"C08": {"cases": {
+    "2012": {"weather_year": "2012", "intent": {"label": "The weather of 2012", "expected_cost": "either",
+                                                "rule": "x", "kinds": ["swapping data"]}},
+    "2013": {"changes": ["dearer"], "intent": {"label": "Dearer gas", "expected_cost": "up",
+                                               "rule": "x", "kinds": ["cost scaling"]}}}}}}
+RECORD = {"items": [{"kind": "data:swapped", "text": "weather year 2011 to 2012", "count": 3}],
+          "model": {}, "model_plain": ["1,234 coefficients differ"], "model_commit": "abc", "test_file_blob": "def"}
+TRIAL = {"scenario": "Ren70", "pass_test": {"set_by": "test"},
+         "nuc": {"run_id": "111", "base_run_id": "222"},
+         "assumptions": [{"test": "C08", "name": "Weather", "low": "2012", "high": "2013", "nuc_sample": None}]}
+
+
+def write_run(d: Path, objective: float, scale: float = 1.0, status: str = "Optimal", worst: float | None = 0.01,
+              accepted=None, gap=None, test=None, gpu: bool = False):
+    d.mkdir(parents=True, exist_ok=True)
+    rows = [("generation", k, "GWh", v * scale) for k, v in GEN.items()]
+    rows.append(("generation", "Total", "GWh", sum(GEN.values()) * scale))
+    rows += [("capacity", "Solar PV", "GW", 60.0), ("capacity", "Battery storage 4hrs", "GW", 10.0),
+             ("annual_cost", "Total", "2026 $m", objective / 1e6 * 0.99), ("average_cost", "Total", "2026 $/MWh", objective / 2.5e8),
+             ("emissions", "Total", "MtCO2e", 12.0 * scale)]
+    with open(d / "results.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["table", "item", "unit", "scenario", "value", "view"])
+        for t, i, u, v in rows:
+            w.writerow([t, i, u, "Ren70", v, "both"])
+    res = {"model_status": status, "objective": objective}
+    if worst is not None and not gpu:
+        res["hourly_balance"] = {"worst_mw": worst, "within_1mw": worst <= 1.0}
+    if accepted is not None:
+        res.update(time_limited_accepted=accepted, gap_at_time_limit=gap)
+    rec = {"result": res, "model_commit": "c0ffee", "scenario": "Ren70"}
+    if test:
+        rec["test"] = test
+    (d / "run-record.json").write_text(json.dumps(rec))
+    if gpu:
+        (d / "feasibility.json").write_text(json.dumps({"groups": {"hourly balance": {"worst": worst, "pass": worst <= 1.0}}}))
+
+
+class Batch(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.nuc, self.records = self.tmp / "nuc", self.tmp / "records"
+        for case in ("2012", "2013"):
+            (self.records / f"Ren70-C08-{case}").mkdir(parents=True)
+            rec = copy.deepcopy(RECORD)
+            if case == "2013":
+                rec["items"] = [{"kind": "cost:dearer", "text": "gas price × 1.5", "count": 4}]
+            (self.records / f"Ren70-C08-{case}" / "record.json").write_text(json.dumps(rec))
+        write_run(self.nuc / "Ren70", 32.4e9)
+
+    def case(self, case, **kw):
+        test = {"weather_year": case} if case == "2012" else {"changes": ["dearer"]}
+        write_run(self.nuc / f"Ren70-C08-{case}", test=test, **kw)
+
+    def judge(self, trial=None, gpu=None):
+        trial = copy.deepcopy(trial or TRIAL)
+        trial["_name"] = "batch-test.json"
+        return ct.judge(trial, gpu, self.nuc, self.nuc / "Ren70", self.records, TESTS["tests"], "blob",
+                        ct.fixed_mix_thresholds())
+
+    def cases(self, out):
+        return {c["case"]: c for c in out["assumptions"][0]["cases"]}
+
+    # NUC answers alone
+    def test_optimal_within_1mw_and_gate_pass_publishes(self):
+        self.case("2012", objective=31.5e9, scale=0.98)
+        self.case("2013", objective=32.6e9)
+        c = self.cases(self.judge())
+        self.assertEqual(c["2012"]["answer_from"], "nuc")
+        self.assertEqual(c["2012"]["publish"], "yes")
+        self.assertAlmostEqual(c["2012"]["change_vs_base"]["total_cost_pct"], (31.5 / 32.4 - 1) * 100, places=3)
+        self.assertEqual(c["2013"]["publish"], "yes")
+        self.assertTrue(c["2012"]["nuc_check"]["answer_is_nuc"])
+        self.assertEqual(c["2012"]["trace"]["nuc_run"], "111")
+
+    def test_against_the_expected_direction_is_held(self):
+        self.case("2013", objective=31.0e9)  # expected up, fell 4%
+        c = self.cases(self.judge())["2013"]
+        self.assertEqual((c["gate"], c["publish"]), ("held", "held"))
+        self.assertEqual(len(c["held_reason"]), 1, c["held_reason"])
+        self.assertIn("where the label expects up", c["held_reason"][0])
+
+    def test_time_limited_counts_only_under_1e4(self):
+        self.case("2012", objective=31.5e9, status="Time limit reached", accepted=True, gap=5e-5)
+        self.assertEqual(self.cases(self.judge())["2012"]["publish"], "yes")
+        self.case("2012", objective=31.5e9, status="Time limit reached", accepted=True, gap=2e-4)
+        self.assertTrue(self.cases(self.judge())["2012"]["publish"].startswith("no"))
+        self.case("2012", objective=31.5e9, status="Time limit reached", accepted=False, gap=5e-5)
+        self.assertTrue(self.cases(self.judge())["2012"]["publish"].startswith("no"))
+
+    def test_1mw_fails_or_missing(self):
+        self.case("2012", objective=31.5e9, worst=1.5)
+        self.assertIn("1 MW", self.cases(self.judge())["2012"]["publish"])
+        self.case("2012", objective=31.5e9, worst=None)
+        self.assertIn("1 MW", self.cases(self.judge())["2012"]["publish"])
+
+    def test_base_needs_1mw_or_stated_evidence(self):
+        write_run(self.nuc / "Ren70", 32.4e9, worst=None)
+        self.case("2012", objective=31.5e9)
+        self.assertEqual(self.cases(self.judge())["2012"]["publish"], "no: the NUC base fails its checks")
+        trial = copy.deepcopy(TRIAL)
+        trial["nuc"]["base_check"] = {"evidence": "agreed with a GPU base that passed 1 MW"}
+        out = self.judge(trial)
+        self.assertEqual(self.cases(out)["2012"]["publish"], "yes")
+        self.assertEqual(out["base"]["nuc_checks"]["one_mw_basis"], "agreed with a GPU base that passed 1 MW")
+
+    def test_mix_thresholds_are_the_trials(self):
+        self.case("2012", objective=31.5e9)
+        out = self.judge()
+        self.assertEqual(out["mix_thresholds"], json.loads((ROOT / "config/mix-thresholds.json").read_text())["thresholds_pp"])
+        self.assertEqual(out["mix_thresholds"], json.loads((ROOT / "data/results/trial-1/results.json").read_text())["mix_thresholds"])
+
+    # GPU answers against the NUC
+    def gpu_batch(self, nuc_obj):
+        gpu = self.tmp / "gpu"
+        write_run(gpu / "base", 32.4e9, worst=0.5, gpu=True)
+        write_run(gpu / "C08-2012", 31.5e9, scale=0.98, worst=0.6, gpu=True, test={"weather_year": "2012"})
+        # The NUC re-check: same total cost, but a reported row (Solar PV capacity) far apart. The 46-row
+        # allowance rule is superseded, so only total cost decides.
+        self.case("2012", objective=nuc_obj, scale=0.98)
+        with open(self.nuc / "Ren70-C08-2012" / "results.csv") as f:
+            text = f.read().replace("capacity,Solar PV,GW,Ren70,60.0", "capacity,Solar PV,GW,Ren70,75.0")
+        (self.nuc / "Ren70-C08-2012" / "results.csv").write_text(text)
+        trial = copy.deepcopy(TRIAL)
+        trial["assumptions"][0].update(high=None, nuc_sample="2012")
+        return self.cases(self.judge(trial, gpu))["2012"]
+
+    def test_gpu_agrees_on_total_cost_whatever_the_rows(self):
+        c = self.gpu_batch(31.5e9 * 1.0004)
+        self.assertEqual(c["answer_from"], "gpu")
+        self.assertTrue(c["nuc_check"]["agreement"]["agrees"])
+        self.assertNotIn("rows_outside_allowance", c["nuc_check"]["agreement"])
+        self.assertEqual(c["publish"], "yes")
+
+    def test_gpu_disagrees_beyond_0_1pct(self):
+        c = self.gpu_batch(31.5e9 * 1.002)
+        self.assertFalse(c["nuc_check"]["agreement"]["agrees"])
+        self.assertEqual(c["publish"], "no: the NUC re-check disagrees")
+
+
+class Site(unittest.TestCase):
+    """build_site.py shows a NUC answer only with a builders match, and measures it from the NUC base."""
+
+    def results(self, builders):
+        tmp = Path(tempfile.mkdtemp(dir=ROOT / "data/results"))
+        self.addCleanup(shutil.rmtree, tmp)
+        nuc = tmp / "nuc"
+        write_run(nuc / "Ren70", 32.4e9)
+        write_run(nuc / "Ren70-C08-2012", 31.5e9, scale=0.98, test={"weather_year": "2012"})
+        (tmp / "records" / "Ren70-C08-2012").mkdir(parents=True)
+        (tmp / "records" / "Ren70-C08-2012" / "record.json").write_text(json.dumps(RECORD))
+        trial = copy.deepcopy(TRIAL)
+        trial["assumptions"][0]["high"] = None
+        trial["_name"] = "t.json"
+        if builders is not None:
+            trial["builders"] = {"run": "1", "matched": builders}
+        out = ct.judge(trial, None, nuc, nuc / "Ren70", tmp / "records", TESTS["tests"], "blob", ct.fixed_mix_thresholds())
+        (tmp / "results.json").write_text(json.dumps(out))
+        return tmp / "results.json"
+
+    def show(self, path):
+        names = ["Coal", "Gas", "Hydrogen", "Nuclear", "Hydro", "Wind", "Solar"]
+        return b.trial_case(path, "C08", "2012", {"average_cost": 127.4}, names)
+
+    def test_nuc_answer_published_with_a_builders_match(self):
+        out = self.show(self.results(["C08:2012"]))
+        self.assertEqual(out["record"]["answer"], "nuc")
+        self.assertAlmostEqual(out["annual_change_pct"], (31.5 / 32.4 - 1) * 100, places=2)
+        self.assertEqual(out["trace"]["test_id"], "C08/2012")
+
+    def test_nuc_answer_refused_without_one(self):
+        with self.assertRaisesRegex(b.NotPublishable, "builders"):
+            self.show(self.results(None))
+        with self.assertRaisesRegex(b.NotPublishable, "builders"):
+            self.show(self.results(["C08:2013"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

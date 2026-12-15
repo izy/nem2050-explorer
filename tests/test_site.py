@@ -44,7 +44,7 @@ class DataFile(unittest.TestCase):
                     t = next(x for x in trial["assumptions"] if x["test"] == a["id"])
                     tc = next(x for x in t["cases"] if x["case"] == c["case"])
                     # Whether it is shown is decided by the build (InputChecks); here, that it exists.
-                    self.assertIn("gpu_checks", tc, (a["id"], c["case"]))
+                    self.assertTrue("gpu_checks" in tc or "checks" in tc, (a["id"], c["case"]))
                     self.assertEqual(trial["scenario"], content["base"]["scenario"])
                     continue
                 if c["confidence"] == "checked":
