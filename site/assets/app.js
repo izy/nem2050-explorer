@@ -174,7 +174,7 @@ function effect(c, base) {
   return c.effect_per_mwh != null ? c.effect_per_mwh : c.average_cost_from_published - base;
 }
 function caseName(c) {
-  return c.on_top_of ? `${c.short || c.label}, on top of ${c.on_top_of.label}` : (c.short || c.label);
+  return c.on_top_of ? `${c.short || c.label}, on top of first plants` : (c.short || c.label);
 }
 // 2. All assumptions in one chart. A double-checked result is a bar from the starting cost; the rest say why
 // there is no bar yet. Each row jumps to its card.
@@ -286,12 +286,13 @@ function caseResult(c, groups) {
   const box = el("div", { class: "case" });
   const p = el("p", { class: "result" });
   p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
-  const yr = c.annual_change_m != null
-    ? `, about $${fmt(Math.abs(c.annual_change_m) / 1000, 1)} billion a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
+  const m = c.annual_change_m != null ? Math.abs(c.annual_change_m) : null;
+  const yr = m != null
+    ? `, about $${m < 950 ? `${fmt(m, 0)} million` : `${fmt(m / 1000, 1)} billion`} a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
   if (c.on_top_of) {
     const t = c.on_top_of;
     p.append(document.createTextNode(` ${c.short || c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
-      `$${fmt(c.average_cost_from_published, 1)} per MWh in all, against $${fmt(t.average_cost_from_published, 1)} with ${t.label} alone${yr}.`));
+      `$${fmt(c.average_cost_from_published, 1)} per MWh in all, against $${fmt(t.average_cost_from_published, 1)} from ${t.label} alone${yr}.`));
   } else {
     p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
   }

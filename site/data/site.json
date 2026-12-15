@@ -1883,7 +1883,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def/results.json#C04/high",
-     "short": "Nuclear over 80 years",
+     "short": "80-year nuclear life",
      "trace": {
       "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
@@ -1965,7 +1965,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def/results.json#C04/nuclear_60",
-     "short": "Nuclear over 60 years",
+     "short": "60-year nuclear life",
      "trace": {
       "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
@@ -4290,7 +4290,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def/results.json#C03/low",
-     "short": "Nuclear runs 60% of the time",
+     "short": "60% of the time",
      "trace": {
       "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
@@ -4388,7 +4388,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def/results.json#C03/high",
-     "short": "Nuclear runs 93% of the time",
+     "short": "93% of the time",
      "trace": {
       "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
@@ -4482,7 +4482,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def/results.json#C03/world_average",
-     "short": "World-average running time",
+     "short": "83%, the world average",
      "trace": {
       "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",

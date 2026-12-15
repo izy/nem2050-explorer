@@ -243,7 +243,7 @@
             "case": "C01:csiro",
             "label": "building the first plants"
           },
-          "short": "Nuclear runs 60% of the time"
+          "short": "60% of the time"
         },
         {
           "case": "high",
@@ -254,7 +254,7 @@
             "case": "C01:csiro",
             "label": "building the first plants"
           },
-          "short": "Nuclear runs 93% of the time"
+          "short": "93% of the time"
         },
         {
           "case": "world_average",
@@ -265,7 +265,7 @@
             "case": "C01:csiro",
             "label": "building the first plants"
           },
-          "short": "World-average running time"
+          "short": "83%, the world average"
         }
       ],
       "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
@@ -291,7 +291,7 @@
             "case": "C01:csiro",
             "label": "building the first plants"
           },
-          "short": "Nuclear over 80 years"
+          "short": "80-year nuclear life"
         },
         {
           "case": "nuclear_60",
@@ -302,7 +302,7 @@
             "case": "C01:csiro",
             "label": "building the first plants"
           },
-          "short": "Nuclear over 60 years"
+          "short": "60-year nuclear life"
         },
         {
           "case": "plus_10",
