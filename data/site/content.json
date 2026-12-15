@@ -315,11 +315,102 @@
       "csiro": "2011, a costly year for the grid.",
       "cases": [
         {
+          "case": "2012",
+          "label": "The weather of 2012",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2012 weather"
+        },
+        {
+          "case": "2013",
+          "label": "The weather of 2013",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2013 weather"
+        },
+        {
+          "case": "2014",
+          "label": "The weather of 2014",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2014 weather"
+        },
+        {
+          "case": "2015",
+          "label": "The weather of 2015",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2015 weather"
+        },
+        {
+          "case": "2016",
+          "label": "The weather of 2016",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2016 weather"
+        },
+        {
+          "case": "2017",
+          "label": "The weather of 2017",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2017 weather"
+        },
+        {
+          "case": "2018",
+          "label": "The weather of 2018",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2018 weather"
+        },
+        {
           "case": "2019",
           "label": "The weather of 2019, a year with plenty of sun and wind",
           "confidence": "checked",
           "result": "data/results/trial-1/results.json",
           "short": "2019 weather"
+        },
+        {
+          "case": "2020",
+          "label": "The weather of 2020",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2020 weather"
+        },
+        {
+          "case": "2021",
+          "label": "The weather of 2021",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2021 weather"
+        },
+        {
+          "case": "2022",
+          "label": "The weather of 2022",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2022 weather"
+        },
+        {
+          "case": "2023",
+          "label": "The weather of 2023",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2023 weather"
+        },
+        {
+          "case": "2024",
+          "label": "The weather of 2024",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2024 weather"
+        },
+        {
+          "case": "2025",
+          "label": "The weather of 2025",
+          "confidence": "checked",
+          "result": "data/results/batch-c/results.json",
+          "short": "2025 weather"
         },
         {
           "case": "multi_year",

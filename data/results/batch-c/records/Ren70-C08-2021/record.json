@@ -1,0 +1,115 @@
+{
+ "test": "C08",
+ "case": "2021",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde"
+ },
+ "test_file_blob": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+ "model_commit": "a2330e6f5b8a477d6462cd34b4e857eef25f4d75",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Weather year 2021 instead of 2011.",
+  "expected_cost": "either",
+  "rule": "swaps data: so either direction",
+  "kinds": [
+   "swapping data"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "weather year 2021 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,691 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  }
+ ],
+ "plain": [
+  "weather year 2021 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,691 values) [structural; swapping data]"
+ ],
+ "kinds": [
+  "data:swapped"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecDemand": 65700,
+  "HydroChar": 8760,
+  "PeakDemand": 15,
+  "VREprofile": 109216
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199493
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 28716,
+    "down": 36984
+   },
+   "ConHydroInitSoC": {
+    "up": 0,
+    "down": 2
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 1452,
+    "down": 7308
+   },
+   "ConReserveMargin": {
+    "up": 1,
+    "down": 4
+   },
+   "ConMaxFossil": {
+    "up": 0,
+    "down": 1
+   },
+   "ConMinFossil": {
+    "up": 1,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 109216
+   },
+   "entries": 111877
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "right-hand sides changed: hourly demand balances 28,716 up and 36,984 down, hydro starting level 2 down, hydro storage balances 1,452 up and 7,308 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+  "111,877 coefficients changed, in wind and solar output rows (109,216 rows)"
+ ]
+}

@@ -1408,6 +1408,580 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -946.0,
+     "annual_change_pct": -2.942,
+     "average_cost_from_published": 123.8,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2012",
+     "change_pct": -2.824,
+     "change_per_mwh": -3.6,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2012 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,741 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,993 up and 35,707 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 4 up and 1 down",
+       "111,661 coefficients changed, in wind and solar output rows (109,266 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.45,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2012 instead of 2011."
+     },
+     "label": "The weather of 2012",
+     "mix_moves": [
+      [
+       "Solar",
+       1.4
+      ],
+      [
+       "Gas",
+       -0.9
+      ],
+      [
+       "Hydro",
+       -0.8
+      ],
+      [
+       "Coal",
+       0.5
+      ],
+      [
+       "Wind",
+       -0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.12,
+      "Gas": 8.91,
+      "Hydro": 5.47,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 17.07,
+      "Wind": 50.42
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2012",
+     "short": "2012 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2012"
+     }
+    },
+    {
+     "annual_change_m": -926.0,
+     "annual_change_pct": -2.88,
+     "average_cost_from_published": 123.74,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2013",
+     "change_pct": -2.874,
+     "change_per_mwh": -3.663,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2013 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,734 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,232 up and 36,468 down, hydro starting level 2 down, hydro storage balances 372 up and 8,388 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,931 coefficients changed, in wind and solar output rows (109,259 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.95,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2013 instead of 2011."
+     },
+     "label": "The weather of 2013",
+     "mix_moves": [
+      [
+       "Solar",
+       5.2
+      ],
+      [
+       "Wind",
+       -2.9
+      ],
+      [
+       "Hydro",
+       -1.8
+      ],
+      [
+       "Coal",
+       -0.6
+      ],
+      [
+       "Gas",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.98,
+      "Gas": 9.92,
+      "Hydro": 4.46,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 20.88,
+      "Wind": 47.77
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2013",
+     "short": "2013 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2013"
+     }
+    },
+    {
+     "annual_change_m": -1729.0,
+     "annual_change_pct": -5.376,
+     "average_cost_from_published": 120.57,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2014",
+     "change_pct": -5.365,
+     "change_per_mwh": -6.839,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2014 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,643 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,247 up and 37,453 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 3 up and 2 down",
+       "111,746 coefficients changed, in wind and solar output rows (109,168 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.39,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2014 instead of 2011."
+     },
+     "label": "The weather of 2014",
+     "mix_moves": [
+      [
+       "Solar",
+       0.8
+      ],
+      [
+       "Coal",
+       -0.4
+      ],
+      [
+       "Hydro",
+       -0.3
+      ],
+      [
+       "Wind",
+       -0.3
+      ],
+      [
+       "Gas",
+       0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.14,
+      "Gas": 10.02,
+      "Hydro": 5.99,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.44,
+      "Wind": 50.41
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1e-05,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2014",
+     "short": "2014 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2014"
+     }
+    },
+    {
+     "annual_change_m": -927.0,
+     "annual_change_pct": -2.885,
+     "average_cost_from_published": 123.76,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2015",
+     "change_pct": -2.859,
+     "change_per_mwh": -3.645,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2015 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,664 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,229 up and 37,471 down, hydro starting level 1 up and 1 down, hydro storage balances 744 up and 8,016 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 3 up and 2 down",
+       "111,996 coefficients changed, in wind and solar output rows (109,189 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.1,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2015 instead of 2011."
+     },
+     "label": "The weather of 2015",
+     "mix_moves": [
+      [
+       "Solar",
+       5.9
+      ],
+      [
+       "Wind",
+       -3.7
+      ],
+      [
+       "Hydro",
+       -1.8
+      ],
+      [
+       "Gas",
+       -0.3
+      ],
+      [
+       "Coal",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.5,
+      "Hydro": 4.48,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 21.6,
+      "Wind": 46.94
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2015",
+     "short": "2015 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2015"
+     }
+    },
+    {
+     "annual_change_m": -415.0,
+     "annual_change_pct": -1.29,
+     "average_cost_from_published": 126.04,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2016",
+     "change_pct": -1.069,
+     "change_per_mwh": -1.363,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2016 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,798 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,935 up and 36,765 down, hydro starting level 1 up and 1 down, hydro storage balances 1,092 up and 7,668 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,905 coefficients changed, in wind and solar output rows (109,323 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.02,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2016 instead of 2011."
+     },
+     "label": "The weather of 2016",
+     "mix_moves": [
+      [
+       "Solar",
+       5.2
+      ],
+      [
+       "Wind",
+       -2.9
+      ],
+      [
+       "Hydro",
+       -1.8
+      ],
+      [
+       "Gas",
+       -0.3
+      ],
+      [
+       "Coal",
+       -0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.41,
+      "Gas": 9.49,
+      "Hydro": 4.53,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 20.84,
+      "Wind": 47.73
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1e-06,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2016",
+     "short": "2016 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2016"
+     }
+    },
+    {
+     "annual_change_m": -257.0,
+     "annual_change_pct": -0.799,
+     "average_cost_from_published": 126.51,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2017",
+     "change_pct": -0.702,
+     "change_per_mwh": -0.895,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,305 up and 36,395 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,677 coefficients changed, in wind and solar output rows (109,125 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.39,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2017 instead of 2011."
+     },
+     "label": "The weather of 2017",
+     "mix_moves": [
+      [
+       "Solar",
+       5.7
+      ],
+      [
+       "Wind",
+       -4.7
+      ],
+      [
+       "Coal",
+       -1.8
+      ],
+      [
+       "Gas",
+       1.4
+      ],
+      [
+       "Hydro",
+       -0.5
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 15.78,
+      "Gas": 11.15,
+      "Hydro": 5.83,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 21.32,
+      "Wind": 45.93
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2017",
+     "short": "2017 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2017"
+     }
+    },
+    {
+     "annual_change_m": -1680.0,
+     "annual_change_pct": -5.226,
+     "average_cost_from_published": 120.9,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2018",
+     "change_pct": -5.099,
+     "change_per_mwh": -6.499,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2018 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,717 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,631 up and 37,069 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,897 coefficients changed, in wind and solar output rows (109,242 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.78,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2018 instead of 2011."
+     },
+     "label": "The weather of 2018",
+     "mix_moves": [
+      [
+       "Solar",
+       5.3
+      ],
+      [
+       "Wind",
+       -4.1
+      ],
+      [
+       "Hydro",
+       -0.9
+      ],
+      [
+       "Gas",
+       -0.6
+      ],
+      [
+       "Coal",
+       0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.8,
+      "Gas": 9.24,
+      "Hydro": 5.41,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 20.96,
+      "Wind": 46.6
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2018",
+     "short": "2018 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2018"
+     }
+    },
+    {
      "annual_change_m": -1782.0,
      "annual_change_pct": -5.542,
      "average_cost_from_published": 120.52,
@@ -1491,6 +2065,494 @@
      }
     },
     {
+     "annual_change_m": -1282.0,
+     "annual_change_pct": -3.988,
+     "average_cost_from_published": 122.62,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2020",
+     "change_pct": -3.755,
+     "change_per_mwh": -4.787,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2020 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,721 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,249 up and 37,451 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,859 coefficients changed, in wind and solar output rows (109,246 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.98,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2020 instead of 2011."
+     },
+     "label": "The weather of 2020",
+     "mix_moves": [
+      [
+       "Solar",
+       7.2
+      ],
+      [
+       "Wind",
+       -6.0
+      ],
+      [
+       "Hydro",
+       -0.7
+      ],
+      [
+       "Coal",
+       -0.3
+      ],
+      [
+       "Gas",
+       -0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.3,
+      "Gas": 9.6,
+      "Hydro": 5.6,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 22.88,
+      "Wind": 44.62
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 5e-06,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2020",
+     "short": "2020 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2020"
+     }
+    },
+    {
+     "annual_change_m": -930.0,
+     "annual_change_pct": -2.893,
+     "average_cost_from_published": 123.96,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2021",
+     "change_pct": -2.696,
+     "change_per_mwh": -3.437,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2021 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,691 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,716 up and 36,984 down, hydro starting level 2 down, hydro storage balances 1,452 up and 7,308 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,877 coefficients changed, in wind and solar output rows (109,216 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.71,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2021 instead of 2011."
+     },
+     "label": "The weather of 2021",
+     "mix_moves": [
+      [
+       "Solar",
+       5.2
+      ],
+      [
+       "Wind",
+       -3.4
+      ],
+      [
+       "Hydro",
+       -1.4
+      ],
+      [
+       "Coal",
+       -0.7
+      ],
+      [
+       "Gas",
+       0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.84,
+      "Gas": 10.12,
+      "Hydro": 4.89,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 20.88,
+      "Wind": 47.27
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 3.4e-05,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2021",
+     "short": "2021 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2021"
+     }
+    },
+    {
+     "annual_change_m": -1073.0,
+     "annual_change_pct": -3.336,
+     "average_cost_from_published": 123.43,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2022",
+     "change_pct": -3.119,
+     "change_per_mwh": -3.975,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2022 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,637 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,151 up and 36,549 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,646 coefficients changed, in wind and solar output rows (109,162 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.45,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2022 instead of 2011."
+     },
+     "label": "The weather of 2022",
+     "mix_moves": [
+      [
+       "Gas",
+       -1.2
+      ],
+      [
+       "Coal",
+       0.9
+      ],
+      [
+       "Solar",
+       0.8
+      ],
+      [
+       "Hydro",
+       -0.4
+      ],
+      [
+       "Wind",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.47,
+      "Gas": 8.64,
+      "Hydro": 5.87,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.48,
+      "Wind": 50.54
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.8e-05,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2022",
+     "short": "2022 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2022"
+     }
+    },
+    {
+     "annual_change_m": -348.0,
+     "annual_change_pct": -1.082,
+     "average_cost_from_published": 126.18,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2023",
+     "change_pct": -0.956,
+     "change_per_mwh": -1.219,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,385 up and 37,315 down, hydro starting level 2 down, hydro storage balances 1,824 up and 6,936 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 down",
+       "111,688 coefficients changed, in wind and solar output rows (109,224 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.47,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2023 instead of 2011."
+     },
+     "label": "The weather of 2023",
+     "mix_moves": [
+      [
+       "Solar",
+       2.3
+      ],
+      [
+       "Hydro",
+       -2.0
+      ],
+      [
+       "Gas",
+       -0.9
+      ],
+      [
+       "Coal",
+       0.6
+      ],
+      [
+       "Wind",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.17,
+      "Gas": 8.84,
+      "Hydro": 4.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 17.94,
+      "Wind": 50.76
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2023",
+     "short": "2023 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2023"
+     }
+    },
+    {
+     "annual_change_m": -488.0,
+     "annual_change_pct": -1.516,
+     "average_cost_from_published": 125.78,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2024",
+     "change_pct": -1.273,
+     "change_per_mwh": -1.623,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2024 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 179,397 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 28,910 up and 36,790 down, hydro starting level 1 up, hydro storage balances 372 up and 4,008 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "112,067 coefficients changed, in wind and solar output rows (109,302 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 54.68,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2024 instead of 2011."
+     },
+     "label": "The weather of 2024",
+     "mix_moves": [
+      [
+       "Solar",
+       9.5
+      ],
+      [
+       "Wind",
+       -7.4
+      ],
+      [
+       "Hydro",
+       -1.4
+      ],
+      [
+       "Coal",
+       -1.1
+      ],
+      [
+       "Gas",
+       0.4
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.47,
+      "Gas": 10.16,
+      "Hydro": 4.9,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 25.21,
+      "Wind": 43.26
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2024",
+     "short": "2024 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2024"
+     }
+    },
+    {
+     "annual_change_m": -845.0,
+     "annual_change_pct": -2.629,
+     "average_cost_from_published": 124.24,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "2025",
+     "change_pct": -2.481,
+     "change_per_mwh": -3.163,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "weather year 2025 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,589 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,021 up and 36,679 down, hydro starting level 1 up and 1 down, hydro storage balances 744 up and 8,016 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,837 coefficients changed, in wind and solar output rows (109,114 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "emissions_mt": 55.19,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Weather year 2025 instead of 2011."
+     },
+     "label": "The weather of 2025",
+     "mix_moves": [
+      [
+       "Solar",
+       5.5
+      ],
+      [
+       "Wind",
+       -3.2
+      ],
+      [
+       "Hydro",
+       -1.8
+      ],
+      [
+       "Gas",
+       -0.5
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.6,
+      "Gas": 9.3,
+      "Hydro": 4.46,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 21.17,
+      "Wind": 47.47
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49263275393",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c/results.json#C08/2025",
+     "short": "2025 weather",
+     "trace": {
+      "model_version": "6348b0bd18e52b1ccfc50fed0ade81642eeaf0bf",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C08/2025"
+     }
+    },
+    {
      "case": "multi_year",
      "confidence": "not_tested",
      "label": "Three different weather years in one run"
@@ -1501,10 +2563,10 @@
    "id": "C08",
    "range_pct": [
     -5.402,
-    -5.402
+    -0.702
    ],
    "short_title": "Weather year",
-   "tested": 1,
+   "tested": 14,
    "title": "Which year's weather",
    "why_it_matters": null
   },
@@ -2770,6 +3832,15 @@
    "Nuclear": 0.0,
    "Solar": 0.026,
    "Wind": 0.041
+  },
+  "data/results/batch-c/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
   },
   "data/results/trial-1/results.json": {
    "Coal": 0.007,
