@@ -240,6 +240,51 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     }
 
 
+def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
+           names: list[str]) -> dict:
+    """Measure a published case against another published case of the same scenario instead of the
+    base (Isaac, 16 December 2026: each nuclear assumption is shown on top of the first plants being
+    built, C01 csiro, not against Renewable 70%). Both answers must come from the same base solve.
+    The change stays a share of the base's average cost and annual cost, so it is comparable with
+    every other number on the site; the mix and emissions are compared with the reference case."""
+    def entry(p, t, k):
+        trial = json.loads(p.read_text())
+        a = next(x for x in trial["assumptions"] if x["test"] == t)
+        c = next(x for x in a["cases"] if x["case"] == k)
+        src, _chk, res, tb = answer(trial, c)
+        return trial, c, res, tb
+    _, c, res, tb = entry(path, test, case)
+    rtrial, rc, rres, rtb = entry(ref["path"], ref["test"], ref["case"])
+    if rtb != tb:
+        raise ValueError(f"{test} {case}: measured from {ref['test']} {ref['case']}, which has another base solve")
+    # Isaac, 16 December 2026: only where the case builds the same forced plants at the same
+    # first-of-a-kind costs as its reference; the change records must say exactly the same.
+    forced = lambda cc: sorted(i["text"] for i in (cc.get("change_record") or {}).get("items", []) if i["kind"].startswith("build:"))
+    if not forced(rc) or forced(c) != forced(rc):
+        raise ValueError(f"{test} {case}: its forced builds differ from {ref['test']} {ref['case']}'s, "
+                         f"so it can't be measured from it: {forced(c)} against {forced(rc)}")
+    d_avg = res["average_cost_per_mwh"] - rres["average_cost_per_mwh"]
+    pct_avg = d_avg / tb["average_cost_per_mwh"] * 100
+    d_ann = res["annual_cost_musd"] - rres["annual_cost_musd"]
+    thr = mix_thresholds(json.loads(path.read_text()))
+    share_pp = {n: res["generation_share_pct"].get(n, 0.0) - rres["generation_share_pct"].get(n, 0.0) for n in names}
+    moves = sorted(([n, rnd(v, 1)] for n, v in share_pp.items() if abs(v) > thr.get(n, 0.0) and abs(v) >= 0.05),
+                   key=lambda m: -abs(m[1]))
+    ref_pct = ref["item"]["change_pct"]
+    return item | {
+        "on_top_of": {"test_id": f"{ref['test']}/{ref['case']}", "label": ref_label, "change_pct": ref_pct,
+                      "average_cost_from_published": ref["item"]["average_cost_from_published"]},
+        "change_pct": rnd(pct_avg, 3),
+        "change_per_mwh": rnd(d_avg, 3),
+        "annual_change_pct": rnd(d_ann / tb["annual_cost_musd"] * 100, 3),
+        "annual_change_m": rnd(d_ann, 0),
+        "effect_per_mwh": rnd(base["average_cost"] * pct_avg / 100, 3),
+        "mix_moves": moves,
+        "base_mix_share_pct": {n: rnd(rres["generation_share_pct"].get(n, 0.0), 2) for n in names},
+        "base_emissions_mt": rnd(rres["emissions_mt"], 2),
+    }
+
+
 def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path = ROOT) -> dict:
     content = json.loads(content_path.read_text())
     t = load_targets(targets_path)
@@ -295,8 +340,22 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                 if c.get(k):
                     item[k] = c[k]
             if conf in SHOWN and c.get("result"):
+                names = [g["name"] for g in groups]
                 try:
-                    item.update(trial_case(root / c["result"], a["id"], c["case"], base, [g["name"] for g in groups]))
+                    item.update(trial_case(root / c["result"], a["id"], c["case"], base, names))
+                    if c.get("measured_from"):
+                        # The reference case must itself be published on the page.
+                        mf = c["measured_from"]
+                        rt, rk = mf["case"].split(":")
+                        rcontent = next(x for aa in content["assumptions"] if aa["id"] == rt
+                                        for x in aa["cases"] if x["case"] == rk)
+                        if rcontent.get("confidence") not in SHOWN or not rcontent.get("result"):
+                            raise NotPublishable(f"{a['id']} {c['case']}: its reference {mf['case']} is not published")
+                        ritem = trial_case(root / rcontent["result"], rt, rk, base, names)
+                        ritem["average_cost_from_published"] = rnd(base["average_cost"] * (1 + ritem["change_pct"] / 100), 2)
+                        item.update(on_top(item, root / c["result"], a["id"], c["case"],
+                                           {"path": root / rcontent["result"], "test": rt, "case": rk, "item": ritem},
+                                           mf["label"], base, names))
                 except NotPublishable:
                     item["confidence"] = "being_checked"
             elif conf in SHOWN:
@@ -319,6 +378,8 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                     "run_ref": c.get("run_ref"),
                     "record": run_meta(root / c["run"]),
                 })
+            if item["confidence"] in SHOWN and "effect_per_mwh" not in item:
+                item["effect_per_mwh"] = rnd(item["average_cost_from_published"] - base["average_cost"], 3)
             cases.append(item)
         tested = [c for c in cases if c["confidence"] in SHOWN]
         assumptions.append({

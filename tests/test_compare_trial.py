@@ -195,5 +195,54 @@ class Site(unittest.TestCase):
             self.show(self.results(["C08:2013"]))
 
 
+class OnTop(unittest.TestCase):
+    """Isaac, 16 December 2026: a nuclear case shown on top of the first plants being built (C01 csiro),
+    only where it forces the same plants at the same first-of-a-kind costs."""
+
+    def results(self, forced_case: str):
+        tmp = Path(tempfile.mkdtemp(dir=ROOT / "data/results"))
+        self.addCleanup(shutil.rmtree, tmp)
+        nuc = tmp / "nuc"
+        write_run(nuc / "Ren70", 32.4e9)
+        write_run(nuc / "Ren70-C08-2012", 36.1e9, scale=1.0, test={"weather_year": "2012"})   # the reference
+        write_run(nuc / "Ren70-C08-2013", 36.0e9, scale=1.0, test={"changes": ["dearer"]})    # on top of it
+        for case, forced in (("2012", "3 plants forced to build (2,600 MW)"), ("2013", forced_case)):
+            (tmp / "records" / f"Ren70-C08-{case}").mkdir(parents=True)
+            rec = copy.deepcopy(RECORD)
+            rec["items"] = [{"kind": "build:forced", "text": forced, "count": 3}]
+            (tmp / "records" / f"Ren70-C08-{case}" / "record.json").write_text(json.dumps(rec))
+        tests = copy.deepcopy(TESTS["tests"])
+        for k in ("2012", "2013"):
+            tests["C08"]["cases"][k]["intent"].update(expected_cost="either", kinds=["forcing a build"])
+        trial = copy.deepcopy(TRIAL)
+        trial["_name"] = "t.json"
+        trial["builders"] = {"run": "1", "matched": ["C08:2012", "C08:2013"]}
+        out = ct.judge(trial, None, nuc, nuc / "Ren70", tmp / "records", tests, "blob", ct.fixed_mix_thresholds())
+        (tmp / "results.json").write_text(json.dumps(out))
+        return tmp / "results.json"
+
+    def shown(self, path):
+        names = ["Coal", "Gas", "Hydrogen", "Nuclear", "Hydro", "Wind", "Solar"]
+        base = {"average_cost": 127.4}
+        ref = b.trial_case(path, "C08", "2012", base, names)
+        item = b.trial_case(path, "C08", "2013", base, names)
+        return ref, b.on_top(item, path, "C08", "2013", {"path": path, "test": "C08", "case": "2012", "item": ref},
+                             "building the first plants", base, names)
+
+    def test_measured_from_the_reference_as_a_share_of_the_base(self):
+        ref, c = self.shown(self.results("3 plants forced to build (2,600 MW)"))
+        self.assertGreater(ref["change_pct"], 10)
+        # average cost is objective / 2.5e8 in write_run: (36.0 - 36.1) / 32.4 of the base
+        self.assertAlmostEqual(c["change_pct"], (36.0 - 36.1) / 32.4 * 100, places=2)
+        self.assertAlmostEqual(c["effect_per_mwh"], 127.4 * c["change_pct"] / 100, places=2)
+        self.assertEqual(c["on_top_of"]["test_id"], "C08/2012")
+        self.assertEqual(c["on_top_of"]["change_pct"], ref["change_pct"])
+        self.assertEqual(c["mix_moves"], [])  # same mix as the reference
+
+    def test_refused_where_the_forced_plants_or_their_costs_differ(self):
+        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+            self.shown(self.results("3 plants forced to build (2,600 MW); their first-of-a-kind cost × 2.5 of the data's"))
+
+
 if __name__ == "__main__":
     unittest.main()

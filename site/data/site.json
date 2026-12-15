@@ -4,6 +4,216 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": 2273.0,
+     "annual_change_pct": 7.07,
+     "average_cost_from_published": 136.41,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": 7.07,
+     "change_per_mwh": 9.012,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "capital cost of large-scale nuclear × 0.697"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.697 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 4,887 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 9.01,
+     "emissions_mt": 56.96,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match."
+     },
+     "label": "$6,700 per kilowatt, with the first three nuclear plants built",
+     "mix_moves": [
+      [
+       "Nuclear",
+       12.0
+      ],
+      [
+       "Wind",
+       -9.0
+      ],
+      [
+       "Coal",
+       3.8
+      ],
+      [
+       "Gas",
+       -3.5
+      ],
+      [
+       "Solar",
+       -3.3
+      ],
+      [
+       "Hydro",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 21.38,
+      "Gas": 6.24,
+      "Hydro": 6.38,
+      "Hydrogen": 0.0,
+      "Nuclear": 12.0,
+      "Solar": 12.32,
+      "Wind": 41.68
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.000103,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C02/low",
+     "short": "Cheaper nuclear, first plants built",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C02/low"
+     }
+    },
+    {
+     "annual_change_m": 10214.0,
+     "annual_change_pct": 31.77,
+     "average_cost_from_published": 167.88,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "high",
+     "change_pct": 31.77,
+     "change_per_mwh": 40.499,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "capital cost of large-scale nuclear × 2.5"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 2.5 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 12,743 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 40.48,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW and its first-of-a-kind cost scaled to match."
+     },
+     "label": "$24,000 per kilowatt, with the first three nuclear plants built",
+     "mix_moves": [
+      [
+       "Nuclear",
+       7.5
+      ],
+      [
+       "Wind",
+       -5.1
+      ],
+      [
+       "Solar",
+       -2.6
+      ],
+      [
+       "Coal",
+       1.6
+      ],
+      [
+       "Gas",
+       -1.5
+      ],
+      [
+       "Hydro",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.36,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 2.2e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C02/high",
+     "short": "Dearer nuclear, first plants built",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C02/high"
+     }
+    }
+   ],
+   "csiro": "About $9,600 per kilowatt.",
+   "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
+   "id": "C02",
+   "range_pct": [
+    7.07,
+    31.77
+   ],
+   "short_title": "Nuclear build cost",
+   "tested": 2,
+   "title": "What a nuclear plant costs to build",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -9539.0,
      "annual_change_pct": -29.671,
      "average_cost_from_published": 89.6,
@@ -49,6 +259,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -37.8,
      "emissions_mt": 57.14,
      "intent": {
       "expected_cost": "down",
@@ -147,6 +358,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 30.46,
      "emissions_mt": 45.38,
      "intent": {
       "expected_cost": "up",
@@ -237,6 +449,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 10.88,
      "emissions_mt": 46.87,
      "intent": {
       "expected_cost": "up",
@@ -336,6 +549,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -0.15,
      "emissions_mt": 58.91,
      "intent": {
       "expected_cost": "down",
@@ -420,6 +634,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 1.99,
      "emissions_mt": 37.25,
      "intent": {
       "expected_cost": "either",
@@ -508,6 +723,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 2.66,
      "emissions_mt": 32.99,
      "intent": {
       "expected_cost": "either",
@@ -596,6 +812,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 12.35,
      "emissions_mt": 11.88,
      "intent": {
       "expected_cost": "either",
@@ -684,6 +901,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 28.21,
      "emissions_mt": 1.59,
      "intent": {
       "expected_cost": "either",
@@ -776,6 +994,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 11.47,
      "emissions_mt": 12.61,
      "intent": {
       "expected_cost": "either",
@@ -880,6 +1099,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 3.87,
      "emissions_mt": 55.89,
      "intent": {
       "expected_cost": "either",
@@ -972,6 +1192,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 18.14,
      "emissions_mt": 55.89,
      "intent": {
       "expected_cost": "either",
@@ -1064,6 +1285,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 14.58,
      "emissions_mt": 55.88,
      "intent": {
       "expected_cost": "either",
@@ -1129,648 +1351,6 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 2,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "being_checked",
-     "label": "At most 60% of the time, with the first three nuclear plants built",
-     "short": "Nuclear runs 60% of the time"
-    },
-    {
-     "annual_change_m": 3652.0,
-     "annual_change_pct": 11.358,
-     "average_cost_from_published": 141.87,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "high",
-     "change_pct": 11.358,
-     "change_per_mwh": 14.478,
-     "change_record": {
-      "items": [
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "limit:relaxed",
-        "text": "annual capacity factor cap: large-scale nuclear 0.9 → 0.93; small modular nuclear 0.9 → 0.93"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
-       }
-      ],
-      "model_plain": [
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,630 coefficients changed, in hourly output limits (87,600 rows), annual capacity factor limits (30 rows)",
-       "fixed cost in the objective 0 → 6,207 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 55.82,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear allowed up to a 93% capacity factor."
-     },
-     "label": "Up to 93% of the time, with the first three nuclear plants built",
-     "mix_moves": [
-      [
-       "Nuclear",
-       7.7
-      ],
-      [
-       "Wind",
-       -5.2
-      ],
-      [
-       "Solar",
-       -2.7
-      ],
-      [
-       "Coal",
-       1.5
-      ],
-      [
-       "Gas",
-       -1.3
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 19.05,
-      "Gas": 8.46,
-      "Hydro": 6.35,
-      "Hydrogen": 0.0,
-      "Nuclear": 7.66,
-      "Solar": 12.97,
-      "Wind": 45.51
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 3.4e-05,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C03/high",
-     "short": "Nuclear runs 93% of the time",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C03/high"
-     }
-    },
-    {
-     "case": "world_average",
-     "confidence": "being_checked",
-     "label": "Nuclear plants built, running at most 83% of the time, the world average",
-     "short": "World-average running time"
-    }
-   ],
-   "csiro": "Up to 90% of the time.",
-   "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
-   "id": "C03",
-   "range_pct": [
-    11.358,
-    11.358
-   ],
-   "short_title": "Nuclear running time",
-   "tested": 1,
-   "title": "How much of the time nuclear plants run",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "annual_change_m": 469.0,
-     "annual_change_pct": 1.46,
-     "average_cost_from_published": 129.26,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "low",
-     "change_pct": 1.46,
-     "change_per_mwh": 1.861,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:dearer",
-        "text": "annual capital charge of black coal and large-scale solar × 1.06"
-       },
-       {
-        "kind": "cost:dearer",
-        "text": "storage annual capital charge of 10-hour pumped hydro, 159-hour pumped hydro, 24-hour pumped hydro and 48-hour pumped hydro × 1.14"
-       },
-       {
-        "kind": "input",
-        "text": "economic life changed for 7 technologies (large-scale nuclear 30 → 25 years; small modular nuclear 30 → 25 years; large-scale solar 30 → 25 years; black coal 30 → 25 years; black coal with CCS 30 → 25 years; fixed offshore wind 30 → 25 years; …)"
-       },
-       {
-        "kind": "input",
-        "text": "storage economic life changed for 4 technologies (10-hour pumped hydro 40 → 25 years; 159-hour pumped hydro 40 → 25 years; 24-hour pumped hydro 40 → 25 years; 48-hour pumped hydro 40 → 25 years)"
-       },
-       {
-        "kind": "input",
-        "text": "annual capital charge of black coal with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 105 up, storage capacity 45 up"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 54.12,
-     "intent": {
-      "expected_cost": "up",
-      "label": "Economic life cut to 25 years for every technology with a longer one."
-     },
-     "label": "25 years",
-     "mix_moves": [
-      [
-       "Coal",
-       -2.5
-      ],
-      [
-       "Gas",
-       2.5
-      ],
-      [
-       "Wind",
-       1.4
-      ],
-      [
-       "Solar",
-       -1.4
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 15.06,
-      "Gas": 12.26,
-      "Hydro": 6.32,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 14.31,
-      "Wind": 52.05
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 6e-06,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C04/low",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C04/low"
-     }
-    },
-    {
-     "annual_change_m": 2953.0,
-     "annual_change_pct": 9.186,
-     "average_cost_from_published": 139.1,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "high",
-     "change_pct": 9.186,
-     "change_per_mwh": 11.71,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "annual capital charge of large-scale nuclear and small modular nuclear × 0.873"
-       },
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
-       },
-       {
-        "kind": "input",
-        "text": "economic life changed for 2 technologies (large-scale nuclear 30 → 80 years; small modular nuclear 30 → 80 years)"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 30 down",
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
-       "fixed cost in the objective 0 → 5,482 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 55.88,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with an 80-year life for nuclear."
-     },
-     "label": "Nuclear plants built and paid off over 80 years",
-     "mix_moves": [
-      [
-       "Nuclear",
-       7.5
-      ],
-      [
-       "Wind",
-       -5.1
-      ],
-      [
-       "Solar",
-       -2.6
-      ],
-      [
-       "Coal",
-       1.6
-      ],
-      [
-       "Gas",
-       -1.5
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 19.18,
-      "Gas": 8.33,
-      "Hydro": 6.36,
-      "Hydrogen": 0.0,
-      "Nuclear": 7.46,
-      "Solar": 13.07,
-      "Wind": 45.6
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 0.000156,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C04/high",
-     "short": "Nuclear over 80 years",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C04/high"
-     }
-    },
-    {
-     "annual_change_m": 3018.0,
-     "annual_change_pct": 9.387,
-     "average_cost_from_published": 139.36,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "nuclear_60",
-     "change_pct": 9.387,
-     "change_per_mwh": 11.966,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "annual capital charge of large-scale nuclear and small modular nuclear × 0.884"
-       },
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
-       },
-       {
-        "kind": "input",
-        "text": "economic life changed for 2 technologies (large-scale nuclear 30 → 60 years; small modular nuclear 30 → 60 years)"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 30 down",
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
-       "fixed cost in the objective 0 → 5,546 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 55.88,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with a 60-year life for nuclear."
-     },
-     "label": "Nuclear plants built and paid off over 60 years",
-     "mix_moves": [
-      [
-       "Nuclear",
-       7.5
-      ],
-      [
-       "Wind",
-       -5.1
-      ],
-      [
-       "Solar",
-       -2.6
-      ],
-      [
-       "Coal",
-       1.6
-      ],
-      [
-       "Gas",
-       -1.5
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 19.18,
-      "Gas": 8.33,
-      "Hydro": 6.36,
-      "Hydrogen": 0.0,
-      "Nuclear": 7.46,
-      "Solar": 13.07,
-      "Wind": 45.61
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 7.4e-05,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C04/nuclear_60",
-     "short": "Nuclear over 60 years",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C04/nuclear_60"
-     }
-    },
-    {
-     "annual_change_m": -2034.0,
-     "annual_change_pct": -6.327,
-     "average_cost_from_published": 119.34,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "plus_10",
-     "change_pct": -6.327,
-     "change_per_mwh": -8.065,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "annual capital charge of 7 technologies × 0.9 to 0.931"
-       },
-       {
-        "kind": "cost:cheaper",
-        "text": "storage annual capital charge of 7 technologies × 0.854 to 0.966"
-       },
-       {
-        "kind": "input",
-        "text": "economic life changed for 13 technologies (combined-cycle gas 25 → 35 years; combined-cycle gas with CCS 25 → 35 years; large-scale nuclear 30 → 40 years; small modular nuclear 30 → 40 years; open-cycle gas 25 → 35 years; gas engines 25 → 35 years; …)"
-       },
-       {
-        "kind": "input",
-        "text": "storage economic life changed for 7 technologies (2-hour batteries 20 → 30 years; 4-hour batteries 20 → 30 years; 8-hour batteries 20 → 30 years; 10-hour pumped hydro 40 → 50 years; 159-hour pumped hydro 40 → 50 years; 24-hour pumped hydro 40 → 50 years; …)"
-       },
-       {
-        "kind": "input",
-        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 195 down, storage capacity 90 down"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 56.05,
-     "intent": {
-      "expected_cost": "down",
-      "label": "Every technology's economic life 10 years longer."
-     },
-     "label": "Every kind of plant paid off over 10 more years",
-     "mix_moves": [
-      [
-       "Gas",
-       -1.1
-      ],
-      [
-       "Coal",
-       1.0
-      ],
-      [
-       "Wind",
-       0.2
-      ],
-      [
-       "Solar",
-       -0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 18.61,
-      "Gas": 8.72,
-      "Hydro": 6.29,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.53,
-      "Wind": 50.84
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 8e-06,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C04/plus_10",
-     "short": "10 more years for all",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C04/plus_10"
-     }
-    }
-   ],
-   "csiro": "25 to 30 years.",
-   "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
-   "id": "C04",
-   "range_pct": [
-    -6.327,
-    9.387
-   ],
-   "short_title": "Pay-off period",
-   "tested": 4,
-   "title": "How long power plants are paid off over",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 1,
-   "cases": [
-    {
-     "annual_change_m": 2273.0,
-     "annual_change_pct": 7.07,
-     "average_cost_from_published": 136.41,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "low",
-     "change_pct": 7.07,
-     "change_per_mwh": 9.012,
-     "change_record": {
-      "items": [
-       {
-        "kind": "cost:cheaper",
-        "text": "capital cost of large-scale nuclear × 0.697"
-       },
-       {
-        "kind": "option:added",
-        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
-       },
-       {
-        "kind": "build:forced",
-        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.697 of the data's"
-       }
-      ],
-      "model_plain": [
-       "costs changed: generating capacity 15 down",
-       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
-       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
-       "fixed cost in the objective 0 → 4,887 $m a year"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "emissions_mt": 56.96,
-     "intent": {
-      "expected_cost": "either",
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match."
-     },
-     "label": "$6,700 per kilowatt, with the first three nuclear plants built",
-     "mix_moves": [
-      [
-       "Nuclear",
-       12.0
-      ],
-      [
-       "Wind",
-       -9.0
-      ],
-      [
-       "Coal",
-       3.8
-      ],
-      [
-       "Gas",
-       -3.5
-      ],
-      [
-       "Solar",
-       -3.3
-      ],
-      [
-       "Hydro",
-       0.1
-      ]
-     ],
-     "mix_share_pct": {
-      "Coal": 21.38,
-      "Gas": 6.24,
-      "Hydro": 6.38,
-      "Hydrogen": 0.0,
-      "Nuclear": 12.0,
-      "Solar": 12.32,
-      "Wind": 41.68
-     },
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 0.000103,
-      "nuc_run_id": "49428352244",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-def/results.json#C02/low",
-     "short": "Cheaper nuclear, first plants built",
-     "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C02/low"
-     }
-    },
-    {
-     "case": "high",
-     "confidence": "being_checked",
-     "label": "$24,000 per kilowatt, with the first three nuclear plants built",
-     "short": "Dearer nuclear, first plants built"
-    }
-   ],
-   "csiro": "About $9,600 per kilowatt.",
-   "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
-   "id": "C02",
-   "range_pct": [
-    7.07,
-    7.07
-   ],
-   "short_title": "Nuclear build cost",
-   "tested": 1,
-   "title": "What a nuclear plant costs to build",
-   "why_it_matters": null
-  },
-  {
    "being_checked": 0,
    "cases": [
     {
@@ -1807,6 +1387,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -8.21,
      "emissions_mt": 46.0,
      "intent": {
       "expected_cost": "down",
@@ -1889,6 +1470,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 3.1,
      "emissions_mt": 56.19,
      "intent": {
       "expected_cost": "up",
@@ -1968,6 +1550,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.97,
      "emissions_mt": 58.02,
      "intent": {
       "expected_cost": "up",
@@ -2065,6 +1648,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -8.1,
      "emissions_mt": 45.91,
      "intent": {
       "expected_cost": "down",
@@ -2132,6 +1716,373 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": 469.0,
+     "annual_change_pct": 1.46,
+     "average_cost_from_published": 129.26,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "low",
+     "change_pct": 1.46,
+     "change_per_mwh": 1.861,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "annual capital charge of black coal and large-scale solar × 1.06"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "storage annual capital charge of 10-hour pumped hydro, 159-hour pumped hydro, 24-hour pumped hydro and 48-hour pumped hydro × 1.14"
+       },
+       {
+        "kind": "input",
+        "text": "economic life changed for 7 technologies (large-scale nuclear 30 → 25 years; small modular nuclear 30 → 25 years; large-scale solar 30 → 25 years; black coal 30 → 25 years; black coal with CCS 30 → 25 years; fixed offshore wind 30 → 25 years; …)"
+       },
+       {
+        "kind": "input",
+        "text": "storage economic life changed for 4 technologies (10-hour pumped hydro 40 → 25 years; 159-hour pumped hydro 40 → 25 years; 24-hour pumped hydro 40 → 25 years; 48-hour pumped hydro 40 → 25 years)"
+       },
+       {
+        "kind": "input",
+        "text": "annual capital charge of black coal with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 105 up, storage capacity 45 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 1.86,
+     "emissions_mt": 54.12,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Economic life cut to 25 years for every technology with a longer one."
+     },
+     "label": "25 years",
+     "mix_moves": [
+      [
+       "Coal",
+       -2.5
+      ],
+      [
+       "Gas",
+       2.5
+      ],
+      [
+       "Wind",
+       1.4
+      ],
+      [
+       "Solar",
+       -1.4
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 15.06,
+      "Gas": 12.26,
+      "Hydro": 6.32,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.31,
+      "Wind": 52.05
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 6e-06,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C04/low",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C04/low"
+     }
+    },
+    {
+     "annual_change_m": -725.0,
+     "annual_change_pct": -2.255,
+     "average_cost_from_published": 139.1,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "high",
+     "change_pct": -2.255,
+     "change_per_mwh": -2.874,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "annual capital charge of large-scale nuclear and small modular nuclear × 0.873"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       },
+       {
+        "kind": "input",
+        "text": "economic life changed for 2 technologies (large-scale nuclear 30 → 80 years; small modular nuclear 30 → 80 years)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 30 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 5,482 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.872,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with an 80-year life for nuclear."
+     },
+     "label": "Nuclear plants built and paid off over 80 years",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.36,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.6
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.000156,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C04/high",
+     "short": "Nuclear over 80 years",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C04/high"
+     }
+    },
+    {
+     "annual_change_m": -660.0,
+     "annual_change_pct": -2.054,
+     "average_cost_from_published": 139.36,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "nuclear_60",
+     "change_pct": -2.054,
+     "change_per_mwh": -2.618,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "annual capital charge of large-scale nuclear and small modular nuclear × 0.884"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       },
+       {
+        "kind": "input",
+        "text": "economic life changed for 2 technologies (large-scale nuclear 30 → 60 years; small modular nuclear 30 → 60 years)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 30 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 5,546 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.617,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with a 60-year life for nuclear."
+     },
+     "label": "Nuclear plants built and paid off over 60 years",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.36,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 7.4e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C04/nuclear_60",
+     "short": "Nuclear over 60 years",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C04/nuclear_60"
+     }
+    },
+    {
+     "annual_change_m": -2034.0,
+     "annual_change_pct": -6.327,
+     "average_cost_from_published": 119.34,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "plus_10",
+     "change_pct": -6.327,
+     "change_per_mwh": -8.065,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "annual capital charge of 7 technologies × 0.9 to 0.931"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "storage annual capital charge of 7 technologies × 0.854 to 0.966"
+       },
+       {
+        "kind": "input",
+        "text": "economic life changed for 13 technologies (combined-cycle gas 25 → 35 years; combined-cycle gas with CCS 25 → 35 years; large-scale nuclear 30 → 40 years; small modular nuclear 30 → 40 years; open-cycle gas 25 → 35 years; gas engines 25 → 35 years; …)"
+       },
+       {
+        "kind": "input",
+        "text": "storage economic life changed for 7 technologies (2-hour batteries 20 → 30 years; 4-hour batteries 20 → 30 years; 8-hour batteries 20 → 30 years; 10-hour pumped hydro 40 → 50 years; 159-hour pumped hydro 40 → 50 years; 24-hour pumped hydro 40 → 50 years; …)"
+       },
+       {
+        "kind": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 90 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -8.06,
+     "emissions_mt": 56.05,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Every technology's economic life 10 years longer."
+     },
+     "label": "Every kind of plant paid off over 10 more years",
+     "mix_moves": [
+      [
+       "Gas",
+       -1.1
+      ],
+      [
+       "Coal",
+       1.0
+      ],
+      [
+       "Wind",
+       0.2
+      ],
+      [
+       "Solar",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.61,
+      "Gas": 8.72,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.53,
+      "Wind": 50.84
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 8e-06,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C04/plus_10",
+     "short": "10 more years for all",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C04/plus_10"
+     }
+    }
+   ],
+   "csiro": "25 to 30 years.",
+   "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
+   "id": "C04",
+   "range_pct": [
+    -6.327,
+    1.46
+   ],
+   "short_title": "Pay-off period",
+   "tested": 4,
+   "title": "How long power plants are paid off over",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -527.0,
      "annual_change_pct": -1.64,
      "average_cost_from_published": 125.31,
@@ -2165,6 +2116,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -2.09,
      "emissions_mt": 55.8,
      "intent": {
       "expected_cost": "down",
@@ -2243,6 +2195,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 7.18,
      "emissions_mt": 54.75,
      "intent": {
       "expected_cost": "up",
@@ -2338,6 +2291,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.6,
      "emissions_mt": 55.45,
      "intent": {
       "expected_cost": "either",
@@ -2420,6 +2374,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.66,
      "emissions_mt": 54.95,
      "intent": {
       "expected_cost": "either",
@@ -2502,6 +2457,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -6.83,
      "emissions_mt": 54.39,
      "intent": {
       "expected_cost": "either",
@@ -2584,6 +2540,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.64,
      "emissions_mt": 55.1,
      "intent": {
       "expected_cost": "either",
@@ -2666,6 +2623,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -1.36,
      "emissions_mt": 55.02,
      "intent": {
       "expected_cost": "either",
@@ -2748,6 +2706,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -0.89,
      "emissions_mt": 54.39,
      "intent": {
       "expected_cost": "either",
@@ -2830,6 +2789,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -6.5,
      "emissions_mt": 54.78,
      "intent": {
       "expected_cost": "either",
@@ -2912,6 +2872,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -6.88,
      "emissions_mt": 54.35,
      "intent": {
       "expected_cost": "either",
@@ -2995,6 +2956,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -4.78,
      "emissions_mt": 54.98,
      "intent": {
       "expected_cost": "either",
@@ -3077,6 +3039,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.44,
      "emissions_mt": 54.71,
      "intent": {
       "expected_cost": "either",
@@ -3159,6 +3122,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.97,
      "emissions_mt": 55.45,
      "intent": {
       "expected_cost": "either",
@@ -3241,6 +3205,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -1.22,
      "emissions_mt": 55.47,
      "intent": {
       "expected_cost": "either",
@@ -3323,6 +3288,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -1.62,
      "emissions_mt": 54.68,
      "intent": {
       "expected_cost": "either",
@@ -3405,6 +3371,7 @@
       "structural": true
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.16,
      "emissions_mt": 55.19,
      "intent": {
       "expected_cost": "either",
@@ -3511,6 +3478,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -4.15,
      "emissions_mt": 55.49,
      "intent": {
       "expected_cost": "either",
@@ -3597,6 +3565,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 4.48,
      "emissions_mt": 55.44,
      "intent": {
       "expected_cost": "either",
@@ -3700,6 +3669,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -4.39,
      "emissions_mt": 55.59,
      "intent": {
       "expected_cost": "down",
@@ -3778,6 +3748,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 3.35,
      "emissions_mt": 45.2,
      "intent": {
       "expected_cost": "up",
@@ -3861,6 +3832,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 1.05,
      "emissions_mt": 54.09,
      "intent": {
       "expected_cost": "either",
@@ -3943,6 +3915,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -2.04,
      "emissions_mt": 51.65,
      "intent": {
       "expected_cost": "down",
@@ -4036,6 +4009,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 1.45,
      "emissions_mt": 55.56,
      "intent": {
       "expected_cost": "up",
@@ -4095,6 +4069,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -1.93,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "down",
@@ -4164,6 +4139,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -3.08,
      "emissions_mt": 55.72,
      "intent": {
       "expected_cost": "down",
@@ -4228,6 +4204,308 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": 602.0,
+     "annual_change_pct": 1.872,
+     "average_cost_from_published": 144.36,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "low",
+     "change_pct": 1.872,
+     "change_per_mwh": 2.386,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "annual capacity factor cap: large-scale nuclear 0.9 → 0.6; small modular nuclear 0.9 → 0.6"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,630 coefficients changed, in hourly output limits (87,600 rows), annual capacity factor limits (30 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 2.385,
+     "emissions_mt": 55.92,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to a 60% capacity factor."
+     },
+     "label": "At most 60% of the time, with the first three nuclear plants built",
+     "mix_moves": [
+      [
+       "Nuclear",
+       -2.5
+      ],
+      [
+       "Wind",
+       2.2
+      ],
+      [
+       "Solar",
+       0.5
+      ],
+      [
+       "Gas",
+       -0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.23,
+      "Gas": 8.16,
+      "Hydro": 6.32,
+      "Hydrogen": 0.0,
+      "Nuclear": 4.96,
+      "Solar": 13.53,
+      "Wind": 47.8
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 2.9e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C03/low",
+     "short": "Nuclear runs 60% of the time",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C03/low"
+     }
+    },
+    {
+     "annual_change_m": -27.0,
+     "annual_change_pct": -0.083,
+     "average_cost_from_published": 141.87,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "high",
+     "change_pct": -0.083,
+     "change_per_mwh": -0.106,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "limit:relaxed",
+        "text": "annual capacity factor cap: large-scale nuclear 0.9 → 0.93; small modular nuclear 0.9 → 0.93"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,630 coefficients changed, in hourly output limits (87,600 rows), annual capacity factor limits (30 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -0.106,
+     "emissions_mt": 55.82,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear allowed up to a 93% capacity factor."
+     },
+     "label": "Up to 93% of the time, with the first three nuclear plants built",
+     "mix_moves": [
+      [
+       "Nuclear",
+       0.2
+      ],
+      [
+       "Coal",
+       -0.1
+      ],
+      [
+       "Gas",
+       0.1
+      ],
+      [
+       "Wind",
+       -0.1
+      ],
+      [
+       "Solar",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.05,
+      "Gas": 8.46,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.66,
+      "Solar": 12.97,
+      "Wind": 45.51
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 3.4e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C03/high",
+     "short": "Nuclear runs 93% of the time",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C03/high"
+     }
+    },
+    {
+     "annual_change_m": 95.0,
+     "annual_change_pct": 0.296,
+     "average_cost_from_published": 142.35,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "world_average",
+     "change_pct": 0.297,
+     "change_per_mwh": 0.378,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "annual capacity factor cap: large-scale nuclear 0.9 → 0.83; small modular nuclear 0.9 → 0.83"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,630 coefficients changed, in hourly output limits (87,600 rows), annual capacity factor limits (30 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.378,
+     "emissions_mt": 56.01,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with nuclear limited to the world average 83% capacity factor."
+     },
+     "label": "Nuclear plants built, running at most 83% of the time, the world average",
+     "mix_moves": [
+      [
+       "Nuclear",
+       -0.6
+      ],
+      [
+       "Wind",
+       0.6
+      ],
+      [
+       "Gas",
+       -0.3
+      ],
+      [
+       "Coal",
+       0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.41,
+      "Gas": 8.06,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 6.89,
+      "Solar": 13.08,
+      "Wind": 46.23
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 6e-05,
+      "nuc_run_id": "49428352244",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-def/results.json#C03/world_average",
+     "short": "World-average running time",
+     "trace": {
+      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C03/world_average"
+     }
+    }
+   ],
+   "csiro": "Up to 90% of the time.",
+   "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
+   "id": "C03",
+   "range_pct": [
+    -0.083,
+    1.872
+   ],
+   "short_title": "Nuclear running time",
+   "tested": 3,
+   "title": "How much of the time nuclear plants run",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -528.0,
      "annual_change_pct": -1.642,
      "average_cost_from_published": 125.31,
@@ -4257,6 +4535,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -2.09,
      "emissions_mt": 55.5,
      "intent": {
       "expected_cost": "down",
@@ -4335,6 +4614,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.78,
      "emissions_mt": 55.42,
      "intent": {
       "expected_cost": "up",
@@ -4433,6 +4713,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -1.36,
      "emissions_mt": 55.6,
      "intent": {
       "expected_cost": "down",
@@ -4513,6 +4794,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 1.36,
      "emissions_mt": 55.48,
      "intent": {
       "expected_cost": "up",
@@ -4593,6 +4875,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -0.68,
      "emissions_mt": 55.58,
      "intent": {
       "expected_cost": "down",
@@ -4686,6 +4969,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": -0.25,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "down",
@@ -4745,6 +5029,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.51,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "up",
@@ -4817,6 +5102,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "down",
@@ -4894,6 +5180,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "up",
@@ -4976,6 +5263,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "down",
@@ -5035,6 +5323,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "up",
@@ -5094,6 +5383,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "up",
@@ -5160,6 +5450,7 @@
       "structural": false
      },
      "confidence": "checked",
+     "effect_per_mwh": 0.0,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "either",

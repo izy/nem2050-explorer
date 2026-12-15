@@ -221,8 +221,8 @@
         {
           "case": "high",
           "label": "$24,000 per kilowatt, with the first three nuclear plants built",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
           "short": "Dearer nuclear, first plants built"
         }
       ],
@@ -237,8 +237,12 @@
         {
           "case": "low",
           "label": "At most 60% of the time, with the first three nuclear plants built",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants"
+          },
           "short": "Nuclear runs 60% of the time"
         },
         {
@@ -246,13 +250,21 @@
           "label": "Up to 93% of the time, with the first three nuclear plants built",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants"
+          },
           "short": "Nuclear runs 93% of the time"
         },
         {
           "case": "world_average",
           "label": "Nuclear plants built, running at most 83% of the time, the world average",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #23 (waiting for Isaac: biggest mover)",
+          "confidence": "checked",
+          "result": "data/results/batch-def/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants"
+          },
           "short": "World-average running time"
         }
       ],
@@ -275,6 +287,10 @@
           "label": "Nuclear plants built and paid off over 80 years",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants"
+          },
           "short": "Nuclear over 80 years"
         },
         {
@@ -282,6 +298,10 @@
           "label": "Nuclear plants built and paid off over 60 years",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants"
+          },
           "short": "Nuclear over 60 years"
         },
         {
