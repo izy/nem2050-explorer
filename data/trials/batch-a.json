@@ -1,0 +1,42 @@
+{
+ "about": "Sweep 1, batch A's three cases (13 and 14 December 2026): C19 build_cap, C20 no_target and C06 mean_2h, from Renewable 70%, solved on the NUC only (pyomo-sem #12 to #14; stored in data/runs) and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check.",
+ "scenario": "Ren70",
+ "status": "judged by chat 3, 15 December 2026: none publishes yet. All three were solved before run_sem.py recorded the 1 MW hourly-balance check, so none has it; C06 mean_2h also has no change record or builders check, because both workflows lack its time-step files. They need a fresh NUC solve (and, for C06, the trace files in both workflows).",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026, 9:42 am (decision a): batch A's three cases publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same, or stands on the evidence in nuc.base_check"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49438910413), stored in data/results/batch-a/records",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "pyomo-sem #12 (C19, C20) and #14 (C06)",
+  "runs": "pyomo-sem #12 to #14: model 381aacc, linopy, HiGHS HiPO 1e-4; data/runs/pyomo-sem-12, -13, -14",
+  "base_run_id": "pyomo-sem #12",
+  "base": "data/runs/pyomo-sem-12/Ren70 (C06's own base, pyomo-sem #13, has the same total cost to within 1e-6)",
+  "base_check": {
+   "evidence": "solved before run_sem.py recorded the 1 MW check; its total cost agreed with trial batch 1's GPU base within 0.0014% (32,447.7 against 32,447.3 $m a year), and that GPU base passed the 1 MW check (worst hour 0.54 MW)",
+   "source": "data/results/trial-1/results.json (base.gpu_checks, base.total_cost_musd); data/runs/pyomo-sem-12/Ren70/run-record.json"
+  }
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49438735237",
+  "date": "15 December 2026",
+  "result": "C19 build_cap and C20 no_target: the Pyomo and linopy ports build the same LP. C06 mean_2h: the job failed, as the workflow has no trace files",
+  "matched": ["C19:build_cap", "C20:no_target"]
+ },
+ "assumptions": [
+  {"test": "C19", "name": "How fast we can build", "low": null, "high": null, "extra": ["build_cap"], "nuc_sample": null},
+  {"test": "C20", "name": "A fixed mix, or the cheapest mix", "low": null, "high": null, "extra": ["no_target"], "nuc_sample": null},
+  {"test": "C06", "name": "How finely the model looks at time", "low": null, "high": null, "extra": ["mean_2h"], "nuc_sample": null}
+ ]
+}
