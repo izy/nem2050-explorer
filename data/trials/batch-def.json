@@ -1,0 +1,161 @@
+{
+ "about": "Sweep 1, batches D, E and F (15 December 2026): 26 cases from Renewable 70% (nuclear: C01 to C04; system strength, regions, home batteries, the last few per cent and reliability: C07, C10, C15, C17, C18; coal and gas limits: C09). Solved on the NUC only, in one run with its own base, and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check.",
+ "scenario": "Ren70",
+ "status": "solved 15 December 2026 (pyomo-sem #23); judged by chat 3, 15 December 2026",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base (this run's own) passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026)",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49428386553), stored in data/results/batch-def/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "49428352244",
+  "runs": "pyomo-sem #23 (run 49428352244): model b3abf6d, linopy, split 60, two slots, 30-minute limit; records pyomo-records-49428352244",
+  "solver": "HiGHS HiPO 1e-4, presolve rule 4096 off, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "49428352244",
+  "base": "this run's own Renewable 70% solve (worst hour 0.0000025 MW); identical in total cost, generation, capacity, emissions and average cost to run 49200188721's base"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49442030335",
+  "date": "15 December 2026",
+  "result": "for every case, the Pyomo and linopy ports build the same LP on Renewable 70% (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C01:csiro",
+   "C02:low",
+   "C02:high",
+   "C03:low",
+   "C03:high",
+   "C03:world_average",
+   "C04:low",
+   "C04:high",
+   "C04:nuclear_60",
+   "C04:plus_10",
+   "C07:low",
+   "C07:high",
+   "C07:half",
+   "C09:low",
+   "C09:high",
+   "C10:low",
+   "C15:low",
+   "C15:high",
+   "C15:v2g",
+   "C17:low",
+   "C17:high",
+   "C17:no_hydrogen",
+   "C17:phes159",
+   "C18:low",
+   "C18:high",
+   "C18:unserved_energy"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "low": null,
+   "high": null,
+   "extra": [
+    "csiro"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C02",
+   "name": "What a nuclear plant costs to build",
+   "low": "low",
+   "high": "high",
+   "extra": [],
+   "nuc_sample": null
+  },
+  {
+   "test": "C03",
+   "name": "How much of the time nuclear plants run",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "world_average"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C04",
+   "name": "How long power plants are paid off over",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "nuclear_60",
+    "plus_10"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C07",
+   "name": "Keeping the grid stable",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "half"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C09",
+   "name": "Limits on coal and gas plants, and the coal price",
+   "low": "low",
+   "high": "high",
+   "extra": [],
+   "nuc_sample": null
+  },
+  {
+   "test": "C10",
+   "name": "How many regions the model uses",
+   "low": "low",
+   "high": null,
+   "extra": [],
+   "nuc_sample": null
+  },
+  {
+   "test": "C15",
+   "name": "Rooftop solar and home batteries",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "v2g"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C17",
+   "name": "Backup for the last few per cent",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "no_hydrogen",
+    "phes159"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C18",
+   "name": "How reliable the grid must be",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "unserved_energy"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}

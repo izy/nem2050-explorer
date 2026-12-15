@@ -1,0 +1,95 @@
+{
+ "test": "C07",
+ "case": "high",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde"
+ },
+ "test_file_blob": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+ "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "System strength cost doubled.",
+  "expected_cost": "up",
+  "rule": "makes something dearer: so cost cannot be lower",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "system strength cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 2,
+   "inputs": [
+    "IBRRemediationCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "system strength cost of large-scale solar and onshore wind × 2",
+   "count": 2,
+   "inputs": [
+    "IBRRemediationCost"
+   ]
+  }
+ ],
+ "plain": [
+  "system strength cost of large-scale solar and onshore wind × 2 [making something dearer]",
+  "system strength cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:dearer"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "IBRRemediationCost": 4
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 60,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 60 up"
+ ]
+}
