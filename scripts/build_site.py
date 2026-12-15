@@ -11,8 +11,10 @@ Joins three sources, all in this repository:
   GenCost 2026-27 scenarios (CC BY 4.0);
 - data/runs/<workflow>-<run number>/<case>/results.csv and run-record.json: our stored runs, as
   the ops workflows wrote them;
-- data/results/trial-*/results.json: trial batches of assumption tests, each case with its
-  checks and a publish flag; only cases marked publish "yes" are shown.
+- data/results/<batch>/results.json: batches of assumption tests (scripts/compare_trial.py), each
+  case with its checks and a publish flag; only cases marked publish "yes" are shown. A case's
+  answer is its GPU solve, checked against its assumption's NUC re-check, or (from 15 December
+  2026) its NUC solve alone, measured against the NUC base.
 
 A test case's effect is its run against its base run, both from our copy of the model and both
 in the SEM reporting view (the view CSIRO publishes), so a difference between our base and
@@ -135,12 +137,12 @@ def mix_thresholds(trial: dict) -> dict:
 def sample_agrees(trial: dict, a: dict) -> bool:
     """The assumption's own NUC sample agrees; or, where the batch records that its NUC cases stand
     as the sample for a case with none of its own, every NUC case solved in the batch agrees."""
-    own = a["nuc_sample"].get("agreement")
+    own = (a.get("nuc_sample") or {}).get("agreement")
     if own is not None:
         return bool(own["agrees"])
     if not trial["pass_test"].get("batch_sample_covers_unsampled"):
         return False
-    solved = [x["nuc_sample"]["agreement"] for x in trial["assumptions"] if x["nuc_sample"].get("agreement")]
+    solved = [x["nuc_sample"]["agreement"] for x in trial["assumptions"] if (x.get("nuc_sample") or {}).get("agreement")]
     return bool(solved) and all(g["agrees"] for g in solved)
 
 
@@ -152,23 +154,45 @@ class NotPublishable(Exception):
     against its expected direction. The page shows it as being checked, with no number."""
 
 
+def answer(trial: dict, c: dict) -> tuple[str, dict, dict, dict]:
+    """(where the answer came from, its checks, its summary, the base summary it is measured
+    against): the GPU solve and GPU base, or a NUC solve alone and the NUC base. Batches written
+    before 15 December 2026 have GPU answers only."""
+    src = c.get("answer_from", "gpu")
+    if src == "nuc":
+        return src, c["checks"], c["result"], trial["base"]["nuc"]
+    return src, c["gpu_checks"], c["gpu"], trial["base"]["gpu"]
+
+
+def nuc_base_passes(trial: dict) -> bool:
+    nc = trial["base"].get("nuc_checks") or {}
+    return bool(nc.get("optimal") and nc.get("within_1mw"))
+
+
 def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -> dict:
-    """A case from a trial batch's results.json (data/results/trial-*/), published only if the
-    batch marks it so: its own GPU answer passes (Optimal, hourly balance within 1 MW) and the
-    NUC re-solve of its assumption's sample case agrees."""
+    """A case from a batch's results.json (data/results/<batch>/), published only if the batch
+    marks it so and its checks hold here too: a GPU answer passes (Optimal, hourly balance within
+    1 MW) and the NUC re-solve of its assumption's sample case agrees; a NUC answer alone counts
+    (Optimal, or time-limited under a 1e-4 gap), is within 1 MW, and so is the NUC base."""
     trial = json.loads(path.read_text())
     a = next(x for x in trial["assumptions"] if x["test"] == test)
     c = next(x for x in a["cases"] if x["case"] == case)
-    chk = c["gpu_checks"]
+    if "gpu_checks" not in c and "checks" not in c:
+        raise NotPublishable(f"{test} {case}: not solved yet in {path}")
+    src, chk, res, tb = answer(trial, c)
     if c.get("gate", "pass") != "pass":
         raise NotPublishable(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
     own = c.get("nuc_check") or {}
-    if own.get("needed") and not (own.get("agreement") or {}).get("agrees"):
+    if src == "gpu" and own.get("needed") and not (own.get("agreement") or {}).get("agrees"):
         raise NotPublishable(f"{test} {case}: its own NUC re-check is needed and has not agreed yet")
-    if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"]
-            and sample_agrees(trial, a)):
+    checked = sample_agrees(trial, a) if src == "gpu" else nuc_base_passes(trial)
+    # Isaac, 15 December 2026: a case published from its NUC answer alone needs the builders workflow
+    # to have found that the Pyomo and linopy ports build the same LP for it (the batch's "builders").
+    matched = set((trial.get("builders") or {}).get("matched", []))
+    if (src == "nuc" or trial.get("builders")) and f"{test}:{case}" not in matched:
+        raise NotPublishable(f"{test} {case}: no builders check showing Pyomo and linopy build the same LP")
+    if not (c.get("publish") == "yes" and c.get("passes") and chk["optimal"] and chk["within_1mw"] and checked):
         raise NotPublishable(f"{test} {case}: not marked for publishing ({c.get('publish')!r}) in {path}")
-    tb = trial["base"]["gpu"]
     ch = c["change_vs_base"]
     intent = c.get("intent")
     if intent:
@@ -202,15 +226,17 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
         "annual_change_pct": rnd(ch["annual_cost_pct"], 3),
         "annual_change_m": rnd(ch["annual_cost_musd"], 0),
         "average_cost_from_published": rnd(base["average_cost"] * (1 + pct_avg / 100), 2),
-        "mix_share_pct": {n: rnd(c["gpu"]["generation_share_pct"].get(n, 0.0), 2) for n in names},
+        "mix_share_pct": {n: rnd(res["generation_share_pct"].get(n, 0.0), 2) for n in names},
         "base_mix_share_pct": {n: rnd(tb["generation_share_pct"].get(n, 0.0), 2) for n in names},
-        "emissions_mt": rnd(c["gpu"]["emissions_mt"], 2),
+        "emissions_mt": rnd(res["emissions_mt"], 2),
         "base_emissions_mt": rnd(tb["emissions_mt"], 2),
         "run": f"{'/'.join(path.parts[-4:])}#{test}/{case}",
-        "record": {"gpu_run_id": chk["run_id"], "summary": chk["summary"],
-                   "nuc_sample_case": a["nuc_sample"]["case"],
-                   "nuc_annual_cost_rel_diff": (a["nuc_sample"].get("agreement") or {}).get("annual_cost_rel_diff"),
-                   "nuc_sample": "own" if a["nuc_sample"].get("agreement") else "batch"},
+        "record": ({"gpu_run_id": chk["run_id"], "summary": chk["summary"],
+                    "nuc_sample_case": a["nuc_sample"]["case"],
+                    "nuc_annual_cost_rel_diff": (a["nuc_sample"].get("agreement") or {}).get("annual_cost_rel_diff"),
+                    "nuc_sample": "own" if a["nuc_sample"].get("agreement") else "batch"} if src == "gpu" else
+                   {"answer": "nuc", "nuc_run_id": chk["run_id"], "summary": chk["summary"],
+                    "hourly_balance_worst_mw": chk.get("hourly_balance_worst_mw")}),
     }
 
 

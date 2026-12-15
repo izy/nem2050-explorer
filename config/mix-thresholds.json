@@ -1,0 +1,6 @@
+{
+ "about": "Fixed mix thresholds (Isaac, 14 December 2026, 4:15 pm; kept fixed at the trial's values, 15 December 2026, reading R5): per technology group, the largest 2050 generation share gap, in percentage points, between GPU and NUC answers of the same case that agree on total cost, from trial batch 1 (data/results/trial-1/results.json, 12 pairs). A change in a technology's share is stated on the site only when it is bigger than this. scripts/compare_trial.py writes these into every batch's results.json, for both GPU and NUC answers.",
+ "source": "data/results/trial-1/results.json",
+ "pairs": 12,
+ "thresholds_pp": {"Coal": 0.007, "Gas": 0.008, "Hydro": 0.03, "Hydrogen": 0.0, "Nuclear": 0.001, "Solar": 0.008, "Wind": 0.021}
+}
