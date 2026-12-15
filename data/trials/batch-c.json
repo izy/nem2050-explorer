@@ -1,0 +1,81 @@
+{
+ "about": "Sweep 1, batch C (14 December 2026): CSIRO's model with each weather year from 2012 to 2025 in place of 2011, one at a time, from Renewable 70%, except 2019 (in trial batch 1). Solved on the NUC only, and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check. Cases are from data/assumptions/test-scenarios.json; the order is data/sweeps/sweep-1.json's.",
+ "scenario": "Ren70",
+ "status": "solved 14 December 2026 (pyomo-sem #21); judged and published by chat 3, 15 December 2026",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026, 9:42 am (decision a): batch C publishes from the NUC answers alone, with the builders workflow (Pyomo and linopy build the same model) as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same, or stands on the evidence in nuc.base_check"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "intent": "each case's hand-written label, expected direction of total cost (up, down or either) and kinds of change, in data/assumptions/test-scenarios.json, written before the run",
+   "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow, explorer run 49263280033), stored in data/results/batch-c/records",
+   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
+   "mix": "a mix change is stated only when bigger than the technology's threshold, fixed at trial batch 1's values (config/mix-thresholds.json)",
+   "tracing": "each published result carries its test ID, test-file version and model version"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "49263275393",
+  "runs": "pyomo-sem #21 (run 49263275393): model 6348b0b, linopy, split 60, two slots, 30-minute limit; records pyomo-records-49263275393",
+  "solver": "HiGHS HiPO 1e-4, presolve rule 4096 off, patched build of highs-build run 49233724013 (kMaxBadIter 1000 and the time-limit answer; SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "49200188721",
+  "base": "the Renewable 70% base solve of pyomo-sem run 49200188721 (model c06f998, linopy, split 60, HiGHS HiPO 1e-4 from highspy 1.16.1), the base run 49263275393 named. The built model is the same: models/ and the test file's C08 cases did not change between c06f998 and 6348b0b except run_sem.py's answer checks",
+  "base_check": {
+   "evidence": "solved before run_sem.py recorded the 1 MW check; its total cost agreed with trial batch 1's GPU base within 0.0014% (32,447.7 against 32,447.3 $m a year), and that GPU base passed the 1 MW check (worst hour 0.54 MW); it also matches all 46 of CSIRO's published Renewable 70% figures",
+   "source": "data/results/trial-1/results.json (base.nuc_agreement, base.gpu_checks); this run's run-record.json (result.checks)"
+  }
+ },
+ "assumptions": [
+  {
+   "test": "C08",
+   "name": "Which year's weather",
+   "low": null,
+   "high": null,
+   "extra": [
+    "2012",
+    "2013",
+    "2014",
+    "2015",
+    "2016",
+    "2017",
+    "2018",
+    "2020",
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025"
+   ],
+   "nuc_sample": null,
+   "note": "2011 (the control) and 2019 are in trial batch 1"
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49438735237",
+  "date": "15 December 2026",
+  "result": "for each case, the Pyomo and linopy ports build the same LP on Renewable 70% (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C08:2012",
+   "C08:2013",
+   "C08:2014",
+   "C08:2015",
+   "C08:2016",
+   "C08:2017",
+   "C08:2018",
+   "C08:2020",
+   "C08:2021",
+   "C08:2022",
+   "C08:2023",
+   "C08:2024",
+   "C08:2025"
+  ]
+ }
+}
