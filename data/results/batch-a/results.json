@@ -1,0 +1,542 @@
+{
+ "trial": "batch-a.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026, 9:42 am (decision a): batch A's three cases publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same, or stands on the evidence in nuc.base_check"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49438910413), stored in data/results/batch-a/records",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.419,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.574,
+    "Gas": 9.788,
+    "Hydrogen": 0.0,
+    "Hydro": 6.306,
+    "Solar": 15.664,
+    "Wind": 50.668,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.697,
+    "Gas": 16.443,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.961,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.472,
+    "Pumped hydro": 4.703
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.688,
+  "nuc_checks": {
+   "run_id": "pyomo-sem #12",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+   "highs_build": null,
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": null,
+   "within_1mw": true,
+   "one_mw_basis": "solved before run_sem.py recorded the 1 MW check; its total cost agreed with trial batch 1's GPU base within 0.0014% (32,447.7 against 32,447.3 $m a year), and that GPU base passed the 1 MW check (worst hour 0.54 MW)"
+  },
+  "nuc_agreement": null,
+  "nuc_base_check": {
+   "evidence": "solved before run_sem.py recorded the 1 MW check; its total cost agreed with trial batch 1's GPU base within 0.0014% (32,447.7 against 32,447.3 $m a year), and that GPU base passed the 1 MW check (worst hour 0.54 MW)",
+   "source": "data/results/trial-1/results.json (base.gpu_checks, base.total_cost_musd); data/runs/pyomo-sem-12/Ren70/run-record.json"
+  }
+ },
+ "assumptions": [
+  {
+   "test": "C19",
+   "name": "How fast we can build",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "build_cap",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32150.43,
+      "average_cost_per_mwh": 127.4742,
+      "generation_share_pct": {
+       "Coal": 17.577,
+       "Gas": 9.79,
+       "Hydrogen": 0.0,
+       "Hydro": 6.29,
+       "Solar": 15.667,
+       "Wind": 50.676,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.697,
+       "Gas": 16.443,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.962,
+       "Wind": 42.47,
+       "Nuclear": 0.0,
+       "Batteries": 22.473,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.553
+     },
+     "total_cost_musd": 32447.701,
+     "change_vs_base": {
+      "annual_cost_musd": 0.011,
+      "annual_cost_pct": 0.0,
+      "average_cost_per_mwh": 0.0,
+      "generation_share_pp": {
+       "Coal": 0.003,
+       "Gas": 0.002,
+       "Hydrogen": 0.0,
+       "Hydro": -0.016,
+       "Solar": 0.003,
+       "Wind": 0.008,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 0.0,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.001,
+       "Wind": -0.001,
+       "Nuclear": 0.0,
+       "Batteries": 0.001,
+       "Pumped hydro": 0.001
+      },
+      "total_cost_musd": 0.013,
+      "total_cost_pct": 0.0
+     },
+     "checks": {
+      "run_id": "pyomo-sem #12 (C19, C20) and #14 (C06)",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "highs_build": null,
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": null,
+      "within_1mw": false,
+      "one_mw_basis": "no 1 MW check recorded (solved before run_sem.py recorded it)"
+     },
+     "intent": {
+      "label": "A build limit: new large-scale solar and wind (onshore and offshore) together may total at most 144 GW, as if built at 6 GW a year from 2027 to 2050.",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new large-scale solar, onshore wind, fixed offshore wind, floating offshore wind capped at 144 GW in total",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1"
+      ],
+      "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/build_cap",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "run_test_file_sha256": "7acc3805a1a9b3c2d670d062744624d1d46fd972e2c997215ef1fdf99592afe3",
+      "nuc_run": "pyomo-sem #12 (C19, C20) and #14 (C06)"
+     },
+     "mix": {
+      "moves": {},
+      "text": "the mix barely moves"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": false,
+     "publish": "no: the 1 MW check failed or is missing",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C20",
+   "name": "A fixed mix, or the cheapest mix",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "no_target",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32112.651,
+      "average_cost_per_mwh": 127.3244,
+      "generation_share_pct": {
+       "Coal": 19.317,
+       "Gas": 9.688,
+       "Hydrogen": 0.0,
+       "Hydro": 6.326,
+       "Solar": 14.785,
+       "Wind": 49.884,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 9.514,
+       "Gas": 16.01,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 19.634,
+       "Wind": 41.523,
+       "Nuclear": 0.0,
+       "Batteries": 22.315,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 58.911
+     },
+     "total_cost_musd": 32437.864,
+     "change_vs_base": {
+      "annual_cost_musd": -37.768,
+      "annual_cost_pct": -0.117,
+      "average_cost_per_mwh": -0.1498,
+      "generation_share_pp": {
+       "Coal": 1.743,
+       "Gas": -0.1,
+       "Hydrogen": 0.0,
+       "Hydro": 0.02,
+       "Solar": -0.879,
+       "Wind": -0.784,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.817,
+       "Gas": -0.433,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -1.327,
+       "Wind": -0.948,
+       "Nuclear": 0.0,
+       "Batteries": -0.157,
+       "Pumped hydro": 0.001
+      },
+      "total_cost_musd": -9.824,
+      "total_cost_pct": -0.0303
+     },
+     "checks": {
+      "run_id": "pyomo-sem #12 (C19, C20) and #14 (C06)",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "highs_build": null,
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": null,
+      "within_1mw": false,
+      "one_mw_basis": "no 1 MW check recorded (solved before run_sem.py recorded it)"
+     },
+     "intent": {
+      "label": "No target and no carbon price: the 30% fossil share requirement is removed and the model builds whatever is cheapest.",
+      "expected_cost": "down",
+      "rule": "removes a limit",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1"
+      ],
+      "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/no_target",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "run_test_file_sha256": "7acc3805a1a9b3c2d670d062744624d1d46fd972e2c997215ef1fdf99592afe3",
+      "nuc_run": "pyomo-sem #12 (C19, C20) and #14 (C06)"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 1.74,
+       "Gas": -0.1,
+       "Solar": -0.88,
+       "Wind": -0.78
+      },
+      "text": "generation share: coal +1.7 points, solar −0.9 points, wind −0.8 points, gas −0.1 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": false,
+     "publish": "no: the 1 MW check failed or is missing",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C06",
+   "name": "How finely the model looks at time",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "mean_2h",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31784.689,
+      "average_cost_per_mwh": 126.0952,
+      "generation_share_pct": {
+       "Coal": 17.669,
+       "Gas": 9.716,
+       "Hydrogen": 0.0,
+       "Hydro": 6.294,
+       "Solar": 16.362,
+       "Wind": 49.959,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.732,
+       "Gas": 16.462,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 21.789,
+       "Wind": 41.896,
+       "Nuclear": 0.0,
+       "Batteries": 17.964,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.57
+     },
+     "total_cost_musd": 32083.157,
+     "change_vs_base": {
+      "annual_cost_musd": -365.73,
+      "annual_cost_pct": -1.138,
+      "average_cost_per_mwh": -1.379,
+      "generation_share_pp": {
+       "Coal": 0.095,
+       "Gas": -0.072,
+       "Hydrogen": 0.0,
+       "Hydro": -0.012,
+       "Solar": 0.698,
+       "Wind": -0.709,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.035,
+       "Gas": 0.019,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.828,
+       "Wind": -0.575,
+       "Nuclear": 0.0,
+       "Batteries": -4.508,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -364.532,
+      "total_cost_pct": -1.1234
+     },
+     "checks": {
+      "run_id": "pyomo-sem #12 (C19, C20) and #14 (C06)",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "highs_build": null,
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": null,
+      "within_1mw": false,
+      "one_mw_basis": "no 1 MW check recorded (solved before run_sem.py recorded it)"
+     },
+     "intent": {
+      "label": "The same 2-hour steps, but each step's demand, wind, solar and hydro inflow are the average of its four half-hours instead of the last half-hour alone.",
+      "expected_cost": "either",
+      "rule": "a different time series: either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": null,
+     "gate": "held",
+     "held_reason": [
+      "no change record"
+     ],
+     "trace": {
+      "test_id": "C06/mean_2h",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "381aacc1f4332089fbe43c3698b9ede8a6ba5104",
+      "run_test_file_sha256": "7acc3805a1a9b3c2d670d062744624d1d46fd972e2c997215ef1fdf99592afe3",
+      "nuc_run": "pyomo-sem #12 (C19, C20) and #14 (C06)"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.1,
+       "Gas": -0.07,
+       "Solar": 0.7,
+       "Wind": -0.71
+      },
+      "text": "generation share: wind −0.7 points, solar +0.7 points, coal +0.1 points, gas −0.07 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (swapping data)",
+       "expected cost 'either'",
+       "held",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": false,
+     "publish": "no: the 1 MW check failed or is missing",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49438735237",
+  "date": "15 December 2026",
+  "result": "C19 build_cap and C20 no_target: the Pyomo and linopy ports build the same LP. C06 mean_2h: the job failed, as the workflow has no trace files",
+  "matched": [
+   "C19:build_cap",
+   "C20:no_target"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C19 build_cap": {
+   "why": [
+    "covers its kind (changing a limit)",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C20 no_target": {
+   "why": [
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C06 mean_2h": {
+   "why": [
+    "covers its kind (swapping data)",
+    "expected cost 'either'",
+    "held",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_isaac": {
+  "held": [
+   {
+    "case": "C06 mean_2h",
+    "why": [
+     "no change record"
+    ]
+   }
+  ],
+  "not_passing": [
+   {
+    "case": "C19 build_cap",
+    "publish": "no: the 1 MW check failed or is missing"
+   },
+   {
+    "case": "C20 no_target",
+    "publish": "no: the 1 MW check failed or is missing"
+   },
+   {
+    "case": "C06 mean_2h",
+    "publish": "no: the 1 MW check failed or is missing"
+   }
+  ],
+  "biggest_movers": [
+   {
+    "case": "C06 mean_2h",
+    "total_cost_pct": -1.1234
+   },
+   {
+    "case": "C20 no_target",
+    "total_cost_pct": -0.0303
+   },
+   {
+    "case": "C19 build_cap",
+    "total_cost_pct": 0.0
+   }
+  ]
+ }
+}
