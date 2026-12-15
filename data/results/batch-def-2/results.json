@@ -1,0 +1,391 @@
+{
+ "trial": "batch-def-2.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base (this run's own) passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026)",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49428386553), stored in data/results/batch-def-2/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "49428352244",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C10",
+   "name": "How many regions the model uses",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30105.182,
+      "average_cost_per_mwh": 119.365,
+      "generation_share_pct": {
+       "Coal": 12.276,
+       "Gas": 15.919,
+       "Hydrogen": 0.0,
+       "Hydro": 6.526,
+       "Solar": 14.676,
+       "Wind": 50.603,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 5.856,
+       "Gas": 16.066,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 17.954,
+       "Wind": 38.566,
+       "Nuclear": 0.0,
+       "Batteries": 25.754,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 45.911
+     },
+     "total_cost_musd": 30305.363,
+     "change_vs_base": {
+      "annual_cost_musd": -2045.226,
+      "annual_cost_pct": -6.361,
+      "average_cost_per_mwh": -8.1092,
+      "generation_share_pp": {
+       "Coal": -5.302,
+       "Gas": 6.132,
+       "Hydrogen": 0.0,
+       "Hydro": 0.227,
+       "Solar": -0.989,
+       "Wind": -0.068,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -2.842,
+       "Gas": -0.375,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -3.008,
+       "Wind": -3.905,
+       "Nuclear": 0.0,
+       "Batteries": 3.281,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -2142.355,
+      "total_cost_pct": -6.6025
+     },
+     "checks": {
+      "run_id": "49470547254",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Each state run as one node: no limits or losses on links inside a state.",
+      "expected_cost": "down",
+      "rule": "relaxes or removes a limit: so cost cannot be higher",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "links within each state unlimited and lossless",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "time periods 4,380 → 0 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 4,835,948 and 3,351,210",
+       "rows added: ConElecDemandSupplyBalanceState 65,700",
+       "rows removed: transmission flow limits 157,680, hourly demand balances 65,700"
+      ],
+      "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C10/low",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "run_test_file_sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde",
+      "nuc_run": "49470547254"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -5.3,
+       "Gas": 6.13,
+       "Hydro": 0.23,
+       "Solar": -0.99,
+       "Wind": -0.07
+      },
+      "text": "generation share: gas +6.1 points, coal −5.3 points, solar −1.0 points, hydro +0.2 points, wind −0.07 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C18",
+   "name": "How reliable the grid must be",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "unserved_energy",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32150.481,
+      "average_cost_per_mwh": 127.4744,
+      "generation_share_pct": {
+       "Coal": 17.576,
+       "Gas": 9.788,
+       "Hydrogen": 0.0,
+       "Hydro": 6.301,
+       "Solar": 15.666,
+       "Wind": 50.67,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.697,
+       "Gas": 16.442,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.962,
+       "Wind": 42.47,
+       "Nuclear": 0.0,
+       "Batteries": 22.473,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.552
+     },
+     "total_cost_musd": 32447.772,
+     "change_vs_base": {
+      "annual_cost_musd": 0.073,
+      "annual_cost_pct": 0.0,
+      "average_cost_per_mwh": 0.0002,
+      "generation_share_pp": {
+       "Coal": -0.002,
+       "Gas": 0.001,
+       "Hydrogen": 0.0,
+       "Hydro": 0.002,
+       "Solar": 0.001,
+       "Wind": -0.001,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.001,
+       "Gas": 0.001,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.0,
+       "Wind": -0.001,
+       "Nuclear": 0.0,
+       "Batteries": 0.0,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 0.054,
+      "total_cost_pct": 0.0002
+     },
+     "checks": {
+      "run_id": "49470547254",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A little unserved energy allowed (up to 0.002% of demand) at 20,000 $/MWh.",
+      "expected_cost": "down",
+      "rule": "adds an option: so cost cannot be higher",
+      "kinds": [
+       "adding an option"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "unserved energy allowed (up to 0.002% of each region's demand, at 20,000 $/MWh)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "time periods 4,380 → 0 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,633 and 3,416,910",
+       "columns added: UnservedEnergy 65,700",
+       "rows added: ConElecDemandSupplyBalanceUSE 65,700, ConMaxUnservedEnergy 5",
+       "rows removed: hourly demand balances 65,700"
+      ],
+      "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C18/unserved_energy",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "run_test_file_sha256": "0e583d8862126b2272b3c41e20fdd65c5543e9da7381a3188f2830d9ff0ebfde",
+      "nuc_run": "49470547254"
+     },
+     "mix": {
+      "moves": {},
+      "text": "the mix barely moves"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (adding an option)",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49442030335",
+  "date": "15 December 2026",
+  "result": "for every case, the Pyomo and linopy ports build the same LP on Renewable 70% (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C18:unserved_energy",
+   "C10:low"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C10 low": {
+   "why": [
+    "covers its kind (changing a limit)",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C18 unserved_energy": {
+   "why": [
+    "covers its kind (adding an option)",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_isaac": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C10 low",
+    "total_cost_pct": -6.6025
+   },
+   {
+    "case": "C18 unserved_energy",
+    "total_cost_pct": 0.0002
+   }
+  ]
+ }
+}
