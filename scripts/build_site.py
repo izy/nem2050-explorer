@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -240,6 +241,36 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     }
 
 
+FOAK_SCALED = re.compile(r"^(?P<build>.*); their first-of-a-kind cost × (?P<f>[0-9.]+) of the data's$")
+BUILD_COST = re.compile(r"^capital cost of .* × (?P<f>[0-9.]+)$")
+
+
+def same_forced_builds(c: dict, rc: dict) -> tuple[bool, str]:
+    """Whether case c forces exactly the plants its reference rc forces, in the same places, at the same
+    first-of-a-kind costs, or at those costs scaled only by c's own build-cost change (same factor)."""
+    items = lambda cc: (cc.get("change_record") or {}).get("items", [])  # noqa: E731
+    forced = lambda cc: sorted(i["text"] for i in items(cc) if i["kind"].startswith("build:"))  # noqa: E731
+    mine, theirs = forced(c), forced(rc)
+    if not theirs:
+        return False, "the reference forces no plants"
+    if any(FOAK_SCALED.match(t) for t in theirs):
+        return False, "the reference's first plants are not at the data's costs"
+    if mine == theirs:
+        return True, "same plants, same costs"
+    factors = {m["f"] for i in items(c) if i["kind"].startswith("cost:") and (m := BUILD_COST.match(i["text"]))}
+    stripped = []
+    for t in mine:
+        m = FOAK_SCALED.match(t)
+        if m:
+            if m["f"] not in factors:
+                return False, f"first-of-a-kind cost × {m['f']} is not the case's own build-cost change ({sorted(factors) or 'none'})"
+            t = m["build"]
+        stripped.append(t)
+    if sorted(stripped) != theirs:
+        return False, f"{mine} against {theirs}"
+    return True, "same plants; first plants' cost scaled by the case's own build-cost change"
+
+
 def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
            names: list[str]) -> dict:
     """Measure a published case against another published case of the same scenario instead of the
@@ -257,12 +288,14 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     rtrial, rc, rres, rtb = entry(ref["path"], ref["test"], ref["case"])
     if rtb != tb:
         raise ValueError(f"{test} {case}: measured from {ref['test']} {ref['case']}, which has another base solve")
-    # Isaac, 16 December 2026: only where the case builds the same forced plants at the same
-    # first-of-a-kind costs as its reference; the change records must say exactly the same.
-    forced = lambda cc: sorted(i["text"] for i in (cc.get("change_record") or {}).get("items", []) if i["kind"].startswith("build:"))
-    if not forced(rc) or forced(c) != forced(rc):
+    # Isaac, 16 December 2026: only where the case builds the same forced plants, in the same places,
+    # at the same first-of-a-kind costs as its reference; the change records must say exactly the same.
+    # The one difference allowed (Isaac, 16 December 2026, C02): the first plants' cost scaled by the
+    # case's own build-cost change, the same factor as its "capital cost of ... × F" line.
+    same, why = same_forced_builds(c, rc)
+    if not same:
         raise ValueError(f"{test} {case}: its forced builds differ from {ref['test']} {ref['case']}'s, "
-                         f"so it can't be measured from it: {forced(c)} against {forced(rc)}")
+                         f"so it can't be measured from it: {why}")
     d_avg = res["average_cost_per_mwh"] - rres["average_cost_per_mwh"]
     pct_avg = d_avg / tb["average_cost_per_mwh"] * 100
     d_ann = res["annual_cost_musd"] - rres["annual_cost_musd"]
