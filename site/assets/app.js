@@ -168,13 +168,21 @@ function drawMix(fig, data) {
     groups.map((g) => [g, fmt(mix[g] / 1000, 1), `${fmt(mix[g] / total * 100, 1)}%`])));
 }
 
+// A case's effect in $/MWh: from CSIRO's answer, or, for a case measured on top of another (each nuclear
+// assumption on top of the first plants being built), from that case.
+function effect(c, base) {
+  return c.effect_per_mwh != null ? c.effect_per_mwh : c.average_cost_from_published - base;
+}
+function caseName(c) {
+  return c.on_top_of ? `${c.short || c.label}, on top of ${c.on_top_of.label}` : (c.short || c.label);
+}
 // 2. All assumptions in one chart. A double-checked result is a bar from the starting cost; the rest say why
 // there is no bar yet. Each row jumps to its card.
 function effectRows(data) {
   const rows = data.assumptions.map((a) => {
     const checked = a.cases.filter((c) => c.confidence === "checked");
     const status = checked.length ? "checked" : (a.being_checked ? "being_checked" : "not_tested");
-    const size = checked.length ? Math.max(...checked.map((c) => Math.abs(c.average_cost_from_published - data.base.average_cost))) : -1;
+    const size = checked.length ? Math.max(...checked.map((c) => Math.abs(effect(c, data.base.average_cost)))) : -1;
     return { a, checked, status, size };
   });
   const rank = { checked: 0, being_checked: 1, not_tested: 2 };
@@ -205,7 +213,7 @@ function drawCards(data) {
   const groups = data.mix_groups.map((g) => g.name);
   const rows = effectRows(data);
   const base = data.base.average_cost;
-  const deltas = rows.flatMap((r) => r.checked.map((c) => c.average_cost_from_published - base));
+  const deltas = rows.flatMap((r) => r.checked.map((c) => effect(c, base)));
   // Leave room beside the longest bar for its label; more room on a narrow screen.
   const room = window.innerWidth < 600 ? 2.4 : 1.7;
   const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * room));
@@ -227,15 +235,15 @@ function drawCards(data) {
       const lane = 16, cs = [...r.checked].sort((p, q) => (p.change_per_mwh || 0) - (q.change_per_mwh || 0));
       track.style.height = `${8 + cs.length * lane}px`;
       cs.forEach((c, i) => {
-        const v = c.average_cost_from_published - base;
+        const v = effect(c, base);
         const top = 5 + i * lane;
-        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}`, title: `${c.short || c.label}: ${money(v, 1)} per MWh` });
+        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}`, title: `${caseName(c)}: ${money(v, 1)} per MWh` });
         bar.style.left = pos(Math.min(0, v));
         bar.style.width = `${Math.max(0.4, Math.abs(v) / (2 * ext) * 100)}%`;
         bar.style.top = `${top}px`;
         track.append(bar);
         const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` });
-        lab.append(el("strong", {}, money(v, 1)), el("span", { class: "nm" }, ` ${c.short || c.label}`));
+        lab.append(el("strong", {}, money(v, 1)), el("span", { class: "nm" }, ` ${caseName(c)}`));
         lab.style.top = `${top - 3}px`;
         lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
         track.append(lab);
@@ -280,7 +288,13 @@ function caseResult(c, groups) {
   p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
   const yr = c.annual_change_m != null
     ? `, about $${fmt(Math.abs(c.annual_change_m) / 1000, 1)} billion a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
-  p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
+  if (c.on_top_of) {
+    const t = c.on_top_of;
+    p.append(document.createTextNode(` ${c.short || c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
+      `$${fmt(c.average_cost_from_published, 1)} per MWh in all, against $${fmt(t.average_cost_from_published, 1)} with ${t.label} alone${yr}.`));
+  } else {
+    p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
+  }
   box.append(p);
   // Mix: only shifts bigger than the gap two solvers can show on the same case are stated.
   const moves = c.mix_moves || [];
@@ -294,7 +308,7 @@ function caseResult(c, groups) {
     if (words.length) {
       const W = 360, L = 60, bh = 12;
       const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
-      s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
+      s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, c.on_top_of ? "Before" : "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
       mixBar(s, c.base_mix_share_pct, groups, L, 0, W - L, bh, { name: "before" });
       mixBar(s, c.mix_share_pct, groups, L, bh + 6, W - L, bh, { name: "after" });
       box.append(s);
