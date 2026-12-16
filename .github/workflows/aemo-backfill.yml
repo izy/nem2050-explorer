@@ -1,0 +1,235 @@
+# Loads AEMO's monthly archive into the private R2 bucket, one job per month (scripts/aemo/monthly.py
+# with --history; plan: ops repo docs/aemo-data-plan.md). Started by hand; also the way to rebuild or
+# re-check any month (from = to).
+#
+# Each month's job copies down only that month's coverage and manifest (data files stay in the bucket,
+# seen as placeholders), builds the month from AEMO's archive, checks every day, copies the new files
+# up behind the 60 GB size guard (less 2 GB kept for the other jobs running at the same time), and
+# uploads a run record with the bucket's size and how many history months are loaded. A month already
+# stored is skipped, so a stopped load restarts where it left off. At most 4 months at once, one
+# request at a time each: gentle on AEMO (plan, "Being a good neighbour to AEMO").
+#
+# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
+# GitHub-hosted runners, free in this public repository; no NUC, no paid machine.
+name: aemo-backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: First month (YYYY-MM)
+        default: "2009-07"
+      to:
+        description: Last month (YYYY-MM; empty for the newest in AEMO's archive)
+        default: ""
+      parallel:
+        description: Months at once (1 to 4)
+        default: "4"
+      tables:
+        description: Comma-separated tables (empty for all)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aemo-backfill
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      months: ${{ steps.plan.outputs.months }}
+      to: ${{ steps.plan.outputs.to }}
+      parallel: ${{ steps.plan.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Months
+        id: plan
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          PARALLEL: ${{ inputs.parallel }}
+          TABLES: ${{ inputs.tables }}
+        run: |
+          [[ "$FROM" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ -z "$TO" || "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM or empty"; exit 1; }
+          [[ "$PARALLEL" =~ ^[1-4]$ ]] || { echo "parallel: 1 to 4"; exit 1; }
+          [[ "$TABLES" =~ ^[A-Z0-9_,]*$ ]] || { echo "tables: names separated by commas"; exit 1; }
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          from aemo import monthly
+          frm, to = os.environ["FROM"], os.environ["TO"] or monthly.latest_month()
+          months, (y, m) = [], (int(frm[:4]), int(frm[5:]))
+          while f"{y}-{m:02d}" <= to:
+              months.append(f"{y}-{m:02d}")
+              y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+          if not months or len(months) > 256:
+              raise SystemExit(f"{len(months)} months: 1 to 256 per run")
+          print("months=" + json.dumps(months))
+          print("to=" + to)
+          print("parallel=" + os.environ["PARALLEL"])
+          PY
+          cat "$GITHUB_OUTPUT"
+
+  month:
+    needs: plan
+    name: month ${{ matrix.month }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix:
+        month: ${{ fromJSON(needs.plan.outputs.months) }}
+    env:
+      MONTH: ${{ matrix.month }}
+      TO: ${{ needs.plan.outputs.to }}
+      TABLES: ${{ inputs.tables }}
+      STORE: ${{ runner.temp }}/store
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Copy the month's coverage and manifest down
+        run: python3 -I scripts/aemo_r2.py pull --store "$STORE" --months "$MONTH" --out record/pull.json
+
+      - name: Build the month from AEMO's archive
+        id: build
+        run: |
+          set +e
+          python3 -I scripts/aemo_monthly.py --store "$STORE" --month "$MONTH" --history --skip-if-stored \
+            ${TABLES:+--tables "$TABLES"} --record record/run-record.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          du -sh "$STORE/parquet" 2>/dev/null || true
+
+      - name: Copy the new files up (60 GB guard)
+        id: push
+        if: always() && steps.build.outcome != 'skipped'
+        run: |
+          set +e
+          python3 -I scripts/aemo_r2.py push --store "$STORE" --reserve-gb 2 --out record/push.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Bucket size and history loaded
+        if: always()
+        run: |
+          python3 -I scripts/aemo_r2.py summary --through "$TO" --out record/bucket.json || true
+          python3 -I - <<'PY'
+          import json, os
+          path = "record/run-record.json"
+          try:
+              r = json.load(open(path))
+          except (OSError, ValueError):
+              r = {"kind": "aemo-monthly", "month": os.environ["MONTH"], "summary": "no run record (the build stopped)"}
+          for k in ("push", "bucket"):
+              try:
+                  r[k] = json.load(open(f"record/{k}.json"))
+              except (OSError, ValueError):
+                  pass
+          b = r.get("bucket", {})
+          if b.get("history"):
+              h = b["history"]
+              r["summary"] = f"{r.get('summary', '')}; history {h['loaded']} of {h['total']} months; bucket {b['total_bytes'] / 1e9:.2f} GB of {b['guard_bytes'] / 1e9:.0f} GB"
+          json.dump(r, open(path, "w"), indent=1, default=str)
+          print(r["summary"])
+          PY
+          mkdir -p "$STORE/runs/backfill/$MONTH"
+          cp record/run-record.json "$STORE/runs/backfill/$MONTH/${{ github.run_id }}.json"
+          python3 -I scripts/aemo_r2.py push --store "$STORE" --out record/push-record.json > /dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ matrix.month }}
+          path: record/
+          retention-days: 30
+
+      - name: Fail if the month failed
+        if: always() && (steps.build.outputs.rc != '0' || steps.push.outputs.rc != '0')
+        run: |
+          echo "build exited ${{ steps.build.outputs.rc }} (2: a check or comparison failed; 3: NEMWEB refused), push exited ${{ steps.push.outputs.rc }} (4: the size guard or a push rule refused)"
+          exit 1
+
+  report:
+    needs: [plan, month]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TO: ${{ needs.plan.outputs.to }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: run-record-*
+          path: months
+      - name: Summary
+        run: |
+          python3 -I scripts/aemo_r2.py summary --through "$TO" --out record/bucket.json
+          python3 -I - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          b = json.load(open("record/bucket.json"))
+          recs = []
+          for p in sorted(glob.glob("months/run-record-*/run-record.json")):
+              try:
+                  recs.append(json.load(open(p)))
+              except ValueError:
+                  pass
+          h = b["history"]
+          problems = [(r["month"], p) for r in recs for p in r.get("problems", [])]
+          surprises = [(r["month"], s) for r in recs for s in r.get("surprises", [])]
+          versions = {}
+          for r in recs:
+              for v in r.get("new_versions", []):
+                  versions.setdefault((v["table"], v["version"]), r["month"])
+          summary = (f"History {h['loaded']} of {h['total']} months loaded; bucket {b['total_bytes'] / 1e9:.2f} GB of "
+                     f"{b['guard_bytes'] / 1e9:.0f} GB; {len(problems)} problems, {len(surprises)} schema surprises")
+          rec = {"kind": "aemo-backfill", "summary": summary, "bucket": b, "months_run": len(recs),
+                 "problems": [{"month": m, **p} for m, p in problems][:400], "surprises": surprises[:100],
+                 "new_versions": [{"table": t, "version": v, "first_seen": m} for (t, v), m in sorted(versions.items())]}
+          json.dump(rec, open("record/run-record.json", "w"), indent=1)
+          print(f"## AEMO history load\n\n{summary}\n")
+          if h["missing"]:
+              print("Months not yet complete: " + ", ".join(h["missing"]) + (" ..." if h["missing_count"] > len(h["missing"]) else "") + "\n")
+          for m, p in problems[:60]:
+              print(f"- {m} {p.get('table')} {p.get('day')}: {p.get('kind')} ({p.get('detail', '')})")
+          for m, s in surprises[:30]:
+              print(f"- {m}: {s}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 30

@@ -69,6 +69,10 @@ class RoundTrip(Base):
         self.assertEqual(daily.run(daily_args(s1), fetch=web, today=today), 0)
         out = r2.push(self.bucket, s1)
         self.assertGreater(out["uploaded"], 20)
+        self.assertEqual(r2.push(self.bucket, s1)["uploaded"], 0, "a second push sends nothing new")
+        Path(s1, "runs", "daily").mkdir(parents=True)
+        Path(s1, "runs", "daily", "r1.json").write_text("{}")
+        self.assertEqual(r2.push(self.bucket, s1)["uploaded"], 1)
         keys = self.bucket.list()
         self.assertTrue(any(k.startswith("coverage/DISPATCHPRICE/2026-11") for k in keys))
         self.assertTrue(any(k.startswith("manifest/2026-11") for k in keys))
@@ -173,6 +177,26 @@ class Guard(Base):
         Path(s3, "parquet", "DISPATCHPRICE", "version=5", "month=2026-12", "day-2026-12-01__x.parquet").write_bytes(b"")
         with self.assertRaises(r2.PushRefused):
             r2.plan_push(s3)
+
+
+class HistoryCount(unittest.TestCase):
+    def test_a_month_counts_when_every_table_it_should_have_is_stored(self):
+        import aemo_r2
+        from aemo import monthly as mo, schema
+        full = {}
+        for tname in mo.tables_for_month("2026-11"):
+            kind = schema.catalog()["tables"][tname]["kind"]
+            part = "month=2026-11/month__MMSDM_2026_11_0.parquet" if kind == "interval" else "snapshot=2026-11/data.parquet"
+            full[f"parquet/{tname}/version=1/{part}"] = 10
+        h = aemo_r2.history(full, "2026-11", "2026-10")
+        self.assertEqual((h["loaded"], h["total"], h["missing"]), (1, 2, ["2026-10"]))
+        partial = {k: v for k, v in full.items() if "/DISPATCHPRICE/" not in k}
+        self.assertEqual(aemo_r2.history(partial, "2026-11", "2026-11")["loaded"], 0)
+        # Final bids are a known gap in 2022: a month without them still counts.
+        y22 = {k.replace("2026-11", "2022-06").replace("2026_11", "2022_06"): v for k, v in full.items()
+               if "BIDPEROFFER_D" not in k and "BIDDAYOFFER_D" not in k and "DEMANDOPERATIONALACTUAL" not in k
+               and "GENUNITS_UNIT" not in k}
+        self.assertEqual(aemo_r2.history(y22, "2022-06", "2022-06")["loaded"], 1)
 
 
 class KeyCheck(Base):

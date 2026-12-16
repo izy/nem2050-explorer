@@ -230,10 +230,11 @@ def plan_push(store: str, prefixes: tuple[str, ...] = ("parquet/", "coverage/", 
                 continue  # a placeholder: unchanged
             if key not in listing:
                 uploads.append((path, key, size))
-            elif key.startswith("parquet/"):
-                uploads.append((path, key, size))  # rewritten in this run (placeholders are empty)
-            elif hashes.get(key) != _md5(path):
-                uploads.append((path, key, size))
+            elif key in hashes:
+                if hashes[key] != _md5(path):
+                    uploads.append((path, key, size))  # changed since it was copied down or up
+            elif size != listing[key]:
+                uploads.append((path, key, size))  # a data file rewritten in this run (placeholders are empty)
     deletes = []
     for key in listing:
         if key.startswith("parquet/") and key not in present:
@@ -267,20 +268,33 @@ def push(bucket, store: str, limit: int = GUARD_BYTES, reserve: int = 0, dry_run
     if dry_run:
         out.update(would_upload=len(plan.uploads), would_delete=len(plan.deletes))
         return out
+    state_path = os.path.join(store, STATE_FILE)
+    try:
+        with open(state_path) as fh:
+            state = json.load(fh)
+    except FileNotFoundError:
+        state = {"listing": {}, "hashes": {}}
     for path, key, size in plan.uploads:
         bucket.upload(path, key)
         out["uploaded"] += 1
         out["uploaded_bytes"] += size
+        state["listing"][key] = size
+        state["hashes"][key] = _md5(path)
     if plan.deletes:
         bucket.delete(plan.deletes)
         out["deleted"] = len(plan.deletes)
+        for k in plan.deletes:
+            state["listing"].pop(k, None)
+            state["hashes"].pop(k, None)
+    with open(state_path, "w") as fh:  # a second push in the same run sends only what changed since
+        json.dump(state, fh)
     return out
 
 
-def bucket_summary(bucket) -> dict:
+def bucket_summary(bucket, listing: dict[str, int] | None = None) -> dict:
     """Size by top-level folder, for run records and the watchdog."""
     by: dict[str, list[int]] = {}
-    for key, size in bucket.list("").items():
+    for key, size in (bucket.list("") if listing is None else listing).items():
         top = key.split("/")[0]
         c = by.setdefault(top, [0, 0])
         c[0] += 1

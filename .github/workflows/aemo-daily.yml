@@ -1,28 +1,28 @@
-# The daily AEMO data update (scripts/aemo/daily.py; plan: ops repo docs/aemo-data-plan.md).
+# The daily AEMO data update (plan: ops repo docs/aemo-data-plan.md), into the private R2 bucket.
 #
-# Phase 1, before the R2 bucket exists: started by hand only, as a trial. It builds a fresh store on
-# the runner from the last few days of NEMWEB files, runs every check, and uploads only the run
-# record (counts, check results, timings). No AEMO data leaves the runner: the converted data stays
-# private (Isaac, 16 Dec 2026, 8:10 pm).
+#   1. Copy down from R2 the coverage and manifests of the last few months (data files stay in the
+#      bucket and are seen as placeholders, so the runner never holds the store).
+#   2. Save the reports AEMO deletes (scripts/aemo/perishable.py: market notices first) to
+#      raw/<source>/<YYYY-MM>/ in the bucket. The ops repo's aemo-perishable keeps a second copy.
+#   3. Fetch the daily files not yet stored (scripts/aemo/daily.py) and check every day.
+#   4. When AEMO's archive has a month not yet stored, build it and swap it in (monthly.py --recent 2).
+#   5. Copy the new files up behind the 60 GB size guard (scripts/aemo/r2.py), with the run record,
+#      which carries the bucket's size and how many history months are loaded (the status page's
+#      "AEMO data" tile, through the ops watchdog).
 #
-# Phase 1b, once the bucket and its tokens exist (they go to Isaac): add
-#   schedule: cron "41 20 * * *"  (6:41 am Brisbane, after AEMO's next-day files)
-# and two steps around the update: copy the manifest and the current month's partitions down from
-# R2, and copy the new files up, behind the 60 GB size guard. Secrets: R2_AEMO_WRITE_ACCESS_KEY_ID
-# and R2_AEMO_WRITE_SECRET_ACCESS_KEY. The ops repo's aemo-watchdog then watches this workflow.
+# The ops repo's aemo-watchdog fails and opens an issue if this has no successful scheduled run in
+# 36 hours or its schedule is switched off.
 #
-# GitHub-hosted runner (free in this public repository); no NUC, no paid machine, no secret today.
+# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
+# GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
 name: aemo-daily
 
 on:
   workflow_dispatch:
     inputs:
       days:
-        description: Look this many days back (trial store, so everything in the window is fetched)
-        default: "4"
-      sources:
-        description: Comma-separated daily sources (empty for all)
-        default: ""
+        description: Look this many days back for daily files not yet stored
+        default: "60"
 
 permissions:
   contents: read
@@ -34,10 +34,12 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
-      DAYS: ${{ inputs.days || '4' }}
-      SOURCES: ${{ inputs.sources || '' }}
+      DAYS: ${{ inputs.days || '60' }}
+      STORE: ${{ runner.temp }}/store
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,18 +54,84 @@ jobs:
       - run: pip install -q -r requirements-aemo.txt
 
       - name: Check inputs
-        run: |
-          [[ "$DAYS" =~ ^[0-9]{1,2}$ ]] && (( DAYS >= 2 && DAYS <= 60 )) || { echo "days: 2 to 60"; exit 1; }
-          [[ "$SOURCES" =~ ^[a-z_,]*$ ]] || { echo "sources: names separated by commas"; exit 1; }
+        run: '[[ "$DAYS" =~ ^[0-9]{1,2}$ ]] && (( DAYS >= 2 && DAYS <= 60 )) || { echo "days: 2 to 60"; exit 1; }'
 
-      - name: Update
-        id: update
+      - name: Copy recent coverage and manifests down
+        run: python3 -I scripts/aemo_r2.py pull --store "$STORE" --window-days "$DAYS" --out record/pull.json
+
+      - name: Save the reports AEMO deletes
+        id: perishable
         run: |
           set +e
-          python3 -I scripts/aemo_daily.py --store "$RUNNER_TEMP/store" --days "$DAYS" \
-            ${SOURCES:+--sources "$SOURCES"} --record record/run-record.json
+          python3 -I scripts/aemo_perishable.py --state "$STORE/raw/manifest" --out "$RUNNER_TEMP/perishable" --budget-seconds 900
           echo "rc=$?" >> "$GITHUB_OUTPUT"
-          du -sh "$RUNNER_TEMP/store/parquet" 2>/dev/null || true
+          cp "$RUNNER_TEMP/perishable/run-record.json" record/perishable.json 2>/dev/null || true
+          python3 -I scripts/aemo_r2.py stage-raw --from "$RUNNER_TEMP/perishable" --store "$STORE"
+
+      - name: Daily files
+        id: daily
+        run: |
+          set +e
+          python3 -I scripts/aemo_daily.py --store "$STORE" --days "$DAYS" --record record/run-record.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+
+      - name: A new month in AEMO's archive
+        id: monthly
+        run: |
+          set +e
+          python3 -I scripts/aemo_monthly.py --store "$STORE" --recent 2 --record record/monthly.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Copy the new files up (60 GB guard)
+        id: push
+        if: always() && steps.daily.outcome != 'skipped'
+        run: |
+          set +e
+          python3 -I scripts/aemo_r2.py push --store "$STORE" --out record/push.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Run record
+        if: always()
+        run: |
+          python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+          python3 -I - <<'PY'
+          import glob, json, os
+          path = "record/run-record.json"
+          try:
+              r = json.load(open(path))
+          except (OSError, ValueError):
+              r = {"kind": "aemo-daily", "summary": "no run record (the daily step stopped)"}
+          for k in ("perishable", "push", "bucket"):
+              try:
+                  r[k] = json.load(open(f"record/{k}.json"))
+              except (OSError, ValueError):
+                  pass
+          r["monthly"] = []
+          for p in sorted(glob.glob("record/monthly-*.json")):
+              try:
+                  m = json.load(open(p))
+                  r["monthly"].append({k: m.get(k) for k in ("month", "summary", "exit_code", "problems", "surprises", "skipped")})
+              except ValueError:
+                  pass
+          parts = [r.get("summary", "")]
+          if r.get("perishable", {}).get("summary"):
+              parts.append("perishable: " + r["perishable"]["summary"])
+          parts += [m["summary"] for m in r["monthly"] if m.get("summary") and not m.get("skipped")]
+          b = r.get("bucket", {})
+          if b.get("total_bytes") is not None:
+              h = b.get("history", {})
+              parts.append(f"bucket {b['total_bytes'] / 1e9:.2f} GB of {b['guard_bytes'] / 1e9:.0f} GB"
+                           + (f"; history {h['loaded']} of {h['total']} months" if h else ""))
+          if r.get("push", {}).get("refused"):
+              parts.append("NOT COPIED UP: " + r["push"]["refused"])
+          r["summary"] = "; ".join(p for p in parts if p)
+          json.dump(r, open(path, "w"), indent=1, default=str)
+          print(r["summary"])
+          PY
+          month=$(date -u +%Y-%m)
+          mkdir -p "$STORE/runs/daily/$month"
+          cp record/run-record.json "$STORE/runs/daily/$month/${{ github.run_id }}.json"
+          python3 -I scripts/aemo_r2.py push --store "$STORE" --out record/push-record.json > /dev/null || true
 
       - name: Summary
         if: always()
@@ -74,11 +142,11 @@ jobs:
               r = json.load(open("record/run-record.json"))
           except (OSError, ValueError):
               print("## AEMO daily update\n\nNo run record."); raise SystemExit
-          print("## AEMO daily update (trial: fresh store, no upload)\n")
+          print("## AEMO daily update\n")
           print(r["summary"] + "\n")
           print("| Source | Listed | New | Fetched | MB |")
           print("|---|---|---|---|---|")
-          for n, s in r["sources"].items():
+          for n, s in r.get("sources", {}).items():
               print(f"| {n} | {s['listed']} | {s['new']} | {s['fetched']} | {s['bytes'] / 1e6:.1f} |")
           print("\n| Table | Complete through | Problems |")
           print("|---|---|---|")
@@ -95,8 +163,9 @@ jobs:
           path: record/
           retention-days: 30
 
-      - name: Fail if the update failed
-        if: steps.update.outputs.rc != '0'
+      - name: Fail if a step failed
+        if: always() && (steps.perishable.outputs.rc != '0' || steps.daily.outputs.rc != '0' || steps.monthly.outputs.rc != '0' || steps.push.outputs.rc != '0')
         run: |
-          echo "aemo_daily.py exited ${{ steps.update.outputs.rc }} (2: a check failed; 3: NEMWEB refused; see the summary)"
+          echo "perishable ${{ steps.perishable.outputs.rc }}, daily ${{ steps.daily.outputs.rc }}, monthly ${{ steps.monthly.outputs.rc }}, push ${{ steps.push.outputs.rc }}"
+          echo "(2: a check failed or a schema surprise; 3: NEMWEB refused; 4: the size guard or a push rule refused)"
           exit 1
