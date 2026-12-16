@@ -195,7 +195,40 @@
    "C20 low_upper",
    "C01 low",
    "C01 high"
-  ]
+  ],
+  "batch_p2": {
+   "about": "queued behind pyomo-sem #25 so the NUC doesn't idle: a fresh base, C06 mean_2h's fresh solve, re-solves of price-only published cases with no quantities file, and 19 new stored systems",
+   "re-solves": [
+    "C11 low",
+    "C11 high",
+    "C12 low",
+    "C12 high",
+    "C16 low",
+    "C16 high",
+    "C05 aemo_by_technology"
+   ],
+   "new": [
+    "C20 price_75",
+    "C20 price_250",
+    "C20 price_400",
+    "C20 price_316_r3",
+    "C20 price_316_r10",
+    "C20 price_316_gas_low",
+    "C20 price_316_gas_high",
+    "C20 price_35_r3",
+    "C20 price_35_r10",
+    "C05 r3_life_plus_10",
+    "C05 r10_life_low",
+    "C05 rate_8_5",
+    "C05 r5_gas_high",
+    "C02 low_r10",
+    "C02 high_r3",
+    "C01 csiro_gas_low",
+    "C01 csiro_gas_high",
+    "C01 csiro_price_150",
+    "C01 csiro_price_517"
+   ]
+  }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
  "settings": {
@@ -578,6 +611,219 @@
     "carbon": 100.0
    },
    "source": "pyomo-sem #25"
+  },
+  "C20:price_75": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 75.0
+   },
+   "source": "batch P2"
+  },
+  "C20:price_250": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 250.0
+   },
+   "source": "batch P2"
+  },
+  "C20:price_400": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 400.0
+   },
+   "source": "batch P2"
+  },
+  "C20:price_316_r3": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 316.0,
+    "rate": 0.03
+   },
+   "source": "batch P2"
+  },
+  "C20:price_316_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 316.0,
+    "rate": 0.1
+   },
+   "source": "batch P2"
+  },
+  "C20:price_316_gas_low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 316.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P2"
+  },
+  "C20:price_316_gas_high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 316.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P2"
+  },
+  "C20:price_35_r3": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 35.0,
+    "rate": 0.03
+   },
+   "source": "batch P2"
+  },
+  "C20:price_35_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 35.0,
+    "rate": 0.1
+   },
+   "source": "batch P2"
+  },
+  "C05:r3_life_plus_10": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "life": {
+     "plus": 10
+    }
+   },
+   "source": "batch P2"
+  },
+  "C05:r10_life_low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "life": "cap25"
+   },
+   "source": "batch P2"
+  },
+  "C05:rate_8_5": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.085
+   },
+   "source": "batch P2"
+  },
+  "C05:r5_gas_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.05,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P2"
+  },
+  "C02:low_r10": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 6700000.0,
+    "rate": 0.1
+   },
+   "source": "batch P2"
+  },
+  "C02:high_r3": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 24000000.0,
+    "rate": 0.03
+   },
+   "source": "batch P2"
+  },
+  "C01:csiro_gas_low": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "gas": 9.3386865119637
+   },
+   "source": "batch P2"
+  },
+  "C01:csiro_gas_high": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "gas": 17.44741429983381
+   },
+   "source": "batch P2"
+  },
+  "C01:csiro_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 150.0
+   },
+   "source": "batch P2"
+  },
+  "C01:csiro_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P2"
+  },
+  "C11:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C11:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C12:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C12:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C16:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C16:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
+  },
+  "C05:aemo_by_technology": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch P2 (re-solve of a published case)"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
