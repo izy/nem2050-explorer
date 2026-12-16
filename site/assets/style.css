@@ -461,3 +461,18 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .sl-bar-diff.sl-up { color: var(--up); } .sl-bar-diff.sl-down { color: var(--down); }
   body:has(.sl-bar) { padding-bottom: 84px; }
 }
+/* One header and menu on every page. On a phone the links sit behind one Menu button (nav.js). */
+.topbar { position: relative; }
+.site-nav a[aria-current="page"] { color: var(--brand); }
+.menu-button { display: none; align-items: center; gap: 10px; background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); padding: 8px 14px; font: inherit; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.menu-button:hover, .menu-button[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+.menu-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .menu-js .topbar { flex-direction: row; align-items: center; justify-content: space-between; }
+  .menu-js .menu-button { display: inline-flex; }
+  .menu-js .site-nav { display: none; }
+  .menu-js .site-nav.open { display: block; position: absolute; z-index: 20; left: 20px; right: 20px; top: calc(100% - 6px); background: var(--slate-1); border: 1px solid #2c3a44; box-shadow: 0 10px 24px rgba(0,0,0,.45); padding: 8px 0; }
+  .menu-js .site-nav.open ul { flex-direction: column; gap: 0; }
+  .menu-js .site-nav.open a { display: block; padding: 12px 18px; font-size: .95rem; }
+  .menu-js .site-nav.open a::after { display: none; }
+}
