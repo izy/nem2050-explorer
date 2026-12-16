@@ -98,15 +98,18 @@ def history(listing: dict[str, int], through: str, first: str = FIRST_MONTH) -> 
                 have.setdefault(part.split("=", 1)[1], set()).add(parts[1])
     gaps = checks.known_gaps()
     months = checks.months_between(date.fromisoformat(first + "-01"), date.fromisoformat(through + "-01"))
-    loaded, missing = 0, []
+    loaded, missing, detail = 0, [], {}
     for m in months:
         need = [t for t in monthly.tables_for_month(m) if (t, m) not in gaps]
-        if all(t in have.get(m, set()) for t in need):
+        absent = [t for t in need if t not in have.get(m, set())]
+        if not absent:
             loaded += 1
         else:
             missing.append(m)
+            if len(detail) < 6:
+                detail[m] = absent
     return {"first": first, "through": through, "loaded": loaded, "total": len(months), "missing": missing[:24],
-            "missing_count": len(missing)}
+            "missing_count": len(missing), "missing_tables": detail}
 
 
 def cmd_summary(a) -> int:
