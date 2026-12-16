@@ -195,6 +195,12 @@ class FormatTests(unittest.TestCase):
             self.assertEqual(rows[1][6], 'line one,\nline two with "quotes"')
             self.assertEqual(p.rows, 1)
 
+    def test_a_blank_second_name_reads_as_null(self):
+        data = aemo_csv([("GENCONDATA", "", 5, ["GENCONID", "CONSTRAINTTYPE"], [("C1", "<=")])])
+        with tempfile.TemporaryDirectory() as d:
+            parts = aemocsv.split([("old.CSV", data)], d, want={("GENCONDATA", "NULL")})
+            self.assertEqual([(k[:3], p.rows) for k, p in parts.items()], [(("GENCONDATA", "NULL", 5), 1)])
+
     def test_split_keeps_only_wanted_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             parts = aemocsv.split([("n.zip", next_day_dispatch(TODAY))], tmp, want={("DISPATCH", "UNIT_SOLUTION")})

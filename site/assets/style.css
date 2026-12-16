@@ -398,6 +398,27 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 .rc-note { margin: 0 0 4px; font-size: .9rem; }
 .rc-foot { padding: 24px 40px 48px; }
 .sl-row[hidden] { display: none; }
+/* What matters most: three lines, then one range bar per assumption (cheapest to dearest result). */
+.key-lines { list-style: none; margin: 0 0 22px; padding: 0; max-width: 72ch; }
+.key-lines li { position: relative; padding: 6px 0 6px 22px; font-size: 1.05rem; }
+.key-lines strong { font-weight: 600; }
+.key-lines li::before { content: ""; position: absolute; left: 2px; top: 17px; width: 8px; height: 8px; background: var(--brand); }
+.matters { margin-top: 6px; }
+.mrow { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 16px; align-items: center; color: var(--text-primary); text-decoration: none; padding: 3px 0; }
+a.mrow:hover .mname, a.mrow:focus-visible .mname { color: var(--brand); }
+a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mname { font-size: .95rem; }
+.mtrack { position: relative; display: block; height: 26px; }
+.mtrack::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1.5px solid var(--text-secondary); }
+.mhead .mtrack::before { display: none; }
+.mhead { font-size: .8rem; color: var(--text-secondary); }
+.mtrack .tbar { top: 7px; height: 12px; }
+.mval { position: absolute; top: 3px; font-size: .85rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.matters-links { margin: 18px 0 0; }
+@media (max-width: 600px) {
+  .mrow { grid-template-columns: 1fr; gap: 0; padding: 4px 0 6px; }
+  .mhead > span:first-child { display: none; }
+  .mname { font-size: .88rem; }
 
 /* Slider page, round 2 (17 Dec 2026): nuclear buttons, real-world marks, the mix, the method toggle, the phone bar. */
 .sl-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
