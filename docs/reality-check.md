@@ -49,7 +49,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C16 | Storage costs | Batteries in line; pumped hydro looks lower | Borumba costs twice CSIRO's 24-hour figure; Kidston is in line | Nil: Renewable 70% builds no new pumped hydro |
 | C17 | Hydrogen backup | No record (forecast) | Cheapest renewable hydrogen today is 1.5 to 1.7 times CSIRO's 2050 price | Nil: Renewable 70% uses none |
 | C18 | Reliability | In line | All demand met; the grid has met almost all demand | Nil |
-| C19 | How fast we can build | Looks lower (wind); large solar faster than needed | Needs 1.77 GW of wind a year (1.24 to 1.27 GW a year built on average, 2021 to 2025; no year reached it) and 0.87 GW of large solar (1.39 to 1.49 GW a year built) | Wind held to 1.3 GW a year: +1.5%; to 1.5 GW: +0.6% (published). Wind and solar together at 2025's pace: nil |
+| C19 | How fast we can build | Looks lower (wind); large solar faster than needed | Needs 1.77 GW of wind a year (1.25 to 1.27 GW a year built on average, 2021 to 2025; no year reached it) and 0.87 GW of large solar (1.39 to 1.49 GW a year built) | Wind held to 1.3 GW a year: +1.5%; to 1.5 GW: +0.6% (published). Wind and solar together at 2025's pace: nil |
 | C20 | Targets or a carbon price | In line | Australia uses targets; the carbon price was repealed in 2014 | Nil (-0.1% without a target) |
 
 ## Which way the differences lean
@@ -78,7 +78,7 @@ Documents used: the AER's summary report on the Central-West Orana network deter
 
 Isaac, 17 December 2026: judge C19 on wind, over more than one year, from both of the Clean Energy Council's counts where they differ.
 
-Renewable 70% needs 42.5 GW of wind and 20.9 GW of large solar by 2050: over 24 years, 1.77 GW of wind and 0.87 GW of large solar a year (2.64 GW together). What was built, in MW, from every figure the Council has published:
+Renewable 70% needs 42.5 GW of wind and 20.9 GW of large solar by 2050: over 24 years, 1.77 GW of wind and 0.87 GW of large solar a year (2.64 GW together). What was built, in MW, from every figure the Council has published (for 2025's wind, the key findings' 1.4 GW):
 
 | Year | Wind | Large solar | Wind and solar together, quarterly count |
 |---|---|---|---|
@@ -86,16 +86,16 @@ Renewable 70% needs 42.5 GW of wind and 20.9 GW of large solar by 2050: over 24 
 | 2022 | 1,410 to 1,414 | 841 to 860 | 1,705 |
 | 2023 | 942 to 946 | 1,900 to 2,100 | 2,463 |
 | 2024 | 775 to 836 | 1,000 to 1,300 | 1,321 |
-| 2025 | 1,323 to 1,400 | 2,000 | 3,279 |
-| Average | 1,239 to 1,268 | 1,390 to 1,494 | 2,520 |
+| 2025 | 1,400 (the report's chart: 1,323) | 2,000 | 3,279 |
+| Average | 1,255 to 1,268 | 1,390 to 1,494 | 2,520 |
 
-- **Wind is below the pace needed in every year**, at about 70% of it on average. The closest year is 2021, at 1.75 GW. 2025's higher count is 1.4 GW (Clean Energy Australia 2026's text; its chart gives 1,323 MW).
-- **The two counts for 2025 agree on large wind and solar.** The quarterly report's 3.3 GW counts large wind and solar only. The annual report's 5.9 GW of "new renewable generation" also counts 2.6 GW of rooftop solar; its large-scale figures are 1.4 GW of wind and 2.0 GW of solar. The quarterly report gives no split between wind and solar, so the wind figures all come from the annual reports, whose editions differ slightly.
+- **Wind is below the pace needed in every year**, at about 70% of it on average. The closest year is 2021, at 1.75 GW. 2025's figure is 1.4 GW (the key findings; the report's chart gives 1,323 MW).
+- **The Council describes 2025's 5.9 GW both ways.** The main text of its [announcement](https://cleanenergycouncil.org.au/news-resources/2025-a-record-breaking-year-for-australian-clean-energy) calls it large-scale wind and solar commissioned in 2025; its key findings, like the report's key-metrics page, split it into 1.4 GW of onshore wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar. We use the key findings' 1.4 GW for wind. The quarterly report's 3.3 GW of large wind and solar has no split between wind and solar, so the wind figures all come from the annual reports, whose editions differ slightly.
 - **Large solar is going up faster than needed**, in four of the five years and on average. 2024's figure differs between editions: Clean Energy Australia 2025 gives 1.3 GW in its summary (another page prints 238 MW, which does not fit its 2 GW of large wind and solar for 2024), and Clean Energy Australia 2026's "+100%" on 2.0 GW implies about 1.0 GW.
 - **Together**, 2.5 GW a year on the quarterly count and 2.6 to 2.8 GW on the annual reports': about the pace needed.
 - So C19 is judged on wind, the part the record says is slow: **looks lower**. The published wind cap at 1.3 GW a year, about the five-year average, adds 1.5% to Renewable 70%'s 2050 cost; at 1.5 GW a year, 0.6%.
 
-Sources: Clean Energy Council, [Clean Energy Australia 2026](https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf), [quarterly investment report Q4 2025](https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf), and Clean Energy Australia [2025](https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf), [2024](https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf), [2023](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf) and [2022](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf). The Council is an industry body, not a primary source; no primary count by technology and year was found.
+Sources: Clean Energy Council, [announcement of Clean Energy Australia 2026](https://cleanenergycouncil.org.au/news-resources/2025-a-record-breaking-year-for-australian-clean-energy), [Clean Energy Australia 2026](https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf), [quarterly investment report Q4 2025](https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf), and Clean Energy Australia [2025](https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf), [2024](https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf), [2023](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf) and [2022](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf). The Council is an industry body, not a primary source; no primary count by technology and year was found.
 
 ## Two findings in CSIRO's files
 
