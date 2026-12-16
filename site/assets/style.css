@@ -486,3 +486,10 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rw-k { font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
 .rc-back { margin: 6px 0 0; font-size: .9rem; }
 @media (max-width: 600px) { .rw-row { margin-left: 0; white-space: normal; } .rw-row .rc-badge { font-size: .66rem; padding: 2px 5px; } }
+/* An opened row: the test's intent in view; model internals and versions behind "Technical details". */
+.case .intent { margin: 6px 0 2px; color: var(--text-primary); }
+.case .intent .ir-h, .tech .ir-h { font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+.tech { margin: 6px 0 0; padding: 0; }
+.tech[open] { padding: 4px 12px 8px; background: var(--surface-2); border-radius: 6px; }
+.tech ul { margin: 2px 0 8px; padding-left: 18px; color: var(--text-primary); }
+.tech .ir-h { margin: 8px 0 2px; }

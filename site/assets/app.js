@@ -370,41 +370,39 @@ function caseResult(c, groups) {
   } else if (c.mix_share_pct) {
     box.append(el("p", { class: "mixline" }, "The mix barely moves."));
   }
-  // The test's intent, written before the run, beside what the model actually changed.
-  if (c.intent || c.change_record) {
-    const ir = el("div", { class: "intent-record" });
-    const left = el("div");
-    left.append(el("p", { class: "ir-h" }, "Meant to"));
-    if (c.intent) {
-      left.append(el("p", {}, c.intent.label));
-      left.append(el("p", { class: "muted" }, `Expected: ${EXPECT[c.intent.expected_cost]}.`));
-    }
-    const right = el("div");
-    right.append(el("p", { class: "ir-h" }, "What changed in the model"));
+  // The test's intent, in plain words, stays in view; what changed inside the model and which test and
+  // model versions produced the result sit behind "Technical details", closed by default.
+  if (c.intent) {
+    const p2 = el("p", { class: "intent" });
+    p2.append(el("span", { class: "ir-h" }, "Meant to "), document.createTextNode(`${c.intent.label} `),
+      el("span", { class: "muted" }, `Expected: ${EXPECT[c.intent.expected_cost]}.`));
+    box.append(p2);
+  }
+  if (c.change_record || c.trace) {
+    const tech = el("details", { class: "more tech" });
+    tech.append(el("summary", {}, "Technical details"));
     if (c.change_record) {
+      tech.append(el("p", { class: "ir-h" }, "What changed in the model"));
       const ul = el("ul");
       c.change_record.items.forEach((i) => ul.append(el("li", {}, i.text)));
-      right.append(ul);
+      tech.append(ul);
       if (c.change_record.model_plain && c.change_record.model_plain.length) {
-        const m = el("details", { class: "more" });
-        m.append(el("summary", {}, "From the built model"));
+        tech.append(el("p", { class: "ir-h" }, "From the built model"));
         const ml = el("ul");
         c.change_record.model_plain.forEach((t) => ml.append(el("li", {}, t)));
-        m.append(ml);
-        right.append(m);
+        tech.append(ml);
       }
-      if (c.change_record.structural) right.append(el("p", { class: "muted" }, "A change to how the model is built, not only to its numbers."));
+      if (c.change_record.structural) tech.append(el("p", { class: "muted" }, "A change to how the model is built, not only to its numbers."));
     }
-    ir.append(left, right);
-    box.append(ir);
-  }
-  if (c.trace) {
-    const t = c.trace;
-    const bits = [`Test ${t.test_id}`];
-    const short = (v) => (/^[0-9a-f]{12,}$/.test(v) ? v.slice(0, 7) : v);
-    if (t.test_file_version) bits.push(`test file ${short(t.test_file_version)}`);
-    if (t.model_version) bits.push(`model ${short(t.model_version)}`);
-    box.append(el("p", { class: "trace" }, bits.join(" \u00b7 ")));
+    if (c.trace) {
+      const t = c.trace;
+      const bits = [`Test ${t.test_id}`];
+      const short = (v) => (/^[0-9a-f]{12,}$/.test(v) ? v.slice(0, 7) : v);
+      if (t.test_file_version) bits.push(`test file ${short(t.test_file_version)}`);
+      if (t.model_version) bits.push(`model ${short(t.model_version)}`);
+      tech.append(el("p", { class: "trace" }, bits.join(" \u00b7 ")));
+    }
+    box.append(tech);
   }
   return box;
 }
