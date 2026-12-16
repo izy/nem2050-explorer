@@ -28,6 +28,7 @@ CASES = {
     "C08:multi_year": (0.001, "data:swapped", False),     # no builders match
     "C06:mean_2h": (-0.002, "data:swapped", True),        # has a hand-written note
     "C05:rate_5": (0.20, "data:swapped", True),           # slider data, not a card: listed, and not a mover
+    "C05:tx_5": (-0.001, "cost:cheaper", True),           # publishes, and is on the reality-check page
 }
 # Shown cards re-solved: (case, the re-solve's total cost as a share of the published one).
 SHOWN = {"C07:low": 1.0, "C07:high": 1.01}
@@ -80,7 +81,7 @@ class BatchFinish(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def test_only_passing_cases_off_the_people_lists_publish(self):
-        self.assertEqual(sorted(self.summary["published"]), ["C14:low", "C19:high"])
+        self.assertEqual(sorted(self.summary["published"]), ["C05:tx_5", "C14:low", "C19:high"])
         for k in ("C14:low", "C19:high"):
             t, c = k.split(":")
             self.assertEqual(site_case(self.site, t, c)["confidence"], "checked")
@@ -122,6 +123,20 @@ class BatchFinish(unittest.TestCase):
         for k in SHOWN:
             t, c = k.split(":")
             self.assertEqual(site_case(self.after, t, c), site_case(self.before, t, c))
+
+    def test_every_page_built_from_the_pointers_is_current(self):
+        import subprocess  # noqa: PLC0415
+        if (self.repo / "site/data/reality.json").exists():
+            page = json.loads((self.repo / "site/data/reality.json").read_text())
+            tx5 = next(n for c in page["cards"] if c["id"] == "C05" for n in c["nearest"] if n["case"] == "tx_5")
+            self.assertEqual(tx5["status"], "checked")
+        for builder, out in [("build_site.py", "site.json"), ("build_reality.py", "reality.json")]:
+            if not (self.repo / "scripts" / builder).exists():
+                continue
+            fresh = self.tmp / f"fresh-{out}"
+            subprocess.run([sys.executable, "-I", str(self.repo / "scripts" / builder), "--out", str(fresh)],
+                           check=True, capture_output=True, cwd=self.repo)
+            self.assertEqual(json.loads(fresh.read_text()), json.loads((self.repo / "site/data" / out).read_text()), builder)
 
     def test_refuses_an_existing_name(self):
         with self.assertRaises(SystemExit):

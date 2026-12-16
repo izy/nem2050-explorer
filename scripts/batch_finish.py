@@ -49,6 +49,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = Path("data/site/content.json")
 SITE = Path("site/data/site.json")
+# The pages built from content.json's result pointers, in order (each later one reads site.json).
+# Every one is rebuilt after a pointer changes, or its own test fails ("committed page data is current").
+BUILDERS = ["scripts/build_site.py", "scripts/build_reality.py"]
 TESTS = Path("data/assumptions/test-scenarios.json")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{1,60}$")
 CASE = re.compile(r"^(C[0-9]{2}):([A-Za-z0-9_]+)$")
@@ -201,6 +204,12 @@ def run(cmd: list[str], root: Path) -> subprocess.CompletedProcess:
     return p
 
 
+def build_pages(root: Path) -> None:
+    for b in BUILDERS:
+        if (root / b).exists():
+            run([sys.executable, "-I", str(root / b)], root)
+
+
 def site_confidence(site: dict, test: str, case: str) -> str | None:
     for a in site.get("assumptions", []):
         if a["id"] == test:
@@ -319,7 +328,7 @@ def main(argv=None) -> int:
             in_content[(t, c)]["result"] = result_path
             in_content[(t, c)]["confidence"] = "checked"
         (root / CONTENT).write_text(dump(content, 2))
-        run([sys.executable, "-I", str(root / "scripts/build_site.py")], root)
+        build_pages(root)
         site = json.loads((root / SITE).read_text())
         refused = [(t, c) for t, c in publish if site_confidence(site, t, c) != "checked"]
         if refused:
@@ -333,7 +342,7 @@ def main(argv=None) -> int:
                 in_content[(t, c)]["confidence"] = "checked"
             (root / CONTENT).write_text(dump(content, 2) if publish else before)
             summary["for_a_chat"]["refused_by_the_site"] = [f"{t}:{c}" for t, c in refused]
-    run([sys.executable, "-I", str(root / "scripts/build_site.py")], root)
+    build_pages(root)
     summary["published"] = [f"{t}:{c}" for t, c in publish]
     summary["needs_a_person"] = bool(any(summary["for_isaac"].values())
                                      or any(v for k, v in summary["for_a_chat"].items() if k not in ("already_shown", "not_on_the_site_list")))
