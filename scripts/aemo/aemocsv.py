@@ -100,7 +100,9 @@ def split(sources: Iterable[tuple[str, bytes | BinaryIO]], outdir: str,
                         if len(f) < 5:
                             current = None
                             continue
-                        report, subtype, version = f[1].strip().upper(), f[2].strip().upper(), int(f[3])
+                        # Older files leave a table's second name blank where newer ones say NULL
+                        # (GENCONDATA until at least 2012): read both as NULL.
+                        report, subtype, version = f[1].strip().upper(), f[2].strip().upper() or "NULL", int(f[3])
                         if want is not None and (report, subtype) not in want:
                             current = None
                             continue
