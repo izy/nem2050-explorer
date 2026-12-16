@@ -1488,6 +1488,119 @@
       "fossil_share": "off",
       "carbon_price": 200.0
      }
+    },
+    "csiro_by_record": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; real-world lives (coal and gas 40 years, nuclear and pumped hydro 60, others as csiro)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
     }
    }
   },
@@ -1809,6 +1922,268 @@
      ],
      "requires": [],
      "slider_pilot": true
+    },
+    "cost_5800": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 5,800 $/kW overnight (FOAK costs scaled alike) (the UAE's Barakah, overnight)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 5,800 $/kW before financing and its first-of-a-kind cost scaled to match (the UAE's Barakah plants, overnight).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 5800000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6037892983551947
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_5800_price_150": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 5,800 $/kW overnight (FOAK costs scaled alike); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 5,800 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 5800000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6037892983551947
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "cost_6200_r10": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,200 $/kW overnight (FOAK costs scaled alike); 10% discount rate",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,200 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6200000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6454299396210702
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_6000_price_100": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,000 $/kW overnight (FOAK costs scaled alike); carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,000 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6246096189881324
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },
@@ -2371,6 +2746,359 @@
      "requires": [],
      "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C04 record (thermal plants retire at 36 to 40 years on average; US nuclear licensed for 60 to 80; the Snowy scheme past 50). Nuclear is not allowed in Renewable 70%, so its life has no effect there",
      "batch_r": true
+    },
+    "by_record_r3": {
+     "label": "Real-world lives (coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO); 3% discount rate",
+     "intent": {
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives; everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes two things cheaper (lives and finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "by_record_r10": {
+     "label": "Real-world lives (coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO); 10% discount rate",
+     "intent": {
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "by_record_r5_gas_15_5": {
+     "label": "Real-world lives (coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO); 5% discount rate, gas at 15.50 $/GJ",
+     "intent": {
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives; everything new is paid off at 5% a year instead of 7%, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "by_record_price_100": {
+     "label": "Real-world lives (coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO); carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },

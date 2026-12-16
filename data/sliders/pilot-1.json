@@ -83,6 +83,7 @@
    "steps": [
     "low",
     "csiro",
+    "by_record",
     "plus_5",
     "plus_10"
    ]
@@ -121,9 +122,9 @@
    "kind": "price",
    "unit": "$/kW",
    "csiro": 9606,
-   "min": 6700,
+   "min": "the lowest stored end (6,700 until P5; 5,800 after)",
    "max": 24000,
-   "step": 100,
+   "step": 1,
    "only_when": "first_nuclear is built"
   },
   {
@@ -295,6 +296,22 @@
     "C01:csiro_price_200_gas_15_5",
     "C01:csiro_price_75_r5",
     "C20:price_55_gas_15_5"
+   ]
+  },
+  "batch_p5": {
+   "about": "Isaac, 17 Dec 9:10 am: the nuclear cost slider widens to the UAE's $5,800 overnight once a run there is stored and checked; the real-world lives step shows once its held-back runs pass",
+   "stored": [
+    "C02:cost_5800",
+    "C02:cost_5800_price_150",
+    "C04:by_record_r10",
+    "C04:by_record_r3"
+   ],
+   "held_back": [
+    "C01:csiro_by_record",
+    "C02:cost_6000_price_100",
+    "C02:cost_6200_r10",
+    "C04:by_record_price_100",
+    "C04:by_record_r5_gas_15_5"
    ]
   }
  },
@@ -1194,6 +1211,121 @@
     "gas": 15.5
    },
    "source": "batch P4"
+  },
+  "C02:cost_5800": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 5800000.0
+   },
+   "source": "batch P5"
+  },
+  "C02:cost_5800_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 5800000.0,
+    "carbon": 150.0
+   },
+   "source": "batch P5"
+  },
+  "C02:cost_6200_r10": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 6200000.0,
+    "rate": 0.1
+   },
+   "source": "batch P5"
+  },
+  "C02:cost_6000_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 6000000.0,
+    "carbon": 100.0
+   },
+   "source": "batch P5"
+  },
+  "C04:by_record_r3": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "life": "by_record",
+    "rate": 0.03
+   },
+   "source": "batch P5"
+  },
+  "C04:by_record_r10": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "life": "by_record",
+    "rate": 0.1
+   },
+   "source": "batch P5"
+  },
+  "C04:by_record_r5_gas_15_5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "life": "by_record",
+    "rate": 0.05,
+    "gas": 15.5
+   },
+   "source": "batch P5"
+  },
+  "C04:by_record_price_100": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "life": "by_record",
+    "carbon": 100.0
+   },
+   "source": "batch P5"
+  },
+  "C01:csiro_by_record": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "life": "by_record"
+   },
+   "source": "batch P5"
+  },
+  "C04:by_record": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "life": "by_record"
+   },
+   "source": "batch R (pyomo-sem #27)"
+  },
+  "C11:rez_record": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "batch R (pyomo-sem #27)"
+  },
+  "C05:tx_4": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 0.606909
+   },
+   "source": "batch R (pyomo-sem #27)"
+  },
+  "C05:tx_5": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 0.727964
+   },
+   "source": "batch R (pyomo-sem #27)"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."

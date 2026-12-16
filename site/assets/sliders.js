@@ -17,6 +17,8 @@
     const life = s.life || "csiro";
     if (life === "cap25") {
       for (const t in D.levers.life_cap25) (t in gl ? gl : sl)[t] = D.levers.life_cap25[t];
+    } else if (life === "by_record") {
+      for (const t in D.levers.life_by_record) (t in gl ? gl : sl)[t] = D.levers.life_by_record[t];
     } else if (typeof life === "object") {
       for (const t of D.levers.life_plus_technologies) (t in gl ? gl : sl)[t] += Number(life.plus);
     }
@@ -114,9 +116,11 @@
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ---------------------------------------------------------------- the page
-  const LIFE = [["cap25", "25 years at most", "cap25"], ["csiro", "CSIRO's: 20 to 40 years", "csiro"],
-    [{ plus: 5 }, "5 years longer", "plus5"], [{ plus: 10 }, "10 years longer", "plus10"]];
-  const NUC = { none: null, csiro: "csiro", high: "high" };
+  const LIFE_ALL = { cap25: ["cap25", "25 years at most"], csiro: ["csiro", "CSIRO's: 20 to 40 years"],
+    by_record: ["by_record", "Real-world lives: coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO"],
+    plus5: [{ plus: 5 }, "Every life 5 years longer"], plus10: [{ plus: 10 }, "Every life 10 years longer"] };
+  let LIFE = [];  // [setting, words, address key], from the steps the page data allows
+  const NUC = { none: null, low: "low", csiro: "csiro", high: "high" };
   const CARBON = [];
   for (let c = 0; c <= 510; c += 10) CARBON.push(c);
   for (const c of [35, 40, 316, 517]) if (!CARBON.includes(c)) CARBON.push(c);
@@ -137,6 +141,9 @@
     const gasCsiro = D.gen[D.levers.gas_technologies[0]].fuel_price;
     const gasLow = 9.3386865119637, gasHigh = 17.44741429983381;  // GenCost's low and high 2050 gas prices (C13)
     const nucCsiro = D.levers.nuclear_cost_csiro / 1000;
+    LIFE = (D.life_steps || ["cap25", "csiro", "plus5", "plus10"]).map((k) => [LIFE_ALL[k][0], LIFE_ALL[k][1], k]);
+    el("sl-life").max = LIFE.length - 1;
+    if (D.nuclear_cost_range) { el("sl-nuccost").min = D.nuclear_cost_range[0]; el("sl-nuccost").max = D.nuclear_cost_range[1]; }
     const base = site.base.average_cost;
     const groups = site.mix_groups.map((g) => g.name);
     const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuccost": nucCsiro,
@@ -296,7 +303,10 @@
       for (const r of D.real_world || []) {
         const input = el(r.slider);
         if (!input || input.type !== "range") continue;
-        const a = make("a", { class: "sl-real" + (r.from != null ? " sl-real-band" : ""), href: `./#a-${r.card}`, title: `${r.record} (${r.why})` }, r.label);
+        const step = Number(input.step), lo0 = Number(input.min), hi0 = Number(input.max);
+        const ok = (v) => { const k = (v - lo0) / step; return v >= lo0 - 1e-9 && v <= hi0 + 1e-9 && Math.abs(k - Math.round(k)) < 1e-6; };
+        if (r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
+        const a = make("a", { class: "sl-real" + (r.from != null ? " sl-real-band" : ""), href: `./#a-${r.card}`, title: `${r.record} ${r.why}` }, r.label);
         a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.record}`);
         if (r.from != null) {
           const lo = Number(input.min), hi = Number(input.max);
@@ -307,7 +317,7 @@
           input.parentElement.append(band);
           place(a, input, (r.from + r.to) / 2);
         } else {
-          place(a, input, r.at, r.clamp);
+          place(a, input, r.at);
         }
         input.parentElement.append(a);
         input.parentElement.classList.add("sl-has-real");
