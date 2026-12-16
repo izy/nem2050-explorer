@@ -79,12 +79,10 @@
         {
           "case": "mean_2h",
           "label": "Use the average over each 2 hours instead of a snapshot",
-          "run": "data/runs/pyomo-sem-14/Ren70-C06-mean_2h",
-          "base_run": "data/runs/pyomo-sem-13/Ren70",
-          "confidence": "being_checked",
-          "run_ref": "pyomo-sem #14 (base: pyomo-sem #13)",
+          "confidence": "checked",
           "short": "Average over each 2 hours",
-          "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage."
+          "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
+          "result": "data/results/slider-p2/results.json"
         },
         {
           "case": "low",
@@ -337,7 +335,8 @@
           "case": "by_record",
           "label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
           "short": "Lives as plants have run",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-r-2026-12-16/results.json"
         }
       ],
       "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
@@ -380,7 +379,8 @@
           "case": "tx_4",
           "label": "Transmission lines paid off at 4% a year; everything else at 7%",
           "short": "Transmission at 4%",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-r-2026-12-16/results.json"
         }
       ],
       "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
@@ -601,7 +601,8 @@
           "case": "rez_record",
           "label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
           "short": "At the real-world record",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "result": "data/results/batch-r-2026-12-16/results.json"
         }
       ],
       "detail": "AEMO's published transmission costs.",

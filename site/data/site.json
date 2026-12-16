@@ -371,10 +371,90 @@
      }
     },
     {
+     "annual_change_m": -923.0,
+     "annual_change_pct": -2.872,
+     "average_cost_from_published": 123.74,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "tx_4",
-     "confidence": "not_tested",
+     "change_pct": -2.872,
+     "change_per_mwh": -3.661,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "renewable zone transmission cost in 13 places × 0.607"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "interconnector cost in 32 places × 0.607"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 down, transmission capacity 32 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -3.66,
+     "emissions_mt": 56.48,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Cheaper finance for transmission only: new interconnectors and renewable zone lines are paid off at 4% a year instead of 7%, as a regulated network is; power stations and storage stay at 7%."
+     },
      "label": "Transmission lines paid off at 4% a year; everything else at 7%",
-     "short": "Transmission at 4%"
+     "mix_moves": [
+      [
+       "Gas",
+       -2.8
+      ],
+      [
+       "Coal",
+       2.4
+      ],
+      [
+       "Wind",
+       0.4
+      ],
+      [
+       "Hydro",
+       -0.1
+      ],
+      [
+       "Solar",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.98,
+      "Gas": 7.01,
+      "Hydro": 6.24,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.75,
+      "Wind": 51.02
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C05/tx_4",
+     "short": "Transmission at 4%",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C05/tx_4"
+     }
     }
    ],
    "csiro": "7% a year, after inflation.",
@@ -385,7 +465,7 @@
     23.905
    ],
    "short_title": "Cost of borrowing",
-   "tested": 4,
+   "tested": 5,
    "title": "The cost of borrowing (the discount rate)",
    "why_it_matters": null
   },
@@ -2134,10 +2214,98 @@
      }
     },
     {
+     "annual_change_m": -648.0,
+     "annual_change_pct": -2.016,
+     "average_cost_from_published": 124.83,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "by_record",
-     "confidence": "not_tested",
+     "change_pct": -2.016,
+     "change_per_mwh": -2.569,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "annual capital charge of 5 technologies × 0.874 to 0.931"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "storage annual capital charge of 10-hour pumped hydro, 159-hour pumped hydro, 24-hour pumped hydro and 48-hour pumped hydro × 0.95"
+       },
+       {
+        "kind": "input",
+        "text": "economic life changed for 9 technologies (combined-cycle gas 25 → 40 years; combined-cycle gas with CCS 25 → 40 years; large-scale nuclear 30 → 60 years; small modular nuclear 30 → 60 years; open-cycle gas 25 → 40 years; gas engines 25 → 40 years; …)"
+       },
+       {
+        "kind": "input",
+        "text": "storage economic life changed for 4 technologies (10-hour pumped hydro 40 → 60 years; 159-hour pumped hydro 40 → 60 years; 24-hour pumped hydro 40 → 60 years; 48-hour pumped hydro 40 → 60 years)"
+       },
+       {
+        "kind": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 135 down, storage capacity 45 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.57,
+     "emissions_mt": 55.76,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives."
+     },
      "label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
-     "short": "Lives as plants have run"
+     "mix_moves": [
+      [
+       "Coal",
+       0.4
+      ],
+      [
+       "Gas",
+       -0.4
+      ],
+      [
+       "Wind",
+       0.3
+      ],
+      [
+       "Solar",
+       -0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.97,
+      "Gas": 9.36,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.36,
+      "Wind": 51.01
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C04/by_record",
+     "short": "Lives as plants have run",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C04/by_record"
+     }
     }
    ],
    "csiro": "25 to 30 years.",
@@ -2148,7 +2316,7 @@
     1.46
    ],
    "short_title": "Pay-off period",
-   "tested": 4,
+   "tested": 5,
    "title": "How long power plants are paid off over",
    "why_it_matters": null
   },
@@ -2318,10 +2486,86 @@
      }
     },
     {
+     "annual_change_m": 1599.0,
+     "annual_change_pct": 4.974,
+     "average_cost_from_published": 133.74,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "rez_record",
-     "confidence": "not_tested",
+     "change_pct": 4.974,
+     "change_per_mwh": 6.34,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "renewable zone transmission cost in 13 places × 2"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "interconnector cost in 32 places × 1.12"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 up, transmission capacity 32 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 6.34,
+     "emissions_mt": 55.2,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Dearer transmission at the record: renewable zone lines cost twice as much, as the first contracted zone did like for like, and new interconnectors 12% more, as VNI West's latest estimate does."
+     },
      "label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
-     "short": "At the real-world record"
+     "mix_moves": [
+      [
+       "Solar",
+       -1.4
+      ],
+      [
+       "Wind",
+       1.3
+      ],
+      [
+       "Gas",
+       0.8
+      ],
+      [
+       "Coal",
+       -0.7
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.87,
+      "Gas": 10.6,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.22,
+      "Wind": 52.0
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C11/rez_record",
+     "short": "At the real-world record",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C11/rez_record"
+     }
     }
    ],
    "csiro": "AEMO's published costs.",
@@ -2332,7 +2576,7 @@
     5.637
    ],
    "short_title": "Transmission cost",
-   "tested": 2,
+   "tested": 3,
    "title": "The cost of transmission lines",
    "why_it_matters": null
   },
@@ -5001,6 +5245,112 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -366.0,
+     "annual_change_pct": -1.138,
+     "average_cost_from_published": 126.02,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "mean_2h",
+     "change_pct": -1.082,
+     "change_per_mwh": -1.379,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "traces at the same 2 h steps, made by mean of each step's half-hours (structural: 176,923 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 29,969 up and 35,731 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up",
+       "115,383 coefficients changed, in wind and solar output rows (111,208 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -1.38,
+     "emissions_mt": 55.57,
+     "intent": {
+      "expected_cost": "either",
+      "label": "The same 2-hour steps, but each step's demand, wind, solar and hydro inflow are the average of its four half-hours instead of the last half-hour alone."
+     },
+     "label": "Use the average over each 2 hours instead of a snapshot",
+     "mix_moves": [
+      [
+       "Wind",
+       -0.7
+      ],
+      [
+       "Solar",
+       0.7
+      ],
+      [
+       "Coal",
+       0.1
+      ],
+      [
+       "Gas",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.67,
+      "Gas": 9.72,
+      "Hydro": 6.29,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.36,
+      "Wind": 49.96
+     },
+     "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.2e-05,
+      "nuc_run_id": "49758027888",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/slider-p2/results.json#C06/mean_2h",
+     "short": "Average over each 2 hours",
+     "trace": {
+      "model_version": "bee8a3b2ac61994af3ebacd98960dfded784f4c5",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C06/mean_2h"
+     }
+    },
+    {
+     "case": "low",
+     "confidence": "not_tested",
+     "label": "Hourly steps"
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "Half-hourly steps"
+    }
+   ],
+   "csiro": "2-hour steps, a snapshot at the end of each.",
+   "detail": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
+   "id": "C06",
+   "range_pct": [
+    -1.082,
+    -1.082
+   ],
+   "short_title": "Time steps",
+   "tested": 1,
+   "title": "How finely the model looks at time",
+   "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -344.0,
      "annual_change_pct": -1.071,
      "average_cost_from_published": 126.04,
@@ -5732,36 +6082,6 @@
    "why_it_matters": null
   },
   {
-   "being_checked": 1,
-   "cases": [
-    {
-     "case": "mean_2h",
-     "confidence": "being_checked",
-     "label": "Use the average over each 2 hours instead of a snapshot",
-     "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
-     "short": "Average over each 2 hours"
-    },
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "Hourly steps"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "Half-hourly steps"
-    }
-   ],
-   "csiro": "2-hour steps, a snapshot at the end of each.",
-   "detail": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
-   "id": "C06",
-   "range_pct": null,
-   "short_title": "Time steps",
-   "tested": 0,
-   "title": "How finely the model looks at time",
-   "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
-  },
-  {
    "being_checked": 0,
    "cases": [
     {
@@ -6290,6 +6610,15 @@
    "Wind": 0.021
   },
   "data/results/batch-r-2026-12-16/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/slider-p2/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,

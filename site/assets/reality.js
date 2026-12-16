@@ -1,4 +1,4 @@
-// Reality-check preview: draws the page from data/reality.json (built by scripts/build_reality.py).
+// Reality-check page: draws the page from data/reality.json (built by scripts/build_reality.py).
 // Every verdict looks the same whichever way it leans; only double-checked results carry numbers.
 "use strict";
 

@@ -1,8 +1,8 @@
 """The reality-check preview page (site/reality-check.html, site/assets/reality.js, site/data/reality.json).
 
 Only double-checked results carry numbers, never an estimate; every card's record line has a source a
-reader can open; every verdict looks the same whichever way it leans; and the page is not linked from
-the site until Isaac has seen it.
+reader can open; every verdict looks the same whichever way it leans; and the page is linked from the
+menu (Isaac, 17 Dec 2026).
 
 Run with: python3 -m unittest discover -s tests
 """
@@ -76,15 +76,11 @@ class RealityPage(unittest.TestCase):
         for c in lower + higher:
             self.assertTrue(c["arrow"].startswith("Going by the record would"), c["id"])
 
-    def test_not_linked_and_not_indexed(self):
-        html = (SITE / "reality-check.html").read_text()
-        self.assertIn('<meta name="robots" content="noindex">', html)
-        for path in SITE.rglob("*.html"):
-            if path.name != "reality-check.html":
-                self.assertNotIn("reality-check", path.read_text(), path.name)
-        for path in (SITE / "assets").glob("*.js"):
-            if path.name != "reality.js":
-                self.assertNotIn("reality-check", path.read_text(), path.name)
+    def test_linked_from_the_menu_and_open_to_search_engines(self):
+        # Isaac, 17 Dec 2026, 6:50 am: "link it from the menu now that batch R's numbers are in".
+        index = (SITE / "index.html").read_text()
+        self.assertEqual(index.count('href="reality-check.html"'), 2)  # the top menu and the jump bar
+        self.assertNotIn('name="robots"', (SITE / "reality-check.html").read_text())
 
     def test_plain_words_for_the_public(self):
         text = json.dumps(self.page) + (SITE / "reality-check.html").read_text()
