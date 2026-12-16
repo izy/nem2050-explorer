@@ -1,17 +1,48 @@
 {
- "about": "Real-world marks on the slider page: where the reality check (data/assumptions/reality-check.json) has a record in the slider's own units. Each mark's words are that card's record line, read at build time; the value is the record's figure in the slider's units, with the reason here. No mark where the reality check has no record in those units: the discount rate (the regulator's 5.88% for transmission is before inflation, CSIRO's 7% after, and power stations have no public record) and solar, wind and battery build costs (2050 costs are a forecast). Same neutral style for every mark. Written by Claude for Isaac, 17 Dec 2026.",
+ "about": "Real-world marks on the slider page: where the reality check (data/assumptions/reality-check.json) has a record in the slider's own units. Each mark's words are that card's record line, read at build time; the value is the record's figure in the slider's units, with the reason here. No mark where the reality check has no record in those units: the discount rate (the regulator's 5.88% for transmission is before inflation, CSIRO's 7% after, and power stations have no public record) and solar, wind and battery build costs (2050 costs are a forecast). Same neutral style for every mark. Rule (Isaac, 17 Dec 2026, 9:10 am): a mark that names a figure sits only where the slider can reach that exact position, and on the slider's own basis; the page leaves out a mark it cannot reach (scripts/slider_estimate.py shown_marks). Written by Claude for Isaac, 17 Dec 2026.",
  "marks": [
-  {"slider": "sl-gas", "card": "C13", "label": "Contracts since 2022-23", "from": 12, "to": 15,
-   "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC)."},
-  {"slider": "sl-life", "card": "C04", "label": "How long plants run", "at": 3,
-   "why": "Coal and gas plants usually close after 36 to 40 years against CSIRO's 25 to 30 for paying them off: about 10 years longer."},
-  {"slider": "sl-emis", "card": "C20", "label": "Today: targets", "at": 0,
-   "why": "Australia steers its grid with targets, not a carbon price, as CSIRO's fixed share does."},
-  {"slider": "sl-nuccost", "card": "C02", "label": "UAE $5,800", "at": 5800, "clamp": true,
-   "why": "Barakah, UAE: about A$5,800 per kW overnight, a little below this slider's range."},
-  {"slider": "sl-nuccost", "card": "C02", "label": "US $24,400", "at": 24400, "clamp": true,
-   "why": "Vogtle 3 and 4, USA: about A$24,400 per kW including financing, a little above this slider's range."},
-  {"slider": "sl-tx", "card": "C11", "label": "Zone record", "at": 2.0,
-   "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like."}
+  {
+   "slider": "sl-gas",
+   "card": "C13",
+   "label": "Contracts since 2022-23",
+   "from": 12,
+   "to": 15,
+   "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC)."
+  },
+  {
+   "slider": "sl-life",
+   "card": "C04",
+   "label": "Real-world lives",
+   "step": "by_record",
+   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal and gas off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%)."
+  },
+  {
+   "slider": "sl-emis",
+   "card": "C20",
+   "label": "Today: targets",
+   "at": 0,
+   "why": "Australia steers its grid with targets, not a carbon price, as CSIRO's fixed share does."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UAE $5,800, overnight",
+   "at": 5800,
+   "why": "Barakah, UAE: the overnight prime contract, about A$5,800 per kW. Overnight is the slider's basis: CSIRO's cost leaves out interest during construction, which the model adds."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UK $21,400, overnight",
+   "at": 21400,
+   "why": "Hinkley Point C, UK: about A$21,400 per kW, construction only, on the slider's basis (before financing). The card has no overnight figure for Vogtle in the US (its A$24,400 includes financing), so this is the dearest Western overnight figure the card has."
+  },
+  {
+   "slider": "sl-tx",
+   "card": "C11",
+   "label": "Zone record",
+   "at": 2.0,
+   "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like. This slider scales zone lines and interconnectors together, so at x2.0 the cost is +5.6%; the record has zone lines at 2.0 times and interconnectors at 1.12 times (VNI West), which gives +5.0% (C11 rez_record)."
+  }
  ]
 }

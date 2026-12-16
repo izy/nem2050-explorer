@@ -173,25 +173,39 @@ class Page(unittest.TestCase):
         inputs = html.count('type="range"')
         self.assertEqual(inputs, 7)  # the first nuclear plants are three buttons (Isaac, 17 Dec)
         self.assertEqual(html.count('class="sl-mark"'), inputs)
-        self.assertEqual(html.count('name="sl-nuc"'), 3)
+        self.assertEqual(html.count('name="sl-nuc"'), 4)  # premium both ways (Isaac, 17 Dec 9:10 am)
         self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
 
     def test_real_world_marks_come_from_the_reality_check(self):
-        import re
-        html = (ROOT / "site" / "sliders.html").read_text()
         rc = {x["id"]: x for x in json.loads((ROOT / "data/assumptions/reality-check.json").read_text())["assumptions"]}
         for m in se.real_world_marks():
             self.assertNotEqual(rc[m["card"]]["verdict"], "no_record", m)
             self.assertEqual(m["record"], rc[m["card"]]["card"]["record_line"])
-            tag = re.search(rf'<input type="range" id="{m["slider"]}" min="([-\d.]+)" max="([-\d.]+)"', html)
-            self.assertTrue(tag, m["slider"])
-            lo, hi = float(tag.group(1)), float(tag.group(2))
-            for v in [m[k] for k in ("at", "from", "to") if k in m]:
-                if m["slider"] == "sl-emis":
-                    continue  # its range is set by the page from the carbon price steps; 0 is CSIRO's fixed share
-                self.assertTrue(m.get("clamp") or lo <= v <= hi, m)
+            self.assertNotIn("clamp", m)
+
+    def test_every_shown_mark_is_a_position_the_slider_reaches(self):
+        # Isaac, 17 Dec 2026, 9:10 am: if a mark names a figure, the slider must be able to reach that exact position.
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
-        self.assertEqual(page["real_world"], se.real_world_marks())
+        ranges = se.slider_ranges()
+        ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])
+        for m in page["real_world"]:
+            if m["slider"] == "sl-life":
+                self.assertEqual(page["life_steps"][m["at"]], m["step"])
+            elif m["slider"] != "sl-emis":
+                lo, hi, step = ranges[m["slider"]]
+                for v in [m[k] for k in ("at", "from", "to") if k in m]:
+                    self.assertTrue(se.reachable(v, lo, hi, step), m)
+        self.assertEqual(page["real_world"], se.shown_marks(se.real_world_marks(), ranges, page["life_steps"]))
+        # and nothing past a stored end
+        stored = [sy["setting"].get("nuclear_cost", 9606000.0) / 1000 for sy in json.loads(se.SYSTEMS.read_text())["systems"].values()
+                  if sy["role"] == "stored" and sy.get("setting") and sy["setting"].get("nuclear")]
+        self.assertGreaterEqual(page["nuclear_cost_range"][0], min(stored))
+        self.assertLessEqual(page["nuclear_cost_range"][1], max(stored))
+
+    def test_life_marks_name_their_step(self):
+        for m in se.real_world_marks():
+            if m["slider"] == "sl-life":
+                self.assertEqual(m["step"], "by_record")
 
     def test_each_grid_has_its_mix(self):
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())

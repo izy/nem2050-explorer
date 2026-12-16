@@ -45,6 +45,8 @@
     {"name": "R", "about": "Reality check (16 December 2026): cases set at the real-world record, nearest the three biggest differences and wind's build pace (data/assumptions/reality-check.json). Base size, one part. Queued by the chat that owns the NUC once P2 is running (Isaac, 16 Dec).",
      "cases": ["C11 rez_record", "C05 tx_5", "C05 tx_4", "C04 by_record", "C19 wind_cap_1_3", "C19 wind_cap_1_5"]},
     {"name": "P4", "about": "Slider batch P4 (17 December 2026): stored grids where the estimator's error was largest after P2 (a carbon price with the first nuclear plants: 0.8% on one held-back run; low carbon prices on the cards' basis: -0.5% at $40), and runs held back there (data/sliders/pilot-1.json)",
-     "cases": ["C01 csiro_price_50", "C01 csiro_price_250", "C01 csiro_price_150_r3", "C01 csiro_price_150_r10", "C01 csiro_price_150_gas_low", "C01 csiro_price_150_gas_high", "C01 csiro_price_75_r5", "C01 csiro_price_200_gas_15_5", "C20 price_20", "C20 price_50", "C20 price_75_r3", "C20 price_75_r10", "C20 price_55_gas_15_5"]}
+     "cases": ["C01 csiro_price_50", "C01 csiro_price_250", "C01 csiro_price_150_r3", "C01 csiro_price_150_r10", "C01 csiro_price_150_gas_low", "C01 csiro_price_150_gas_high", "C01 csiro_price_75_r5", "C01 csiro_price_200_gas_15_5", "C20 price_20", "C20 price_50", "C20 price_75_r3", "C20 price_75_r10", "C20 price_55_gas_15_5"]},
+    {"name": "P5", "about": "Slider batch P5 (Isaac, 17 December 2026, 9:10 am): nuclear build cost at the UAE's $5,800 overnight, so the slider can widen to that mark, and the real-world lives step (C04 by_record), each with runs held back (data/sliders/pilot-1.json)",
+     "cases": ["C02 cost_5800", "C02 cost_5800_price_150", "C02 cost_6200_r10", "C02 cost_6000_price_100", "C04 by_record_r3", "C04 by_record_r10", "C04 by_record_r5_gas_15_5", "C04 by_record_price_100", "C01 csiro_by_record"]}
   ]
 }

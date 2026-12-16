@@ -44,6 +44,8 @@ BOOK = DIR / "prices.json"
 SYSTEMS = DIR / "systems.json"
 QDIR = DIR / "quantities"
 CANDIDATE_SETS = {"S0": ["S0"], "S1": ["S0", "S1"], "S2": ["S2"], "S3": ["S2", "S3"]}
+NUCLEAR_TESTED_LOW = 6700000.0  # the nuclear cost slider's low end before batch P5 ($/MW)
+LIFE_STEPS = ["cap25", "csiro", "by_record", "plus5", "plus10"]
 
 
 def set_of(setting: dict) -> str:
@@ -254,9 +256,15 @@ def cmd_check(args) -> int:
     # Each newer lever shows on the page only once held-back runs that move it pass too (Isaac, 16 Dec 2026).
     by_lever = {}
     for x, e in zip(out["held_back"], errs):
+        st = systems[x["system"]]["setting"]
         for lev in ("tx", "renewables"):
-            if systems[x["system"]]["setting"].get(lev):
+            if st.get(lev):
                 by_lever.setdefault(lev, []).append(e)
+        # New steps and ends show only once held-back runs on them pass (Isaac, 17 Dec 2026, 9:10 am)
+        if st.get("life") == "by_record":
+            by_lever.setdefault("life_by_record", []).append(e)
+        if st.get("nuclear_cost") and st["nuclear_cost"] < NUCLEAR_TESTED_LOW:
+            by_lever.setdefault("nuclear_cost_low", []).append(e)
     out["levers"] = {lev: {"count": len(v), "worst": max(v)} for lev, v in by_lever.items()}
     # Each combination of limits (S0 to S3) is shown only once held-back runs in it pass under 1%; the
     # published cards held back count too (another solve of the same model and settings).
@@ -335,6 +343,50 @@ def real_world_marks() -> list[dict]:
     return out
 
 
+def slider_ranges() -> dict:
+    """Each range slider's min, max and step, as the page's HTML sets them."""
+    import re
+    html = (ROOT / "site" / "sliders.html").read_text()
+    return {m.group(1): (float(m.group(2)), float(m.group(3)), float(m.group(4)))
+            for m in re.finditer(r'<input type="range" id="([\w-]+)" min="([-\d.]+)" max="([-\d.]+)" step="([\d.]+)"', html)}
+
+
+def reachable(v: float, lo: float, hi: float, step: float) -> bool:
+    k = (v - lo) / step
+    return lo - 1e-9 <= v <= hi + 1e-9 and abs(k - round(k)) < 1e-6
+
+
+def nuclear_cost_range(systems: dict, ready: dict) -> list:
+    """The nuclear cost slider's ends in $/kW: the dearest and cheapest stored grids, never past them, and below
+    the tested 6,700 only once held-back runs there pass. Isaac, 17 Dec 2026: don't extrapolate past a stored end."""
+    vals = [sy["setting"].get("nuclear_cost") or NUC_CSIRO for sy in systems.values()
+            if sy["role"] == "stored" and sy.get("setting") and sy["setting"].get("nuclear")]
+    vals = [v for v in vals if v >= NUCLEAR_TESTED_LOW or ready.get("nuclear_cost_low")]
+    return [min(vals) / 1000, max(vals) / 1000]
+
+
+NUC_CSIRO = 9606000.0
+
+
+def shown_marks(marks: list, ranges: dict, life_steps: list) -> list:
+    """The real-world marks the page can show: a mark that names a figure sits only where the slider can
+    reach that exact position (Isaac, 17 Dec 2026, 9:10 am)."""
+    out = []
+    for m in marks:
+        if m["slider"] == "sl-life":
+            if m.get("step") in life_steps:
+                out.append(dict(m, at=life_steps.index(m["step"])))
+            continue
+        if m["slider"] == "sl-emis":
+            out.append(m)  # position 0, CSIRO's fixed share, always reachable
+            continue
+        lo, hi, step = ranges[m["slider"]]
+        vals = [m[k] for k in ("at", "from", "to") if k in m]
+        if all(reachable(v, lo, hi, step) for v in vals):
+            out.append(m)
+    return out
+
+
 def cmd_page(args) -> int:
     """What the page needs: the book's lever pieces, each stored system's sums, and the accuracy."""
     book, data = load()
@@ -358,6 +410,12 @@ def cmd_page(args) -> int:
         page["sets_ready"] = {k: v["ready"] for k, v in a.get("sets", {}).items()}
         page["ready"] = {lev: bool(page["accuracy"].get("page_ok")) and v["count"] > 0 and v["worst"] < 0.01
                          for lev, v in a.get("levers", {}).items()}
+    ready = page.get("ready", {})
+    page["nuclear_cost_range"] = nuclear_cost_range(data["systems"], ready)
+    page["life_steps"] = [x for x in LIFE_STEPS if x != "by_record" or ready.get("life_by_record")]
+    ranges = slider_ranges()
+    ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])
+    page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"])
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
     return 0

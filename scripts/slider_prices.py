@@ -24,7 +24,7 @@ slider setting into every unit cost. The checks:
               model (the production builder): the formula here is the model's.
 
 A setting: {"rate": 0.07, "gas": null or $/GJ for every gas technology, "life": "csiro", "cap25" (C04
-low) or {"plus": years}, "carbon": null (CSIRO's fossil share target) or $/tCO2e (no target),
+low), "by_record" (C04 by_record: real-world lives) or {"plus": years}, "carbon": null (CSIRO's fossil share target) or $/tCO2e (no target),
 "nuclear": null (not built), "low", "csiro" or "high" (C01's first-of-a-kind premiums), "nuclear_cost":
 null or $/kW for large-scale nuclear, first plants scaled alike (C02), "tx": null or a multiplier on
 interconnector and renewable zone transmission costs (C11), "renewables": null or a position from -1
@@ -164,6 +164,8 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
         "gas_technologies": GAS,
         "life_cap25": {ch["index"]: float(ch["value"]) for ch in T["C04"]["cases"]["low"]["changes"]},
         "life_plus_technologies": [ch["index"] for ch in T["C04"]["cases"]["plus_10"]["changes"]],
+        # Real-world lives (C04 by_record): coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO
+        "life_by_record": {ch["index"]: float(ch["value"]) for ch in T["C04"]["cases"]["by_record"]["changes"]},
         "foak_premium": premium,
         "nuclear_technology": NUC,
         "nuclear_cost_csiro": g(base, "ElecConvCapCost", NUC),
@@ -181,6 +183,9 @@ def lives(book: dict, setting: dict) -> tuple[dict, dict]:
     sl = {s: v["life"] for s, v in book["sto"].items()}
     if life == "cap25":
         for t, v in book["levers"]["life_cap25"].items():
+            (gl if t in gl else sl)[t] = v
+    elif life == "by_record":
+        for t, v in book["levers"]["life_by_record"].items():
             (gl if t in gl else sl)[t] = v
     elif isinstance(life, dict):
         for t in book["levers"]["life_plus_technologies"]:
