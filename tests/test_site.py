@@ -280,6 +280,15 @@ class Page(unittest.TestCase):
         for word in ("pyomo", "linopy", "HiGHS", "GAMS", "PCHIP"):
             self.assertNotIn(word, self.html)
 
+    def test_stylesheet_braces_balance(self):
+        # An unclosed rule swallows everything after it (17 Dec 2026: a merge dropped one brace).
+        css = re.sub(r"/\*.*?\*/", "", (SITE / "assets/style.css").read_text(), flags=re.S)
+        depth = 0
+        for ch in css:
+            depth += (ch == "{") - (ch == "}")
+            self.assertGreaterEqual(depth, 0)
+        self.assertEqual(depth, 0)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
