@@ -299,7 +299,7 @@
    ]
   },
   "batch_p5": {
-   "about": "Isaac, 17 Dec 9:10 am: the nuclear cost slider widens to the UAE's $5,800 overnight once a run there is stored and checked; the real-world lives step shows once its held-back runs pass",
+   "about": "Isaac, 17 Dec 9:10 am: the nuclear cost slider widens to the UAE's $5,800 overnight once a run there is stored and checked; the real-world lives step shows once its held-back runs pass Review, 17 Dec 9:45 am: nuclear runs held until the card figures are restated in 2026 money; P5 runs the real-world lives runs, plus nuclear runs at whichever end the restated figures fall outside.",
    "stored": [
     "C02:cost_5800",
     "C02:cost_5800_price_150",
@@ -1219,7 +1219,7 @@
     "nuclear": "csiro",
     "nuclear_cost": 5800000.0
    },
-   "source": "batch P5"
+   "source": "batch P5, held (review 17 Dec 9:45 am: the UAE figure is a 2009 price; restated it sits inside the range, so these test the wrong end)"
   },
   "C02:cost_5800_price_150": {
    "set": "S3",
@@ -1229,7 +1229,7 @@
     "nuclear_cost": 5800000.0,
     "carbon": 150.0
    },
-   "source": "batch P5"
+   "source": "batch P5, held (review 17 Dec 9:45 am: the UAE figure is a 2009 price; restated it sits inside the range, so these test the wrong end)"
   },
   "C02:cost_6200_r10": {
    "set": "S2",
@@ -1239,7 +1239,7 @@
     "nuclear_cost": 6200000.0,
     "rate": 0.1
    },
-   "source": "batch P5"
+   "source": "batch P5, held (review 17 Dec 9:45 am: the UAE figure is a 2009 price; restated it sits inside the range, so these test the wrong end)"
   },
   "C02:cost_6000_price_100": {
    "set": "S3",
@@ -1249,7 +1249,7 @@
     "nuclear_cost": 6000000.0,
     "carbon": 100.0
    },
-   "source": "batch P5"
+   "source": "batch P5, held (review 17 Dec 9:45 am: the UAE figure is a 2009 price; restated it sits inside the range, so these test the wrong end)"
   },
   "C04:by_record_r3": {
    "set": "S0",
