@@ -36,7 +36,7 @@
    "DIRECTION": "VARCHAR",
    "MR_FACTOR": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (73113 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (73113 rows)"
  },
  "BIDPEROFFER_D/v4": {
   "irow": [
@@ -75,9 +75,10 @@
    "INTERVAL_DATETIME": "TIMESTAMP",
    "DIRECTION": "VARCHAR",
    "ENERGYLIMIT": "DOUBLE",
-   "RECALL_PERIOD": "DOUBLE"
+   "RECALL_PERIOD": "DOUBLE",
+   "MR_CAPACITY": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (687456 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (20775792 rows)"
  },
  "DEMANDOPERATIONALACTUAL/v3": {
   "irow": [
@@ -141,7 +142,7 @@
    "SWITCHRUNBESTSTATUS": "DOUBLE",
    "SWITCHRUNBESTSTATUS_INT": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (9216 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (9216 rows)"
  },
  "DISPATCHCONSTRAINT/v5": {
   "irow": [
@@ -164,7 +165,7 @@
    "GENCONID_VERSIONNO": "BIGINT",
    "LHS": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (335780 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (282360 rows)"
  },
  "DISPATCHINTERCONNECTORRES/v3": {
   "irow": [
@@ -196,7 +197,7 @@
    "LOCAL_PRICE_ADJUSTMENT_IMPORT": "DOUBLE",
    "LOCALLY_CONSTRAINED_IMPORT": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (64512 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (64512 rows)"
  },
  "DISPATCHLOAD/v6": {
   "irow": [
@@ -329,14 +330,6 @@
    "PRE_AP_LOWER60_PRICE": "DOUBLE",
    "PRE_AP_LOWER5MIN_PRICE": "DOUBLE",
    "PRE_AP_LOWERREG_PRICE": "DOUBLE",
-   "RAISE1SECRRP": "DOUBLE",
-   "RAISE1SECROP": "DOUBLE",
-   "RAISE1SECAPCFLAG": "DOUBLE",
-   "LOWER1SECRRP": "DOUBLE",
-   "LOWER1SECROP": "DOUBLE",
-   "LOWER1SECAPCFLAG": "DOUBLE",
-   "PRE_AP_RAISE1_PRICE": "DOUBLE",
-   "PRE_AP_LOWER1_PRICE": "DOUBLE",
    "CUMUL_PRE_AP_ENERGY_PRICE": "DOUBLE",
    "CUMUL_PRE_AP_RAISE6_PRICE": "DOUBLE",
    "CUMUL_PRE_AP_RAISE60_PRICE": "DOUBLE",
@@ -346,12 +339,20 @@
    "CUMUL_PRE_AP_LOWER60_PRICE": "DOUBLE",
    "CUMUL_PRE_AP_LOWER5MIN_PRICE": "DOUBLE",
    "CUMUL_PRE_AP_LOWERREG_PRICE": "DOUBLE",
-   "CUMUL_PRE_AP_RAISE1_PRICE": "DOUBLE",
-   "CUMUL_PRE_AP_LOWER1_PRICE": "DOUBLE",
    "OCD_STATUS": "VARCHAR",
-   "MII_STATUS": "VARCHAR"
+   "MII_STATUS": "VARCHAR",
+   "RAISE1SECRRP": "DOUBLE",
+   "RAISE1SECROP": "DOUBLE",
+   "RAISE1SECAPCFLAG": "DOUBLE",
+   "LOWER1SECRRP": "DOUBLE",
+   "LOWER1SECROP": "DOUBLE",
+   "LOWER1SECAPCFLAG": "DOUBLE",
+   "PRE_AP_RAISE1_PRICE": "DOUBLE",
+   "PRE_AP_LOWER1_PRICE": "DOUBLE",
+   "CUMUL_PRE_AP_RAISE1_PRICE": "DOUBLE",
+   "CUMUL_PRE_AP_LOWER1_PRICE": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (1440 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (46080 rows)"
  },
  "DISPATCHREGIONSUM/v9": {
   "irow": [
@@ -485,9 +486,10 @@
    "BDU_MAX_AVAIL": "DOUBLE",
    "BDU_CLEAREDMW_GEN": "DOUBLE",
    "BDU_CLEAREDMW_LOAD": "DOUBLE",
-   "BDU_INITIAL_ENERGY_STORAGE": "DOUBLE"
+   "BDU_INITIAL_ENERGY_STORAGE": "DOUBLE",
+   "DECGEN_INITIAL_ENERGY_STORAGE": "DOUBLE"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (1440 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (46080 rows)"
  },
  "DISPATCH_UNIT_SCADA/v1": {
   "irow": [
@@ -501,7 +503,7 @@
    "SCADAVALUE": "DOUBLE",
    "LASTCHANGED": "TIMESTAMP"
   },
-  "inferred_from": "NEMWEB samples, 14-16 Dec 2026, and MMSDM Oct 2026 (151648 rows)"
+  "inferred_from": "NEMWEB daily files 14-15 Dec 2026 and MMSDM Oct-Nov 2026 (4765446 rows)"
  },
  "DUALLOC/v1": {
   "irow": [
