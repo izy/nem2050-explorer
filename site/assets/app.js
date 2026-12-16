@@ -188,22 +188,15 @@ function effectRows(data) {
   const rank = { checked: 0, being_checked: 1, not_tested: 2 };
   return rows.sort((p, q) => rank[p.status] - rank[q.status] || q.size - p.size);
 }
-// How many assumptions are tested so far, as one segmented bar.
+// How many results there are so far, in one plain line.
 function progress(rows) {
-  const n = { checked: 0, being_checked: 0, not_tested: 0 };
-  rows.forEach((r) => { n[r.status] += 1; });
-  const wrap = el("div", { class: "progress" });
-  const bar = el("div", { class: "progress-bar", role: "img",
-    "aria-label": Object.entries(n).map(([k, v]) => `${CONF[k]}: ${v}`).join(", ") });
-  const key = el("div", { class: "progress-key" });
-  Object.entries(n).forEach(([k, v]) => {
-    if (v) bar.append(el("span", { class: `seg seg-${k}`, style: `flex:${v}` }));
-    const item = el("span", { class: "key" });
-    item.append(el("i", { class: `seg-${k}` }), document.createTextNode(`${CONF[k]} ${v}`));
-    key.append(item);
-  });
-  wrap.append(bar, key);
-  return wrap;
+  const n = rows.reduce((t, r) => t + r.checked.length, 0);
+  const m = rows.filter((r) => r.checked.length).length;
+  const waiting = rows.reduce((t, r) => t + (r.a.being_checked || 0), 0);
+  const of = m === rows.length ? `${m} assumptions` : `${m} of the ${rows.length} assumptions`;
+  let text = `${n} results across ${of}, all double-checked.`;
+  if (waiting) text += ` ${waiting} more being checked.`;
+  return el("p", { class: "progress-line" }, text);
 }
 
 // The real-world verdict for an assumption, from the reality-check page's data: the same neutral

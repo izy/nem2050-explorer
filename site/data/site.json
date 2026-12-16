@@ -1009,7 +1009,7 @@
     -0.117,
     22.143
    ],
-   "short_title": "Fixed or cheapest mix",
+   "short_title": "How emissions are limited",
    "tested": 6,
    "title": "A fixed mix, or the cheapest mix",
    "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
@@ -2315,7 +2315,7 @@
     -6.327,
     1.46
    ],
-   "short_title": "Pay-off period",
+   "short_title": "How long plants are paid off over",
    "tested": 5,
    "title": "How long power plants are paid off over",
    "why_it_matters": null
@@ -5107,7 +5107,7 @@
       "expected_cost": "up",
       "label": "A build limit on wind alone: new onshore wind may total at most 31.2 GW, as if built at 1.3 GW a year from 2027 to 2050; solar is not limited."
      },
-     "label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
+     "label": "New wind farms held to 1.3 GW a year, about their average over 2021 to 2025 (31 GW by 2050)",
      "mix_moves": [
       [
        "Solar",
@@ -5142,7 +5142,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-r-2026-12-16/results.json#C19/wind_cap_1_3",
-     "short": "Wind at the 2025 pace",
+     "short": "Wind at its five-year average",
      "trace": {
       "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
       "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
@@ -6076,7 +6076,7 @@
     0.0,
     0.0
    ],
-   "short_title": "Last few per cent",
+   "short_title": "Hydrogen and long-term storage",
    "tested": 4,
    "title": "Backup for the last few per cent",
    "why_it_matters": null
