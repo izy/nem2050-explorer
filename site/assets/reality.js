@@ -65,6 +65,8 @@ function card(c) {
   rec.append(src);
   art.append(rec);
   art.append(verdictLine(c));
+  const back = el("p", { class: "rc-back" });
+  back.append(el("a", { href: `./#a-${c.id}` }, "See the results for this assumption"));
   if (c.nearest.length) {
     const box = el("div", { class: "rc-near" });
     box.append(el("p", { class: "rc-k" }, "Closest to the record"));
@@ -74,6 +76,7 @@ function card(c) {
     box.append(ul);
     art.append(box);
   }
+  art.append(back);
   return art;
 }
 function glance(data) {

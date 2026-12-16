@@ -303,6 +303,15 @@ class Page(unittest.TestCase):
             self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
         self.assertEqual(len(labels), 6)
 
+    def test_rows_and_reality_cards_link_both_ways(self):
+        app = (SITE / "assets/app.js").read_text()
+        self.assertIn("reality-check.html#rc-${id}", app)
+        self.assertIn('fetch("data/reality.json"', app)
+        self.assertIn("./#a-${c.id}", (SITE / "assets/reality.js").read_text())
+        reality = json.loads((SITE / "data/reality.json").read_text())
+        site = json.loads((SITE / "data/site.json").read_text())
+        self.assertEqual(sorted(c["id"] for c in reality["cards"]), sorted(a["id"] for a in site["assumptions"]))
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
