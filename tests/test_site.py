@@ -321,6 +321,17 @@ class Page(unittest.TestCase):
             self.assertGreater(body.index(words), tech, words)
         self.assertNotIn("open: ", body[tech - 120:tech])
 
+    def test_plain_labels(self):
+        # Isaac, 17 Dec 2026: plain titles, and the wind case named for what it is.
+        content = json.loads(b.CONTENT.read_text())
+        short = {a["id"]: a.get("short_title") for a in content["assumptions"]}
+        self.assertEqual(short["C20"], "How emissions are limited")
+        self.assertEqual(short["C04"], "How long plants are paid off over")
+        self.assertEqual(short["C17"], "Hydrogen and long-term storage")
+        text = json.dumps(content)
+        self.assertNotIn("2025 pace", text)
+        self.assertIn("results across", (SITE / "assets/app.js").read_text())
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
