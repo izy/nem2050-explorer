@@ -68,6 +68,31 @@ The differences don't all lean one way:
 - **Renewable zone costs drop the dear options.** CSIRO's workbook averages AEMO's zone options in each region after removing any above $1,000 per kW (or below $100) as outliers; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW. Proposed for the assumptions register as item A9.
 - **Renewable 70% builds no new pumped hydro.** Its 2.5 GW of 10-hour and 48-hour pumped hydro and Snowy 2.0's 2.2 GW are the existing and committed plant in CSIRO's data, kept at no cost. So pumped hydro's cost overruns don't move this answer. The C17 week-long pumped hydro case used Snowy 2.0's 2023 cost ($34 per kWh); Snowy's October 2026 target is $63.
 
+## Coverage: do the tests cover what each side argues?
+
+A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made most often about CSIRO's answer, in both directions.
+
+| Argument | Usually made by | Covered by |
+|---|---|---|
+| Nuclear lasts 60 to 80 years, not 30 | those who say CSIRO's answer favours renewables | C04 (nuclear 60 and 80 years) |
+| Nuclear runs more than 90% of the time | those who say CSIRO's answer favours renewables | C03 |
+| Wind and solar's transmission, storage and stability costs are understated | those who say CSIRO's answer favours renewables | C11, C16, C07 |
+| Long wind droughts and reliability | those who say CSIRO's answer favours renewables | C08 (several years in one run is a gap), C18 |
+| Wind, solar and new lines can't be built that fast, or communities won't accept them | those who say CSIRO's answer favours renewables | C19 (a wind-only cap is a gap); land and community acceptance only through build caps |
+| Existing coal could be life-extended | those who say CSIRO's answer favours renewables | C09 life extension (on hold since 13 Dec) |
+| A 2050 snapshot ignores the path and stranded assets | both sides | C19 pathway (needs a multi-year model) |
+| Nuclear overruns and delays | those who say CSIRO's answer favours nuclear or gas | C01, C02 |
+| No nuclear before about 2040 | those who say CSIRO's answer favours nuclear or gas | Not covered: needs C19's pathway model or an earliest-start date |
+| Nuclear waste and decommissioning costs | those who say CSIRO's answer favours nuclear or gas | Not covered: first check how GenCost counts them |
+| Gas supply and price risk | those who say CSIRO's answer favours nuclear or gas | C13 (a winter limit is a gap) |
+| Batteries and solar keep getting cheaper | those who say CSIRO's answer favours nuclear or gas | C12, C16 |
+| Home batteries, virtual power plants and car batteries | those who say CSIRO's answer favours nuclear or gas | C15 |
+| A price on emissions | those who say CSIRO's answer favours nuclear or gas | C20 |
+| The weather year is the worst one | those who say CSIRO's answer favours nuclear or gas | C08 |
+| Demand, regions, time steps, finance | neither in particular | C14 (not run), C10, C06, C05 |
+
+**Not covered, two from each side:** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. Recommendation: add a wind-only build cap now (it runs on the current model), and check how GenCost counts waste and decommissioning before deciding on a test; leave the pathway model and coal life extension parked.
+
 ## Gaps: cases that would test the record directly
 
 | Case | Why |
