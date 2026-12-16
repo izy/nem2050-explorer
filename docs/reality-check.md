@@ -12,7 +12,7 @@ The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 
 | | Assumption | CSIRO | The record | Effect on the 2050 cost |
 |---|---|---|---|---|
-| 1 | Renewable zone transmission (C11) | $287 per kW of new wind or solar in central NSW | The first contracted zone, Central-West Orana, cost $718 per kW of generation: 2.5 times as much | **Looks lower** than the record suggests: +5.6% with zone and interconnector costs doubled (published); at the zone record alone, at most +5.6% to +7.3% (estimate) |
+| 1 | Renewable zone transmission (C11) | $574 per kW of zone network in central NSW, charged as $287 per kW of new wind or solar | The core network of the first contracted zone, Central-West Orana, cost about 2.0 times as much per kW of network, like for like (1.6 to 2.1 times) | **Looks lower** than the record suggests: +5.6% with zone and interconnector costs doubled (published); at the like-for-like zone record, at most +4.9% (range +3.1% to +5.4%) (estimate) |
 | 2 | Finance for transmission (C05) | 7% a year after inflation | The regulator allows Transgrid 5.88% a year *before* inflation is taken off | **Looks higher** than the record suggests: at 4% to 5% after inflation, at least 1.6% to 2.3% cheaper (estimate) |
 | 3 | How long plants are paid off over (C04) | Coal 30 years, gas 25, nuclear 30, pumped hydro 40 | Coal and gas plants retire at 36 to 40 years on average; US nuclear is licensed for 60 to 80; the Snowy scheme is past 50 | **Looks higher** than the record suggests: coal and gas over 36 to 40 years, at least 1.2% to 1.7% cheaper (estimate); nuclear over 60 years, 2.1% cheaper on top of the first plants (published) |
 
@@ -41,7 +41,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C08 | Weather year | In line, costly end | 2011, the costliest of 15 observed years | Other years -0.7% to -5.4%, median -2.8% |
 | C09 | Coal and gas limits | In line | Coal at most 64%; the fleet has averaged 62% | Nil |
 | C10 | Number of regions | Looks lower (small) | No network limits inside regions; real wind and solar lose 1% to 5% to them | Not measured |
-| C11 | Transmission costs | Looks lower | Zone lines a half or less of the contracted record | See table above |
+| C11 | Transmission costs | Looks lower | Zone lines about half the contracted record, like for like | See table above |
 | C12 | Technology costs in 2050 | No record (forecast) | — | -3.3% to +3.5% |
 | C13 | Gas price and supply | Price in line; supply looks lower | $13.39 per GJ against $12 to $15 contracts; unlimited supply against tight winters | +0.8% with gas power capped at the 2022 level |
 | C14 | Demand in 2050 | No record (forecast) | — | Not run yet |
@@ -63,10 +63,21 @@ The differences don't all lean one way:
 - **Make systems that build new pumped hydro look cheaper:** pumped hydro costs (C16).
 - **Sit inside a very wide record:** nuclear build cost and first-plant premium (C01, C02), where the record runs from the UAE's cost to roughly three times it.
 
+## How the zone transmission figure is made like for like
+
+CSIRO's $287 per kW of wind or solar in central NSW is its $574 per kW of zone network (the average of AEMO's zone options for the region) times its assumption of 0.5 kW of network per kW of wind or solar. Connections from each project and system strength are priced separately.
+
+Documents used: the AER's summary report on the Central-West Orana network determination (August 2025), the AER's August 2026 adjustment (payments only; scope unchanged), EnergyCo's Infrastructure Planner recommendation report (May 2024) and access scheme page, and GHD's 2025 update of AEMO's Transmission Cost Database.
+
+- **Same scope already.** The AER's $5,526.1 million is the part NSW electricity customers pay. It leaves out what generators pay through access fees: the lines from each energy hub to the projects and the synchronous condensers for system strength, which CSIRO also leaves out of this figure. It leaves out interest during construction and finance fees, as CSIRO's figure does. It includes land and biodiversity, as AEMO's cost database does.
+- **Per kW of network, not of generation.** Every source gives 4.5 GW of network. The generation it supports is 7.7 GW in the AER's determination and EnergyCo's access scheme and 8.8 GW on one AER news page, so per kW of generation the published figure is 2.2 to 2.5 times CSIRO's. Per kW of network avoids that question.
+- **Adjusted.** In 2024-25 dollars (1.7% lower), and without EnergyCo's overhead recovery and social licence spending ($277 million), which a database estimate would not contain: about $1,150 per kW, **2.0 times** CSIRO's $574. Taking out all of EnergyCo's fees ($1,227 million), although some are development and land costs, gives 1.6 times; the published figure gives 2.1 times.
+- **Not fully like for like.** The AER doesn't publish the split of EnergyCo's fees or how much the access fees contribute to the core network. That contribution would raise the figure, so 2.0 leans low. Batch R's zone case uses 2.0.
+
 ## Two findings in CSIRO's files
 
 - **Renewable zone costs drop the dear options.** CSIRO's workbook averages AEMO's zone options in each region after removing any above $1,000 per kW (or below $100) as outliers; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW. Proposed for the assumptions register as item A9.
-- **Renewable 70% builds no new pumped hydro.** Its 2.5 GW of 10-hour and 48-hour pumped hydro and Snowy 2.0's 2.2 GW are the existing and committed plant in CSIRO's data, kept at no cost. So pumped hydro's cost overruns don't move this answer. The C17 week-long pumped hydro case used Snowy 2.0's 2023 cost ($34 per kWh); Snowy's October 2026 target is $63.
+- **Existing and committed assets carry no cost, all of them.** CSIRO's model charges capital and fixed running costs only on new build. Existing hydro, all existing and committed pumped hydro (Snowy 2.0, Kidston, Wivenhoe and the rest), the transmission links already in its data, and home batteries carry neither. So Snowy 2.0 at no cost is a consistent accounting choice, not a judgement about Snowy, and it is not counted as a difference from the record. Renewable 70% builds no new pumped hydro, so pumped hydro's overruns don't move this answer. The C17 week-long pumped hydro case used Snowy 2.0's 2023 cost ($34 per kWh); Snowy's October 2026 target is $63.
 
 ## Coverage: do the tests cover what each side argues?
 
@@ -97,12 +108,12 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 
 | Case | Why |
 |---|---|
-| C11 zone lines × 2.5, interconnectors × 1.12 | The published high case doubles both |
-| C05 transmission alone at 4% and 5% | No case changes only transmission finance |
-| C04 by the record: coal and gas 40 years, nuclear and pumped hydro 60, the rest unchanged | No case changes only the lives the record supports |
+| C11 zone lines × 2.0, interconnectors × 1.12 (batch R) | The published high case doubles both |
+| C05 transmission alone at 4% and 5% (batch R) | No case changes only transmission finance |
+| C04 by the record: coal and gas 40 years, nuclear and pumped hydro 60, the rest unchanged (batch R) | No case changes only the lives the record supports |
 | C08 several weather years in one run | What it costs to cope with bad years while paying for typical ones |
 | C06 hourly and half-hourly | Which way the 2-hour steps move the cost |
-| C19 wind alone capped at 1.3 to 2 GW a year; build caps on Renewable 90% to 97% | Wind is the slow part of the record |
+| C19 wind alone capped at 1.3 and 1.5 GW a year (batch R); build caps on Renewable 90% to 97% | Wind is the slow part of the record |
 | C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
 | C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
 | C14 AEMO's other demand forecasts | Need AEMO's traces loaded |
