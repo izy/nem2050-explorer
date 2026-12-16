@@ -114,4 +114,4 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
 | C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
 | C14 AEMO's other demand forecasts | Need AEMO's traces loaded |
-| C02 $15,000 per kW | Already in the slider pilot, not yet run |
+| C02 $15,000 per kW | Run for the sliders, not yet a published result |

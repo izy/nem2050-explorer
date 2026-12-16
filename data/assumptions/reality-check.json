@@ -175,7 +175,7 @@
     "summary": "On top of building the first plants: +20.3% at the US record, -4.4% at the UAE record."
    },
    "gap": {
-    "case": "C02/cost_15000 (in the slider pilot, not yet run)",
+    "case": "C02/cost_15000 (run for the sliders, not yet a published result)",
     "why": "A mid-range Western cost between the two published ends."
    },
    "confidence": "medium",
@@ -430,12 +430,9 @@
       "change_pct": -1.65
      }
     ],
-    "summary": "For Renewable 70%, coal and gas paid off over their record lives would cut cost by at least 1.2% to 1.7% (estimate). For the first nuclear plants, 60 years cuts 2.1% (published)."
+    "summary": "For Renewable 70%, lives as plants have actually run (coal and gas 40 years, nuclear and pumped hydro 60) cut cost by 2.0% (published). For the first nuclear plants, 60 years cuts 2.1% (published)."
    },
-   "gap": {
-    "case": "C04/by_record: coal and gas 40 years, nuclear 60, pumped hydro 60, wind, solar and batteries unchanged",
-    "why": "No published case changes only the lives the record supports."
-   },
+   "gap": null,
    "confidence": "firm on direction; medium on size",
    "card": {
     "record_line": "Coal and gas plants usually close after 36 to 40 years, and Liddell ran 52. Most US nuclear plants are licensed for 60 years, some for 80. CSIRO pays these plants off over 25 to 30 years, and pumped hydro over 40.",
@@ -561,12 +558,9 @@
       "change_pct": -2.31
      }
     ],
-    "summary": "Transmission is 5.9% of Renewable 70%'s cost. Financed at 4% to 5% after inflation, the same build costs at least 1.6% to 2.3% less (estimate). The published 3%, 5% and 10% cases change every technology, which goes beyond the record."
+    "summary": "Transmission is 5.9% of Renewable 70%'s cost. Transmission alone financed at 5% after inflation cuts cost by 1.8%, at 4% by 2.9% (both published). The published 3%, 5% and 10% cases change every technology, which goes beyond the record."
    },
-   "gap": {
-    "case": "C05/tx_4 and C05/tx_5: transmission alone at 4% and 5% after inflation, everything else at 7%",
-    "why": "No published case changes only the transmission rate."
-   },
+   "gap": null,
    "confidence": "medium: the regulator's rate and CSIRO's are on different bases",
    "card": {
     "record_line": "The regulator lets the NSW transmission company earn 5.88% a year before inflation; CSIRO charges new lines 7% a year after inflation. There is no public record of what investors in power stations pay.",
@@ -1044,12 +1038,9 @@
       "change_pct": 0.11
      }
     ],
-    "summary": "+5.6% published (both kinds doubled). At the like-for-like zone record, at most +4.9% (range +3.1% to +5.4%) (estimate). Batch R's zone case gives the checked figure."
+    "summary": "+5.0% at the real-world record: zone lines 2.0 times, like for like, and interconnectors 12% dearer (published). +5.6% with both kinds doubled (published). Zone lines alone across the like-for-like range: at most +3.1% to +5.4% (estimate)."
    },
-   "gap": {
-    "case": "C11/rez_record (batch R): zone lines × 2.0, links between regions × 1.12",
-    "why": "The published high case doubles both, which overshoots for interconnectors."
-   },
+   "gap": null,
    "confidence": "medium: one contracted zone, and the AER does not publish the split of EnergyCo's fees or the access-fee contribution to the core network",
    "notes": "CSIRO's outlier rule: the workbook averages AEMO's zone options in each region after removing any above $1,000 per kW or below $100 per kW; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW.",
    "like_for_like": {
