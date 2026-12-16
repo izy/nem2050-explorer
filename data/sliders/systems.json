@@ -7,6 +7,7 @@
    "setting": {},
    "source": "pyomo-sem #23",
    "objective": 32447718145.25525,
+   "reported": 32150408369.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/base.csv",
@@ -68,7 +69,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 8172.75696821516
     },
-    "emissions_t": 55551678.81741677
+    "emissions_t": 55551678.81741677,
+    "coal_gj": 416791523.39316237
    }
   },
   "C04:low": {
@@ -79,6 +81,7 @@
    },
    "source": "pyomo-sem #23",
    "objective": 32873346777.8912,
+   "reported": 32619829152.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C04-low.csv",
@@ -140,7 +143,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 9837.418092909536
     },
-    "emissions_t": 54122835.348042235
+    "emissions_t": 54122835.348042235,
+    "coal_gj": 355400346.56410253
    }
   },
   "C04:plus_10": {
@@ -153,6 +157,7 @@
    },
    "source": "pyomo-sem #23",
    "objective": 30431488274.96063,
+   "reported": 30116341561.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C04-plus_10.csv",
@@ -214,7 +219,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 18274.172127139365
     },
-    "emissions_t": 56047753.61283882
+    "emissions_t": 56047753.61283882,
+    "coal_gj": 441796703.94871795
    }
   },
   "C07:low": {
@@ -223,6 +229,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 32105176555.05717,
+   "reported": 31806096912.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C07-low.csv",
@@ -284,7 +291,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 10208.825427872862
     },
-    "emissions_t": 55602104.51286024
+    "emissions_t": 55602104.51286024,
+    "coal_gj": 419272658.2905983
    }
   },
   "C07:high": {
@@ -293,6 +301,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 32788781498.38305,
+   "reported": 32494005796.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C07-high.csv",
@@ -354,7 +363,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 7465.1237163814185
     },
-    "emissions_t": 55482305.19821413
+    "emissions_t": 55482305.19821413,
+    "coal_gj": 413239066.17094016
    }
   },
   "C07:half": {
@@ -363,6 +373,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 32276705563.848778,
+   "reported": 31978342607.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C07-half.csv",
@@ -424,7 +435,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 10940.540831295844
     },
-    "emissions_t": 55582196.88627927
+    "emissions_t": 55582196.88627927,
+    "coal_gj": 418267952.48717946
    }
   },
   "C17:low": {
@@ -433,6 +445,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 32447766572.41106,
+   "reported": 32150446147.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C17-low.csv",
@@ -494,7 +507,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 10370.834229828852
     },
-    "emissions_t": 55552590.89350281
+    "emissions_t": 55552590.89350281,
+    "coal_gj": 416806452.1282051
    }
   },
   "C17:high": {
@@ -503,6 +517,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 32447707719.63482,
+   "reported": 32150424966.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C17-high.csv",
@@ -564,7 +579,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 10748.235696821515
     },
-    "emissions_t": 55552112.49320775
+    "emissions_t": 55552112.49320775,
+    "coal_gj": 416753642.06837606
    }
   },
   "C20:no_target": {
@@ -575,6 +591,7 @@
    },
    "source": "pyomo-sem #24",
    "objective": 32437882357.02584,
+   "reported": 32112679071.0,
    "model_status": "Optimal",
    "model_commit": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
    "quantities": "quantities/C20-no_target.csv",
@@ -636,7 +653,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 11380.902689486551
     },
-    "emissions_t": 58908999.171692364
+    "emissions_t": 58908999.171692364,
+    "coal_gj": 455894773.3418803
    }
   },
   "C20:low_upper": {
@@ -655,6 +673,7 @@
    },
    "source": "pyomo-sem #23",
    "objective": 36149253882.53652,
+   "reported": 35828680215.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C01-csiro.csv",
@@ -716,7 +735,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 8331.641075794621
     },
-    "emissions_t": 56710289.9009988
+    "emissions_t": 56710289.9009988,
+    "coal_gj": 449404621.03418803
    }
   },
   "C02:low": {
@@ -728,6 +748,7 @@
    },
    "source": "pyomo-sem #23",
    "objective": 34779259598.32263,
+   "reported": 34423391823.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C02-low.csv",
@@ -789,7 +810,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 8475.702689486554
     },
-    "emissions_t": 58285554.79754345
+    "emissions_t": 58285554.79754345,
+    "coal_gj": 498882593.80341876
    }
   },
   "C02:high": {
@@ -801,6 +823,7 @@
    },
    "source": "pyomo-sem #23",
    "objective": 42685253355.713326,
+   "reported": 42364670497.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C02-high.csv",
@@ -862,7 +885,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 8714.402933985331
     },
-    "emissions_t": 56709444.01550862
+    "emissions_t": 56709444.01550862,
+    "coal_gj": 449417506.8888889
    }
   },
   "C04:nuclear_60": {
@@ -871,6 +895,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 35488928751.01548,
+   "reported": 35168351853.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C04-nuclear_60.csv",
@@ -932,7 +957,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 7584.847921760392
     },
-    "emissions_t": 56709475.10104129
+    "emissions_t": 56709475.10104129,
+    "coal_gj": 449409150.0940171
    }
   },
   "C04:high": {
@@ -941,6 +967,7 @@
    "setting": null,
    "source": "pyomo-sem #23",
    "objective": 35424376359.314125,
+   "reported": 35103803698.0,
    "model_status": "Optimal",
    "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
    "quantities": "quantities/C04-high.csv",
@@ -1002,7 +1029,8 @@
      "CCGTgasCCS": 0.0,
      "RecipGas": 9433.021026894865
     },
-    "emissions_t": 56708602.679810114
+    "emissions_t": 56708602.679810114,
+    "coal_gj": 449403211.3333334
    }
   },
   "C01:low": {
