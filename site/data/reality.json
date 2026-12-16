@@ -1,5 +1,5 @@
 {
- "about": "Reality-check preview (not linked from the menu). Built by scripts/build_reality.py from data/assumptions/reality-check.json and site/data/site.json; double-checked results only.",
+ "about": "Reality-check page (linked from the menu). Built by scripts/build_reality.py from data/assumptions/reality-check.json and site/data/site.json; double-checked results only.",
  "base": {
   "label": "70% renewables",
   "average_cost": 127.4,
@@ -76,7 +76,10 @@
      "case": "by_record",
      "label": "Lives as plants have run",
      "full_label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
-     "status": "not_run"
+     "status": "checked",
+     "change_pct": -2.016,
+     "annual_change_m": -648.0,
+     "average_cost": 124.83
     },
     {
      "case": "nuclear_60",
@@ -123,7 +126,10 @@
      "case": "tx_4",
      "label": "Transmission at 4%",
      "full_label": "Transmission lines paid off at 4% a year; everything else at 7%",
-     "status": "not_run"
+     "status": "checked",
+     "change_pct": -2.872,
+     "annual_change_m": -923.0,
+     "average_cost": 123.74
     }
    ],
    "nearest_note": "Transmission alone at a regulated network's rate."
@@ -170,7 +176,10 @@
      "case": "rez_record",
      "label": "At the real-world record",
      "full_label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
-     "status": "not_run"
+     "status": "checked",
+     "change_pct": 4.974,
+     "annual_change_m": 1599.0,
+     "average_cost": 133.74
     }
    ],
    "nearest_note": "Transmission costs at the real-world record."

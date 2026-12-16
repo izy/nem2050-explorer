@@ -80,7 +80,7 @@ def build() -> dict:
     cards.sort(key=lambda c: (order[c["verdict"]], int(c["id"][1:])))
     groups = [{"key": k, "title": t, "ids": [c["id"] for c in cards if c["verdict"] in vs]} for k, t, vs in GROUPS]
     return {
-        "about": "Reality-check preview (not linked from the menu). Built by scripts/build_reality.py from "
+        "about": "Reality-check page (linked from the menu). Built by scripts/build_reality.py from "
                  "data/assumptions/reality-check.json and site/data/site.json; double-checked results only.",
         "base": {"label": site["base"]["label"], "average_cost": site["base"]["average_cost"],
                  "annual_cost_m": site["base"]["annual_cost_m"]},
