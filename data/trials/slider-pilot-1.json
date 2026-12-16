@@ -1,0 +1,135 @@
+{
+ "about": "Slider pilot 1 (16 December 2026): 29 solves on Renewable 70% in pyomo-sem #25: seven re-solves of published cases that had no quantities file (C05 low and high, C13 low and high, C20 low, high_lower and high), 14 new systems stored for the slider estimator, and 8 held back to test it (data/sliders/pilot-1.json). Judged on the NUC answers alone, with the builders workflow as the independent check.",
+ "scenario": "Ren70",
+ "status": "solving (pyomo-sem #25, started 16 December 2026, 5:34 pm)",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base (this run's own) passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026)",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49744870394), stored in data/results/slider-pilot-1/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "49744865070",
+  "runs": "pyomo-sem #25 (run 49744865070): model f3a0646 (explorer PR 74, cases only), linopy, split 60, slots 6@0-5;8@6-13, 30-minute limit; records pyomo-records-49744865070",
+  "solver": "HiGHS HiPO 1e-4, presolve rule 4096 off, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "49428352244",
+  "base": "pyomo-sem #23's Renewable 70% solve (run 49428352244, its base_run; worst hour 0.0000025 MW). The built model is the same at b3abf6d and f3a0646: only run_sem.py's 1 MW check (explorer PR 68) and the test file's cases changed"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49747417268",
+  "date": "16 December 2026",
+  "result": "for every case, the Pyomo and linopy ports build the same LP on Renewable 70% (scripts/check_builders.py: all 29 cases and the base matched)",
+  "matched": [
+   "C05:low",
+   "C05:high",
+   "C13:low",
+   "C13:high",
+   "C20:low",
+   "C20:high_lower",
+   "C20:high",
+   "C05:rate_5",
+   "C05:r3_gas_low",
+   "C05:r3_gas_high",
+   "C05:r10_gas_low",
+   "C05:r10_gas_high",
+   "C20:price_150",
+   "C20:price_150_r3",
+   "C20:price_150_r10",
+   "C20:price_150_gas_low",
+   "C20:price_150_gas_high",
+   "C01:csiro_r3",
+   "C01:csiro_r10",
+   "C01:csiro_no_target",
+   "C01:csiro_price_316",
+   "C05:r4_gas_15_5",
+   "C05:r8_5_gas_11_5_life_5",
+   "C05:r6_life_low",
+   "C20:price_80_r5",
+   "C20:price_250_gas_11_5",
+   "C01:csiro_r5_gas_15_5",
+   "C01:csiro_price_100",
+   "C02:cost_15000"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C05",
+   "name": "The cost of borrowing (the discount rate)",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "rate_5",
+    "r3_gas_low",
+    "r3_gas_high",
+    "r10_gas_low",
+    "r10_gas_high",
+    "r4_gas_15_5",
+    "r8_5_gas_11_5_life_5",
+    "r6_life_low"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C13",
+   "name": "Gas price and supply",
+   "low": "low",
+   "high": "high",
+   "extra": [],
+   "nuc_sample": null
+  },
+  {
+   "test": "C20",
+   "name": "A fixed mix, or the cheapest mix",
+   "low": "low",
+   "high": "high",
+   "extra": [
+    "high_lower",
+    "price_150",
+    "price_150_r3",
+    "price_150_r10",
+    "price_150_gas_low",
+    "price_150_gas_high",
+    "price_80_r5",
+    "price_250_gas_11_5"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "low": null,
+   "high": null,
+   "extra": [
+    "csiro_r3",
+    "csiro_r10",
+    "csiro_no_target",
+    "csiro_price_316",
+    "csiro_r5_gas_15_5",
+    "csiro_price_100"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C02",
+   "name": "What a nuclear plant costs to build",
+   "low": null,
+   "high": null,
+   "extra": [
+    "cost_15000"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
