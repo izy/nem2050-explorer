@@ -127,6 +127,8 @@ class Page(unittest.TestCase):
         html = (ROOT / "site" / "sliders.html").read_text()
         self.assertIn('id="sl-tx-row" hidden', html)
         self.assertIn('id="sl-ren-row" hidden', html)
+        # .sl-row sets display: grid, which beats the hidden attribute unless the stylesheet says otherwise
+        self.assertIn(".sl-row[hidden] { display: none; }", (ROOT / "site" / "assets" / "style.css").read_text())
         page = ROOT / "site" / "data" / "sliders.json"
         if page.exists():
             ready = json.loads(page.read_text()).get("ready", {})
@@ -137,14 +139,26 @@ class Page(unittest.TestCase):
                     self.assertLess(levers[lev]["worst"], 0.01)
                     self.assertGreater(levers[lev]["count"], 0)
 
-    def test_says_above_never_below(self):
+    def test_says_it_can_be_either_side(self):
+        # On the cards' basis (no carbon payments) the estimate can be a little below a full run (C20 low_upper:
+        # -0.5%), so the page doesn't claim "never below" (Claude's call, 16 Dec, 11:50 pm).
         js = (ROOT / "site" / "assets" / "sliders.js").read_text()
-        self.assertIn("It can come out above the true cost, never below.", js)
+        self.assertIn("It can come out a little above or below a full run of the model", js)
+        self.assertNotIn("never below", js)
+
+    def test_unchecked_combinations_are_not_shown(self):
+        acc = se.DIR / "accuracy-1.json"
+        page = ROOT / "site" / "data" / "sliders.json"
+        if acc.exists() and page.exists():
+            sets = json.loads(acc.read_text())["sets"]
+            ready = json.loads(page.read_text())["sets_ready"]
+            for k, v in sets.items():
+                self.assertEqual(ready[k], v["worst"] < 0.01, k)
 
     def test_linked_from_the_menu_only_once_accurate(self):
         index = (ROOT / "site" / "index.html").read_text()
         acc = se.DIR / "accuracy-1.json"
-        passed = acc.exists() and json.loads(acc.read_text())["summary"].get("under_1pct") is True
+        passed = acc.exists() and json.loads(acc.read_text())["summary"].get("page_ok") is True
         if not passed:
             self.assertNotIn("sliders.html", index)
 

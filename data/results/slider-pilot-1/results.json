@@ -1,0 +1,4741 @@
+{
+ "trial": "slider-pilot-1.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base (this run's own) passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026)",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49744870394), stored in data/results/slider-pilot-1/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "49428352244",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C05",
+   "name": "The cost of borrowing (the discount rate)",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 22611.023,
+      "average_cost_per_mwh": 89.6511,
+      "generation_share_pct": {
+       "Coal": 22.443,
+       "Gas": 4.305,
+       "Hydrogen": 0.0,
+       "Hydro": 6.207,
+       "Solar": 16.84,
+       "Wind": 50.205,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 11.286,
+       "Gas": 13.493,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.629,
+       "Wind": 41.144,
+       "Nuclear": 0.0,
+       "Batteries": 22.688,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 57.145
+     },
+     "total_cost_musd": 22996.79,
+     "change_vs_base": {
+      "annual_cost_musd": -9539.385,
+      "annual_cost_pct": -29.671,
+      "average_cost_per_mwh": -37.8231,
+      "generation_share_pp": {
+       "Coal": 4.865,
+       "Gas": -5.482,
+       "Hydrogen": 0.0,
+       "Hydro": -0.092,
+       "Solar": 1.175,
+       "Wind": -0.466,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 2.588,
+       "Gas": -2.948,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.667,
+       "Wind": -1.327,
+       "Nuclear": 0.0,
+       "Batteries": 0.215,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -9450.928,
+      "total_cost_pct": -29.1266
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Cheaper finance: every new power station, storage plant and transmission line is paid off at 3% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 4.87,
+       "Gas": -5.48,
+       "Hydro": -0.09,
+       "Solar": 1.18,
+       "Wind": -0.47
+      },
+      "text": "generation share: gas −5.5 points, coal +4.9 points, solar +1.2 points, wind −0.5 points, hydro −0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (cost scaling)"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 39835.967,
+      "average_cost_per_mwh": 157.9469,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 27.612,
+       "Hydrogen": 0.0,
+       "Hydro": 6.325,
+       "Solar": 15.429,
+       "Wind": 50.634,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 25.556,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.406,
+       "Wind": 41.702,
+       "Nuclear": 0.0,
+       "Batteries": 21.818,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 45.384
+     },
+     "total_cost_musd": 39835.973,
+     "change_vs_base": {
+      "annual_cost_musd": 7685.559,
+      "annual_cost_pct": 23.905,
+      "average_cost_per_mwh": 30.4727,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 17.825,
+       "Hydrogen": 0.0,
+       "Hydro": 0.026,
+       "Solar": -0.236,
+       "Wind": -0.037,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 9.115,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.556,
+       "Wind": -0.769,
+       "Nuclear": 0.0,
+       "Batteries": -0.655,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 7388.255,
+      "total_cost_pct": 22.7697
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 4e-06,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Dearer finance: everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 17.82,
+       "Solar": -0.24,
+       "Wind": -0.04
+      },
+      "text": "generation share: gas +17.8 points, coal −17.6 points, solar −0.2 points, wind −0.04 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "rate_5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 27189.663,
+      "average_cost_per_mwh": 107.8051,
+      "generation_share_pct": {
+       "Coal": 20.753,
+       "Gas": 6.226,
+       "Hydrogen": 0.0,
+       "Hydro": 6.249,
+       "Solar": 16.351,
+       "Wind": 50.421,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 10.347,
+       "Gas": 14.589,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 21.999,
+       "Wind": 41.97,
+       "Nuclear": 0.0,
+       "Batteries": 22.68,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.548
+     },
+     "total_cost_musd": 27543.33,
+     "change_vs_base": {
+      "annual_cost_musd": -4960.745,
+      "annual_cost_pct": -15.43,
+      "average_cost_per_mwh": -19.6691,
+      "generation_share_pp": {
+       "Coal": 3.175,
+       "Gas": -3.561,
+       "Hydrogen": 0.0,
+       "Hydro": -0.05,
+       "Solar": 0.686,
+       "Wind": -0.25,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 1.649,
+       "Gas": -1.852,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.037,
+       "Wind": -0.501,
+       "Nuclear": 0.0,
+       "Batteries": 0.207,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -4904.389,
+      "total_cost_pct": -15.1147
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Cheaper finance: everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.777 to 0.811",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.694 to 0.834",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.728",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 5%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/rate_5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 3.17,
+       "Gas": -3.56,
+       "Hydro": -0.05,
+       "Solar": 0.69,
+       "Wind": -0.25
+      },
+      "text": "generation share: gas −3.6 points, coal +3.2 points, solar +0.7 points, wind −0.2 points, hydro −0.05 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r3_gas_low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 22038.922,
+      "average_cost_per_mwh": 87.3828,
+      "generation_share_pct": {
+       "Coal": 17.538,
+       "Gas": 9.514,
+       "Hydrogen": 0.0,
+       "Hydro": 6.258,
+       "Solar": 15.309,
+       "Wind": 51.382,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.72,
+       "Gas": 16.772,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.503,
+       "Wind": 42.568,
+       "Nuclear": 0.0,
+       "Batteries": 21.896,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 54.83
+     },
+     "total_cost_musd": 22336.995,
+     "change_vs_base": {
+      "annual_cost_musd": -10111.486,
+      "annual_cost_pct": -31.451,
+      "average_cost_per_mwh": -40.0914,
+      "generation_share_pp": {
+       "Coal": -0.04,
+       "Gas": -0.273,
+       "Hydrogen": 0.0,
+       "Hydro": -0.041,
+       "Solar": -0.356,
+       "Wind": 0.711,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.022,
+       "Gas": 0.331,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.459,
+       "Wind": 0.097,
+       "Nuclear": 0.0,
+       "Batteries": -0.577,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -10110.723,
+      "total_cost_pct": -31.16
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 3% a year instead of 7%, and gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "down",
+      "rule": "makes two things cheaper (finance and gas)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.697",
+        "count": 3
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, hourly generation 262,800 down, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r3_gas_low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.04,
+       "Gas": -0.27,
+       "Hydro": -0.04,
+       "Solar": -0.36,
+       "Wind": 0.71
+      },
+      "text": "generation share: wind +0.7 points, solar −0.4 points, gas −0.3 points, coal −0.04 points, hydro −0.04 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "r3_gas_high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 22999.195,
+      "average_cost_per_mwh": 91.1902,
+      "generation_share_pct": {
+       "Coal": 23.614,
+       "Gas": 3.136,
+       "Hydrogen": 0.0,
+       "Hydro": 6.211,
+       "Solar": 18.012,
+       "Wind": 49.027,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 11.899,
+       "Gas": 12.215,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 24.244,
+       "Wind": 39.928,
+       "Nuclear": 0.0,
+       "Batteries": 23.538,
+       "Pumped hydro": 4.753
+      },
+      "emissions_mt": 58.114
+     },
+     "total_cost_musd": 23405.92,
+     "change_vs_base": {
+      "annual_cost_musd": -9151.213,
+      "annual_cost_pct": -28.464,
+      "average_cost_per_mwh": -36.284,
+      "generation_share_pp": {
+       "Coal": 6.036,
+       "Gas": -6.651,
+       "Hydrogen": 0.0,
+       "Hydro": -0.088,
+       "Solar": 2.347,
+       "Wind": -1.644,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 3.201,
+       "Gas": -4.226,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 3.282,
+       "Wind": -2.543,
+       "Nuclear": 0.0,
+       "Batteries": 1.065,
+       "Pumped hydro": 0.049
+      },
+      "total_cost_musd": -9041.798,
+      "total_cost_pct": -27.8657
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 3% a year instead of 7%, and gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3",
+        "count": 3
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, hourly generation 262,800 up, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r3_gas_high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 6.04,
+       "Gas": -6.65,
+       "Hydro": -0.09,
+       "Solar": 2.35,
+       "Wind": -1.64
+      },
+      "text": "generation share: gas −6.7 points, coal +6.0 points, solar +2.4 points, wind −1.6 points, hydro −0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r10_gas_low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 36600.083,
+      "average_cost_per_mwh": 145.1168,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 27.745,
+       "Hydrogen": 0.0,
+       "Hydro": 6.347,
+       "Solar": 15.923,
+       "Wind": 49.985,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 25.948,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.913,
+       "Wind": 40.617,
+       "Nuclear": 0.0,
+       "Batteries": 21.482,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 49.13
+     },
+     "total_cost_musd": 36600.084,
+     "change_vs_base": {
+      "annual_cost_musd": 4449.675,
+      "annual_cost_pct": 13.84,
+      "average_cost_per_mwh": 17.6426,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 17.958,
+       "Hydrogen": 0.0,
+       "Hydro": 0.048,
+       "Solar": 0.258,
+       "Wind": -0.686,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 9.507,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.049,
+       "Wind": -1.854,
+       "Nuclear": 0.0,
+       "Batteries": -0.991,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 4152.366,
+      "total_cost_pct": 12.7971
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.7e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 10% a year instead of 7%, and gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.697",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, hourly generation 262,800 down, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r10_gas_low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 17.96,
+       "Hydro": 0.05,
+       "Solar": 0.26,
+       "Wind": -0.69
+      },
+      "text": "generation share: gas +18.0 points, coal −17.6 points, wind −0.7 points, solar +0.3 points, hydro +0.05 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r10_gas_high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 41435.836,
+      "average_cost_per_mwh": 164.2902,
+      "generation_share_pct": {
+       "Coal": 18.064,
+       "Gas": 9.316,
+       "Hydrogen": 0.0,
+       "Hydro": 6.293,
+       "Solar": 15.998,
+       "Wind": 50.329,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.934,
+       "Gas": 15.973,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 21.397,
+       "Wind": 42.17,
+       "Nuclear": 0.0,
+       "Batteries": 22.793,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.771
+     },
+     "total_cost_musd": 41741.199,
+     "change_vs_base": {
+      "annual_cost_musd": 9285.428,
+      "annual_cost_pct": 28.881,
+      "average_cost_per_mwh": 36.816,
+      "generation_share_pp": {
+       "Coal": 0.486,
+       "Gas": -0.471,
+       "Hydrogen": 0.0,
+       "Hydro": -0.006,
+       "Solar": 0.333,
+       "Wind": -0.342,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.236,
+       "Gas": -0.468,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.435,
+       "Wind": -0.301,
+       "Nuclear": 0.0,
+       "Batteries": 0.32,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 9293.48,
+      "total_cost_pct": 28.6414
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 9e-06,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 10% a year instead of 7%, and gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "up",
+      "rule": "makes two things dearer (finance and gas)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3",
+        "count": 3
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, hourly generation 262,800 up, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r10_gas_high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.49,
+       "Gas": -0.47,
+       "Solar": 0.33,
+       "Wind": -0.34
+      },
+      "text": "generation share: coal +0.5 points, gas −0.5 points, wind −0.3 points, solar +0.3 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r4_gas_15_5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 25091.667,
+      "average_cost_per_mwh": 99.4867,
+      "generation_share_pct": {
+       "Coal": 22.546,
+       "Gas": 4.228,
+       "Hydrogen": 0.0,
+       "Hydro": 6.214,
+       "Solar": 17.346,
+       "Wind": 49.666,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 11.327,
+       "Gas": 13.227,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 23.318,
+       "Wind": 40.828,
+       "Nuclear": 0.0,
+       "Batteries": 23.059,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 57.2
+     },
+     "total_cost_musd": 25478.84,
+     "change_vs_base": {
+      "annual_cost_musd": -7058.741,
+      "annual_cost_pct": -21.955,
+      "average_cost_per_mwh": -27.9875,
+      "generation_share_pp": {
+       "Coal": 4.968,
+       "Gas": -5.559,
+       "Hydrogen": 0.0,
+       "Hydro": -0.085,
+       "Solar": 1.681,
+       "Wind": -1.005,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 2.629,
+       "Gas": -3.214,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 2.356,
+       "Wind": -1.643,
+       "Nuclear": 0.0,
+       "Batteries": 0.586,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -6968.878,
+      "total_cost_pct": -21.4773
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 4% a year instead of 7%, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.16",
+        "count": 3
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.678 to 0.725",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.568 to 0.758",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.607",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 4%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, hourly generation 262,800 up, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r4_gas_15_5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 4.97,
+       "Gas": -5.56,
+       "Hydro": -0.09,
+       "Solar": 1.68,
+       "Wind": -1.0
+      },
+      "text": "generation share: gas −5.6 points, coal +5.0 points, solar +1.7 points, wind −1.0 points, hydro −0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r8_5_gas_11_5_life_5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 33940.667,
+      "average_cost_per_mwh": 134.5724,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 27.6,
+       "Hydrogen": 0.0,
+       "Hydro": 6.335,
+       "Solar": 15.13,
+       "Wind": 50.934,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 25.487,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.001,
+       "Wind": 42.053,
+       "Nuclear": 0.0,
+       "Batteries": 21.842,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 44.868
+     },
+     "total_cost_musd": 33940.672,
+     "change_vs_base": {
+      "annual_cost_musd": 1790.259,
+      "annual_cost_pct": 5.568,
+      "average_cost_per_mwh": 7.0982,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 17.813,
+       "Hydrogen": 0.0,
+       "Hydro": 0.036,
+       "Solar": -0.535,
+       "Wind": 0.263,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 9.046,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.961,
+       "Wind": -0.418,
+       "Nuclear": 0.0,
+       "Batteries": -0.631,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 1492.954,
+      "total_cost_pct": 4.6011
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Three changes together: everything new is paid off at 8.5% a year instead of 7%, gas costs 11.50 $/GJ instead of 13.39 $/GJ, and every technology's economic life is 5 years longer.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.1 to 1.15",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.05 to 1.26",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.23",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.859",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 8.5%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "economic life changed for 13 technologies (combined-cycle gas 25 → 30 years; combined-cycle gas with CCS 25 → 30 years; large-scale nuclear 30 → 35 years; small modular nuclear 30 → 35 years; open-cycle gas 25 → 30 years; gas engines 25 → 30 years; …)",
+        "count": 13
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "storage economic life changed for 7 technologies (2-hour batteries 20 → 25 years; 4-hour batteries 20 → 25 years; 8-hour batteries 20 → 25 years; 10-hour pumped hydro 40 → 45 years; 159-hour pumped hydro 40 → 45 years; 24-hour pumped hydro 40 → 45 years; …)",
+        "count": 7
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, hourly generation 262,800 down, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r8_5_gas_11_5_life_5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 17.81,
+       "Hydro": 0.04,
+       "Solar": -0.54,
+       "Wind": 0.26
+      },
+      "text": "generation share: gas +17.8 points, coal −17.6 points, solar −0.5 points, wind +0.3 points, hydro +0.04 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "r6_life_low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30154.195,
+      "average_cost_per_mwh": 119.5593,
+      "generation_share_pct": {
+       "Coal": 18.407,
+       "Gas": 8.754,
+       "Hydrogen": 0.0,
+       "Hydro": 6.289,
+       "Solar": 14.516,
+       "Wind": 52.034,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 9.116,
+       "Gas": 16.174,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 19.446,
+       "Wind": 43.564,
+       "Nuclear": 0.0,
+       "Batteries": 22.093,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.645
+     },
+     "total_cost_musd": 30465.777,
+     "change_vs_base": {
+      "annual_cost_musd": -1996.213,
+      "annual_cost_pct": -6.209,
+      "average_cost_per_mwh": -7.9149,
+      "generation_share_pp": {
+       "Coal": 0.829,
+       "Gas": -1.033,
+       "Hydrogen": 0.0,
+       "Hydro": -0.01,
+       "Solar": -1.149,
+       "Wind": 1.363,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.418,
+       "Gas": -0.267,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -1.516,
+       "Wind": 1.093,
+       "Nuclear": 0.0,
+       "Batteries": -0.38,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -1981.942,
+      "total_cost_pct": -6.1081
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 7e-06,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 6% a year instead of 7%, and every technology with an economic life over 25 years is paid off over 25 years.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.895 to 0.966",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.859",
+        "count": 1
+       },
+       {
+        "kind": "cost:mixed",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.912 to 1.01",
+        "count": 7
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 6%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "economic life changed for 7 technologies (large-scale nuclear 30 → 25 years; small modular nuclear 30 → 25 years; large-scale solar 30 → 25 years; black coal 30 → 25 years; black coal with CCS 30 → 25 years; fixed offshore wind 30 → 25 years; …)",
+        "count": 7
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "storage economic life changed for 4 technologies (10-hour pumped hydro 40 → 25 years; 159-hour pumped hydro 40 → 25 years; 24-hour pumped hydro 40 → 25 years; 48-hour pumped hydro 40 → 25 years)",
+        "count": 4
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 30 up and 60 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C05/r6_life_low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.83,
+       "Gas": -1.03,
+       "Solar": -1.15,
+       "Wind": 1.36
+      },
+      "text": "generation share: wind +1.4 points, solar −1.1 points, gas −1.0 points, coal +0.8 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C13",
+   "name": "Gas price and supply",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30077.352,
+      "average_cost_per_mwh": 119.2546,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 27.626,
+       "Hydrogen": 0.0,
+       "Hydro": 6.337,
+       "Solar": 15.67,
+       "Wind": 50.366,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 25.668,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.693,
+       "Wind": 41.362,
+       "Nuclear": 0.0,
+       "Batteries": 21.744,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 45.998
+     },
+     "total_cost_musd": 30077.355,
+     "change_vs_base": {
+      "annual_cost_musd": -2073.056,
+      "annual_cost_pct": -6.448,
+      "average_cost_per_mwh": -8.2196,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 17.839,
+       "Hydrogen": 0.0,
+       "Hydro": 0.038,
+       "Solar": 0.005,
+       "Wind": -0.305,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 9.227,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.269,
+       "Wind": -1.109,
+       "Nuclear": 0.0,
+       "Batteries": -0.729,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -2370.363,
+      "total_cost_pct": -7.3052
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 6e-06,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Cheaper gas: 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (gas)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.697",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: hourly generation 262,800 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C13/low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 17.84,
+       "Hydro": 0.04,
+       "Wind": -0.3
+      },
+      "text": "generation share: gas +17.8 points, coal −17.6 points, wind −0.3 points, hydro +0.04 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32933.25,
+      "average_cost_per_mwh": 130.5781,
+      "generation_share_pct": {
+       "Coal": 21.241,
+       "Gas": 5.941,
+       "Hydrogen": 0.0,
+       "Hydro": 6.279,
+       "Solar": 16.945,
+       "Wind": 49.593,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 10.581,
+       "Gas": 14.054,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.836,
+       "Wind": 41.429,
+       "Nuclear": 0.0,
+       "Batteries": 23.202,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 56.191
+     },
+     "total_cost_musd": 33294.932,
+     "change_vs_base": {
+      "annual_cost_musd": 782.842,
+      "annual_cost_pct": 2.435,
+      "average_cost_per_mwh": 3.1039,
+      "generation_share_pp": {
+       "Coal": 3.663,
+       "Gas": -3.846,
+       "Hydrogen": 0.0,
+       "Hydro": -0.02,
+       "Solar": 1.28,
+       "Wind": -1.078,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 1.883,
+       "Gas": -2.387,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.874,
+       "Wind": -1.042,
+       "Nuclear": 0.0,
+       "Batteries": 0.729,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 847.213,
+      "total_cost_pct": 2.611
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Dearer gas: 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "up",
+      "rule": "makes something dearer (gas)",
+      "kinds": [
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: hourly generation 262,800 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C13/high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 3.66,
+       "Gas": -3.85,
+       "Solar": 1.28,
+       "Wind": -1.08
+      },
+      "text": "generation share: gas −3.9 points, coal +3.7 points, solar +1.3 points, wind −1.1 points"
+     },
+     "nuc_check": {
+      "needed": false,
+      "why": [],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C20",
+   "name": "A fixed mix, or the cheapest mix",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32653.364,
+      "average_cost_per_mwh": 129.4683,
+      "generation_share_pct": {
+       "Coal": 6.687,
+       "Gas": 12.498,
+       "Hydrogen": 0.0,
+       "Hydro": 6.155,
+       "Solar": 21.404,
+       "Wind": 53.256,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 3.372,
+       "Gas": 19.729,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 29.364,
+       "Wind": 45.672,
+       "Nuclear": 0.0,
+       "Batteries": 23.683,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 37.238
+     },
+     "total_cost_musd": 34071.937,
+     "change_vs_base": {
+      "annual_cost_musd": 502.956,
+      "annual_cost_pct": 1.564,
+      "average_cost_per_mwh": 1.9941,
+      "generation_share_pp": {
+       "Coal": -10.891,
+       "Gas": 2.711,
+       "Hydrogen": 0.0,
+       "Hydro": -0.144,
+       "Solar": 5.739,
+       "Wind": 2.585,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -5.326,
+       "Gas": 3.288,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 8.402,
+       "Wind": 3.201,
+       "Nuclear": 0.0,
+       "Batteries": 1.21,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 1624.219,
+      "total_cost_pct": 5.0056
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000152,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the requirement that fossil fuels supply 30% of energy (what makes this Renewable 70%) is removed, and fossil generation pays 35 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 35 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -10.89,
+       "Gas": 2.71,
+       "Hydro": -0.14,
+       "Solar": 5.74,
+       "Wind": 2.58
+      },
+      "text": "generation share: coal −10.9 points, solar +5.7 points, gas +2.7 points, wind +2.6 points, hydro −0.1 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)",
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 39268.481,
+      "average_cost_per_mwh": 155.6968,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 0.827,
+       "Hydrogen": 5.541,
+       "Hydro": 5.404,
+       "Solar": 32.495,
+       "Wind": 55.734,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 9.808,
+       "Hydrogen": 8.169,
+       "Hydro": 5.385,
+       "Solar": 48.646,
+       "Wind": 51.232,
+       "Nuclear": 0.0,
+       "Batteries": 26.694,
+       "Pumped hydro": 4.705
+      },
+      "emissions_mt": 1.594
+     },
+     "total_cost_musd": 40092.553,
+     "change_vs_base": {
+      "annual_cost_musd": 7118.073,
+      "annual_cost_pct": 22.14,
+      "average_cost_per_mwh": 28.2226,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -8.96,
+       "Hydrogen": 5.541,
+       "Hydro": -0.895,
+       "Solar": 16.83,
+       "Wind": 5.063,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": -6.633,
+       "Hydrogen": 8.169,
+       "Hydro": 0.0,
+       "Solar": 27.684,
+       "Wind": 8.761,
+       "Nuclear": 0.0,
+       "Batteries": 4.221,
+       "Pumped hydro": 0.001
+      },
+      "total_cost_musd": 7644.835,
+      "total_cost_pct": 23.5605
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000295,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 517 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 517 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -8.96,
+       "Hydrogen": 5.54,
+       "Hydro": -0.9,
+       "Solar": 16.83,
+       "Wind": 5.06
+      },
+      "text": "generation share: coal −17.6 points, solar +16.8 points, gas −9.0 points, hydrogen +5.5 points, wind +5.1 points, hydro −0.9 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "high_lower",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 35267.159,
+      "average_cost_per_mwh": 139.8319,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 7.025,
+       "Hydrogen": 0.0,
+       "Hydro": 5.525,
+       "Solar": 31.5,
+       "Wind": 55.95,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 18.782,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 46.643,
+       "Wind": 51.184,
+       "Nuclear": 0.0,
+       "Batteries": 25.974,
+       "Pumped hydro": 4.705
+      },
+      "emissions_mt": 11.876
+     },
+     "total_cost_musd": 39020.055,
+     "change_vs_base": {
+      "annual_cost_musd": 3116.751,
+      "annual_cost_pct": 9.694,
+      "average_cost_per_mwh": 12.3577,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -2.762,
+       "Hydrogen": 0.0,
+       "Hydro": -0.774,
+       "Solar": 15.835,
+       "Wind": 5.279,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 2.341,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 25.681,
+       "Wind": 8.713,
+       "Nuclear": 0.0,
+       "Batteries": 3.501,
+       "Pumped hydro": 0.001
+      },
+      "total_cost_musd": 6572.337,
+      "total_cost_pct": 20.2552
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 6.7e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 316 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/high_lower",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -2.76,
+       "Hydro": -0.77,
+       "Solar": 15.84,
+       "Wind": 5.28
+      },
+      "text": "generation share: coal −17.6 points, solar +15.8 points, wind +5.3 points, gas −2.8 points, hydro −0.8 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_150",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 34011.446,
+      "average_cost_per_mwh": 134.853,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 10.515,
+       "Hydrogen": 0.0,
+       "Hydro": 5.719,
+       "Solar": 28.589,
+       "Wind": 55.176,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 20.542,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 41.016,
+       "Wind": 49.081,
+       "Nuclear": 0.0,
+       "Batteries": 25.182,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 17.374
+     },
+     "total_cost_musd": 36617.517,
+     "change_vs_base": {
+      "annual_cost_musd": 1861.038,
+      "annual_cost_pct": 5.789,
+      "average_cost_per_mwh": 7.3788,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 0.728,
+       "Hydrogen": 0.0,
+       "Hydro": -0.58,
+       "Solar": 12.924,
+       "Wind": 4.505,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 4.101,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 20.054,
+       "Wind": 6.61,
+       "Nuclear": 0.0,
+       "Batteries": 2.709,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 4169.799,
+      "total_cost_pct": 12.8508
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000228,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 150 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_150",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 0.73,
+       "Hydro": -0.58,
+       "Solar": 12.92,
+       "Wind": 4.5
+      },
+      "text": "generation share: coal −17.6 points, solar +12.9 points, wind +4.5 points, gas +0.7 points, hydro −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_150_r3",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 24350.237,
+      "average_cost_per_mwh": 96.547,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 5.435,
+       "Hydrogen": 0.0,
+       "Hydro": 5.523,
+       "Solar": 30.365,
+       "Wind": 58.676,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 15.777,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 44.545,
+       "Wind": 52.858,
+       "Nuclear": 0.0,
+       "Batteries": 24.135,
+       "Pumped hydro": 8.944
+      },
+      "emissions_mt": 9.333
+     },
+     "total_cost_musd": 25750.254,
+     "change_vs_base": {
+      "annual_cost_musd": -7800.171,
+      "annual_cost_pct": -24.261,
+      "average_cost_per_mwh": -30.9272,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -4.352,
+       "Hydrogen": 0.0,
+       "Hydro": -0.776,
+       "Solar": 14.7,
+       "Wind": 8.005,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": -0.664,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 23.583,
+       "Wind": 10.387,
+       "Nuclear": 0.0,
+       "Batteries": 1.662,
+       "Pumped hydro": 4.24
+      },
+      "total_cost_musd": -6697.464,
+      "total_cost_pct": -20.6408
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Time limit reached",
+      "optimal": true,
+      "time_limited_accepted": true,
+      "gap_at_time_limit": 7.915261636850145e-05,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Time limit reached",
+      "hourly_balance_worst_mw": 0.00034,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 150 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: generating capacity 195 down, hourly generation 525,600 up, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_150_r3",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -4.35,
+       "Hydro": -0.78,
+       "Solar": 14.7,
+       "Wind": 8.01
+      },
+      "text": "generation share: coal −17.6 points, solar +14.7 points, wind +8.0 points, gas −4.3 points, hydro −0.8 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_150_r10",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 41750.615,
+      "average_cost_per_mwh": 165.5383,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 14.751,
+       "Hydrogen": 0.0,
+       "Hydro": 6.018,
+       "Solar": 25.36,
+       "Wind": 53.87,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 21.754,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.306,
+       "Wind": 46.872,
+       "Nuclear": 0.0,
+       "Batteries": 24.708,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 23.33
+     },
+     "total_cost_musd": 45250.103,
+     "change_vs_base": {
+      "annual_cost_musd": 9600.207,
+      "annual_cost_pct": 29.86,
+      "average_cost_per_mwh": 38.0641,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 4.964,
+       "Hydrogen": 0.0,
+       "Hydro": -0.281,
+       "Solar": 9.695,
+       "Wind": 3.199,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 5.313,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.344,
+       "Wind": 4.401,
+       "Nuclear": 0.0,
+       "Batteries": 2.235,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 12802.385,
+      "total_cost_pct": 39.4554
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000245,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 150 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: generating capacity 195 up, hourly generation 525,600 up, storage capacity 90 up, transmission capacity 32 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_150_r10",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 4.96,
+       "Hydro": -0.28,
+       "Solar": 9.7,
+       "Wind": 3.2
+      },
+      "text": "generation share: coal −17.6 points, solar +9.7 points, gas +5.0 points, wind +3.2 points, hydro −0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "price_150_gas_low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32086.186,
+      "average_cost_per_mwh": 127.2195,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 13.292,
+       "Hydrogen": 0.0,
+       "Hydro": 5.932,
+       "Solar": 26.286,
+       "Wind": 54.49,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 21.593,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 36.902,
+       "Wind": 47.641,
+       "Nuclear": 0.0,
+       "Batteries": 24.626,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 21.414
+     },
+     "total_cost_musd": 35298.354,
+     "change_vs_base": {
+      "annual_cost_musd": -64.222,
+      "annual_cost_pct": -0.2,
+      "average_cost_per_mwh": -0.2547,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 3.505,
+       "Hydrogen": 0.0,
+       "Hydro": -0.367,
+       "Solar": 10.621,
+       "Wind": 3.819,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 5.152,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 15.94,
+       "Wind": 5.17,
+       "Nuclear": 0.0,
+       "Batteries": 2.153,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 2850.636,
+      "total_cost_pct": 8.7853
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000162,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 150 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.697",
+        "count": 3
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 459,900 up and 65,700 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_150_gas_low",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 3.5,
+       "Hydro": -0.37,
+       "Solar": 10.62,
+       "Wind": 3.82
+      },
+      "text": "generation share: coal −17.6 points, solar +10.6 points, wind +3.8 points, gas +3.5 points, hydro −0.4 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_150_gas_high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 35467.774,
+      "average_cost_per_mwh": 140.6273,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 8.953,
+       "Hydrogen": 0.0,
+       "Hydro": 5.645,
+       "Solar": 30.359,
+       "Wind": 55.044,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 19.757,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 44.153,
+       "Wind": 49.513,
+       "Nuclear": 0.0,
+       "Batteries": 25.677,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 15.015
+     },
+     "total_cost_musd": 37719.997,
+     "change_vs_base": {
+      "annual_cost_musd": 3317.366,
+      "annual_cost_pct": 10.318,
+      "average_cost_per_mwh": 13.1531,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -0.834,
+       "Hydrogen": 0.0,
+       "Hydro": -0.654,
+       "Solar": 14.694,
+       "Wind": 4.373,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 3.316,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 23.191,
+       "Wind": 7.042,
+       "Nuclear": 0.0,
+       "Batteries": 3.204,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 5272.279,
+      "total_cost_pct": 16.2485
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.00016,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3",
+        "count": 3
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 150 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_150_gas_high",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -0.83,
+       "Hydro": -0.65,
+       "Solar": 14.69,
+       "Wind": 4.37
+      },
+      "text": "generation share: coal −17.6 points, solar +14.7 points, wind +4.4 points, gas −0.8 points, hydro −0.7 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_80_r5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 28707.67,
+      "average_cost_per_mwh": 113.8239,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 10.031,
+       "Hydrogen": 0.0,
+       "Hydro": 5.689,
+       "Solar": 28.184,
+       "Wind": 56.096,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 20.412,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 40.434,
+       "Wind": 49.544,
+       "Nuclear": 0.0,
+       "Batteries": 24.98,
+       "Pumped hydro": 4.705
+      },
+      "emissions_mt": 16.754
+     },
+     "total_cost_musd": 30048.004,
+     "change_vs_base": {
+      "annual_cost_musd": -3442.738,
+      "annual_cost_pct": -10.708,
+      "average_cost_per_mwh": -13.6503,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 0.244,
+       "Hydrogen": 0.0,
+       "Hydro": -0.61,
+       "Solar": 12.519,
+       "Wind": 5.425,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 3.971,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 19.472,
+       "Wind": 7.073,
+       "Nuclear": 0.0,
+       "Batteries": 2.507,
+       "Pumped hydro": 0.001
+      },
+      "total_cost_musd": -2399.714,
+      "total_cost_pct": -7.3956
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000116,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 80 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 80 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.777 to 0.811",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.694 to 0.834",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.728",
+        "count": 1
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 5%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: generating capacity 195 down, hourly generation 525,600 up, storage capacity 90 down, transmission capacity 32 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_80_r5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 0.24,
+       "Hydro": -0.61,
+       "Solar": 12.52,
+       "Wind": 5.42
+      },
+      "text": "generation share: coal −17.6 points, solar +12.5 points, wind +5.4 points, hydro −0.6 points, gas +0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "price_250_gas_11_5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 33956.96,
+      "average_cost_per_mwh": 134.637,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 9.001,
+       "Hydrogen": 0.0,
+       "Hydro": 5.664,
+       "Solar": 30.292,
+       "Wind": 55.044,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 19.8,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 44.024,
+       "Wind": 49.496,
+       "Nuclear": 0.0,
+       "Batteries": 25.623,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 15.013
+     },
+     "total_cost_musd": 37710.211,
+     "change_vs_base": {
+      "annual_cost_musd": 1806.552,
+      "annual_cost_pct": 5.619,
+      "average_cost_per_mwh": 7.1628,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -0.786,
+       "Hydrogen": 0.0,
+       "Hydro": -0.635,
+       "Solar": 14.627,
+       "Wind": 4.373,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 3.359,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 23.062,
+       "Wind": 7.025,
+       "Nuclear": 0.0,
+       "Batteries": 3.15,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 5262.492,
+      "total_cost_pct": 16.2184
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 5.3e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; gas costs 11.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 250 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 0.859",
+        "count": 3
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 459,900 up and 65,700 down"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C20/price_250_gas_11_5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -0.79,
+       "Hydro": -0.64,
+       "Solar": 14.63,
+       "Wind": 4.37
+      },
+      "text": "generation share: coal −17.6 points, solar +14.6 points, wind +4.4 points, gas −0.8 points, hydro −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "csiro_r3",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 24376.564,
+      "average_cost_per_mwh": 96.6514,
+      "generation_share_pct": {
+       "Coal": 23.57,
+       "Gas": 3.554,
+       "Hydrogen": 0.0,
+       "Hydro": 6.307,
+       "Solar": 14.411,
+       "Wind": 44.785,
+       "Nuclear": 7.373
+      },
+      "capacity_gw": {
+       "Coal": 11.688,
+       "Gas": 11.678,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 19.012,
+       "Wind": 35.974,
+       "Nuclear": 2.6,
+       "Batteries": 22.621,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 57.66
+     },
+     "total_cost_musd": 24776.092,
+     "change_vs_base": {
+      "annual_cost_musd": -7773.844,
+      "annual_cost_pct": -24.18,
+      "average_cost_per_mwh": -30.8228,
+      "generation_share_pp": {
+       "Coal": 5.992,
+       "Gas": -6.233,
+       "Hydrogen": 0.0,
+       "Hydro": 0.008,
+       "Solar": -1.254,
+       "Wind": -5.886,
+       "Nuclear": 7.373
+      },
+      "capacity_gw": {
+       "Coal": 2.99,
+       "Gas": -4.763,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -1.95,
+       "Wind": -6.497,
+       "Nuclear": 2.6,
+       "Batteries": 0.148,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -7671.627,
+      "total_cost_pct": -23.643
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 3e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes a cost: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 9 technologies × 0.509 to 0.644",
+        "count": 9
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.497",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 3%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+        "count": 4
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 3,447 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_r3",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 5.99,
+       "Gas": -6.23,
+       "Solar": -1.25,
+       "Wind": -5.89,
+       "Nuclear": 7.37
+      },
+      "text": "generation share: nuclear +7.4 points, gas −6.2 points, coal +6.0 points, wind −5.9 points, solar −1.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (adding an option)",
+       "covers its kind (forcing a build)",
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "csiro_r10",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 45916.287,
+      "average_cost_per_mwh": 182.0549,
+      "generation_share_pct": {
+       "Coal": 0.001,
+       "Gas": 27.861,
+       "Hydrogen": 0.0,
+       "Hydro": 6.391,
+       "Solar": 13.465,
+       "Wind": 44.765,
+       "Nuclear": 7.516
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 23.721,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 17.543,
+       "Wind": 36.327,
+       "Nuclear": 2.6,
+       "Batteries": 22.046,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 43.661
+     },
+     "total_cost_musd": 45916.304,
+     "change_vs_base": {
+      "annual_cost_musd": 13765.879,
+      "annual_cost_pct": 42.817,
+      "average_cost_per_mwh": 54.5807,
+      "generation_share_pp": {
+       "Coal": -17.577,
+       "Gas": 18.074,
+       "Hydrogen": 0.0,
+       "Hydro": 0.092,
+       "Solar": -2.2,
+       "Wind": -5.906,
+       "Nuclear": 7.516
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 7.28,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -3.419,
+       "Wind": -6.144,
+       "Nuclear": 2.6,
+       "Batteries": -0.427,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 13468.586,
+      "total_cost_pct": 41.5086
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000152,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes a cost: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 9 technologies × 1.32 to 1.54",
+        "count": 9
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+        "count": 4
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 9,222 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_r10",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 18.07,
+       "Hydro": 0.09,
+       "Solar": -2.2,
+       "Wind": -5.91,
+       "Nuclear": 7.52
+      },
+      "text": "generation share: gas +18.1 points, coal −17.6 points, nuclear +7.5 points, wind −5.9 points, solar −2.2 points, hydro +0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "csiro_no_target",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 35850.03,
+      "average_cost_per_mwh": 142.1429,
+      "generation_share_pct": {
+       "Coal": 17.303,
+       "Gas": 8.418,
+       "Hydrogen": 0.0,
+       "Hydro": 6.345,
+       "Solar": 13.859,
+       "Wind": 46.655,
+       "Nuclear": 7.419
+      },
+      "capacity_gw": {
+       "Coal": 8.495,
+       "Gas": 14.896,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 18.298,
+       "Wind": 38.759,
+       "Nuclear": 2.6,
+       "Batteries": 22.312,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 52.193
+     },
+     "total_cost_musd": 36140.404,
+     "change_vs_base": {
+      "annual_cost_musd": 3699.622,
+      "annual_cost_pct": 11.507,
+      "average_cost_per_mwh": 14.6687,
+      "generation_share_pp": {
+       "Coal": -0.275,
+       "Gas": -1.369,
+       "Hydrogen": 0.0,
+       "Hydro": 0.046,
+       "Solar": -1.806,
+       "Wind": -4.016,
+       "Nuclear": 7.419
+      },
+      "capacity_gw": {
+       "Coal": -0.203,
+       "Gas": -1.545,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -2.664,
+       "Wind": -3.712,
+       "Nuclear": 2.6,
+       "Batteries": -0.161,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 3692.686,
+      "total_cost_pct": 11.3804
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000125,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and the 30% fossil share requirement is removed, with no carbon price.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and removes a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_no_target",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.28,
+       "Gas": -1.37,
+       "Hydro": 0.05,
+       "Solar": -1.81,
+       "Wind": -4.02,
+       "Nuclear": 7.42
+      },
+      "text": "generation share: nuclear +7.4 points, wind −4.0 points, solar −1.8 points, gas −1.4 points, coal −0.3 points, hydro +0.05 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "csiro_price_316",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 38627.003,
+      "average_cost_per_mwh": 153.1534,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 6.279,
+       "Hydrogen": 0.0,
+       "Hydro": 5.716,
+       "Solar": 29.682,
+       "Wind": 52.743,
+       "Nuclear": 5.58
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 17.133,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 42.862,
+       "Wind": 47.174,
+       "Nuclear": 2.6,
+       "Batteries": 25.797,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 10.417
+     },
+     "total_cost_musd": 42132.535,
+     "change_vs_base": {
+      "annual_cost_musd": 6476.595,
+      "annual_cost_pct": 20.145,
+      "average_cost_per_mwh": 25.6792,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": -3.508,
+       "Hydrogen": 0.0,
+       "Hydro": -0.583,
+       "Solar": 14.017,
+       "Wind": 2.072,
+       "Nuclear": 5.58
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 0.692,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 21.9,
+       "Wind": 4.703,
+       "Nuclear": 2.6,
+       "Batteries": 3.324,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 9684.817,
+      "total_cost_pct": 29.8475
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 6.6e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 316 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_price_316",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": -3.51,
+       "Hydro": -0.58,
+       "Solar": 14.02,
+       "Wind": 2.07,
+       "Nuclear": 5.58
+      },
+      "text": "generation share: coal −17.6 points, solar +14.0 points, nuclear +5.6 points, gas −3.5 points, wind +2.1 points, hydro −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "csiro_r5_gas_15_5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30015.089,
+      "average_cost_per_mwh": 119.0078,
+      "generation_share_pct": {
+       "Coal": 22.881,
+       "Gas": 4.375,
+       "Hydrogen": 0.0,
+       "Hydro": 6.319,
+       "Solar": 14.355,
+       "Wind": 44.662,
+       "Nuclear": 7.407
+      },
+      "capacity_gw": {
+       "Coal": 11.292,
+       "Gas": 11.998,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 18.926,
+       "Wind": 36.32,
+       "Nuclear": 2.6,
+       "Batteries": 22.828,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 57.004
+     },
+     "total_cost_musd": 30401.056,
+     "change_vs_base": {
+      "annual_cost_musd": -2135.319,
+      "annual_cost_pct": -6.642,
+      "average_cost_per_mwh": -8.4664,
+      "generation_share_pp": {
+       "Coal": 5.303,
+       "Gas": -5.412,
+       "Hydrogen": 0.0,
+       "Hydro": 0.02,
+       "Solar": -1.31,
+       "Wind": -6.009,
+       "Nuclear": 7.407
+      },
+      "capacity_gw": {
+       "Coal": 2.594,
+       "Gas": -4.443,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -2.036,
+       "Wind": -6.151,
+       "Nuclear": 2.6,
+       "Batteries": 0.355,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -2046.662,
+      "total_cost_pct": -6.3076
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 3.6e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 5% a year instead of 7%, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.16",
+        "count": 3
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 9 technologies × 0.724 to 0.811",
+        "count": 9
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.694 to 0.834",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.728",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 5%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+        "count": 4
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+        "count": 1
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 195 down, hourly generation 262,800 up, storage capacity 90 down, transmission capacity 32 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 4,663 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_r5_gas_15_5",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 5.3,
+       "Gas": -5.41,
+       "Solar": -1.31,
+       "Wind": -6.01,
+       "Nuclear": 7.41
+      },
+      "text": "generation share: nuclear +7.4 points, wind −6.0 points, gas −5.4 points, coal +5.3 points, solar −1.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "csiro_price_100",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 37094.248,
+      "average_cost_per_mwh": 147.0761,
+      "generation_share_pct": {
+       "Coal": 0.0,
+       "Gas": 11.253,
+       "Hydrogen": 0.0,
+       "Hydro": 6.091,
+       "Solar": 24.48,
+       "Wind": 51.691,
+       "Nuclear": 6.484
+      },
+      "capacity_gw": {
+       "Coal": 0.0,
+       "Gas": 19.632,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 33.961,
+       "Wind": 44.708,
+       "Nuclear": 2.6,
+       "Batteries": 24.488,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 18.114
+     },
+     "total_cost_musd": 38980.727,
+     "change_vs_base": {
+      "annual_cost_musd": 4943.84,
+      "annual_cost_pct": 15.377,
+      "average_cost_per_mwh": 19.6019,
+      "generation_share_pp": {
+       "Coal": -17.578,
+       "Gas": 1.466,
+       "Hydrogen": 0.0,
+       "Hydro": -0.208,
+       "Solar": 8.815,
+       "Wind": 1.02,
+       "Nuclear": 6.484
+      },
+      "capacity_gw": {
+       "Coal": -8.698,
+       "Gas": 3.191,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 12.999,
+       "Wind": 2.237,
+       "Nuclear": 2.6,
+       "Batteries": 2.015,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 6533.009,
+      "total_cost_pct": 20.134
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000355,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "carbon price of 100 $/tCO2e on every tonne emitted",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "limit:relaxed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target removed",
+        "count": 1
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+       "rows removed: fossil share ceiling 1, fossil share floor 1",
+       "costs changed: hourly generation 525,600 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C01/csiro_price_100",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -17.58,
+       "Gas": 1.47,
+       "Hydro": -0.21,
+       "Solar": 8.81,
+       "Wind": 1.02,
+       "Nuclear": 6.48
+      },
+      "text": "generation share: coal −17.6 points, solar +8.8 points, nuclear +6.5 points, gas +1.5 points, wind +1.0 points, hydro −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  },
+  {
+   "test": "C02",
+   "name": "What a nuclear plant costs to build",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "cost_15000",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 38277.985,
+      "average_cost_per_mwh": 151.7696,
+      "generation_share_pct": {
+       "Coal": 19.179,
+       "Gas": 8.327,
+       "Hydrogen": 0.0,
+       "Hydro": 6.352,
+       "Solar": 13.074,
+       "Wind": 45.608,
+       "Nuclear": 7.459
+      },
+      "capacity_gw": {
+       "Coal": 9.379,
+       "Gas": 14.397,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 17.153,
+       "Wind": 37.624,
+       "Nuclear": 2.6,
+       "Batteries": 22.193,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.884
+     },
+     "total_cost_musd": 38598.566,
+     "change_vs_base": {
+      "annual_cost_musd": 6127.577,
+      "annual_cost_pct": 19.059,
+      "average_cost_per_mwh": 24.2954,
+      "generation_share_pp": {
+       "Coal": 1.601,
+       "Gas": -1.46,
+       "Hydrogen": 0.0,
+       "Hydro": 0.053,
+       "Solar": -2.591,
+       "Wind": -5.063,
+       "Nuclear": 7.459
+      },
+      "capacity_gw": {
+       "Coal": 0.681,
+       "Gas": -2.044,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -3.809,
+       "Wind": -4.847,
+       "Nuclear": 2.6,
+       "Batteries": -0.28,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 6150.847,
+      "total_cost_pct": 18.9562
+     },
+     "checks": {
+      "run_id": "49744865070",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 3.4e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 15,000 $/kW and its first-of-a-kind cost scaled to match.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "capital cost of large-scale nuclear × 1.56",
+        "count": 1
+       },
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+        "count": 20
+       },
+       {
+        "kind": "build:forced",
+        "kind_name": "forcing a build",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 1.56 of the data's",
+        "count": 3
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "costs changed: generating capacity 15 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 8,656 $m a year"
+      ],
+      "model_commit": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "test_file_version": "6673c60bca9ba38877344e507c6c7b6d5bae1a9d"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C02/cost_15000",
+      "test_file_version": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+      "model_version": "f3a0646c2378ccb2cf94277b3662967a4f83da6a",
+      "run_test_file_sha256": "e85358b7b81ca9704eff76f54aa849e7ff8c9d888a8769a66df75b75b02e2ec0",
+      "nuc_run": "49744865070"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 1.6,
+       "Gas": -1.46,
+       "Hydro": 0.05,
+       "Solar": -2.59,
+       "Wind": -5.06,
+       "Nuclear": 7.46
+      },
+      "text": "generation share: nuclear +7.5 points, wind −5.1 points, solar −2.6 points, coal +1.6 points, gas −1.5 points, hydro +0.05 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49747417268",
+  "date": "16 December 2026",
+  "result": "for every case, the Pyomo and linopy ports build the same LP on Renewable 70% (scripts/check_builders.py: all 29 cases and the base matched)",
+  "matched": [
+   "C05:low",
+   "C05:high",
+   "C13:low",
+   "C13:high",
+   "C20:low",
+   "C20:high_lower",
+   "C20:high",
+   "C05:rate_5",
+   "C05:r3_gas_low",
+   "C05:r3_gas_high",
+   "C05:r10_gas_low",
+   "C05:r10_gas_high",
+   "C20:price_150",
+   "C20:price_150_r3",
+   "C20:price_150_r10",
+   "C20:price_150_gas_low",
+   "C20:price_150_gas_high",
+   "C01:csiro_r3",
+   "C01:csiro_r10",
+   "C01:csiro_no_target",
+   "C01:csiro_price_316",
+   "C05:r4_gas_15_5",
+   "C05:r8_5_gas_11_5_life_5",
+   "C05:r6_life_low",
+   "C20:price_80_r5",
+   "C20:price_250_gas_11_5",
+   "C01:csiro_r5_gas_15_5",
+   "C01:csiro_price_100",
+   "C02:cost_15000"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C05 low": {
+   "why": [
+    "covers its kind (cost scaling)"
+   ],
+   "done": true
+  },
+  "C05 r3_gas_low": {
+   "why": [
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C05 r3_gas_high": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C05 r10_gas_low": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C05 r4_gas_15_5": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C05 r8_5_gas_11_5_life_5": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C05 r6_life_low": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 low": {
+   "why": [
+    "covers its kind (changing a limit)",
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 high": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 high_lower": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_150": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_150_r3": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_150_r10": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C20 price_150_gas_low": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_150_gas_high": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_80_r5": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C20 price_250_gas_11_5": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C01 csiro_r3": {
+   "why": [
+    "covers its kind (adding an option)",
+    "covers its kind (forcing a build)",
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C01 csiro_r10": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C01 csiro_no_target": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C01 csiro_price_316": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C01 csiro_r5_gas_15_5": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C01 csiro_price_100": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C02 cost_15000": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  }
+ },
+ "for_isaac": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C01 csiro_r10",
+    "total_cost_pct": 41.5086
+   },
+   {
+    "case": "C20 price_150_r10",
+    "total_cost_pct": 39.4554
+   },
+   {
+    "case": "C05 r3_gas_low",
+    "total_cost_pct": -31.16
+   }
+  ]
+ }
+}

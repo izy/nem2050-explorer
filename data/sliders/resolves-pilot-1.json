@@ -1,0 +1,79 @@
+[
+ {
+  "case": "C05:low",
+  "published_total_pct": -29.1265,
+  "resolve_total_pct": -29.126633642780686,
+  "gap_total_pct": -0.00018856558895353077,
+  "published_reported_pct": -29.671,
+  "resolve_reported_pct": -29.67111817527658,
+  "gap_reported_pct": -0.00016803235527658298,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C05:high",
+  "published_total_pct": 22.7697,
+  "resolve_total_pct": 22.7697223004532,
+  "gap_total_pct": 1.8164456815276474e-05,
+  "published_reported_pct": 23.905,
+  "resolve_reported_pct": 23.905009951321652,
+  "gap_reported_pct": 8.031411853044124e-06,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C13:low",
+  "published_total_pct": -7.3051,
+  "resolve_total_pct": -7.3051771705543,
+  "gap_total_pct": -8.325228091987382e-05,
+  "published_reported_pct": -6.448,
+  "resolve_reported_pct": -6.44799358753676,
+  "gap_reported_pct": 6.854436898348454e-06,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C13:high",
+  "published_total_pct": 2.6109,
+  "resolve_total_pct": 2.6110107571488017,
+  "gap_total_pct": 0.00010793885372808903,
+  "published_reported_pct": 2.435,
+  "resolve_reported_pct": 2.4349344556221286,
+  "gap_reported_pct": -6.398635214604585e-05,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C20:low",
+  "published_total_pct": 5.0056,
+  "resolve_total_pct": 5.005649268529089,
+  "gap_total_pct": 4.691988423229299e-05,
+  "published_reported_pct": 1.563,
+  "resolve_reported_pct": 1.5643836346568962,
+  "gap_reported_pct": 0.001362322703482409,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C20:high_lower",
+  "published_total_pct": 20.2552,
+  "resolve_total_pct": 20.255158421183104,
+  "gap_total_pct": -3.4575495524806606e-05,
+  "published_reported_pct": 9.695,
+  "resolve_reported_pct": 9.694281043736975,
+  "gap_reported_pct": -0.0006554181824120377,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C20:high",
+  "published_total_pct": 23.5604,
+  "resolve_total_pct": 23.56047038679796,
+  "gap_total_pct": 5.696546616800683e-05,
+  "published_reported_pct": 22.143,
+  "resolve_reported_pct": 22.13991410716689,
+  "gap_reported_pct": -0.002526522845259156,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ }
+]

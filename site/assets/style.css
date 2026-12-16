@@ -397,3 +397,4 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 .rc-near ul { margin: 0; padding-left: 18px; }
 .rc-note { margin: 0 0 4px; font-size: .9rem; }
 .rc-foot { padding: 24px 40px 48px; }
+.sl-row[hidden] { display: none; }
