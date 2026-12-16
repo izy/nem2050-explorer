@@ -1,6 +1,6 @@
 # Reality check of CSIRO's assumptions
 
-Checked 16 December 2026. Not on the site yet. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
+Checked 16 December 2026; batch R's measured effects added 17 December 2026. On the site at /reality-check, linked from the menu since 17 December 2026, with published results only. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
 
 Isaac, 16 December 2026: "Point out where CSIRO's assumptions don't align with reality, regardless of which way that swings the renewables or costing numbers."
 
@@ -12,9 +12,9 @@ The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 
 | | Assumption | CSIRO | The record | Effect on the 2050 cost |
 |---|---|---|---|---|
-| 1 | Renewable zone transmission (C11) | $574 per kW of zone network in central NSW, charged as $287 per kW of new wind or solar | The core network of the first contracted zone, Central-West Orana, cost about 2.0 times as much per kW of network, like for like (1.6 to 2.1 times) | **Looks lower** than the record suggests: +5.6% with zone and interconnector costs doubled (published); at the like-for-like zone record, at most +4.9% (range +3.1% to +5.4%) (estimate) |
-| 2 | Finance for transmission (C05) | 7% a year after inflation | The regulator allows Transgrid 5.88% a year *before* inflation is taken off | **Looks higher** than the record suggests: at 4% to 5% after inflation, at least 1.6% to 2.3% cheaper (estimate) |
-| 3 | How long plants are paid off over (C04) | Coal 30 years, gas 25, nuclear 30, pumped hydro 40 | Coal and gas plants retire at 36 to 40 years on average; US nuclear is licensed for 60 to 80; the Snowy scheme is past 50 | **Looks higher** than the record suggests: coal and gas over 36 to 40 years, at least 1.2% to 1.7% cheaper (estimate); nuclear over 60 years, 2.1% cheaper on top of the first plants (published) |
+| 1 | Renewable zone transmission (C11) | $574 per kW of zone network in central NSW, charged as $287 per kW of new wind or solar | The core network of the first contracted zone, Central-West Orana, cost about 2.0 times as much per kW of network, like for like (1.6 to 2.1 times) | **Looks lower** than the record suggests: +5.0% at the record, with zone lines 2.0 times and interconnectors 12% dearer (published); +5.6% with both doubled (published). Zone lines alone across the range: at most +3.1% to +5.4% (estimate) |
+| 2 | Finance for transmission (C05) | 7% a year after inflation | The regulator allows Transgrid 5.88% a year *before* inflation is taken off | **Looks higher** than the record suggests: 1.8% cheaper at 5% after inflation, 2.9% cheaper at 4% (published) |
+| 3 | How long plants are paid off over (C04) | Coal 30 years, gas 25, nuclear 30, pumped hydro 40 | Coal and gas plants retire at 36 to 40 years on average; US nuclear is licensed for 60 to 80; the Snowy scheme is past 50 | **Looks higher** than the record suggests: 2.0% cheaper with coal and gas over 40 years and nuclear and pumped hydro over 60 (published); nuclear over 60 years, 2.1% cheaper on top of the first plants (published) |
 
 So the biggest difference makes the renewables-heavy answer look cheaper than the record suggests, and the next two make it look dearer. Next in size: unlimited gas (+0.8%, looks lower).
 
@@ -36,7 +36,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C03 | How much nuclear runs | In line, high end | 90%, between the world average (83%) and the US (92%) | +0.3% at the world average (on top of the first plants) |
 | C04 | How long plants are paid off over | Looks higher | Coal, gas, nuclear and pumped hydro paid off well short of their record lives; wind in line | See table above |
 | C05 | Cost of finance | Looks higher (transmission); no record (power stations) | 7% after inflation, above the regulated return for transmission | See table above |
-| C06 | Time steps | Differs; not yet measured | 2-hour steps; the grid runs every 5 minutes | Not yet measured |
+| C06 | Time steps | Differs; not yet measured | 2-hour steps; the grid runs every 5 minutes | Not yet measured against the record. Averaging each 2 hours instead of a snapshot: -1.1% (published), but no closer to 5-minute steps |
 | C07 | Grid stability cost | No record in the same terms | $60.5 per kW; projects are priced per project, not per kW | -1.1% to +1.1% |
 | C08 | Weather year | In line, costly end | 2011, the costliest of 15 observed years | Other years -0.7% to -5.4%, median -2.8% |
 | C09 | Coal and gas limits | In line | Coal at most 64%; the fleet has averaged 62% | Nil |
@@ -49,7 +49,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C16 | Storage costs | Batteries in line; pumped hydro looks lower | Borumba costs twice CSIRO's 24-hour figure; Kidston is in line | Nil: Renewable 70% builds no new pumped hydro |
 | C17 | Hydrogen backup | No record (forecast) | Cheapest renewable hydrogen today is 1.5 to 1.7 times CSIRO's 2050 price | Nil: Renewable 70% uses none |
 | C18 | Reliability | In line | All demand met; the grid has met almost all demand | Nil |
-| C19 | How fast we can build | In line overall; wind slower | Needs 2.6 GW a year of wind and solar (3.3 GW built in 2025), but 1.8 GW of wind (at most 1.3 GW built in 2025) | Nil with a cap at 2025's pace |
+| C19 | How fast we can build | In line overall; wind slower | Needs 2.6 GW a year of wind and solar (3.3 GW built in 2025), but 1.8 GW of wind (at most 1.3 GW built in 2025) | Wind and solar together: nil with a cap at 2025's pace. Wind alone at 2025's pace: +1.5%; at 1.5 GW a year: +0.6% (published) |
 | C20 | Targets or a carbon price | In line | Australia uses targets; the carbon price was repealed in 2014 | Nil (-0.1% without a target) |
 
 ## Which way the differences lean
@@ -89,7 +89,7 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | Nuclear runs more than 90% of the time | those who say CSIRO's answer favours renewables | C03 |
 | Wind and solar's transmission, storage and stability costs are understated | those who say CSIRO's answer favours renewables | C11, C16, C07 |
 | Long wind droughts and reliability | those who say CSIRO's answer favours renewables | C08 (several years in one run is a gap), C18 |
-| Wind, solar and new lines can't be built that fast, or communities won't accept them | those who say CSIRO's answer favours renewables | C19 (a wind-only cap is a gap); land and community acceptance only through build caps |
+| Wind, solar and new lines can't be built that fast, or communities won't accept them | those who say CSIRO's answer favours renewables | C19 (wind-only caps on Renewable 70%, published); land and community acceptance only through build caps |
 | Existing coal could be life-extended | those who say CSIRO's answer favours renewables | C09 life extension (on hold since 13 Dec) |
 | A 2050 snapshot ignores the path and stranded assets | both sides | C19 pathway (needs a multi-year model) |
 | Nuclear overruns and delays | those who say CSIRO's answer favours nuclear or gas | C01, C02 |
@@ -102,18 +102,15 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | The weather year is the worst one | those who say CSIRO's answer favours nuclear or gas | C08 |
 | Demand, regions, time steps, finance | neither in particular | C14 (not run), C10, C06, C05 |
 
-**Not covered, two from each side:** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. Recommendation: add a wind-only build cap now (it runs on the current model), and check how GenCost counts waste and decommissioning before deciding on a test; leave the pathway model and coal life extension parked.
+**Not covered, two from each side:** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. Recommendation: add a wind-only build cap now (it runs on the current model; done in batch R, published 17 December 2026), and check how GenCost counts waste and decommissioning before deciding on a test; leave the pathway model and coal life extension parked.
 
 ## Gaps: cases that would test the record directly
 
 | Case | Why |
 |---|---|
-| C11 zone lines × 2.0, interconnectors × 1.12 (batch R) | The published high case doubles both |
-| C05 transmission alone at 4% and 5% (batch R) | No case changes only transmission finance |
-| C04 by the record: coal and gas 40 years, nuclear and pumped hydro 60, the rest unchanged (batch R) | No case changes only the lives the record supports |
 | C08 several weather years in one run | What it costs to cope with bad years while paying for typical ones |
 | C06 hourly and half-hourly | Which way the 2-hour steps move the cost |
-| C19 wind alone capped at 1.3 and 1.5 GW a year (batch R); build caps on Renewable 90% to 97% | Wind is the slow part of the record |
+| C19 build caps on Renewable 90% to 97% | Wind is the slow part of the record (the wind-only caps on Renewable 70% are published) |
 | C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
 | C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
 | C14 AEMO's other demand forecasts | Need AEMO's traces loaded |
