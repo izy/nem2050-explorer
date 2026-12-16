@@ -1,0 +1,79 @@
+[
+ {
+  "case": "C11:low",
+  "published_total_pct": -1.5659,
+  "resolve_total_pct": -1.5657396408322755,
+  "gap_total_pct": 0.00016290991280513062,
+  "published_reported_pct": -1.64,
+  "resolve_reported_pct": -1.6407253648094366,
+  "gap_reported_pct": -0.0007374645778328055,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C11:high",
+  "published_total_pct": 5.4931,
+  "resolve_total_pct": 5.49331271445328,
+  "gap_total_pct": 0.00020163785534789758,
+  "published_reported_pct": 5.637,
+  "resolve_reported_pct": 5.637658623794262,
+  "gap_reported_pct": 0.0006234744340566981,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ },
+ {
+  "case": "C12:low",
+  "published_total_pct": -3.1929,
+  "resolve_total_pct": -3.1938376217540476,
+  "gap_total_pct": -0.0009685558553483075,
+  "published_reported_pct": -3.257,
+  "resolve_reported_pct": -3.2584673823618515,
+  "gap_reported_pct": -0.001516807023983492,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C12:high",
+  "published_total_pct": 3.4735,
+  "resolve_total_pct": 3.473532448415817,
+  "gap_total_pct": 3.135914571904517e-05,
+  "published_reported_pct": 3.52,
+  "resolve_reported_pct": 3.5202699760768397,
+  "gap_reported_pct": 0.0002607953755419853,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C16:low",
+  "published_total_pct": -1.594,
+  "resolve_total_pct": -1.593959091667163,
+  "gap_total_pct": 4.1570956880029006e-05,
+  "published_reported_pct": -1.642,
+  "resolve_reported_pct": -1.64210940632733,
+  "gap_reported_pct": -0.00011123289313226645,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C16:high",
+  "published_total_pct": 0.5868,
+  "resolve_total_pct": 0.5867005209408083,
+  "gap_total_pct": -9.889881930077772e-05,
+  "published_reported_pct": 0.609,
+  "resolve_reported_pct": 0.6088934851252281,
+  "gap_reported_pct": -0.00010587023778178236,
+  "over_0_1": false,
+  "published_in": "data/results/trial-1/results.json"
+ },
+ {
+  "case": "C05:aemo_by_technology",
+  "published_total_pct": 7.5463,
+  "resolve_total_pct": 7.546371032024934,
+  "gap_total_pct": 6.604781196155336e-05,
+  "published_reported_pct": 8.541,
+  "resolve_reported_pct": 8.540888804534363,
+  "gap_reported_pct": -0.00010244569292074848,
+  "over_0_1": false,
+  "published_in": "data/results/batch-b/results.json"
+ }
+]
