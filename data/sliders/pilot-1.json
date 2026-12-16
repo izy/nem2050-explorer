@@ -275,6 +275,27 @@
     "C12:renewables_m0_5_r5",
     "C12:renewables_p0_5_tx_1_5"
    ]
+  },
+  "batch_p4": {
+   "about": "where the estimator's error was largest after P2, plus C05 r5_gas_high again (it ended Unknown in P2)",
+   "stored": [
+    "C01:csiro_price_150_gas_high",
+    "C01:csiro_price_150_gas_low",
+    "C01:csiro_price_150_r10",
+    "C01:csiro_price_150_r3",
+    "C01:csiro_price_250",
+    "C01:csiro_price_50",
+    "C20:price_20",
+    "C20:price_50",
+    "C20:price_75_r10",
+    "C20:price_75_r3",
+    "C05:r5_gas_high"
+   ],
+   "held_back": [
+    "C01:csiro_price_200_gas_15_5",
+    "C01:csiro_price_75_r5",
+    "C20:price_55_gas_15_5"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -772,7 +793,7 @@
     "rate": 0.05,
     "gas": 17.44741429983381
    },
-   "source": "batch P2"
+   "source": "batch P2 (ended Unknown); re-run in batch P4"
   },
   "C02:low_r10": {
    "set": "S2",
@@ -1052,6 +1073,127 @@
     "renewables": -0.5
    },
    "source": "batch P3"
+  },
+  "C01:csiro_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_250": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 250.0
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_150_r3": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 150.0,
+    "rate": 0.03
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_150_r10": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 150.0,
+    "rate": 0.1
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_150_gas_low": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 150.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_150_gas_high": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 150.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_75_r5": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 75.0,
+    "rate": 0.05
+   },
+   "source": "batch P4"
+  },
+  "C01:csiro_price_200_gas_15_5": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 200.0,
+    "gas": 15.5
+   },
+   "source": "batch P4"
+  },
+  "C20:price_20": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 20.0
+   },
+   "source": "batch P4"
+  },
+  "C20:price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 50.0
+   },
+   "source": "batch P4"
+  },
+  "C20:price_75_r3": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 75.0,
+    "rate": 0.03
+   },
+   "source": "batch P4"
+  },
+  "C20:price_75_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 75.0,
+    "rate": 0.1
+   },
+   "source": "batch P4"
+  },
+  "C20:price_55_gas_15_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 55.0,
+    "gas": 15.5
+   },
+   "source": "batch P4"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."

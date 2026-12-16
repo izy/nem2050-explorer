@@ -43,6 +43,8 @@
     {"name": "P3", "about": "Sliders 7 and 8 (Isaac, 16 December 2026): transmission cost and solar, wind and battery build costs, alone and with other settings, and runs held back to test the estimator on them (data/sliders/pilot-1.json)",
      "cases": ["C11 tx_1_5", "C11 tx_2_r3", "C11 tx_0_75_r10", "C11 tx_1_5_price_150", "C01 csiro_tx_2", "C11 tx_1_25_gas_15_5", "C11 tx_1_75_r5", "C11 tx_1_5_price_100", "C12 renewables_low", "C12 renewables_high", "C12 renewables_low_r10", "C12 renewables_high_r3", "C12 renewables_low_tx_2", "C12 renewables_low_price_150", "C12 renewables_high_price_150", "C01 csiro_renewables_low", "C12 renewables_m0_5_r5", "C12 renewables_p0_5_tx_1_5", "C12 renewables_low_price_316", "C01 csiro_renewables_m0_5"]},
     {"name": "R", "about": "Reality check (16 December 2026): cases set at the real-world record, nearest the three biggest differences and wind's build pace (data/assumptions/reality-check.json). Base size, one part. Queued by the chat that owns the NUC once P2 is running (Isaac, 16 Dec).",
-     "cases": ["C11 rez_record", "C05 tx_5", "C05 tx_4", "C04 by_record", "C19 wind_cap_1_3", "C19 wind_cap_1_5"]}
+     "cases": ["C11 rez_record", "C05 tx_5", "C05 tx_4", "C04 by_record", "C19 wind_cap_1_3", "C19 wind_cap_1_5"]},
+    {"name": "P4", "about": "Slider batch P4 (17 December 2026): stored grids where the estimator's error was largest after P2 (a carbon price with the first nuclear plants: 0.8% on one held-back run; low carbon prices on the cards' basis: -0.5% at $40), and runs held back there (data/sliders/pilot-1.json)",
+     "cases": ["C01 csiro_price_50", "C01 csiro_price_250", "C01 csiro_price_150_r3", "C01 csiro_price_150_r10", "C01 csiro_price_150_gas_low", "C01 csiro_price_150_gas_high", "C01 csiro_price_75_r5", "C01 csiro_price_200_gas_15_5", "C20 price_20", "C20 price_50", "C20 price_75_r3", "C20 price_75_r10", "C20 price_55_gas_15_5"]}
   ]
 }
