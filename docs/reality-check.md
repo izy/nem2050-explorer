@@ -1,12 +1,12 @@
 # Reality check of CSIRO's assumptions
 
-Checked 16 December 2026; batch R's measured effects added 17 December 2026. On the site at /reality-check, linked from the menu since 17 December 2026, with published results only. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
+Checked 16 December 2026; batch R's measured effects added 17 December 2026; C19 judged on five years of wind building, 17 December 2026. On the site at /reality-check, linked from the menu since 17 December 2026, with published results only. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
 
 Isaac, 16 December 2026: "Point out where CSIRO's assumptions don't align with reality, regardless of which way that swings the renewables or costing numbers."
 
 ## In short
 
-Of the 20 assumptions the site tests, **8 are in line with the real-world record**. **6 differ from it**: 4 make CSIRO's 2050 cost look lower than the record suggests (renewable zone transmission, no network limits inside regions, unlimited gas, and pumped hydro costs, which don't touch Renewable 70%) and 2 make it look higher (finance for transmission, and how long plants are paid off over). **1 differs in a way not yet measured** (time steps), and **5 have no record to compare** because they are forecasts for 2050 or accounting choices.
+Of the 20 assumptions the site tests, **7 are in line with the real-world record**. **7 differ from it**: 5 make CSIRO's 2050 cost look lower than the record suggests (renewable zone transmission, how fast wind is built, no network limits inside regions, unlimited gas, and pumped hydro costs, which don't touch Renewable 70%) and 2 make it look higher (finance for transmission, and how long plants are paid off over). **1 differs in a way not yet measured** (time steps), and **5 have no record to compare** because they are forecasts for 2050 or accounting choices.
 
 The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 
@@ -16,7 +16,7 @@ The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 | 2 | Finance for transmission (C05) | 7% a year after inflation | The regulator allows Transgrid 5.88% a year *before* inflation is taken off | **Looks higher** than the record suggests: 1.8% cheaper at 5% after inflation, 2.9% cheaper at 4% (published) |
 | 3 | How long plants are paid off over (C04) | Coal 30 years, gas 25, nuclear 30, pumped hydro 40 | Coal and gas plants retire at 36 to 40 years on average; US nuclear is licensed for 60 to 80; the Snowy scheme is past 50 | **Looks higher** than the record suggests: 2.0% cheaper with coal and gas over 40 years and nuclear and pumped hydro over 60 (published); nuclear over 60 years, 2.1% cheaper on top of the first plants (published) |
 
-So the biggest difference makes the renewables-heavy answer look cheaper than the record suggests, and the next two make it look dearer. Next in size: unlimited gas (+0.8%, looks lower).
+So the biggest difference makes the renewables-heavy answer look cheaper than the record suggests, and the next two make it look dearer. Next in size: how fast wind is built (+1.5% with wind held to about its pace of the last five years, looks lower), then unlimited gas (+0.8%, looks lower).
 
 Two in-line assumptions still move the answer a lot, because the record itself is wide: nuclear build costs (recent Western builds would add 20.3% on top of the first plants; the UAE's would save 4.4%), and the weather year (2011 is the costliest of 15 observed years; a typical year is 2.8% cheaper).
 
@@ -49,14 +49,14 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C16 | Storage costs | Batteries in line; pumped hydro looks lower | Borumba costs twice CSIRO's 24-hour figure; Kidston is in line | Nil: Renewable 70% builds no new pumped hydro |
 | C17 | Hydrogen backup | No record (forecast) | Cheapest renewable hydrogen today is 1.5 to 1.7 times CSIRO's 2050 price | Nil: Renewable 70% uses none |
 | C18 | Reliability | In line | All demand met; the grid has met almost all demand | Nil |
-| C19 | How fast we can build | In line overall; wind slower | Needs 2.6 GW a year of wind and solar (3.3 GW built in 2025), but 1.8 GW of wind (at most 1.3 GW built in 2025) | Wind and solar together: nil with a cap at 2025's pace. Wind alone at 2025's pace: +1.5%; at 1.5 GW a year: +0.6% (published) |
+| C19 | How fast we can build | Looks lower (wind); large solar faster than needed | Needs 1.77 GW of wind a year (1.24 to 1.27 GW a year built on average, 2021 to 2025; no year reached it) and 0.87 GW of large solar (1.39 to 1.49 GW a year built) | Wind held to 1.3 GW a year: +1.5%; to 1.5 GW: +0.6% (published). Wind and solar together at 2025's pace: nil |
 | C20 | Targets or a carbon price | In line | Australia uses targets; the carbon price was repealed in 2014 | Nil (-0.1% without a target) |
 
 ## Which way the differences lean
 
 The differences don't all lean one way:
 
-- **Make renewables-heavy systems look cheaper:** zone transmission (C11), no limits inside regions (C10).
+- **Make renewables-heavy systems look cheaper:** zone transmission (C11), how fast wind is built (C19), no limits inside regions (C10).
 - **Make renewables-heavy systems look dearer:** finance for transmission (C05); the costliest weather year (C08, in line with the record's worst year but dearer than a typical one).
 - **Make coal, gas, nuclear and pumped hydro look dearer:** short paying-off periods (C04).
 - **Make gas-firmed systems look cheaper:** unlimited gas (C13).
@@ -73,6 +73,29 @@ Documents used: the AER's summary report on the Central-West Orana network deter
 - **Per kW of network, not of generation.** Every source gives 4.5 GW of network. The generation it supports is 7.7 GW in the AER's determination and EnergyCo's access scheme and 8.8 GW on one AER news page, so per kW of generation the published figure is 2.2 to 2.5 times CSIRO's. Per kW of network avoids that question.
 - **Adjusted.** In 2024-25 dollars (1.7% lower), and without EnergyCo's overhead recovery and social licence spending ($277 million), which a database estimate would not contain: about $1,150 per kW, **2.0 times** CSIRO's $574. Taking out all of EnergyCo's fees ($1,227 million), although some are development and land costs, gives 1.6 times; the published figure gives 2.1 times.
 - **Not fully like for like.** The AER doesn't publish the split of EnergyCo's fees or how much the access fees contribute to the core network. That contribution would raise the figure, so 2.0 leans low. Batch R's zone case uses 2.0.
+
+## How fast wind and solar are built (C19)
+
+Isaac, 17 December 2026: judge C19 on wind, over more than one year, from both of the Clean Energy Council's counts where they differ.
+
+Renewable 70% needs 42.5 GW of wind and 20.9 GW of large solar by 2050: over 24 years, 1.77 GW of wind and 0.87 GW of large solar a year (2.64 GW together). What was built, in MW, from every figure the Council has published:
+
+| Year | Wind | Large solar | Wind and solar together, quarterly count |
+|---|---|---|---|
+| 2021 | 1,746 (1,745.5 in one chart) | 1,209 | 3,834 |
+| 2022 | 1,410 to 1,414 | 841 to 860 | 1,705 |
+| 2023 | 942 to 946 | 1,900 to 2,100 | 2,463 |
+| 2024 | 775 to 836 | 1,000 to 1,300 | 1,321 |
+| 2025 | 1,323 to 1,400 | 2,000 | 3,279 |
+| Average | 1,239 to 1,268 | 1,390 to 1,494 | 2,520 |
+
+- **Wind is below the pace needed in every year**, at about 70% of it on average. The closest year is 2021, at 1.75 GW. 2025's higher count is 1.4 GW (Clean Energy Australia 2026's text; its chart gives 1,323 MW).
+- **The two counts for 2025 agree on large wind and solar.** The quarterly report's 3.3 GW counts large wind and solar only. The annual report's 5.9 GW of "new renewable generation" also counts 2.6 GW of rooftop solar; its large-scale figures are 1.4 GW of wind and 2.0 GW of solar. The quarterly report gives no split between wind and solar, so the wind figures all come from the annual reports, whose editions differ slightly.
+- **Large solar is going up faster than needed**, in four of the five years and on average. 2024's figure differs between editions: Clean Energy Australia 2025 gives 1.3 GW in its summary (another page prints 238 MW, which does not fit its 2 GW of large wind and solar for 2024), and Clean Energy Australia 2026's "+100%" on 2.0 GW implies about 1.0 GW.
+- **Together**, 2.5 GW a year on the quarterly count and 2.6 to 2.8 GW on the annual reports': about the pace needed.
+- So C19 is judged on wind, the part the record says is slow: **looks lower**. The published wind cap at 1.3 GW a year, about the five-year average, adds 1.5% to Renewable 70%'s 2050 cost; at 1.5 GW a year, 0.6%.
+
+Sources: Clean Energy Council, [Clean Energy Australia 2026](https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf), [quarterly investment report Q4 2025](https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf), and Clean Energy Australia [2025](https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf), [2024](https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf), [2023](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf) and [2022](https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf). The Council is an industry body, not a primary source; no primary count by technology and year was found.
 
 ## Two findings in CSIRO's files
 
@@ -110,7 +133,7 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 |---|---|
 | C08 several weather years in one run | What it costs to cope with bad years while paying for typical ones |
 | C06 hourly and half-hourly | Which way the 2-hour steps move the cost |
-| C19 build caps on Renewable 90% to 97% | Wind is the slow part of the record (the wind-only caps on Renewable 70% are published) |
+| C19 build caps on Renewable 90% to 97%, and a pathway model | Wind is the slow part of the record; the wind caps are measured on Renewable 70% only |
 | C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
 | C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
 | C14 AEMO's other demand forecasts | Need AEMO's traces loaded |

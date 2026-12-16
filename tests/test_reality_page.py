@@ -1,4 +1,4 @@
-"""The reality-check preview page (site/reality-check.html, site/assets/reality.js, site/data/reality.json).
+"""The reality-check page (site/reality-check.html, site/assets/reality.js, site/data/reality.json).
 
 Only double-checked results carry numbers, never an estimate; every card's record line has a source a
 reader can open; every verdict looks the same whichever way it leans; and the page is linked from the
