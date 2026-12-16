@@ -1,0 +1,102 @@
+# The daily AEMO data update (scripts/aemo/daily.py; plan: ops repo docs/aemo-data-plan.md).
+#
+# Phase 1, before the R2 bucket exists: started by hand only, as a trial. It builds a fresh store on
+# the runner from the last few days of NEMWEB files, runs every check, and uploads only the run
+# record (counts, check results, timings). No AEMO data leaves the runner: the converted data stays
+# private (Isaac, 16 Dec 2026, 8:10 pm).
+#
+# Phase 1b, once the bucket and its tokens exist (they go to Isaac): add
+#   schedule: cron "41 20 * * *"  (6:41 am Brisbane, after AEMO's next-day files)
+# and two steps around the update: copy the manifest and the current month's partitions down from
+# R2, and copy the new files up, behind the 60 GB size guard. Secrets: R2_AEMO_WRITE_ACCESS_KEY_ID
+# and R2_AEMO_WRITE_SECRET_ACCESS_KEY. The ops repo's aemo-watchdog then watches this workflow.
+#
+# GitHub-hosted runner (free in this public repository); no NUC, no paid machine, no secret today.
+name: aemo-daily
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Look this many days back (trial store, so everything in the window is fetched)
+        default: "4"
+      sources:
+        description: Comma-separated daily sources (empty for all)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aemo-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DAYS: ${{ inputs.days || '4' }}
+      SOURCES: ${{ inputs.sources || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Check inputs
+        run: |
+          [[ "$DAYS" =~ ^[0-9]{1,2}$ ]] && (( DAYS >= 2 && DAYS <= 60 )) || { echo "days: 2 to 60"; exit 1; }
+          [[ "$SOURCES" =~ ^[a-z_,]*$ ]] || { echo "sources: names separated by commas"; exit 1; }
+
+      - name: Update
+        id: update
+        run: |
+          set +e
+          python3 -I scripts/aemo_daily.py --store "$RUNNER_TEMP/store" --days "$DAYS" \
+            ${SOURCES:+--sources "$SOURCES"} --record record/run-record.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          du -sh "$RUNNER_TEMP/store/parquet" 2>/dev/null || true
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              r = json.load(open("record/run-record.json"))
+          except (OSError, ValueError):
+              print("## AEMO daily update\n\nNo run record."); raise SystemExit
+          print("## AEMO daily update (trial: fresh store, no upload)\n")
+          print(r["summary"] + "\n")
+          print("| Source | Listed | New | Fetched | MB |")
+          print("|---|---|---|---|---|")
+          for n, s in r["sources"].items():
+              print(f"| {n} | {s['listed']} | {s['new']} | {s['fetched']} | {s['bytes'] / 1e6:.1f} |")
+          print("\n| Table | Complete through | Problems |")
+          print("|---|---|---|")
+          for t, c in r.get("checks", {}).items():
+              print(f"| {t} | {c['complete_through']} | {c['problems']} |")
+          for p in r.get("problems", [])[:20]:
+              print(f"- {p['table']} {p['day']}: {p['kind']} ({p['detail']})")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 30
+
+      - name: Fail if the update failed
+        if: steps.update.outputs.rc != '0'
+        run: |
+          echo "aemo_daily.py exited ${{ steps.update.outputs.rc }} (2: a check failed; 3: NEMWEB refused; see the summary)"
+          exit 1

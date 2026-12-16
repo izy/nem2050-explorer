@@ -1,0 +1,46 @@
+{
+ "about": "AEMO tables kept by scripts/aemo (phase 1: the essential set in the ops repo's docs/aemo-data-plan.md). Table names are AEMO's monthly-archive (MMSDM) names; irow is the report and sub-type on the table's I row. Times are interval ends in market time (AEST). day_rule 'interval_end' puts an interval in the day of (end - 1 minute); 'trading_day' uses the day column as it is. per: what each interval is counted for in the coverage check. sum: a column summed per day to compare the monthly archive with the daily files.",
+ "regions": ["NSW1", "QLD1", "SA1", "TAS1", "VIC1"],
+ "five_minute_settlement": "2021-10-01",
+ "tables": {
+  "DISPATCHPRICE": {"irow": ["DISPATCH", "PRICE"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": "REGIONID", "sort": ["REGIONID", "SETTLEMENTDATE"], "sum": "RRP", "daily": "dispatchis"},
+  "DISPATCHREGIONSUM": {"irow": ["DISPATCH", "REGIONSUM"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": "REGIONID", "sort": ["REGIONID", "SETTLEMENTDATE"], "sum": "TOTALDEMAND", "daily": "dispatchis"},
+  "DISPATCHINTERCONNECTORRES": {"irow": ["DISPATCH", "INTERCONNECTORRES"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": null, "sort": ["INTERCONNECTORID", "SETTLEMENTDATE"], "sum": "MWFLOW", "daily": "dispatchis"},
+  "DISPATCHCONSTRAINT": {"irow": ["DISPATCH", "CONSTRAINT"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": null, "coverage": "rows", "filter": "MARGINALVALUE <> 0 OR VIOLATIONDEGREE <> 0", "sort": ["CONSTRAINTID", "SETTLEMENTDATE"], "sum": "MARGINALVALUE", "daily": "dispatchis", "note": "Binding or violated rows only (Claude's call, 16 Dec 2026): about 1.7% of rows."},
+  "DISPATCHCASESOLUTION": {"irow": ["DISPATCH", "CASE_SOLUTION"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": null, "sort": ["SETTLEMENTDATE"], "sum": "TOTALOBJECTIVE", "daily": "dispatchis"},
+  "DISPATCH_UNIT_SCADA": {"irow": ["DISPATCH", "UNIT_SCADA"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": null, "units": "DUID", "sort": ["DUID", "SETTLEMENTDATE"], "sum": "SCADAVALUE", "daily": "dispatch_scada"},
+  "DISPATCHLOAD": {"irow": ["DISPATCH", "UNIT_SOLUTION"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "per": null, "units": "DUID", "sort": ["DUID", "SETTLEMENTDATE"], "sum": "TOTALCLEARED", "daily": "next_day_dispatch"},
+  "BIDDAYOFFER_D": {"irow": ["BID", "BIDDAYOFFER_D"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "trading_day", "minutes": null, "per": null, "coverage": "days", "units": "DUID", "sort": ["DUID", "BIDTYPE", "SETTLEMENTDATE"], "sum": "PRICEBAND10", "daily": "bidmove_complete"},
+  "BIDPEROFFER_D": {"irow": ["BID", "BIDPEROFFER_D"], "kind": "interval", "time": "INTERVAL_DATETIME", "day_column": "SETTLEMENTDATE", "day_rule": "trading_day", "minutes": 5, "minutes_before_5ms": 30, "per": null, "units": "DUID", "sort": ["DUID", "BIDTYPE", "INTERVAL_DATETIME"], "sum": "MAXAVAIL", "daily": "bidmove_complete"},
+  "TRADINGPRICE": {"irow": ["TRADING", "PRICE"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "minutes_before_5ms": 30, "per": "REGIONID", "sort": ["REGIONID", "SETTLEMENTDATE"], "sum": "RRP", "daily": null},
+  "TRADINGINTERCONNECT": {"irow": ["TRADING", "INTERCONNECTORRES"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 5, "minutes_before_5ms": 30, "per": null, "sort": ["INTERCONNECTORID", "SETTLEMENTDATE"], "sum": "MWFLOW", "daily": null},
+  "TRADINGREGIONSUM": {"irow": ["TRADING", "REGIONSUM"], "kind": "interval", "time": "SETTLEMENTDATE", "day_rule": "interval_end", "minutes": 30, "per": "REGIONID", "sort": ["REGIONID", "SETTLEMENTDATE"], "sum": "TOTALDEMAND", "daily": null, "until": "2021-09"},
+  "ROOFTOP_PV_ACTUAL": {"irow": ["ROOFTOP", "ACTUAL"], "kind": "interval", "time": "INTERVAL_DATETIME", "day_rule": "interval_end", "minutes": 30, "per": "REGIONID", "sort": ["REGIONID", "TYPE", "INTERVAL_DATETIME"], "sum": "POWER", "daily": null, "from": "2016-08"},
+  "DEMANDOPERATIONALACTUAL": {"irow": ["OPERATIONAL_DEMAND", "ACTUAL"], "kind": "interval", "time": "INTERVAL_DATETIME", "day_rule": "interval_end", "minutes": 30, "per": "REGIONID", "sort": ["REGIONID", "INTERVAL_DATETIME"], "sum": "OPERATIONAL_DEMAND", "daily": null, "from": "2024-08"},
+  "DUDETAIL": {"irow": ["PARTICIPANT_REGISTRATION", "DUDETAIL"], "kind": "standing", "sort": ["DUID", "EFFECTIVEDATE", "VERSIONNO"]},
+  "DUDETAILSUMMARY": {"irow": ["PARTICIPANT_REGISTRATION", "DUDETAILSUMMARY"], "kind": "standing", "sort": ["DUID", "START_DATE"]},
+  "GENUNITS": {"irow": ["PARTICIPANT_REGISTRATION", "GENUNITS"], "kind": "standing", "sort": ["GENSETID"]},
+  "GENUNITS_UNIT": {"irow": ["PARTICIPANT_REGISTRATION", "GENUNITS_UNIT"], "kind": "standing", "sort": ["GENSETID", "EFFECTIVEDATE", "VERSIONNO"], "from": "2024-08"},
+  "DUALLOC": {"irow": ["PARTICIPANT_REGISTRATION", "DUALLOC"], "kind": "standing", "sort": ["DUID", "EFFECTIVEDATE", "VERSIONNO"]},
+  "STATION": {"irow": ["PARTICIPANT_REGISTRATION", "STATION"], "kind": "standing", "sort": ["STATIONID"]},
+  "STATIONOWNER": {"irow": ["PARTICIPANT_REGISTRATION", "STATIONOWNER"], "kind": "standing", "sort": ["STATIONID", "EFFECTIVEDATE", "VERSIONNO"]},
+  "PARTICIPANT": {"irow": ["PARTICIPANT_REGISTRATION", "PARTICIPANT"], "kind": "standing", "sort": ["PARTICIPANTID"]},
+  "DISPATCHABLEUNIT": {"irow": ["PARTICIPANT_REGISTRATION", "DISPATCHABLEUNIT"], "kind": "standing", "sort": ["DUID"]},
+  "MARKET_PRICE_THRESHOLDS": {"irow": ["MARKET_CONFIG", "MARKET_PRICE_THRESHOLDS"], "kind": "standing", "sort": ["EFFECTIVEDATE", "VERSIONNO"]},
+  "GENCONDATA": {"irow": ["GENCONDATA", "NULL"], "kind": "standing", "sort": ["GENCONID", "EFFECTIVEDATE", "VERSIONNO"]},
+  "INTERCONNECTOR": {"irow": ["MARKET_CONFIG", "INTERCONNECTOR"], "kind": "standing", "sort": ["INTERCONNECTORID"]},
+  "INTERCONNECTORCONSTRAINT": {"irow": ["MARKET_CONFIG", "INTERCONNECTORCONSTRAINT"], "kind": "standing", "sort": ["INTERCONNECTORID", "EFFECTIVEDATE", "VERSIONNO"]}
+ },
+ "daily_sources": {
+  "dispatchis": {"folder": "Reports/Archive/DispatchIS_Reports/", "pattern": "^PUBLIC_DISPATCHIS_(?P<day>\\d{8})\\.zip$", "day_kind": "calendar", "note": "One zip of the day's 288 five-minute files, about 6 MB, published about 1 am two days later; kept about 12 months."},
+  "dispatch_scada": {"folder": "Reports/Archive/Dispatch_SCADA/", "pattern": "^PUBLIC_DISPATCHSCADA_(?P<day>\\d{8})\\.zip$", "day_kind": "calendar", "note": "As above, about 1.2 MB."},
+  "next_day_dispatch": {"folder": "Reports/Current/Next_Day_Dispatch/", "pattern": "^PUBLIC_NEXT_DAY_DISPATCH_(?P<day>\\d{8})_\\d+\\.zip$", "day_kind": "trading", "note": "Each trading day (4:05 am to 4:00 am) next morning about 4:15 am, about 8.5 MB; kept about 13 months."},
+  "bidmove_complete": {"folder": "Reports/Current/Bidmove_Complete/", "pattern": "^PUBLIC_BIDMOVE_COMPLETE_(?P<day>\\d{8})_\\d+\\.zip$", "day_kind": "trading", "note": "Final bids for each trading day next morning about 5:00 am, about 9.5 MB; kept about 60 days."}
+ },
+ "mmsdm": {
+  "base": "https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/",
+  "per_table_from": "2015-01",
+  "new_naming_from": "2024-08",
+  "first_month": "2009-07"
+ }
+}
