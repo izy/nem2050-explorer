@@ -171,6 +171,18 @@
           "case": "high",
           "label": "A year-by-year path to 2050 with build-rate limits",
           "confidence": "not_tested"
+        },
+        {
+          "case": "wind_cap_1_3",
+          "label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
+          "short": "Wind at the 2025 pace",
+          "confidence": "not_tested"
+        },
+        {
+          "case": "wind_cap_1_5",
+          "label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
+          "short": "Wind at 1.5 GW a year",
+          "confidence": "not_tested"
         }
       ],
       "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
@@ -318,6 +330,12 @@
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "short": "10 more years for all"
+        },
+        {
+          "case": "by_record",
+          "label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
+          "short": "Lives as plants have run",
+          "confidence": "not_tested"
         }
       ],
       "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
@@ -348,6 +366,18 @@
           "confidence": "checked",
           "result": "data/results/batch-b/results.json",
           "short": "AEMO's rates by technology"
+        },
+        {
+          "case": "tx_5",
+          "label": "Transmission lines paid off at 5% a year, as a regulated network is; everything else at 7%",
+          "short": "Transmission at 5%",
+          "confidence": "not_tested"
+        },
+        {
+          "case": "tx_4",
+          "label": "Transmission lines paid off at 4% a year; everything else at 7%",
+          "short": "Transmission at 4%",
+          "confidence": "not_tested"
         }
       ],
       "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
@@ -563,6 +593,12 @@
           "confidence": "checked",
           "result": "data/results/batch-b/results.json",
           "short": "Twice as dear"
+        },
+        {
+          "case": "rez_record",
+          "label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+          "short": "At the real-world record",
+          "confidence": "not_tested"
         }
       ],
       "detail": "AEMO's published transmission costs.",

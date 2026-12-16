@@ -36,11 +36,46 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "Vogtle 3 and 4, USA (first AP1000s built in the US), 2,234 MW, finished 2023-24", "value": "About US$35 billion including financing, against US$14 billion when approved: about A$24,400 per kW", "kind": "outturn cost", "source": "Associated Press calculation, via WABE; Atlanta Journal-Constitution for the original figure", "link": "https://wabe.org/?p=591909", "primary": false},
-    {"what": "Hinkley Point C, UK (first EPRs in the UK), 3,260 MW, under construction", "value": "£35 billion in 2015 money (EDF, February 2026), against £18 billion at launch: about A$21,400 per kW, construction only", "kind": "owner's estimate during construction", "source": "EDF, reported by Nuclear Engineering International", "link": "https://www.neimagazine.com/news/hinkley-start-up-slips-to-2030/", "primary": false},
-    {"what": "Flamanville 3, France (first EPR in France), 1,650 MW, finished 2024", "value": "€23.7 billion in 2023 euros including financing (Cour des comptes), against €3.3 billion first quoted: about A$24,000 per kW; EDF's construction-only €13.2 billion is about A$13,400 per kW", "kind": "outturn cost", "source": "Cour des comptes, La filière EPR, January 2025", "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf", "primary": true},
-    {"what": "Barakah, UAE (the country's first plant, Korean APR-1400 design), 4 × 1,345 MW, finished 2020-24", "value": "US$24.4 billion financing including interest and first fuel: about A$7,100 per kW; the overnight prime contract of about US$20 billion is about A$5,800 per kW", "kind": "outturn cost", "source": "ENEC and KEPCO financial close statement; World Nuclear Association for the prime contract", "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant", "primary": true},
-    {"what": "Darlington BWRX-300, Canada (first small reactor of its design), 300 MW, under construction", "value": "C$7.7 billion for the first unit and shared works, including interest and escalation: about A$27,700 per kW; C$6.1 billion for the unit alone is about A$21,900 per kW", "kind": "owner's budget at final investment decision", "source": "Government of Canada Major Projects Office; World Nuclear News", "link": "https://www.canada.ca/en/privy-council/major-projects-office/projects/national/darlington.html", "primary": true}
+    {
+     "what": "Vogtle 3 and 4, USA (first AP1000s built in the US), 2,234 MW, finished 2023-24",
+     "value": "About US$35 billion including financing, against US$14 billion when approved: about A$24,400 per kW",
+     "kind": "outturn cost",
+     "source": "Associated Press calculation, via WABE; Atlanta Journal-Constitution for the original figure",
+     "link": "https://wabe.org/?p=591909",
+     "primary": false
+    },
+    {
+     "what": "Hinkley Point C, UK (first EPRs in the UK), 3,260 MW, under construction",
+     "value": "£35 billion in 2015 money (EDF, February 2026), against £18 billion at launch: about A$21,400 per kW, construction only",
+     "kind": "owner's estimate during construction",
+     "source": "EDF, reported by Nuclear Engineering International",
+     "link": "https://www.neimagazine.com/news/hinkley-start-up-slips-to-2030/",
+     "primary": false
+    },
+    {
+     "what": "Flamanville 3, France (first EPR in France), 1,650 MW, finished 2024",
+     "value": "€23.7 billion in 2023 euros including financing (Cour des comptes), against €3.3 billion first quoted: about A$24,000 per kW; EDF's construction-only €13.2 billion is about A$13,400 per kW",
+     "kind": "outturn cost",
+     "source": "Cour des comptes, La filière EPR, January 2025",
+     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf",
+     "primary": true
+    },
+    {
+     "what": "Barakah, UAE (the country's first plant, Korean APR-1400 design), 4 × 1,345 MW, finished 2020-24",
+     "value": "US$24.4 billion financing including interest and first fuel: about A$7,100 per kW; the overnight prime contract of about US$20 billion is about A$5,800 per kW",
+     "kind": "outturn cost",
+     "source": "ENEC and KEPCO financial close statement; World Nuclear Association for the prime contract",
+     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant",
+     "primary": true
+    },
+    {
+     "what": "Darlington BWRX-300, Canada (first small reactor of its design), 300 MW, under construction",
+     "value": "C$7.7 billion for the first unit and shared works, including interest and escalation: about A$27,700 per kW; C$6.1 billion for the unit alone is about A$21,900 per kW",
+     "kind": "owner's budget at final investment decision",
+     "source": "Government of Canada Major Projects Office; World Nuclear News",
+     "link": "https://www.canada.ca/en/privy-council/major-projects-office/projects/national/darlington.html",
+     "primary": true
+    }
    ],
    "record_summary": "Recent first builds in Western countries cost about A$13,400 to A$27,700 per kW; the UAE's first plant, built by an experienced Korean vendor, about A$5,800 to A$7,100.",
    "verdict": "in_line",
@@ -50,14 +85,44 @@
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C01/csiro", "change_pct": 11.441, "why": "CSIRO's own premiums, inside the record's range"},
-     {"case": "C01/low", "change_pct": 3.04, "why": "no premium, nearest the UAE record"},
-     {"case": "C01/high", "change_pct": 14.241, "why": "160% premium, nearest Vogtle's overrun"}
+     {
+      "case": "C01/csiro",
+      "change_pct": 11.441,
+      "why": "CSIRO's own premiums, inside the record's range"
+     },
+     {
+      "case": "C01/low",
+      "change_pct": 3.04,
+      "why": "no premium, nearest the UAE record"
+     },
+     {
+      "case": "C01/high",
+      "change_pct": 14.241,
+      "why": "160% premium, nearest Vogtle's overrun"
+     }
     ],
     "summary": "Building the first plants adds 11.4% at CSIRO's premiums; across the record's range, 3.0% to 14.2%."
    },
    "gap": null,
-   "confidence": "medium: the record mixes years, currencies, and totals with and without financing"
+   "confidence": "medium: the record mixes years, currencies, and totals with and without financing",
+   "card": {
+    "record_line": "Recent first nuclear plants in the US, UK and France cost about $13,000 to $24,000 per kilowatt; the UAE's first plant, built by a Korean company, about $6,000 to $7,000. CSIRO's first plant, about $21,000, sits inside that range.",
+    "sources": [
+     {
+      "name": "Cour des comptes (France's national auditor), Flamanville 3",
+      "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
+     },
+     {
+      "name": "ENEC (owner of the UAE's Barakah plant)",
+      "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+     }
+    ],
+    "nearest": [
+     "C01/low",
+     "C01/high"
+    ],
+    "nearest_note": "The record runs between these two results."
+   }
   },
   {
    "id": "C02",
@@ -69,8 +134,22 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Barakah, UAE: the only recent fleet of repeat units built for a newcomer country", "value": "About A$5,800 per kW overnight, A$7,100 with financing", "kind": "outturn cost", "source": "ENEC and KEPCO financial close statement", "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant", "primary": true},
-    {"what": "Recent Western builds (Vogtle, Hinkley Point C, Flamanville 3), all first of their design in that country", "value": "About A$13,400 to A$24,400 per kW (see C01)", "kind": "outturn cost", "source": "Cour des comptes (Flamanville 3)", "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf", "primary": true}
+    {
+     "what": "Barakah, UAE: the only recent fleet of repeat units built for a newcomer country",
+     "value": "About A$5,800 per kW overnight, A$7,100 with financing",
+     "kind": "outturn cost",
+     "source": "ENEC and KEPCO financial close statement",
+     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant",
+     "primary": true
+    },
+    {
+     "what": "Recent Western builds (Vogtle, Hinkley Point C, Flamanville 3), all first of their design in that country",
+     "value": "About A$13,400 to A$24,400 per kW (see C01)",
+     "kind": "outturn cost",
+     "source": "Cour des comptes (Flamanville 3)",
+     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf",
+     "primary": true
+    }
    ],
    "record_summary": "No Western country has recently built a repeat plant, so there is no Western record for a cost like CSIRO's. The record runs from about A$5,800 (UAE) to A$24,400 (USA) per kW.",
    "verdict": "in_line",
@@ -80,13 +159,44 @@
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C02/high", "change_pct": 20.329, "on_top_of": "C01/csiro", "why": "$24,000 per kW, about Vogtle's cost"},
-     {"case": "C02/low", "change_pct": -4.371, "on_top_of": "C01/csiro", "why": "$6,700 per kW, about the UAE's cost"}
+     {
+      "case": "C02/high",
+      "change_pct": 20.329,
+      "on_top_of": "C01/csiro",
+      "why": "$24,000 per kW, about Vogtle's cost"
+     },
+     {
+      "case": "C02/low",
+      "change_pct": -4.371,
+      "on_top_of": "C01/csiro",
+      "why": "$6,700 per kW, about the UAE's cost"
+     }
     ],
     "summary": "On top of building the first plants: +20.3% at the US record, -4.4% at the UAE record."
    },
-   "gap": {"case": "C02/cost_15000 (in the slider pilot, not yet run)", "why": "A mid-range Western cost between the two published ends."},
-   "confidence": "medium"
+   "gap": {
+    "case": "C02/cost_15000 (in the slider pilot, not yet run)",
+    "why": "A mid-range Western cost between the two published ends."
+   },
+   "confidence": "medium",
+   "card": {
+    "record_line": "No Western country has built a repeat nuclear plant lately. Recent Western first builds cost 1.4 to 2.5 times CSIRO's figure; the UAE's plants cost a little over half of it.",
+    "sources": [
+     {
+      "name": "ENEC (owner of the UAE's Barakah plant)",
+      "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+     },
+     {
+      "name": "Cour des comptes (France's national auditor), Flamanville 3",
+      "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
+     }
+    ],
+    "nearest": [
+     "C02/low",
+     "C02/high"
+    ],
+    "nearest_note": "Near the UAE's cost and near the US cost."
+   }
   },
   {
    "id": "C03",
@@ -98,8 +208,22 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "World reactor fleet, 2024 and 2025", "value": "83% in 2024; 83.7% in 2025", "kind": "measured plant output", "source": "World Nuclear Association, World Nuclear Performance Report 2025 and World Nuclear Outlook Report 2026", "link": "https://world-nuclear.org/news-and-media/press-statements/global-nuclear-electricity-generation-reaches-record-high-for-second-year-running", "primary": false},
-    {"what": "US reactor fleet, 2024", "value": "92%", "kind": "measured plant output", "source": "World Nuclear Performance Report 2025, via the Energy Institute", "link": "https://knowledge.energyinst.org/new-energy-world/article?id=139814", "primary": false}
+    {
+     "what": "World reactor fleet, 2024 and 2025",
+     "value": "83% in 2024; 83.7% in 2025",
+     "kind": "measured plant output",
+     "source": "World Nuclear Association, World Nuclear Performance Report 2025 and World Nuclear Outlook Report 2026",
+     "link": "https://world-nuclear.org/news-and-media/press-statements/global-nuclear-electricity-generation-reaches-record-high-for-second-year-running",
+     "primary": false
+    },
+    {
+     "what": "US reactor fleet, 2024",
+     "value": "92%",
+     "kind": "measured plant output",
+     "source": "World Nuclear Performance Report 2025, via the Energy Institute",
+     "link": "https://knowledge.energyinst.org/new-energy-world/article?id=139814",
+     "primary": false
+    }
    ],
    "record_summary": "Fleets run 83% (world average) to 92% (USA).",
    "verdict": "in_line",
@@ -109,13 +233,36 @@
    "tilt_code": "nuclear_cheaper",
    "effect": {
     "published": [
-     {"case": "C03/world_average", "change_pct": 0.297, "on_top_of": "C01/csiro", "why": "83%, the world average"},
-     {"case": "C03/high", "change_pct": -0.083, "on_top_of": "C01/csiro", "why": "93%, above the US fleet"}
+     {
+      "case": "C03/world_average",
+      "change_pct": 0.297,
+      "on_top_of": "C01/csiro",
+      "why": "83%, the world average"
+     },
+     {
+      "case": "C03/high",
+      "change_pct": -0.083,
+      "on_top_of": "C01/csiro",
+      "why": "93%, above the US fleet"
+     }
     ],
     "summary": "At the world average, +0.3% on top of building the first plants."
    },
    "gap": null,
-   "confidence": "firm"
+   "confidence": "firm",
+   "card": {
+    "record_line": "The world's nuclear plants ran 83% of the year in 2024, and US plants 92%. CSIRO lets new plants run up to 90%.",
+    "sources": [
+     {
+      "name": "World Nuclear Association, World Nuclear Performance Report 2025",
+      "link": "https://world-nuclear.org/news-and-media/press-statements/world-nuclear-performance-report-2025-nuclear-delivers-record-breaking-year-in-electricity-generation"
+     }
+    ],
+    "nearest": [
+     "C03/world_average"
+    ],
+    "nearest_note": "At the world average."
+   }
   },
   {
    "id": "C04",
@@ -127,40 +274,182 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Thermal (coal and gas) plants worldwide", "value": "Retire at 36 to 40 years on average; about 1% run past 50. Liddell closed in 2023 after 52 years.", "kind": "built projects", "source": "Australian Energy Council", "link": "https://www.energycouncil.com.au/analysis/bittersweet-farewell-to-liddell", "primary": false},
-    {"what": "Torrens Island gas power station, SA", "value": "More than 50 years old in 2023", "kind": "built projects", "source": "AAP, via The New Daily", "link": "https://thenewdaily.com.au/news/2023/04/28/liddell-power-station-closure/", "primary": false},
-    {"what": "US nuclear plants", "value": "Almost all licensed for 60 years; 25 reactors at 13 plants licensed for 80 (June 2026)", "kind": "regulator decisions", "source": "US Department of Energy; US Nuclear Regulatory Commission", "link": "https://www.energy.gov/ne/articles/80-club-celebrating-americas-longest-serving-nuclear-reactors", "primary": true},
-    {"what": "Snowy Mountains Scheme", "value": "Completed in 1974 and still running, more than 50 years on", "kind": "built projects", "source": "The Nightly", "link": "https://thenightly.com.au/business/energy/snowy-hydro-20-cost-could-blows-out-to-25-billion-more-than-12-times-original-cost-of-2-billion-c-23060598", "primary": false},
-    {"what": "Onshore wind turbines", "value": "US turbines taken down so far have mostly been more than 30 years old; European turbines are often still in good shape after 20 years", "kind": "built projects", "source": "Rand et al. (2026), Wind Energy; WindEurope via S&P Global", "link": "https://tethys.pnnl.gov/sites/default/files/publications/Rand_et_al_2026.pdf", "primary": true}
+    {
+     "what": "Thermal (coal and gas) plants worldwide",
+     "value": "Retire at 36 to 40 years on average; about 1% run past 50. Liddell closed in 2023 after 52 years.",
+     "kind": "built projects",
+     "source": "Australian Energy Council",
+     "link": "https://www.energycouncil.com.au/analysis/bittersweet-farewell-to-liddell",
+     "primary": false
+    },
+    {
+     "what": "Torrens Island gas power station, SA",
+     "value": "More than 50 years old in 2023",
+     "kind": "built projects",
+     "source": "AAP, via The New Daily",
+     "link": "https://thenewdaily.com.au/news/2023/04/28/liddell-power-station-closure/",
+     "primary": false
+    },
+    {
+     "what": "US nuclear plants",
+     "value": "Almost all licensed for 60 years; 25 reactors at 13 plants licensed for 80 (June 2026)",
+     "kind": "regulator decisions",
+     "source": "US Department of Energy; US Nuclear Regulatory Commission",
+     "link": "https://www.energy.gov/ne/articles/80-club-celebrating-americas-longest-serving-nuclear-reactors",
+     "primary": true
+    },
+    {
+     "what": "Snowy Mountains Scheme",
+     "value": "Completed in 1974 and still running, more than 50 years on",
+     "kind": "built projects",
+     "source": "The Nightly",
+     "link": "https://thenightly.com.au/business/energy/snowy-hydro-20-cost-could-blows-out-to-25-billion-more-than-12-times-original-cost-of-2-billion-c-23060598",
+     "primary": false
+    },
+    {
+     "what": "Onshore wind turbines",
+     "value": "US turbines taken down so far have mostly been more than 30 years old; European turbines are often still in good shape after 20 years",
+     "kind": "built projects",
+     "source": "Rand et al. (2026), Wind Energy; WindEurope via S&P Global",
+     "link": "https://tethys.pnnl.gov/sites/default/files/publications/Rand_et_al_2026.pdf",
+     "primary": true
+    }
    ],
    "record_summary": "Coal and gas plants run 36 to 50 years or more, nuclear 60 to 80, hydro 50 or more, wind 20 to 30 or more. Large solar and big batteries are too new to have a long record.",
    "verdict": "looks_higher",
    "parts": [
-    {"part": "coal (30 years)", "verdict": "looks_higher", "note": "record 36 to 40 on average, up to 52"},
-    {"part": "gas (25 years)", "verdict": "looks_higher", "note": "record 36 to 40 on average, 50 or more at Torrens Island"},
-    {"part": "nuclear (30 years)", "verdict": "looks_higher", "note": "record 60 to 80"},
-    {"part": "pumped hydro (40 years)", "verdict": "looks_higher", "note": "record 50 or more"},
-    {"part": "onshore wind (25 years)", "verdict": "in_line", "note": "record 20 to 30 or more"},
-    {"part": "large-scale solar (30 years)", "verdict": "no_record", "note": "too new"},
-    {"part": "batteries (20 years)", "verdict": "no_record", "note": "too new"}
+    {
+     "part": "coal (30 years)",
+     "verdict": "looks_higher",
+     "note": "record 36 to 40 on average, up to 52"
+    },
+    {
+     "part": "gas (25 years)",
+     "verdict": "looks_higher",
+     "note": "record 36 to 40 on average, 50 or more at Torrens Island"
+    },
+    {
+     "part": "nuclear (30 years)",
+     "verdict": "looks_higher",
+     "note": "record 60 to 80"
+    },
+    {
+     "part": "pumped hydro (40 years)",
+     "verdict": "looks_higher",
+     "note": "record 50 or more"
+    },
+    {
+     "part": "onshore wind (25 years)",
+     "verdict": "in_line",
+     "note": "record 20 to 30 or more"
+    },
+    {
+     "part": "large-scale solar (30 years)",
+     "verdict": "no_record",
+     "note": "too new"
+    },
+    {
+     "part": "batteries (20 years)",
+     "verdict": "no_record",
+     "note": "too new"
+    }
    ],
    "verdict_text": "Coal, gas, nuclear and pumped hydro are paid off over fewer years than such plants have actually run, which makes them look dearer each year than the record suggests. Wind's 25 years is in line with the record; solar and batteries have no long record yet.",
    "tilt": "Makes coal, gas, nuclear and pumped hydro look dearer compared with wind and solar.",
    "tilt_code": "fossil_and_nuclear_dearer",
    "effect": {
     "published": [
-     {"case": "C04/nuclear_60", "change_pct": -2.054, "on_top_of": "C01/csiro", "why": "nuclear paid off over 60 years, its usual US licence"},
-     {"case": "C04/high", "change_pct": -2.255, "on_top_of": "C01/csiro", "why": "nuclear over 80 years"},
-     {"case": "C04/plus_10", "change_pct": -6.327, "why": "every life 10 years longer: goes beyond the record for wind, solar and batteries, so overstates the effect"}
+     {
+      "case": "C04/nuclear_60",
+      "change_pct": -2.054,
+      "on_top_of": "C01/csiro",
+      "why": "nuclear paid off over 60 years, its usual US licence"
+     },
+     {
+      "case": "C04/high",
+      "change_pct": -2.255,
+      "on_top_of": "C01/csiro",
+      "why": "nuclear over 80 years"
+     },
+     {
+      "case": "C04/plus_10",
+      "change_pct": -6.327,
+      "why": "every life 10 years longer: goes beyond the record for wind, solar and batteries, so overstates the effect"
+     }
     ],
     "bounds": [
-     {"what": "coal and gas paid off over 36 years", "direction": "at least", "method": "annuity", "items": [{"component": "BLFossilCapitalCost", "rate": 0.07, "life_from": 30, "life_to": 36, "build": 2}, {"component": "PeakingCapitalCost", "rate": 0.07, "life_from": 25, "life_to": 36, "build": 1.5}], "change_m": -398, "change_pct": -1.24},
-     {"what": "coal and gas paid off over 40 years", "direction": "at least", "method": "annuity", "items": [{"component": "BLFossilCapitalCost", "rate": 0.07, "life_from": 30, "life_to": 40, "build": 2}, {"component": "PeakingCapitalCost", "rate": 0.07, "life_from": 25, "life_to": 40, "build": 1.5}], "change_m": -529, "change_pct": -1.65}
+     {
+      "what": "coal and gas paid off over 36 years",
+      "direction": "at least",
+      "method": "annuity",
+      "items": [
+       {
+        "component": "BLFossilCapitalCost",
+        "rate": 0.07,
+        "life_from": 30,
+        "life_to": 36,
+        "build": 2
+       },
+       {
+        "component": "PeakingCapitalCost",
+        "rate": 0.07,
+        "life_from": 25,
+        "life_to": 36,
+        "build": 1.5
+       }
+      ],
+      "change_m": -398,
+      "change_pct": -1.24
+     },
+     {
+      "what": "coal and gas paid off over 40 years",
+      "direction": "at least",
+      "method": "annuity",
+      "items": [
+       {
+        "component": "BLFossilCapitalCost",
+        "rate": 0.07,
+        "life_from": 30,
+        "life_to": 40,
+        "build": 2
+       },
+       {
+        "component": "PeakingCapitalCost",
+        "rate": 0.07,
+        "life_from": 25,
+        "life_to": 40,
+        "build": 1.5
+       }
+      ],
+      "change_m": -529,
+      "change_pct": -1.65
+     }
     ],
     "summary": "For Renewable 70%, coal and gas paid off over their record lives would cut cost by at least 1.2% to 1.7% (estimate). For the first nuclear plants, 60 years cuts 2.1% (published)."
    },
-   "gap": {"case": "C04/by_record: coal and gas 40 years, nuclear 60, pumped hydro 60, wind, solar and batteries unchanged", "why": "No published case changes only the lives the record supports."},
-   "confidence": "firm on direction; medium on size"
+   "gap": {
+    "case": "C04/by_record: coal and gas 40 years, nuclear 60, pumped hydro 60, wind, solar and batteries unchanged",
+    "why": "No published case changes only the lives the record supports."
+   },
+   "confidence": "firm on direction; medium on size",
+   "card": {
+    "record_line": "Coal and gas plants usually close after 36 to 40 years, and Liddell ran 52. Most US nuclear plants are licensed for 60 years, some for 80. CSIRO pays these plants off over 25 to 30 years, and pumped hydro over 40.",
+    "sources": [
+     {
+      "name": "Australian Energy Council",
+      "link": "https://www.energycouncil.com.au/analysis/bittersweet-farewell-to-liddell"
+     },
+     {
+      "name": "US Department of Energy",
+      "link": "https://www.energy.gov/ne/articles/80-club-celebrating-americas-longest-serving-nuclear-reactors"
+     }
+    ],
+    "nearest": [
+     "C04/by_record",
+     "C04/nuclear_60"
+    ],
+    "nearest_note": "Lives as plants have actually run; and nuclear over 60 years."
+   }
   },
   {
    "id": "C05",
@@ -172,14 +461,36 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Return the AER allows Transgrid on its transmission network", "value": "5.77% a year for 2025-26 and 5.88% for 2026-27, before inflation is taken off (a nominal 'vanilla' rate)", "kind": "regulator decision", "source": "AER letter to Transgrid, December 2025", "link": "https://www.aer.gov.au/system/files/2025-12/AER%20-%20Letter%20to%20Transgrid%20-%20network%20support%20pass%20through%20-%20December%202025.pdf", "primary": true},
-    {"what": "Power stations and storage", "value": "No public record: investors' actual rates are private. AEMO's planning rate is also 7%, but that is a forecast, not a record.", "kind": "none", "source": "Register item Q1", "link": "https://github.com/izy/nem2050-explorer/blob/main/docs/assumptions-register.md", "primary": false}
+    {
+     "what": "Return the AER allows Transgrid on its transmission network",
+     "value": "5.77% a year for 2025-26 and 5.88% for 2026-27, before inflation is taken off (a nominal 'vanilla' rate)",
+     "kind": "regulator decision",
+     "source": "AER letter to Transgrid, December 2025",
+     "link": "https://www.aer.gov.au/system/files/2025-12/AER%20-%20Letter%20to%20Transgrid%20-%20network%20support%20pass%20through%20-%20December%202025.pdf",
+     "primary": true
+    },
+    {
+     "what": "Power stations and storage",
+     "value": "No public record: investors' actual rates are private. AEMO's planning rate is also 7%, but that is a forecast, not a record.",
+     "kind": "none",
+     "source": "Register item Q1",
+     "link": "https://github.com/izy/nem2050-explorer/blob/main/docs/assumptions-register.md",
+     "primary": false
+    }
    ],
    "record_summary": "For transmission, the regulator allows a return below 7% even before inflation is taken off; CSIRO's 7% is after inflation. The two rates treat tax differently, so the gap is approximate, but its direction is clear. For power stations there is no public record.",
    "verdict": "looks_higher",
    "parts": [
-    {"part": "transmission", "verdict": "looks_higher", "note": "AER's allowed return is below 7% before inflation; CSIRO's 7% is after inflation"},
-    {"part": "power stations and storage", "verdict": "no_record", "note": "no public record of investors' rates"}
+    {
+     "part": "transmission",
+     "verdict": "looks_higher",
+     "note": "AER's allowed return is below 7% before inflation; CSIRO's 7% is after inflation"
+    },
+    {
+     "part": "power stations and storage",
+     "verdict": "no_record",
+     "note": "no public record of investors' rates"
+    }
    ],
    "verdict_text": "For transmission, CSIRO's rate is above the return the regulator actually allows, which makes new lines look dearer than the record suggests. For power stations and storage there is no public record to compare.",
    "tilt": "Makes systems that need more transmission (renewables-heavy ones) look dearer.",
@@ -187,13 +498,74 @@
    "effect": {
     "published": [],
     "bounds": [
-     {"what": "transmission financed at 5% a year after inflation (still above the AER's allowed return once inflation is taken off)", "direction": "at least", "method": "annuity", "items": [{"component": "REZTranCost", "rate_from": 0.07, "rate_to": 0.05, "life": 50, "build": 2}, {"component": "OtherTranCost", "rate_from": 0.07, "rate_to": 0.05, "life": 50, "build": 2}], "change_m": -513, "change_pct": -1.6},
-     {"what": "transmission financed at 4% a year after inflation", "direction": "at least", "method": "annuity", "items": [{"component": "REZTranCost", "rate_from": 0.07, "rate_to": 0.04, "life": 50, "build": 2}, {"component": "OtherTranCost", "rate_from": 0.07, "rate_to": 0.04, "life": 50, "build": 2}], "change_m": -742, "change_pct": -2.31}
+     {
+      "what": "transmission financed at 5% a year after inflation (still above the AER's allowed return once inflation is taken off)",
+      "direction": "at least",
+      "method": "annuity",
+      "items": [
+       {
+        "component": "REZTranCost",
+        "rate_from": 0.07,
+        "rate_to": 0.05,
+        "life": 50,
+        "build": 2
+       },
+       {
+        "component": "OtherTranCost",
+        "rate_from": 0.07,
+        "rate_to": 0.05,
+        "life": 50,
+        "build": 2
+       }
+      ],
+      "change_m": -513,
+      "change_pct": -1.6
+     },
+     {
+      "what": "transmission financed at 4% a year after inflation",
+      "direction": "at least",
+      "method": "annuity",
+      "items": [
+       {
+        "component": "REZTranCost",
+        "rate_from": 0.07,
+        "rate_to": 0.04,
+        "life": 50,
+        "build": 2
+       },
+       {
+        "component": "OtherTranCost",
+        "rate_from": 0.07,
+        "rate_to": 0.04,
+        "life": 50,
+        "build": 2
+       }
+      ],
+      "change_m": -742,
+      "change_pct": -2.31
+     }
     ],
     "summary": "Transmission is 5.9% of Renewable 70%'s cost. Financed at 4% to 5% after inflation, the same build costs at least 1.6% to 2.3% less (estimate). The published 3%, 5% and 10% cases change every technology, which goes beyond the record."
    },
-   "gap": {"case": "C05/tx_4 and C05/tx_5: transmission alone at 4% and 5% after inflation, everything else at 7%", "why": "No published case changes only the transmission rate."},
-   "confidence": "medium: the regulator's rate and CSIRO's are on different bases"
+   "gap": {
+    "case": "C05/tx_4 and C05/tx_5: transmission alone at 4% and 5% after inflation, everything else at 7%",
+    "why": "No published case changes only the transmission rate."
+   },
+   "confidence": "medium: the regulator's rate and CSIRO's are on different bases",
+   "card": {
+    "record_line": "The regulator lets the NSW transmission company earn 5.88% a year before inflation; CSIRO charges new lines 7% a year after inflation. There is no public record of what investors in power stations pay.",
+    "sources": [
+     {
+      "name": "Australian Energy Regulator, letter to Transgrid, December 2025",
+      "link": "https://www.aer.gov.au/system/files/2025-12/AER%20-%20Letter%20to%20Transgrid%20-%20network%20support%20pass%20through%20-%20December%202025.pdf"
+     }
+    ],
+    "nearest": [
+     "C05/tx_5",
+     "C05/tx_4"
+    ],
+    "nearest_note": "Transmission alone at a regulated network's rate."
+   }
   },
   {
    "id": "C06",
@@ -205,8 +577,22 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "How the real grid runs", "value": "Dispatched and settled every five minutes since 1 October 2021", "kind": "operator's practice", "source": "AEMO", "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements", "primary": true},
-    {"what": "CSIRO's own weather and demand data", "value": "Half-hourly", "kind": "observed weather and demand", "source": "SEM workbook HourMapSet", "link": "https://doi.org/10.25919/kqv8-7m04", "primary": true}
+    {
+     "what": "How the real grid runs",
+     "value": "Dispatched and settled every five minutes since 1 October 2021",
+     "kind": "operator's practice",
+     "source": "AEMO",
+     "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements",
+     "primary": true
+    },
+    {
+     "what": "CSIRO's own weather and demand data",
+     "value": "Half-hourly",
+     "kind": "observed weather and demand",
+     "source": "SEM workbook HourMapSet",
+     "link": "https://doi.org/10.25919/kqv8-7m04",
+     "primary": true
+    }
    ],
    "record_summary": "The grid runs in five-minute steps and the data are half-hourly; the model sees one half-hour in every four.",
    "verdict": "differs_unmeasured",
@@ -217,8 +603,22 @@
     "published": [],
     "summary": "No published result yet: the two-hour average case is being checked, and the hourly and half-hourly cases have not been run."
    },
-   "gap": {"case": "C06/low (hourly) and C06/high (half-hourly)", "why": "Needed to say which way the coarser steps move the cost."},
-   "confidence": "firm on the record; no effect yet"
+   "gap": {
+    "case": "C06/low (hourly) and C06/high (half-hourly)",
+    "why": "Needed to say which way the coarser steps move the cost."
+   },
+   "confidence": "firm on the record; no effect yet",
+   "card": {
+    "record_line": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Which way this moves the cost hasn't been measured yet.",
+    "sources": [
+     {
+      "name": "AEMO, five-minute settlement",
+      "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C07",
@@ -230,8 +630,22 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "South Australia: four synchronous condensers", "value": "$166 million (AER, 2019)", "kind": "regulator decision", "source": "AER", "link": "https://www.aer.gov.au/news/articles/news-releases/aer-approves-electranet-spending-south-australia-system-strength", "primary": true},
-    {"what": "NSW: Transgrid's system strength plan, ten synchronous condensers", "value": "Preferred plan about $6.3 billion; the cost of buying synchronous condensers rose more than 30% after the plan was assessed", "kind": "regulator decision", "source": "AER", "link": "https://www.aer.gov.au/industry/registers/determinations/transgrid-system-strength-material-change-circumstances", "primary": true}
+    {
+     "what": "South Australia: four synchronous condensers",
+     "value": "$166 million (AER, 2019)",
+     "kind": "regulator decision",
+     "source": "AER",
+     "link": "https://www.aer.gov.au/news/articles/news-releases/aer-approves-electranet-spending-south-australia-system-strength",
+     "primary": true
+    },
+    {
+     "what": "NSW: Transgrid's system strength plan, ten synchronous condensers",
+     "value": "Preferred plan about $6.3 billion; the cost of buying synchronous condensers rose more than 30% after the plan was assessed",
+     "kind": "regulator decision",
+     "source": "AER",
+     "link": "https://www.aer.gov.au/industry/registers/determinations/transgrid-system-strength-material-change-circumstances",
+     "primary": true
+    }
    ],
    "record_summary": "Real system strength projects are priced per project, not per kW of wind and solar, so there is no figure to set against CSIRO's.",
    "verdict": "no_record",
@@ -240,13 +654,39 @@
    "tilt_code": "unknown",
    "effect": {
     "published": [
-     {"case": "C07/low", "change_pct": -1.071, "why": "no cost"},
-     {"case": "C07/high", "change_pct": 1.069, "why": "double the cost"}
+     {
+      "case": "C07/low",
+      "change_pct": -1.071,
+      "why": "no cost"
+     },
+     {
+      "case": "C07/high",
+      "change_pct": 1.069,
+      "why": "double the cost"
+     }
     ],
     "summary": "Between -1.1% and +1.1%."
    },
-   "gap": {"case": "C07/constraint (needs a model change)", "why": "A limit per region would test the need directly; turning project costs into $/kW needs the amount of wind and solar each plan supports."},
-   "confidence": "weak: no like-for-like record"
+   "gap": {
+    "case": "C07/constraint (needs a model change)",
+    "why": "A limit per region would test the need directly; turning project costs into $/kW needs the amount of wind and solar each plan supports."
+   },
+   "confidence": "weak: no like-for-like record",
+   "card": {
+    "record_line": "South Australia's four grid-stabilising machines cost $166 million, and NSW's plan for ten about $6.3 billion. These are priced per project, not per kilowatt of wind and solar, so there is no figure to set against CSIRO's.",
+    "sources": [
+     {
+      "name": "Australian Energy Regulator, South Australia",
+      "link": "https://www.aer.gov.au/news/articles/news-releases/aer-approves-electranet-spending-south-australia-system-strength"
+     },
+     {
+      "name": "Australian Energy Regulator, NSW",
+      "link": "https://www.aer.gov.au/industry/registers/determinations/transgrid-system-strength-material-change-circumstances"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C08",
@@ -258,7 +698,14 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Observed weather and demand, 2011 to 2025, in CSIRO's own data", "value": "In our published runs every other year is cheaper than 2011, by 0.7% to 5.4% (median 2.8%)", "kind": "observed weather and demand", "source": "CSIRO SEM v5 data; our published results", "link": "https://doi.org/10.25919/kqv8-7m04", "primary": true}
+    {
+     "what": "Observed weather and demand, 2011 to 2025, in CSIRO's own data",
+     "value": "In our published runs every other year is cheaper than 2011, by 0.7% to 5.4% (median 2.8%)",
+     "kind": "observed weather and demand",
+     "source": "CSIRO SEM v5 data; our published results",
+     "link": "https://doi.org/10.25919/kqv8-7m04",
+     "primary": true
+    }
    ],
    "record_summary": "2011 is a real year from the record, the costliest of the 15 for this system.",
    "verdict": "in_line",
@@ -268,14 +715,43 @@
    "tilt_code": "renewables_heavy_dearer",
    "effect": {
     "published": [
-     {"case": "C08/2017", "change_pct": -0.702, "why": "the year closest to 2011"},
-     {"case": "C08/2015", "change_pct": -2.859, "why": "near the median year"},
-     {"case": "C08/2019", "change_pct": -5.402, "why": "the cheapest year"}
+     {
+      "case": "C08/2017",
+      "change_pct": -0.702,
+      "why": "the year closest to 2011"
+     },
+     {
+      "case": "C08/2015",
+      "change_pct": -2.859,
+      "why": "near the median year"
+     },
+     {
+      "case": "C08/2019",
+      "change_pct": -5.402,
+      "why": "the cheapest year"
+     }
     ],
     "summary": "Other observed years: -0.7% to -5.4%, median -2.8%."
    },
-   "gap": {"case": "C08/multi_year", "why": "One grid run through several years would show what it costs to cope with bad years while paying for typical ones."},
-   "confidence": "firm"
+   "gap": {
+    "case": "C08/multi_year",
+    "why": "One grid run through several years would show what it costs to cope with bad years while paying for typical ones."
+   },
+   "confidence": "firm",
+   "card": {
+    "record_line": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but in the other 14 years the same grid would cost 0.7% to 5.4% less.",
+    "sources": [
+     {
+      "name": "CSIRO's own weather and demand data, 2011 to 2025",
+      "link": "https://doi.org/10.25919/kqv8-7m04"
+     }
+    ],
+    "nearest": [
+     "C08/2017",
+     "C08/2019"
+    ],
+    "nearest_note": "The other 14 observed years fall between these."
+   }
   },
   {
    "id": "C09",
@@ -287,26 +763,60 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "NEM black coal plants, six years to 2024-25", "value": "Ran 62% of the year on average; individual units up to about 85%, some down to 20%", "kind": "measured plant output", "source": "AEMO, 2025 Thermal Audit", "link": "https://www.aemo.com.au/-/media/files/electricity/nem/security_and_reliability/power_system_ops/2025-thermal-audit.pdf", "primary": true}
+    {
+     "what": "NEM black coal plants, six years to 2024-25",
+     "value": "Ran 62% of the year on average; individual units up to about 85%, some down to 20%",
+     "kind": "measured plant output",
+     "source": "AEMO, 2025 Thermal Audit",
+     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/security_and_reliability/power_system_ops/2025-thermal-audit.pdf",
+     "primary": true
+    }
    ],
    "record_summary": "Australian black coal has averaged about 62% of the year; the best units reach about 85%.",
    "verdict": "in_line",
    "parts": [
-    {"part": "coal limit (64%)", "verdict": "in_line", "note": "fleet average 62%"},
-    {"part": "combined-cycle gas limit (47%)", "verdict": "no_record", "note": "not checked in this pass"},
-    {"part": "coal price in 2050 ($4.4 per GJ)", "verdict": "no_record", "note": "a 2050 price"}
+    {
+     "part": "coal limit (64%)",
+     "verdict": "in_line",
+     "note": "fleet average 62%"
+    },
+    {
+     "part": "combined-cycle gas limit (47%)",
+     "verdict": "no_record",
+     "note": "not checked in this pass"
+    },
+    {
+     "part": "coal price in 2050 ($4.4 per GJ)",
+     "verdict": "no_record",
+     "note": "a 2050 price"
+    }
    ],
    "verdict_text": "The coal limit is in line with what Australia's coal fleet has actually run at.",
    "tilt": "Neither way.",
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C09/high", "change_pct": -1.602, "why": "coal and gas up to 89%, about the best units' level"}
+     {
+      "case": "C09/high",
+      "change_pct": -1.602,
+      "why": "coal and gas up to 89%, about the best units' level"
+     }
     ],
     "summary": "At the record's fleet average the effect is nil (it is CSIRO's own value); at the best units' level, -1.6%."
    },
    "gap": null,
-   "confidence": "firm for the coal limit"
+   "confidence": "firm for the coal limit",
+   "card": {
+    "record_line": "Australia's black coal plants ran 62% of the year on average over the six years to 2024-25. CSIRO lets new coal run at most 64%.",
+    "sources": [
+     {
+      "name": "AEMO, 2025 Thermal Audit",
+      "link": "https://www.aemo.com.au/-/media/files/electricity/nem/security_and_reliability/power_system_ops/2025-thermal-audit.pdf"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C10",
@@ -318,7 +828,14 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "Network curtailment of large wind and solar, 2024", "value": "Wind lost 1.1% and solar 4.5% of output on average to network limits, mostly in western NSW and north-west Victoria", "kind": "measured plant output", "source": "AEMO, 2025 Enhanced Locational Information Report", "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf", "primary": true}
+    {
+     "what": "Network curtailment of large wind and solar, 2024",
+     "value": "Wind lost 1.1% and solar 4.5% of output on average to network limits, mostly in western NSW and north-west Victoria",
+     "kind": "measured plant output",
+     "source": "AEMO, 2025 Enhanced Locational Information Report",
+     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf",
+     "primary": true
+    }
    ],
    "record_summary": "The real grid has limits inside regions that cut wind and solar output by a few per cent; the model has none.",
    "verdict": "looks_lower",
@@ -329,47 +846,207 @@
     "published": [],
     "summary": "Not measured. The published one-region-per-state case (-6.4%) goes the other way, away from the record."
    },
-   "gap": {"case": "A curtailment allowance or finer regions (model change)", "why": "No case adds limits inside regions."},
-   "confidence": "medium on direction; size unknown"
+   "gap": {
+    "case": "A curtailment allowance or finer regions (model change)",
+    "why": "No case adds limits inside regions."
+   },
+   "confidence": "medium on direction; size unknown",
+   "card": {
+    "record_line": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions.",
+    "sources": [
+     {
+      "name": "AEMO, 2025 Enhanced Locational Information Report",
+      "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C11",
    "assumption": "Transmission and renewable zone costs",
    "measured_on": "Renewable 70%",
    "csiro": {
-    "value": "Links between regions at AEMO's 2025 costs in 2024-25 dollars (for example VNI West, $6.95 billion for 1,890 MW). Renewable zone lines at the average of AEMO's options in each region, after dropping options above $1,000 per kW (and below $100) as outliers, charged on half of each kW of new wind and solar: $287 per kW of wind or solar in central NSW.",
+    "value": "Links between regions at AEMO's 2025 costs in 2024-25 dollars (for example VNI West, $6.95 billion for 1,890 MW). Renewable zone lines at the average of AEMO's options in each region, after dropping options above $1,000 per kW (and below $100) as outliers: in central NSW, $574 per kW of zone network, charged on half of each kW of new wind and solar, so $287 per kW of wind or solar. Connections from each project and system strength are priced separately (C07).",
     "source": "SEM workbook TxCost_working, REZTxCost_working and REZTxCost",
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "Central-West Orana renewable energy zone, NSW (the first one contracted)", "value": "$5,526.1 million for 4.5 GW of network supporting up to 7.7 GW of generation: $718 per kW of generation, 2.5 times CSIRO's central NSW figure ($1,228 per kW of network, 2.1 times CSIRO's $574). Its ratio of network to generation, 0.58, is close to CSIRO's 0.5.", "kind": "contract price (regulator decision)", "source": "AER, CWO REZ network project revenue determination", "link": "https://www.aer.gov.au/node/83032", "primary": true},
-    {"what": "VNI West (Victoria to NSW)", "value": "$7,750 million in 2024-25 dollars (proponents, September 2026), 12% above the figure CSIRO uses; its first assessment put it at about $3.2 billion", "kind": "owner's estimate", "source": "VicGrid and Transgrid letter to the AER, September 2026", "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf", "primary": true},
-    {"what": "HumeLink (NSW)", "value": "$3.3 billion in 2021, $4.9 billion by 2023, with capacity cut from 2,570 to 2,200 MW", "kind": "owner's estimate", "source": "AER answers to the NSW Parliament, August 2023", "link": "https://www.parliament.nsw.gov.au/lcdocs/other/18384/Answers%20to%20Supplementary%20Questions%20-%20Australian%20Energy%20Regulator%20-%207%20August%202023%20hearing.PDF", "primary": true},
-    {"what": "AEMO's own estimates", "value": "Up to about 100% above those for the 2024 plan, after inflation", "kind": "operator's estimate", "source": "AEMO 2025 Electricity Network Options Report, quoted by RenewEconomy", "link": "https://reneweconomy.com.au/networks-on-notice-as-transmission-costs-double-and-consumer-led-competition-closes-in/", "primary": false}
+    {
+     "what": "Central-West Orana renewable energy zone, NSW: the first zone with a contract price",
+     "value": "$5,526.1 million (nominal) for 4.5 GW of network: the part paid by NSW electricity customers. The AER says this leaves out the costs generators pay through access fees and leaves out interest during construction and finance fees; it includes land and biodiversity costs. That is $1,228 per kW of network, about $1,207 in 2024-25 dollars: 2.1 times CSIRO's $574 for central NSW.",
+     "kind": "contract price (regulator decision)",
+     "source": "AER, CWO REZ network project remade revenue determination, summary report, August 2025",
+     "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf",
+     "primary": true
+    },
+    {
+     "what": "What the access fees pay for (same project)",
+     "value": "Generators' access fees are meant to cover the lines from each energy hub to the projects and the synchronous condensers for system strength, and also contribute to the core network. EnergyCo's 2024 figure for the consumer-funded cost likewise leaves out those lines, central system strength, construction finance and contingency.",
+     "kind": "owner's description of scope",
+     "source": "AER summary report, section 1.3; EnergyCo, Infrastructure Planner recommendation public report, May 2024",
+     "link": "https://www.energyco.nsw.gov.au/sites/default/files/2024-05/cwo-rez-public-report-infrastructure-planner-recommendation-may-2024.pdf",
+     "primary": true
+    },
+    {
+     "what": "Generation the zone supports",
+     "value": "7.7 GW on 4.5 GW of network in the AER's determination and EnergyCo's access scheme (January 2025); 8.8 GW on an AER news page; about 8 GW in EnergyCo's 2024 report. CSIRO assumes 0.5 kW of zone network per kW of wind or solar; the zone's ratio is 0.51 to 0.58.",
+     "kind": "regulator and planner statements",
+     "source": "EnergyCo, Central-West Orana access scheme",
+     "link": "https://www.energyco.nsw.gov.au/central-west-orana-access-scheme",
+     "primary": true
+    },
+    {
+     "what": "AEMO's Transmission Cost Database, behind AEMO's zone options and so CSIRO's figure",
+     "value": "Includes easement and property costs and biodiversity offsets; risk is added separately; owner's and community costs are not named as components.",
+     "kind": "operator's method",
+     "source": "GHD for AEMO, ISP Transmission Cost Database 2025 update report",
+     "link": "https://www.aemo.com.au/-/media/files/major-publications/isp/2026/enor-reference-material/ghd-2025-transmission-cost-database-update-report.pdf",
+     "primary": true
+    },
+    {
+     "what": "VNI West (Victoria to NSW)",
+     "value": "$7,750 million in 2024-25 dollars (proponents, September 2026), 12% above the figure CSIRO uses; its first assessment put it at about $3.2 billion",
+     "kind": "owner's estimate",
+     "source": "VicGrid and Transgrid letter to the AER, September 2026",
+     "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf",
+     "primary": true
+    },
+    {
+     "what": "HumeLink (NSW)",
+     "value": "$3.3 billion in 2021, $4.9 billion by 2023, with capacity cut from 2,570 to 2,200 MW",
+     "kind": "owner's estimate",
+     "source": "AER answers to the NSW Parliament, August 2023",
+     "link": "https://www.parliament.nsw.gov.au/lcdocs/other/18384/Answers%20to%20Supplementary%20Questions%20-%20Australian%20Energy%20Regulator%20-%207%20August%202023%20hearing.PDF",
+     "primary": true
+    },
+    {
+     "what": "AEMO's own estimates",
+     "value": "Up to about 100% above those for the 2024 plan, after inflation",
+     "kind": "operator's estimate",
+     "source": "AEMO 2025 Electricity Network Options Report, quoted by RenewEconomy",
+     "link": "https://reneweconomy.com.au/networks-on-notice-as-transmission-costs-double-and-consumer-led-competition-closes-in/",
+     "primary": false
+    }
    ],
-   "record_summary": "The one renewable zone with a contract price cost 2.1 to 2.5 times CSIRO's figure for that region. Interconnector estimates have kept rising after each AEMO update; the latest for VNI West is 12% above CSIRO's.",
+   "record_summary": "Like for like (the core network only, per kW of network, in 2024-25 dollars), the one zone with a contract price cost about 2.0 times CSIRO's figure for that region: 1.6 to 2.1 times, depending on how much of EnergyCo's fees a database estimate would contain. Interconnector estimates have kept rising after each AEMO update; the latest for VNI West is 12% above CSIRO's.",
    "verdict": "looks_lower",
    "parts": [
-    {"part": "renewable zone lines", "verdict": "looks_lower", "note": "the contracted zone costs 2.1 to 2.5 times CSIRO's figure; CSIRO's workbook drops AEMO options above $1,000 per kW as outliers"},
-    {"part": "links between regions", "verdict": "looks_lower", "note": "latest VNI West estimate 12% above; small effect"}
+    {
+     "part": "renewable zone lines",
+     "verdict": "looks_lower",
+     "note": "the contracted zone's core network costs about 2.0 times CSIRO's figure like for like (1.6 to 2.1); CSIRO's workbook drops AEMO options above $1,000 per kW as outliers"
+    },
+    {
+     "part": "links between regions",
+     "verdict": "looks_lower",
+     "note": "latest VNI West estimate 12% above; small effect"
+    }
    ],
    "verdict_text": "Renewable zone lines cost much more in the record than CSIRO assumes, and interconnector estimates have kept rising. Both make the 2050 cost look lower than the record suggests.",
    "tilt": "Makes renewables-heavy systems, which need the most zone lines, look cheaper.",
    "tilt_code": "renewables_heavy_cheaper",
    "effect": {
     "published": [
-     {"case": "C11/high", "change_pct": 5.637, "why": "double both costs: about the zone record, beyond the interconnector record"}
+     {
+      "case": "C11/high",
+      "change_pct": 5.637,
+      "why": "double both costs: about the zone record, beyond the interconnector record"
+     }
     ],
     "bounds": [
-     {"what": "zone lines at 2.14 times (per kW of network)", "direction": "at most", "method": "scale", "components": ["REZTranCost"], "factor": 2.138, "change_m": 1791, "change_pct": 5.57},
-     {"what": "zone lines at 2.5 times (per kW of generation)", "direction": "at most", "method": "scale", "components": ["REZTranCost"], "factor": 2.499, "change_m": 2360, "change_pct": 7.34},
-     {"what": "links between regions at 1.116 times (VNI West's latest)", "direction": "at most", "method": "scale", "components": ["OtherTranCost"], "factor": 1.116, "change_m": 36, "change_pct": 0.11}
+     {
+      "what": "zone lines at 1.635 times (low end, like for like)",
+      "direction": "at most",
+      "method": "scale",
+      "components": [
+       "REZTranCost"
+      ],
+      "factor": 1.635,
+      "change_m": 1000,
+      "change_pct": 3.11
+     },
+     {
+      "what": "zone lines at 2.0 times (central, like for like)",
+      "direction": "at most",
+      "method": "scale",
+      "components": [
+       "REZTranCost"
+      ],
+      "factor": 2.0,
+      "change_m": 1574,
+      "change_pct": 4.9
+     },
+     {
+      "what": "zone lines at 2.102 times (the AER figure as published)",
+      "direction": "at most",
+      "method": "scale",
+      "components": [
+       "REZTranCost"
+      ],
+      "factor": 2.102,
+      "change_m": 1735,
+      "change_pct": 5.4
+     },
+     {
+      "what": "links between regions at 1.116 times (VNI West's latest)",
+      "direction": "at most",
+      "method": "scale",
+      "components": [
+       "OtherTranCost"
+      ],
+      "factor": 1.116,
+      "change_m": 36,
+      "change_pct": 0.11
+     }
     ],
-    "summary": "+5.6% published (doubling both); at the zone record alone, at most +5.6% to +7.3% (estimate)."
+    "summary": "+5.6% published (both kinds doubled). At the like-for-like zone record, at most +4.9% (range +3.1% to +5.4%) (estimate). Batch R's zone case gives the checked figure."
    },
-   "gap": {"case": "C11/rez_record: zone lines × 2.5, links between regions × 1.12", "why": "The published high case doubles both, so it overshoots for interconnectors and undershoots for zones."},
-   "confidence": "medium: one contracted zone is the record",
-   "notes": "CSIRO's outlier rule: the workbook averages AEMO's zone options in each region after removing any above $1,000 per kW or below $100 per kW; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW."
+   "gap": {
+    "case": "C11/rez_record (batch R): zone lines × 2.0, links between regions × 1.12",
+    "why": "The published high case doubles both, which overshoots for interconnectors."
+   },
+   "confidence": "medium: one contracted zone, and the AER does not publish the split of EnergyCo's fees or the access-fee contribution to the core network",
+   "notes": "CSIRO's outlier rule: the workbook averages AEMO's zone options in each region after removing any above $1,000 per kW or below $100 per kW; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW.",
+   "like_for_like": {
+    "basis": "Cost per kW of zone network, the unit of AEMO's zone options and of CSIRO's $574 for central NSW; CSIRO's own 0.5 ratio turns it into $287 per kW of wind or solar. Network capacity (4.5 GW) is agreed by every source; generation supported is not (7.7 or 8.8 GW).",
+    "same_scope": [
+     "Connections from each project and system strength: left out of the AER figure (paid by access fees) and priced separately by CSIRO.",
+     "Land and biodiversity: in both.",
+     "Interest during construction and finance fees: left out of both (CSIRO's model adds interest itself)."
+    ],
+    "adjustments": [
+     "Money: the AER figure is nominal over 2025 to 2029; at 2.5% a year it is 1.7% lower in 2024-25 dollars.",
+     "Central: take out EnergyCo's overhead recovery ($209 million) and social licence spending ($68 million), which a cost database estimate would not contain.",
+     "Low end: take out all of EnergyCo's construction and recovered fees ($747 million and $480.4 million), although some of that is development and land cost that AEMO's estimates do contain."
+    ],
+    "not_known": "The AER does not publish the split of EnergyCo's fees inside the figure or how much the access fees contribute to the core network (the maximum capital amount is withheld under the EII Act). The access-fee contribution would raise the like-for-like cost, so the central figure leans low.",
+    "multiple": {
+     "published_scope": 2.102,
+     "central": 1.996,
+     "low": 1.635
+    },
+    "case_factor": 2.0,
+    "other_reading": "Read per kW of generation instead, the published figure is $628 at 8.8 GW (2.2 times CSIRO's $287) or $718 at 7.7 GW (2.5 times). That basis depends on which generation figure is right and on the zone's network-to-generation ratio, so the network basis is used."
+   },
+   "card": {
+    "record_line": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like. The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
+    "sources": [
+     {
+      "name": "Australian Energy Regulator, Central-West Orana determination",
+      "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf"
+     },
+     {
+      "name": "VicGrid and Transgrid, letter to the regulator on VNI West",
+      "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf"
+     }
+    ],
+    "nearest": [
+     "C11/rez_record"
+    ],
+    "nearest_note": "Transmission costs at the real-world record."
+   }
   },
   {
    "id": "C12",
@@ -388,13 +1065,32 @@
    "tilt_code": "none",
    "effect": {
     "published": [
-     {"case": "C12/low", "change_pct": -3.257, "why": "faster falls"},
-     {"case": "C12/high", "change_pct": 3.52, "why": "slower falls"}
+     {
+      "case": "C12/low",
+      "change_pct": -3.257,
+      "why": "faster falls"
+     },
+     {
+      "case": "C12/high",
+      "change_pct": 3.52,
+      "why": "slower falls"
+     }
     ],
     "summary": "-3.3% to +3.5% across GenCost's own scenarios."
    },
    "gap": null,
-   "confidence": "not applicable"
+   "confidence": "not applicable",
+   "card": {
+    "record_line": "Technology costs in 2050 are a forecast; there is no record to check them against yet.",
+    "sources": [
+     {
+      "name": "CSIRO, GenCost 2026-27 draft",
+      "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C13",
@@ -406,28 +1102,85 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "East coast long-term gas contract prices", "value": "About $12 to $13 per GJ for 2027 and 2028 supply (first half of 2026); about $13 to $15 since the 2022-23 highs", "kind": "observed prices", "source": "ACCC Gas Inquiry", "link": "https://www.accc.gov.au/media-release/more-gas-contracted-under-long-term-agreements-as-prices-remain-stable", "primary": true},
-    {"what": "June 2022", "value": "Gas reached $55 per GJ in Victoria in mid-May; AEMO suspended the electricity market on 15 June", "kind": "observed prices and events", "source": "AEMO", "link": "https://www.aemo.com.au/newsroom/speeches-and-presentations/aemo-ceo-speaks-at-the-clean-energy-summit", "primary": true},
-    {"what": "Supply outlook", "value": "Supply likely to tighten in winter 2027, especially in the southern states; more investment needed for long-term demand", "kind": "regulator's assessment", "source": "ACCC Gas Inquiry, June 2026 report", "link": "https://www.accc.gov.au/media-release/east-coast-gas-market-to-be-well-supplied-in-q4-2026-but-more-investment-needed-to-meet-long-term-demand", "primary": true}
+    {
+     "what": "East coast long-term gas contract prices",
+     "value": "About $12 to $13 per GJ for 2027 and 2028 supply (first half of 2026); about $13 to $15 since the 2022-23 highs",
+     "kind": "observed prices",
+     "source": "ACCC Gas Inquiry",
+     "link": "https://www.accc.gov.au/media-release/more-gas-contracted-under-long-term-agreements-as-prices-remain-stable",
+     "primary": true
+    },
+    {
+     "what": "June 2022",
+     "value": "Gas reached $55 per GJ in Victoria in mid-May; AEMO suspended the electricity market on 15 June",
+     "kind": "observed prices and events",
+     "source": "AEMO",
+     "link": "https://www.aemo.com.au/newsroom/speeches-and-presentations/aemo-ceo-speaks-at-the-clean-energy-summit",
+     "primary": true
+    },
+    {
+     "what": "Supply outlook",
+     "value": "Supply likely to tighten in winter 2027, especially in the southern states; more investment needed for long-term demand",
+     "kind": "regulator's assessment",
+     "source": "ACCC Gas Inquiry, June 2026 report",
+     "link": "https://www.accc.gov.au/media-release/east-coast-gas-market-to-be-well-supplied-in-q4-2026-but-more-investment-needed-to-meet-long-term-demand",
+     "primary": true
+    }
    ],
    "record_summary": "The price is in line with recent contract prices. Supply has not been unlimited: in tight winters gas has been scarce and dear.",
    "verdict": "looks_lower",
    "parts": [
-    {"part": "price ($13.39 per GJ)", "verdict": "in_line", "note": "contracts $12 to $15"},
-    {"part": "unlimited supply", "verdict": "looks_lower", "note": "the record shows tight winters"}
+    {
+     "part": "price ($13.39 per GJ)",
+     "verdict": "in_line",
+     "note": "contracts $12 to $15"
+    },
+    {
+     "part": "unlimited supply",
+     "verdict": "looks_lower",
+     "note": "the record shows tight winters"
+    }
    ],
    "verdict_text": "The price is in line with recent contracts. Unlimited supply at a flat price differs from the record of tight winters, which makes gas-firmed systems look cheaper than the record suggests.",
    "tilt": "Makes systems firmed by gas look cheaper.",
    "tilt_code": "gas_firmed_cheaper",
    "effect": {
     "published": [
-     {"case": "C13/supply_cap", "change_pct": 0.761, "why": "gas generation capped at the 2022 level; an annual cap, not a winter limit"},
-     {"case": "C13/high", "change_pct": 2.435, "why": "GenCost's high gas price"}
+     {
+      "case": "C13/supply_cap",
+      "change_pct": 0.761,
+      "why": "gas generation capped at the 2022 level; an annual cap, not a winter limit"
+     },
+     {
+      "case": "C13/high",
+      "change_pct": 2.435,
+      "why": "GenCost's high gas price"
+     }
     ],
     "summary": "+0.8% with gas power capped at the 2022 level."
    },
-   "gap": {"case": "C13/winter_limit (model change)", "why": "The record's constraint is gas in cold, still winter weeks, which an annual cap does not capture."},
-   "confidence": "weak on size: the record shows tight periods, not a hard annual limit"
+   "gap": {
+    "case": "C13/winter_limit (model change)",
+    "why": "The record's constraint is gas in cold, still winter weeks, which an annual cap does not capture."
+   },
+   "confidence": "weak on size: the record shows tight periods, not a hard annual limit",
+   "card": {
+    "record_line": "Gas contracts have been about $12 to $15 a gigajoule since 2022-23, in line with CSIRO's $13.39. But gas hasn't been unlimited: in 2022 it reached $55 in Victoria, and in June the electricity market was suspended.",
+    "sources": [
+     {
+      "name": "ACCC gas inquiry",
+      "link": "https://www.accc.gov.au/media-release/more-gas-contracted-under-long-term-agreements-as-prices-remain-stable"
+     },
+     {
+      "name": "AEMO",
+      "link": "https://www.aemo.com.au/newsroom/speeches-and-presentations/aemo-ceo-speaks-at-the-clean-energy-summit"
+     }
+    ],
+    "nearest": [
+     "C13/supply_cap"
+    ],
+    "nearest_note": "Gas power held to the 2022 level."
+   }
   },
   {
    "id": "C14",
@@ -444,9 +1197,26 @@
    "verdict_text": "No real record to compare: a forecast.",
    "tilt": "Not applicable.",
    "tilt_code": "none",
-   "effect": {"published": [], "summary": "Not run yet."},
-   "gap": {"case": "C14/low and C14/high (AEMO's other scenarios)", "why": "Need AEMO's demand traces loaded and checked."},
-   "confidence": "not applicable"
+   "effect": {
+    "published": [],
+    "summary": "Not run yet."
+   },
+   "gap": {
+    "case": "C14/low and C14/high (AEMO's other scenarios)",
+    "why": "Need AEMO's demand traces loaded and checked."
+   },
+   "confidence": "not applicable",
+   "card": {
+    "record_line": "Electricity use in 2050 is a forecast; there is no record to check it against yet.",
+    "sources": [
+     {
+      "name": "CSIRO, GenCost 2026-27 draft",
+      "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C15",
@@ -458,63 +1228,182 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "Home batteries under the Cheaper Home Batteries Program", "value": "More than 600,000 sold, 16.8 GWh, by late 2026", "kind": "built projects", "source": "Energy-Storage.news, reporting the Minister", "link": "https://www.energy-storage.news/australias-cheaper-home-batteries-program-hits-16-8gwh-installed-capacity/", "primary": false},
-    {"what": "Batteries joined to virtual power plants", "value": "Joining is optional; about one household in ten has joined (a retailer's estimate)", "kind": "observed take-up", "source": "Energy Magazine; GloBird Energy", "link": "https://www.energymagazine.com.au/400000-home-batteries-installed-but-barely-a-vpp-in-sight/", "primary": false}
+    {
+     "what": "Home batteries under the Cheaper Home Batteries Program",
+     "value": "More than 600,000 sold, 16.8 GWh, by late 2026",
+     "kind": "built projects",
+     "source": "Energy-Storage.news, reporting the Minister",
+     "link": "https://www.energy-storage.news/australias-cheaper-home-batteries-program-hits-16-8gwh-installed-capacity/",
+     "primary": false
+    },
+    {
+     "what": "Batteries joined to virtual power plants",
+     "value": "Joining is optional; about one household in ten has joined (a retailer's estimate)",
+     "kind": "observed take-up",
+     "source": "Energy Magazine; GloBird Energy",
+     "link": "https://www.energymagazine.com.au/400000-home-batteries-installed-but-barely-a-vpp-in-sight/",
+     "primary": false
+    }
    ],
    "record_summary": "Home batteries are spreading fast, but few are yet joined to virtual power plants. Car batteries feeding the grid barely exist yet.",
    "verdict": "no_record",
    "parts": [
-    {"part": "home batteries in virtual power plants (2050)", "verdict": "no_record", "note": "a 2050 forecast; take-up today is low but rising"},
-    {"part": "car batteries not counted", "verdict": "in_line", "note": "almost none today"},
-    {"part": "rooftop solar's cost left out", "verdict": "no_record", "note": "an accounting choice, not a forecast"}
+    {
+     "part": "home batteries in virtual power plants (2050)",
+     "verdict": "no_record",
+     "note": "a 2050 forecast; take-up today is low but rising"
+    },
+    {
+     "part": "car batteries not counted",
+     "verdict": "in_line",
+     "note": "almost none today"
+    },
+    {
+     "part": "rooftop solar's cost left out",
+     "verdict": "no_record",
+     "note": "an accounting choice, not a forecast"
+    }
    ],
    "verdict_text": "No real record for 2050. Leaving out car batteries matches today's record; leaving out rooftop solar's cost is an accounting choice the record can't test.",
    "tilt": "Not applicable.",
    "tilt_code": "none",
    "effect": {
     "published": [
-     {"case": "C15/low", "change_pct": 1.135, "why": "home batteries don't help"},
-     {"case": "C15/high", "change_pct": -1.512, "why": "home batteries help 70% of the time"},
-     {"case": "C15/v2g", "change_pct": -2.415, "why": "car batteries counted"}
+     {
+      "case": "C15/low",
+      "change_pct": 1.135,
+      "why": "home batteries don't help"
+     },
+     {
+      "case": "C15/high",
+      "change_pct": -1.512,
+      "why": "home batteries help 70% of the time"
+     },
+     {
+      "case": "C15/v2g",
+      "change_pct": -2.415,
+      "why": "car batteries counted"
+     }
     ],
     "summary": "-2.4% to +1.1%. Adding rooftop solar's cost (a reporting step in the repo, not on the site) adds $8.0 billion a year."
    },
    "gap": null,
-   "confidence": "not applicable"
+   "confidence": "not applicable",
+   "card": {
+    "record_line": "Home batteries are spreading fast, with more than 600,000 sold under the federal rebate, but joining a virtual power plant is optional and few have. How many help the grid in 2050 is a forecast.",
+    "sources": [
+     {
+      "name": "Energy-Storage.news, reporting the Minister",
+      "link": "https://www.energy-storage.news/australias-cheaper-home-batteries-program-hits-16-8gwh-installed-capacity/"
+     },
+     {
+      "name": "Energy Magazine",
+      "link": "https://www.energymagazine.com.au/400000-home-batteries-installed-but-barely-a-vpp-in-sight/"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C16",
    "assumption": "Storage costs",
    "measured_on": "Renewable 70%",
    "csiro": {
-    "value": "Batteries $311, $216 and $167 per kWh (2, 4 and 8 hours); pumped hydro $328, $196 and $128 per kWh (10, 24 and 48 hours). Existing and committed pumped hydro, Snowy 2.0 included, is kept at no cost.",
+    "value": "Batteries $311, $216 and $167 per kWh (2, 4 and 8 hours); pumped hydro $328, $196 and $128 per kWh (10, 24 and 48 hours). Existing and committed pumped hydro, Snowy 2.0 included, carries no capital or fixed running cost, like every existing or committed asset in the model.",
     "source": "GenCost 2026-27 draft, Apx Tables B.4 to B.7; SEM workbook PHESParams",
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Battery systems worldwide, 2026", "value": "US$110 per kWh (2 hours) and US$108 (4 hours), about A$171 and A$168, for the equipment without installation and grid connection; China US$75, the US about three times China", "kind": "observed prices", "source": "BloombergNEF Energy Storage System Cost Survey 2026", "link": "https://about.bnef.com/insights/commodities/energy-storage-costs-2026/", "primary": false},
-    {"what": "Eraring battery stage 1, NSW (2023 decision)", "value": "A$490 to 600 million for 460 MW and 920 MWh: about A$530 to 650 per kWh, all in", "kind": "owner's budget", "source": "Origin Energy, reported by RenewEconomy and the Newcastle Herald", "link": "https://newcastleherald.com.au/story/8165562/final-tick-for-eraring-big-battery", "primary": false},
-    {"what": "Kidston pumped hydro, Qld, 250 MW for 8 hours", "value": "$777 million: about $3,100 per kW, close to CSIRO's 10-hour $3,280", "kind": "owner's budget", "source": "Queensland Coordinator-General", "link": "https://coordinatorgeneral.qld.gov.au/projects/find-a-project/completed-projects/kidston-pumped-storage-hydro-project", "primary": true},
-    {"what": "Borumba pumped hydro, Qld, 2 GW for 24 hours", "value": "About $18.4 billion: about $383 per kWh, twice CSIRO's 24-hour $196", "kind": "owner's estimate", "source": "Queensland Government; Energy-Storage.news", "link": "https://statements.qld.gov.au/statements/101678", "primary": true},
-    {"what": "Snowy 2.0, NSW, 2.2 GW and 350 GWh", "value": "$22.2 billion target, with a $25 billion allowance (October 2026): about $63 per kWh, against $12 billion in 2023 and $2 billion first announced", "kind": "owner's estimate during construction", "source": "Snowy Hydro", "link": "https://www.miragenews.com/snowy-2-0-cost-review-completed-1764903/", "primary": true}
+    {
+     "what": "Battery systems worldwide, 2026",
+     "value": "US$110 per kWh (2 hours) and US$108 (4 hours), about A$171 and A$168, for the equipment without installation and grid connection; China US$75, the US about three times China",
+     "kind": "observed prices",
+     "source": "BloombergNEF Energy Storage System Cost Survey 2026",
+     "link": "https://about.bnef.com/insights/commodities/energy-storage-costs-2026/",
+     "primary": false
+    },
+    {
+     "what": "Eraring battery stage 1, NSW (2023 decision)",
+     "value": "A$490 to 600 million for 460 MW and 920 MWh: about A$530 to 650 per kWh, all in",
+     "kind": "owner's budget",
+     "source": "Origin Energy, reported by RenewEconomy and the Newcastle Herald",
+     "link": "https://newcastleherald.com.au/story/8165562/final-tick-for-eraring-big-battery",
+     "primary": false
+    },
+    {
+     "what": "Kidston pumped hydro, Qld, 250 MW for 8 hours",
+     "value": "$777 million: about $3,100 per kW, close to CSIRO's 10-hour $3,280",
+     "kind": "owner's budget",
+     "source": "Queensland Coordinator-General",
+     "link": "https://coordinatorgeneral.qld.gov.au/projects/find-a-project/completed-projects/kidston-pumped-storage-hydro-project",
+     "primary": true
+    },
+    {
+     "what": "Borumba pumped hydro, Qld, 2 GW for 24 hours",
+     "value": "About $18.4 billion: about $383 per kWh, twice CSIRO's 24-hour $196",
+     "kind": "owner's estimate",
+     "source": "Queensland Government; Energy-Storage.news",
+     "link": "https://statements.qld.gov.au/statements/101678",
+     "primary": true
+    },
+    {
+     "what": "Snowy 2.0, NSW, 2.2 GW and 350 GWh",
+     "value": "$22.2 billion target, with a $25 billion allowance (October 2026): about $63 per kWh, against $12 billion in 2023 and $2 billion first announced",
+     "kind": "owner's estimate during construction",
+     "source": "Snowy Hydro",
+     "link": "https://www.miragenews.com/snowy-2-0-cost-review-completed-1764903/",
+     "primary": true
+    }
    ],
    "record_summary": "Battery prices worldwide are already near or below CSIRO's 2050 figures, while Australian projects decided in 2023 cost more. Large new pumped hydro schemes cost about twice CSIRO's figures; Kidston, a reused mine, is in line.",
    "verdict": "looks_lower",
    "parts": [
-    {"part": "batteries", "verdict": "in_line", "note": "the record sits on both sides"},
-    {"part": "pumped hydro", "verdict": "looks_lower", "note": "Borumba about twice CSIRO's figure; Kidston in line"}
+    {
+     "part": "batteries",
+     "verdict": "in_line",
+     "note": "the record sits on both sides"
+    },
+    {
+     "part": "pumped hydro",
+     "verdict": "looks_lower",
+     "note": "Borumba about twice CSIRO's figure; Kidston in line"
+    }
    ],
    "verdict_text": "Battery costs are in line with the record. Pumped hydro costs are below the record for large new schemes, which makes systems that build them look cheaper; Renewable 70% builds none, so its answer is not affected.",
    "tilt": "Makes systems that build new pumped hydro look cheaper.",
    "tilt_code": "pumped_hydro_cheaper",
    "effect": {
     "published": [
-     {"case": "C16/high", "change_pct": 0.609, "why": "dearer batteries, pumped hydro 75% dearer: the pumped hydro part has no effect because none is built"}
+     {
+      "case": "C16/high",
+      "change_pct": 0.609,
+      "why": "dearer batteries, pumped hydro 75% dearer: the pumped hydro part has no effect because none is built"
+     }
     ],
-    "summary": "Nil for Renewable 70%: its pumped hydro is the existing and committed plant in CSIRO's data, which is kept at no cost."
+    "summary": "Nil for Renewable 70%: its pumped hydro is the existing and committed plant in CSIRO's data, which, like every existing asset, carries no capital cost."
    },
-   "gap": {"case": "C16/phes_record on Renewable 90% to 97%: pumped hydro at twice CSIRO's cost", "why": "Only systems that build new pumped hydro are affected."},
-   "confidence": "medium"
+   "gap": {
+    "case": "C16/phes_record on Renewable 90% to 97%: pumped hydro at twice CSIRO's cost",
+    "why": "Only systems that build new pumped hydro are affected."
+   },
+   "confidence": "medium",
+   "accounting": "In CSIRO's model, capital and fixed running costs are charged only on new build. Every existing or committed asset carries neither: existing hydro, all existing and committed pumped hydro (Snowy 2.0, Kidston, Wivenhoe and the rest), the transmission links already in its data, and home batteries. So Snowy 2.0 at no cost is a consistent accounting choice, not a judgement about Snowy, and is not counted as a difference from the record. The pumped hydro verdict rests on what new schemes cost.",
+   "card": {
+    "record_line": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, though the Kidston scheme is in line. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
+    "sources": [
+     {
+      "name": "Queensland Government, Borumba",
+      "link": "https://statements.qld.gov.au/statements/101678"
+     },
+     {
+      "name": "Queensland Coordinator-General, Kidston",
+      "link": "https://coordinatorgeneral.qld.gov.au/projects/find-a-project/completed-projects/kidston-pumped-storage-hydro-project"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C17",
@@ -526,8 +1415,22 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Low-emissions hydrogen worldwide", "value": "Less than 1% of hydrogen production", "kind": "observed production", "source": "IEA Global Hydrogen Review 2025", "link": "https://www.iea.org/reports/global-hydrogen-review-2025/executive-summary", "primary": true},
-    {"what": "Cost of hydrogen made from onshore wind, 2024", "value": "€3.42 to €24.85 per kg: at least about $40 per GJ", "kind": "observed costs", "source": "IEA data, compiled by the EU energy regulators' agency ACER", "link": "https://aegis.acer.europa.eu/chest/dataitems/972/view", "primary": false}
+    {
+     "what": "Low-emissions hydrogen worldwide",
+     "value": "Less than 1% of hydrogen production",
+     "kind": "observed production",
+     "source": "IEA Global Hydrogen Review 2025",
+     "link": "https://www.iea.org/reports/global-hydrogen-review-2025/executive-summary",
+     "primary": true
+    },
+    {
+     "what": "Cost of hydrogen made from onshore wind, 2024",
+     "value": "€3.42 to €24.85 per kg: at least about $40 per GJ",
+     "kind": "observed costs",
+     "source": "IEA data, compiled by the EU energy regulators' agency ACER",
+     "link": "https://aegis.acer.europa.eu/chest/dataitems/972/view",
+     "primary": false
+    }
    ],
    "record_summary": "Hydrogen from renewables is rare, and even the cheapest today costs about 1.5 to 1.7 times CSIRO's 2050 price.",
    "verdict": "no_record",
@@ -536,12 +1439,30 @@
    "tilt_code": "none",
    "effect": {
     "published": [
-     {"case": "C17/no_hydrogen", "change_pct": 0.0, "why": "Renewable 70% uses no hydrogen"}
+     {
+      "case": "C17/no_hydrogen",
+      "change_pct": 0.0,
+      "why": "Renewable 70% uses no hydrogen"
+     }
     ],
     "summary": "Nil for Renewable 70%. The phes159 case used Snowy 2.0's 2023 cost ($34 per kWh); Snowy's October 2026 figure is $63."
    },
-   "gap": {"case": "C17 on Renewable 95% and 97%", "why": "Only those systems use hydrogen."},
-   "confidence": "not applicable"
+   "gap": {
+    "case": "C17 on Renewable 95% and 97%",
+    "why": "Only those systems use hydrogen."
+   },
+   "confidence": "not applicable",
+   "card": {
+    "record_line": "Hydrogen made from renewables is under 1% of the world's hydrogen today, and even the cheapest costs 1.5 times CSIRO's 2050 price or more. Its cost in 2050 is a forecast.",
+    "sources": [
+     {
+      "name": "International Energy Agency, Global Hydrogen Review 2025",
+      "link": "https://www.iea.org/reports/global-hydrogen-review-2025/executive-summary"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C18",
@@ -553,7 +1474,14 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "NEM reliability", "value": "The market has historically been more reliable than the 0.002% standard; no unserved energy in 2023-24 and one load-shedding event in 2024-25, with the standard still met", "kind": "observed outcomes", "source": "AEMC Reliability Panel", "link": "https://www.aemc.gov.au/sites/default/files/2026-05/RASR%20FY2025%20-%20Final%20report_0.pdf", "primary": true}
+    {
+     "what": "NEM reliability",
+     "value": "The market has historically been more reliable than the 0.002% standard; no unserved energy in 2023-24 and one load-shedding event in 2024-25, with the standard still met",
+     "kind": "observed outcomes",
+     "source": "AEMC Reliability Panel",
+     "link": "https://www.aemc.gov.au/sites/default/files/2026-05/RASR%20FY2025%20-%20Final%20report_0.pdf",
+     "primary": true
+    }
    ],
    "record_summary": "Unserved energy has been close to nil.",
    "verdict": "in_line",
@@ -562,12 +1490,27 @@
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C18/unserved_energy", "change_pct": 0.0, "why": "allowing the standard's 0.002% unmet demand"}
+     {
+      "case": "C18/unserved_energy",
+      "change_pct": 0.0,
+      "why": "allowing the standard's 0.002% unmet demand"
+     }
     ],
     "summary": "Nil."
    },
    "gap": null,
-   "confidence": "firm"
+   "confidence": "firm",
+   "card": {
+    "record_line": "The grid has met almost all demand: none went unmet in 2023-24, and one load-shedding event in 2024-25 still left it within the standard.",
+    "sources": [
+     {
+      "name": "AEMC Reliability Panel",
+      "link": "https://www.aemc.gov.au/sites/default/files/2026-05/RASR%20FY2025%20-%20Final%20report_0.pdf"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   },
   {
    "id": "C19",
@@ -579,25 +1522,61 @@
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
-    {"what": "Large-scale generation commissioned in Australia, 2025", "value": "3.3 GW (including 2 GW of solar farms, so at most about 1.3 GW of wind); 1.4 GW in the first half of 2026", "kind": "built projects", "source": "Clean Energy Council, via pv magazine", "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/", "primary": false}
+    {
+     "what": "Large-scale generation commissioned in Australia, 2025",
+     "value": "3.3 GW (including 2 GW of solar farms, so at most about 1.3 GW of wind); 1.4 GW in the first half of 2026",
+     "kind": "built projects",
+     "source": "Clean Energy Council, via pv magazine",
+     "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/",
+     "primary": false
+    }
    ],
    "record_summary": "Australia built 3.3 GW of large wind and solar in 2025, more than the 2.6 GW a year Renewable 70% needs; wind alone, at most 1.3 GW, was below the 1.8 GW a year needed.",
    "verdict": "in_line",
    "parts": [
-    {"part": "wind and solar together", "verdict": "in_line", "note": "2.6 GW a year needed; 3.3 GW built in 2025"},
-    {"part": "wind alone", "verdict": "looks_lower", "note": "1.8 GW a year needed; at most 1.3 GW built in 2025"}
+    {
+     "part": "wind and solar together",
+     "verdict": "in_line",
+     "note": "2.6 GW a year needed; 3.3 GW built in 2025"
+    },
+    {
+     "part": "wind alone",
+     "verdict": "looks_lower",
+     "note": "1.8 GW a year needed; at most 1.3 GW built in 2025"
+    }
    ],
    "verdict_text": "The total build rate is in line with what was built in 2025. Wind would need to go up faster than in 2025.",
    "tilt": "Neither way overall; a wind limit would make renewables-heavy systems dearer.",
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C19/build_cap", "change_pct": 0.0, "why": "a cap of 6 GW a year never binds"}
+     {
+      "case": "C19/build_cap",
+      "change_pct": 0.0,
+      "why": "a cap of 6 GW a year never binds"
+     }
     ],
     "summary": "Nil: a cap at 2025's pace (about 79 GW by 2050) would not bind either, because Renewable 70% needs 63.4 GW."
    },
-   "gap": {"case": "C19/wind_cap: wind alone capped at 1.3 to 2 GW a year; and the build cap on Renewable 90% to 97%", "why": "Wind is the part the record says is slow."},
-   "confidence": "medium"
+   "gap": {
+    "case": "C19/wind_cap: wind alone capped at 1.3 to 2 GW a year; and the build cap on Renewable 90% to 97%",
+    "why": "Wind is the part the record says is slow."
+   },
+   "confidence": "medium",
+   "card": {
+    "record_line": "Australia finished 3.3 GW of large wind and solar farms in 2025, more than the 2.6 GW a year the 70% grid needs. Wind alone was at most about 1.3 GW, below the 1.8 GW a year it needs.",
+    "sources": [
+     {
+      "name": "Clean Energy Council, via pv magazine",
+      "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/"
+     }
+    ],
+    "nearest": [
+     "C19/wind_cap_1_3",
+     "C19/wind_cap_1_5"
+    ],
+    "nearest_note": "Wind limited to recent paces."
+   }
   },
   {
    "id": "C20",
@@ -609,8 +1588,22 @@
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
-    {"what": "How Australia sets electricity policy", "value": "A target of 82% renewable electricity by 2030, pursued through the Capacity Investment Scheme's tenders", "kind": "policy", "source": "IEA policy database", "link": "https://www.iea.org/policies/21244-capacity-investment-scheme", "primary": true},
-    {"what": "Carbon price", "value": "Repealed in July 2014", "kind": "policy", "source": "Clean Energy Legislation (Carbon Tax Repeal) Act 2014", "link": "https://www.legislation.gov.au/C2014A00083/asmade/text", "primary": true}
+    {
+     "what": "How Australia sets electricity policy",
+     "value": "A target of 82% renewable electricity by 2030, pursued through the Capacity Investment Scheme's tenders",
+     "kind": "policy",
+     "source": "IEA policy database",
+     "link": "https://www.iea.org/policies/21244-capacity-investment-scheme",
+     "primary": true
+    },
+    {
+     "what": "Carbon price",
+     "value": "Repealed in July 2014",
+     "kind": "policy",
+     "source": "Clean Energy Legislation (Carbon Tax Repeal) Act 2014",
+     "link": "https://www.legislation.gov.au/C2014A00083/asmade/text",
+     "primary": true
+    }
    ],
    "record_summary": "Australia steers its grid with share targets, not a carbon price.",
    "verdict": "in_line",
@@ -619,29 +1612,78 @@
    "tilt_code": "neutral",
    "effect": {
     "published": [
-     {"case": "C20/no_target", "change_pct": -0.117, "why": "no target and no price"}
+     {
+      "case": "C20/no_target",
+      "change_pct": -0.117,
+      "why": "no target and no price"
+     }
     ],
     "summary": "The carbon price cases (+1.6% to +22.1%) are alternatives to today's policy, not the record."
    },
    "gap": null,
-   "confidence": "firm"
+   "confidence": "firm",
+   "card": {
+    "record_line": "Australia steers its grid with targets, such as 82% renewable electricity by 2030, not a carbon price, which ended in 2014. CSIRO's fixed share works the same way.",
+    "sources": [
+     {
+      "name": "International Energy Agency, policy database",
+      "link": "https://www.iea.org/policies/21244-capacity-investment-scheme"
+     },
+     {
+      "name": "Federal Register of Legislation",
+      "link": "https://www.legislation.gov.au/C2014A00083/asmade/text"
+     }
+    ],
+    "nearest": [],
+    "nearest_note": ""
+   }
   }
  ],
  "biggest_mismatches": {
   "rule": "Verdicts looks_lower or looks_higher, ranked by the size of the effect on Renewable 70%'s 2050 cost nearest the record (published where there is a case, otherwise the same-build estimate).",
   "ranked": [
-   {"id": "C11", "direction": "looks_lower", "effect": "+5.6% published (C11 high); at the zone record alone, at most +5.6% to +7.3%"},
-   {"id": "C05", "direction": "looks_higher", "effect": "transmission financed at 4% to 5%: at least -1.6% to -2.3% (estimate)"},
-   {"id": "C04", "direction": "looks_higher", "effect": "coal and gas over 36 to 40 years: at least -1.2% to -1.7% (estimate); nuclear over 60 years: -2.1% on top of the first plants (published)"}
+   {
+    "id": "C11",
+    "direction": "looks_lower",
+    "effect": "+5.6% published (both kinds of transmission doubled); at the like-for-like zone record (about 2.0 times), at most +4.9% (range +3.1% to +5.4%) (estimate)"
+   },
+   {
+    "id": "C05",
+    "direction": "looks_higher",
+    "effect": "transmission financed at 4% to 5%: at least -1.6% to -2.3% (estimate)"
+   },
+   {
+    "id": "C04",
+    "direction": "looks_higher",
+    "effect": "coal and gas over 36 to 40 years: at least -1.2% to -1.7% (estimate); nuclear over 60 years: -2.1% on top of the first plants (published)"
+   }
   ],
   "next": [
-   {"id": "C13", "direction": "looks_lower", "effect": "+0.8% (published)"},
-   {"id": "C10", "direction": "looks_lower", "effect": "not measured"},
-   {"id": "C16", "direction": "looks_lower", "effect": "nil for Renewable 70%"}
+   {
+    "id": "C13",
+    "direction": "looks_lower",
+    "effect": "+0.8% (published)"
+   },
+   {
+    "id": "C10",
+    "direction": "looks_lower",
+    "effect": "not measured"
+   },
+   {
+    "id": "C16",
+    "direction": "looks_lower",
+    "effect": "nil for Renewable 70%"
+   }
   ],
   "largest_in_range": [
-   {"id": "C02", "effect": "+20.3% at the US record, -4.4% at the UAE record, on top of the first plants"},
-   {"id": "C08", "effect": "a typical weather year: -2.8% (median of 14 observed years)"}
+   {
+    "id": "C02",
+    "effect": "+20.3% at the US record, -4.4% at the UAE record, on top of the first plants"
+   },
+   {
+    "id": "C08",
+    "effect": "a typical weather year: -2.8% (median of 14 observed years)"
+   }
   ]
  }
 }

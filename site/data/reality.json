@@ -1,0 +1,594 @@
+{
+ "about": "Reality-check preview (not linked from the menu). Built by scripts/build_reality.py from data/assumptions/reality-check.json and site/data/site.json; double-checked results only.",
+ "base": {
+  "label": "70% renewables",
+  "average_cost": 127.4,
+  "annual_cost_m": 32149.0
+ },
+ "groups": [
+  {
+   "key": "differs",
+   "title": "Differs from the record",
+   "ids": [
+    "C04",
+    "C05",
+    "C10",
+    "C11",
+    "C13",
+    "C16"
+   ]
+  },
+  {
+   "key": "unmeasured",
+   "title": "Differs, not yet measured",
+   "ids": [
+    "C06"
+   ]
+  },
+  {
+   "key": "in_line",
+   "title": "In line with the record",
+   "ids": [
+    "C01",
+    "C02",
+    "C03",
+    "C08",
+    "C09",
+    "C18",
+    "C19",
+    "C20"
+   ]
+  },
+  {
+   "key": "no_record",
+   "title": "No record to compare yet",
+   "ids": [
+    "C07",
+    "C12",
+    "C14",
+    "C15",
+    "C17"
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "id": "C04",
+   "title": "Pay-off period",
+   "heading": "How long power plants are paid off over",
+   "csiro": "25 to 30 years.",
+   "verdict": "looks_higher",
+   "verdict_label": "Makes the cost look higher than the record suggests",
+   "arrow": "Going by the record would lower the cost",
+   "record": "Coal and gas plants usually close after 36 to 40 years, and Liddell ran 52. Most US nuclear plants are licensed for 60 years, some for 80. CSIRO pays these plants off over 25 to 30 years, and pumped hydro over 40.",
+   "sources": [
+    {
+     "name": "Australian Energy Council",
+     "link": "https://www.energycouncil.com.au/analysis/bittersweet-farewell-to-liddell"
+    },
+    {
+     "name": "US Department of Energy",
+     "link": "https://www.energy.gov/ne/articles/80-club-celebrating-americas-longest-serving-nuclear-reactors"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "by_record",
+     "label": "Lives as plants have run",
+     "full_label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
+     "status": "not_run"
+    },
+    {
+     "case": "nuclear_60",
+     "label": "60-year nuclear life",
+     "full_label": "If nuclear plants are paid off over 60 years",
+     "status": "checked",
+     "change_pct": -2.054,
+     "annual_change_m": -660.0,
+     "average_cost": 139.36,
+     "on_top_of": {
+      "label": "building the first plants",
+      "change_pct": 11.441
+     }
+    }
+   ],
+   "nearest_note": "Lives as plants have actually run; and nuclear over 60 years."
+  },
+  {
+   "id": "C05",
+   "title": "Cost of borrowing",
+   "heading": "The cost of borrowing (the discount rate)",
+   "csiro": "7% a year, after inflation.",
+   "verdict": "looks_higher",
+   "verdict_label": "Makes the cost look higher than the record suggests",
+   "arrow": "Going by the record would lower the cost",
+   "record": "The regulator lets the NSW transmission company earn 5.88% a year before inflation; CSIRO charges new lines 7% a year after inflation. There is no public record of what investors in power stations pay.",
+   "sources": [
+    {
+     "name": "Australian Energy Regulator, letter to Transgrid, December 2025",
+     "link": "https://www.aer.gov.au/system/files/2025-12/AER%20-%20Letter%20to%20Transgrid%20-%20network%20support%20pass%20through%20-%20December%202025.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "tx_5",
+     "label": "Transmission at 5%",
+     "full_label": "Transmission lines paid off at 5% a year, as a regulated network is; everything else at 7%",
+     "status": "not_run"
+    },
+    {
+     "case": "tx_4",
+     "label": "Transmission at 4%",
+     "full_label": "Transmission lines paid off at 4% a year; everything else at 7%",
+     "status": "not_run"
+    }
+   ],
+   "nearest_note": "Transmission alone at a regulated network's rate."
+  },
+  {
+   "id": "C10",
+   "title": "Number of regions",
+   "heading": "How many regions the model uses",
+   "csiro": "15 regions.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions.",
+   "sources": [
+    {
+     "name": "AEMO, 2025 Enhanced Locational Information Report",
+     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C11",
+   "title": "Transmission cost",
+   "heading": "The cost of transmission lines",
+   "csiro": "AEMO's published costs.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like. The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
+   "sources": [
+    {
+     "name": "Australian Energy Regulator, Central-West Orana determination",
+     "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf"
+    },
+    {
+     "name": "VicGrid and Transgrid, letter to the regulator on VNI West",
+     "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "rez_record",
+     "label": "At the real-world record",
+     "full_label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+     "status": "not_run"
+    }
+   ],
+   "nearest_note": "Transmission costs at the real-world record."
+  },
+  {
+   "id": "C13",
+   "title": "Gas price and supply",
+   "heading": "Gas price and supply",
+   "csiro": "Mid-range price, unlimited gas.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "Gas contracts have been about $12 to $15 a gigajoule since 2022-23, in line with CSIRO's $13.39. But gas hasn't been unlimited: in 2022 it reached $55 in Victoria, and in June the electricity market was suspended.",
+   "sources": [
+    {
+     "name": "ACCC gas inquiry",
+     "link": "https://www.accc.gov.au/media-release/more-gas-contracted-under-long-term-agreements-as-prices-remain-stable"
+    },
+    {
+     "name": "AEMO",
+     "link": "https://www.aemo.com.au/newsroom/speeches-and-presentations/aemo-ceo-speaks-at-the-clean-energy-summit"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "supply_cap",
+     "label": "Gas limited to its 2022 level",
+     "full_label": "A limit on how much gas can be burned",
+     "status": "checked",
+     "change_pct": 0.761,
+     "annual_change_m": 245.0,
+     "average_cost": 128.37
+    }
+   ],
+   "nearest_note": "Gas power held to the 2022 level."
+  },
+  {
+   "id": "C16",
+   "title": "Storage costs",
+   "heading": "Battery and pumped hydro costs",
+   "csiro": "CSIRO's central projection.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, though the Kidston scheme is in line. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
+   "sources": [
+    {
+     "name": "Queensland Government, Borumba",
+     "link": "https://statements.qld.gov.au/statements/101678"
+    },
+    {
+     "name": "Queensland Coordinator-General, Kidston",
+     "link": "https://coordinatorgeneral.qld.gov.au/projects/find-a-project/completed-projects/kidston-pumped-storage-hydro-project"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C06",
+   "title": "Time steps",
+   "heading": "How finely the model looks at time",
+   "csiro": "2-hour steps, a snapshot at the end of each.",
+   "verdict": "differs_unmeasured",
+   "verdict_label": "Differs from the record; effect not yet measured",
+   "arrow": "",
+   "record": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Which way this moves the cost hasn't been measured yet.",
+   "sources": [
+    {
+     "name": "AEMO, five-minute settlement",
+     "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C01",
+   "title": "First nuclear plants",
+   "heading": "If the first nuclear plants are built",
+   "csiro": "No nuclear. If built, the first plant costs 120% extra.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "Recent first nuclear plants in the US, UK and France cost about $13,000 to $24,000 per kilowatt; the UAE's first plant, built by a Korean company, about $6,000 to $7,000. CSIRO's first plant, about $21,000, sits inside that range.",
+   "sources": [
+    {
+     "name": "Cour des comptes (France's national auditor), Flamanville 3",
+     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
+    },
+    {
+     "name": "ENEC (owner of the UAE's Barakah plant)",
+     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "low",
+     "label": "Built, no extra cost for being first",
+     "full_label": "The first nuclear plants are built, with no extra cost for being first",
+     "status": "checked",
+     "change_pct": 3.04,
+     "annual_change_m": 977.0,
+     "average_cost": 131.27
+    },
+    {
+     "case": "high",
+     "label": "Built, the first costing 160% more",
+     "full_label": "The first nuclear plants are built, with the first costing 160% more",
+     "status": "checked",
+     "change_pct": 14.241,
+     "annual_change_m": 4579.0,
+     "average_cost": 145.54
+    }
+   ],
+   "nearest_note": "The record runs between these two results."
+  },
+  {
+   "id": "C02",
+   "title": "Nuclear build cost",
+   "heading": "What a nuclear plant costs to build",
+   "csiro": "About $9,600 per kilowatt.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "No Western country has built a repeat nuclear plant lately. Recent Western first builds cost 1.4 to 2.5 times CSIRO's figure; the UAE's plants cost a little over half of it.",
+   "sources": [
+    {
+     "name": "ENEC (owner of the UAE's Barakah plant)",
+     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+    },
+    {
+     "name": "Cour des comptes (France's national auditor), Flamanville 3",
+     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "low",
+     "label": "$6,700/kW for all",
+     "full_label": "If every nuclear plant, the first ones included, costs $6,700 per kilowatt",
+     "status": "checked",
+     "change_pct": -4.371,
+     "annual_change_m": -1405.0,
+     "average_cost": 136.41,
+     "on_top_of": {
+      "label": "building the first plants at CSIRO's costs",
+      "change_pct": 11.441
+     }
+    },
+    {
+     "case": "high",
+     "label": "$24,000/kW for all",
+     "full_label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
+     "status": "checked",
+     "change_pct": 20.329,
+     "annual_change_m": 6536.0,
+     "average_cost": 167.88,
+     "on_top_of": {
+      "label": "building the first plants at CSIRO's costs",
+      "change_pct": 11.441
+     }
+    }
+   ],
+   "nearest_note": "Near the UAE's cost and near the US cost."
+  },
+  {
+   "id": "C03",
+   "title": "Nuclear running time",
+   "heading": "How much of the time nuclear plants run",
+   "csiro": "Up to 90% of the time.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "The world's nuclear plants ran 83% of the year in 2024, and US plants 92%. CSIRO lets new plants run up to 90%.",
+   "sources": [
+    {
+     "name": "World Nuclear Association, World Nuclear Performance Report 2025",
+     "link": "https://world-nuclear.org/news-and-media/press-statements/world-nuclear-performance-report-2025-nuclear-delivers-record-breaking-year-in-electricity-generation"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "world_average",
+     "label": "83%, the world average",
+     "full_label": "If nuclear plants run at most 83% of the time, the world average",
+     "status": "checked",
+     "change_pct": 0.297,
+     "annual_change_m": 95.0,
+     "average_cost": 142.35,
+     "on_top_of": {
+      "label": "building the first plants",
+      "change_pct": 11.441
+     }
+    }
+   ],
+   "nearest_note": "At the world average."
+  },
+  {
+   "id": "C08",
+   "title": "Weather year",
+   "heading": "Which year's weather",
+   "csiro": "2011, a costly year for the grid.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but in the other 14 years the same grid would cost 0.7% to 5.4% less.",
+   "sources": [
+    {
+     "name": "CSIRO's own weather and demand data, 2011 to 2025",
+     "link": "https://doi.org/10.25919/kqv8-7m04"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "2017",
+     "label": "2017 weather",
+     "full_label": "The weather of 2017",
+     "status": "checked",
+     "change_pct": -0.702,
+     "annual_change_m": -257.0,
+     "average_cost": 126.51
+    },
+    {
+     "case": "2019",
+     "label": "2019 weather",
+     "full_label": "The weather of 2019, a year with plenty of sun and wind",
+     "status": "checked",
+     "change_pct": -5.402,
+     "annual_change_m": -1782.0,
+     "average_cost": 120.52
+    }
+   ],
+   "nearest_note": "The other 14 observed years fall between these."
+  },
+  {
+   "id": "C09",
+   "title": "Coal and gas limits",
+   "heading": "Limits on coal and gas plants, and the coal price",
+   "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "Australia's black coal plants ran 62% of the year on average over the six years to 2024-25. CSIRO lets new coal run at most 64%.",
+   "sources": [
+    {
+     "name": "AEMO, 2025 Thermal Audit",
+     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/security_and_reliability/power_system_ops/2025-thermal-audit.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C18",
+   "title": "Reliability",
+   "heading": "How reliable the grid must be",
+   "csiro": "All demand met, plus a reserve.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "The grid has met almost all demand: none went unmet in 2023-24, and one load-shedding event in 2024-25 still left it within the standard.",
+   "sources": [
+    {
+     "name": "AEMC Reliability Panel",
+     "link": "https://www.aemc.gov.au/sites/default/files/2026-05/RASR%20FY2025%20-%20Final%20report_0.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C19",
+   "title": "Build speed",
+   "heading": "How fast we can build",
+   "csiro": "No limit on how fast wind and solar go up.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "Australia finished 3.3 GW of large wind and solar farms in 2025, more than the 2.6 GW a year the 70% grid needs. Wind alone was at most about 1.3 GW, below the 1.8 GW a year it needs.",
+   "sources": [
+    {
+     "name": "Clean Energy Council, via pv magazine",
+     "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "wind_cap_1_3",
+     "label": "Wind at the 2025 pace",
+     "full_label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
+     "status": "not_run"
+    },
+    {
+     "case": "wind_cap_1_5",
+     "label": "Wind at 1.5 GW a year",
+     "full_label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
+     "status": "not_run"
+    }
+   ],
+   "nearest_note": "Wind limited to recent paces."
+  },
+  {
+   "id": "C20",
+   "title": "Fixed or cheapest mix",
+   "heading": "A fixed mix, or the cheapest mix",
+   "csiro": "A fixed fossil share (30% here); no carbon price.",
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "Australia steers its grid with targets, such as 82% renewable electricity by 2030, not a carbon price, which ended in 2014. CSIRO's fixed share works the same way.",
+   "sources": [
+    {
+     "name": "International Energy Agency, policy database",
+     "link": "https://www.iea.org/policies/21244-capacity-investment-scheme"
+    },
+    {
+     "name": "Federal Register of Legislation",
+     "link": "https://www.legislation.gov.au/C2014A00083/asmade/text"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C07",
+   "title": "Grid stability cost",
+   "heading": "Keeping the grid stable",
+   "csiro": "An extra cost on wind and solar farms.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "South Australia's four grid-stabilising machines cost $166 million, and NSW's plan for ten about $6.3 billion. These are priced per project, not per kilowatt of wind and solar, so there is no figure to set against CSIRO's.",
+   "sources": [
+    {
+     "name": "Australian Energy Regulator, South Australia",
+     "link": "https://www.aer.gov.au/news/articles/news-releases/aer-approves-electranet-spending-south-australia-system-strength"
+    },
+    {
+     "name": "Australian Energy Regulator, NSW",
+     "link": "https://www.aer.gov.au/industry/registers/determinations/transgrid-system-strength-material-change-circumstances"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C12",
+   "title": "Technology costs",
+   "heading": "How fast technology costs fall",
+   "csiro": "CSIRO's central projection.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "Technology costs in 2050 are a forecast; there is no record to check them against yet.",
+   "sources": [
+    {
+     "name": "CSIRO, GenCost 2026-27 draft",
+     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C14",
+   "title": "Electricity use",
+   "heading": "How much electricity we use",
+   "csiro": "AEMO's central forecast.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "Electricity use in 2050 is a forecast; there is no record to check it against yet.",
+   "sources": [
+    {
+     "name": "CSIRO, GenCost 2026-27 draft",
+     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C15",
+   "title": "Rooftop solar and batteries",
+   "heading": "Rooftop solar and home batteries",
+   "csiro": "Outside the model; their cost isn't counted.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "Home batteries are spreading fast, with more than 600,000 sold under the federal rebate, but joining a virtual power plant is optional and few have. How many help the grid in 2050 is a forecast.",
+   "sources": [
+    {
+     "name": "Energy-Storage.news, reporting the Minister",
+     "link": "https://www.energy-storage.news/australias-cheaper-home-batteries-program-hits-16-8gwh-installed-capacity/"
+    },
+    {
+     "name": "Energy Magazine",
+     "link": "https://www.energymagazine.com.au/400000-home-batteries-installed-but-barely-a-vpp-in-sight/"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  },
+  {
+   "id": "C17",
+   "title": "Last few per cent",
+   "heading": "Backup for the last few per cent",
+   "csiro": "Hydrogen engines fill the gaps.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "Hydrogen made from renewables is under 1% of the world's hydrogen today, and even the cheapest costs 1.5 times CSIRO's 2050 price or more. Its cost in 2050 is a forecast.",
+   "sources": [
+    {
+     "name": "International Energy Agency, Global Hydrogen Review 2025",
+     "link": "https://www.iea.org/reports/global-hydrogen-review-2025/executive-summary"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": ""
+  }
+ ]
+}

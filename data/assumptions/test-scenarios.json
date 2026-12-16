@@ -1817,6 +1817,88 @@
       }
      ],
      "requires": []
+    },
+    "by_record": {
+     "label": "Lives as plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
+     "intent": {
+      "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper: so cost cannot be higher",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      }
+     ],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C04 record (thermal plants retire at 36 to 40 years on average; US nuclear licensed for 60 to 80; the Snowy scheme past 50). Nuclear is not allowed in Renewable 70%, so its life has no effect there",
+     "batch_r": true
     }
    }
   },
@@ -2533,6 +2615,60 @@
      ],
      "requires": [],
      "slider_pilot": true
+    },
+    "tx_5": {
+     "label": "Transmission alone financed at 5% a year after inflation; everything else at 7%",
+     "intent": {
+      "label": "Cheaper finance for transmission only: new interconnectors and renewable zone lines are paid off at 5% a year instead of 7%, as a regulated network is; power stations and storage stay at 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (transmission finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.727964
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.727964
+      }
+     ],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json. Done by scaling transmission's capital costs by the ratio of the annuity factors, 5% to 7% over 50 years with a 2-year build (0.727964): the same annual charge as a 5% rate, with every other technology's rate unchanged",
+     "batch_r": true
+    },
+    "tx_4": {
+     "label": "Transmission alone financed at 4% a year after inflation; everything else at 7%",
+     "intent": {
+      "label": "Cheaper finance for transmission only: new interconnectors and renewable zone lines are paid off at 4% a year instead of 7%, as a regulated network is; power stations and storage stay at 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (transmission finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.606909
+      }
+     ],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json. Done by scaling transmission's capital costs by the ratio of the annuity factors, 4% to 7% over 50 years with a 2-year build (0.606909): the same annual charge as a 4% rate, with every other technology's rate unchanged",
+     "batch_r": true
     }
    }
   },
@@ -3377,6 +3513,33 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "rez_record": {
+     "label": "Renewable zone transmission cost x2.0 (like-for-like Central-West Orana record), interconnector cost x1.12 (VNI West's latest estimate)",
+     "intent": {
+      "label": "Dearer transmission at the record: renewable zone lines cost twice as much, as the first contracted zone did like for like, and new interconnectors 12% more, as VNI West's latest estimate does.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.12
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C11 like_for_like",
+     "batch_r": true
     }
    }
   },
@@ -4659,6 +4822,54 @@
        "mw": 144000.0
       }
      }
+    },
+    "wind_cap_1_3": {
+     "label": "New onshore wind capped at 31.2 GW (1.3 GW a year for 24 years); solar uncapped",
+     "intent": {
+      "label": "A build limit on wind alone: new onshore wind may total at most 31.2 GW, as if built at 1.3 GW a year from 2027 to 2050; solar is not limited.",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C19 record (at most about 1.3 GW of wind commissioned in 2025, Clean Energy Council). Applied as one cumulative cap on the snapshot, like build_cap. Renewable 70% builds 42.5 GW of wind, so it binds",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "batch_r": true
+    },
+    "wind_cap_1_5": {
+     "label": "New onshore wind capped at 36 GW (1.5 GW a year for 24 years); solar uncapped",
+     "intent": {
+      "label": "A build limit on wind alone: new onshore wind may total at most 36 GW, as if built at 1.5 GW a year from 2027 to 2050; solar is not limited.",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C19 record (at most about 1.3 GW of wind commissioned in 2025, Clean Energy Council). Applied as one cumulative cap on the snapshot, like build_cap. Renewable 70% builds 42.5 GW of wind, so it binds",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "batch_r": true
     }
    }
   },
