@@ -56,7 +56,8 @@ def resolve_types(table: str, version: int, csv_path: str, columns: list[str]) -
         inferred = schema.infer_types(csv_path, columns)
         types = {c: by_name.get(c, inferred[c]) for c in columns}
         new = [c for c in columns if c not in by_name]
-        return types, [f"{table} version {version} is not in schemas.json (new columns {new})"], None
+        return types, [f"{table} version {version} is not in schemas.json (new columns {new})"], \
+            {"table": table, "version": version, "columns": types, "inferred": new}
     missing = [c for c in columns if c not in known]
     if missing:
         inferred = schema.infer_types(csv_path, columns)

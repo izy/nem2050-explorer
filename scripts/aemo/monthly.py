@@ -164,12 +164,14 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
                                         mode="standing" if kind == "standing" else "monthly",
                                         source_id=f"{source_id}_{len(outs)}", month=month)
                 outs.append(out)
+                nv = out.get("new_version")
+                if history and nv:  # an old version, columns new to us included: recorded, added to schemas.json after the load
+                    out["surprises"] = [x for x in out["surprises"] if not x.startswith(f"{table} version {nv['version']} is not in schemas.json")]
                 record["surprises"] += out["surprises"]
-                if out.get("new_version"):
-                    nv = out["new_version"]
+                if nv:
                     if not any(v["table"] == nv["table"] and v["version"] == nv["version"] for v in record.setdefault("new_versions", [])):
                         record["new_versions"].append(nv)
-                    if not history:  # in the monthly update a version we haven't listed is news; in history it's expected
+                    if not history and not nv.get("inferred"):  # in the monthly update a version we haven't listed is news
                         record["surprises"].append(f"{table} version {nv['version']} is not in schemas.json (columns known from other versions)")
                 info["rows"] += out["rows"]
                 if out.get("outside_month"):
@@ -198,7 +200,9 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
     if code != 3:
         start = date.fromisoformat(month + "-01")
         end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
-        problems, summary = checks.check_store(args.store, [t for t in tables if t in record["tables"]], start, end)
+        # Tables the archive doesn't have this month already have their problem: don't add a missing day for each.
+        absent = {p["table"] for p in record["problems"] if p["kind"] == "not in archive"}
+        problems, summary = checks.check_store(args.store, [t for t in tables if t in record["tables"] and t not in absent], start, end)
         record["problems"] += problems
         record["checks"] = summary
     if code == 0 and (record["problems"] or record["surprises"]):
