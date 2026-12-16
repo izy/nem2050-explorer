@@ -328,8 +328,8 @@ def main() -> int:
     if args.check:
         plan = json.loads(args.check.read_text())
         for cid, sysdef in plan["settings"].items():
-            if cid == "base":
-                continue
+            if cid == "base" or sysdef.get("setting") is None:
+                continue  # a price no slider has (C07, C17, nuclear-only lives): still a candidate, not checkable here
             t, c = cid.split(":")
             case = overrides.get_case(tests, t, c)
             pd_, sv = case_data(sv0, raw, case)
