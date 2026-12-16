@@ -1,0 +1,61 @@
+# Proves the two R2 keys (scripts/aemo_r2.py check): the write key writes a small test object and
+# lists it, the read key reads it back unchanged and is refused writing and deleting, the write key
+# deletes it. Also reports the bucket's size by folder. Started by hand; touches nothing else.
+#
+# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_* and R2_AEMO_READ_*, both scoped to the nem2050-aemo
+# bucket. GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
+name: aemo-r2-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Check the keys
+        env:
+          R2_WRITE_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+          R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+          R2_READ_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+        run: python3 -I scripts/aemo_r2.py check --run-id "${{ github.run_id }}" --out record/run-record.json
+
+      - name: Summary
+        if: always()
+        run: |
+          python3 -I - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              r = json.load(open("record/run-record.json"))
+          except (OSError, ValueError):
+              print("## R2 key check\n\nNo record."); raise SystemExit
+          print("## R2 key check: " + ("passed" if r["ok"] else "FAILED") + "\n")
+          for s in r["steps"]:
+              print(f"- {'ok' if s['as_expected'] else 'NOT AS EXPECTED'}: {s['step']} ({s['detail']})")
+          b = r.get("bucket", {})
+          print(f"\nBucket: {b.get('total_bytes', 0) / 1e9:.3f} GB of the {b.get('guard_bytes', 0) / 1e9:.0f} GB guard")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 30

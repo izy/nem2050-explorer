@@ -14,6 +14,7 @@ Exit codes as daily.py: 0 good, 2 a check or comparison failed or a schema surpr
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -40,7 +41,7 @@ def tables_for_month(month: str, only: list[str] | None = None) -> list[str]:
     return out
 
 
-def find_sources(month: str, tables: list[str], fetch) -> dict[str, list[dict]]:
+def find_sources(month: str, tables: list[str], fetch, fetch_range=None) -> dict[str, list[dict]]:
     """For each table, the archive file(s) holding it: {'url', 'size', 'name'} or a whole-month member."""
     cat = schema.catalog()["mmsdm"]
     y, m = int(month[:4]), int(month[5:7])
@@ -55,9 +56,12 @@ def find_sources(month: str, tables: list[str], fetch) -> dict[str, list[dict]]:
         year_folder = f"{cat['base']}{y}/"
         whole = next((f for f in nemweb.list_folder(year_folder, fetch) if f.name.upper() == f"MMSDM_{y}_{m:02d}.ZIP"), None)
         if whole is not None:
+            names = nemweb.remote_zip_names(whole.url, whole.size, fetch_range)
             for t in tables:
-                found[t].append({"name": f"{whole.name}:{t}", "url": whole.url, "size": whole.size, "member_table": t,
-                                 "member_suffix": f"/PUBLIC_DVD_{t}_{y}{m:02d}010000.zip"})
+                suffix = f"/PUBLIC_DVD_{t}_{y}{m:02d}010000.zip"
+                if any(n.upper().endswith(suffix.upper()) for n in names):
+                    found[t].append({"name": f"{whole.name}:{t}", "url": whole.url, "size": whole.size, "member_table": t,
+                                     "member_suffix": suffix})
     for t in found:
         found[t].sort(key=lambda s: s.get("part", 0))
     return found
@@ -98,6 +102,7 @@ def compare(daily: dict[str, dict], archive: dict[str, dict]) -> tuple[list[dict
 
 def run(args, fetch=nemweb.get, fetch_range=None) -> int:
     started = time.monotonic()
+    nemweb._REMOTE_ZIPS.clear()
     month = args.month
     if not re.fullmatch(r"\d{4}-\d{2}", month):
         raise SystemExit("--month: YYYY-MM")
@@ -106,8 +111,20 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
     code = 0
     tables = tables_for_month(month, args.tables.split(",") if args.tables else None)
     gaps = checks.known_gaps()
+    history = getattr(args, "history", False)
+    if getattr(args, "skip_if_stored", False):
+        stored = [t for t in tables if (store.month_closed(args.store, t, month) if schema.catalog()["tables"][t]["kind"] == "interval"
+                                        else bool(glob.glob(os.path.join(store.parquet_root(args.store), t, "version=*", f"snapshot={month}", "*.parquet"))))]
+        if stored and len(stored) == len([t for t in tables if (t, month) not in gaps]):
+            record.update(exit_code=0, seconds=0.0, summary=f"{month}: already stored", skipped=True)
+            if args.record:
+                os.makedirs(os.path.dirname(os.path.abspath(args.record)), exist_ok=True)
+                with open(args.record, "w") as fh:
+                    json.dump(record, fh, indent=1, default=str)
+            print(record["summary"])
+            return 0
     try:
-        sources = find_sources(month, tables, fetch)
+        sources = find_sources(month, tables, fetch, fetch_range)
     except nemweb.Refused as e:
         record["refused"] = {"url": e.url, "code": e.code}
         sources, code = {}, 3
@@ -131,6 +148,9 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
                 record["refused"] = {"url": e.url, "code": e.code}
                 code = 3
                 break
+            except FileNotFoundError as e:  # listed, then not there (moved or deleted between listing and download)
+                record["problems"].append({"table": table, "day": month, "kind": "not in archive", "detail": str(e)[:200]})
+                continue
             parts = aemocsv.split([(n, d) for n, d, _, _ in loaded], os.path.join(tmp, "split"),
                                   want={tuple(schema.catalog()["tables"][table]["irow"])})
             for n, d, size, sha in loaded:
@@ -145,6 +165,12 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
                                         source_id=f"{source_id}_{len(outs)}", month=month)
                 outs.append(out)
                 record["surprises"] += out["surprises"]
+                if out.get("new_version"):
+                    nv = out["new_version"]
+                    if not any(v["table"] == nv["table"] and v["version"] == nv["version"] for v in record.setdefault("new_versions", [])):
+                        record["new_versions"].append(nv)
+                    if not history:  # in the monthly update a version we haven't listed is news; in history it's expected
+                        record["surprises"].append(f"{table} version {nv['version']} is not in schemas.json (columns known from other versions)")
                 info["rows"] += out["rows"]
                 if out.get("outside_month"):
                     info["outside_month"] = info.get("outside_month", 0) + out["outside_month"]
@@ -168,6 +194,7 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
         if code == 3:
             break
     # Coverage of the whole month after the swap.
+    store.refresh_coverage(args.store)
     if code != 3:
         start = date.fromisoformat(month + "-01")
         end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
@@ -209,6 +236,9 @@ def main(argv=None) -> int:
     p.add_argument("--month", default="", help="YYYY-MM (default: the newest month in AEMO's archive)")
     p.add_argument("--tables", default="", help="comma-separated tables (default all)")
     p.add_argument("--record", default="")
+    p.add_argument("--history", action="store_true",
+                   help="backfill: table versions older than schemas.json are expected (recorded, not surprises)")
+    p.add_argument("--skip-if-stored", action="store_true", help="do nothing if every table of the month is already stored")
     a = p.parse_args(argv)
     if not a.month:
         a.month = latest_month()

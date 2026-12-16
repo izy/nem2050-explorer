@@ -36,6 +36,21 @@ def sources_for(names: list[str] | None = None) -> dict[str, dict]:
     return out
 
 
+def open_from(store_dir: str, tables: list[str]) -> date | None:
+    """The first day after the newest month AEMO's archive has given us for every one of these tables.
+    Daily files from before it are not needed (the day before is still fetched: its file runs into
+    the first day of the open month)."""
+    latest = []
+    for t in tables:
+        months = sorted({f.split("month=")[1].split(os.sep)[0].split("/")[0] for f in store.table_files(store_dir, t, kind="month")})
+        if not months:
+            return None
+        latest.append(months[-1])
+    m = min(latest)
+    y, mo = int(m[:4]), int(m[5:7])
+    return date(y + (mo == 12), mo % 12 + 1, 1)
+
+
 def run(args, fetch=nemweb.get, today: date | None = None) -> int:
     started = time.monotonic()
     today = today or store.today_market()
@@ -48,6 +63,9 @@ def run(args, fetch=nemweb.get, today: date | None = None) -> int:
     for name, src in sources_for(args.sources.split(",") if args.sources else None).items():
         info = {"listed": 0, "new": 0, "fetched": 0, "bytes": 0, "skipped_month_closed": 0, "errors": []}
         record["sources"][name] = info
+        first = open_from(args.store, src["tables"])
+        start_day = max(since, first - timedelta(days=1)) if first else since
+        info["from"] = start_day.isoformat()
         folder = nemweb.HOST + src["folder"]
         try:
             listing = nemweb.list_folder(folder, fetch)
@@ -62,7 +80,7 @@ def run(args, fetch=nemweb.get, today: date | None = None) -> int:
             if not m or f.size is None:
                 continue
             day = datetime.strptime(m.group("day"), "%Y%m%d").date()
-            if day < since:
+            if day < start_day:
                 continue
             info["listed"] += 1
             if (name, f.name) not in done:
@@ -93,6 +111,7 @@ def run(args, fetch=nemweb.get, today: date | None = None) -> int:
                                             "listed_at": f.when.isoformat(), "mode": "daily", "written": written})
         if code == 3:
             break
+    store.refresh_coverage(args.store)
     # Checks: every daily table, from the window's start to three days ago (tomorrow's run may still fill nearer days).
     tables = [t for s in sources_for().values() for t in s["tables"]]
     # The window's first day is skipped: its early hours belong to the trading day before the window.
@@ -134,6 +153,9 @@ def process_file(store_dir: str, source: str, file_name: str, data: bytes, want:
                     out["files"].remove(f)
                     record["sources"][source]["skipped_month_closed"] += 1
             record["surprises"] += out["surprises"]
+            if out.get("new_version"):  # live data in a version we haven't listed: a chat looks the same day
+                record["surprises"].append(f"{table} version {version} is not in schemas.json (columns known from other versions)")
+                record.setdefault("new_versions", []).append(out["new_version"])
             t = record["tables"].setdefault(table, {"rows": 0, "days": set()})
             t["rows"] += out["rows"]
             t["days"] |= set(out["days"])

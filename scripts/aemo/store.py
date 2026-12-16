@@ -3,8 +3,13 @@
     <store>/parquet/<TABLE>/version=<v>/month=<YYYY-MM>/day-<YYYY-MM-DD>__<source>.parquet  daily files
     <store>/parquet/<TABLE>/version=<v>/month=<YYYY-MM>/month__<source>.parquet              a month from the archive
     <store>/parquet/<TABLE>/version=<v>/snapshot=<YYYY-MM>/data.parquet                     standing data, one per month
-    <store>/manifest/files.jsonl   one line per source file used: what was written from it
-    <store>/raw/...                files AEMO deletes (phase 1b; the ops release holds them until then)
+    <store>/coverage/<TABLE>/<YYYY-MM>.json  per data file: its size and its day statistics (checks read these)
+    <store>/manifest/<YYYY-MM>.jsonl  one line per source file used, by the month its data is about
+    <store>/raw/...                files AEMO deletes (r2.py; the ops release keeps a second copy)
+
+On a runner the store is a partial mirror of the R2 bucket (r2.py): data files not needed by the run
+are zero-byte placeholders, so functions that list files see what exists, and the checks read the
+coverage files instead of the data.
 
 A day is the market day of an interval: the date of (interval end - 1 minute), so 00:05 to 24:00;
 bids use their trading day as AEMO gives it. Rows are sorted by the table's keys, so a question
@@ -39,16 +44,24 @@ def day_expr(table: str) -> str:
     return f"CAST({col} - INTERVAL 1 MINUTE AS DATE)"
 
 
-def resolve_types(table: str, version: int, csv_path: str, columns: list[str]) -> tuple[dict, list[str]]:
-    """Types for this file's columns, and any surprises (unknown version or columns)."""
+def resolve_types(table: str, version: int, csv_path: str, columns: list[str]) -> tuple[dict, list[str], dict | None]:
+    """Types for this file's columns, any surprises, and a new version's schema if this version isn't
+    listed but every one of its columns is known from the table's other versions (as old versions are)."""
     known = schema.known_types(table, version)
     if known is None:
-        return schema.infer_types(csv_path, columns), [f"{table} version {version} is not in schemas.json"]
+        by_name = schema.types_by_name(table)
+        if by_name and all(c in by_name for c in columns):
+            types = {c: by_name[c] for c in columns}
+            return types, [], {"table": table, "version": version, "columns": types}
+        inferred = schema.infer_types(csv_path, columns)
+        types = {c: by_name.get(c, inferred[c]) for c in columns}
+        new = [c for c in columns if c not in by_name]
+        return types, [f"{table} version {version} is not in schemas.json (new columns {new})"], None
     missing = [c for c in columns if c not in known]
     if missing:
         inferred = schema.infer_types(csv_path, columns)
-        return {c: known.get(c, inferred[c]) for c in columns}, [f"{table} v{version}: new columns {missing}"]
-    return {c: known[c] for c in columns}, []
+        return {c: known.get(c, inferred[c]) for c in columns}, [f"{table} v{version}: new columns {missing}"], None
+    return {c: known[c] for c in columns}, [], None
 
 
 def _copy(con, select_sql: str, path: str) -> None:
@@ -70,7 +83,7 @@ def write_table(store: str, table: str, version: int, csv_path: str, columns: li
     own = con is None
     con = con or duckdb.connect()
     t = schema.catalog()["tables"][table]
-    types, surprises = resolve_types(table, version, csv_path, columns)
+    types, surprises, new_version = resolve_types(table, version, csv_path, columns)
     src = schema.read_sql(csv_path, types)
     try:
         con.execute(f"CREATE OR REPLACE TEMP TABLE staged AS SELECT * FROM {src}")
@@ -84,7 +97,8 @@ def write_table(store: str, table: str, version: int, csv_path: str, columns: li
     order_by = f"ORDER BY {order}" if order else ""
     base = os.path.join(parquet_root(store), table, f"version={version}")
     out = {"table": table, "version": version, "rows_in": con.execute("SELECT count(*) FROM staged").fetchone()[0],
-           "rows": 0, "files": [], "days": {}, "surprises": surprises, "outside_month": 0}
+           "rows": 0, "files": [], "days": {}, "surprises": surprises, "outside_month": 0,
+           "new_version": new_version}
     if mode == "standing":
         d = os.path.join(base, f"snapshot={month}")
         os.makedirs(d, exist_ok=True)
@@ -153,17 +167,115 @@ def day_stats(con, table: str, relation: str) -> dict[str, dict]:
     return out
 
 
-def stored_day_stats(store: str, table: str, month: str | None = None) -> dict[str, dict]:
-    """day_stats over everything stored for a table (optionally one month)."""
-    files = table_files(store, table, month)
-    if not files:
-        return {}
+class MissingCoverage(Exception):
+    """A placeholder data file with no coverage entry, and no way to fetch the file."""
+
+
+# Set by a job that has the bucket (r2.py): fetch(relpath, local_path) replaces a placeholder with the file.
+FETCH = None
+
+
+def _month_of_file(rel: str) -> str:
+    return rel.split("month=")[1].split("/")[0]
+
+
+def coverage_path(store: str, table: str, month: str) -> str:
+    return os.path.join(store, "coverage", table, f"{month}.json")
+
+
+def _file_stats(table: str, path: str) -> dict[str, dict]:
     con = duckdb.connect()
     con.execute(f"CREATE TEMP VIEW t AS SELECT *, {day_expr(table)} AS __day FROM "
-                f"read_parquet({json.dumps(files)}, union_by_name=true, hive_partitioning=false)")
+                f"read_parquet({schema.quote(path)}, hive_partitioning=false)")
     out = day_stats(con, table, "t")
     con.close()
     return out
+
+
+def month_coverage(store: str, table: str, month: str) -> dict[str, dict]:
+    """{relpath: {"bytes", "days"}} for every data file of a table-month, computing (and saving) the
+    statistics of real files not yet listed and dropping entries for files that are gone."""
+    path = coverage_path(store, table, month)
+    try:
+        with open(path) as fh:
+            cov = json.load(fh)
+    except FileNotFoundError:
+        cov = {}
+    changed = False
+    files = {os.path.relpath(f, store).replace(os.sep, "/"): f for f in table_files(store, table, month)}
+    for rel, f in files.items():
+        size = os.path.getsize(f)
+        entry = cov.get(rel)
+        if size == 0:  # a placeholder for a file in the bucket
+            if entry is None:
+                if FETCH is None:
+                    raise MissingCoverage(f"{rel}: no coverage entry and no bucket to fetch it from")
+                FETCH(rel, f)
+                size = os.path.getsize(f)
+            else:
+                continue
+        if entry is None or entry.get("bytes") != size:
+            cov[rel] = {"bytes": size, "days": _file_stats(table, f)}
+            changed = True
+    for rel in [r for r in cov if r not in files]:
+        del cov[rel]
+        changed = True
+    if changed:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if cov:
+            with open(path + ".tmp", "w") as fh:
+                json.dump(cov, fh, sort_keys=True)
+            os.replace(path + ".tmp", path)
+        elif os.path.exists(path):
+            os.remove(path)
+    return cov
+
+
+def combine(parts: list[dict]) -> dict:
+    """One day's statistics from the files holding parts of it (a day can span two source files, each
+    holding different intervals): rows, intervals and totals add; units and regions take the largest."""
+    out: dict = {}
+    for p in parts:
+        for k, v in p.items():
+            if v is None:
+                out.setdefault(k, None)
+            elif k in ("units", "keys"):
+                out[k] = max(out.get(k) or 0, v)
+            else:
+                out[k] = (out.get(k) or 0) + v
+    if out.get("total") is not None:
+        out["total"] = round(float(out["total"]), 6)
+    return out
+
+
+def stored_day_stats(store: str, table: str, month: str | None = None, months: list[str] | None = None) -> dict[str, dict]:
+    """Day statistics over what is stored for a table: one month, a list of months, or all of them."""
+    if month:
+        wanted = [month]
+    elif months is not None:
+        wanted = months
+    else:
+        wanted = sorted({_month_of_file(os.path.relpath(f, store).replace(os.sep, "/")) for f in table_files(store, table)})
+    by_day: dict[str, list[dict]] = {}
+    for m in wanted:
+        for entry in month_coverage(store, table, m).values():
+            for day, st in entry["days"].items():
+                by_day.setdefault(day, []).append(st)
+    return {d: combine(parts) for d, parts in sorted(by_day.items())}
+
+
+def refresh_coverage(store: str) -> int:
+    """Bring the coverage files up to date for every table-month that has a real (non-placeholder)
+    data file; run before copying a store back up. Returns the number of table-months touched."""
+    touched = set()
+    for f in glob.glob(os.path.join(parquet_root(store), "*", "version=*", "month=*", "*.parquet")):
+        if os.path.getsize(f) > 0:
+            rel = os.path.relpath(f, store).replace(os.sep, "/")
+            touched.add((rel.split("/")[1], _month_of_file(rel)))
+    for table, month in sorted(touched):
+        if schema.catalog()["tables"].get(table, {}).get("kind") == "interval":
+            month_coverage(store, table, month)
+    return len(touched)
 
 
 def table_files(store: str, table: str, month: str | None = None, kind: str = "*") -> list[str]:
@@ -183,20 +295,23 @@ def drop_daily(store: str, table: str, month: str) -> int:
     return len(files)
 
 
-def manifest_path(store: str) -> str:
-    return os.path.join(store, "manifest", "files.jsonl")
+def manifest_path(store: str, month: str) -> str:
+    return os.path.join(store, "manifest", f"{month}.jsonl")
 
 
 def manifest(store: str) -> list[dict]:
-    p = manifest_path(store)
-    if not os.path.exists(p):
-        return []
-    with open(p) as fh:
-        return [json.loads(line) for line in fh if line.strip()]
+    """Every manifest line in the store's (pulled) manifest files."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(store, "manifest", "*.jsonl"))):
+        with open(p) as fh:
+            out += [json.loads(line) for line in fh if line.strip()]
+    return out
 
 
 def add_manifest(store: str, entry: dict) -> None:
-    p = manifest_path(store)
+    """Add a line to the manifest of the month the entry's data is about (its day, or its month)."""
+    month = (entry.get("day") or entry.get("month") or datetime.now(timezone.utc).strftime("%Y-%m"))[:7]
+    p = manifest_path(store, month)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     entry = {"recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **entry}
     with open(p, "a") as fh:

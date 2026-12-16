@@ -1,0 +1,230 @@
+"""Checks on copying the AEMO store to and from the R2 bucket (scripts/aemo/r2.py), with a local folder
+standing in for the bucket: placeholders, coverage files, the monthly swap across runs, the 60 GB
+guard, what a push may never do, the key check, and the history mode for old table versions.
+No network, no AEMO data, no keys.
+
+Run with: python3 -m unittest discover -s tests
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from aemo import checks, daily, monthly, r2, store  # noqa: E402
+from test_aemo_data import (PRICE, REGIONS, FakeNemweb, aemo_csv, daily_args, fake_with_days, intervals,  # noqa: E402
+                            span, t, zipped)
+
+NOV = span(date(2026, 11, 1), date(2026, 11, 30))
+
+
+class ReadOnly(r2.LocalBucket):
+    def upload(self, path, key):
+        raise PermissionError("read only")
+
+    def put_bytes(self, key, data):
+        raise PermissionError("read only")
+
+    def delete(self, keys):
+        raise PermissionError("read only")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bucket = r2.LocalBucket(os.path.join(self.tmp.name, "bucket"))
+        self.n = 0
+        store.FETCH = None
+        self.addCleanup(setattr, store, "FETCH", None)
+
+    def fresh(self, months=None):
+        """A new runner: an empty store pulled from the bucket."""
+        self.n += 1
+        s = os.path.join(self.tmp.name, f"run{self.n}")
+        os.makedirs(s)
+        r2.pull(self.bucket, s, months)
+        return s
+
+    def archive(self, web, days, version=None):
+        rows = [(s, 1, r, 1, 0, 50.0, s) for d in days for s in intervals(d) for r in REGIONS]
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        name = "PUBLIC_ARCHIVE#DISPATCHPRICE#FILE01#202611010000.zip"
+        web.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([t(PRICE, rows, version)])}))
+
+
+class RoundTrip(Base):
+    def test_daily_runs_on_a_partial_mirror(self):
+        today = date(2026, 11, 20)
+        web = fake_with_days(span(today - timedelta(days=7), today - timedelta(days=2)),
+                             span(today - timedelta(days=8), today - timedelta(days=1)))
+        s1 = self.fresh()
+        self.assertEqual(daily.run(daily_args(s1), fetch=web, today=today), 0)
+        out = r2.push(self.bucket, s1)
+        self.assertGreater(out["uploaded"], 20)
+        keys = self.bucket.list()
+        self.assertTrue(any(k.startswith("coverage/DISPATCHPRICE/2026-11") for k in keys))
+        self.assertTrue(any(k.startswith("manifest/2026-11") for k in keys))
+        self.assertTrue(all(size > 0 for size in keys.values()))
+        # A second runner: placeholders only, nothing downloaded but coverage and manifests.
+        s2 = self.fresh(months={"2026-10", "2026-11"})
+        placeholders = [f for f in store.table_files(s2, "DISPATCHPRICE") if os.path.getsize(f) == 0]
+        self.assertTrue(placeholders)
+        web.requests.clear()
+        self.assertEqual(daily.run(daily_args(s2), fetch=web, today=today), 0, json.load(open(os.path.join(s2, "record.json")))["problems"])
+        self.assertTrue(all(u.endswith("/") for u in web.requests), "a repeat on a new runner only lists folders")
+        rec = json.load(open(os.path.join(s2, "record.json")))
+        self.assertEqual(rec["checks"]["DISPATCHPRICE"]["complete_through"], (today - timedelta(days=3)).isoformat())
+        plan = r2.plan_push(s2)
+        self.assertEqual(plan.deletes, [])
+        self.assertTrue(all(not k.startswith("parquet/") for _, k, _ in plan.uploads), plan.uploads)
+
+    def test_monthly_swap_across_runners(self):
+        web = fake_with_days(NOV[10:15], [])
+        s1 = self.fresh()
+        daily.run(daily_args(s1, days=40, sources="dispatchis"), fetch=web, today=date(2026, 11, 30))
+        r2.push(self.bucket, s1)
+        self.assertEqual(sum(1 for k in self.bucket.list("parquet/DISPATCHPRICE/") if "/day-" in k), 5)
+        self.archive(web, NOV)
+        s2 = self.fresh(months={"2026-11"})
+        a = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s2, "m.json"))
+        self.assertEqual(monthly.run(a, fetch=web), 0, json.load(open(a.record))["problems"])
+        out = r2.push(self.bucket, s2)
+        self.assertEqual(out["deleted"], 5)
+        keys = self.bucket.list("parquet/DISPATCHPRICE/")
+        self.assertEqual([k for k in keys if "/day-" in k], [])
+        self.assertEqual(len([k for k in keys if "/month__" in k]), 1)
+        cov = json.loads((Path(self.bucket.root) / "coverage/DISPATCHPRICE/2026-11.json").read_text())
+        self.assertEqual(len(cov), 1)
+        self.assertEqual(len(next(iter(cov.values()))["days"]), 30)
+        # A third runner checks the month from the coverage alone.
+        s3 = self.fresh(months={"2026-11"})
+        problems, summary = checks.check_store(s3, ["DISPATCHPRICE"], date(2026, 11, 1), date(2026, 11, 30))
+        self.assertEqual(problems, [])
+        self.assertEqual(summary["DISPATCHPRICE"]["complete_through"], "2026-11-30")
+        # The daily job no longer fetches November's files once the archive month is stored.
+        web.requests.clear()
+        daily.run(daily_args(s3, days=40, sources="dispatchis"), fetch=web, today=date(2026, 12, 3))
+        fetched = [u for u in web.requests if not u.endswith("/")]
+        self.assertTrue(all("2026113" in u or "202612" in u for u in fetched), fetched)
+
+    def test_skip_if_stored(self):
+        web = FakeNemweb()
+        self.archive(web, NOV)
+        s1 = self.fresh()
+        a = SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s1, "m.json"))
+        self.assertEqual(monthly.run(a, fetch=web), 0)
+        r2.push(self.bucket, s1)
+        s2 = self.fresh(months={"2026-11"})
+        web.requests.clear()
+        b = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s2, "m.json"), skip_if_stored=True)
+        self.assertEqual(monthly.run(b, fetch=web), 0)
+        self.assertTrue(json.load(open(b.record))["skipped"])
+        self.assertEqual(web.requests, [])
+
+    def test_missing_coverage_is_rebuilt_from_the_file(self):
+        web = FakeNemweb()
+        self.archive(web, NOV)
+        s1 = self.fresh()
+        monthly.run(SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=""), fetch=web)
+        r2.push(self.bucket, s1)
+        self.bucket.delete(["coverage/DISPATCHPRICE/2026-11.json"])
+        s2 = self.fresh(months={"2026-11"})
+        with self.assertRaises(store.MissingCoverage):
+            store.stored_day_stats(s2, "DISPATCHPRICE", "2026-11")
+        store.FETCH = lambda rel, path: self.bucket.download(rel, path)
+        self.assertEqual(len(store.stored_day_stats(s2, "DISPATCHPRICE", "2026-11")), 30)
+
+
+class Guard(Base):
+    def test_guard_refuses_growth_past_the_limit(self):
+        s = self.fresh()
+        os.makedirs(os.path.join(s, "raw", "x"))
+        Path(s, "raw", "x", "a.zip").write_bytes(b"x" * 1000)
+        plan = r2.plan_push(s)
+        r2.check_guard(plan, limit=2000)
+        with self.assertRaises(r2.GuardError):
+            r2.check_guard(plan, limit=900)
+        with self.assertRaises(r2.GuardError):
+            r2.check_guard(plan, limit=2000, reserve=1500)
+        with self.assertRaises(r2.GuardError):
+            r2.push(self.bucket, s, limit=900)
+        self.assertEqual(self.bucket.list(), {})
+
+    def test_a_push_never_deletes_monthly_data_or_uploads_empty_files(self):
+        web = FakeNemweb()
+        self.archive(web, NOV)
+        s1 = self.fresh()
+        monthly.run(SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=""), fetch=web)
+        r2.push(self.bucket, s1)
+        s2 = self.fresh(months={"2026-11"})
+        os.remove(store.table_files(s2, "DISPATCHPRICE", "2026-11", "month")[0])
+        with self.assertRaises(r2.PushRefused):
+            r2.plan_push(s2)
+        s3 = self.fresh(months={"2026-11"})
+        Path(s3, "parquet", "DISPATCHPRICE", "version=5", "month=2026-12").mkdir(parents=True)
+        Path(s3, "parquet", "DISPATCHPRICE", "version=5", "month=2026-12", "day-2026-12-01__x.parquet").write_bytes(b"")
+        with self.assertRaises(r2.PushRefused):
+            r2.plan_push(s3)
+
+
+class KeyCheck(Base):
+    def test_key_check(self):
+        ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")
+        self.assertTrue(ok["ok"], ok)
+        self.assertEqual(self.bucket.list("checks/"), {})
+        bad = r2.key_check(self.bucket, r2.LocalBucket(self.bucket.root), "t2")
+        self.assertFalse(bad["ok"])
+        self.assertEqual(self.bucket.list("checks/"), {})
+
+
+class History(Base):
+    def test_old_version_is_typed_from_known_columns(self):
+        web = FakeNemweb()
+        self.archive(web, NOV, version=1)
+        s = self.fresh()
+        a = SimpleNamespace(store=s, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s, "m.json"), history=True)
+        self.assertEqual(monthly.run(a, fetch=web), 0)
+        rec = json.load(open(a.record))
+        self.assertEqual(rec["surprises"], [])
+        self.assertEqual(rec["new_versions"][0]["version"], 1)
+        self.assertEqual(rec["new_versions"][0]["columns"]["RRP"], "DOUBLE")
+        # Without history mode (the monthly update) the same is news.
+        s2 = os.path.join(self.tmp.name, "other")
+        a2 = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s2, "m.json"))
+        self.assertEqual(monthly.run(a2, fetch=web), 2)
+
+    def test_pre_2015_table_missing_from_the_month_zip(self):
+        inner = zipped({"PUBLIC_DVD_DISPATCHPRICE_201206010000.CSV": aemo_csv([t(PRICE, [])])})
+        whole = zipped({"06/MMSDM_Historical_Data_SQLLoader/DATA/PUBLIC_DVD_DISPATCHPRICE_201206010000.zip": inner})
+        web = FakeNemweb()
+        web.put("Data_Archive/Wholesale_Electricity/MMSDM/2012/", "MMSDM_2012_06.zip", whole)
+        s = self.fresh()
+        a = SimpleNamespace(store=s, month="2012-06", tables="DISPATCH_UNIT_SCADA", record=os.path.join(s, "m.json"))
+        code = monthly.run(a, fetch=web, fetch_range=lambda a_, b_: whole[a_:b_ + 1])
+        rec = json.load(open(a.record))
+        self.assertEqual(code, 2)
+        self.assertEqual(rec["problems"][0]["kind"], "not in archive")
+
+    def test_month_level_known_gap_covers_its_days(self):
+        gaps = Path(self.tmp.name, "gaps.csv")
+        gaps.write_text("table,day,reason,checked_by\nDISPATCHPRICE,2026-11,test,test\n")
+        old = checks.KNOWN_GAPS
+        checks.KNOWN_GAPS = gaps
+        self.addCleanup(setattr, checks, "KNOWN_GAPS", old)
+        s = self.fresh()
+        a = SimpleNamespace(store=s, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s, "m.json"))
+        web = FakeNemweb()
+        web.put("Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/", "README.txt", b"x")
+        self.assertEqual(monthly.run(a, fetch=web), 0, json.load(open(a.record))["problems"])
+
+
+if __name__ == "__main__":
+    unittest.main()
