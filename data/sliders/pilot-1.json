@@ -125,6 +125,26 @@
    "max": 24000,
    "step": 100,
    "only_when": "first_nuclear is built"
+  },
+  {
+   "id": "transmission_cost",
+   "test": "C11",
+   "kind": "price",
+   "unit": "multiplier",
+   "csiro": 1.0,
+   "min": 0.75,
+   "max": 2.0,
+   "step": 0.05
+  },
+  {
+   "id": "renewables_cost",
+   "test": "C12",
+   "kind": "price",
+   "unit": "position from GenCost's Global NZE by 2050 (-1) through CSIRO's central (0) to Current policies (1)",
+   "csiro": 0,
+   "min": -1,
+   "max": 1,
+   "step": 0.05
   }
  ],
  "constraint_sets": {
@@ -227,6 +247,33 @@
     "C01 csiro_gas_high",
     "C01 csiro_price_150",
     "C01 csiro_price_517"
+   ]
+  },
+  "batch_p3": {
+   "about": "sliders 7 and 8 (Isaac, 16 Dec 2026, 7:19 pm): stored systems and held-back runs for transmission cost and solar, wind and battery build costs",
+   "stored": [
+    "C01:csiro_renewables_low",
+    "C01:csiro_tx_2",
+    "C11:tx_0_75_r10",
+    "C11:tx_1_5",
+    "C11:tx_1_5_price_150",
+    "C11:tx_2_r3",
+    "C12:renewables_high",
+    "C12:renewables_high_price_150",
+    "C12:renewables_high_r3",
+    "C12:renewables_low",
+    "C12:renewables_low_price_150",
+    "C12:renewables_low_r10",
+    "C12:renewables_low_tx_2"
+   ],
+   "held_back": [
+    "C01:csiro_renewables_m0_5",
+    "C11:tx_1_25_gas_15_5",
+    "C11:tx_1_5_price_100",
+    "C11:tx_1_75_r5",
+    "C12:renewables_low_price_316",
+    "C12:renewables_m0_5_r5",
+    "C12:renewables_p0_5_tx_1_5"
    ]
   }
  },
@@ -786,13 +833,17 @@
   "C11:low": {
    "set": "S0",
    "role": "stored",
-   "setting": null,
+   "setting": {
+    "tx": 0.75
+   },
    "source": "batch P2 (re-solve of a published case)"
   },
   "C11:high": {
    "set": "S0",
    "role": "stored",
-   "setting": null,
+   "setting": {
+    "tx": 2.0
+   },
    "source": "batch P2 (re-solve of a published case)"
   },
   "C12:low": {
@@ -824,6 +875,183 @@
    "role": "stored",
    "setting": null,
    "source": "batch P2 (re-solve of a published case)"
+  },
+  "C11:tx_1_5": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 1.5
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_2_r3": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 2.0,
+    "rate": 0.03
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_0_75_r10": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 0.75,
+    "rate": 0.1
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_1_5_price_150": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "tx": 1.5,
+    "carbon": 150.0
+   },
+   "source": "batch P3"
+  },
+  "C01:csiro_tx_2": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "tx": 2.0
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_1_25_gas_15_5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.25,
+    "gas": 15.5
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_1_75_r5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.75,
+    "rate": 0.05
+   },
+   "source": "batch P3"
+  },
+  "C11:tx_1_5_price_100": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.5,
+    "carbon": 100.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "renewables": -1.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "renewables": 1.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_low_r10": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "renewables": -1.0,
+    "rate": 0.1
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_high_r3": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "renewables": 1.0,
+    "rate": 0.03
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_low_tx_2": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "renewables": -1.0,
+    "tx": 2.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_low_price_150": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "renewables": -1.0,
+    "carbon": 150.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_high_price_150": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "renewables": 1.0,
+    "carbon": 150.0
+   },
+   "source": "batch P3"
+  },
+  "C01:csiro_renewables_low": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -1.0
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_m0_5_r5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "renewables": -0.5,
+    "rate": 0.05
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_p0_5_tx_1_5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "renewables": 0.5,
+    "tx": 1.5
+   },
+   "source": "batch P3"
+  },
+  "C12:renewables_low_price_316": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "renewables": -1.0,
+    "carbon": 316.0
+   },
+   "source": "batch P3"
+  },
+  "C01:csiro_renewables_m0_5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -0.5
+   },
+   "source": "batch P3"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."

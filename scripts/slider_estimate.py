@@ -82,25 +82,26 @@ def price_rows(book: dict, setting: dict, rows: list[dict]) -> float:
 
 
 def sums(book: dict, rows: list[dict]) -> dict:
-    """A system's quantities summed by what the sliders change, so the page can price it quickly."""
+    """A system's quantities summed by what the sliders change, so the page can price it quickly:
+    new capacity weighted by each region's cost factor (priced at the technology's build cost at the
+    setting), the rest of each technology's capital cost, renewable zone and interconnector costs,
+    gas burnt, emissions, and what no slider changes (fixed)."""
     lv, gj = book["levers"], book["scalars"]["GJperMWh"]
-    nuc = lv["nuclear_technology"]
-    out = {"cap": {}, "nuclear_capex": 0.0, "rez": 0.0, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0}
+    out = {"regcap": {}, "cap": {}, "rez": 0.0, "sto_regcap": {}, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0}
+    add = lambda d, k, v: d.__setitem__(k, d.get(k, 0.0) + v)  # noqa: E731
     for r in rows:
         if r["kind"] == "generation":
             t, reg = r["technology"], r["region"]
             v, gr = book["gen"][t], book["gen_region"][sp.key(t, reg)]
             new, mwh = num(r["new_capacity_mw"]), num(r["generation_gwh"]) * 1e3
-            capex = 0.0 if t == nuc else v["capex"] * gr["regfac"]
-            out["cap"][t] = out["cap"].get(t, 0.0) + new * (capex + gr["connect"] + v["ibr"] + v["fuel_connect"])
-            if t == nuc:
-                out["nuclear_capex"] += new * v["capex"] * gr["regfac"]
+            add(out["regcap"], t, new * gr["regfac"])
+            add(out["cap"], t, new * (gr["connect"] + v["ibr"] + v["fuel_connect"]))
             out["fixed"] += new * v["fom"] + mwh * (v["vom"] + v["ccs"])
             if v["vre"]:
                 out["rez"] += new * book["rez"][reg]
             if v["efficiency"]:
                 if t in lv["gas_technologies"]:
-                    out["gas_gj"][t] = out["gas_gj"].get(t, 0.0) + mwh * gj / v["efficiency"]
+                    add(out["gas_gj"], t, mwh * gj / v["efficiency"])
                 else:
                     out["fixed"] += mwh * v["fuel_price"] / v["efficiency"] * gj
                 if v["emits"]:
@@ -109,7 +110,8 @@ def sums(book: dict, rows: list[dict]) -> dict:
             s, reg = r["technology"], r["region"]
             v, sr = book["sto"][s], book["sto_region"][sp.key(s, reg)]
             e = num(r["new_storage_energy_mwh"])
-            out["sto"][s] = out["sto"].get(s, 0.0) + e * (v["capex"] * sr["regfac"] + sr["connect"] / v["duration"])
+            add(out["sto_regcap"], s, e * sr["regfac"])
+            add(out["sto"], s, e * sr["connect"] / v["duration"])
             out["fixed"] += e * v["fom"] / v["duration"]
         elif r["kind"] == "transmission":
             new = num(r["new_capacity_mw"])
@@ -121,11 +123,12 @@ def sums(book: dict, rows: list[dict]) -> dict:
 def price_sums(book: dict, setting: dict, s: dict) -> float:
     """The same total as price_rows, from the sums (what the page computes)."""
     gc, stc, txc = sp.conversions(book, setting)
-    lv = book["levers"]
-    nf = (float(setting["nuclear_cost"]) / lv["nuclear_cost_csiro"]) if setting.get("nuclear_cost") else 1.0
-    total = s["fixed"] + s["rez"] * txc + s["tx"] * txc
-    total += sum(v * gc[t] for t, v in s["cap"].items()) + s["nuclear_capex"] * nf * gc[lv["nuclear_technology"]]
-    total += sum(v * stc[k] for k, v in s["sto"].items())
+    m = float(setting.get("tx") or 1.0)
+    total = s["fixed"] + (s["rez"] + s["tx"]) * m * txc
+    for t, w in s["regcap"].items():
+        total += (sp.capex(book, setting, t) * w + s["cap"][t]) * gc[t]
+    for k, w in s["sto_regcap"].items():
+        total += (sp.capex(book, setting, k) * w + s["sto"][k]) * stc[k]
     for t, gjs in s["gas_gj"].items():
         total += gjs * (float(setting["gas"]) if setting.get("gas") is not None else book["gen"][t]["fuel_price"])
     total += s["emissions_t"] * (setting.get("carbon") or 0.0)
@@ -225,6 +228,13 @@ def cmd_check(args) -> int:
             out["held_back_published"].append({"system": cid, "published": truth, "estimate": est, "from": which,
                                                "error": None if truth is None else (est - truth) / truth})
     errs = [abs(x["error"]) for x in out["held_back"]]
+    # Each newer lever shows on the page only once held-back runs that move it pass too (Isaac, 16 Dec 2026).
+    by_lever = {}
+    for x in out["held_back"]:
+        for lev in ("tx", "renewables"):
+            if systems[x["system"]]["setting"].get(lev):
+                by_lever.setdefault(lev, []).append(abs(x["error"]))
+    out["levers"] = {lev: {"count": len(v), "worst": max(v)} for lev, v in by_lever.items()}
     out["summary"] = {"self_worst": worst_self, "held_back_worst": max(errs) if errs else None,
                       "held_back_mean": sum(errs) / len(errs) if errs else None, "held_back_count": len(errs),
                       "under_1pct": bool(errs) and max(errs) < 0.01}
@@ -254,11 +264,11 @@ def cmd_check(args) -> int:
 def cmd_page(args) -> int:
     """What the page needs: the book's lever pieces, each stored system's sums, and the accuracy."""
     book, data = load()
-    keep_gen = ("life", "build", "conversion", "fuel_price")
+    keep_gen = ("life", "build", "conversion", "fuel_price", "capex")
     page = {
         "scalars": {k: book["scalars"][k] for k in ("DiscountRate", "TxEconomicLife_Yrs", "TxConstructPeriod_Yrs", "TxCapCostConversion")},
         "gen": {t: {k: v[k] for k in keep_gen} | {"fom": v["fom"]} for t, v in book["gen"].items()},
-        "sto": {s: {k: v[k] for k in ("life", "build", "conversion")} for s, v in book["sto"].items()},
+        "sto": {s: {k: v[k] for k in ("life", "build", "conversion", "capex")} for s, v in book["sto"].items()},
         "foak": book["foak"], "levers": book["levers"],
         "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"]}
                     for cid, sy in data["systems"].items() if sy["role"] == "stored"},
@@ -266,7 +276,10 @@ def cmd_page(args) -> int:
     }
     acc = DIR / "accuracy-1.json"
     if acc.exists():
-        page["accuracy"] = json.loads(acc.read_text())["summary"]
+        a = json.loads(acc.read_text())
+        page["accuracy"] = a["summary"]
+        page["ready"] = {lev: bool(page["accuracy"].get("under_1pct")) and v["count"] > 0 and v["worst"] < 0.01
+                         for lev, v in a.get("levers", {}).items()}
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
     return 0

@@ -1745,6 +1745,36 @@
   }
  },
  "levers": {
+  "renewables": {
+   "SolLargePV": {
+    "low": 807000.0,
+    "high": 1092000.0
+   },
+   "WindOn": {
+    "low": 2218000.0,
+    "high": 2464000.0
+   },
+   "WindOffFix": {
+    "low": 4716000.0,
+    "high": 5189000.0
+   },
+   "WindOffFloat": {
+    "low": 4311000.0,
+    "high": 5683000.0
+   },
+   "BattStor02": {
+    "low": 206000.0,
+    "high": 358000.0
+   },
+   "BattStor04": {
+    "low": 148000.0,
+    "high": 246000.0
+   },
+   "BattStor08": {
+    "low": 116000.0,
+    "high": 188000.0
+   }
+  },
   "gas_technologies": [
    "CCGTgas",
    "OCGTgas",

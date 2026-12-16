@@ -38,6 +38,15 @@
     return s.nuclear_cost ? s.nuclear_cost / D.levers.nuclear_cost_csiro : 1;
   }
 
+  // A technology's build cost at a setting (slider_prices.capex).
+  function capex(D, s, t) {
+    const base = (D.gen[t] || D.sto[t]).capex;
+    if (t === D.levers.nuclear_technology && s.nuclear_cost) return base * s.nuclear_cost / D.levers.nuclear_cost_csiro;
+    const x = s.renewables, ren = D.levers.renewables || {};
+    if (x && ren[t]) return base + Math.abs(x) * ((x > 0 ? ren[t].high : ren[t].low) - base);
+    return base;
+  }
+
   function foakCost(D, s, gc) {
     const prem = (s.nuclear === "low" || s.nuclear === "high") ? D.levers.foak_premium[s.nuclear] : {};
     const nf = nuclearFactor(D, s);
@@ -53,10 +62,10 @@
 
   function price(D, s, m) {
     const [gc, stc, txc] = conversions(D, s);
-    let total = m.fixed + m.rez * txc + m.tx * txc;
-    for (const t in m.cap) total += m.cap[t] * gc[t];
-    total += m.nuclear_capex * nuclearFactor(D, s) * gc[D.levers.nuclear_technology];
-    for (const k in m.sto) total += m.sto[k] * stc[k];
+    const tx = s.tx || 1;
+    let total = m.fixed + (m.rez + m.tx) * tx * txc;
+    for (const t in m.regcap) total += (capex(D, s, t) * m.regcap[t] + m.cap[t]) * gc[t];
+    for (const k in m.sto_regcap) total += (capex(D, s, k) * m.sto_regcap[k] + m.sto[k]) * stc[k];
     for (const t in m.gas_gj) total += m.gas_gj[t] * (s.gas != null ? s.gas : D.gen[t].fuel_price);
     total += m.emissions_t * (s.carbon || 0);
     if (s.nuclear) total += foakCost(D, s, gc);
@@ -83,14 +92,15 @@
 
   function sameSetting(a, b) {
     const n = (x) => ({ rate: x.rate != null ? x.rate : 0.07, gas: x.gas != null ? x.gas : null, life: JSON.stringify(x.life || "csiro"),
-      carbon: x.carbon != null ? x.carbon : null, nuclear: x.nuclear || null, nuclear_cost: x.nuclear_cost || null });
+      carbon: x.carbon != null ? x.carbon : null, nuclear: x.nuclear || null, nuclear_cost: x.nuclear_cost || null,
+      tx: x.tx && x.tx !== 1 ? x.tx : null, renewables: x.renewables || null });
     const p = n(a), q = n(b);
     const close = (u, v) => (u === null || v === null) ? u === v : Math.abs(u - v) <= 1e-9 * Math.max(1, Math.abs(u));
     return close(p.rate, q.rate) && close(p.gas, q.gas) && p.life === q.life && close(p.carbon, q.carbon)
-      && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost);
+      && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables);
   }
 
-  const api = { annuity, conversions, price, estimate, setOf, sameSetting };
+  const api = { annuity, conversions, capex, price, estimate, setOf, sameSetting };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ---------------------------------------------------------------- the page
@@ -110,7 +120,11 @@
     const gasLow = 9.3386865119637, gasHigh = 17.44741429983381;  // GenCost's low and high 2050 gas prices (C13)
     const nucCsiro = D.levers.nuclear_cost_csiro / 1000;
     const base = site.base.average_cost;
-    const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuc": 0, "sl-nuccost": nucCsiro };
+    const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuc": 0, "sl-nuccost": nucCsiro,
+      "sl-tx": 1, "sl-ren": 0 };
+    const ready = D.ready || {};
+    el("sl-tx-row").hidden = !ready.tx;
+    el("sl-ren-row").hidden = !ready.renewables;
     el("sl-emis").min = 0;
     el("sl-emis").max = CARBON.length;
     el("sl-emis").step = 1;
@@ -129,6 +143,10 @@
       s.nuclear = NUC[Number(el("sl-nuc").value)][0];
       const nc = Number(el("sl-nuccost").value);
       if (s.nuclear && Math.abs(nc - nucCsiro) > 1) s.nuclear_cost = nc * 1000;
+      const tx = Number(el("sl-tx").value);
+      if (ready.tx && Math.abs(tx - 1) > 1e-9) s.tx = tx;
+      const ren = Number(el("sl-ren").value);
+      if (ready.renewables && Math.abs(ren) > 1e-9) s.renewables = ren;
       return s;
     }
 
@@ -140,6 +158,12 @@
       el("sl-emis-out").textContent = s.carbon == null ? "CSIRO's rule: fossil fuels make 30% of power" : `No 30% rule; carbon price $${fmt(s.carbon, 0)} a tonne`;
       el("sl-nuc-out").textContent = NUC[Number(el("sl-nuc").value)][1];
       el("sl-nuccost-out").textContent = `$${fmt(Number(el("sl-nuccost").value), 0)} per kW`;
+      el("sl-tx-out").textContent = `${fmt(Number(el("sl-tx").value), 2)} times CSIRO's`;
+      const rx = Number(el("sl-ren").value);
+      el("sl-ren-out").textContent = Math.abs(rx) < 1e-9 ? "CSIRO's" : rx <= -1 ? "GenCost's lowest" : rx >= 1 ? "GenCost's highest"
+        : `${fmt(Math.abs(rx) * 100, 0)}% of the way to GenCost's ${rx < 0 ? "lowest" : "highest"}`;
+      el("sl-ren-help").textContent = `Solar $${fmt(capex(D, { renewables: rx }, "SolLargePV") / 1000, 0)} and onshore wind $${fmt(capex(D, { renewables: rx }, "WindOn") / 1000, 0)} per kW; `
+        + `2-hour batteries $${fmt(capex(D, { renewables: rx }, "BattStor02") / 1000, 0)} per kWh. Lowest and highest are GenCost's Global NZE by 2050 and Current policies paths.`;
       el("sl-nuccost").disabled = !s.nuclear;
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
       el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant; the first plants' costs move with it."
@@ -169,8 +193,8 @@
     const acc = D.accuracy;
     const n = Object.keys(D.systems).length;
     el("sl-how").textContent = acc && acc.under_1pct
-      ? `How this is worked out: we price the cheapest of ${n} grids our model has worked out in full at your settings. That can come out high but not low; on ${acc.held_back_count} full runs kept aside to test it, it was within ${fmt(acc.held_back_worst * 100, 1)}%.`
-      : `How this is worked out: we price the cheapest of ${n} grids our model has worked out in full at your settings. That can come out high but not low. How close it gets is still being checked.`;
+      ? `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out above the true cost, never below. On ${acc.held_back_count} full runs kept aside to test it, it was within ${fmt(acc.held_back_worst * 100, 1)}%.`
+      : `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out above the true cost, never below. How close it gets is still being checked.`;
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     el("sl-reset").addEventListener("click", reset);
     placeMarks();
