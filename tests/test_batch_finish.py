@@ -27,7 +27,15 @@ CASES = {
     "C19:high": (0.004, "limit:tightened", True),         # publishes
     "C08:multi_year": (0.001, "data:swapped", False),     # no builders match
     "C06:mean_2h": (-0.002, "data:swapped", True),        # has a hand-written note
+    "C05:rate_5": (0.20, "data:swapped", True),           # slider data, not a card: listed, and not a mover
 }
+# Shown cards re-solved: (case, the re-solve's total cost as a share of the published one).
+SHOWN = {"C07:low": 1.0, "C07:high": 1.01}
+
+
+def published_musd(test: str, case: str) -> float:
+    pub = json.loads((ROOT / "data/results/batch-def/results.json").read_text())
+    return next(c["total_cost_musd"] for e in pub["assumptions"] if e["test"] == test for c in e["cases"] if c["case"] == case)
 
 
 def site_case(site: dict, test: str, case: str) -> dict:
@@ -42,9 +50,13 @@ class BatchFinish(unittest.TestCase):
         shutil.copytree(ROOT, cls.repo, ignore=shutil.ignore_patterns(".git", "__pycache__"))
         nuc, rec, bld = cls.tmp / "nuc", cls.tmp / "records", cls.tmp / "builders"
         write_run(nuc / "Ren70", BASE)
-        for k, (rel, kind, match) in CASES.items():
+        objectives = {k: BASE * (1 + v[0]) for k, v in CASES.items()}
+        objectives.update({k: published_musd(*k.split(":")) * 1e6 * f for k, f in SHOWN.items()})
+        kinds = {**{k: (v[1], v[2]) for k, v in CASES.items()}, **{k: ("data:swapped", True) for k in SHOWN}}
+        for k, obj in objectives.items():
+            kind, match = kinds[k]
             t, c = k.split(":")
-            write_run(nuc / f"Ren70-{t}-{c}", BASE * (1 + rel))
+            write_run(nuc / f"Ren70-{t}-{c}", obj)
             d = rec / f"change-record-Ren70-{t}-{c}"
             d.mkdir(parents=True)
             (d / "record.json").write_text(json.dumps({
@@ -56,7 +68,7 @@ class BatchFinish(unittest.TestCase):
             (b / "compare.json").write_text(json.dumps({"match": match}))
         cls.before = json.loads((cls.repo / bf.CONTENT).read_text())
         cls.summary_path = cls.tmp / "summary.json"
-        bf.main(["--name", "test-batch", "--cases", "base," + ",".join(CASES), "--nuc", str(nuc), "--records", str(rec),
+        bf.main(["--name", "test-batch", "--cases", "base," + ",".join(list(CASES) + list(SHOWN)), "--nuc", str(nuc), "--records", str(rec),
                  "--builders", str(bld), "--nuc-runs", "1111111", "--base-run", "", "--builders-run", "1234567",
                  "--change-records-run", "7654321", "--summary", str(cls.summary_path), "--root", str(cls.repo)])
         cls.summary = json.loads(cls.summary_path.read_text())
@@ -94,7 +106,22 @@ class BatchFinish(unittest.TestCase):
         self.assertTrue((self.repo / "data/results/test-batch/results.json").exists())
         self.assertTrue((self.repo / "data/results/test-batch/records/Ren70-C14-low/record.json").exists())
         trial = json.loads((self.repo / "data/trials/test-batch.json").read_text())
-        self.assertEqual(sorted(trial["builders"]["matched"]), sorted(k for k, v in CASES.items() if v[2]))
+        self.assertEqual(sorted(trial["builders"]["matched"]), sorted([k for k, v in CASES.items() if v[2]] + list(SHOWN)))
+
+    def test_slider_data_is_listed_not_a_mover(self):
+        self.assertEqual([x["case"] for x in self.summary["for_a_chat"]["not_on_the_site_list"]], ["C05:rate_5"])
+        self.assertNotIn("C05:rate_5", [m["case"] for m in self.summary["for_isaac"]["biggest_movers"]])
+
+    def test_shown_cards_are_never_replaced_and_their_re_solves_are_compared(self):
+        shown = {x["case"]: x for x in self.summary["for_a_chat"]["already_shown"]}
+        self.assertEqual(sorted(shown), ["C07:high", "C07:low"])
+        self.assertAlmostEqual(shown["C07:low"]["differs_pct"], 0.0, places=3)
+        self.assertFalse(shown["C07:low"]["over_0_1pct"])
+        self.assertAlmostEqual(shown["C07:high"]["differs_pct"], 1.0, places=2)
+        self.assertEqual([x["case"] for x in self.summary["for_isaac"]["resolves_differ"]], ["C07:high"])
+        for k in SHOWN:
+            t, c = k.split(":")
+            self.assertEqual(site_case(self.after, t, c), site_case(self.before, t, c))
 
     def test_refuses_an_existing_name(self):
         with self.assertRaises(SystemExit):
