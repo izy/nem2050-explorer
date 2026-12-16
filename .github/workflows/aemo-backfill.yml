@@ -134,7 +134,7 @@ jobs:
       - name: Bucket size and history loaded
         if: always()
         run: |
-          python3 -I scripts/aemo_r2.py summary --through "$TO" --out record/bucket.json || true
+          python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
           python3 -I - <<'PY'
           import json, os
           path = "record/run-record.json"
@@ -196,7 +196,7 @@ jobs:
           path: months
       - name: Summary
         run: |
-          python3 -I scripts/aemo_r2.py summary --through "$TO" --out record/bucket.json
+          python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json
           python3 -I - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import glob, json
           b = json.load(open("record/bucket.json"))
