@@ -496,3 +496,23 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .progress-line { margin: 4px 0 18px; font-size: .95rem; color: var(--text-secondary); }
 .everyday { margin: 14px 0 0; max-width: 64ch; color: var(--text-secondary); font-size: .95rem; }
 .everyday strong { color: var(--text-primary); font-weight: 600; }
+/* Chart readability (17 Dec 2026): bigger labels on a desktop; on a phone each row's title sits above
+   its bars, and the two biggest results carry a short name under their bar. */
+.chart text { font-size: 14px; }
+.chart .tick text, .chart text.secondary { font-size: 13px; }
+.card-title { font-size: 1rem; }
+.thead { font-size: .85rem; }
+.tval { font-size: .84rem; }
+.tbar { height: 12px; }
+.mname { font-size: 1rem; }
+.mval { font-size: .9rem; }
+.tname { position: absolute; font-size: .72rem; line-height: 1.2; color: var(--text-secondary); white-space: nowrap; }
+@media (min-width: 600px) { .tname { display: none; } }
+@media (max-width: 600px) {
+  .trow { grid-template-columns: 1fr; gap: 4px; }
+  .thead > span:first-child { display: none; }
+  .row-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .card-title { font-size: .95rem; }
+  .tval { font-size: .8rem; }
+  .card summary { padding: 8px 0 6px; }
+}

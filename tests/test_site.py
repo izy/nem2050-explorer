@@ -348,6 +348,11 @@ class Page(unittest.TestCase):
         for words in ("existing network", "poles and wires", "retailers", "aren't counted"):
             self.assertIn(words, line)
 
+    def test_phone_rows_name_their_two_biggest_results(self):
+        js = (SITE / "assets/app.js").read_text()
+        self.assertIn(".slice(0, 2)", js[js.index("const named"):js.index("const named") + 200])
+        self.assertIn('class: `tname', js)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()

@@ -236,8 +236,11 @@ function drawCards(data) {
   const rows = effectRows(data);
   const base = data.base.average_cost;
   const deltas = rows.flatMap((r) => r.checked.map((c) => effect(c, base)));
-  // Leave room beside the longest bar for its label; more room on a narrow screen.
-  const room = window.innerWidth < 600 ? 2.4 : 1.7;
+  // Leave room beside the longest bar for its label; more room on a narrow screen. On a phone the row's
+  // title sits above its bars, which then use the full width.
+  const narrow = window.innerWidth < 600;
+  box.dataset.narrow = narrow ? "1" : "0";
+  const room = narrow ? 1.6 : 1.7;
   const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * room));
   const pos = (v) => `${(v + ext) / (2 * ext) * 100}%`;
   box.before(progress(rows));
@@ -258,11 +261,14 @@ function drawCards(data) {
     const track = el("span", { class: "track" });
     if (r.checked.length) {
       // One lane per tested case, so two ends on the same side never hide each other.
-      const lane = 16, cs = [...r.checked].sort((p, q) => (p.change_per_mwh || 0) - (q.change_per_mwh || 0));
-      track.style.height = `${8 + cs.length * lane}px`;
-      cs.forEach((c, i) => {
+      const cs = [...r.checked].sort((p, q) => (p.change_per_mwh || 0) - (q.change_per_mwh || 0));
+      // On a phone the two biggest results in each row get a short name under their bar.
+      const named = new Set(narrow ? [...cs].sort((p, q) => Math.abs(effect(q, base)) - Math.abs(effect(p, base))).slice(0, 2) : []);
+      const laneH = (c) => (narrow ? (named.has(c) ? 32 : 18) : 19);
+      track.style.height = `${8 + cs.reduce((t, c) => t + laneH(c), 0)}px`;
+      let top = 5;
+      cs.forEach((c) => {
         const v = effect(c, base);
-        const top = 5 + i * lane;
         const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}`, title: `${caseName(c)}: ${money(v, 1)} per MWh` });
         bar.style.left = pos(Math.min(0, v));
         bar.style.width = `${Math.max(0.4, Math.abs(v) / (2 * ext) * 100)}%`;
@@ -276,6 +282,14 @@ function drawCards(data) {
         lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
         lab.dataset.zero = parseFloat(pos(0));
         track.append(lab);
+        if (named.has(c)) {
+          const z = parseFloat(pos(0));
+          const tn = el("span", { class: `tname ${v < 0 ? "down" : "up"}`, title: caseName(c) }, clip(c.short || c.label, 30));
+          tn.style.top = `${top + 13}px`;
+          tn.style[v < 0 ? "right" : "left"] = v < 0 ? `calc(${100 - z}% + 4px)` : `calc(${z}% + 4px)`;
+          track.append(tn);
+        }
+        top += laneH(c);
       });
     } else {
       track.append(el("span", { class: "tstatus" }, CONF[r.status].toLowerCase()));
@@ -585,7 +599,17 @@ function render(data) {
     if (window.innerWidth === lastW) return;
     lastW = window.innerWidth;
     clearTimeout(timer);
-    timer = setTimeout(() => { drawCharts(data); fitLabels(document.getElementById("cards")); }, 150);
+    timer = setTimeout(() => {
+      drawCharts(data);
+      const cards = document.getElementById("cards");
+      if ((window.innerWidth < 600 ? "1" : "0") !== cards.dataset.narrow) {
+        const open = [...cards.querySelectorAll("details.card[open]")].map((d) => d.id);
+        document.querySelectorAll(".progress-line").forEach((n) => n.remove());
+        drawCards(data);
+        open.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
+      }
+      fitLabels(cards);
+    }, 150);
   });
   // Show the jump bar once the header has scrolled away.
   const jump = document.getElementById("jump"), header = document.getElementById("top");
