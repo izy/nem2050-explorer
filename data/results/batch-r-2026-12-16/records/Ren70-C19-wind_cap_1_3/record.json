@@ -1,0 +1,82 @@
+{
+ "test": "C19",
+ "case": "wind_cap_1_3",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "bb67c2c2d9675fe4715217b5f70b0936554cc2f34bf4f67b114d16dc966e6e18"
+ },
+ "test_file_blob": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+ "model_commit": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "A build limit on wind alone: new onshore wind may total at most 31.2 GW, as if built at 1.3 GW a year from 2027 to 2050; solar is not limited.",
+  "expected_cost": "up",
+  "rule": "adds a limit",
+  "kinds": [
+   "changing a limit"
+  ],
+  "written": "2026-12-16"
+ },
+ "items": [
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 31.2 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  }
+ ],
+ "plain": [
+  "new onshore wind capped at 31.2 GW in total [adding or tightening a limit]"
+ ],
+ "kinds": [
+  "limit:tightened"
+ ],
+ "structural": false,
+ "inputs_changed": {},
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993629,
+   "cols": 3351210,
+   "nnz": 14199509
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+  "rows added: ConMaxNewBuild 1"
+ ]
+}
