@@ -167,6 +167,10 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
         "foak_premium": premium,
         "nuclear_technology": NUC,
         "nuclear_cost_csiro": g(base, "ElecConvCapCost", NUC),
+        # CSIRO's published tables price black coal at the data's default price, though the solve uses
+        # 4.4 $/GJ (scripts/sem_results.py, the csiro_reporting view); the cards use that view.
+        "coal_price_solved": g(base, "FuelPrice", "USCBlack"),
+        "coal_price_reported": float(raw["FuelPrice"]["USCBlack"]),
     }
     return book
 

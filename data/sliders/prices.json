@@ -1829,6 +1829,8 @@
    }
   },
   "nuclear_technology": "NucLarge",
-  "nuclear_cost_csiro": 9606000.0
+  "nuclear_cost_csiro": 9606000.0,
+  "coal_price_solved": 4.4,
+  "coal_price_reported": 3.68667029166667
  }
 }

@@ -87,7 +87,8 @@ def sums(book: dict, rows: list[dict]) -> dict:
     setting), the rest of each technology's capital cost, renewable zone and interconnector costs,
     gas burnt, emissions, and what no slider changes (fixed)."""
     lv, gj = book["levers"], book["scalars"]["GJperMWh"]
-    out = {"regcap": {}, "cap": {}, "rez": 0.0, "sto_regcap": {}, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0}
+    out = {"regcap": {}, "cap": {}, "rez": 0.0, "sto_regcap": {}, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0,
+           "coal_gj": 0.0}
     add = lambda d, k, v: d.__setitem__(k, d.get(k, 0.0) + v)  # noqa: E731
     for r in rows:
         if r["kind"] == "generation":
@@ -104,6 +105,8 @@ def sums(book: dict, rows: list[dict]) -> dict:
                     add(out["gas_gj"], t, mwh * gj / v["efficiency"])
                 else:
                     out["fixed"] += mwh * v["fuel_price"] / v["efficiency"] * gj
+                if t == "USCBlack":
+                    out["coal_gj"] += mwh * gj / v["efficiency"]
                 if v["emits"]:
                     out["emissions_t"] += mwh * (1 - v["capture"]) * gr["emission_factor"] * gj / v["efficiency"]
         elif r["kind"] == "storage":
@@ -137,8 +140,17 @@ def price_sums(book: dict, setting: dict, s: dict) -> float:
     return total
 
 
+def reported(book: dict, setting: dict, s: dict, total: float) -> float:
+    """A system's cost as CSIRO reports it, and as the cards show it, from its total cost at a setting:
+    without carbon payments (a transfer, not a cost of the grid) and with black coal at the price
+    CSIRO's tables use (scripts/sem_results.py, the csiro_reporting view)."""
+    lv = book["levers"]
+    return (total - s["emissions_t"] * (setting.get("carbon") or 0.0)
+            - s["coal_gj"] * (lv["coal_price_solved"] - lv["coal_price_reported"]))
+
+
 def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, str]:
-    """The lowest cost of any stored candidate system at this setting, and which system it is."""
+    """The lowest total cost of any stored candidate system at this setting, and which system it is."""
     best, which = None, None
     for cid, sy in systems.items():
         if sy["role"] != "stored" or cid == leave_out or sy["set"] not in CANDIDATE_SETS[set_of(setting)]:
@@ -147,6 +159,12 @@ def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = N
         if best is None or c < best:
             best, which = c, cid
     return best, which
+
+
+def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, float, str]:
+    """The estimate as the page shows it: the cheapest system's total cost, and its cost as CSIRO reports it."""
+    total, which = estimate(book, systems, setting, leave_out)
+    return total, reported(book, setting, systems[which]["sums"], total), which
 
 
 def load():
@@ -177,8 +195,10 @@ def cmd_collect(args) -> int:
         name = cid.replace(":", "-") + ".csv"
         shutil.copyfile(src / "quantities.csv", QDIR / name)
         rows = read_quantities(QDIR / name)
+        rep = next((float(x["value"]) * 1e6 for x in csv.DictReader(open(src / "results.csv", newline=""))
+                    if x["table"] == "annual_cost" and x["item"] == "Total" and x["view"] in ("csiro_reporting", "both")), None)
         systems[cid] = {"set": d["set"], "role": d["role"], "setting": d["setting"], "source": d["source"],
-                        "objective": res["objective"], "model_status": res.get("model_status"),
+                        "objective": res["objective"], "reported": rep, "model_status": res.get("model_status"),
                         "model_commit": rec.get("model_commit"), "quantities": f"quantities/{name}",
                         "sums": sums(book, rows)}
     SYSTEMS.write_text(json.dumps({"about": "Stored and held-back systems for the slider estimator (scripts/slider_estimate.py). "
@@ -188,23 +208,22 @@ def cmd_collect(args) -> int:
     return 0
 
 
-def published_total(book_base: float, cid: str) -> float | None:
-    """A published held-back case's total cost: our base's total times (1 + its published change), since
-    the published change is measured from another solve of the same base."""
+def published_change(cid: str) -> float | None:
+    """A published case's change from Renewable 70%, as the card shows it (CSIRO's reporting basis)."""
     site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
     t, c = cid.split(":")
     for a in site["assumptions"]:
         if a["id"] == t:
             for x in a["cases"]:
                 if x["case"] == c and x.get("change_pct") is not None:
-                    return book_base * (1 + x["change_pct"] / 100)
+                    return x["change_pct"] / 100
     return None
 
 
 def cmd_check(args) -> int:
     book, data = load()
     systems = data["systems"]
-    base = systems["base"]["objective"]
+    base = systems["base"]
     out = {"self": [], "held_back": [], "held_back_published": []}
     worst_self = 0.0
     for cid, sy in systems.items():
@@ -213,45 +232,58 @@ def cmd_check(args) -> int:
         rows = read_quantities(DIR / sy["quantities"])
         full = price_rows(book, sy["setting"], rows)
         quick = price_sums(book, sy["setting"], sy["sums"])
-        e_self = (full - sy["objective"]) / sy["objective"]
-        e_sums = (quick - full) / full
-        worst_self = max(worst_self, abs(e_self), abs(e_sums))
-        out["self"].append({"system": cid, "solved": sy["objective"], "repriced": full, "error": e_self, "sums_vs_rows": e_sums})
+        rep = reported(book, sy["setting"], sy["sums"], full)
+        e = {"total": (full - sy["objective"]) / sy["objective"], "sums_vs_rows": (quick - full) / full,
+             "reported": (rep - sy["reported"]) / sy["reported"]}
+        worst_self = max([worst_self] + [abs(v) for v in e.values()])
+        out["self"].append({"system": cid, "solved": sy["objective"], "repriced": full, **{f"error_{k}": v for k, v in e.items()}})
     for cid, sy in systems.items():
         if sy["role"] == "held_back":
-            est, which = estimate(book, systems, sy["setting"])
-            out["held_back"].append({"system": cid, "solved": sy["objective"], "estimate": est, "from": which,
-                                     "error": (est - sy["objective"]) / sy["objective"]})
+            tot, rep, which = estimate_reported(book, systems, sy["setting"])
+            out["held_back"].append({"system": cid, "solved": sy["objective"], "estimate": tot, "from": which,
+                                     "error": (tot - sy["objective"]) / sy["objective"],
+                                     "reported": sy["reported"], "estimate_reported": rep,
+                                     "error_reported": (rep - sy["reported"]) / sy["reported"]})
         elif sy["role"] == "held_back_published":
-            truth = published_total(base, cid)
-            est, which = estimate(book, systems, sy["setting"])
-            out["held_back_published"].append({"system": cid, "published": truth, "estimate": est, "from": which,
-                                               "error": None if truth is None else (est - truth) / truth})
-    errs = [abs(x["error"]) for x in out["held_back"]]
+            ch = published_change(cid)
+            truth = None if ch is None else base["reported"] * (1 + ch)
+            tot, rep, which = estimate_reported(book, systems, sy["setting"])
+            out["held_back_published"].append({"system": cid, "published_reported": truth, "estimate_reported": rep, "from": which,
+                                               "error_reported": None if truth is None else (rep - truth) / truth})
+    errs = [max(abs(x["error"]), abs(x["error_reported"])) for x in out["held_back"]]
     # Each newer lever shows on the page only once held-back runs that move it pass too (Isaac, 16 Dec 2026).
     by_lever = {}
-    for x in out["held_back"]:
+    for x, e in zip(out["held_back"], errs):
         for lev in ("tx", "renewables"):
             if systems[x["system"]]["setting"].get(lev):
-                by_lever.setdefault(lev, []).append(abs(x["error"]))
+                by_lever.setdefault(lev, []).append(e)
     out["levers"] = {lev: {"count": len(v), "worst": max(v)} for lev, v in by_lever.items()}
+    low = [x["error"] for x in out["held_back"]]
     out["summary"] = {"self_worst": worst_self, "held_back_worst": max(errs) if errs else None,
                       "held_back_mean": sum(errs) / len(errs) if errs else None, "held_back_count": len(errs),
+                      "lowest_total_error": min(low) if low else None,
+                      "lowest_reported_error": min(x["error_reported"] for x in out["held_back"]) if errs else None,
                       "under_1pct": bool(errs) and max(errs) < 0.01}
     lines = ["# Slider estimator: checks", "",
-             f"Stored systems priced at their own settings: worst difference from the solved total cost {worst_self:.2e} "
-             "(also the page's sums against row-by-row pricing).", "",
-             "| held back | solved, $m a year | estimate, $m a year | error | estimated from |", "| --- | --- | --- | --- | --- |"]
+             f"Stored systems priced at their own settings: worst difference {worst_self:.2e}, in total cost (against the solve), "
+             "in cost as CSIRO reports it (against results.csv's csiro_reporting view), and the page's sums against row-by-row pricing.", "",
+             "Held back: total cost is what the model minimises (carbon payments included), so the estimate can be above it, never "
+             "below (to the solver's 1e-4); the reported cost (no carbon payments, coal at CSIRO's report price) is what the page and "
+             "the cards show. The check takes the larger of the two errors.", "",
+             "| held back | total, $m a year | estimate | error | reported, $m a year | estimate | error | estimated from |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for x in out["held_back"]:
-        lines.append(f"| {x['system']} | {x['solved'] / 1e6:,.1f} | {x['estimate'] / 1e6:,.1f} | {x['error'] * 100:+.3f}% | {x['from']} |")
+        lines.append(f"| {x['system']} | {x['solved'] / 1e6:,.1f} | {x['estimate'] / 1e6:,.1f} | {x['error'] * 100:+.3f}% | "
+                     f"{x['reported'] / 1e6:,.1f} | {x['estimate_reported'] / 1e6:,.1f} | {x['error_reported'] * 100:+.3f}% | {x['from']} |")
     for x in out["held_back_published"]:
-        pub = "" if x["published"] is None else f"{x['published'] / 1e6:,.1f}"
-        err = "" if x["error"] is None else f"{x['error'] * 100:+.3f}%"
-        lines.append(f"| {x['system']} (published result, another solve) | {pub} | {x['estimate'] / 1e6:,.1f} | {err} | {x['from']} |")
-    s = out["summary"]
-    if s["held_back_count"]:
-        lines += ["", f"Held back: {s['held_back_count']} runs, mean error {s['held_back_mean'] * 100:.3f}%, worst {s['held_back_worst'] * 100:.3f}%: "
-                  + ("under 1% of total cost." if s["under_1pct"] else "NOT under 1% of total cost.")]
+        pub = "" if x["published_reported"] is None else f"{x['published_reported'] / 1e6:,.1f}"
+        err = "" if x["error_reported"] is None else f"{x['error_reported'] * 100:+.3f}%"
+        lines.append(f"| {x['system']} (published card, another solve) | | | | {pub} | {x['estimate_reported'] / 1e6:,.1f} | {err} | {x['from']} |")
+    sm = out["summary"]
+    if sm["held_back_count"]:
+        lines += ["", f"Held back: {sm['held_back_count']} runs, mean error {sm['held_back_mean'] * 100:.3f}%, worst {sm['held_back_worst'] * 100:.3f}%: "
+                  + ("under 1% of total cost." if sm["under_1pct"] else "NOT under 1% of total cost.")
+                  + f" Lowest signed error: total {sm['lowest_total_error'] * 100:+.3f}%, reported {sm['lowest_reported_error'] * 100:+.3f}%."]
     text = "\n".join(lines) + "\n"
     print(text)
     if args.md:
@@ -273,6 +305,7 @@ def cmd_page(args) -> int:
         "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"]}
                     for cid, sy in data["systems"].items() if sy["role"] == "stored"},
         "base_objective": data["systems"]["base"]["objective"],
+        "base_reported": data["systems"]["base"]["reported"],
     }
     acc = DIR / "accuracy-1.json"
     if acc.exists():

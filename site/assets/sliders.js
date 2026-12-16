@@ -90,6 +90,16 @@
     return { cost: best, from: which };
   }
 
+  // Cost as CSIRO reports it, as the cards show it: no carbon payments, coal at the report's price.
+  function reported(D, s, m, total) {
+    return total - m.emissions_t * (s.carbon || 0) - m.coal_gj * (D.levers.coal_price_solved - D.levers.coal_price_reported);
+  }
+
+  function estimateReported(D, s) {
+    const e = estimate(D, s);
+    return { cost: e.cost, reported: reported(D, s, D.systems[e.from].sums, e.cost), from: e.from };
+  }
+
   function sameSetting(a, b) {
     const n = (x) => ({ rate: x.rate != null ? x.rate : 0.07, gas: x.gas != null ? x.gas : null, life: JSON.stringify(x.life || "csiro"),
       carbon: x.carbon != null ? x.carbon : null, nuclear: x.nuclear || null, nuclear_cost: x.nuclear_cost || null,
@@ -100,7 +110,7 @@
       && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables);
   }
 
-  const api = { annuity, conversions, capex, price, estimate, setOf, sameSetting };
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ---------------------------------------------------------------- the page
@@ -168,11 +178,11 @@
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
       el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant; the first plants' costs move with it."
         : "Only matters if the first nuclear plants are built.";
-      const est = estimate(D, s);
-      const avg = base * est.cost / D.base_objective;
+      const est = estimateReported(D, s);
+      const avg = base * est.reported / D.base_reported;
       const d = avg - base;
       el("sl-answer").textContent = `$${fmt(avg, 1)}`;
-      const pct = (est.cost / D.base_objective - 1) * 100;
+      const pct = (est.reported / D.base_reported - 1) * 100;
       el("sl-diff").textContent = Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`;
       el("sl-diff").className = "sl-diff " + (Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
