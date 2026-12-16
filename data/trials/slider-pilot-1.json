@@ -1,7 +1,7 @@
 {
  "about": "Slider pilot 1 (16 December 2026): 29 solves on Renewable 70% in pyomo-sem #25: seven re-solves of published cases that had no quantities file (C05 low and high, C13 low and high, C20 low, high_lower and high), 14 new systems stored for the slider estimator, and 8 held back to test it (data/sliders/pilot-1.json). Judged on the NUC answers alone, with the builders workflow as the independent check.",
  "scenario": "Ren70",
- "status": "solving (pyomo-sem #25, started 16 December 2026, 5:34 pm)",
+ "status": "solved (pyomo-sem #25: started 16 December 2026, 5:34 pm; finished 11:11 pm; 29 of 29 answered, one at its 30-minute limit and accepted under gap 1e-4)",
  "pass_test": {
   "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
   "nuc_answer": [

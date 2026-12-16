@@ -258,12 +258,25 @@ def cmd_check(args) -> int:
             if systems[x["system"]]["setting"].get(lev):
                 by_lever.setdefault(lev, []).append(e)
     out["levers"] = {lev: {"count": len(v), "worst": max(v)} for lev, v in by_lever.items()}
+    # Each combination of limits (S0 to S3) is shown only once held-back runs in it pass under 1%; the
+    # published cards held back count too (another solve of the same model and settings).
+    by_set = {}
+    for x, e in zip(out["held_back"], errs):
+        by_set.setdefault(systems[x["system"]]["set"], []).append(e)
+    for x in out["held_back_published"]:
+        if x["error_reported"] is not None:
+            by_set.setdefault(systems[x["system"]]["set"], []).append(abs(x["error_reported"]))
+    out["sets"] = {k: {"count": len(v), "worst": max(v), "ready": max(v) < 0.01} for k, v in sorted(by_set.items())}
+    shown = \
+        [e for k, v in by_set.items() if out["sets"][k]["ready"] for e in v]
     low = [x["error"] for x in out["held_back"]]
     out["summary"] = {"self_worst": worst_self, "held_back_worst": max(errs) if errs else None,
                       "held_back_mean": sum(errs) / len(errs) if errs else None, "held_back_count": len(errs),
                       "lowest_total_error": min(low) if low else None,
                       "lowest_reported_error": min(x["error_reported"] for x in out["held_back"]) if errs else None,
-                      "under_1pct": bool(errs) and max(errs) < 0.01}
+                      "under_1pct": bool(errs) and max(errs) < 0.01,
+                      "shown_count": len(shown), "shown_worst": max(shown) if shown else None,
+                      "page_ok": out["sets"].get("S0", {}).get("ready", False) and bool(shown) and max(shown) < 0.01}
     lines = ["# Slider estimator: checks", "",
              f"Stored systems priced at their own settings: worst difference {worst_self:.2e}, in total cost (against the solve), "
              "in cost as CSIRO reports it (against results.csv's csiro_reporting view), and the page's sums against row-by-row pricing.", "",
@@ -284,6 +297,9 @@ def cmd_check(args) -> int:
         lines += ["", f"Held back: {sm['held_back_count']} runs, mean error {sm['held_back_mean'] * 100:.3f}%, worst {sm['held_back_worst'] * 100:.3f}%: "
                   + ("under 1% of total cost." if sm["under_1pct"] else "NOT under 1% of total cost.")
                   + f" Lowest signed error: total {sm['lowest_total_error'] * 100:+.3f}%, reported {sm['lowest_reported_error'] * 100:+.3f}%."]
+        lines += ["", "By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): "
+                  + "; ".join(f"{k} {v['count']} held back, worst {v['worst'] * 100:.3f}%, {'shown' if v['ready'] else 'NOT shown'}" for k, v in out["sets"].items())
+                  + f". The page shows the combinations that pass: {sm['shown_count']} runs held back, worst {sm['shown_worst'] * 100:.3f}%."]
     text = "\n".join(lines) + "\n"
     print(text)
     if args.md:
@@ -311,7 +327,8 @@ def cmd_page(args) -> int:
     if acc.exists():
         a = json.loads(acc.read_text())
         page["accuracy"] = a["summary"]
-        page["ready"] = {lev: bool(page["accuracy"].get("under_1pct")) and v["count"] > 0 and v["worst"] < 0.01
+        page["sets_ready"] = {k: v["ready"] for k, v in a.get("sets", {}).items()}
+        page["ready"] = {lev: bool(page["accuracy"].get("page_ok")) and v["count"] > 0 and v["worst"] < 0.01
                          for lev, v in a.get("levers", {}).items()}
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")

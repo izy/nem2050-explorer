@@ -178,6 +178,14 @@
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
       el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant; the first plants' costs move with it."
         : "Only matters if the first nuclear plants are built.";
+      const open = !D.sets_ready || D.sets_ready[setOf(s)] !== false;
+      el("sl-exact").hidden = true;
+      if (!open) {
+        el("sl-answer").textContent = "—";
+        el("sl-diff").className = "sl-diff";
+        el("sl-diff").textContent = "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.";
+        return;
+      }
       const est = estimateReported(D, s);
       const avg = base * est.reported / D.base_reported;
       const d = avg - base;
@@ -202,9 +210,10 @@
 
     const acc = D.accuracy;
     const n = Object.keys(D.systems).length;
-    el("sl-how").textContent = acc && acc.under_1pct
-      ? `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out above the true cost, never below. On ${acc.held_back_count} full runs kept aside to test it, it was within ${fmt(acc.held_back_worst * 100, 1)}%.`
-      : `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out above the true cost, never below. How close it gets is still being checked.`;
+    const within = acc && acc.shown_worst != null ? Math.max(0.1, Math.ceil(acc.shown_worst * 1000) / 10) : null;
+    el("sl-how").textContent = acc && acc.page_ok
+      ? `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%.`
+      : `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out a little above or below a full run of the model. How close it gets is still being checked.`;
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     el("sl-reset").addEventListener("click", reset);
     placeMarks();
