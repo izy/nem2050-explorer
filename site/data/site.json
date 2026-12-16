@@ -293,10 +293,82 @@
      }
     },
     {
+     "annual_change_m": -583.0,
+     "annual_change_pct": -1.814,
+     "average_cost_from_published": 125.09,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "tx_5",
-     "confidence": "not_tested",
+     "change_pct": -1.814,
+     "change_per_mwh": -2.312,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "renewable zone transmission cost in 13 places × 0.728"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "interconnector cost in 32 places × 0.728"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 down, transmission capacity 32 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.31,
+     "emissions_mt": 55.9,
+     "intent": {
+      "expected_cost": "down",
+      "label": "Cheaper finance for transmission only: new interconnectors and renewable zone lines are paid off at 5% a year instead of 7%, as a regulated network is; power stations and storage stay at 7%."
+     },
      "label": "Transmission lines paid off at 5% a year, as a regulated network is; everything else at 7%",
-     "short": "Transmission at 5%"
+     "mix_moves": [
+      [
+       "Gas",
+       -1.6
+      ],
+      [
+       "Coal",
+       1.3
+      ],
+      [
+       "Wind",
+       0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.88,
+      "Gas": 8.22,
+      "Hydro": 6.26,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.68,
+      "Wind": 50.97
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1e-05,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C05/tx_5",
+     "short": "Transmission at 5%",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C05/tx_5"
+     }
     },
     {
      "case": "tx_4",
@@ -313,7 +385,7 @@
     23.905
    ],
    "short_title": "Cost of borrowing",
-   "tested": 3,
+   "tested": 4,
    "title": "The cost of borrowing (the discount rate)",
    "why_it_matters": null
   },
@@ -4687,6 +4759,248 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": 0.0,
+     "annual_change_pct": 0.0,
+     "average_cost_from_published": 127.4,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "build_cap",
+     "change_pct": 0.0,
+     "change_per_mwh": 0.001,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "new large-scale solar, onshore wind, fixed offshore wind, floating offshore wind capped at 144 GW in total"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.0,
+     "emissions_mt": 55.55,
+     "intent": {
+      "expected_cost": "up",
+      "label": "A build limit: new large-scale solar and wind (onshore and offshore) together may total at most 144 GW, as if built at 6 GW a year from 2027 to 2050."
+     },
+     "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.27,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.67,
+      "Wind": 50.69
+     },
+     "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49470547254",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-a/results.json#C19/build_cap",
+     "short": "Wind and solar capped at 144 GW",
+     "trace": {
+      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
+      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "test_id": "C19/build_cap"
+     }
+    },
+    {
+     "case": "high",
+     "confidence": "not_tested",
+     "label": "A year-by-year path to 2050 with build-rate limits"
+    },
+    {
+     "annual_change_m": 489.0,
+     "annual_change_pct": 1.521,
+     "average_cost_from_published": 129.34,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "wind_cap_1_3",
+     "change_pct": 1.521,
+     "change_per_mwh": 1.939,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "new onshore wind capped at 31.2 GW in total"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 1.94,
+     "emissions_mt": 55.39,
+     "intent": {
+      "expected_cost": "up",
+      "label": "A build limit on wind alone: new onshore wind may total at most 31.2 GW, as if built at 1.3 GW a year from 2027 to 2050; solar is not limited."
+     },
+     "label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
+     "mix_moves": [
+      [
+       "Solar",
+       13.8
+      ],
+      [
+       "Wind",
+       -13.3
+      ],
+      [
+       "Coal",
+       -0.5
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.11,
+      "Gas": 9.81,
+      "Hydro": 6.17,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 29.48,
+      "Wind": 37.42
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C19/wind_cap_1_3",
+     "short": "Wind at the 2025 pace",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C19/wind_cap_1_3"
+     }
+    },
+    {
+     "annual_change_m": 180.0,
+     "annual_change_pct": 0.559,
+     "average_cost_from_published": 128.11,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "wind_cap_1_5",
+     "change_pct": 0.558,
+     "change_per_mwh": 0.712,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "new onshore wind capped at 36 GW in total"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.71,
+     "emissions_mt": 55.58,
+     "intent": {
+      "expected_cost": "up",
+      "label": "A build limit on wind alone: new onshore wind may total at most 36 GW, as if built at 1.5 GW a year from 2027 to 2050; solar is not limited."
+     },
+     "label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
+     "mix_moves": [
+      [
+       "Solar",
+       7.8
+      ],
+      [
+       "Wind",
+       -7.6
+      ],
+      [
+       "Gas",
+       -0.2
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.57,
+      "Gas": 9.59,
+      "Hydro": 6.24,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 23.49,
+      "Wind": 43.11
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49809590608",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-r-2026-12-16/results.json#C19/wind_cap_1_5",
+     "short": "Wind at 1.5 GW a year",
+     "trace": {
+      "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
+      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "test_id": "C19/wind_cap_1_5"
+     }
+    }
+   ],
+   "csiro": "No limit on how fast wind and solar go up.",
+   "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
+   "id": "C19",
+   "range_pct": [
+    0.0,
+    1.521
+   ],
+   "short_title": "Build speed",
+   "tested": 3,
+   "title": "How fast we can build",
+   "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -344.0,
      "annual_change_pct": -1.071,
      "average_cost_from_published": 126.04,
@@ -5152,102 +5466,6 @@
    "tested": 3,
    "title": "How reliable the grid must be",
    "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "annual_change_m": 0.0,
-     "annual_change_pct": 0.0,
-     "average_cost_from_published": 127.4,
-     "base_emissions_mt": 55.55,
-     "base_mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.3,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.66,
-      "Wind": 50.67
-     },
-     "case": "build_cap",
-     "change_pct": 0.0,
-     "change_per_mwh": 0.001,
-     "change_record": {
-      "items": [
-       {
-        "kind": "limit:tightened",
-        "text": "new large-scale solar, onshore wind, fixed offshore wind, floating offshore wind capped at 144 GW in total"
-       }
-      ],
-      "model_plain": [
-       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
-       "rows added: ConMaxNewBuild 1"
-      ],
-      "structural": false
-     },
-     "confidence": "checked",
-     "effect_per_mwh": 0.0,
-     "emissions_mt": 55.55,
-     "intent": {
-      "expected_cost": "up",
-      "label": "A build limit: new large-scale solar and wind (onshore and offshore) together may total at most 144 GW, as if built at 6 GW a year from 2027 to 2050."
-     },
-     "label": "New wind and solar farms limited to 6 GW a year (144 GW by 2050)",
-     "mix_moves": [],
-     "mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.79,
-      "Hydro": 6.27,
-      "Hydrogen": 0.0,
-      "Nuclear": 0.0,
-      "Solar": 15.67,
-      "Wind": 50.69
-     },
-     "note": "The 70% mix needs less than half that much new wind and solar, so the limit never bites.",
-     "record": {
-      "answer": "nuc",
-      "hourly_balance_worst_mw": 0.0,
-      "nuc_run_id": "49470547254",
-      "summary": "NUC answer: Optimal"
-     },
-     "run": "data/results/batch-a/results.json#C19/build_cap",
-     "short": "Wind and solar capped at 144 GW",
-     "trace": {
-      "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
-      "test_id": "C19/build_cap"
-     }
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "A year-by-year path to 2050 with build-rate limits"
-    },
-    {
-     "case": "wind_cap_1_3",
-     "confidence": "not_tested",
-     "label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
-     "short": "Wind at the 2025 pace"
-    },
-    {
-     "case": "wind_cap_1_5",
-     "confidence": "not_tested",
-     "label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
-     "short": "Wind at 1.5 GW a year"
-    }
-   ],
-   "csiro": "No limit on how fast wind and solar go up.",
-   "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
-   "id": "C19",
-   "range_pct": [
-    0.0,
-    0.0
-   ],
-   "short_title": "Build speed",
-   "tested": 1,
-   "title": "How fast we can build",
-   "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
   },
   {
    "being_checked": 0,
@@ -6063,6 +6281,15 @@
    "Wind": 0.021
   },
   "data/results/batch-def/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/batch-r-2026-12-16/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
