@@ -4,10 +4,17 @@
 #
 # Each month's job copies down only that month's coverage and manifest (data files stay in the bucket,
 # seen as placeholders), builds the month from AEMO's archive, checks every day, copies the new files
-# up behind the 60 GB size guard (less 2 GB kept for the other jobs running at the same time), and
+# up behind the 60 GB size guard (less 2 GB kept for the other job running at the same time), and
 # uploads a run record with the bucket's size and how many history months are loaded. A month already
-# stored is skipped, so a stopped load restarts where it left off. At most 4 months at once, one
-# request at a time each: gentle on AEMO (plan, "Being a good neighbour to AEMO").
+# stored is skipped, so a stopped load restarts where it left off.
+#
+# Polite to AEMO (Isaac, 17 Dec 2026, 8:29 am: "at most two months at a time, a short pause between
+# files, and on any refusal (403 or 429) stop that month, wait at least 30 minutes, then carry on more
+# slowly. Slower is fine; getting blocked isn't."): at most 2 months at once, one request at a time
+# each, 2 s between files. A refusal stops that month and leaves a marker in the bucket; every job
+# waits until 30 minutes after the newest marker before starting, and pauses 8 s between files for 6
+# hours after it; the refused month waits its 30 minutes and tries once more at that pace, else stops
+# for a later run.
 #
 # Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runners, free in this public repository; no NUC, no paid machine.
@@ -23,8 +30,8 @@ on:
         description: Last month (YYYY-MM; empty for the newest in AEMO's archive)
         default: ""
       parallel:
-        description: Months at once (1 to 4)
-        default: "4"
+        description: Months at once (1 or 2)
+        default: "2"
       tables:
         description: Comma-separated tables (empty for all)
         default: ""
@@ -64,7 +71,7 @@ jobs:
         run: |
           [[ "$FROM" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
           [[ -z "$TO" || "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM or empty"; exit 1; }
-          [[ "$PARALLEL" =~ ^[1-4]$ ]] || { echo "parallel: 1 to 4"; exit 1; }
+          [[ "$PARALLEL" =~ ^[1-2]$ ]] || { echo "parallel: 1 or 2"; exit 1; }
           [[ "$TABLES" =~ ^[A-Z0-9_,]*$ ]] || { echo "tables: names separated by commas"; exit 1; }
           python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, sys
@@ -87,7 +94,7 @@ jobs:
     needs: plan
     name: month ${{ matrix.month }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
@@ -114,13 +121,29 @@ jobs:
       - name: Copy the month's coverage and manifest down
         run: python3 -I scripts/aemo_r2.py pull --store "$STORE" --months "$MONTH" --out record/pull.json
 
-      - name: Build the month from AEMO's archive
+      - name: Build the month from AEMO's archive (politely)
         id: build
         run: |
           set +e
-          python3 -I scripts/aemo_monthly.py --store "$STORE" --month "$MONTH" --history --skip-if-stored \
-            ${TABLES:+--tables "$TABLES"} --record record/run-record.json
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          build() {
+            python3 -I scripts/aemo_monthly.py --store "$STORE" --month "$MONTH" --history --skip-if-stored \
+              --pause-seconds "$1" ${TABLES:+--tables "$TABLES"} --record record/run-record.json
+          }
+          pause=$(python3 -I scripts/aemo_r2.py polite --out record/polite.json)  # waits out a recent refusal
+          build "$pause"; rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "NEMWEB refused: this month stops; waiting 30 minutes, then one more try, more slowly"
+            python3 -I scripts/aemo_r2.py refused --store "$STORE" --month "$MONTH" --record record/run-record.json
+            cp record/run-record.json record/run-record-refused.json 2>/dev/null
+            python3 -I scripts/aemo_r2.py push --store "$STORE" --reserve-gb 2 --out record/push-refused.json  # tells the other job
+            pause=$(python3 -I scripts/aemo_r2.py polite --out record/polite-2.json)
+            build "$pause"; rc=$?
+            if [ "$rc" -eq 3 ]; then
+              python3 -I scripts/aemo_r2.py refused --store "$STORE" --month "$MONTH" --record record/run-record.json
+              echo "Refused again: this month is left for a later run"
+            fi
+          fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
           du -sh "$STORE/parquet" 2>/dev/null || true
 
       - name: Copy the new files up (60 GB guard)
