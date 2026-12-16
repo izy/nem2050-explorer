@@ -882,6 +882,14 @@
      "primary": true
     },
     {
+     "what": "The AER's August 2026 annual adjustment (same project)",
+     "value": "Raises payments over 2025-29 by $2.1 million (nominal): a change to the payment schedule. The capital cost in the August 2025 summary report stands.",
+     "kind": "regulator decision",
+     "source": "AER, Main CWO REZ network project annual adjustment decision, August 2026",
+     "link": "https://www.aer.gov.au/system/files/2026-09/Main%20CWO%20REZ%20network%20project%20-%20Annual%20adjustment%20decision%20-%20August%202026.pdf",
+     "primary": true
+    },
+    {
      "what": "What the access fees pay for (same project)",
      "value": "Generators' access fees are meant to cover the lines from each energy hub to the projects and the synchronous condensers for system strength, and also contribute to the core network. EnergyCo's 2024 figure for the consumer-funded cost likewise leaves out those lines, central system strength, construction finance and contingency.",
      "kind": "owner's description of scope",
@@ -891,10 +899,18 @@
     },
     {
      "what": "Generation the zone supports",
-     "value": "7.7 GW on 4.5 GW of network in the AER's determination and EnergyCo's access scheme (January 2025); 8.8 GW on an AER news page; about 8 GW in EnergyCo's 2024 report. CSIRO assumes 0.5 kW of zone network per kW of wind or solar; the zone's ratio is 0.51 to 0.58.",
+     "value": "7.7 GW on 4.5 GW of network in the AER's determination and EnergyCo's access scheme (January 2025); 8.8 GW on the AER's news item about its December 2024 determination; about 8 GW in EnergyCo's 2024 report. CSIRO assumes 0.5 kW of zone network per kW of wind or solar; the zone's ratio is 0.51 to 0.58.",
      "kind": "regulator and planner statements",
      "source": "EnergyCo, Central-West Orana access scheme",
      "link": "https://www.energyco.nsw.gov.au/central-west-orana-access-scheme",
+     "primary": true
+    },
+    {
+     "what": "Generation the zone supports: the AER's news item",
+     "value": "Designed to deliver 4.5 GW of network at first and support up to 8.8 GW of generation.",
+     "kind": "regulator statement",
+     "source": "AER, CWO REZ network project revenue determination (news item)",
+     "link": "https://www.aer.gov.au/news/articles/communications/cwo-rez-network-project-revenue-determination",
      "primary": true
     },
     {
