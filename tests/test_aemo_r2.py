@@ -220,6 +220,18 @@ class History(Base):
         self.assertEqual(rec["surprises"], [])
         self.assertEqual(rec["new_versions"][0]["version"], 1)
         self.assertEqual(rec["new_versions"][0]["columns"]["RRP"], "DOUBLE")
+        # An old version with a column we've never seen: stored, recorded with the inferred column, not a surprise.
+        web2 = FakeNemweb()
+        rows = [(x, 1, r, 1, 0, 50.0, x, "") for d in NOV for x in intervals(d) for r in REGIONS]
+        spec = ("DISPATCH", "PRICE", 1, PRICE[3] + ["OLD_FLAG"])
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        name = "PUBLIC_ARCHIVE#DISPATCHPRICE#FILE01#202611010000.zip"
+        web2.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([(spec[0], spec[1], spec[2], spec[3], rows)])}))
+        s3 = os.path.join(self.tmp.name, "old")
+        a3 = SimpleNamespace(store=s3, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s3, "m.json"), history=True)
+        self.assertEqual(monthly.run(a3, fetch=web2), 0, json.load(open(a3.record)))
+        rec3 = json.load(open(a3.record))
+        self.assertEqual((rec3["surprises"], rec3["new_versions"][0]["inferred"]), ([], ["OLD_FLAG"]))
         # Without history mode (the monthly update) the same is news.
         s2 = os.path.join(self.tmp.name, "other")
         a2 = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s2, "m.json"))
@@ -235,7 +247,7 @@ class History(Base):
         code = monthly.run(a, fetch=web, fetch_range=lambda a_, b_: whole[a_:b_ + 1])
         rec = json.load(open(a.record))
         self.assertEqual(code, 2)
-        self.assertEqual(rec["problems"][0]["kind"], "not in archive")
+        self.assertEqual([p["kind"] for p in rec["problems"]], ["not in archive"], "one problem, not one per missing day")
 
     def test_month_level_known_gap_covers_its_days(self):
         gaps = Path(self.tmp.name, "gaps.csv")

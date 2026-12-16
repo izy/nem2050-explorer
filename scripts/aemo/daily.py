@@ -153,7 +153,7 @@ def process_file(store_dir: str, source: str, file_name: str, data: bytes, want:
                     out["files"].remove(f)
                     record["sources"][source]["skipped_month_closed"] += 1
             record["surprises"] += out["surprises"]
-            if out.get("new_version"):  # live data in a version we haven't listed: a chat looks the same day
+            if out.get("new_version") and not out["new_version"].get("inferred"):  # live data in a version we haven't listed: a chat looks the same day
                 record["surprises"].append(f"{table} version {version} is not in schemas.json (columns known from other versions)")
                 record.setdefault("new_versions", []).append(out["new_version"])
             t = record["tables"].setdefault(table, {"rows": 0, "days": set()})
