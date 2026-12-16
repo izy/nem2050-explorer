@@ -1,0 +1,84 @@
+# Reality check of CSIRO's assumptions
+
+Checked 16 December 2026. Not on the site yet. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
+
+Isaac, 16 December 2026: "Point out where CSIRO's assumptions don't align with reality, regardless of which way that swings the renewables or costing numbers."
+
+## In short
+
+Of the 20 assumptions the site tests, **8 are in line with the real-world record**. **6 differ from it**: 4 make CSIRO's 2050 cost look lower than the record suggests (renewable zone transmission, no network limits inside regions, unlimited gas, and pumped hydro costs, which don't touch Renewable 70%) and 2 make it look higher (finance for transmission, and how long plants are paid off over). **1 differs in a way not yet measured** (time steps), and **5 have no record to compare** because they are forecasts for 2050 or accounting choices.
+
+The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
+
+| | Assumption | CSIRO | The record | Effect on the 2050 cost |
+|---|---|---|---|---|
+| 1 | Renewable zone transmission (C11) | $287 per kW of new wind or solar in central NSW | The first contracted zone, Central-West Orana, cost $718 per kW of generation: 2.5 times as much | **Looks lower** than the record suggests: +5.6% with zone and interconnector costs doubled (published); at the zone record alone, at most +5.6% to +7.3% (estimate) |
+| 2 | Finance for transmission (C05) | 7% a year after inflation | The regulator allows Transgrid 5.88% a year *before* inflation is taken off | **Looks higher** than the record suggests: at 4% to 5% after inflation, at least 1.6% to 2.3% cheaper (estimate) |
+| 3 | How long plants are paid off over (C04) | Coal 30 years, gas 25, nuclear 30, pumped hydro 40 | Coal and gas plants retire at 36 to 40 years on average; US nuclear is licensed for 60 to 80; the Snowy scheme is past 50 | **Looks higher** than the record suggests: coal and gas over 36 to 40 years, at least 1.2% to 1.7% cheaper (estimate); nuclear over 60 years, 2.1% cheaper on top of the first plants (published) |
+
+So the biggest difference makes the renewables-heavy answer look cheaper than the record suggests, and the next two make it look dearer. Next in size: unlimited gas (+0.8%, looks lower).
+
+Two in-line assumptions still move the answer a lot, because the record itself is wide: nuclear build costs (recent Western builds would add 20.3% on top of the first plants; the UAE's would save 4.4%), and the weather year (2011 is the costliest of 15 observed years; a typical year is 2.8% cheaper).
+
+## How we judged
+
+- **Same test both ways.** A value inside the range the record shows is *in line*, and we say where in the range it sits. A value outside it *differs*, and the verdict says which way that moves the 2050 cost. A 2050 cost below today's record is a forecast of falling costs, which no record can check yet; a 2050 cost above today's record would assume costs rise, and would count as differing.
+- **The record** is built projects, measured plant output, contract and outturn costs, observed weather and demand, and regulators' decisions. Primary sources (project owners, regulators, AEMO, the IEA) are preferred; news reports are marked as such in the data.
+- **The effect** is the change in Renewable 70%'s total annual cost (32,149 $m a year) from the published, checked case nearest the record. Where there is no such case, we give a same-build estimate: Renewable 70%'s published build priced at the record's cost. Because only costs change, the model could always pick that same build, so a dearer input adds *at most* the estimate and a cheaper one saves *at least* it. Estimates are not model runs and are not for the site; each one has a case listed below that would test it properly.
+- Costs are in the money of the year each source gives, converted at the Reserve Bank's rates of 16 December 2026, with no inflation adjustment. Project totals that include financing overstate an overnight cost.
+
+## Every assumption
+
+| | Assumption | Verdict | Where CSIRO sits | Effect nearest the record |
+|---|---|---|---|---|
+| C01 | Extra cost of the first nuclear plants | In line | Middle of recent Western first builds; three times or more the UAE's | +11.4% at CSIRO's premiums; +3.0% to +14.2% across the record |
+| C02 | Nuclear build cost | In line, low end | Recent Western builds cost 1.4 to 2.5 times CSIRO's figure; the UAE's cost 0.6 to 0.7 times | +20.3% at the US record, -4.4% at the UAE's (on top of the first plants) |
+| C03 | How much nuclear runs | In line, high end | 90%, between the world average (83%) and the US (92%) | +0.3% at the world average (on top of the first plants) |
+| C04 | How long plants are paid off over | Looks higher | Coal, gas, nuclear and pumped hydro paid off well short of their record lives; wind in line | See table above |
+| C05 | Cost of finance | Looks higher (transmission); no record (power stations) | 7% after inflation, above the regulated return for transmission | See table above |
+| C06 | Time steps | Differs; not yet measured | 2-hour steps; the grid runs every 5 minutes | Not yet measured |
+| C07 | Grid stability cost | No record in the same terms | $60.5 per kW; projects are priced per project, not per kW | -1.1% to +1.1% |
+| C08 | Weather year | In line, costly end | 2011, the costliest of 15 observed years | Other years -0.7% to -5.4%, median -2.8% |
+| C09 | Coal and gas limits | In line | Coal at most 64%; the fleet has averaged 62% | Nil |
+| C10 | Number of regions | Looks lower (small) | No network limits inside regions; real wind and solar lose 1% to 5% to them | Not measured |
+| C11 | Transmission costs | Looks lower | Zone lines a half or less of the contracted record | See table above |
+| C12 | Technology costs in 2050 | No record (forecast) | — | -3.3% to +3.5% |
+| C13 | Gas price and supply | Price in line; supply looks lower | $13.39 per GJ against $12 to $15 contracts; unlimited supply against tight winters | +0.8% with gas power capped at the 2022 level |
+| C14 | Demand in 2050 | No record (forecast) | — | Not run yet |
+| C15 | Rooftop solar and home batteries | No record for 2050 | Few home batteries are in virtual power plants yet; car batteries barely feed the grid | -2.4% to +1.1% |
+| C16 | Storage costs | Batteries in line; pumped hydro looks lower | Borumba costs twice CSIRO's 24-hour figure; Kidston is in line | Nil: Renewable 70% builds no new pumped hydro |
+| C17 | Hydrogen backup | No record (forecast) | Cheapest renewable hydrogen today is 1.5 to 1.7 times CSIRO's 2050 price | Nil: Renewable 70% uses none |
+| C18 | Reliability | In line | All demand met; the grid has met almost all demand | Nil |
+| C19 | How fast we can build | In line overall; wind slower | Needs 2.6 GW a year of wind and solar (3.3 GW built in 2025), but 1.8 GW of wind (at most 1.3 GW built in 2025) | Nil with a cap at 2025's pace |
+| C20 | Targets or a carbon price | In line | Australia uses targets; the carbon price was repealed in 2014 | Nil (-0.1% without a target) |
+
+## Which way the differences lean
+
+The differences don't all lean one way:
+
+- **Make renewables-heavy systems look cheaper:** zone transmission (C11), no limits inside regions (C10).
+- **Make renewables-heavy systems look dearer:** finance for transmission (C05); the costliest weather year (C08, in line with the record's worst year but dearer than a typical one).
+- **Make coal, gas, nuclear and pumped hydro look dearer:** short paying-off periods (C04).
+- **Make gas-firmed systems look cheaper:** unlimited gas (C13).
+- **Make systems that build new pumped hydro look cheaper:** pumped hydro costs (C16).
+- **Sit inside a very wide record:** nuclear build cost and first-plant premium (C01, C02), where the record runs from the UAE's cost to roughly three times it.
+
+## Two findings in CSIRO's files
+
+- **Renewable zone costs drop the dear options.** CSIRO's workbook averages AEMO's zone options in each region after removing any above $1,000 per kW (or below $100) as outliers; the sheet's note says 700, the formula uses 1,000. The options removed as dear outliers, in several NSW, Queensland and South Australian zones, cost about $1,100 to $3,600 per kW. Proposed for the assumptions register as item A9.
+- **Renewable 70% builds no new pumped hydro.** Its 2.5 GW of 10-hour and 48-hour pumped hydro and Snowy 2.0's 2.2 GW are the existing and committed plant in CSIRO's data, kept at no cost. So pumped hydro's cost overruns don't move this answer. The C17 week-long pumped hydro case used Snowy 2.0's 2023 cost ($34 per kWh); Snowy's October 2026 target is $63.
+
+## Gaps: cases that would test the record directly
+
+| Case | Why |
+|---|---|
+| C11 zone lines × 2.5, interconnectors × 1.12 | The published high case doubles both |
+| C05 transmission alone at 4% and 5% | No case changes only transmission finance |
+| C04 by the record: coal and gas 40 years, nuclear and pumped hydro 60, the rest unchanged | No case changes only the lives the record supports |
+| C08 several weather years in one run | What it costs to cope with bad years while paying for typical ones |
+| C06 hourly and half-hourly | Which way the 2-hour steps move the cost |
+| C19 wind alone capped at 1.3 to 2 GW a year; build caps on Renewable 90% to 97% | Wind is the slow part of the record |
+| C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
+| C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
+| C14 AEMO's other demand forecasts | Need AEMO's traces loaded |
+| C02 $15,000 per kW | Already in the slider pilot, not yet run |
