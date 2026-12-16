@@ -548,6 +548,7 @@ function render(data) {
   document.getElementById("site-title").textContent = site.title;
   document.getElementById("site-title-note").textContent = site.title_note ? `(${site.title_note})` : "";
   document.getElementById("repo-link").href = site.repository;
+  document.querySelectorAll(".repo-link").forEach((a) => { a.href = site.repository; });
   drawKeyLines(data);
   drawCards(data);
   drawCharts(data);

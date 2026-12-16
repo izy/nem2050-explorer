@@ -226,6 +226,14 @@ class WhatMattersMost(unittest.TestCase):
         small = {i for i, v in self.size.items() if v <= 1.2}  # "about 1% or less"
         self.assertEqual(small, set(self.wm["least"]["ids"]))
 
+    def test_how_we_know_and_the_second_button(self):
+        html = (SITE / "index.html").read_text()
+        hero = html[html.index('class="wrap hero-band"'):html.index("</header>")]
+        self.assertIn("How we know it's right:", hero)
+        self.assertIn("46 checks on each", hero)
+        self.assertIn('href="https://github.com/izy/nem2050-explorer"', hero)
+        self.assertIn('href="sliders.html">Try your own settings</a>', hero)
+
     def test_the_chart_is_on_the_page(self):
         html = (SITE / "index.html").read_text()
         self.assertIn('id="matters-chart"', html)
