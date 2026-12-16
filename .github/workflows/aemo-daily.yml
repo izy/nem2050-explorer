@@ -18,6 +18,8 @@
 name: aemo-daily
 
 on:
+  schedule:
+    - cron: "41 20 * * *"   # 6:41 am Brisbane, after AEMO's next-day files
   workflow_dispatch:
     inputs:
       days:
