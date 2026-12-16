@@ -424,6 +424,7 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .mrow { grid-template-columns: 1fr; gap: 0; padding: 4px 0 6px; }
   .mhead > span:first-child { display: none; }
   .mname { font-size: .88rem; }
+}
 
 /* Slider page, round 2 (17 Dec 2026): nuclear buttons, real-world marks, the mix, the method toggle, the phone bar. */
 .sl-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
