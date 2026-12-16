@@ -33,6 +33,13 @@ ARROW = {
     "looks_lower": "Going by the record would raise the cost",
     "looks_higher": "Going by the record would lower the cost",
 }
+# What each card's number measures (Isaac, 17 December 2026).
+BASIS = {
+    "at_record": "at the record",
+    "record_range": "across the record's range",
+    "gencost_range": "GenCost's own range",
+    "not_measured": "not measured yet",
+}
 GROUPS = [
     ("differs", "Differs from the record", ("looks_lower", "looks_higher")),
     ("unmeasured", "Differs, not yet measured", ("differs_unmeasured",)),
@@ -56,6 +63,67 @@ def result(case: dict) -> dict:
     return out
 
 
+def pct(x: float) -> str:
+    """One figure as the page shows it: nil, or a signed percentage with a true minus sign."""
+    r = round(x, 1)
+    if r == 0:
+        return "nil"
+    return ("+" if r > 0 else "\u2212") + f"{abs(r):.1f}%"
+
+
+def size_text(size: dict) -> str:
+    """The number beside a card's title: one figure, or a range from the smaller move to the larger
+    (negative first where the ends differ in sign), so "\u22120.7% to \u22125.4%" and "\u22123.3% to +3.5%"."""
+    lo, hi = size["low_pct"], size["high_pct"]
+    if lo is None:
+        return "not measured yet"
+    if pct(lo) == pct(hi):
+        return pct(lo)
+    if lo < 0 < hi:
+        a, b = lo, hi
+    else:
+        a, b = sorted((lo, hi), key=abs)
+    return f"{pct(a)} to {pct(b)}"
+
+
+def magnitude(size: dict):
+    """How far the assumption moves the cost, whichever way; None when not measured yet."""
+    if size["low_pct"] is None:
+        return None
+    return max(abs(size["low_pct"]), abs(size["high_pct"]))
+
+
+def sections(cards: list, ranking: dict, base: dict, first_plants_pct: float) -> list:
+    """The page's order: the main list by size, nuclear on its own, small effects, then not measured."""
+    small = ranking["small_under_pct"]
+    nuclear = set(ranking["nuclear"])
+    key = lambda c: (-magnitude(c["size"]), int(c["id"][1:]))
+    measured = [c for c in cards if magnitude(c["size"]) is not None]
+    per_mwh = base["average_cost"] * small / 100
+    notes = {
+        "main": "The number by each title is how far going by the real world moves the 70% grid's 2050 cost: at the "
+                "record where CSIRO's choice differs from it, the widest effect across the record's range where it is in "
+                "line, and GenCost's own range where there is no record. Bigger moves come first, whichever way they go.",
+        "nuclear": f"The 70% grid builds no nuclear. Building the first plants adds {first_plants_pct:.1f}% at CSIRO's costs; "
+                   "the other nuclear effects are measured on top of that.",
+        "small": f"Under {small:g}% either way: about ${per_mwh:.2f} per MWh, or {per_mwh / 10:.2f} cents a kWh.",
+        "unmeasured": "How far these move the cost hasn't been worked out yet, so they aren't ranked.",
+    }
+    out = [
+        {"key": "main", "title": "Largest effects first",
+         "ids": [c["id"] for c in sorted(measured, key=key) if c["id"] not in nuclear and magnitude(c["size"]) >= small]},
+        {"key": "nuclear", "title": "If nuclear is built",
+         "ids": [c["id"] for c in sorted(measured, key=key) if c["id"] in nuclear]},
+        {"key": "small", "title": f"Small effects (under {small:g}%)",
+         "ids": [c["id"] for c in sorted(measured, key=key) if c["id"] not in nuclear and magnitude(c["size"]) < small]},
+        {"key": "unmeasured", "title": "Not measured yet",
+         "ids": [c["id"] for c in sorted(cards, key=lambda c: int(c["id"][1:])) if magnitude(c["size"]) is None]},
+    ]
+    for sec in out:
+        sec["note"] = notes[sec["key"]]
+    return out
+
+
 def build() -> dict:
     check = json.loads(CHECK.read_text())
     site = json.loads(SITE.read_text())
@@ -75,9 +143,16 @@ def build() -> dict:
             "csiro": s["csiro"], "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
             "arrow": ARROW.get(a["verdict"], ""), "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],
+            "size": {k: a["size"][k] for k in ("basis", "low_pct", "high_pct")},
+            "size_text": size_text(a["size"]),
+            "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else ""),
         })
-    order = {v: i for i, (_, _, vs) in enumerate(GROUPS) for v in vs}
-    cards.sort(key=lambda c: (order[c["verdict"]], int(c["id"][1:])))
+    # The page's order (Isaac, 17 December 2026): biggest move first whichever way, nuclear on its own,
+    # small effects, then not measured yet (never ranked as zero). The verdict groups follow the same order.
+    first = next(c for c in cards_by_id["C01"]["cases"] if c["case"] == "csiro")["change_pct"]
+    secs = sections(cards, check["ranking"], site["base"], first)
+    rank = {i: n for n, i in enumerate(i for sec in secs for i in sec["ids"])}
+    cards.sort(key=lambda c: rank[c["id"]])
     groups = [{"key": k, "title": t, "ids": [c["id"] for c in cards if c["verdict"] in vs]} for k, t, vs in GROUPS]
     return {
         "about": "Reality-check page (linked from the menu). Built by scripts/build_reality.py from "
@@ -85,6 +160,7 @@ def build() -> dict:
         "base": {"label": site["base"]["label"], "average_cost": site["base"]["average_cost"],
                  "annual_cost_m": site["base"]["annual_cost_m"]},
         "groups": groups,
+        "sections": secs,
         "cards": cards,
     }
 

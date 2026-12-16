@@ -114,6 +114,35 @@ class RealityCheck(unittest.TestCase):
                 self.assertEqual(b["direction"], "at most" if change > 0 else "at least", a["id"])
         self.assertGreater(n, 0)
 
+    def test_sizes_come_from_published_results(self):
+        # Isaac, 17 December 2026: the size behind the page's order is stored as numbers, with its basis.
+        basis_for = {"looks_lower": {"at_record", "not_measured"}, "looks_higher": {"at_record", "not_measured"},
+                     "in_line": {"record_range"}, "no_record": {"gencost_range", "not_measured"},
+                     "differs_unmeasured": {"not_measured"}}
+        for a in self.doc["assumptions"]:
+            z = a["size"]
+            self.assertIn(z["basis"], basis_for[a["verdict"]], a["id"])
+            if z["basis"] == "not_measured":
+                self.assertIsNone(z["low_pct"], a["id"])
+                self.assertIsNone(z["high_pct"], a["id"])
+                continue
+            vals = []
+            for ref in z["cases"]:
+                case = self.cases.get(ref)
+                self.assertIsNotNone(case, ref)
+                self.assertEqual(case["confidence"], "checked", ref)
+                vals.append(round(case["change_pct"], 3))
+            self.assertLessEqual(z["low_pct"], z["high_pct"], a["id"])
+            for end in (z["low_pct"], z["high_pct"]):
+                # Each end is a published result, or nil where the record sits at CSIRO's own value (said in a note).
+                if end not in vals:
+                    self.assertEqual(end, 0.0, a["id"])
+                    self.assertRegex(z.get("note", ""), r"(?i)\bnil\b", a["id"])
+            for v in vals:
+                self.assertTrue(z["low_pct"] <= v <= z["high_pct"], f"{a['id']}: {v}")
+            self.assertEqual(bool(z.get("on_top_of_first_plants")),
+                             any((self.cases[r].get("on_top_of") or {}).get("test_id") for r in z["cases"]), a["id"])
+
     def test_biggest_mismatches_are_mismatches(self):
         verdict = {a["id"]: a["verdict"] for a in self.doc["assumptions"]}
         for m in self.doc["biggest_mismatches"]["ranked"] + self.doc["biggest_mismatches"]["next"]:

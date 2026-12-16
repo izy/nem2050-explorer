@@ -79,8 +79,38 @@ class RealityPage(unittest.TestCase):
     def test_linked_from_the_menu_and_open_to_search_engines(self):
         # Isaac, 17 Dec 2026, 6:50 am: "link it from the menu now that batch R's numbers are in".
         index = (SITE / "index.html").read_text()
-        self.assertEqual(index.count('href="reality-check.html"'), 2)  # the top menu and the jump bar
+        self.assertEqual(index.count('<li><a href="reality-check.html">'), 2)  # the top menu and the jump bar
         self.assertNotIn('name="robots"', (SITE / "reality-check.html").read_text())
+
+    def test_order_comes_from_the_sizes(self):
+        # Isaac, 17 December 2026: biggest effect first whichever way; nuclear on its own; under 1% in small
+        # effects at the bottom; not measured yet last and never as zero; verdict groups in the same order.
+        rank = self.check["ranking"]
+        small, nuclear = rank["small_under_pct"], set(rank["nuclear"])
+        size = {a["id"]: a["size"] for a in self.check["assumptions"]}
+        mag = lambda i: None if size[i]["low_pct"] is None else max(abs(size[i]["low_pct"]), abs(size[i]["high_pct"]))
+        secs = {sec["key"]: sec["ids"] for sec in self.page["sections"]}
+        self.assertEqual([sec["key"] for sec in self.page["sections"]], ["main", "nuclear", "small", "unmeasured"])
+        order = [i for sec in self.page["sections"] for i in sec["ids"]]
+        self.assertEqual(sorted(order), sorted(size))
+        self.assertEqual([c["id"] for c in self.page["cards"]], order)
+        for key in ("main", "nuclear", "small"):
+            ids = secs[key]
+            self.assertEqual([mag(i) for i in ids], sorted((mag(i) for i in ids), reverse=True), key)
+        self.assertTrue(all(i not in nuclear and mag(i) >= small for i in secs["main"]))
+        self.assertEqual(set(secs["nuclear"]), nuclear)
+        self.assertTrue(all(i not in nuclear and mag(i) < small for i in secs["small"]))
+        self.assertTrue(all(mag(i) is None for i in secs["unmeasured"]))
+        self.assertTrue(all(mag(i) is not None for k in ("main", "nuclear", "small") for i in secs[k]))
+        for g in self.page["groups"]:
+            self.assertEqual(g["ids"], [i for i in order if i in g["ids"]], g["title"])
+        for c in self.page["cards"]:
+            self.assertRegex(c["size_text"], r"^(nil|[+\u2212]\d+\.\d%)( to ([+\u2212]\d+\.\d%))?$|^not measured yet$", c["id"])
+            self.assertTrue(c["verdict_label"], c["id"])
+
+    def test_home_page_says_how_its_chart_is_ranked(self):
+        index = (SITE / "index.html").read_text()
+        self.assertIn("Ranked by our widest tests, not by what's likely.", index)
 
     def test_plain_words_for_the_public(self):
         text = json.dumps(self.page) + (SITE / "reality-check.html").read_text()

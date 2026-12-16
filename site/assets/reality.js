@@ -51,7 +51,12 @@ function verdictLine(c) {
 }
 function card(c) {
   const art = el("article", { class: "rc-card", id: `rc-${c.id}` });
-  art.append(el("h3", {}, c.heading));
+  const h = el("h4", { class: "rc-card-h" }, `${c.heading} `);
+  const sz = el("span", { class: "rc-size-wrap" });
+  sz.append(el("span", { class: "rc-size" }, c.size_text));
+  if (c.size.basis !== "not_measured") sz.append(el("span", { class: "rc-basis" }, ` ${c.basis_text}`));
+  h.append(sz);
+  art.append(h);
   const cs = el("p", { class: "rc-line" });
   cs.append(el("span", { class: "rc-k" }, "CSIRO"), document.createTextNode(c.csiro));
   art.append(cs);
@@ -91,7 +96,7 @@ function glance(data) {
       const c = byId[id];
       const li = el("li");
       const a = el("a", { href: `#rc-${id}` }, c.title);
-      li.append(a);
+      li.append(a, el("span", { class: "muted rc-glance-size" }, ` ${c.size_text}`));
       if (ARROW[c.verdict]) li.append(el("span", { class: "rc-arrow-mark", title: c.arrow, "aria-label": c.arrow }, ` ${ARROW[c.verdict]}`));
       ul.append(li);
     });
@@ -108,7 +113,14 @@ async function main() {
   glance(data);
   const box = document.getElementById("rc-cards");
   box.textContent = "";
-  data.cards.forEach((c) => box.append(card(c)));
+  const byId = Object.fromEntries(data.cards.map((c) => [c.id, c]));
+  data.sections.forEach((sec) => {
+    if (!sec.ids.length) return;
+    const part = el("div", { class: "rc-section", id: `rc-sec-${sec.key}` });
+    part.append(el("h3", {}, sec.title), el("p", { class: "muted rc-sec-note" }, sec.note));
+    sec.ids.forEach((id) => part.append(card(byId[id])));
+    box.append(part);
+  });
 }
 main().catch(() => {
   const box = document.getElementById("rc-cards");

@@ -122,6 +122,15 @@
      "C01/high"
     ],
     "nearest_note": "The record runs between these two results."
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": 3.04,
+    "high_pct": 14.241,
+    "cases": [
+     "C01/low",
+     "C01/high"
+    ]
    }
   },
   {
@@ -196,6 +205,16 @@
      "C02/high"
     ],
     "nearest_note": "Near the UAE's cost and near the US cost."
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": -4.371,
+    "high_pct": 20.329,
+    "cases": [
+     "C02/low",
+     "C02/high"
+    ],
+    "on_top_of_first_plants": true
    }
   },
   {
@@ -262,6 +281,15 @@
      "C03/world_average"
     ],
     "nearest_note": "At the world average."
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": 0.297,
+    "high_pct": 0.297,
+    "cases": [
+     "C03/world_average"
+    ],
+    "on_top_of_first_plants": true
    }
   },
   {
@@ -451,6 +479,14 @@
      "C04/nuclear_60"
     ],
     "nearest_note": "Lives as plants have actually run; and nuclear over 60 years."
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": -2.016,
+    "high_pct": -2.016,
+    "cases": [
+     "C04/by_record"
+    ]
    }
   },
   {
@@ -575,6 +611,15 @@
      "C05/tx_4"
     ],
     "nearest_note": "Transmission alone at a regulated network's rate."
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": -2.872,
+    "high_pct": -2.872,
+    "cases": [
+     "C05/tx_4"
+    ],
+    "note": "Transmission alone at 4% a year after inflation, the nearer of the two published cases to the regulated return (5.88% before inflation)."
    }
   },
   {
@@ -634,6 +679,12 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "not_measured",
+    "low_pct": null,
+    "high_pct": null,
+    "cases": []
    }
   },
   {
@@ -702,6 +753,15 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "gencost_range",
+    "low_pct": -1.071,
+    "high_pct": 1.069,
+    "cases": [
+     "C07/low",
+     "C07/high"
+    ]
    }
   },
   {
@@ -767,6 +827,28 @@
      "C08/2019"
     ],
     "nearest_note": "The other 14 observed years fall between these."
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": -5.402,
+    "high_pct": -0.702,
+    "cases": [
+     "C08/2012",
+     "C08/2013",
+     "C08/2014",
+     "C08/2015",
+     "C08/2016",
+     "C08/2017",
+     "C08/2018",
+     "C08/2019",
+     "C08/2020",
+     "C08/2021",
+     "C08/2022",
+     "C08/2023",
+     "C08/2024",
+     "C08/2025"
+    ],
+    "note": "Every observed weather year from 2012 to 2025 against CSIRO's 2011."
    }
   },
   {
@@ -832,6 +914,15 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": -1.602,
+    "high_pct": 0.0,
+    "cases": [
+     "C09/high"
+    ],
+    "note": "Nil at the record's fleet average (CSIRO's own value); the best units' level is the other end."
    }
   },
   {
@@ -877,6 +968,12 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "not_measured",
+    "low_pct": null,
+    "high_pct": null,
+    "cases": []
    }
   },
   {
@@ -1080,6 +1177,14 @@
      "C11/rez_record"
     ],
     "nearest_note": "Transmission costs at the real-world record."
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": 4.974,
+    "high_pct": 4.974,
+    "cases": [
+     "C11/rez_record"
+    ]
    }
   },
   {
@@ -1124,6 +1229,15 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "gencost_range",
+    "low_pct": -3.257,
+    "high_pct": 3.52,
+    "cases": [
+     "C12/low",
+     "C12/high"
+    ]
    }
   },
   {
@@ -1214,6 +1328,14 @@
      "C13/supply_cap"
     ],
     "nearest_note": "Gas power held to the 2022 level."
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": 0.761,
+    "high_pct": 0.761,
+    "cases": [
+     "C13/supply_cap"
+    ]
    }
   },
   {
@@ -1250,6 +1372,12 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "not_measured",
+    "low_pct": null,
+    "high_pct": null,
+    "cases": []
    }
   },
   {
@@ -1337,6 +1465,16 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "gencost_range",
+    "low_pct": -2.415,
+    "high_pct": 1.135,
+    "cases": [
+     "C15/low",
+     "C15/high",
+     "C15/v2g"
+    ]
    }
   },
   {
@@ -1437,6 +1575,13 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": 0.0,
+    "high_pct": 0.0,
+    "cases": [],
+    "note": "Nil for Renewable 70%: it builds no new pumped hydro, and its existing and committed pumped hydro carries no capital cost in CSIRO's model."
    }
   },
   {
@@ -1496,6 +1641,15 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "gencost_range",
+    "low_pct": 0.0,
+    "high_pct": 0.0,
+    "cases": [
+     "C17/low",
+     "C17/high"
+    ]
    }
   },
   {
@@ -1544,6 +1698,14 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": 0.0,
+    "high_pct": 0.0,
+    "cases": [
+     "C18/unserved_energy"
+    ]
    }
   },
   {
@@ -1697,6 +1859,14 @@
      "C19/wind_cap_1_5"
     ],
     "nearest_note": "Wind held to about its average pace of the last five years (1.3 GW a year), and a little above it (1.5 GW)."
+   },
+   "size": {
+    "basis": "at_record",
+    "low_pct": 1.521,
+    "high_pct": 1.521,
+    "cases": [
+     "C19/wind_cap_1_3"
+    ]
    }
   },
   {
@@ -1757,6 +1927,15 @@
     ],
     "nearest": [],
     "nearest_note": ""
+   },
+   "size": {
+    "basis": "record_range",
+    "low_pct": -0.117,
+    "high_pct": -0.117,
+    "cases": [
+     "C20/no_target"
+    ],
+    "note": "The carbon price cases are alternatives to today's policy, not the record."
    }
   }
  ],
@@ -1810,6 +1989,16 @@
     "id": "C08",
     "effect": "a typical weather year: -2.8% (median of 14 observed years)"
    }
+  ]
+ },
+ "ranking": {
+  "rule": "Isaac, 17 December 2026: rank by the size of the effect on Renewable 70%'s 2050 cost within what the real world shows, whichever way it goes. Differs from the record: the effect at the record. In line: the largest effect across the record's range. No record: GenCost's own range. Not measured yet: last, never ranked as zero. Nuclear in its own section, because Renewable 70% builds none. Under 1% either way in a section of small effects.",
+  "size_is": "the larger of |low_pct| and |high_pct|, in per cent of Renewable 70%'s total yearly cost",
+  "small_under_pct": 1.0,
+  "nuclear": [
+   "C01",
+   "C02",
+   "C03"
   ]
  }
 }
