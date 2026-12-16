@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""The slider estimator: the cheapest stored system, priced again at the slider's prices.
+
+    python3 scripts/slider_estimate.py collect --plan data/sliders/pilot-1.json --records DIR [DIR ...]
+    python3 scripts/slider_estimate.py check [--md data/sliders/accuracy-1.md] [--json data/sliders/accuracy-1.json]
+    python3 scripts/slider_estimate.py page --out site/data/sliders.json
+
+A price slider (discount rate, economic life, gas price, a carbon price with no fossil share target,
+the first nuclear plants' premium, nuclear build cost) changes unit costs only, never what the model
+allows, so every system solved under the same limits stays feasible at the slider's prices. Its
+total cost there, priced from its quantities.csv (scripts/slider_prices.py), is at least the true
+cheapest cost at those prices, and equal to it at the prices the system was solved at. The estimate
+is the lowest of these over the stored systems: never below the true answer (up to the solver's
+1e-4 tolerance), and exact at a stored run.
+
+Limits come in fixed steps, each with its own stored systems (data/sliders/pilot-1.json):
+S0 CSIRO's fixed fossil share, no nuclear; S1 no share target (a carbon price, possibly 0); S2 the
+first nuclear plants built, with the share target; S3 both. A system is a candidate in its own set and
+in the set that only relaxes it: S0's systems in S1, S2's in S3.
+
+collect  copies each stored system's quantities.csv into data/sliders/quantities/ and writes
+         data/sliders/systems.json: each system's set, role, setting, solved total cost and the sums
+         the page prices it from.
+check    the tests: each stored system priced at its own setting gives its solved total cost (to 1e-6),
+         the page's sums give the same cost as pricing row by row, and the error on every held-back run.
+page     the estimator's data for the slider page.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import slider_prices as sp  # noqa: E402
+
+DIR = ROOT / "data" / "sliders"
+PLAN = DIR / "pilot-1.json"
+BOOK = DIR / "prices.json"
+SYSTEMS = DIR / "systems.json"
+QDIR = DIR / "quantities"
+CANDIDATE_SETS = {"S0": ["S0"], "S1": ["S0", "S1"], "S2": ["S2"], "S3": ["S2", "S3"]}
+
+
+def set_of(setting: dict) -> str:
+    no_target = setting.get("carbon") is not None
+    return {(False, False): "S0", (True, False): "S1", (False, True): "S2", (True, True): "S3"}[(no_target, bool(setting.get("nuclear")))]
+
+
+def folder(case_id: str) -> str:
+    return "Ren70" if case_id == "base" else "Ren70-" + case_id.replace(":", "-")
+
+
+def read_quantities(path: Path) -> list[dict]:
+    with open(path, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def num(x) -> float:
+    return float(x) if x not in (None, "") else 0.0
+
+
+def price_rows(book: dict, setting: dict, rows: list[dict]) -> float:
+    """Total cost of a system at a setting, row by row: every unit cost times its quantity."""
+    c = sp.coefficients(book, setting)
+    total = c["const"]
+    for r in rows:
+        k = sp.key(r["technology"], r["region"])
+        if r["kind"] == "generation":
+            total += c["cap"][k] * num(r["new_capacity_mw"]) + c["gen"][k] * num(r["generation_gwh"]) * 1e3
+        elif r["kind"] == "storage":
+            total += c["sto"][k] * num(r["new_storage_energy_mwh"])
+        elif r["kind"] == "transmission":
+            new = num(r["new_capacity_mw"])
+            if new:
+                total += c["tx"][r["link"]] * new
+    return total
+
+
+def sums(book: dict, rows: list[dict]) -> dict:
+    """A system's quantities summed by what the sliders change, so the page can price it quickly."""
+    lv, gj = book["levers"], book["scalars"]["GJperMWh"]
+    nuc = lv["nuclear_technology"]
+    out = {"cap": {}, "nuclear_capex": 0.0, "rez": 0.0, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0}
+    for r in rows:
+        if r["kind"] == "generation":
+            t, reg = r["technology"], r["region"]
+            v, gr = book["gen"][t], book["gen_region"][sp.key(t, reg)]
+            new, mwh = num(r["new_capacity_mw"]), num(r["generation_gwh"]) * 1e3
+            capex = 0.0 if t == nuc else v["capex"] * gr["regfac"]
+            out["cap"][t] = out["cap"].get(t, 0.0) + new * (capex + gr["connect"] + v["ibr"] + v["fuel_connect"])
+            if t == nuc:
+                out["nuclear_capex"] += new * v["capex"] * gr["regfac"]
+            out["fixed"] += new * v["fom"] + mwh * (v["vom"] + v["ccs"])
+            if v["vre"]:
+                out["rez"] += new * book["rez"][reg]
+            if v["efficiency"]:
+                if t in lv["gas_technologies"]:
+                    out["gas_gj"][t] = out["gas_gj"].get(t, 0.0) + mwh * gj / v["efficiency"]
+                else:
+                    out["fixed"] += mwh * v["fuel_price"] / v["efficiency"] * gj
+                if v["emits"]:
+                    out["emissions_t"] += mwh * (1 - v["capture"]) * gr["emission_factor"] * gj / v["efficiency"]
+        elif r["kind"] == "storage":
+            s, reg = r["technology"], r["region"]
+            v, sr = book["sto"][s], book["sto_region"][sp.key(s, reg)]
+            e = num(r["new_storage_energy_mwh"])
+            out["sto"][s] = out["sto"].get(s, 0.0) + e * (v["capex"] * sr["regfac"] + sr["connect"] / v["duration"])
+            out["fixed"] += e * v["fom"] / v["duration"]
+        elif r["kind"] == "transmission":
+            new = num(r["new_capacity_mw"])
+            if new:
+                out["tx"] += new * book["tx"][r["link"]]
+    return out
+
+
+def price_sums(book: dict, setting: dict, s: dict) -> float:
+    """The same total as price_rows, from the sums (what the page computes)."""
+    gc, stc, txc = sp.conversions(book, setting)
+    lv = book["levers"]
+    nf = (float(setting["nuclear_cost"]) / lv["nuclear_cost_csiro"]) if setting.get("nuclear_cost") else 1.0
+    total = s["fixed"] + s["rez"] * txc + s["tx"] * txc
+    total += sum(v * gc[t] for t, v in s["cap"].items()) + s["nuclear_capex"] * nf * gc[lv["nuclear_technology"]]
+    total += sum(v * stc[k] for k, v in s["sto"].items())
+    for t, gjs in s["gas_gj"].items():
+        total += gjs * (float(setting["gas"]) if setting.get("gas") is not None else book["gen"][t]["fuel_price"])
+    total += s["emissions_t"] * (setting.get("carbon") or 0.0)
+    if setting.get("nuclear"):
+        total += sp.foak_cost(book, setting, gc)
+    return total
+
+
+def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, str]:
+    """The lowest cost of any stored candidate system at this setting, and which system it is."""
+    best, which = None, None
+    for cid, sy in systems.items():
+        if sy["role"] != "stored" or cid == leave_out or sy["set"] not in CANDIDATE_SETS[set_of(setting)]:
+            continue
+        c = price_sums(book, setting, sy["sums"])
+        if best is None or c < best:
+            best, which = c, cid
+    return best, which
+
+
+def load():
+    return json.loads(BOOK.read_text()), json.loads(SYSTEMS.read_text())
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_collect(args) -> int:
+    plan = json.loads(args.plan.read_text())
+    book = json.loads(BOOK.read_text())
+    QDIR.mkdir(parents=True, exist_ok=True)
+    systems, missing = {}, []
+    for cid, d in plan["settings"].items():
+        if d["role"] == "held_back_published":
+            systems[cid] = {k: d[k] for k in ("set", "role", "setting", "source")}
+            continue
+        src = next((Path(r) / folder(cid) for r in args.records if (Path(r) / folder(cid) / "quantities.csv").exists()), None)
+        if src is None:
+            missing.append(cid)
+            continue
+        rec = json.loads((src / "run-record.json").read_text())
+        res = rec["result"]
+        ok = res.get("model_status") == "Optimal" or res.get("time_limited_accepted")
+        if not ok:
+            missing.append(f"{cid} ({res.get('model_status')})")
+            continue
+        name = cid.replace(":", "-") + ".csv"
+        shutil.copyfile(src / "quantities.csv", QDIR / name)
+        rows = read_quantities(QDIR / name)
+        systems[cid] = {"set": d["set"], "role": d["role"], "setting": d["setting"], "source": d["source"],
+                        "objective": res["objective"], "model_status": res.get("model_status"),
+                        "model_commit": rec.get("model_commit"), "quantities": f"quantities/{name}",
+                        "sums": sums(book, rows)}
+    SYSTEMS.write_text(json.dumps({"about": "Stored and held-back systems for the slider estimator (scripts/slider_estimate.py). "
+                                   "objective: the solve's total cost in $ a year (every cost at its own prices).",
+                                   "systems": systems}, indent=1) + "\n")
+    print(f"{len(systems)} systems written; missing: {missing or 'none'}")
+    return 0
+
+
+def published_total(book_base: float, cid: str) -> float | None:
+    """A published held-back case's total cost: our base's total times (1 + its published change), since
+    the published change is measured from another solve of the same base."""
+    site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+    t, c = cid.split(":")
+    for a in site["assumptions"]:
+        if a["id"] == t:
+            for x in a["cases"]:
+                if x["case"] == c and x.get("change_pct") is not None:
+                    return book_base * (1 + x["change_pct"] / 100)
+    return None
+
+
+def cmd_check(args) -> int:
+    book, data = load()
+    systems = data["systems"]
+    base = systems["base"]["objective"]
+    out = {"self": [], "held_back": [], "held_back_published": []}
+    worst_self = 0.0
+    for cid, sy in systems.items():
+        if sy["role"] != "stored" or sy.get("setting") is None:
+            continue
+        rows = read_quantities(DIR / sy["quantities"])
+        full = price_rows(book, sy["setting"], rows)
+        quick = price_sums(book, sy["setting"], sy["sums"])
+        e_self = (full - sy["objective"]) / sy["objective"]
+        e_sums = (quick - full) / full
+        worst_self = max(worst_self, abs(e_self), abs(e_sums))
+        out["self"].append({"system": cid, "solved": sy["objective"], "repriced": full, "error": e_self, "sums_vs_rows": e_sums})
+    for cid, sy in systems.items():
+        if sy["role"] == "held_back":
+            est, which = estimate(book, systems, sy["setting"])
+            out["held_back"].append({"system": cid, "solved": sy["objective"], "estimate": est, "from": which,
+                                     "error": (est - sy["objective"]) / sy["objective"]})
+        elif sy["role"] == "held_back_published":
+            truth = published_total(base, cid)
+            est, which = estimate(book, systems, sy["setting"])
+            out["held_back_published"].append({"system": cid, "published": truth, "estimate": est, "from": which,
+                                               "error": None if truth is None else (est - truth) / truth})
+    errs = [abs(x["error"]) for x in out["held_back"]]
+    out["summary"] = {"self_worst": worst_self, "held_back_worst": max(errs) if errs else None,
+                      "held_back_mean": sum(errs) / len(errs) if errs else None, "held_back_count": len(errs),
+                      "under_1pct": bool(errs) and max(errs) < 0.01}
+    lines = ["# Slider estimator: checks", "",
+             f"Stored systems priced at their own settings: worst difference from the solved total cost {worst_self:.2e} "
+             "(also the page's sums against row-by-row pricing).", "",
+             "| held back | solved, $m a year | estimate, $m a year | error | estimated from |", "| --- | --- | --- | --- | --- |"]
+    for x in out["held_back"]:
+        lines.append(f"| {x['system']} | {x['solved'] / 1e6:,.1f} | {x['estimate'] / 1e6:,.1f} | {x['error'] * 100:+.3f}% | {x['from']} |")
+    for x in out["held_back_published"]:
+        pub = "" if x["published"] is None else f"{x['published'] / 1e6:,.1f}"
+        err = "" if x["error"] is None else f"{x['error'] * 100:+.3f}%"
+        lines.append(f"| {x['system']} (published result, another solve) | {pub} | {x['estimate'] / 1e6:,.1f} | {err} | {x['from']} |")
+    s = out["summary"]
+    if s["held_back_count"]:
+        lines += ["", f"Held back: {s['held_back_count']} runs, mean error {s['held_back_mean'] * 100:.3f}%, worst {s['held_back_worst'] * 100:.3f}%: "
+                  + ("under 1% of total cost." if s["under_1pct"] else "NOT under 1% of total cost.")]
+    text = "\n".join(lines) + "\n"
+    print(text)
+    if args.md:
+        args.md.write_text(text)
+    if args.json:
+        args.json.write_text(json.dumps(out, indent=1) + "\n")
+    return 0 if worst_self < 1e-6 else 1
+
+
+def cmd_page(args) -> int:
+    """What the page needs: the book's lever pieces, each stored system's sums, and the accuracy."""
+    book, data = load()
+    keep_gen = ("life", "build", "conversion", "fuel_price")
+    page = {
+        "scalars": {k: book["scalars"][k] for k in ("DiscountRate", "TxEconomicLife_Yrs", "TxConstructPeriod_Yrs", "TxCapCostConversion")},
+        "gen": {t: {k: v[k] for k in keep_gen} | {"fom": v["fom"]} for t, v in book["gen"].items()},
+        "sto": {s: {k: v[k] for k in ("life", "build", "conversion")} for s, v in book["sto"].items()},
+        "foak": book["foak"], "levers": book["levers"],
+        "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"]}
+                    for cid, sy in data["systems"].items() if sy["role"] == "stored"},
+        "base_objective": data["systems"]["base"]["objective"],
+    }
+    acc = DIR / "accuracy-1.json"
+    if acc.exists():
+        page["accuracy"] = json.loads(acc.read_text())["summary"]
+    args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
+    print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("collect")
+    c.add_argument("--plan", type=Path, default=PLAN)
+    c.add_argument("--records", nargs="+", required=True, help="pyomo-records folders, newest first")
+    k = sub.add_parser("check")
+    k.add_argument("--md", type=Path)
+    k.add_argument("--json", type=Path)
+    p = sub.add_parser("page")
+    p.add_argument("--out", type=Path, default=ROOT / "site" / "data" / "sliders.json")
+    args = ap.parse_args()
+    return {"collect": cmd_collect, "check": cmd_check, "page": cmd_page}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

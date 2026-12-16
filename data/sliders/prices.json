@@ -1,0 +1,1804 @@
+{
+ "about": "Unit-cost pieces of SEM's objective for Renewable 70% (CSIRO's DataUpLoad2050.gdx after the scenario's own assignments; nuclear's first plants as in C01 csiro), split by what the sliders change. Written by scripts/slider_prices.py. Source data: CSIRO, SEM 2026-27, CC BY 4.0.",
+ "source": {
+  "gdx_sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "scenario": "Ren70"
+ },
+ "scalars": {
+  "DiscountRate": 0.07,
+  "TxEconomicLife_Yrs": 50.0,
+  "TxConstructPeriod_Yrs": 2.0,
+  "TxCapCostConversion": 0.0829592817378968,
+  "GJperMWh": 3.6,
+  "dt": 2.0
+ },
+ "gen": {
+  "USCBlack": {
+   "life": 30.0,
+   "build": 2.0,
+   "capex": 5755000.0,
+   "ibr": 0.0,
+   "fuel_connect": 33979.1356184799,
+   "fom": 64851.0,
+   "fuel_price": 4.4,
+   "efficiency": 0.4212,
+   "vom": 4.68,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.0922633733798712
+  },
+  "USCBlackCCS": {
+   "life": 30.0,
+   "build": 2.0,
+   "capex": 11479000.0,
+   "ibr": 0.0,
+   "fuel_connect": 39514.7313691508,
+   "fom": 94838.0,
+   "fuel_price": 3.68667029166667,
+   "efficiency": 0.3005,
+   "vom": 8.85,
+   "ccs": 14.09773491,
+   "capture": 0.903217503217503,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.0922633733798712
+  },
+  "CCGTgas": {
+   "life": 25.0,
+   "build": 2.0,
+   "capex": 2013000.0,
+   "ibr": 0.0,
+   "fuel_connect": 278378.378378378,
+   "fom": 36000.0,
+   "fuel_price": 13.3930504058988,
+   "efficiency": 0.509,
+   "vom": 5.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.09824446116594
+  },
+  "OCGTgas": {
+   "life": 25.0,
+   "build": 1.5,
+   "capex": 1033000.0,
+   "ibr": 0.0,
+   "fuel_connect": 418699.18699187,
+   "fom": 26000.0,
+   "fuel_price": 13.3930504058988,
+   "efficiency": 0.333,
+   "vom": 10.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.0949765054557439
+  },
+  "CCGTgasCCS": {
+   "life": 25.0,
+   "build": 2.0,
+   "capex": 4843000.0,
+   "ibr": 0.0,
+   "fuel_connect": 321875.0,
+   "fom": 46000.0,
+   "fuel_price": 13.3930504058988,
+   "efficiency": 0.439,
+   "vom": 8.0,
+   "ccs": 8.56647414,
+   "capture": 0.913612740989103,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.09824446116594
+  },
+  "RecipGas": {
+   "life": 25.0,
+   "build": 1.11538461538462,
+   "capex": 2111000.0,
+   "ibr": 0.0,
+   "fuel_connect": 474654.377880184,
+   "fom": 29383.0,
+   "fuel_price": 13.3930504058988,
+   "efficiency": 0.409,
+   "vom": 8.51,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.0925368545668317
+  },
+  "RecipH2": {
+   "life": 25.0,
+   "build": 1.0,
+   "capex": 2568000.0,
+   "ibr": 0.0,
+   "fuel_connect": 474654.377880184,
+   "fom": 33000.0,
+   "fuel_price": 27.2875217525314,
+   "efficiency": 0.32,
+   "vom": 0.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": false,
+   "conversion": 0.0918172534261122
+  },
+  "SolLargePV": {
+   "life": 30.0,
+   "build": 0.5,
+   "capex": 949000.0,
+   "ibr": 60524.16182358,
+   "fuel_connect": 0.0,
+   "fom": 12000.0,
+   "fuel_price": 0.0,
+   "efficiency": 0.0,
+   "vom": 0.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": true,
+   "emits": false,
+   "conversion": 0.0833592239708092
+  },
+  "WindOn": {
+   "life": 25.0,
+   "build": 1.0,
+   "capex": 2286000.0,
+   "ibr": 60524.16182358,
+   "fuel_connect": 0.0,
+   "fom": 29000.0,
+   "fuel_price": 0.0,
+   "efficiency": 0.0,
+   "vom": 0.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": true,
+   "emits": false,
+   "conversion": 0.0918172534261122
+  },
+  "WindOffFix": {
+   "life": 30.0,
+   "build": 3.0,
+   "capex": 4873000.0,
+   "ibr": 60524.16182358,
+   "fuel_connect": 0.0,
+   "fom": 175000.0,
+   "fuel_price": 0.0,
+   "efficiency": 0.0,
+   "vom": 0.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": true,
+   "emits": false,
+   "conversion": 0.0987218095164622
+  },
+  "WindOffFloat": {
+   "life": 30.0,
+   "build": 3.0,
+   "capex": 5088000.0,
+   "ibr": 60524.16182358,
+   "fuel_connect": 0.0,
+   "fom": 175000.0,
+   "fuel_price": 0.0,
+   "efficiency": 0.0,
+   "vom": 0.0,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": true,
+   "emits": false,
+   "conversion": 0.0987218095164622
+  },
+  "NucSMR": {
+   "life": 30.0,
+   "build": 4.41666666666667,
+   "capex": 11954000.0,
+   "ibr": 0.0,
+   "fuel_connect": 0.0,
+   "fom": 200000.0,
+   "fuel_price": 0.6,
+   "efficiency": 0.33,
+   "vom": 5.33,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.10865260057725
+  },
+  "NucLarge": {
+   "life": 30.0,
+   "build": 5.75,
+   "capex": 9606000.0,
+   "ibr": 0.0,
+   "fuel_connect": 0.0,
+   "fom": 200000.0,
+   "fuel_price": 0.6,
+   "efficiency": 0.33,
+   "vom": 5.33,
+   "ccs": 0.0,
+   "capture": 0.0,
+   "vre": false,
+   "emits": true,
+   "conversion": 0.118910031942616
+  }
+ },
+ "gen_region": {
+  "USCBlack|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlack|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.09324
+  },
+  "USCBlackCCS|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.09324
+  },
+  "CCGTgas|NQ": {
+   "regfac": 1.0686084799644,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgas|CQ": {
+   "regfac": 1.02855801881193,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgas|SQ": {
+   "regfac": 0.987476319679622,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgas|GG": {
+   "regfac": 1.02855801881193,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgas|NNSW": {
+   "regfac": 1.0559520192569,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgas|CNSW": {
+   "regfac": 1.05377621894542,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgas|SNSW": {
+   "regfac": 1.06239089993325,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgas|SNW": {
+   "regfac": 1.03691334004895,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgas|NSA": {
+   "regfac": 0.973289357525978,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgas|CSA": {
+   "regfac": 0.962302379675172,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgas|SESA": {
+   "regfac": 1.10687528094333,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgas|WNV": {
+   "regfac": 1.0542692813883,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgas|MEL": {
+   "regfac": 1.0542692813883,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgas|SEV": {
+   "regfac": 1.0542692813883,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgas|TAS": {
+   "regfac": 1.04084094245177,
+   "connect": 129775.125895871,
+   "emission_factor": 0.06213
+  },
+  "OCGTgas|NQ": {
+   "regfac": 1.06864806252592,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "OCGTgas|CQ": {
+   "regfac": 1.02987908680268,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "OCGTgas|SQ": {
+   "regfac": 0.987832562733305,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "OCGTgas|GG": {
+   "regfac": 1.02987908680268,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "OCGTgas|NNSW": {
+   "regfac": 1.05677830522864,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "OCGTgas|CNSW": {
+   "regfac": 1.05494885233046,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "OCGTgas|SNSW": {
+   "regfac": 1.0624651172361,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "OCGTgas|SNW": {
+   "regfac": 1.03685891402686,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "OCGTgas|NSA": {
+   "regfac": 0.97604034555164,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "OCGTgas|CSA": {
+   "regfac": 0.962663570549045,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "OCGTgas|SESA": {
+   "regfac": 1.10582634306304,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "OCGTgas|WNV": {
+   "regfac": 1.05272556148901,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "OCGTgas|MEL": {
+   "regfac": 1.05272556148901,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "OCGTgas|SEV": {
+   "regfac": 1.05272556148901,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "OCGTgas|TAS": {
+   "regfac": 1.03811469352706,
+   "connect": 129775.125895871,
+   "emission_factor": 0.06213
+  },
+  "CCGTgasCCS|NQ": {
+   "regfac": 1.04687717876238,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgasCCS|CQ": {
+   "regfac": 1.00458156569979,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgasCCS|SQ": {
+   "regfac": 0.987283268425098,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgasCCS|GG": {
+   "regfac": 1.00458156569979,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "CCGTgasCCS|NNSW": {
+   "regfac": 1.02914228559249,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgasCCS|CNSW": {
+   "regfac": 1.03918442573998,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgasCCS|SNSW": {
+   "regfac": 1.0576985699799,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgasCCS|SNW": {
+   "regfac": 1.02608790845929,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "CCGTgasCCS|NSA": {
+   "regfac": 0.965595758248946,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgasCCS|CSA": {
+   "regfac": 0.969860165389876,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgasCCS|SESA": {
+   "regfac": 1.10124089504788,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "CCGTgasCCS|WNV": {
+   "regfac": 1.05510583682457,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgasCCS|MEL": {
+   "regfac": 1.05510583682457,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgasCCS|SEV": {
+   "regfac": 1.05510583682457,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "CCGTgasCCS|TAS": {
+   "regfac": 1.05937606092299,
+   "connect": 129775.125895871,
+   "emission_factor": 0.06213
+  },
+  "RecipGas|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "RecipGas|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "RecipGas|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "RecipGas|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.05943
+  },
+  "RecipGas|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "RecipGas|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "RecipGas|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "RecipGas|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.06553
+  },
+  "RecipGas|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "RecipGas|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "RecipGas|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.06213
+  },
+  "RecipGas|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "RecipGas|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "RecipGas|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.05553
+  },
+  "RecipGas|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.06213
+  },
+  "RecipH2|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0
+  },
+  "RecipH2|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0
+  },
+  "RecipH2|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0
+  },
+  "RecipH2|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0
+  },
+  "RecipH2|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0
+  },
+  "RecipH2|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0
+  },
+  "RecipH2|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0
+  },
+  "RecipH2|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0
+  },
+  "RecipH2|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|NQ": {
+   "regfac": 1.07783482748887,
+   "connect": 188142.522752036,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|CQ": {
+   "regfac": 0.998536988916188,
+   "connect": 249667.976653855,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|SQ": {
+   "regfac": 1.01797643197315,
+   "connect": 168947.89628904,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|GG": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|NNSW": {
+   "regfac": 1.00156042716232,
+   "connect": 185570.581322657,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|CNSW": {
+   "regfac": 1.05751579551747,
+   "connect": 255239.671273965,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|SNSW": {
+   "regfac": 1.1067791512052,
+   "connect": 205420.640037097,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|SNW": {
+   "regfac": 1.06287719568121,
+   "connect": 141851.79084287,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|NSA": {
+   "regfac": 0.939982415114362,
+   "connect": 213264.615515803,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|CSA": {
+   "regfac": 0.986193143187552,
+   "connect": 198293.158803557,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|SESA": {
+   "regfac": 1.15176552251791,
+   "connect": 253027.918207262,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|WNV": {
+   "regfac": 1.07853445227719,
+   "connect": 199547.099213097,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|MEL": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|SEV": {
+   "regfac": 1.10386139408037,
+   "connect": 291016.740223497,
+   "emission_factor": 0.0
+  },
+  "SolLargePV|TAS": {
+   "regfac": 1.16599842044536,
+   "connect": 344805.835911424,
+   "emission_factor": 0.0
+  },
+  "WindOn|NQ": {
+   "regfac": 1.06855938194259,
+   "connect": 188142.522752036,
+   "emission_factor": 0.0
+  },
+  "WindOn|CQ": {
+   "regfac": 1.07654643682265,
+   "connect": 249667.976653855,
+   "emission_factor": 0.0
+  },
+  "WindOn|SQ": {
+   "regfac": 1.03593525757893,
+   "connect": 168947.89628904,
+   "emission_factor": 0.0
+  },
+  "WindOn|GG": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOn|NNSW": {
+   "regfac": 1.07201371662394,
+   "connect": 185570.581322657,
+   "emission_factor": 0.0
+  },
+  "WindOn|CNSW": {
+   "regfac": 1.05890393366825,
+   "connect": 255239.671273965,
+   "emission_factor": 0.0
+  },
+  "WindOn|SNSW": {
+   "regfac": 1.11511221020932,
+   "connect": 205420.640037097,
+   "emission_factor": 0.0
+  },
+  "WindOn|SNW": {
+   "regfac": 1.02853784337034,
+   "connect": 141851.79084287,
+   "emission_factor": 0.0
+  },
+  "WindOn|NSA": {
+   "regfac": 1.07225652768134,
+   "connect": 213264.615515803,
+   "emission_factor": 0.0
+  },
+  "WindOn|CSA": {
+   "regfac": 1.02566447591187,
+   "connect": 198293.158803557,
+   "emission_factor": 0.0
+  },
+  "WindOn|SESA": {
+   "regfac": 1.07244001366707,
+   "connect": 253027.918207262,
+   "emission_factor": 0.0
+  },
+  "WindOn|WNV": {
+   "regfac": 1.05033833964118,
+   "connect": 199547.099213097,
+   "emission_factor": 0.0
+  },
+  "WindOn|MEL": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOn|SEV": {
+   "regfac": 1.01268348598574,
+   "connect": 291016.740223497,
+   "emission_factor": 0.0
+  },
+  "WindOn|TAS": {
+   "regfac": 1.05707348256897,
+   "connect": 344805.835911424,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|NQ": {
+   "regfac": 1.0,
+   "connect": 188142.522752036,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|CQ": {
+   "regfac": 1.0,
+   "connect": 249667.976653855,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|SQ": {
+   "regfac": 1.0,
+   "connect": 168947.89628904,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|GG": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|NNSW": {
+   "regfac": 1.0,
+   "connect": 185570.581322657,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|CNSW": {
+   "regfac": 1.0,
+   "connect": 255239.671273965,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|SNSW": {
+   "regfac": 1.0,
+   "connect": 205420.640037097,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|SNW": {
+   "regfac": 1.0,
+   "connect": 141851.79084287,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|NSA": {
+   "regfac": 1.0,
+   "connect": 213264.615515803,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|CSA": {
+   "regfac": 1.0,
+   "connect": 198293.158803557,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|SESA": {
+   "regfac": 1.0,
+   "connect": 253027.918207262,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|WNV": {
+   "regfac": 1.0,
+   "connect": 199547.099213097,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|MEL": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|SEV": {
+   "regfac": 1.0,
+   "connect": 291016.740223497,
+   "emission_factor": 0.0
+  },
+  "WindOffFix|TAS": {
+   "regfac": 1.0,
+   "connect": 344805.835911424,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|NQ": {
+   "regfac": 1.0,
+   "connect": 188142.522752036,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|CQ": {
+   "regfac": 1.0,
+   "connect": 249667.976653855,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|SQ": {
+   "regfac": 1.0,
+   "connect": 168947.89628904,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|GG": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|NNSW": {
+   "regfac": 1.0,
+   "connect": 185570.581322657,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|CNSW": {
+   "regfac": 1.0,
+   "connect": 255239.671273965,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|SNSW": {
+   "regfac": 1.0,
+   "connect": 205420.640037097,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|SNW": {
+   "regfac": 1.0,
+   "connect": 141851.79084287,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|NSA": {
+   "regfac": 1.0,
+   "connect": 213264.615515803,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|CSA": {
+   "regfac": 1.0,
+   "connect": 198293.158803557,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|SESA": {
+   "regfac": 1.0,
+   "connect": 253027.918207262,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|WNV": {
+   "regfac": 1.0,
+   "connect": 199547.099213097,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|MEL": {
+   "regfac": 1.0,
+   "connect": 0.0,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|SEV": {
+   "regfac": 1.0,
+   "connect": 291016.740223497,
+   "emission_factor": 0.0
+  },
+  "WindOffFloat|TAS": {
+   "regfac": 1.0,
+   "connect": 344805.835911424,
+   "emission_factor": 0.0
+  },
+  "NucSMR|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucSMR|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|NQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|CQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|SQ": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|GG": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|NNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|CNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|SNSW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|SNW": {
+   "regfac": 1.0,
+   "connect": 101502.277857952,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|NSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|CSA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|SESA": {
+   "regfac": 1.0,
+   "connect": 120316.536309587,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|WNV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|MEL": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|SEV": {
+   "regfac": 1.0,
+   "connect": 77761.0128859987,
+   "emission_factor": 0.0037
+  },
+  "NucLarge|TAS": {
+   "regfac": 1.0,
+   "connect": 129775.125895871,
+   "emission_factor": 0.0037
+  }
+ },
+ "rez": {
+  "NQ": 568662.7482371,
+  "CQ": 222037.55153837,
+  "SQ": 265863.06404244,
+  "GG": 0.0,
+  "NNSW": 229080.567005753,
+  "CNSW": 287190.006752132,
+  "SNSW": 365333.333333333,
+  "SNW": 255726.505605025,
+  "NSA": 283611.111111111,
+  "CSA": 260885.164468076,
+  "SESA": 605587.668370529,
+  "WNV": 307255.121990422,
+  "MEL": 0.0,
+  "SEV": 286250.0,
+  "TAS": 251097.860952429
+ },
+ "sto": {
+  "BattStor02": {
+   "life": 20.0,
+   "build": 1.0,
+   "capex": 311000.0,
+   "fom": 15000.0,
+   "duration": 2.0,
+   "conversion": 0.101000430545284
+  },
+  "BattStor04": {
+   "life": 20.0,
+   "build": 1.15384615384615,
+   "capex": 216000.0,
+   "fom": 26000.0,
+   "duration": 4.0,
+   "conversion": 0.102057236953047
+  },
+  "BattStor08": {
+   "life": 20.0,
+   "build": 1.30769230769231,
+   "capex": 167000.0,
+   "fom": 44000.0,
+   "duration": 8.0,
+   "conversion": 0.103125101133311
+  },
+  "HydPump10": {
+   "life": 40.0,
+   "build": 3.5,
+   "capex": 328000.0,
+   "fom": 20000.0,
+   "duration": 10.0,
+   "conversion": 0.0950511556710299
+  },
+  "HydPump24": {
+   "life": 40.0,
+   "build": 4.0,
+   "capex": 196000.0,
+   "fom": 22500.0,
+   "duration": 24.0,
+   "conversion": 0.0983216799490643
+  },
+  "HydPump48": {
+   "life": 40.0,
+   "build": 5.0,
+   "capex": 128000.0,
+   "fom": 25000.0,
+   "duration": 48.0,
+   "conversion": 0.105204197545499
+  },
+  "HydPump159": {
+   "life": 40.0,
+   "build": 6.0,
+   "capex": 0.0,
+   "fom": 30000.0,
+   "duration": 159.0,
+   "conversion": 0.112568491373684
+  }
+ },
+ "sto_region": {
+  "BattStor02|NQ": {
+   "regfac": 1.04725961538461,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|CQ": {
+   "regfac": 1.02992788461538,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|SQ": {
+   "regfac": 0.994230769230768,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|GG": {
+   "regfac": 1.02992788461538,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|NNSW": {
+   "regfac": 1.04478365384615,
+   "connect": 84758.4550648647
+  },
+  "BattStor02|CNSW": {
+   "regfac": 1.06180288461538,
+   "connect": 84758.4550648647
+  },
+  "BattStor02|SNSW": {
+   "regfac": 1.0590625,
+   "connect": 84758.4550648647
+  },
+  "BattStor02|SNW": {
+   "regfac": 1.02483173076923,
+   "connect": 84758.4550648647
+  },
+  "BattStor02|NSA": {
+   "regfac": 1.01913461538461,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|CSA": {
+   "regfac": 0.977043269230768,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|SESA": {
+   "regfac": 1.08067307692308,
+   "connect": 99391.3588444384
+  },
+  "BattStor02|WNV": {
+   "regfac": 1.025,
+   "connect": 107537.353116954
+  },
+  "BattStor02|MEL": {
+   "regfac": 1.025,
+   "connect": 107537.353116954
+  },
+  "BattStor02|SEV": {
+   "regfac": 1.025,
+   "connect": 107537.353116954
+  },
+  "BattStor02|TAS": {
+   "regfac": 1.00651442307692,
+   "connect": 107537.353116954
+  },
+  "BattStor04|NQ": {
+   "regfac": 1.04338815789474,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|CQ": {
+   "regfac": 1.03231907894737,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|SQ": {
+   "regfac": 0.996052631578947,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|GG": {
+   "regfac": 1.03231907894737,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|NNSW": {
+   "regfac": 1.0440625,
+   "connect": 84758.4550648647
+  },
+  "BattStor04|CNSW": {
+   "regfac": 1.06518092105263,
+   "connect": 84758.4550648647
+  },
+  "BattStor04|SNSW": {
+   "regfac": 1.05856907894737,
+   "connect": 84758.4550648647
+  },
+  "BattStor04|SNW": {
+   "regfac": 1.02251644736842,
+   "connect": 84758.4550648647
+  },
+  "BattStor04|NSA": {
+   "regfac": 1.03203947368421,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|CSA": {
+   "regfac": 0.980345394736841,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|SESA": {
+   "regfac": 1.0741447368421,
+   "connect": 99391.3588444384
+  },
+  "BattStor04|WNV": {
+   "regfac": 1.01710526315789,
+   "connect": 107537.353116954
+  },
+  "BattStor04|MEL": {
+   "regfac": 1.01710526315789,
+   "connect": 107537.353116954
+  },
+  "BattStor04|SEV": {
+   "regfac": 1.01710526315789,
+   "connect": 107537.353116954
+  },
+  "BattStor04|TAS": {
+   "regfac": 0.995773026315789,
+   "connect": 107537.353116954
+  },
+  "BattStor08|NQ": {
+   "regfac": 1.04026859504132,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|CQ": {
+   "regfac": 1.03424586776859,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|SQ": {
+   "regfac": 0.997520661157024,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|GG": {
+   "regfac": 1.03424586776859,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|NNSW": {
+   "regfac": 1.04348140495868,
+   "connect": 84758.4550648647
+  },
+  "BattStor08|CNSW": {
+   "regfac": 1.06790289256198,
+   "connect": 84758.4550648647
+  },
+  "BattStor08|SNSW": {
+   "regfac": 1.05817148760331,
+   "connect": 84758.4550648647
+  },
+  "BattStor08|SNW": {
+   "regfac": 1.02065082644628,
+   "connect": 84758.4550648647
+  },
+  "BattStor08|NSA": {
+   "regfac": 1.04243801652893,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|CSA": {
+   "regfac": 0.983006198347107,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|SESA": {
+   "regfac": 1.06888429752066,
+   "connect": 99391.3588444384
+  },
+  "BattStor08|WNV": {
+   "regfac": 1.01074380165289,
+   "connect": 107537.353116954
+  },
+  "BattStor08|MEL": {
+   "regfac": 1.01074380165289,
+   "connect": 107537.353116954
+  },
+  "BattStor08|SEV": {
+   "regfac": 1.01074380165289,
+   "connect": 107537.353116954
+  },
+  "BattStor08|TAS": {
+   "regfac": 0.987117768595041,
+   "connect": 107537.353116954
+  },
+  "HydPump10|NQ": {
+   "regfac": 1.10568987002234,
+   "connect": 0.0
+  },
+  "HydPump10|CQ": {
+   "regfac": 1.02527507552324,
+   "connect": 0.0
+  },
+  "HydPump10|SQ": {
+   "regfac": 0.945058211624974,
+   "connect": 0.0
+  },
+  "HydPump10|GG": {
+   "regfac": 1.0319854589481,
+   "connect": 0.0
+  },
+  "HydPump10|NNSW": {
+   "regfac": 1.06654803207217,
+   "connect": 0.0
+  },
+  "HydPump10|CNSW": {
+   "regfac": 1.06640857750998,
+   "connect": 0.0
+  },
+  "HydPump10|SNSW": {
+   "regfac": 1.16181562074654,
+   "connect": 0.0
+  },
+  "HydPump10|SNW": {
+   "regfac": 1.04689828956043,
+   "connect": 0.0
+  },
+  "HydPump10|NSA": {
+   "regfac": 1.05423201017186,
+   "connect": 0.0
+  },
+  "HydPump10|CSA": {
+   "regfac": 0.987918301429747,
+   "connect": 0.0
+  },
+  "HydPump10|SESA": {
+   "regfac": 1.02711090195003,
+   "connect": 0.0
+  },
+  "HydPump10|WNV": {
+   "regfac": 0.999634722492112,
+   "connect": 0.0
+  },
+  "HydPump10|MEL": {
+   "regfac": 1.02382827166531,
+   "connect": 0.0
+  },
+  "HydPump10|SEV": {
+   "regfac": 1.03204527233932,
+   "connect": 0.0
+  },
+  "HydPump10|TAS": {
+   "regfac": 1.03245597881171,
+   "connect": 0.0
+  },
+  "HydPump24|NQ": {
+   "regfac": 1.04633226311609,
+   "connect": 0.0
+  },
+  "HydPump24|CQ": {
+   "regfac": 1.02923917363973,
+   "connect": 0.0
+  },
+  "HydPump24|SQ": {
+   "regfac": 1.02295337609453,
+   "connect": 0.0
+  },
+  "HydPump24|GG": {
+   "regfac": 1.04649511179645,
+   "connect": 0.0
+  },
+  "HydPump24|NNSW": {
+   "regfac": 1.06011904999819,
+   "connect": 0.0
+  },
+  "HydPump24|CNSW": {
+   "regfac": 1.04629506149026,
+   "connect": 0.0
+  },
+  "HydPump24|SNSW": {
+   "regfac": 1.12220483141638,
+   "connect": 0.0
+  },
+  "HydPump24|SNW": {
+   "regfac": 1.06140794240877,
+   "connect": 0.0
+  },
+  "HydPump24|NSA": {
+   "regfac": 1.10540970736108,
+   "connect": 0.0
+  },
+  "HydPump24|CSA": {
+   "regfac": 1.02459073524927,
+   "connect": 0.0
+  },
+  "HydPump24|SESA": {
+   "regfac": 1.04162055479837,
+   "connect": 0.0
+  },
+  "HydPump24|WNV": {
+   "regfac": 0.968862210406054,
+   "connect": 0.0
+  },
+  "HydPump24|MEL": {
+   "regfac": 1.03833792451365,
+   "connect": 0.0
+  },
+  "HydPump24|SEV": {
+   "regfac": 1.04655492518767,
+   "connect": 0.0
+  },
+  "HydPump24|TAS": {
+   "regfac": 1.04696563166005,
+   "connect": 0.0
+  },
+  "HydPump48|NQ": {
+   "regfac": 1.01802367107421,
+   "connect": 0.0
+  },
+  "HydPump48|CQ": {
+   "regfac": 0.940743781912724,
+   "connect": 0.0
+  },
+  "HydPump48|SQ": {
+   "regfac": 1.03904656635272,
+   "connect": 0.0
+  },
+  "HydPump48|GG": {
+   "regfac": 1.03560486093873,
+   "connect": 0.0
+  },
+  "HydPump48|NNSW": {
+   "regfac": 0.986125928742748,
+   "connect": 0.0
+  },
+  "HydPump48|CNSW": {
+   "regfac": 1.05637876051251,
+   "connect": 0.0
+  },
+  "HydPump48|SNSW": {
+   "regfac": 1.21475520088104,
+   "connect": 0.0
+  },
+  "HydPump48|SNW": {
+   "regfac": 1.05051769155105,
+   "connect": 0.0
+  },
+  "HydPump48|NSA": {
+   "regfac": 1.15667928591091,
+   "connect": 0.0
+  },
+  "HydPump48|CSA": {
+   "regfac": 0.991537703420374,
+   "connect": 0.0
+  },
+  "HydPump48|SESA": {
+   "regfac": 1.03073030394066,
+   "connect": 0.0
+  },
+  "HydPump48|WNV": {
+   "regfac": 1.02271550996436,
+   "connect": 0.0
+  },
+  "HydPump48|MEL": {
+   "regfac": 1.02744767365594,
+   "connect": 0.0
+  },
+  "HydPump48|SEV": {
+   "regfac": 1.03566467432995,
+   "connect": 0.0
+  },
+  "HydPump48|TAS": {
+   "regfac": 1.03607538080233,
+   "connect": 0.0
+  },
+  "HydPump159|NQ": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|CQ": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|SQ": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|GG": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|NNSW": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|CNSW": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|SNSW": {
+   "regfac": 1.0,
+   "connect": 0.0
+  },
+  "HydPump159|SNW": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|NSA": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|CSA": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|SESA": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|WNV": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|MEL": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|SEV": {
+   "regfac": 0.0,
+   "connect": 0.0
+  },
+  "HydPump159|TAS": {
+   "regfac": 0.0,
+   "connect": 0.0
+  }
+ },
+ "tx": {
+  "NQ-CQ": 915606.847950628,
+  "CQ-NQ": 915606.847950628,
+  "CQ-SQ": 785602.882857755,
+  "CQ-GG": 404764.394146286,
+  "SQ-CQ": 785602.882857755,
+  "SQ-NNSW": 1992936.99544139,
+  "GG-CQ": 404764.394146286,
+  "NNSW-SQ": 1992936.99544139,
+  "NNSW-CNSW": 851419.366979258,
+  "CNSW-NNSW": 851419.366979258,
+  "CNSW-SNSW": 768755.995192256,
+  "CNSW-SNW": 370084.864143139,
+  "SNSW-CNSW": 768755.995192256,
+  "SNSW-CSA": 1091257.71562692,
+  "SNSW-WNV": 2553771.37131493,
+  "SNW-CNSW": 370084.864143139,
+  "NSA-CSA": 1251486.39608006,
+  "CSA-SNSW": 1091257.71562692,
+  "CSA-NSA": 1251486.39608006,
+  "CSA-SESA": 1487551.30584517,
+  "CSA-WNV": 1091257.71562692,
+  "SESA-CSA": 1487551.30584517,
+  "SESA-WNV": 775445.58516491,
+  "WNV-SNSW": 2553771.37131493,
+  "WNV-CSA": 1091257.71562692,
+  "WNV-SESA": 775445.58516491,
+  "WNV-MEL": 213414.329084437,
+  "MEL-WNV": 213414.329084437,
+  "MEL-SEV": 1091257.71562692,
+  "SEV-MEL": 1091257.71562692,
+  "SEV-TAS": 2820617.779121,
+  "TAS-SEV": 2820617.779121
+ },
+ "foak": {
+  "NucSMR|CSA": {
+   "cap": 600.0,
+   "cost": 20322576.5363096
+  },
+  "NucLarge|CNSW": {
+   "cap": 1000.0,
+   "cost": 21234702.277858
+  },
+  "NucLarge|SEV": {
+   "cap": 1000.0,
+   "cost": 15447361.012886
+  }
+ },
+ "levers": {
+  "gas_technologies": [
+   "CCGTgas",
+   "OCGTgas",
+   "CCGTgasCCS",
+   "RecipGas"
+  ],
+  "life_cap25": {
+   "USCBlack": 25.0,
+   "USCBlackCCS": 25.0,
+   "SolLargePV": 25.0,
+   "WindOffFix": 25.0,
+   "WindOffFloat": 25.0,
+   "NucSMR": 25.0,
+   "NucLarge": 25.0,
+   "HydPump10": 25.0,
+   "HydPump24": 25.0,
+   "HydPump48": 25.0,
+   "HydPump159": 25.0
+  },
+  "life_plus_technologies": [
+   "USCBlack",
+   "USCBlackCCS",
+   "CCGTgas",
+   "OCGTgas",
+   "CCGTgasCCS",
+   "RecipGas",
+   "RecipH2",
+   "SolLargePV",
+   "WindOn",
+   "WindOffFix",
+   "WindOffFloat",
+   "NucSMR",
+   "NucLarge",
+   "BattStor02",
+   "BattStor04",
+   "BattStor08",
+   "HydPump10",
+   "HydPump24",
+   "HydPump48",
+   "HydPump159"
+  ],
+  "foak_premium": {
+   "low": {
+    "NucLarge|CNSW": 0.45454545454545453,
+    "NucLarge|SEV": 0.625,
+    "NucSMR|CSA": 0.5208333333333334
+   },
+   "high": {
+    "NucLarge|CNSW": 1.1818181818181817,
+    "NucLarge|SEV": 1.125,
+    "NucSMR|CSA": 1.1597222222222223
+   }
+  },
+  "nuclear_technology": "NucLarge",
+  "nuclear_cost_csiro": 9606000.0
+ }
+}
