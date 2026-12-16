@@ -117,7 +117,11 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
     if getattr(args, "skip_if_stored", False):
         stored = [t for t in tables if (store.month_closed(args.store, t, month) if schema.catalog()["tables"][t]["kind"] == "interval"
                                         else bool(glob.glob(os.path.join(store.parquet_root(args.store), t, "version=*", f"snapshot={month}", "*.parquet"))))]
-        if stored and len(stored) == len([t for t in tables if (t, month) not in gaps]):
+        if stored and len(stored) < len(tables):
+            # Fetch only what the month lacks, never the whole month again (gentle on AEMO).
+            tables = [t for t in tables if t not in stored]
+            record["filled_only"] = tables
+        if stored and not [t for t in tables if t not in stored and (t, month) not in gaps]:
             record.update(exit_code=0, seconds=0.0, summary=f"{month}: already stored", skipped=True)
             if args.record:
                 os.makedirs(os.path.dirname(os.path.abspath(args.record)), exist_ok=True)

@@ -132,6 +132,20 @@ class RoundTrip(Base):
         self.assertEqual(monthly.run(b, fetch=web), 0)
         self.assertTrue(json.load(open(b.record))["skipped"])
         self.assertEqual(web.requests, [])
+        # A month missing one table fetches only that table.
+        from test_aemo_data import SCADA
+        srows = [(x, u, 1.0, x) for d in NOV for x in intervals(d) for u in ("A", "B")]
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        sname = "PUBLIC_ARCHIVE#DISPATCH_UNIT_SCADA#FILE01#202611010000.zip"
+        web.put(folder, sname, zipped({sname.replace(".zip", ".CSV"): aemo_csv([t(SCADA, srows)])}))
+        web.requests.clear()
+        c = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE,DISPATCH_UNIT_SCADA", record=os.path.join(s2, "m2.json"), skip_if_stored=True)
+        self.assertEqual(monthly.run(c, fetch=web), 0)
+        rec = json.load(open(c.record))
+        self.assertEqual(rec["filled_only"], ["DISPATCH_UNIT_SCADA"])
+        fetched = [u for u in web.requests if not u.endswith("/")]
+        self.assertEqual(len(fetched), 1, fetched)
+        self.assertIn("DISPATCH_UNIT_SCADA", fetched[0])
 
     def test_missing_coverage_is_rebuilt_from_the_file(self):
         web = FakeNemweb()
