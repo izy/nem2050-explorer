@@ -241,6 +241,331 @@
       }
      ],
      "requires": []
+    },
+    "csiro_r3": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; 3% discount rate",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes a cost: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_r10": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; 10% discount rate",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes a cost: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_r5_gas_15_5": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; 5% discount rate, gas at 15.50 $/GJ",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 5% a year instead of 7%, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_no_target": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; no fossil share target and no carbon price",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and the 30% fossil share requirement is removed, with no carbon price.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and removes a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off"
+     }
+    },
+    "csiro_price_100": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
+    },
+    "csiro_price_316": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; carbon price 316 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 316.0
+     }
     }
    }
   },
@@ -368,6 +693,68 @@
       }
      ],
      "requires": []
+    },
+    "cost_15000": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 15,000 $/kW (FOAK costs scaled alike)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 15,000 $/kW and its first-of-a-kind cost scaled to match.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 15000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 1.5615240474703311
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
     }
    }
   },
@@ -930,6 +1317,393 @@
      ],
      "requires": [],
      "note": "Table 31 has no coal, reciprocating engine or nuclear rate: coal takes CCGT's 10.5% and reciprocating engines OCGT's 9.0% (our assumption); nuclear, not in these scenarios, keeps 7%"
+    },
+    "rate_5": {
+     "label": "5% for every technology and transmission",
+     "intent": {
+      "label": "Cheaper finance: everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes something cheaper (the cost of finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r3_gas_low": {
+     "label": "3% for every technology and transmission, and gas at GenCost's low 2050 price",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 3% a year instead of 7%, and gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "down",
+      "rule": "makes two things cheaper (finance and gas)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r3_gas_high": {
+     "label": "3% for every technology and transmission, and gas at GenCost's high 2050 price",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 3% a year instead of 7%, and gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r10_gas_low": {
+     "label": "10% for every technology and transmission, and gas at GenCost's low 2050 price",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 10% a year instead of 7%, and gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r10_gas_high": {
+     "label": "10% for every technology and transmission, and gas at GenCost's high 2050 price",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 10% a year instead of 7%, and gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "up",
+      "rule": "makes two things dearer (finance and gas)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r4_gas_15_5": {
+     "label": "4% for every technology and transmission, and gas at 15.50 $/GJ",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 4% a year instead of 7%, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "makes one thing cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.04
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r8_5_gas_11_5_life_5": {
+     "label": "8.5% for every technology and transmission, gas at 11.50 $/GJ, every life 5 years longer",
+     "intent": {
+      "label": "Three changes together: everything new is paid off at 8.5% a year instead of 7%, gas costs 11.50 $/GJ instead of 13.39 $/GJ, and every technology's economic life is 5 years longer.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and another dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.085
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 11.5
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 35.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 45.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "r6_life_low": {
+     "label": "6% for every technology and transmission, and 25 years at most for every technology's life",
+     "intent": {
+      "label": "Two changes together: everything new is paid off at 6% a year instead of 7%, and every technology with an economic life over 25 years is paid off over 25 years.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.06
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
     }
    }
   },
@@ -2398,6 +3172,200 @@
      "model": {
       "fossil_share": "off",
       "intensity_limit": true
+     }
+    },
+    "price_150": {
+     "label": "Carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "price_150_r3": {
+     "label": "Carbon price 150 $/tCO2e, no fossil share target, 3% discount rate",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "price_150_r10": {
+     "label": "Carbon price 150 $/tCO2e, no fossil share target, 10% discount rate",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "price_150_gas_low": {
+     "label": "Carbon price 150 $/tCO2e, no fossil share target, gas at GenCost's low 2050 price",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; gas costs 9.34 $/GJ instead of 13.39 $/GJ (GenCost's low 2050 price).",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "price_150_gas_high": {
+     "label": "Carbon price 150 $/tCO2e, no fossil share target, gas at GenCost's high 2050 price",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e; gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "price_80_r5": {
+     "label": "Carbon price 80 $/tCO2e, no fossil share target, 5% discount rate",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 80 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 80.0
+     }
+    },
+    "price_250_gas_11_5": {
+     "label": "Carbon price 250 $/tCO2e, no fossil share target, gas at 11.50 $/GJ",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; gas costs 11.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes another cost",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 11.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 250.0
      }
     }
    }

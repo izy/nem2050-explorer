@@ -1,0 +1,201 @@
+{
+ "about": "Slider pilot 1 (16 December 2026; decision e, 15 Dec). Six levers, chosen by how far each moved Renewable 70%'s 2050 total cost in the 63 published results, largest first, whichever way it moved (Isaac, 16 Dec: \"I want to stay impartial.\"). Left out as sliders, by the same rule applied to both sides: C10 (how many regions) and C08 (which weather year), which are a different model or a different data year rather than a setting to dial. Price levers are answered by re-pricing stored systems (scripts/slider_estimate.py); constraint levers by fixed steps, each its own solve.",
+ "ranking": {
+  "measure": "largest published move in total cost, either direction, % of Renewable 70%'s answer",
+  "levers": [
+   [
+    "C05",
+    29.7
+   ],
+   [
+    "C20",
+    22.1
+   ],
+   [
+    "C02",
+    20.3
+   ],
+   [
+    "C01",
+    14.2
+   ],
+   [
+    "C13",
+    6.4
+   ],
+   [
+    "C04",
+    6.3
+   ]
+  ],
+  "next": [
+   [
+    "C10",
+    6.4,
+    "not a slider: a different model (one region per state)"
+   ],
+   [
+    "C11",
+    5.6
+   ],
+   [
+    "C08",
+    5.4,
+    "not a slider: a different weather year"
+   ],
+   [
+    "C12",
+    3.5
+   ],
+   [
+    "C09",
+    3.4
+   ]
+  ]
+ },
+ "levers": [
+  {
+   "id": "discount_rate",
+   "test": "C05",
+   "kind": "price",
+   "unit": "% a year",
+   "csiro": 7,
+   "min": 3,
+   "max": 10,
+   "step": 0.5
+  },
+  {
+   "id": "gas_price",
+   "test": "C13",
+   "kind": "price",
+   "unit": "$/GJ",
+   "csiro": 13.39,
+   "min": 9.34,
+   "max": 17.45,
+   "step": 0.01
+  },
+  {
+   "id": "life",
+   "test": "C04",
+   "kind": "price",
+   "unit": "steps",
+   "csiro": "csiro",
+   "steps": [
+    "low",
+    "csiro",
+    "plus_5",
+    "plus_10"
+   ]
+  },
+  {
+   "id": "emissions",
+   "test": "C20",
+   "kind": "constraint and price",
+   "csiro": "fossil_share",
+   "steps": [
+    "fossil_share",
+    "carbon_price"
+   ],
+   "carbon_price": {
+    "unit": "$/tCO2e",
+    "min": 0,
+    "max": 517,
+    "step": 1
+   }
+  },
+  {
+   "id": "first_nuclear",
+   "test": "C01",
+   "kind": "constraint and price",
+   "csiro": "not_built",
+   "steps": [
+    "not_built",
+    "built_low",
+    "built_csiro",
+    "built_high"
+   ]
+  },
+  {
+   "id": "nuclear_cost",
+   "test": "C02",
+   "kind": "price",
+   "unit": "$/kW",
+   "csiro": 9606,
+   "min": 6700,
+   "max": 24000,
+   "step": 100,
+   "only_when": "first_nuclear is built"
+  }
+ ],
+ "constraint_sets": {
+  "S0": "CSIRO's fixed 30% fossil share, no nuclear",
+  "S1": "no fossil share target (a carbon price, possibly 0), no nuclear; S0's systems are feasible here too",
+  "S2": "fixed fossil share, the first nuclear plants built",
+  "S3": "no fossil share target, the first nuclear plants built; S2's systems are feasible here too"
+ },
+ "stored_existing": {
+  "pyomo-sem #23 (run 49428352244)": [
+   "base",
+   "C01 csiro",
+   "C02 low",
+   "C02 high",
+   "C04 low",
+   "C04 plus_10",
+   "C04 high",
+   "C04 nuclear_60",
+   "C07 low",
+   "C07 high",
+   "C07 half",
+   "C17 low",
+   "C17 high"
+  ],
+  "pyomo-sem #24 (run 49470547254)": [
+   "C20 no_target"
+  ]
+ },
+ "pilot_runs": {
+  "stored": {
+   "re-solves of published cases that have no quantities file": [
+    "C05 low",
+    "C05 high",
+    "C13 low",
+    "C13 high",
+    "C20 low",
+    "C20 high_lower",
+    "C20 high"
+   ],
+   "new": [
+    "C05 rate_5",
+    "C05 r3_gas_low",
+    "C05 r3_gas_high",
+    "C05 r10_gas_low",
+    "C05 r10_gas_high",
+    "C20 price_150",
+    "C20 price_150_r3",
+    "C20 price_150_r10",
+    "C20 price_150_gas_low",
+    "C20 price_150_gas_high",
+    "C01 csiro_r3",
+    "C01 csiro_r10",
+    "C01 csiro_no_target",
+    "C01 csiro_price_316"
+   ]
+  },
+  "held_back": [
+   "C05 r4_gas_15_5",
+   "C05 r8_5_gas_11_5_life_5",
+   "C05 r6_life_low",
+   "C20 price_80_r5",
+   "C20 price_250_gas_11_5",
+   "C01 csiro_r5_gas_15_5",
+   "C01 csiro_price_100",
+   "C02 cost_15000"
+  ],
+  "held_back_published": [
+   "C20 low_upper",
+   "C01 low",
+   "C01 high"
+  ]
+ },
+ "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost"
+}

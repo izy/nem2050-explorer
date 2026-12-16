@@ -35,6 +35,8 @@
      "hold": "confirm the C09 hold", "cases": ["C09 low", "C09 high", "C09 coal_easier", "C09 coal_harder"]},
     {"name": "G", "about": "Larger than base size, one at a time with nothing beside them: hourly steps (10.0M rows, about 12 GB estimated), three weather years (15.0M rows, about 17 GB) and half-hourly steps (20.0M rows, about 23 GB, may not fit the 24 GB cap)",
      "hold": "NUC memory headroom against estate to be checked first (project chat, 13 December 2026)",
-     "cases": ["C06 low", "C08 multi_year", "C06 high"]}
+     "cases": ["C06 low", "C08 multi_year", "C06 high"]},
+    {"name": "P", "about": "Slider pilot (16 December 2026): settings in between and together for six levers (discount rate, gas price, economic life, a carbon price in place of the fossil share target, the first nuclear plants, nuclear build cost); data/sliders/pilot-1.json says which runs are kept for the estimator and which are held back to test it",
+     "cases": ["C05 rate_5", "C05 r3_gas_low", "C05 r3_gas_high", "C05 r10_gas_low", "C05 r10_gas_high", "C05 r4_gas_15_5", "C05 r8_5_gas_11_5_life_5", "C05 r6_life_low", "C20 price_150", "C20 price_150_r3", "C20 price_150_r10", "C20 price_150_gas_low", "C20 price_150_gas_high", "C20 price_80_r5", "C20 price_250_gas_11_5", "C01 csiro_r3", "C01 csiro_r10", "C01 csiro_r5_gas_15_5", "C01 csiro_no_target", "C01 csiro_price_100", "C01 csiro_price_316", "C02 cost_15000"]}
   ]
 }
