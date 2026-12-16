@@ -62,7 +62,9 @@ def check_table(table: str, stats: dict[str, dict], start: date, end: date, gaps
                 problems.append({"table": table, "day": k, "kind": "intervals",
                                  "detail": f"{s['intervals']} of {want} intervals"})
             recent = history[-28:]
-            for field in ("rows", "units"):
+            # Binding constraints and daily bid headers only need rows: how many there are swings with conditions.
+            drop_fields = () if schema.catalog()["tables"][table].get("coverage") in ("rows", "days") else ("rows", "units")
+            for field in drop_fields:
                 if field in s and len(recent) >= 7:
                     med = statistics.median(h[field] for h in recent if field in h)
                     if med and s[field] < (1 - DROP) * med:

@@ -199,6 +199,17 @@ class HistoryCount(unittest.TestCase):
         self.assertEqual(aemo_r2.history(y22, "2022-06", "2022-06")["loaded"], 1)
 
 
+class DropCheck(unittest.TestCase):
+    def test_tables_that_only_need_rows_have_no_drop_test(self):
+        days = {f"2026-10-{d:02d}": {"rows": 6700} for d in range(1, 25)}
+        days["2026-10-25"] = {"rows": 5296}
+        p, _ = checks.check_table("DISPATCHCONSTRAINT", days, date(2026, 10, 25), date(2026, 10, 25), gaps=set())
+        self.assertEqual(p, [])
+        p, _ = checks.check_table("DISPATCH_UNIT_SCADA", {k: {**v, "intervals": 288} for k, v in days.items()},
+                                  date(2026, 10, 25), date(2026, 10, 25), gaps=set())
+        self.assertEqual([x["kind"] for x in p], ["rows"])
+
+
 class KeyCheck(Base):
     def test_key_check(self):
         ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")

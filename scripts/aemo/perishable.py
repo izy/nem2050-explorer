@@ -222,7 +222,7 @@ def run(args: argparse.Namespace, fetch=http_get, clock=None) -> int:
         def one(f: Listed):
             if stop or time.monotonic() - started > args.budget_seconds:
                 return f, None
-            time.sleep(0.1)
+            time.sleep(0.25)
             return f, fetch(f.href)
 
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -308,7 +308,7 @@ def main(argv=None) -> int:
     p.add_argument("--state", default="", help="folder of earlier manifests")
     p.add_argument("--out", required=True)
     p.add_argument("--budget-seconds", type=int, default=600, help="stop starting downloads after this long")
-    p.add_argument("--workers", type=int, default=3, help="downloads at once (be gentle)")
+    p.add_argument("--workers", type=int, default=1, help="downloads at once: one, as the plan's good-neighbour rule says")
     p.add_argument("--only", default="", help="comma-separated source names")
     p.add_argument("--max-files", type=int, default=0, help="at most this many new files per source (0: no limit)")
     p.add_argument("--dry-run", action="store_true", help="download and count, write no zips")
