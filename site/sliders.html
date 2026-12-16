@@ -48,12 +48,15 @@
         <div class="sl-track"><input type="range" id="sl-emis" min="-1" max="517" step="1"><span class="sl-mark" data-for="sl-emis">CSIRO</span></div>
         <p class="sl-help">CSIRO fixes fossil fuels at 30% of power. Slide right to drop that rule and charge a carbon price instead, in dollars a tonne.</p>
       </div>
-      <div class="sl-row">
-        <label for="sl-nuc">The first nuclear plants</label>
-        <output id="sl-nuc-out" for="sl-nuc"></output>
-        <div class="sl-track"><input type="range" id="sl-nuc" min="0" max="3" step="1"><span class="sl-mark" data-for="sl-nuc">CSIRO</span></div>
-        <p class="sl-help">Whether the first three nuclear plants are built, and how much extra being first costs.</p>
-      </div>
+      <fieldset class="sl-row sl-choice" id="sl-nuc">
+        <legend>The first nuclear plants</legend>
+        <div class="sl-buttons">
+          <label><input type="radio" name="sl-nuc" value="none"><span>Not built <em class="sl-tag">CSIRO</em></span></label>
+          <label><input type="radio" name="sl-nuc" value="csiro"><span>Built, at CSIRO's extra cost for being first</span></label>
+          <label><input type="radio" name="sl-nuc" value="high"><span>Built, the first costing more</span></label>
+        </div>
+        <p class="sl-help">CSIRO's 2026-27 runs leave nuclear out. "CSIRO's extra cost" is the premium its 2025-26 runs put on the first three plants.</p>
+      </fieldset>
       <div class="sl-row" id="sl-nuccost-row">
         <label for="sl-nuccost">Nuclear build cost</label>
         <output id="sl-nuccost-out" for="sl-nuccost"></output>
@@ -75,15 +78,29 @@
       <p><button type="button" class="button sl-reset" id="sl-reset">Back to CSIRO's settings</button></p>
     </form>
 
-    <aside class="sl-result" aria-live="polite">
-      <p class="sl-label">Average cost in 2050</p>
-      <p class="sl-value"><span id="sl-answer">…</span> <span class="sl-unit">per MWh</span></p>
-      <p class="sl-diff" id="sl-diff"></p>
-      <p class="sl-exact" id="sl-exact" hidden></p>
+    <aside class="sl-result">
+      <div aria-live="polite">
+        <p class="sl-label">Average cost in 2050</p>
+        <p class="sl-value"><span id="sl-answer">…</span> <span class="sl-unit">per MWh</span></p>
+        <p class="sl-diff" id="sl-diff"></p>
+        <p class="sl-exact" id="sl-exact" hidden></p>
+      </div>
+      <div class="sl-mix" id="sl-mix-box">
+        <p class="sl-label">Electricity made in 2050</p>
+        <div class="sl-mixbar" id="sl-mixbar" role="img"></div>
+        <ul class="legend sl-legend" id="sl-legend"></ul>
+        <p class="sl-help">The mix of the stored grid this estimate comes from.</p>
+      </div>
       <p class="sl-how" id="sl-how"></p>
+      <details class="sl-more">
+        <summary>How this is worked out</summary>
+        <p id="sl-how-full"></p>
+      </details>
+      <p class="sl-share"><button type="button" class="button sl-copy" id="sl-copy">Copy a link to these settings</button> <span id="sl-copied" class="sl-help" hidden>Link copied.</span></p>
     </aside>
   </div>
 </main>
+<div class="sl-bar" id="sl-bar" aria-hidden="true"><span class="sl-bar-cost" id="sl-bar-cost">…</span> <span class="sl-bar-unit">per MWh</span> <span class="sl-bar-diff" id="sl-bar-diff"></span></div>
 
 <footer class="site-footer">
   <div class="wrap">

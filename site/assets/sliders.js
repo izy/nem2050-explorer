@@ -114,23 +114,32 @@
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ---------------------------------------------------------------- the page
-  const LIFE = [["cap25", "25 years at most"], ["csiro", "CSIRO's: 20 to 40 years"], [{ plus: 5 }, "5 years longer"], [{ plus: 10 }, "10 years longer"]];
-  const NUC = [[null, "Not built"], ["low", "Built, no extra cost for being first"], ["csiro", "Built, CSIRO's extra cost for being first (2025-26)"],
-    ["high", "Built, a higher extra cost for being first"]];
+  const LIFE = [["cap25", "25 years at most", "cap25"], ["csiro", "CSIRO's: 20 to 40 years", "csiro"],
+    [{ plus: 5 }, "5 years longer", "plus5"], [{ plus: 10 }, "10 years longer", "plus10"]];
+  const NUC = { none: null, csiro: "csiro", high: "high" };
   const CARBON = [];
   for (let c = 0; c <= 510; c += 10) CARBON.push(c);
   for (const c of [35, 40, 316, 517]) if (!CARBON.includes(c)) CARBON.push(c);
   CARBON.sort((a, b) => a - b);
+  const MIX_VAR = { Coal: "--mix-coal", Gas: "--mix-gas", Hydrogen: "--mix-hydrogen", Nuclear: "--mix-nuclear",
+    Hydro: "--mix-hydro", Wind: "--mix-wind", Solar: "--mix-solar" };
 
   const el = (id) => document.getElementById(id);
   const fmt = (x, d) => x.toLocaleString("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const make = (tag, attrs = {}, text) => {
+    const e = document.createElement(tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
 
   function setup(D, site) {
     const gasCsiro = D.gen[D.levers.gas_technologies[0]].fuel_price;
     const gasLow = 9.3386865119637, gasHigh = 17.44741429983381;  // GenCost's low and high 2050 gas prices (C13)
     const nucCsiro = D.levers.nuclear_cost_csiro / 1000;
     const base = site.base.average_cost;
-    const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuc": 0, "sl-nuccost": nucCsiro,
+    const groups = site.mix_groups.map((g) => g.name);
+    const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuccost": nucCsiro,
       "sl-tx": 1, "sl-ren": 0 };
     const ready = D.ready || {};
     el("sl-tx-row").hidden = !ready.tx;
@@ -138,8 +147,14 @@
     el("sl-emis").min = 0;
     el("sl-emis").max = CARBON.length;
     el("sl-emis").step = 1;
+    const nucInput = (v) => document.querySelector(`input[name="sl-nuc"][value="${v}"]`);
+    const nucValue = () => (document.querySelector('input[name="sl-nuc"]:checked') || nucInput("none")).value;
 
-    function reset() { for (const id in csiro) el(id).value = csiro[id]; update(); }
+    function reset() {
+      for (const id in csiro) el(id).value = csiro[id];
+      nucInput("none").checked = true;
+      update();
+    }
 
     function setting() {
       const s = {};
@@ -150,7 +165,7 @@
       s.life = LIFE[Number(el("sl-life").value)][0];
       const e = Number(el("sl-emis").value);
       if (e > 0) s.carbon = CARBON[e - 1];
-      s.nuclear = NUC[Number(el("sl-nuc").value)][0];
+      s.nuclear = NUC[nucValue()];
       const nc = Number(el("sl-nuccost").value);
       if (s.nuclear && Math.abs(nc - nucCsiro) > 1) s.nuclear_cost = nc * 1000;
       const tx = Number(el("sl-tx").value);
@@ -160,13 +175,80 @@
       return s;
     }
 
+    // The settings live in the page address, so a link shares them: only what differs from CSIRO's.
+    function toAddress() {
+      const q = new URLSearchParams();
+      // A slider snaps to its step, so a value within half a step of CSIRO's is CSIRO's.
+      const put = (k, id, d) => {
+        const inp = el(id), v = Number(inp.value);
+        if (Math.abs(v - csiro[id]) > Number(inp.step) / 2) q.set(k, fmt(v, d).replace(/,/g, ""));
+      };
+      put("rate", "sl-rate", 1);
+      put("gas", "sl-gas", 2);
+      if (el("sl-life").value !== "1") q.set("life", LIFE[Number(el("sl-life").value)][2]);
+      const e = Number(el("sl-emis").value);
+      if (e > 0) q.set("carbon", String(CARBON[e - 1]));
+      if (nucValue() !== "none") { q.set("nuclear", nucValue()); put("nuclear_cost", "sl-nuccost", 0); }
+      if (ready.tx) put("tx", "sl-tx", 2);
+      if (ready.renewables) put("renewables", "sl-ren", 2);
+      const str = q.toString();
+      try { history.replaceState(null, "", str ? `?${str}` : location.pathname); } catch (err) { /* a preview frame may refuse */ }
+    }
+
+    function fromAddress() {
+      const q = new URLSearchParams(location.search);
+      const num = (k, id) => {
+        if (!q.has(k)) return;
+        const v = Number(q.get(k)), inp = el(id);
+        if (Number.isFinite(v)) inp.value = Math.min(Number(inp.max), Math.max(Number(inp.min), v));
+      };
+      num("rate", "sl-rate"); num("gas", "sl-gas"); num("nuclear_cost", "sl-nuccost");
+      if (ready.tx) num("tx", "sl-tx");
+      if (ready.renewables) num("renewables", "sl-ren");
+      const life = LIFE.findIndex((x) => x[2] === q.get("life"));
+      if (life >= 0) el("sl-life").value = life;
+      if (q.has("carbon")) {
+        const c = Number(q.get("carbon"));
+        let best = 0;
+        CARBON.forEach((v, i) => { if (Math.abs(v - c) < Math.abs(CARBON[best] - c)) best = i; });
+        if (Number.isFinite(c)) el("sl-emis").value = best + 1;
+      }
+      if (NUC[q.get("nuclear")] !== undefined && q.get("nuclear")) nucInput(q.get("nuclear")).checked = true;
+    }
+
+    function drawMix(mix) {
+      const bar = el("sl-mixbar"), lg = el("sl-legend");
+      bar.textContent = ""; lg.textContent = "";
+      const total = groups.reduce((a, g) => a + (mix[g] || 0), 0);
+      const words = [];
+      for (const g of groups) {
+        const sh = (mix[g] || 0) / total * 100;
+        if (sh < 0.5) continue;
+        const seg = make("span", { class: "sl-seg", style: `width:${sh.toFixed(2)}%;background:var(${MIX_VAR[g]})`, title: `${g} ${fmt(sh, 0)}%` });
+        bar.append(seg);
+        const li = make("li");
+        li.append(make("span", { class: "swatch", style: `background:var(${MIX_VAR[g]})` }), document.createTextNode(`${g} ${fmt(sh, 0)}%`));
+        lg.append(li);
+        words.push(`${g} ${fmt(sh, 0)}%`);
+      }
+      bar.setAttribute("aria-label", `Electricity made: ${words.join(", ")}`);
+    }
+
+    function show(answer, diff, cls) {
+      el("sl-answer").textContent = answer;
+      el("sl-bar-cost").textContent = answer;
+      el("sl-diff").textContent = diff;
+      el("sl-bar-diff").textContent = diff;
+      el("sl-diff").className = "sl-diff " + cls;
+      el("sl-bar-diff").className = "sl-bar-diff " + cls;
+    }
+
     function update() {
       const s = setting();
       el("sl-rate-out").textContent = `${fmt(Number(el("sl-rate").value), 1)}% a year`;
       el("sl-gas-out").textContent = `$${fmt(Number(el("sl-gas").value), 2)} per GJ`;
       el("sl-life-out").textContent = LIFE[Number(el("sl-life").value)][1];
       el("sl-emis-out").textContent = s.carbon == null ? "CSIRO's rule: fossil fuels make 30% of power" : `No 30% rule; carbon price $${fmt(s.carbon, 0)} a tonne`;
-      el("sl-nuc-out").textContent = NUC[Number(el("sl-nuc").value)][1];
       el("sl-nuccost-out").textContent = `$${fmt(Number(el("sl-nuccost").value), 0)} per kW`;
       el("sl-tx-out").textContent = `${fmt(Number(el("sl-tx").value), 2)} times CSIRO's`;
       const rx = Number(el("sl-ren").value);
@@ -178,33 +260,57 @@
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
       el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant; the first plants' costs move with it."
         : "Only matters if the first nuclear plants are built.";
-      const open = !D.sets_ready || D.sets_ready[setOf(s)] !== false;
+      toAddress();
       el("sl-exact").hidden = true;
+      const open = !D.sets_ready || D.sets_ready[setOf(s)] !== false;
+      el("sl-mix-box").hidden = !open;
       if (!open) {
-        el("sl-answer").textContent = "—";
-        el("sl-diff").className = "sl-diff";
-        el("sl-diff").textContent = "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.";
+        show("—", "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.", "");
         return;
       }
       const est = estimateReported(D, s);
       const avg = base * est.reported / D.base_reported;
       const d = avg - base;
-      el("sl-answer").textContent = `$${fmt(avg, 1)}`;
       const pct = (est.reported / D.base_reported - 1) * 100;
-      el("sl-diff").textContent = Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
-        : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`;
-      el("sl-diff").className = "sl-diff " + (Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
-      const exact = Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
-      el("sl-exact").hidden = !exact;
+      show(`$${fmt(avg, 1)}`, Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
+        : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
+        Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
+      el("sl-exact").hidden = !Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
       el("sl-exact").textContent = "Our model was run in full at these settings.";
+      drawMix(D.systems[est.from].mix);
+    }
+
+    function place(m, input, v, clampIt) {
+      const lo = Number(input.min), hi = Number(input.max);
+      const x = clampIt ? Math.min(hi, Math.max(lo, v)) : v;
+      const pos = (x - lo) / (hi - lo);
+      m.style.left = `calc(${(pos * 100).toFixed(3)}% + ${(8 - 16 * pos).toFixed(2)}px)`;
+      // Near either end a label sits inside the track, with its tick still on the point.
+      const edge = pos < 0.12 ? "start" : pos > 0.88 ? "end" : "mid";
+      m.style.transform = { start: "translateX(-8px)", end: "translateX(calc(-100% + 8px))", mid: "translateX(-50%)" }[edge];
+      m.style.setProperty("--tick", { start: "8px", end: "calc(100% - 8px)", mid: "50%" }[edge]);
     }
 
     function placeMarks() {
-      for (const m of document.querySelectorAll(".sl-mark")) {
-        const input = el(m.dataset.for);
-        const v = csiro[m.dataset.for];
-        const pos = (v - Number(input.min)) / (Number(input.max) - Number(input.min));
-        m.style.left = `calc(${(pos * 100).toFixed(3)}% + ${(8 - 16 * pos).toFixed(2)}px)`;
+      for (const m of document.querySelectorAll(".sl-mark")) place(m, el(m.dataset.for), csiro[m.dataset.for]);
+      for (const r of D.real_world || []) {
+        const input = el(r.slider);
+        if (!input || input.type !== "range") continue;
+        const a = make("a", { class: "sl-real" + (r.from != null ? " sl-real-band" : ""), href: `./#a-${r.card}`, title: `${r.record} (${r.why})` }, r.label);
+        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.record}`);
+        if (r.from != null) {
+          const lo = Number(input.min), hi = Number(input.max);
+          const p0 = (r.from - lo) / (hi - lo), p1 = (r.to - lo) / (hi - lo);
+          const band = make("span", { class: "sl-band", "aria-hidden": "true" });
+          band.style.left = `calc(${(p0 * 100).toFixed(3)}% + ${(8 - 16 * p0).toFixed(2)}px)`;
+          band.style.width = `calc(${((p1 - p0) * 100).toFixed(3)}% - ${(16 * (p1 - p0)).toFixed(2)}px)`;
+          input.parentElement.append(band);
+          place(a, input, (r.from + r.to) / 2);
+        } else {
+          place(a, input, r.at, r.clamp);
+        }
+        input.parentElement.append(a);
+        input.parentElement.classList.add("sl-has-real");
       }
     }
 
@@ -212,12 +318,29 @@
     const n = Object.keys(D.systems).length;
     const within = acc && acc.shown_worst != null ? Math.max(0.1, Math.ceil(acc.shown_worst * 1000) / 10) : null;
     el("sl-how").textContent = acc && acc.page_ok
-      ? `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%.`
-      : `How this is worked out: we take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. It can come out a little above or below a full run of the model. How close it gets is still being checked.`;
+      ? `An estimate from ${n} grids our model has worked out in full. Tested against full runs, it was within ${fmt(within, 1)}%.`
+      : `An estimate from ${n} grids our model has worked out in full. How close it gets is still being checked.`;
+    el("sl-how-full").textContent = `We take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. `
+      + (acc && acc.page_ok ? `It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%. `
+        : "It can come out a little above or below a full run of the model. ")
+      + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
+      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world record; each links to its card.";
+
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
+    for (const input of document.querySelectorAll('input[name="sl-nuc"]')) input.addEventListener("change", update);
     el("sl-reset").addEventListener("click", reset);
+    el("sl-copy").addEventListener("click", () => {
+      const note = el("sl-copied");
+      const done = () => { note.textContent = "Link copied."; note.hidden = false; setTimeout(() => { note.hidden = true; }, 2500); };
+      const manual = () => { note.textContent = `Copy this link: ${location.href}`; note.hidden = false; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, manual);
+      else manual();
+    });
     placeMarks();
-    reset();
+    for (const id in csiro) el(id).value = csiro[id];
+    nucInput("none").checked = true;
+    fromAddress();
+    update();
   }
 
   document.addEventListener("DOMContentLoaded", () => {

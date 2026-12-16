@@ -1,0 +1,17 @@
+{
+ "about": "Real-world marks on the slider page: where the reality check (data/assumptions/reality-check.json) has a record in the slider's own units. Each mark's words are that card's record line, read at build time; the value is the record's figure in the slider's units, with the reason here. No mark where the reality check has no record in those units: the discount rate (the regulator's 5.88% for transmission is before inflation, CSIRO's 7% after, and power stations have no public record) and solar, wind and battery build costs (2050 costs are a forecast). Same neutral style for every mark. Written by Claude for Isaac, 17 Dec 2026.",
+ "marks": [
+  {"slider": "sl-gas", "card": "C13", "label": "Contracts since 2022-23", "from": 12, "to": 15,
+   "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC)."},
+  {"slider": "sl-life", "card": "C04", "label": "How long plants run", "at": 3,
+   "why": "Coal and gas plants usually close after 36 to 40 years against CSIRO's 25 to 30 for paying them off: about 10 years longer."},
+  {"slider": "sl-emis", "card": "C20", "label": "Today: targets", "at": 0,
+   "why": "Australia steers its grid with targets, not a carbon price, as CSIRO's fixed share does."},
+  {"slider": "sl-nuccost", "card": "C02", "label": "UAE $5,800", "at": 5800, "clamp": true,
+   "why": "Barakah, UAE: about A$5,800 per kW overnight, a little below this slider's range."},
+  {"slider": "sl-nuccost", "card": "C02", "label": "US $24,400", "at": 24400, "clamp": true,
+   "why": "Vogtle 3 and 4, USA: about A$24,400 per kW including financing, a little above this slider's range."},
+  {"slider": "sl-tx", "card": "C11", "label": "Zone record", "at": 2.0,
+   "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like."}
+ ]
+}

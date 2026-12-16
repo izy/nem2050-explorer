@@ -309,6 +309,32 @@ def cmd_check(args) -> int:
     return 0 if worst_self < 1e-6 else 1
 
 
+def mix_gwh(rows: list[dict]) -> dict:
+    """Electricity made in 2050 by group, as the home page's starting point groups it (compare_trial.GROUPS)."""
+    import compare_trial
+    import sem_results
+    name = dict(sem_results.GEN_TECH, Hydro="Hydro")
+    group = {n: g for g, names in compare_trial.GROUPS.items() for n in names}
+    out = {g: 0.0 for g in compare_trial.GROUPS}
+    for r in rows:
+        if r["kind"] in ("generation", "hydro"):
+            out[group[name[r["technology"]]]] += num(r["generation_gwh"])
+    return {g: round(v, 1) for g, v in out.items()}
+
+
+def real_world_marks() -> list[dict]:
+    """The real-world marks, each with its card's record line from the reality check."""
+    rc = {x["id"]: x for x in json.loads((ROOT / "data" / "assumptions" / "reality-check.json").read_text())["assumptions"]}
+    marks = json.loads((DIR / "real-world.json").read_text())["marks"]
+    out = []
+    for m in marks:
+        card = rc[m["card"]]
+        if card.get("verdict") == "no_record":
+            raise SystemExit(f"real-world mark on {m['slider']}: {m['card']} has no record")
+        out.append(dict(m, record=card["card"]["record_line"]))
+    return out
+
+
 def cmd_page(args) -> int:
     """What the page needs: the book's lever pieces, each stored system's sums, and the accuracy."""
     book, data = load()
@@ -318,8 +344,10 @@ def cmd_page(args) -> int:
         "gen": {t: {k: v[k] for k in keep_gen} | {"fom": v["fom"]} for t, v in book["gen"].items()},
         "sto": {s: {k: v[k] for k in ("life", "build", "conversion", "capex")} for s, v in book["sto"].items()},
         "foak": book["foak"], "levers": book["levers"],
-        "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"]}
+        "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"],
+                          "mix": mix_gwh(read_quantities(DIR / sy["quantities"]))}
                     for cid, sy in data["systems"].items() if sy["role"] == "stored"},
+        "real_world": real_world_marks(),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }

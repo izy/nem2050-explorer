@@ -171,8 +171,37 @@ class Page(unittest.TestCase):
     def test_every_control_marks_csiro(self):
         html = (ROOT / "site" / "sliders.html").read_text()
         inputs = html.count('type="range"')
-        self.assertEqual(inputs, 8)
+        self.assertEqual(inputs, 7)  # the first nuclear plants are three buttons (Isaac, 17 Dec)
         self.assertEqual(html.count('class="sl-mark"'), inputs)
+        self.assertEqual(html.count('name="sl-nuc"'), 3)
+        self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
+
+    def test_real_world_marks_come_from_the_reality_check(self):
+        import re
+        html = (ROOT / "site" / "sliders.html").read_text()
+        rc = {x["id"]: x for x in json.loads((ROOT / "data/assumptions/reality-check.json").read_text())["assumptions"]}
+        for m in se.real_world_marks():
+            self.assertNotEqual(rc[m["card"]]["verdict"], "no_record", m)
+            self.assertEqual(m["record"], rc[m["card"]]["card"]["record_line"])
+            tag = re.search(rf'<input type="range" id="{m["slider"]}" min="([-\d.]+)" max="([-\d.]+)"', html)
+            self.assertTrue(tag, m["slider"])
+            lo, hi = float(tag.group(1)), float(tag.group(2))
+            for v in [m[k] for k in ("at", "from", "to") if k in m]:
+                if m["slider"] == "sl-emis":
+                    continue  # its range is set by the page from the carbon price steps; 0 is CSIRO's fixed share
+                self.assertTrue(m.get("clamp") or lo <= v <= hi, m)
+        page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        self.assertEqual(page["real_world"], se.real_world_marks())
+
+    def test_each_grid_has_its_mix(self):
+        page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+        groups = {g["name"] for g in site["mix_groups"]}
+        for cid, sy in page["systems"].items():
+            self.assertEqual(set(sy["mix"]), groups, cid)
+        base, home = page["systems"]["base"]["mix"], site["base"]["mix_gwh"]
+        for g in groups:  # the stored base against the home page's starting point, to 1% of the total
+            self.assertLess(abs(base[g] - home[g]), 0.01 * sum(home.values()), g)
 
 
 if __name__ == "__main__":
