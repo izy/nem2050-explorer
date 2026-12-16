@@ -70,6 +70,16 @@ def known_types(table: str, version: int) -> dict[str, str] | None:
     return dict(s["columns"]) if s else None
 
 
+def types_by_name(table: str) -> dict[str, str]:
+    """Every column name schemas.json knows for a table, across its versions (a later version wins).
+    An older version AEMO used before our samples mostly shares these names and types."""
+    out: dict[str, str] = {}
+    versions = sorted((int(k.split("/v")[1]), v) for k, v in schemas().items() if k.split("/v")[0] == table)
+    for _, s in versions:
+        out.update(s["columns"])
+    return out
+
+
 def infer_types(csv_path: str, columns: list[str]) -> dict[str, str]:
     """Infer each column's type from every value in a split CSV (see the module's rules)."""
     con = duckdb.connect()

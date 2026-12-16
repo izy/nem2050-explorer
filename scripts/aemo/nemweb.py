@@ -166,10 +166,26 @@ class RangeFile(io.RawIOBase):
         return len(data)
 
 
+_REMOTE_ZIPS: dict = {}
+
+
+def _remote_zip(url: str, size: int, fetch_range=None) -> zipfile.ZipFile:
+    """A remote zip opened once per run (its directory read with a few range requests)."""
+    k = (url, size, id(fetch_range))
+    if k not in _REMOTE_ZIPS:
+        _REMOTE_ZIPS.clear()  # one month's zip at a time
+        rf = RangeFile(url, size, fetch_range)
+        _REMOTE_ZIPS[k] = zipfile.ZipFile(io.BufferedReader(rf, buffer_size=1 << 20))
+    return _REMOTE_ZIPS[k]
+
+
+def remote_zip_names(url: str, size: int, fetch_range=None) -> list[str]:
+    return [i.filename for i in _remote_zip(url, size, fetch_range).infolist()]
+
+
 def read_remote_member(url: str, size: int, member_suffix: str, fetch_range=None) -> tuple[str, bytes]:
     """Read one member of a remote zip (found by the end of its name) without downloading the rest."""
-    rf = RangeFile(url, size, fetch_range)
-    zf = zipfile.ZipFile(io.BufferedReader(rf, buffer_size=1 << 20))
+    zf = _remote_zip(url, size, fetch_range)
     matches = [i for i in zf.infolist() if i.filename.upper().endswith(member_suffix.upper())]
     if len(matches) != 1:
         raise FileNotFoundError(f"{member_suffix}: {len(matches)} matches in {url}")

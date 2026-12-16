@@ -51,7 +51,7 @@ def check_table(table: str, stats: dict[str, dict], start: date, end: date, gaps
     while d <= end:
         k = d.isoformat()
         s = stats.get(k)
-        if (table, k) in gaps:
+        if (table, k) in gaps or (table, k[:7]) in gaps:  # a known gap: a day, or a whole month
             d += timedelta(days=1)
             continue
         if not s or not s.get("rows"):
@@ -80,13 +80,24 @@ def check_table(table: str, stats: dict[str, dict], start: date, end: date, gaps
     return problems, summary
 
 
+def months_between(start: date, end: date) -> list[str]:
+    out, d = [], start.replace(day=1)
+    while d <= end:
+        out.append(f"{d:%Y-%m}")
+        d = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return out
+
+
 def check_store(store_dir: str, tables: list[str], start: date, end: date) -> tuple[list[dict], dict]:
+    """Check each table from start to end, reading only the months the check needs (28 days of history
+    before start for the drop test), so a runner needs the coverage of a few months, not all."""
     gaps = known_gaps()
     problems, summary = [], {}
+    months = months_between(start - timedelta(days=35), end)
     for table in tables:
         if schema.catalog()["tables"][table]["kind"] != "interval":
             continue
-        stats = store.stored_day_stats(store_dir, table)
+        stats = store.stored_day_stats(store_dir, table, months=months)
         p, s = check_table(table, stats, start, end, gaps)
         problems += p
         summary[table] = s

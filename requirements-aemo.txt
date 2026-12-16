@@ -1,3 +1,4 @@
 # Packages for the AEMO data pipeline (scripts/aemo). Kept apart from requirements.txt so the model's
 # environment, and the batch rule that re-solves the base when requirements.txt changes, are untouched.
 duckdb==2.0.1
+boto3==1.45.2

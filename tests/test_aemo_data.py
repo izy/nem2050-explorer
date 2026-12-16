@@ -314,7 +314,8 @@ class DailyTests(unittest.TestCase):
         web = fake_with_days(self.cal[-1:], [], price_version=99)
         code = daily.run(daily_args(self.store, sources="dispatchis"), fetch=web, today=TODAY)
         self.assertEqual(code, 2)
-        self.assertIn("DISPATCHPRICE version 99 is not in schemas.json", self.record()["surprises"])
+        self.assertTrue(any(x.startswith("DISPATCHPRICE version 99 is not in schemas.json") for x in self.record()["surprises"]))
+        self.assertEqual(self.record()["new_versions"][0]["version"], 99)
         self.assertTrue(store.table_files(self.store, "DISPATCHPRICE")[0].count("version=99"))
 
 

@@ -21,7 +21,7 @@
   "DUDETAILSUMMARY": {"irow": ["PARTICIPANT_REGISTRATION", "DUDETAILSUMMARY"], "kind": "standing", "sort": ["DUID", "START_DATE"]},
   "GENUNITS": {"irow": ["PARTICIPANT_REGISTRATION", "GENUNITS"], "kind": "standing", "sort": ["GENSETID"]},
   "GENUNITS_UNIT": {"irow": ["PARTICIPANT_REGISTRATION", "GENUNITS_UNIT"], "kind": "standing", "sort": ["GENSETID", "EFFECTIVEDATE", "VERSIONNO"], "from": "2024-08"},
-  "DUALLOC": {"irow": ["PARTICIPANT_REGISTRATION", "DUALLOC"], "kind": "standing", "sort": ["DUID", "EFFECTIVEDATE", "VERSIONNO"]},
+  "DUALLOC": {"irow": ["PARTICIPANT_REGISTRATION", "DUALLOC"], "kind": "standing", "from": "2020-10", "sort": ["DUID", "EFFECTIVEDATE", "VERSIONNO"]},
   "STATION": {"irow": ["PARTICIPANT_REGISTRATION", "STATION"], "kind": "standing", "sort": ["STATIONID"]},
   "STATIONOWNER": {"irow": ["PARTICIPANT_REGISTRATION", "STATIONOWNER"], "kind": "standing", "sort": ["STATIONID", "EFFECTIVEDATE", "VERSIONNO"]},
   "PARTICIPANT": {"irow": ["PARTICIPANT_REGISTRATION", "PARTICIPANT"], "kind": "standing", "sort": ["PARTICIPANTID"]},
