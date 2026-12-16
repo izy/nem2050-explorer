@@ -13,6 +13,9 @@ the workflows from GitHub secrets; nothing here prints them.
     polite [--out F]             before a history month: wait until 30 minutes after the last refusal any
                                  job recorded, and print the pause between files (longer for 6 hours after one)
     refused --store S --month M  record a refusal in the store (copied up by the next push) for the other jobs
+    held-elsewhere --store S --candidates F
+                                 write raw/manifest/held-in-ops-release.csv: the saved reports the bucket
+                                 lacks, kept only in the ops repo's private release (Isaac, 17 Dec, 9 am)
 
 pull, push and summary use R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY. Exit codes: 0 done; 4 the guard
 or a push rule refused; 1 anything else.
@@ -212,6 +215,44 @@ def cmd_refused(a) -> int:
     return 0
 
 
+def held_elsewhere(candidates: list[dict], bucket_rows: list[dict]) -> list[dict]:
+    """The candidate files the bucket's raw manifests don't hold (by name and SHA-256), each with the
+    oldest newer file of the same source in the bucket, which for rolling or repeating reports holds
+    much of the same data."""
+    have = {(r.get("file_name"), r.get("sha256")) for r in bucket_rows}
+    by_source: dict[str, list[str]] = {}
+    for r in bucket_rows:
+        by_source.setdefault(r.get("source", ""), []).append(r.get("file_name", ""))
+    out = []
+    for c in candidates:
+        if (c["file_name"], c["sha256"]) in have:
+            continue
+        newer = sorted(n for n in by_source.get(c["source"], []) if n > c["file_name"])
+        out.append({**c, "newer_in_bucket": newer[0] if newer and c["source"] in ("network", "op_demand_5min") else ""})
+    return out
+
+
+def cmd_held_elsewhere(a) -> int:
+    import glob as _glob
+    rows = []
+    for p in sorted(_glob.glob(os.path.join(a.store, "raw", "manifest", "????-??.csv"))):
+        with open(p, newline="") as fh:
+            rows += list(csv.DictReader(fh))
+    with open(a.candidates, newline="") as fh:
+        cands = list(csv.DictReader(fh))
+    keep = held_elsewhere(cands, rows)
+    path = os.path.join(a.store, "raw", "manifest", "held-in-ops-release.csv")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fields = list(cands[0].keys()) + ["newer_in_bucket"] if cands else ["file_name"]
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(keep)
+    print(f"{len(keep)} of {len(cands)} listed reports are held only in the ops release: "
+          + ", ".join(r["file_name"] for r in keep))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -239,12 +280,16 @@ def main(argv=None) -> int:
     c.add_argument("--store", required=True)
     c.add_argument("--month", required=True)
     c.add_argument("--record", default="")
+    c = sub.add_parser("held-elsewhere")
+    c.add_argument("--store", required=True)
+    c.add_argument("--candidates", required=True)
     c = sub.add_parser("stage-raw")
     c.add_argument("--from", dest="from_dir", required=True)
     c.add_argument("--store", required=True)
     a = p.parse_args(argv)
     return {"check": cmd_check, "pull": cmd_pull, "push": cmd_push, "summary": cmd_summary,
-            "stage-raw": cmd_stage_raw, "polite": cmd_polite, "refused": cmd_refused}[a.cmd](a)
+            "stage-raw": cmd_stage_raw, "polite": cmd_polite, "refused": cmd_refused,
+            "held-elsewhere": cmd_held_elsewhere}[a.cmd](a)
 
 
 if __name__ == "__main__":

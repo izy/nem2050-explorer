@@ -69,6 +69,8 @@ jobs:
           echo "rc=$?" >> "$GITHUB_OUTPUT"
           cp "$RUNNER_TEMP/perishable/run-record.json" record/perishable.json 2>/dev/null || true
           python3 -I scripts/aemo_r2.py stage-raw --from "$RUNNER_TEMP/perishable" --store "$STORE"
+          # Reports kept only in the ops repo's private release, listed in the bucket (Isaac, 17 Dec, 9 am)
+          python3 -I scripts/aemo_r2.py held-elsewhere --store "$STORE" --candidates data/aemo/held-in-ops-release.csv || true
 
       - name: Daily files
         id: daily

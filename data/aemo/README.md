@@ -49,3 +49,12 @@ job meanwhile saves the reports AEMO deletes.
 
 Source: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright
 permission, with AEMO as the author. This project is not affiliated with or endorsed by AEMO.
+
+## Reports held only in the ops backup
+
+A few perishable reports AEMO has deleted were saved before the bucket existed and are held only in
+the ops repo's private release `aemo-perishable-2026-12` (Isaac, 17 Dec 2026, 9 am: leave them there).
+They are listed, with name, AEMO date, size, SHA-256, the bundle that holds each, and where the same
+data can be found, in `held-in-ops-release.csv` here and in the bucket at
+`raw/manifest/held-in-ops-release.csv`, which aemo-daily keeps to the ones the bucket lacks.
+

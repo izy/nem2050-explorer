@@ -259,6 +259,19 @@ class Polite(unittest.TestCase):
         self.assertEqual(slept, [2.0], "one pause, between the two files")
 
 
+class HeldElsewhere(unittest.TestCase):
+    def test_only_files_the_bucket_lacks_are_listed(self):
+        import aemo_r2
+        cands = [{"source": "network", "file_name": "PUBLIC_NETWORK_20261209203005_1.zip", "sha256": "a"},
+                 {"source": "market_notice", "file_name": "NEMITWEB1_MKTNOTICE_20261018.R145660", "sha256": "b"}]
+        bucket = [{"source": "market_notice", "file_name": "NEMITWEB1_MKTNOTICE_20261018.R145660", "sha256": "b"},
+                  {"source": "network", "file_name": "PUBLIC_NETWORK_20261210083006_2.zip", "sha256": "c"},
+                  {"source": "network", "file_name": "PUBLIC_NETWORK_20261211083006_3.zip", "sha256": "d"}]
+        out = aemo_r2.held_elsewhere(cands, bucket)
+        self.assertEqual([(r["file_name"], r["newer_in_bucket"]) for r in out],
+                         [("PUBLIC_NETWORK_20261209203005_1.zip", "PUBLIC_NETWORK_20261210083006_2.zip")])
+
+
 class KeyCheck(Base):
     def test_key_check(self):
         ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")
