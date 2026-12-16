@@ -360,6 +360,11 @@
    "effect": {
     "published": [
      {
+      "case": "C04/by_record",
+      "change_pct": -2.016,
+      "why": "lives as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged"
+     },
+     {
       "case": "C04/nuclear_60",
       "change_pct": -2.054,
       "on_top_of": "C01/csiro",
@@ -496,7 +501,18 @@
    "tilt": "Makes systems that need more transmission (renewables-heavy ones) look dearer.",
    "tilt_code": "renewables_heavy_dearer",
    "effect": {
-    "published": [],
+    "published": [
+     {
+      "case": "C05/tx_5",
+      "change_pct": -1.814,
+      "why": "transmission alone financed at 5% a year after inflation, still above the regulated return once inflation is taken off"
+     },
+     {
+      "case": "C05/tx_4",
+      "change_pct": -2.872,
+      "why": "transmission alone financed at 4% a year after inflation"
+     }
+    ],
     "bounds": [
      {
       "what": "transmission financed at 5% a year after inflation (still above the AER's allowed return once inflation is taken off)",
@@ -600,8 +616,14 @@
    "tilt": "Not yet known.",
    "tilt_code": "unknown",
    "effect": {
-    "published": [],
-    "summary": "No published result yet: the two-hour average case is being checked, and the hourly and half-hourly cases have not been run."
+    "published": [
+     {
+      "case": "C06/mean_2h",
+      "change_pct": -1.082,
+      "why": "each 2 hours averaged instead of a snapshot: shows the answer depends on how time is sampled, but is no closer to the record's 5-minute steps"
+     }
+    ],
+    "summary": "Not yet measured against the record: averaging each 2 hours instead of taking a snapshot moves the cost by -1.1% (published), but is no closer to 5-minute steps; the hourly and half-hourly cases, which are, have not been run."
    },
    "gap": {
     "case": "C06/low (hourly) and C06/high (half-hourly)",
@@ -965,6 +987,11 @@
    "tilt_code": "renewables_heavy_cheaper",
    "effect": {
     "published": [
+     {
+      "case": "C11/rez_record",
+      "change_pct": 4.974,
+      "why": "at the real-world record: zone lines 2.0 times, like for like, and new interconnectors 12% dearer (VNI West)"
+     },
      {
       "case": "C11/high",
       "change_pct": 5.637,
@@ -1570,9 +1597,19 @@
       "case": "C19/build_cap",
       "change_pct": 0.0,
       "why": "a cap of 6 GW a year never binds"
+     },
+     {
+      "case": "C19/wind_cap_1_3",
+      "change_pct": 1.521,
+      "why": "new wind limited to 1.3 GW a year, the 2025 pace"
+     },
+     {
+      "case": "C19/wind_cap_1_5",
+      "change_pct": 0.558,
+      "why": "new wind limited to 1.5 GW a year"
      }
     ],
-    "summary": "Nil: a cap at 2025's pace (about 79 GW by 2050) would not bind either, because Renewable 70% needs 63.4 GW."
+    "summary": "Wind and solar together: nil, because a cap at 2025's pace (about 79 GW by 2050) would not bind (Renewable 70% needs 63.4 GW). Wind alone at 2025's pace: +1.5% (published)."
    },
    "gap": {
     "case": "C19/wind_cap: wind alone capped at 1.3 to 2 GW a year; and the build cap on Renewable 90% to 97%",
@@ -1661,17 +1698,17 @@
    {
     "id": "C11",
     "direction": "looks_lower",
-    "effect": "+5.6% published (both kinds of transmission doubled); at the like-for-like zone record (about 2.0 times), at most +4.9% (range +3.1% to +5.4%) (estimate)"
+    "effect": "+5.0% at the real-world record (zone lines about 2.0 times like for like, interconnectors 12% dearer); +5.6% with both kinds doubled (both published)"
    },
    {
     "id": "C05",
     "direction": "looks_higher",
-    "effect": "transmission financed at 4% to 5%: at least -1.6% to -2.3% (estimate)"
+    "effect": "transmission financed at 5%: -1.8%; at 4%: -2.9% (both published)"
    },
    {
     "id": "C04",
     "direction": "looks_higher",
-    "effect": "coal and gas over 36 to 40 years: at least -1.2% to -1.7% (estimate); nuclear over 60 years: -2.1% on top of the first plants (published)"
+    "effect": "lives as plants have run (coal and gas 40 years, nuclear and pumped hydro 60): -2.0%; nuclear over 60 years: -2.1% on top of the first plants (both published)"
    }
   ],
   "next": [
