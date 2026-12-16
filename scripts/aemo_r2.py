@@ -22,11 +22,13 @@ import json
 import os
 import shutil
 import sys
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from aemo import checks, r2, store  # noqa: E402
+from aemo import checks, monthly, r2, schema, store  # noqa: E402
+
+FIRST_MONTH = "2009-07"
 
 
 def env_bucket(prefix: str) -> r2.R2Bucket:
@@ -81,8 +83,36 @@ def cmd_push(a) -> int:
     return 0
 
 
+def history(listing: dict[str, int], through: str, first: str = FIRST_MONTH) -> dict:
+    """How many months from `first` to `through` are fully stored: every table the month should have
+    (catalogue start and end months, less known gaps) has its month file or snapshot."""
+    have: dict[str, set[str]] = {}
+    for key in listing:
+        parts = key.split("/")
+        if len(parts) >= 5 and parts[0] == "parquet":
+            part = parts[3]
+            if (part.startswith("month=") and parts[-1].startswith("month__")) or part.startswith("snapshot="):
+                have.setdefault(part.split("=", 1)[1], set()).add(parts[1])
+    gaps = checks.known_gaps()
+    months = checks.months_between(date.fromisoformat(first + "-01"), date.fromisoformat(through + "-01"))
+    loaded, missing = 0, []
+    for m in months:
+        need = [t for t in monthly.tables_for_month(m) if (t, m) not in gaps]
+        if all(t in have.get(m, set()) for t in need):
+            loaded += 1
+        else:
+            missing.append(m)
+    return {"first": first, "through": through, "loaded": loaded, "total": len(months), "missing": missing[:24],
+            "missing_count": len(missing)}
+
+
 def cmd_summary(a) -> int:
-    write_out(a.out, r2.bucket_summary(env_bucket("R2")))
+    bucket = env_bucket("R2")
+    listing = bucket.list("")
+    out = r2.bucket_summary(bucket, listing)
+    if a.through:
+        out["history"] = history(listing, monthly.latest_month() if a.through == "latest" else a.through)
+    write_out(a.out, out)
     return 0
 
 
@@ -140,6 +170,7 @@ def main(argv=None) -> int:
     c.add_argument("--dry-run", action="store_true")
     c.add_argument("--out", default="")
     c = sub.add_parser("summary")
+    c.add_argument("--through", default="", help="also count history months loaded up to YYYY-MM (or 'latest')")
     c.add_argument("--out", default="")
     c = sub.add_parser("stage-raw")
     c.add_argument("--from", dest="from_dir", required=True)

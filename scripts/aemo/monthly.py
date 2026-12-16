@@ -239,7 +239,22 @@ def main(argv=None) -> int:
     p.add_argument("--history", action="store_true",
                    help="backfill: table versions older than schemas.json are expected (recorded, not surprises)")
     p.add_argument("--skip-if-stored", action="store_true", help="do nothing if every table of the month is already stored")
+    p.add_argument("--recent", type=int, default=0,
+                   help="the daily job's step: the newest N months in AEMO's archive, each skipped if already stored")
     a = p.parse_args(argv)
+    if a.recent:
+        newest = latest_month()
+        y, m = int(newest[:4]), int(newest[5:7])
+        months = []
+        for _ in range(a.recent):
+            months.append(f"{y}-{m:02d}")
+            y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        codes, base = [], a.record
+        for month in reversed(months):
+            a.month, a.skip_if_stored = month, True
+            a.record = base.replace(".json", f"-{month}.json") if base else ""
+            codes.append(run(a))
+        return max(codes)
     if not a.month:
         a.month = latest_month()
     return run(a)
