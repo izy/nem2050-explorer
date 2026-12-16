@@ -289,6 +289,20 @@ class Page(unittest.TestCase):
             self.assertGreaterEqual(depth, 0)
         self.assertEqual(depth, 0)
 
+    def test_every_page_has_the_same_menu(self):
+        # Isaac, 17 Dec 2026: the same header and menu on every page, one Menu button on phones.
+        labels = None
+        for path in sorted(SITE.glob("*.html")):
+            text = path.read_text()
+            nav = re.search(r'<nav class="site-nav" id="site-nav"[^>]*>(.*?)</nav>', text, re.S)
+            self.assertIsNotNone(nav, path.name)
+            these = re.findall(r"<a [^>]*>([^<]+)</a>", nav.group(1))
+            labels = labels or these
+            self.assertEqual(these, labels, path.name)
+            self.assertIn('class="menu-button"', text, path.name)
+            self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
+        self.assertEqual(len(labels), 6)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
