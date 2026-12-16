@@ -332,6 +332,22 @@ class Page(unittest.TestCase):
         self.assertNotIn("2025 pace", text)
         self.assertIn("results across", (SITE / "assets/app.js").read_text())
 
+    def test_everyday_terms_match_what_the_model_counts(self):
+        # The line under $127.4 names what the cost covers; it must match CSIRO's published cost parts.
+        html = (SITE / "index.html").read_text()
+        line = re.search(r'<p class="everyday">(.*?)</p>', html, re.S).group(1)
+        self.assertIn('data-fill="base-cents"', line)
+        parts = set()
+        with open(ROOT / "data/targets/gencost-2026-27-draft-slcoe.csv") as f:
+            for row in csv.DictReader(f):
+                if row["table"] == "annual_cost" and row["scenario"] == "Ren70" and row["item"] != "Total":
+                    parts.add(row["item"])
+        self.assertEqual(parts, {"VRECapitalCost", "PeakingCapitalCost", "BLFossilCapitalCost", "NuclearCapitalCost",
+                                 "StorageCost", "OandMCost", "IBRCost", "ConnectCost", "FuelCost", "CCSCost",
+                                 "REZTranCost", "OtherTranCost"})  # no network, retail or rooftop solar part
+        for words in ("existing network", "poles and wires", "retailers", "aren't counted"):
+            self.assertIn(words, line)
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()

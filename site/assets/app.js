@@ -565,6 +565,7 @@ function render(data) {
   fill("base-label", data.base.label);
   fill("base-cost", `$${fmt(data.base.average_cost, 1)}`);
   fill("base-annual", `$${fmt(data.base.annual_cost_m / 1000, 1)} billion`);
+  fill("base-cents", `${fmt(data.base.average_cost / 10, 1)} cents`);  // $ per MWh / 10 = cents per kWh
   fill("base-why", data.base.why + " " + data.base.reproduced.statement);
   const br = document.createDocumentFragment();
   br.append(badge("published"), document.createTextNode(" "), badge("reproduced"));
