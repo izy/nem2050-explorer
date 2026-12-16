@@ -21,3 +21,31 @@ Source: Australian Energy Market Operator (AEMO), 2026 Integrated System Plan,
 [2026 ISP Traces](https://www.aemo.com.au/energy-systems/major-publications/integrated-system-plan-isp/2026-integrated-system-plan-isp).
 © AEMO. Used under [AEMO's copyright permission](https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions),
 with attribution to AEMO as its author. This project is not affiliated with or endorsed by AEMO.
+
+# AEMO market data pipeline (phase 1)
+
+`scripts/aemo/` fetches AEMO's public NEM data from NEMWEB, converts it to Parquet with DuckDB, and
+checks it (plan: the ops repository's `docs/aemo-data-plan.md`). It keeps the essential tables listed
+in `catalog.json`: prices, regional demand, unit output and dispatch, final bids, interconnectors,
+binding constraints, rooftop solar, operational demand, and the registration tables.
+
+- `catalog.json`: the tables kept, how each is checked, and the daily sources.
+- `schemas.json`: each table version's column types, inferred from a whole month of AEMO's data
+  (`scripts/aemo_schemas.py`). A version or column not listed is still stored and is reported.
+- `known-gaps.csv`: days (or months) a chat has checked and found missing at AEMO, with the reason,
+  so the checks stop reporting them.
+- `queries/`: saved questions (SQL) for `scripts/aemo_query.py`.
+
+```
+python3 -I scripts/aemo_daily.py   --store STORE [--days 60] --record daily.json
+python3 -I scripts/aemo_monthly.py --store STORE --month 2026-11 [--tables DISPATCHPRICE,...] --record monthly.json
+python3 -I scripts/aemo_query.py   --store STORE --sql data/aemo/queries/coal_units_running_share.sql --out out.csv
+```
+
+Needs `pip install -r requirements-aemo.txt` (DuckDB only). The store stays private: no workflow here
+uploads AEMO data. Until the Cloudflare R2 bucket exists, `aemo-daily` and `aemo-monthly` run by hand
+as trials on a fresh store and upload only their run records; the ops repository's `aemo-perishable`
+job meanwhile saves the reports AEMO deletes.
+
+Source: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright
+permission, with AEMO as the author. This project is not affiliated with or endorsed by AEMO.

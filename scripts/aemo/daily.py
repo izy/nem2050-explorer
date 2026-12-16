@@ -1,0 +1,172 @@
+"""The daily update: fetch the daily NEMWEB files not yet in the store, convert, check.
+
+Sources (data/aemo/catalog.json, daily_sources): the day bundles of DispatchIS and Dispatch SCADA
+in Reports/Archive (one zip per day, about two days behind), and the next-day files for unit
+dispatch and final bids in Reports/Current (published about 4:15 and 5:00 am). Each file not in the
+manifest is fetched once, oldest first, within a time budget, so a missed day fills itself on the
+next run. Days already replaced by AEMO's monthly archive are left alone. Older gaps are the
+monthly job's (monthly.py).
+
+Exit codes: 0 all good; 2 a check failed (a gap older than 3 days, rows or units down, a schema
+surprise); 3 NEMWEB refused a download (stopped at once); 1 anything else.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+from datetime import date, datetime, timedelta
+
+from . import aemocsv, checks, nemweb, schema, store
+
+
+def sources_for(names: list[str] | None = None) -> dict[str, dict]:
+    cat = schema.catalog()
+    out = {}
+    for name, src in cat["daily_sources"].items():
+        if names and name not in names:
+            continue
+        tables = [t for t, d in cat["tables"].items() if d.get("daily") == name]
+        out[name] = {**src, "tables": tables}
+    return out
+
+
+def run(args, fetch=nemweb.get, today: date | None = None) -> int:
+    started = time.monotonic()
+    today = today or store.today_market()
+    since = today - timedelta(days=args.days)
+    done = {(m.get("source"), m.get("file")) for m in store.manifest(args.store)}
+    record = {"kind": "aemo-daily", "market_date": today.isoformat(), "since": since.isoformat(),
+              "sources": {}, "tables": {}, "surprises": [], "refused": None, "budget_reached": False,
+              "environment": schema.environment_note()}
+    code = 0
+    for name, src in sources_for(args.sources.split(",") if args.sources else None).items():
+        info = {"listed": 0, "new": 0, "fetched": 0, "bytes": 0, "skipped_month_closed": 0, "errors": []}
+        record["sources"][name] = info
+        folder = nemweb.HOST + src["folder"]
+        try:
+            listing = nemweb.list_folder(folder, fetch)
+        except nemweb.Refused as e:
+            record["refused"] = {"url": e.url, "code": e.code}
+            code = 3
+            break
+        pat = re.compile(src["pattern"], re.I)
+        todo = []
+        for f in listing:
+            m = pat.match(f.name)
+            if not m or f.size is None:
+                continue
+            day = datetime.strptime(m.group("day"), "%Y%m%d").date()
+            if day < since:
+                continue
+            info["listed"] += 1
+            if (name, f.name) not in done:
+                todo.append((day, f))
+        todo.sort(key=lambda x: (x[0], x[1].name))
+        info["new"] = len(todo)
+        if args.max_files:
+            todo = todo[: args.max_files]
+        want = {tuple(schema.catalog()["tables"][t]["irow"]) for t in src["tables"]}
+        for day, f in todo:
+            if time.monotonic() - started > args.budget_seconds:
+                record["budget_reached"] = True
+                break
+            try:
+                data = fetch(f.url)
+            except nemweb.Refused as e:
+                record["refused"] = {"url": e.url, "code": e.code}
+                code = 3
+                break
+            except Exception as e:  # noqa: BLE001 - a 404 or network failure: try again next run
+                info["errors"].append(f"{f.name}: {str(e)[:160]}")
+                continue
+            info["fetched"] += 1
+            info["bytes"] += len(data)
+            written = process_file(args.store, name, f.name, data, want, record)
+            store.add_manifest(args.store, {"source": name, "file": f.name, "url": f.url, "day": day.isoformat(),
+                                            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                                            "listed_at": f.when.isoformat(), "mode": "daily", "written": written})
+        if code == 3:
+            break
+    # Checks: every daily table, from the window's start to three days ago (tomorrow's run may still fill nearer days).
+    tables = [t for s in sources_for().values() for t in s["tables"]]
+    # The window's first day is skipped: its early hours belong to the trading day before the window.
+    problems, summary = checks.check_store(args.store, tables, since + timedelta(days=1), today - timedelta(days=3))
+    record["checks"] = summary
+    record["problems"] = problems
+    record["freshness"] = {t: s["last_day"] for t, s in summary.items()}
+    if (problems or record["surprises"]) and code == 0:
+        code = 2
+    if any(s["errors"] for s in record["sources"].values()) and code == 0:
+        code = 1
+    for t in record["tables"].values():
+        t["days"] = sorted(t["days"])
+    record["seconds"] = round(time.monotonic() - started, 1)
+    record["exit_code"] = code
+    record["summary"] = summary_line(record)
+    if args.record:
+        os.makedirs(os.path.dirname(os.path.abspath(args.record)), exist_ok=True)
+        with open(args.record, "w") as fh:
+            json.dump(record, fh, indent=1, default=str)
+    print(record["summary"])
+    return code
+
+
+def process_file(store_dir: str, source: str, file_name: str, data: bytes, want: set, record: dict) -> list[dict]:
+    """Split one source file and write its tables as daily partitions (skipping closed months)."""
+    written = []
+    source_id = re.sub(r"[^A-Za-z0-9_]", "", os.path.splitext(file_name)[0])[-60:]
+    with tempfile.TemporaryDirectory() as tmp:
+        parts = aemocsv.split([(file_name, data)], tmp, want=want)
+        for (report, subtype, version, _cols), part in parts.items():
+            table = schema.table_for_irow(report, subtype)
+            out = store.write_table(store_dir, table, version, part.path, part.columns, mode="daily", source_id=source_id)
+            # A month AEMO's archive already covers keeps the archive's rows: remove what we just wrote there.
+            for f in list(out["files"]):
+                month = f.split("month=")[1].split(os.sep)[0].split("/")[0]
+                if store.month_closed(store_dir, table, month):
+                    os.remove(os.path.join(store_dir, f))
+                    out["files"].remove(f)
+                    record["sources"][source]["skipped_month_closed"] += 1
+            record["surprises"] += out["surprises"]
+            t = record["tables"].setdefault(table, {"rows": 0, "days": set()})
+            t["rows"] += out["rows"]
+            t["days"] |= set(out["days"])
+            written.append({"table": table, "version": version, "rows": out["rows"], "files": out["files"]})
+    return written
+
+
+def summary_line(r: dict) -> str:
+    if r["refused"]:
+        return f"NEMWEB refused a download (HTTP {r['refused']['code']}); stopped"
+    fetched = sum(s["fetched"] for s in r["sources"].values())
+    fresh = [d for d in r["freshness"].values() if d]
+    msg = f"Fetched {fetched} files; data to {min(fresh) if fresh else 'none'}"
+    if r["problems"]:
+        msg += f"; {len(r['problems'])} check problems"
+    if r["surprises"]:
+        msg += f"; {len(r['surprises'])} schema surprises"
+    if r["budget_reached"]:
+        msg += "; time budget reached, the rest next run"
+    return msg
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--store", required=True, help="the store folder (local; R2 is synced in and out by the workflow)")
+    p.add_argument("--days", type=int, default=60, help="look this many days back for files not yet fetched")
+    p.add_argument("--sources", default="", help="comma-separated daily sources (default all)")
+    p.add_argument("--max-files", type=int, default=0, help="at most this many new files per source")
+    p.add_argument("--budget-seconds", type=int, default=3000)
+    p.add_argument("--record", default="", help="write the run record JSON here")
+    a = p.parse_args(argv)
+    return run(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
