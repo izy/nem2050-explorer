@@ -198,6 +198,40 @@ class InputChecks(unittest.TestCase):
                     self.assertEqual(c["trace"]["test_id"], f"{a['id']}/{c['case']}")
 
 
+class WhatMattersMost(unittest.TestCase):
+    """The home page's three lines name what moves the cost most and least; they must match the results."""
+
+    def setUp(self):
+        self.site = json.loads((SITE / "data" / "site.json").read_text())
+        self.wm = self.site["site"]["what_matters"]
+        self.size = {}
+        for a in self.site["assumptions"]:
+            shown = [abs(c["change_pct"]) for c in a["cases"] if c["confidence"] == "checked"]
+            if shown:
+                self.size[a["id"]] = max(shown)
+
+    def test_the_named_biggest_are_the_biggest(self):
+        # Nuclear (C01 to C03) counts as one: the line names it once.
+        group = lambda i: "nuclear" if i in ("C01", "C02", "C03") else i
+        by_group = {}
+        for i, v in self.size.items():
+            by_group[group(i)] = max(v, by_group.get(group(i), 0))
+        named = {group(i) for i in self.wm["most"]["ids"]}
+        top = sorted(by_group, key=by_group.get, reverse=True)[:len(named)]
+        self.assertEqual(set(top), named)
+        for g in named:
+            self.assertGreaterEqual(by_group[g], 20.0, g)  # "a fifth or more"
+
+    def test_the_named_smallest_barely_matter(self):
+        small = {i for i, v in self.size.items() if v <= 1.2}  # "about 1% or less"
+        self.assertEqual(small, set(self.wm["least"]["ids"]))
+
+    def test_the_chart_is_on_the_page(self):
+        html = (SITE / "index.html").read_text()
+        self.assertIn('id="matters-chart"', html)
+        self.assertIn('href="#mixes">Why start at 70%?', html)
+
+
 class Page(unittest.TestCase):
     def setUp(self):
         self.html = (SITE / "index.html").read_text()

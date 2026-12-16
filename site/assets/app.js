@@ -375,6 +375,73 @@ function caseResult(c, groups) {
   return box;
 }
 
+// 0. What matters most: three plain lines, then the eight assumptions that move the cost furthest,
+// each as one bar from its lowest to its highest double-checked result.
+function drawKeyLines(data) {
+  const wm = data.site.what_matters;
+  const ul = document.getElementById("key-lines");
+  if (!ul || !wm) return;
+  ul.textContent = "";
+  [wm.most, wm.least].forEach((k) => {
+    const li = el("li");
+    li.append(el("strong", {}, k.lead), document.createTextNode(` ${k.line}`));
+    ul.append(li);
+  });
+  const li = el("li");
+  const a = el("a", { href: "reality-check.html" });
+  a.append(el("strong", {}, wm.real_world.lead));
+  li.append(a, document.createTextNode(` ${wm.real_world.line}`));
+  ul.append(li);
+}
+function drawMatters(fig, data) {
+  const base = data.base.average_cost;
+  const top = effectRows(data).filter((r) => r.status === "checked").slice(0, 8).map((r) => {
+    const v = r.checked.map((c) => effect(c, base));
+    return { a: r.a, lo: Math.min(0, ...v), hi: Math.max(0, ...v), onTop: r.checked.some((c) => c.on_top_of) };
+  });
+  if (!top.length) return;
+  const narrow = window.innerWidth < 600;
+  const ext = Math.max(...top.map((t) => Math.max(-t.lo, t.hi))) * (narrow ? 1.6 : 1.35);
+  const pos = (v) => (v + ext) / (2 * ext) * 100;
+  const box = el("div", { class: "matters", role: "img",
+    "aria-label": "The eight assumptions that move the cost most, from the lowest to the highest result: " +
+      top.map((t) => `${t.a.short_title} ${money(t.lo, 1)} to ${money(t.hi, 1)} per MWh`).join("; ") });
+  const head = el("div", { class: "mrow mhead", "aria-hidden": "true" });
+  const ht = el("span", { class: "mtrack" });
+  ht.append(el("span", { class: "dir left" }, "← cheaper"), el("span", { class: "dir mid" }, `$${fmt(base, 1)}`), el("span", { class: "dir right" }, "dearer →"));
+  head.append(el("span"), ht);
+  box.append(head);
+  top.forEach((t) => {
+    const row = el("a", { class: "mrow", href: `#a-${t.a.id}` });
+    row.append(el("span", { class: "mname" }, t.a.short_title + (t.onTop ? " *" : "")));
+    const tr = el("span", { class: "mtrack" });
+    if (t.lo < 0) {
+      const b = el("span", { class: "tbar down" });
+      b.style.left = `${pos(t.lo)}%`; b.style.width = `${pos(0) - pos(t.lo)}%`;
+      tr.append(b);
+      const l = el("span", { class: "mval" }, money(t.lo, 1));
+      l.style.right = `calc(${100 - pos(t.lo)}% + 6px)`;
+      tr.append(l);
+    }
+    if (t.hi > 0) {
+      const b = el("span", { class: "tbar up" });
+      b.style.left = `${pos(0)}%`; b.style.width = `${pos(t.hi) - pos(0)}%`;
+      tr.append(b);
+      const l = el("span", { class: "mval" }, money(t.hi, 1));
+      l.style.left = `calc(${pos(t.hi)}% + 6px)`;
+      tr.append(l);
+    }
+    row.append(tr);
+    box.append(row);
+  });
+  fig.append(box);
+  const notes = ["Each bar runs from the cheapest to the dearest double-checked result for that assumption, in dollars per MWh."];
+  if (top.some((t) => t.onTop)) notes.push("* Its nuclear results are measured on top of building the first nuclear plants.");
+  fig.append(el("figcaption", {}, notes.join(" ")));
+  fig.append(tableView("Show as a table", ["Assumption", "Cheapest, $ per MWh", "Dearest, $ per MWh"],
+    top.map((t) => [t.a.short_title + (t.onTop ? " *" : ""), money(t.lo, 1), money(t.hi, 1)])));
+}
+
 // Open the assumption a link points at.
 function openFromHash() {
   const m = /^#a-(\w+)$/.exec(location.hash);
@@ -481,6 +548,7 @@ function render(data) {
   document.getElementById("site-title").textContent = site.title;
   document.getElementById("site-title-note").textContent = site.title_note ? `(${site.title_note})` : "";
   document.getElementById("repo-link").href = site.repository;
+  drawKeyLines(data);
   drawCards(data);
   drawCharts(data);
   openFromHash();
@@ -499,7 +567,7 @@ function render(data) {
   } else if (jump) jump.classList.add("shown");
 }
 function drawCharts(data) {
-  const figs = [["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
+  const figs = [["matters-chart", drawMatters], ["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
   figs.forEach(([id, draw]) => {
     const f = document.getElementById(id);
     if (!f) return;

@@ -6865,6 +6865,32 @@
   "repository": "https://github.com/izy/nem2050-explorer",
   "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
   "title": "NEM 2050 explorer",
-  "title_note": ""
+  "title_note": "",
+  "what_matters": {
+   "least": {
+    "ids": [
+     "C17",
+     "C18",
+     "C07",
+     "C06"
+    ],
+    "lead": "Barely matter:",
+    "line": "hydrogen and long-term storage, how reliable the grid must be, keeping the grid stable, and how finely the model looks at time. Each moves it by about 1% or less."
+   },
+   "most": {
+    "ids": [
+     "C05",
+     "C20",
+     "C01",
+     "C02"
+    ],
+    "lead": "Swing the cost most:",
+    "line": "the cost of borrowing, how emissions are limited, and nuclear (whether the first plants are built, and what they cost). Each can move it by a fifth or more."
+   },
+   "real_world": {
+    "lead": "Against the real world:",
+    "line": "how CSIRO's assumptions compare with what has actually happened."
+   }
+  }
  }
 }
