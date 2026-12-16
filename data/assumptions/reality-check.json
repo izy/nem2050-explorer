@@ -1560,37 +1560,82 @@
    "assumption": "Snapshot versus pathway (how fast we can build)",
    "measured_on": "Renewable 70%",
    "csiro": {
-    "value": "A 2050 system built from scratch, with no limit on how fast wind and solar go up. Renewable 70% has 63.4 GW of large wind and solar (42.5 GW wind), or 2.6 GW a year over 24 years (1.8 GW of wind).",
+    "value": "A 2050 system built from scratch, with no limit on how fast wind and solar go up. Renewable 70% has 63.4 GW of large wind and solar (42.5 GW wind, 20.9 GW solar), or 2.64 GW a year over 24 years: 1.77 GW of wind and 0.87 GW of large solar.",
     "source": "GenCost 2026-27 draft; our published Renewable 70% result",
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
    "record": [
     {
-     "what": "Large-scale generation commissioned in Australia, 2025",
-     "value": "3.3 GW (including 2 GW of solar farms, so at most about 1.3 GW of wind); 1.4 GW in the first half of 2026",
+     "what": "Large wind and solar built in 2025, and large wind built each year from 2020 (annual report)",
+     "value": "2025: 1.4 GW of wind from seven projects and 2.0 GW of utility-scale solar (text); its headline 5.9 GW of new renewable generation also counts 2.6 GW of rooftop solar. Wind by year (chart): 2021 1,746 MW, 2022 1,413.8 MW, 2023 946 MW, 2024 836 MW, 2025 1,323 MW; the text gives 2024 as 775 MW.",
      "kind": "built projects",
-     "source": "Clean Energy Council, via pv magazine",
-     "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/",
+     "source": "Clean Energy Council, Clean Energy Australia 2026",
+     "link": "https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf",
+     "primary": false
+    },
+    {
+     "what": "Large wind and solar commissioned each year, together (quarterly count: fully completed and operational)",
+     "value": "2021 3,834 MW; 2022 1,705 MW; 2023 2,463 MW; 2024 1,321 MW; 2025 3,279 MW. No split between wind and solar.",
+     "kind": "built projects",
+     "source": "Clean Energy Council, quarterly investment report Q4 2025",
+     "link": "https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf",
+     "primary": false
+    },
+    {
+     "what": "Large wind and solar built in 2023 and 2024",
+     "value": "Wind: 2023 942 MW (summary) or 946 MW (wind section and chart); 2024 836 MW from six projects. Large-scale solar: 2023 1.9 GW (summary) or 2.1 GW; 2024 1.3 GW (summary; another page prints 238 MW, which does not fit the report's 2 GW of large wind and solar for 2024).",
+     "kind": "built projects",
+     "source": "Clean Energy Council, Clean Energy Australia 2025",
+     "link": "https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf",
+     "primary": false
+    },
+    {
+     "what": "Large wind and solar built in 2022 and 2023",
+     "value": "2023: 942 MW of wind from seven wind farms, 1.9 GW of large-scale solar. 2022: 1.4 GW of wind, 841 MW of large-scale solar.",
+     "kind": "built projects",
+     "source": "Clean Energy Council, Clean Energy Australia 2024",
+     "link": "https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf",
+     "primary": false
+    },
+    {
+     "what": "Large wind and solar built in 2022",
+     "value": "About 1,411 MW of wind (1,410 MW in the wind section), 860 MW of large-scale solar.",
+     "kind": "built projects",
+     "source": "Clean Energy Council, Clean Energy Australia 2023",
+     "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf",
+     "primary": false
+    },
+    {
+     "what": "Large wind and solar built in 2021",
+     "value": "1,746 MW of wind, 1,209 MW of large-scale solar.",
+     "kind": "built projects",
+     "source": "Clean Energy Council, Clean Energy Australia 2022",
+     "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf",
      "primary": false
     }
    ],
-   "record_summary": "Australia built 3.3 GW of large wind and solar in 2025, more than the 2.6 GW a year Renewable 70% needs; wind alone, at most 1.3 GW, was below the 1.8 GW a year needed.",
-   "verdict": "in_line",
+   "record_summary": "From 2021 to 2025, large wind went up at 0.78 to 1.75 GW a year, 1.24 to 1.27 GW a year on average across the Council's counts: below the 1.77 GW a year Renewable 70% needs in every year, at about 70% of that pace. 2025's higher count is 1.4 GW (the annual report's 5.9 GW also counts 2.6 GW of rooftop solar). Large solar went up at 1.39 to 1.49 GW a year on average, faster than the 0.87 GW a year needed, in four of the five years. Together, 2.5 GW a year (quarterly count) to 2.8 GW (annual reports), about the 2.64 GW needed.",
+   "verdict": "looks_lower",
    "parts": [
+    {
+     "part": "wind",
+     "verdict": "looks_lower",
+     "note": "1.77 GW a year needed; 1.24 to 1.27 GW a year built on average, 2021 to 2025; no year reached it (closest: 2021, 1.75 GW)"
+    },
+    {
+     "part": "large solar",
+     "verdict": "in_line",
+     "note": "0.87 GW a year needed; 1.39 to 1.49 GW a year built on average, 2021 to 2025"
+    },
     {
      "part": "wind and solar together",
      "verdict": "in_line",
-     "note": "2.6 GW a year needed; 3.3 GW built in 2025"
-    },
-    {
-     "part": "wind alone",
-     "verdict": "looks_lower",
-     "note": "1.8 GW a year needed; at most 1.3 GW built in 2025"
+     "note": "2.64 GW a year needed; 2.5 to 2.8 GW a year built on average, 2021 to 2025"
     }
    ],
-   "verdict_text": "The total build rate is in line with what was built in 2025. Wind would need to go up faster than in 2025.",
-   "tilt": "Neither way overall; a wind limit would make renewables-heavy systems dearer.",
-   "tilt_code": "neutral",
+   "verdict_text": "Wind has gone up slower than Renewable 70% needs in each of the last five years, at about 70% of the pace. Large solar has gone up faster than it needs. Together they have kept about the pace needed.",
+   "tilt": "Makes renewables-heavy systems look cheaper: wind built at the pace it has actually gone up would make them dearer.",
+   "tilt_code": "renewables_heavy_cheaper",
    "effect": {
     "published": [
      {
@@ -1601,7 +1646,7 @@
      {
       "case": "C19/wind_cap_1_3",
       "change_pct": 1.521,
-      "why": "new wind limited to 1.3 GW a year, the 2025 pace"
+      "why": "new wind limited to 1.3 GW a year, about its 2021 to 2025 average"
      },
      {
       "case": "C19/wind_cap_1_5",
@@ -1609,26 +1654,46 @@
       "why": "new wind limited to 1.5 GW a year"
      }
     ],
-    "summary": "Wind and solar together: nil, because a cap at 2025's pace (about 79 GW by 2050) would not bind (Renewable 70% needs 63.4 GW). Wind alone at 2025's pace: +1.5% (published)."
+    "summary": "Wind held to about its 2021 to 2025 pace (1.3 GW a year): +1.5% (published); to 1.5 GW a year: +0.6% (published). Wind and solar together at 2025's pace: nil, because such a cap would not bind."
    },
    "gap": {
-    "case": "C19/wind_cap: wind alone capped at 1.3 to 2 GW a year; and the build cap on Renewable 90% to 97%",
-    "why": "Wind is the part the record says is slow."
+    "case": "C19: build caps on Renewable 90% to 97%, and a pathway model",
+    "why": "The wind caps are measured on Renewable 70% only; systems with more wind need them most."
    },
    "confidence": "medium",
    "card": {
-    "record_line": "Australia finished 3.3 GW of large wind and solar farms in 2025, more than the 2.6 GW a year the 70% grid needs. Wind alone was at most about 1.3 GW, below the 1.8 GW a year it needs.",
+    "record_line": "Wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. 2025's higher count was 1.4 GW: the Council's 5.9 GW for 2025 includes 2.6 GW of rooftop solar. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average, against 0.9 GW.",
     "sources": [
      {
-      "name": "Clean Energy Council, via pv magazine",
-      "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/"
+      "name": "Clean Energy Council, Clean Energy Australia 2026",
+      "link": "https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf"
+     },
+     {
+      "name": "Clean Energy Council, quarterly investment report Q4 2025",
+      "link": "https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf"
+     },
+     {
+      "name": "Clean Energy Australia 2025",
+      "link": "https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf"
+     },
+     {
+      "name": "Clean Energy Australia 2024",
+      "link": "https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf"
+     },
+     {
+      "name": "Clean Energy Australia 2023",
+      "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf"
+     },
+     {
+      "name": "Clean Energy Australia 2022",
+      "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf"
      }
     ],
     "nearest": [
      "C19/wind_cap_1_3",
      "C19/wind_cap_1_5"
     ],
-    "nearest_note": "Wind limited to recent paces."
+    "nearest_note": "Wind held to about its average pace of the last five years (1.3 GW a year), and a little above it (1.5 GW)."
    }
   },
   {
@@ -1712,6 +1777,11 @@
    }
   ],
   "next": [
+   {
+    "id": "C19",
+    "direction": "looks_lower",
+    "effect": "wind held to about its 2021 to 2025 pace: +1.5% (published)"
+   },
    {
     "id": "C13",
     "direction": "looks_lower",

@@ -15,7 +15,8 @@
     "C10",
     "C11",
     "C13",
-    "C16"
+    "C16",
+    "C19"
    ]
   },
   {
@@ -35,7 +36,6 @@
     "C08",
     "C09",
     "C18",
-    "C19",
     "C20"
    ]
   },
@@ -237,6 +237,63 @@
    ],
    "nearest": [],
    "nearest_note": ""
+  },
+  {
+   "id": "C19",
+   "title": "Build speed",
+   "heading": "How fast we can build",
+   "csiro": "No limit on how fast wind and solar go up.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "Wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. 2025's higher count was 1.4 GW: the Council's 5.9 GW for 2025 includes 2.6 GW of rooftop solar. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average, against 0.9 GW.",
+   "sources": [
+    {
+     "name": "Clean Energy Council, Clean Energy Australia 2026",
+     "link": "https://cleanenergycouncil.org.au/getmedia/f1cb75ef-dfb4-4978-af60-79da65651e19/clean-energy-australia-report-2026.pdf"
+    },
+    {
+     "name": "Clean Energy Council, quarterly investment report Q4 2025",
+     "link": "https://cleanenergycouncil.org.au/getmedia/7d84560f-0ff5-4def-bc4c-366df119497b/renewable-projects-quarterly-investment-report_q4_2025_final.pdf"
+    },
+    {
+     "name": "Clean Energy Australia 2025",
+     "link": "https://cleanenergycouncil.org.au/getmedia/f40cd064-1427-4b87-afb0-7e89f4e1b3b4/clean-energy-australia-report-2025.pdf"
+    },
+    {
+     "name": "Clean Energy Australia 2024",
+     "link": "https://cleanenergycouncil.org.au/getmedia/0cb12425-37ab-479e-9a4b-529622cc9c02/clean-energy-australia-2024.pdf"
+    },
+    {
+     "name": "Clean Energy Australia 2023",
+     "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2023_1.pdf"
+    },
+    {
+     "name": "Clean Energy Australia 2022",
+     "link": "https://cleanenergycouncil.org.au/cec/media/background/resources/clean-energy-australia-report-2022.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "wind_cap_1_3",
+     "label": "Wind at the 2025 pace",
+     "full_label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
+     "status": "checked",
+     "change_pct": 1.521,
+     "annual_change_m": 489.0,
+     "average_cost": 129.34
+    },
+    {
+     "case": "wind_cap_1_5",
+     "label": "Wind at 1.5 GW a year",
+     "full_label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
+     "status": "checked",
+     "change_pct": 0.558,
+     "annual_change_m": 180.0,
+     "average_cost": 128.11
+    }
+   ],
+   "nearest_note": "Wind held to about its average pace of the last five years (1.3 GW a year), and a little above it (1.5 GW)."
   },
   {
    "id": "C06",
@@ -450,43 +507,6 @@
    ],
    "nearest": [],
    "nearest_note": ""
-  },
-  {
-   "id": "C19",
-   "title": "Build speed",
-   "heading": "How fast we can build",
-   "csiro": "No limit on how fast wind and solar go up.",
-   "verdict": "in_line",
-   "verdict_label": "In line with the record",
-   "arrow": "",
-   "record": "Australia finished 3.3 GW of large wind and solar farms in 2025, more than the 2.6 GW a year the 70% grid needs. Wind alone was at most about 1.3 GW, below the 1.8 GW a year it needs.",
-   "sources": [
-    {
-     "name": "Clean Energy Council, via pv magazine",
-     "link": "https://www.pv-magazine-australia.com/2026/05/26/batteries-boom-as-report-reveals-challenging-times-for-solar-and-wind-investment/"
-    }
-   ],
-   "nearest": [
-    {
-     "case": "wind_cap_1_3",
-     "label": "Wind at the 2025 pace",
-     "full_label": "New wind farms limited to 1.3 GW a year, the 2025 pace (31 GW by 2050)",
-     "status": "checked",
-     "change_pct": 1.521,
-     "annual_change_m": 489.0,
-     "average_cost": 129.34
-    },
-    {
-     "case": "wind_cap_1_5",
-     "label": "Wind at 1.5 GW a year",
-     "full_label": "New wind farms limited to 1.5 GW a year (36 GW by 2050)",
-     "status": "checked",
-     "change_pct": 0.558,
-     "annual_change_m": 180.0,
-     "average_cost": 128.11
-    }
-   ],
-   "nearest_note": "Wind limited to recent paces."
   },
   {
    "id": "C20",
