@@ -59,6 +59,17 @@ class Estimator(unittest.TestCase):
             got = se.price_rows(self.book, sy["setting"], rows)
             self.assertAlmostEqual(got / sy["objective"], 1.0, delta=1e-6, msg=cid)
 
+    def test_reported_cost_matches_the_run(self):
+        # The cards' basis (csiro_reporting): each stored run's re-priced reported cost is its results.csv figure.
+        for cid, sy in self.stored().items():
+            rows = se.read_quantities(se.DIR / sy["quantities"])
+            tot = se.price_rows(self.book, sy["setting"], rows)
+            self.assertAlmostEqual(se.reported(self.book, sy["setting"], sy["sums"], tot) / sy["reported"], 1.0, delta=1e-6, msg=cid)
+
+    def test_page_shows_csiro_figure_at_csiro_settings(self):
+        tot, rep, which = se.estimate_reported(self.book, self.systems, {})
+        self.assertAlmostEqual(rep / self.systems["base"]["reported"], 1.0, delta=1e-4)
+
     def test_sums_price_the_same_as_rows(self):
         rng = random.Random(7)
         for cid, sy in self.systems.items():
@@ -94,12 +105,13 @@ class Estimator(unittest.TestCase):
         rng = random.Random(11)
         settings = [random_setting(rng) for _ in range(200)] + [{}]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
-              "console.log(JSON.stringify(S.map((s) => api.estimate(D, s))));")
+              "console.log(JSON.stringify(S.map((s) => api.estimateReported(D, s))));")
         out = subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(page), json.dumps(settings)],
                              capture_output=True, text=True, check=True).stdout
         for s, r in zip(settings, json.loads(out)):
-            est, which = se.estimate(self.book, self.systems, s)
+            est, rep, which = se.estimate_reported(self.book, self.systems, s)
             self.assertAlmostEqual(r["cost"] / est, 1.0, delta=1e-12, msg=str(s))
+            self.assertAlmostEqual(r["reported"] / rep, 1.0, delta=1e-12, msg=str(s))
             self.assertEqual(r["from"], which, str(s))
 
     def test_page_data_is_current(self):
