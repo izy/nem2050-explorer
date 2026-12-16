@@ -136,21 +136,21 @@
  "stored_existing": {
   "pyomo-sem #23 (run 49428352244)": [
    "base",
-   "C01 csiro",
-   "C02 low",
-   "C02 high",
-   "C04 low",
-   "C04 plus_10",
-   "C04 high",
-   "C04 nuclear_60",
-   "C07 low",
-   "C07 high",
-   "C07 half",
-   "C17 low",
-   "C17 high"
+   "C04:low",
+   "C04:plus_10",
+   "C07:low",
+   "C07:high",
+   "C07:half",
+   "C17:low",
+   "C17:high",
+   "C01:csiro",
+   "C02:low",
+   "C02:high",
+   "C04:nuclear_60",
+   "C04:high"
   ],
   "pyomo-sem #24 (run 49470547254)": [
-   "C20 no_target"
+   "C20:no_target"
   ]
  },
  "pilot_runs": {
@@ -197,5 +197,388 @@
    "C01 high"
   ]
  },
- "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost"
+ "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
+ "settings": {
+  "base": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {},
+   "source": "pyomo-sem #23"
+  },
+  "C05:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C13:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "gas": 9.3386865119637
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C13:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "gas": 17.44741429983381
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:rate_5": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.05
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r3_gas_low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "gas": 9.3386865119637
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r3_gas_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "gas": 17.44741429983381
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r10_gas_low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "gas": 9.3386865119637
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r10_gas_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "gas": 17.44741429983381
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C04:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "life": "cap25"
+   },
+   "source": "pyomo-sem #23"
+  },
+  "C04:plus_10": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "life": {
+     "plus": 10
+    }
+   },
+   "source": "pyomo-sem #23"
+  },
+  "C07:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C07:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C07:half": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C17:low": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C17:high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C05:r4_gas_15_5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.04,
+    "gas": 15.5
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r8_5_gas_11_5_life_5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.085,
+    "gas": 11.5,
+    "life": {
+     "plus": 5
+    }
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C05:r6_life_low": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.06,
+    "life": "cap25"
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:no_target": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 0.0
+   },
+   "source": "pyomo-sem #24"
+  },
+  "C20:low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 35.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:high_lower": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 316.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 517.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_150": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 150.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_150_r3": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 150.0,
+    "rate": 0.03
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_150_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 150.0,
+    "rate": 0.1
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_150_gas_low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 150.0,
+    "gas": 9.3386865119637
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_150_gas_high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 150.0,
+    "gas": 17.44741429983381
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_80_r5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 80.0,
+    "rate": 0.05
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:price_250_gas_11_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 250.0,
+    "gas": 11.5
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C20:low_upper": {
+   "set": "S1",
+   "role": "held_back_published",
+   "setting": {
+    "carbon": 40.0
+   },
+   "source": "published"
+  },
+  "C01:csiro": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro"
+   },
+   "source": "pyomo-sem #23"
+  },
+  "C02:low": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 6700000.0
+   },
+   "source": "pyomo-sem #23"
+  },
+  "C02:high": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 24000000.0
+   },
+   "source": "pyomo-sem #23"
+  },
+  "C04:nuclear_60": {
+   "set": "S2",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C04:high": {
+   "set": "S2",
+   "role": "stored",
+   "setting": null,
+   "source": "pyomo-sem #23"
+  },
+  "C01:csiro_r3": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "rate": 0.03
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C01:csiro_r10": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "rate": 0.1
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C01:csiro_r5_gas_15_5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "rate": 0.05,
+    "gas": 15.5
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C02:cost_15000": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 15000000.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C01:low": {
+   "set": "S2",
+   "role": "held_back_published",
+   "setting": {
+    "nuclear": "low"
+   },
+   "source": "published"
+  },
+  "C01:high": {
+   "set": "S2",
+   "role": "held_back_published",
+   "setting": {
+    "nuclear": "high"
+   },
+   "source": "published"
+  },
+  "C01:csiro_no_target": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 0.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C01:csiro_price_316": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 316.0
+   },
+   "source": "pyomo-sem #25"
+  },
+  "C01:csiro_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 100.0
+   },
+   "source": "pyomo-sem #25"
+  }
+ },
+ "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
 }

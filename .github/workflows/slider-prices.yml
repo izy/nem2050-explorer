@@ -1,0 +1,76 @@
+# The slider estimator's price book (scripts/slider_prices.py): the pieces of every unit cost in SEM's
+# objective for Renewable 70%, from CSIRO's DataUpLoad2050.gdx, and its checks: each slider setting
+# the pilot names against the unit costs computed from that case's own data, and the formula against
+# the objective of the built linopy model. Nothing is solved. It runs on a GitHub-hosted runner with no
+# secrets, reading DataUpLoad2050.gdx from the public SEM collection (CC BY 4.0), checked against its
+# SHA-256, with gdxdump from GAMS-dev/gdx (MIT) built here, as change-records does.
+name: slider-prices
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_lp:
+        description: "Cases (base or TEST:CASE, comma separated) whose unit costs are also checked against the built linopy model"
+        default: "base,C20:high,C01:csiro_price_316,C05:r8_5_gas_11_5_life_5"
+
+permissions:
+  contents: read
+
+env:
+  SEM_VERSION: "5"
+  SEM_GDX: GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx
+  SEM_GDX_SHA256: b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d
+
+jobs:
+  prices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Build gdxdump (GAMS-dev/gdx, MIT)
+        run: bash scripts/build_gdx.sh gdx && ls -la gdx
+
+      - uses: actions/cache@v4
+        id: sem
+        with:
+          path: sem
+          key: sem-gdx-${{ env.SEM_GDX_SHA256 }}
+
+      - name: Download CSIRO's DataUpLoad2050.gdx
+        if: steps.sem.outputs.cache-hit != 'true'
+        run: python3 -I scripts/fetch_sem.py --version "$SEM_VERSION" --include "$SEM_GDX" --dest sem
+
+      - name: Check its checksum
+        run: |
+          got=$(sha256sum "sem/$SEM_GDX" | cut -d' ' -f1)
+          [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
+
+      - name: Write the price book and check it
+        env:
+          CHECK_LP: ${{ inputs.check_lp }}
+          NEM_GDXDUMP: ${{ github.workspace }}/gdx/gdxdump
+        run: |
+          [[ "$CHECK_LP" =~ ^(base|C[0-9]{2}:[A-Za-z0-9_]+)(,(base|C[0-9]{2}:[A-Za-z0-9_]+))*$ ]] || { echo "check_lp: base or TEST:CASE, comma separated"; exit 1; }
+          export PATH="$GITHUB_WORKSPACE/gdx:$PATH" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/gdx"
+          mkdir -p out
+          python3 -I scripts/slider_prices.py --gdx "sem/$SEM_GDX" --out out/prices.json \
+            --check data/sliders/pilot-1.json --check-lp "$CHECK_LP" --report out/check.md
+          cat out/check.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slider-prices-${{ github.run_id }}
+          path: out/
+          retention-days: 90
