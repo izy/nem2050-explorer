@@ -26,7 +26,10 @@ slider setting into every unit cost. The checks:
 A setting: {"rate": 0.07, "gas": null or $/GJ for every gas technology, "life": "csiro", "cap25" (C04
 low) or {"plus": years}, "carbon": null (CSIRO's fossil share target) or $/tCO2e (no target),
 "nuclear": null (not built), "low", "csiro" or "high" (C01's first-of-a-kind premiums), "nuclear_cost":
-null or $/kW for large-scale nuclear, first plants scaled alike (C02)}.
+null or $/kW for large-scale nuclear, first plants scaled alike (C02), "tx": null or a multiplier on
+interconnector and renewable zone transmission costs (C11), "renewables": null or a position from -1
+(solar, wind and battery build costs from GenCost's Global NZE by 2050 scenario) through 0 (CSIRO's
+central costs) to 1 (GenCost's Current policies scenario), each cost in a straight line between (C12)}.
 """
 from __future__ import annotations
 
@@ -42,6 +45,8 @@ sys.path[:0] = [str(ROOT / "models" / "pyomo"), str(ROOT / "models" / "linopy")]
 SCENARIO = "Ren70"
 GAS = ["CCGTgas", "OCGTgas", "CCGTgasCCS", "RecipGas"]  # C13's technologies
 NUC = "NucLarge"  # C02's technology
+# The renewables build-cost slider's technologies: solar, wind and batteries (C12's values for them)
+RENEWABLES = ["SolLargePV", "WindOn", "WindOffFix", "WindOffFloat", "BattStor02", "BattStor04", "BattStor08"]
 
 
 def key(*k) -> str:
@@ -152,7 +157,10 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
     premium = {}
     for step in ("low", "high"):
         premium[step] = {key(*ch["index"]["keys"][0]): ch["scale"] for ch in T["C01"]["cases"][step]["changes"] if ch.get("param") == "FOAKProjCapCost"}
+    ren = {"low": {ch["index"]: float(ch["value"]) for ch in T["C12"]["cases"]["low"]["changes"]},
+           "high": {ch["index"]: float(ch["value"]) for ch in T["C12"]["cases"]["high"]["changes"]}}
     book["levers"] = {
+        "renewables": {t: {"low": ren["low"][t], "high": ren["high"][t]} for t in RENEWABLES},
         "gas_technologies": GAS,
         "life_cap25": {ch["index"]: float(ch["value"]) for ch in T["C04"]["cases"]["low"]["changes"]},
         "life_plus_technologies": [ch["index"] for ch in T["C04"]["cases"]["plus_10"]["changes"]],
@@ -191,20 +199,34 @@ def conversions(book: dict, setting: dict) -> tuple[dict, dict, float]:
     return gc, stc, txc
 
 
+def capex(book: dict, setting: dict, tech: str) -> float:
+    """A technology's build cost at a setting: nuclear's scaled by the nuclear cost slider, solar's, wind's
+    and batteries' moved by the renewables slider, the rest as CSIRO has them."""
+    lv = book["levers"]
+    base = (book["gen"].get(tech) or book["sto"][tech])["capex"]
+    if tech == lv["nuclear_technology"] and setting.get("nuclear_cost"):
+        return base * float(setting["nuclear_cost"]) / lv["nuclear_cost_csiro"]
+    x = setting.get("renewables")
+    if x and tech in lv.get("renewables", {}):
+        end = lv["renewables"][tech]["high" if x > 0 else "low"]
+        return base + abs(float(x)) * (end - base)
+    return base
+
+
 def coefficients(book: dict, setting: dict) -> dict:
     """Every unit cost at a slider setting, in unit_costs_from_data's form."""
     gc, stc, txc = conversions(book, setting)
     gj = book["scalars"]["GJperMWh"]
     lv = book["levers"]
-    nuc_factor = (float(setting["nuclear_cost"]) / lv["nuclear_cost_csiro"]) if setting.get("nuclear_cost") else 1.0
     carbon = setting.get("carbon") or 0.0
+    m = float(setting.get("tx") or 1.0)
     out = {"cap": {}, "gen": {}, "sto": {}, "tx": {}, "const": 0.0}
+    cx = {t: capex(book, setting, t) for t in list(book["gen"]) + list(book["sto"])}
     for k, gr in book["gen_region"].items():
         t, r = k.split("|")
         v = book["gen"][t]
-        capex = v["capex"] * (nuc_factor if t == lv["nuclear_technology"] else 1.0)
-        out["cap"][k] = ((capex * gr["regfac"] + gr["connect"] + v["ibr"]) * gc[t] + v["fuel_connect"] * gc[t] + v["fom"]
-                         + (book["rez"][r] * txc if v["vre"] else 0.0))
+        out["cap"][k] = ((cx[t] * gr["regfac"] + gr["connect"] + v["ibr"]) * gc[t] + v["fuel_connect"] * gc[t] + v["fom"]
+                         + (book["rez"][r] * m * txc if v["vre"] else 0.0))
         price = float(setting["gas"]) if (setting.get("gas") is not None and t in lv["gas_technologies"]) else v["fuel_price"]
         e = (price / v["efficiency"] * gj if v["efficiency"] and v["fuel_price"] is not None else 0.0) + v["vom"] + v["ccs"]
         if carbon and v["emits"] and v["efficiency"]:
@@ -213,9 +235,9 @@ def coefficients(book: dict, setting: dict) -> dict:
     for k, sr in book["sto_region"].items():
         s = k.split("|")[0]
         v = book["sto"][s]
-        out["sto"][k] = (v["capex"] * sr["regfac"] + sr["connect"] / v["duration"]) * stc[s] + v["fom"] / v["duration"]
+        out["sto"][k] = (cx[s] * sr["regfac"] + sr["connect"] / v["duration"]) * stc[s] + v["fom"] / v["duration"]
     for link, c in book["tx"].items():
-        out["tx"][link] = c * txc
+        out["tx"][link] = c * m * txc
     if setting.get("nuclear"):
         out["const"] = foak_cost(book, setting, gc)
     return out

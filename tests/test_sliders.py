@@ -32,6 +32,10 @@ def random_setting(rng: random.Random) -> dict:
     s["life"] = rng.choice(["csiro", "cap25", {"plus": 5}, {"plus": 10}])
     if rng.random() < .5:
         s["carbon"] = float(rng.choice([0, 10, 35, 40, 100, 150, 250, 316, 400, 517]))
+    if rng.random() < .4:
+        s["tx"] = rng.choice([0.75, 0.9, 1.25, 1.5, 2.0])
+    if rng.random() < .4:
+        s["renewables"] = rng.choice([-1.0, -0.6, -0.25, 0.3, 0.75, 1.0])
     if rng.random() < .5:
         s["nuclear"] = rng.choice(["low", "csiro", "high"])
         if rng.random() < .6:
@@ -106,6 +110,25 @@ class Estimator(unittest.TestCase):
 
 
 class Page(unittest.TestCase):
+    def test_sliders_7_and_8_hidden_until_checked(self):
+        # Isaac, 16 Dec 2026: transmission and solar, wind and battery costs show only after their own check.
+        html = (ROOT / "site" / "sliders.html").read_text()
+        self.assertIn('id="sl-tx-row" hidden', html)
+        self.assertIn('id="sl-ren-row" hidden', html)
+        page = ROOT / "site" / "data" / "sliders.json"
+        if page.exists():
+            ready = json.loads(page.read_text()).get("ready", {})
+            acc = se.DIR / "accuracy-1.json"
+            levers = json.loads(acc.read_text()).get("levers", {}) if acc.exists() else {}
+            for lev in ("tx", "renewables"):
+                if ready.get(lev):
+                    self.assertLess(levers[lev]["worst"], 0.01)
+                    self.assertGreater(levers[lev]["count"], 0)
+
+    def test_says_above_never_below(self):
+        js = (ROOT / "site" / "assets" / "sliders.js").read_text()
+        self.assertIn("It can come out above the true cost, never below.", js)
+
     def test_linked_from_the_menu_only_once_accurate(self):
         index = (ROOT / "site" / "index.html").read_text()
         acc = se.DIR / "accuracy-1.json"
@@ -122,7 +145,7 @@ class Page(unittest.TestCase):
     def test_every_control_marks_csiro(self):
         html = (ROOT / "site" / "sliders.html").read_text()
         inputs = html.count('type="range"')
-        self.assertEqual(inputs, 6)
+        self.assertEqual(inputs, 8)
         self.assertEqual(html.count('class="sl-mark"'), inputs)
 
 

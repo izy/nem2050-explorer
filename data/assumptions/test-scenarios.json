@@ -792,6 +792,230 @@
       "fossil_share": "off",
       "carbon_price": 517.0
      }
+    },
+    "csiro_tx_2": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; transmission costs x2.0",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); interconnector and renewable zone transmission costs x2.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_renewables_low": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries at gencost's global nze by 2050 (2050)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_renewables_m0_5": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries halfway to gencost's global nze by 2050",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and battery build costs halfway from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
     }
    }
   },
@@ -2937,6 +3161,222 @@
       }
      ],
      "requires": []
+    },
+    "tx_1_5": {
+     "label": "Interconnector and renewable zone transmission costs x1.5",
+     "intent": {
+      "label": "Dearer transmission: new interconnectors and renewable zone connections cost half as much again.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "tx_2_r3": {
+     "label": "Transmission costs x2.0, and 3% for every technology and transmission",
+     "intent": {
+      "label": "Two changes together: interconnector and renewable zone transmission costs x2, and everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "tx_0_75_r10": {
+     "label": "Transmission costs x0.75, and 10% for every technology and transmission",
+     "intent": {
+      "label": "Two changes together: interconnector and renewable zone transmission costs x0.75, and everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "tx_1_5_price_150": {
+     "label": "Transmission costs x1.5; carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Transmission costs half as much again, and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "tx_1_25_gas_15_5": {
+     "label": "Transmission costs x1.25, and gas at 15.50 $/GJ",
+     "intent": {
+      "label": "Two changes together: interconnector and renewable zone transmission costs x1.25, and gas costs 15.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "up",
+      "rule": "makes two things dearer (transmission and gas)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.25
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.25
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "tx_1_75_r5": {
+     "label": "Transmission costs x1.75, and 5% for every technology and transmission",
+     "intent": {
+      "label": "Two changes together: interconnector and renewable zone transmission costs x1.75, and everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "tx_1_5_price_100": {
+     "label": "Transmission costs x1.5; carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Transmission costs half as much again, and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },
@@ -3162,6 +3602,563 @@
       }
      ],
      "requires": []
+    },
+    "renewables_low": {
+     "label": "Solar, wind and batteries at GenCost's Global NZE by 2050 (2050)",
+     "intent": {
+      "label": "Cheaper solar, wind and batteries: solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050; every other technology as CSIRO has it.",
+      "expected_cost": "down",
+      "rule": "makes things cheaper (solar, wind and batteries)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_high": {
+     "label": "Solar, wind and batteries at GenCost's Current policies (2050)",
+     "intent": {
+      "label": "Dearer solar, wind and batteries: solar, wind and batteries cost what GenCost's Current policies scenario has for 2050; every other technology as CSIRO has it.",
+      "expected_cost": "up",
+      "rule": "makes things dearer (solar, wind and batteries)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_low_r10": {
+     "label": "Solar, wind and batteries at GenCost's Global NZE by 2050 (2050); 10% discount rate",
+     "intent": {
+      "label": "Two changes together: solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050, and everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_high_r3": {
+     "label": "Solar, wind and batteries at GenCost's Current policies (2050); 3% discount rate",
+     "intent": {
+      "label": "Two changes together: solar, wind and batteries cost what GenCost's Current policies scenario has for 2050, and everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_low_tx_2": {
+     "label": "Solar, wind and batteries at GenCost's Global NZE by 2050 (2050); transmission costs x2.0",
+     "intent": {
+      "label": "Two changes together: solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050, and interconnector and renewable zone transmission costs x2.",
+      "expected_cost": "either",
+      "rule": "makes some things cheaper and others dearer: so either direction",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_low_price_150": {
+     "label": "Solar, wind and batteries at GenCost's Global NZE by 2050 (2050); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "renewables_high_price_150": {
+     "label": "Solar, wind and batteries at GenCost's Current policies (2050); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Solar, wind and batteries cost what GenCost's Current policies scenario has for 2050; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "renewables_m0_5_r5": {
+     "label": "Solar, wind and batteries halfway to GenCost's Global NZE by 2050; 5% discount rate",
+     "intent": {
+      "label": "Two changes together: solar, wind and battery build costs halfway from CSIRO's to GenCost's Global NZE by 2050 values, and everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "down",
+      "rule": "makes things cheaper (solar, wind, batteries and finance)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_p0_5_tx_1_5": {
+     "label": "Solar, wind and batteries halfway to GenCost's Current policies; transmission costs x1.5",
+     "intent": {
+      "label": "Two changes together: solar, wind and battery build costs halfway from CSIRO's to GenCost's Current policies values, and interconnector and renewable zone transmission costs x1.5.",
+      "expected_cost": "up",
+      "rule": "makes things dearer (solar, wind, batteries and transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1020500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2375000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5031000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5385500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 334500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 231000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 177500.0
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "renewables_low_price_316": {
+     "label": "Solar, wind and batteries at GenCost's Global NZE by 2050 (2050); carbon price 316 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-16"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 316.0
+     }
     }
    }
   },

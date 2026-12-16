@@ -17,7 +17,7 @@
   </div>
   <div class="wrap hero-band sl-hero">
     <h1>Try the settings</h1>
-    <p class="lead">Change six of CSIRO's assumptions for a 2050 grid with 70% renewables and see roughly what it would cost. The mark on each control shows CSIRO's own setting.</p>
+    <p class="lead">Change some of CSIRO's assumptions for a 2050 grid with 70% renewables and see roughly what it would cost. The mark on each control shows CSIRO's own setting.</p>
   </div>
 </header>
 
@@ -60,6 +60,18 @@
         <output id="sl-nuccost-out" for="sl-nuccost"></output>
         <div class="sl-track"><input type="range" id="sl-nuccost" min="6700" max="24000" step="1"><span class="sl-mark" data-for="sl-nuccost">CSIRO</span></div>
         <p class="sl-help" id="sl-nuccost-help">Dollars per kilowatt for a large plant; the first plants' costs move with it.</p>
+      </div>
+      <div class="sl-row" id="sl-tx-row" hidden>
+        <label for="sl-tx">Cost of new transmission lines</label>
+        <output id="sl-tx-out" for="sl-tx"></output>
+        <div class="sl-track"><input type="range" id="sl-tx" min="0.75" max="2" step="0.05"><span class="sl-mark" data-for="sl-tx">CSIRO</span></div>
+        <p class="sl-help">Lines between regions and to renewable energy zones, from a quarter cheaper to twice CSIRO's cost.</p>
+      </div>
+      <div class="sl-row" id="sl-ren-row" hidden>
+        <label for="sl-ren">Solar, wind and battery build costs</label>
+        <output id="sl-ren-out" for="sl-ren"></output>
+        <div class="sl-track"><input type="range" id="sl-ren" min="-1" max="1" step="0.05"><span class="sl-mark" data-for="sl-ren">CSIRO</span></div>
+        <p class="sl-help" id="sl-ren-help"></p>
       </div>
       <p><button type="button" class="button sl-reset" id="sl-reset">Back to CSIRO's settings</button></p>
     </form>
