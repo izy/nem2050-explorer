@@ -1816,6 +1816,21 @@
    "HydPump48",
    "HydPump159"
   ],
+  "life_by_record": {
+   "USCBlack": 40.0,
+   "USCBlackCCS": 40.0,
+   "CCGTgas": 40.0,
+   "OCGTgas": 40.0,
+   "CCGTgasCCS": 40.0,
+   "RecipGas": 40.0,
+   "RecipH2": 40.0,
+   "NucLarge": 60.0,
+   "NucSMR": 60.0,
+   "HydPump10": 60.0,
+   "HydPump24": 60.0,
+   "HydPump48": 60.0,
+   "HydPump159": 60.0
+  },
   "foak_premium": {
    "low": {
     "NucLarge|CNSW": 0.45454545454545453,
