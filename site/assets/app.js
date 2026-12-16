@@ -206,6 +206,35 @@ function progress(rows) {
   return wrap;
 }
 
+// The real-world verdict for an assumption, from the reality-check page's data: the same neutral
+// badge as that page, whichever way it leans, linked to its card there.
+const RW_ARROW = { looks_lower: "\u2191", looks_higher: "\u2193" };
+function realWorld(data, id) {
+  const rw = data.reality;
+  if (!rw) return null;
+  const card = rw.cards.find((c) => c.id === id);
+  const group = rw.groups.find((g) => g.ids.includes(id));
+  return card && group ? { card, group } : null;
+}
+function rowVerdict(v, id) {
+  const a = el("a", { class: "rw-row", href: `reality-check.html#rc-${id}`, title: `Against the real world: ${v.card.verdict_label}` });
+  const b = el("span", { class: "rc-badge" }, v.group.title);
+  if (RW_ARROW[v.card.verdict]) b.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, ` ${RW_ARROW[v.card.verdict]}`));
+  a.append(b);
+  return a;
+}
+function bodyVerdict(v, id) {
+  const p = el("p", { class: "rw-body" });
+  p.append(el("span", { class: "rw-k" }, "Against the real world"), el("span", { class: "rc-badge" }, v.card.verdict_label));
+  if (v.card.arrow) {
+    const ar = el("span", { class: "rc-arrow" });
+    ar.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, RW_ARROW[v.card.verdict]), document.createTextNode(` ${v.card.arrow}.`));
+    p.append(ar);
+  }
+  p.append(el("a", { href: `reality-check.html#rc-${id}` }, "See the record"));
+  return p;
+}
+
 // 2b. One short card per assumption, detail behind "More".
 function drawCards(data) {
   const box = document.getElementById("cards");
@@ -228,7 +257,11 @@ function drawCards(data) {
     const a = r.a;
     const card = el("details", { class: "card", id: `a-${a.id}` });
     const sum = el("summary", { class: "trow" });
-    sum.append(el("span", { class: "card-title" }, a.short_title || a.title));
+    const headCell = el("span", { class: "row-head" });
+    headCell.append(el("span", { class: "card-title" }, a.short_title || a.title));
+    const rw = realWorld(data, a.id);
+    if (rw) headCell.append(rowVerdict(rw, a.id));
+    sum.append(headCell);
     const track = el("span", { class: "track" });
     if (r.checked.length) {
       // One lane per tested case, so two ends on the same side never hide each other.
@@ -263,6 +296,7 @@ function drawCards(data) {
     card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
     body.append(el("p", { class: "card-head" }, a.title));
     body.append(el("p", {}, `CSIRO: ${a.csiro}`));
+    if (rw) body.append(bodyVerdict(rw, a.id));
     r.checked.forEach((c) => body.append(caseResult(c, groups)));
     const more = el("details", { class: "more" });
     more.append(el("summary", {}, "More"));
@@ -581,9 +615,10 @@ function drawCharts(data) {
 
 document.addEventListener("DOMContentLoaded", () => {
   tip.node = document.getElementById("tooltip");
+  const reality = fetch("data/reality.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   fetch("data/site.json", { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-    .then(render)
+    .then((data) => reality.then((rw) => { data.reality = rw; render(data); }))
     .catch((e) => {
       const m = el("p", { class: "notice" }, `The results could not be loaded (${e.message}). Try reloading the page.`);
       document.querySelector("main").prepend(m);
