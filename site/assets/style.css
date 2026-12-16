@@ -527,3 +527,9 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rc-glance-size { font-size: .85rem; white-space: nowrap; }
 @media (max-width: 600px) { .rc-size-wrap { white-space: normal; display: block; margin-top: 2px; } }
 .matters-note { margin: 14px 0 0; max-width: 72ch; font-size: .95rem; }
+/* Reality page: every record cost restated in 2026 money (17 Dec 2026). */
+.rc-money { margin: 0 0 12px; max-width: 80ch; font-size: .88rem; }
+.rc-money .rc-k { display: block; margin: 0 0 4px; }
+.rc-money ul { margin: 0; padding-left: 18px; }
+.rc-money li { margin: 2px 0; }
+.rc-money strong { color: var(--text-primary); font-weight: 600; }
