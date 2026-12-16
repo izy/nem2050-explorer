@@ -49,6 +49,21 @@ class BatchFinish(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp())
         cls.repo = cls.tmp / "repo"
         shutil.copytree(ROOT, cls.repo, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        # The site's list changes as batches publish, so set the cases' starting states here: every case in
+        # CASES not yet shown (C06 mean_2h with a hand-written note), then rebuild the pages to match.
+        content_path = cls.repo / bf.CONTENT
+        content = json.loads(content_path.read_text())
+        for x in content["assumptions"]:
+            for c in x["cases"]:
+                k = f"{x['id']}:{c['case']}"
+                if k in CASES:
+                    c["confidence"] = "being_checked" if k == "C06:mean_2h" else "not_tested"
+                    for f in ("result", "run", "base_run", "run_ref"):
+                        c.pop(f, None)
+                    if k == "C06:mean_2h":
+                        c["note"] = c.get("note") or "A note written about an earlier answer."
+        content_path.write_text(bf.dump(content, 2))
+        bf.build_pages(cls.repo)
         nuc, rec, bld = cls.tmp / "nuc", cls.tmp / "records", cls.tmp / "builders"
         write_run(nuc / "Ren70", BASE)
         objectives = {k: BASE * (1 + v[0]) for k, v in CASES.items()}
