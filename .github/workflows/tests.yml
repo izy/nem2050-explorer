@@ -1,5 +1,6 @@
 # Runs the unit tests (python3 -m unittest discover -s tests) on every pull request and every push
-# to main, so a merge never lands without them. The tests use made-up data and a local web server;
+# to main, so a merge never lands without them. Both jobs are required checks on main (Isaac,
+# 15 December 2026, decision f). The tests use made-up data and a local web server;
 # none needs CSIRO's or AEMO's files, and none solves the full model.
 #
 # It runs on a GitHub-hosted runner with no secrets.
@@ -42,3 +43,28 @@ jobs:
         if: always()
         run: |
           { echo '## Unit tests'; echo '```'; tail -n 4 tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  scope:
+    # Pull requests from auto/ branches (the ops batch-finish workflow's) merge on their own once the
+    # checks pass. This check, required on main with the unit tests, refuses one that changes anything
+    # but results data, generated files and result pointers (scripts/automerge_scope.py; Isaac,
+    # 15 December 2026, decision f). Any other branch passes it: a person merges those.
+    name: auto-merge scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull request's merge commit and both its parents: HEAD^1 is the branch it merges into.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check the pull request's scope
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$HEAD_REF" == auto/* ]]; then
+            python3 -I scripts/automerge_scope.py --base HEAD^1
+          else
+            echo "Not an auto-merge branch: nothing to check."
+          fi

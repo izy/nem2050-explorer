@@ -10,7 +10,16 @@
 # It runs on a GitHub-hosted runner with no secrets. The input is CSIRO's DataUpLoad2050.gdx from
 # the public SEM collection (CC BY 4.0), downloaded with scripts/fetch_sem.py and checked against
 # its SHA-256, and read with gdxdump from GAMS-dev/gdx (MIT), built here. No GAMS.
+#
+# C06 cases (time steps) build on traces made from SEM's half-hourly sources: the traces job builds
+# them once with scripts/build_traces.py, exactly as pyomo-sem does on the NUC, and each C06 job reads
+# them through NEM_TRACES.
+#
+# The ops repository's batch workflow also starts it, with a repository_dispatch of type builders
+# whose client_payload carries scenarios, cases and tag; the tag goes into the run's name, so the
+# batch-finish workflow can find the run.
 name: builders
+run-name: ${{ format('builders{0}', (inputs.tag || github.event.client_payload.tag) && format(' {0}', inputs.tag || github.event.client_payload.tag) || '') }}
 
 on:
   pull_request:
@@ -36,30 +45,43 @@ on:
       cases:
         description: "Both-ways cases to build on each scenario too, comma separated TEST:CASE (such as C05:low,C01:high); empty for the plain scenarios only"
         default: ""
+      tag:
+        description: "Optional label for the run's name (the batch workflow's tag)"
+        default: ""
+  repository_dispatch:
+    types: [builders]
 
 permissions:
   contents: read
 
+# A newer push or pull request update cancels an older check; runs started by hand or by the batch
+# workflow each run to the end.
 concurrency:
-  group: builders-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: builders-${{ github.ref }}-${{ github.event_name }}${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   SEM_VERSION: "5"
   SEM_GDX: GenCost2026-27_Model/2050Model_GenCost20261208/Data/DataUpLoad2050.gdx
   SEM_GDX_SHA256: b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d
+  # SEM v5's half-hourly sources, for C06's traces. "Preparartion" is CSIRO's spelling.
+  SEM_TRACE_DATA: GenCost2026-27_Model/2050DataPreparartion_GenCost20261208/Data
 
 jobs:
   plan:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
+      c06: ${{ steps.m.outputs.c06 }}
     steps:
       - id: m
         env:
-          SCENS: ${{ inputs.scenarios || 'Ren70' }}
-          CASES: ${{ inputs.cases }}
+          SCENS: ${{ inputs.scenarios || github.event.client_payload.scenarios || 'Ren70' }}
+          CASES: ${{ inputs.cases || github.event.client_payload.cases }}
+          TAG: ${{ inputs.tag || github.event.client_payload.tag }}
         run: |
+          [[ -z "$TAG" || "$TAG" =~ ^[A-Za-z0-9\ ._-]{1,80}$ ]] || { echo "tag: letters, digits, spaces, dots, hyphens"; exit 1; }
+          c06=false
           all="Fossil97,Fossil95,Fossil90,Fossil80,Fossil70,Fossil60,Even,Ren60,Ren70,Ren80,Ren90,Ren95,Ren97"
           [[ "$SCENS" == all ]] && SCENS=$all
           IFS=, read -ra scens <<< "$SCENS"
@@ -72,14 +94,91 @@ jobs:
             for c in "${cases[@]}"; do
               c=$(echo "$c" | xargs)
               [[ "$c" =~ ^(C[0-9]{2}):([A-Za-z0-9_]+)$ ]] || { echo "case '$c': want TEST:CASE such as C05:low"; exit 1; }
+              [[ "${BASH_REMATCH[1]}" == C06 ]] && c06=true
               items+=("{\"scenario\":\"$s1\",\"test\":\"${BASH_REMATCH[1]}\",\"case\":\"${BASH_REMATCH[2]}\"}")
             done
           done
           (( ${#items[@]} <= 60 )) || { echo "at most 60 builds a run"; exit 1; }
-          echo "matrix=[$(IFS=,; echo "${items[*]}")]" >> "$GITHUB_OUTPUT"
+          { echo "matrix=[$(IFS=,; echo "${items[*]}")]"; echo "c06=$c06"; } >> "$GITHUB_OUTPUT"
+
+  traces:
+    needs: plan
+    if: needs.plan.outputs.c06 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -q -r requirements.txt
+
+      - name: Build gdxdump (GAMS-dev/gdx, MIT)
+        run: bash scripts/build_gdx.sh gdx && ls -la gdx
+
+      - uses: actions/cache@v4
+        id: sem
+        with:
+          path: sem
+          key: sem-gdx-${{ env.SEM_GDX_SHA256 }}
+
+      - name: Download CSIRO's DataUpLoad2050.gdx
+        if: steps.sem.outputs.cache-hit != 'true'
+        run: python3 -I scripts/fetch_sem.py --version "$SEM_VERSION" --include "$SEM_GDX" --dest sem
+
+      - name: Check its checksum
+        run: |
+          got=$(sha256sum "sem/$SEM_GDX" | cut -d' ' -f1)
+          [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
+
+      # The four half-hourly source files (about 1.4 GB) and build_traces.py's parse of them, kept
+      # between runs. The parse is reused only with the same build_traces.py (the key); a restore
+      # from an older key keeps the source files and drops the parse.
+      - uses: actions/cache@v4
+        id: src
+        with:
+          path: |
+            trace-src
+            traces/source-2011.pkl.gz
+          key: sem-v5-trace-sources-2011-${{ hashFiles('scripts/build_traces.py') }}
+          restore-keys: sem-v5-trace-sources-2011-
+
+      - name: Download the half-hourly sources
+        if: steps.src.outputs.cache-hit != 'true'
+        run: |
+          rm -f traces/source-2011.pkl.gz
+          need=()
+          for f in DdAll.gdx allvre_2011.gdx HydroData.xlsx ParameterData2050.xlsx; do
+            [[ -f "trace-src/$SEM_TRACE_DATA/$f" ]] || need+=(--include "$SEM_TRACE_DATA/$f")
+          done
+          (( ${#need[@]} == 0 )) || python3 -I scripts/fetch_sem.py --version "$SEM_VERSION" --dest trace-src "${need[@]}"
+          ls -la "trace-src/$SEM_TRACE_DATA"
+
+      - name: Build the traces (the 2-hour sample build must reproduce DataUpLoad2050.gdx)
+        env:
+          NEM_GDXDUMP: ${{ github.workspace }}/gdx/gdxdump
+        run: |
+          python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
+            --step 2 1 0.5 --method sample mean --check "sem/$SEM_GDX" --out traces
+          ls -la traces
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ github.run_id }}
+          path: |
+            traces/traces-*.csv.gz
+            traces/traces-*.json
+          retention-days: 7
 
   same-lp:
-    needs: plan
+    needs: [plan, traces]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.traces.result == 'success' || needs.traces.result == 'skipped') }}
     name: ${{ matrix.item.scenario }}${{ matrix.item.test && format(' {0} {1}', matrix.item.test, matrix.item.case) || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -119,6 +218,12 @@ jobs:
           got=$(sha256sum "sem/$SEM_GDX" | cut -d' ' -f1)
           [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
 
+      - uses: actions/download-artifact@v4
+        if: matrix.item.test == 'C06'
+        with:
+          name: traces-${{ github.run_id }}
+          path: traces
+
       - name: Build with linopy and Pyomo, and compare the LPs
         env:
           SCENARIO: ${{ matrix.item.scenario }}
@@ -126,6 +231,8 @@ jobs:
           CASE: ${{ matrix.item.case }}
         run: |
           extra=()
+          # run_sem.py checks each trace file's SHA-256 against its manifest when it loads it.
+          [[ "$TEST" == C06 ]] && export NEM_TRACES="$PWD/traces"
           [[ -n "$TEST" ]] && extra+=(--test "$TEST")
           [[ -n "$CASE" ]] && extra+=(--case "$CASE")
           set +e
