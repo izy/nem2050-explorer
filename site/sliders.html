@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the settings: NEM 2050 explorer</title>
+<meta name="description" content="Change some of CSIRO's assumptions for a 2050 grid with 70% renewables and see roughly what it would cost.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/sliders.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header" id="top">
+  <div class="wrap topbar">
+    <a class="brand" href="./">NEM 2050 explorer</a>
+  </div>
+  <div class="wrap hero-band sl-hero">
+    <h1>Try the settings</h1>
+    <p class="lead">Change six of CSIRO's assumptions for a 2050 grid with 70% renewables and see roughly what it would cost. The mark on each control shows CSIRO's own setting.</p>
+  </div>
+</header>
+
+<main class="wrap sl-main">
+  <noscript><p class="notice">This page needs JavaScript.</p></noscript>
+  <div class="sl-layout">
+    <form class="sl-controls" id="sl-form" aria-label="Settings">
+      <div class="sl-row">
+        <label for="sl-rate">Cost of borrowing (discount rate)</label>
+        <output id="sl-rate-out" for="sl-rate"></output>
+        <div class="sl-track"><input type="range" id="sl-rate" min="3" max="10" step="0.5"><span class="sl-mark" data-for="sl-rate">CSIRO</span></div>
+        <p class="sl-help">The yearly return needed on money spent building the grid.</p>
+      </div>
+      <div class="sl-row">
+        <label for="sl-gas">Gas price</label>
+        <output id="sl-gas-out" for="sl-gas"></output>
+        <div class="sl-track"><input type="range" id="sl-gas" min="9.34" max="17.45" step="0.01"><span class="sl-mark" data-for="sl-gas">CSIRO</span></div>
+        <p class="sl-help">Dollars per gigajoule, from GenCost's low to high 2050 price.</p>
+      </div>
+      <div class="sl-row">
+        <label for="sl-life">How long power plants are paid off over</label>
+        <output id="sl-life-out" for="sl-life"></output>
+        <div class="sl-track"><input type="range" id="sl-life" min="0" max="3" step="1"><span class="sl-mark" data-for="sl-life">CSIRO</span></div>
+        <p class="sl-help">Longer means smaller yearly repayments.</p>
+      </div>
+      <div class="sl-row">
+        <label for="sl-emis">How emissions are limited</label>
+        <output id="sl-emis-out" for="sl-emis"></output>
+        <div class="sl-track"><input type="range" id="sl-emis" min="-1" max="517" step="1"><span class="sl-mark" data-for="sl-emis">CSIRO</span></div>
+        <p class="sl-help">CSIRO fixes fossil fuels at 30% of power. Slide right to drop that rule and charge a carbon price instead, in dollars a tonne.</p>
+      </div>
+      <div class="sl-row">
+        <label for="sl-nuc">The first nuclear plants</label>
+        <output id="sl-nuc-out" for="sl-nuc"></output>
+        <div class="sl-track"><input type="range" id="sl-nuc" min="0" max="3" step="1"><span class="sl-mark" data-for="sl-nuc">CSIRO</span></div>
+        <p class="sl-help">Whether the first three nuclear plants are built, and how much extra being first costs.</p>
+      </div>
+      <div class="sl-row" id="sl-nuccost-row">
+        <label for="sl-nuccost">Nuclear build cost</label>
+        <output id="sl-nuccost-out" for="sl-nuccost"></output>
+        <div class="sl-track"><input type="range" id="sl-nuccost" min="6700" max="24000" step="1"><span class="sl-mark" data-for="sl-nuccost">CSIRO</span></div>
+        <p class="sl-help" id="sl-nuccost-help">Dollars per kilowatt for a large plant; the first plants' costs move with it.</p>
+      </div>
+      <p><button type="button" class="button sl-reset" id="sl-reset">Back to CSIRO's settings</button></p>
+    </form>
+
+    <aside class="sl-result" aria-live="polite">
+      <p class="sl-label">Average cost in 2050</p>
+      <p class="sl-value"><span id="sl-answer">…</span> <span class="sl-unit">per MWh</span></p>
+      <p class="sl-diff" id="sl-diff"></p>
+      <p class="sl-exact" id="sl-exact" hidden></p>
+      <p class="sl-how" id="sl-how"></p>
+    </aside>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; AEMO material under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's copyright permissions</a>.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

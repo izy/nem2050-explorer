@@ -1,0 +1,130 @@
+"""The slider estimator (scripts/slider_estimate.py, site/assets/sliders.js) and its page.
+
+- Each stored system priced at its own setting gives its solved total cost.
+- The page's sums give the same cost as pricing row by row.
+- The estimate at a stored setting is that run's answer, within the solver's tolerance.
+- The page's JavaScript gives the same estimate as the Python, at random settings.
+- The page is linked from the menu only once the held-back check is under 1%.
+
+Run with: python3 -m unittest discover -s tests
+"""
+import json
+import random
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import slider_estimate as se  # noqa: E402
+
+HAVE = se.BOOK.exists() and se.SYSTEMS.exists()
+
+
+def random_setting(rng: random.Random) -> dict:
+    s = {}
+    if rng.random() < .7:
+        s["rate"] = rng.choice([3, 3.5, 4, 5, 6, 6.5, 7, 7.5, 8, 9, 10]) / 100
+    if rng.random() < .6:
+        s["gas"] = round(rng.uniform(9.34, 17.45), 2)
+    s["life"] = rng.choice(["csiro", "cap25", {"plus": 5}, {"plus": 10}])
+    if rng.random() < .5:
+        s["carbon"] = float(rng.choice([0, 10, 35, 40, 100, 150, 250, 316, 400, 517]))
+    if rng.random() < .5:
+        s["nuclear"] = rng.choice(["low", "csiro", "high"])
+        if rng.random() < .6:
+            s["nuclear_cost"] = float(rng.randrange(6700, 24001, 100)) * 1000
+    return s
+
+
+@unittest.skipUnless(HAVE, "needs data/sliders/prices.json and systems.json")
+class Estimator(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.book, data = se.load()
+        cls.systems = data["systems"]
+
+    def stored(self):
+        return {k: v for k, v in self.systems.items() if v["role"] == "stored" and v.get("setting") is not None}
+
+    def test_repricing_a_stored_run_at_its_own_prices_gives_its_solved_cost(self):
+        for cid, sy in self.stored().items():
+            rows = se.read_quantities(se.DIR / sy["quantities"])
+            got = se.price_rows(self.book, sy["setting"], rows)
+            self.assertAlmostEqual(got / sy["objective"], 1.0, delta=1e-6, msg=cid)
+
+    def test_sums_price_the_same_as_rows(self):
+        rng = random.Random(7)
+        for cid, sy in self.systems.items():
+            if sy["role"] != "stored":
+                continue
+            rows = se.read_quantities(se.DIR / sy["quantities"])
+            for _ in range(5):
+                s = random_setting(rng)
+                if se.set_of(s) not in se.CANDIDATE_SETS or sy["set"] not in se.CANDIDATE_SETS[se.set_of(s)]:
+                    continue
+                a, b = se.price_rows(self.book, s, rows), se.price_sums(self.book, s, sy["sums"])
+                self.assertAlmostEqual(a / b, 1.0, delta=1e-9, msg=f"{cid} {s}")
+
+    def test_estimate_is_exact_at_stored_runs(self):
+        # The run itself is a candidate, so the estimate is at most its answer; a cheaper candidate
+        # would mean the solve stopped short of the optimum by more than its tolerance.
+        for cid, sy in self.stored().items():
+            est, which = se.estimate(self.book, self.systems, sy["setting"])
+            self.assertLessEqual(est, sy["objective"] * (1 + 1e-6), cid)
+            self.assertGreaterEqual(est, sy["objective"] * (1 - 1e-4), f"{cid}: {which} is cheaper")
+
+    def test_held_back_runs_are_never_candidates(self):
+        for cid, sy in self.systems.items():
+            if sy["role"] != "stored":
+                est, which = se.estimate(self.book, self.systems, sy["setting"])
+                self.assertNotEqual(which, cid)
+                self.assertEqual(self.systems[which]["role"], "stored", cid)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_page_script_agrees_with_python(self):
+        page = ROOT / "site" / "data" / "sliders.json"
+        self.assertTrue(page.exists(), "run scripts/slider_estimate.py page")
+        rng = random.Random(11)
+        settings = [random_setting(rng) for _ in range(200)] + [{}]
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
+              "console.log(JSON.stringify(S.map((s) => api.estimate(D, s))));")
+        out = subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(page), json.dumps(settings)],
+                             capture_output=True, text=True, check=True).stdout
+        for s, r in zip(settings, json.loads(out)):
+            est, which = se.estimate(self.book, self.systems, s)
+            self.assertAlmostEqual(r["cost"] / est, 1.0, delta=1e-12, msg=str(s))
+            self.assertEqual(r["from"], which, str(s))
+
+    def test_page_data_is_current(self):
+        page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        stored = {k for k, v in self.systems.items() if v["role"] == "stored"}
+        self.assertEqual(set(page["systems"]), stored)
+        self.assertEqual(page["base_objective"], self.systems["base"]["objective"])
+
+
+class Page(unittest.TestCase):
+    def test_linked_from_the_menu_only_once_accurate(self):
+        index = (ROOT / "site" / "index.html").read_text()
+        acc = se.DIR / "accuracy-1.json"
+        passed = acc.exists() and json.loads(acc.read_text())["summary"].get("under_1pct") is True
+        if not passed:
+            self.assertNotIn("sliders.html", index)
+
+    def test_plain_words(self):
+        for path in (ROOT / "site" / "sliders.html", ROOT / "site" / "assets" / "sliders.js"):
+            text = path.read_text()
+            for word in ("pyomo", "linopy", "HiGHS", "GAMS", "pyomo-sem", "run_id"):
+                self.assertNotIn(word, text, path.name)
+
+    def test_every_control_marks_csiro(self):
+        html = (ROOT / "site" / "sliders.html").read_text()
+        inputs = html.count('type="range"')
+        self.assertEqual(inputs, 6)
+        self.assertEqual(html.count('class="sl-mark"'), inputs)
+
+
+if __name__ == "__main__":
+    unittest.main()
