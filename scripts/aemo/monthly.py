@@ -112,6 +112,8 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
     tables = tables_for_month(month, args.tables.split(",") if args.tables else None)
     gaps = checks.known_gaps()
     history = getattr(args, "history", False)
+    pause = float(getattr(args, "pause_seconds", 0) or 0)
+    fetched_any = False
     if getattr(args, "skip_if_stored", False):
         stored = [t for t in tables if (store.month_closed(args.store, t, month) if schema.catalog()["tables"][t]["kind"] == "interval"
                                         else bool(glob.glob(os.path.join(store.parquet_root(args.store), t, "version=*", f"snapshot={month}", "*.parquet"))))]
@@ -143,7 +145,10 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
             loaded = []
             try:
                 for src in srcs:
+                    if fetched_any and pause:
+                        time.sleep(pause)  # a pause between files (Isaac, 17 Dec, 8:29 am: "a short pause between files")
                     loaded.append(fetch_source(src, tmp, fetch, fetch_range))
+                    fetched_any = True
             except nemweb.Refused as e:
                 record["refused"] = {"url": e.url, "code": e.code}
                 code = 3
@@ -243,6 +248,7 @@ def main(argv=None) -> int:
     p.add_argument("--history", action="store_true",
                    help="backfill: table versions older than schemas.json are expected (recorded, not surprises)")
     p.add_argument("--skip-if-stored", action="store_true", help="do nothing if every table of the month is already stored")
+    p.add_argument("--pause-seconds", type=float, default=0.0, help="wait this long between archive files")
     p.add_argument("--recent", type=int, default=0,
                    help="the daily job's step: the newest N months in AEMO's archive, each skipped if already stored")
     a = p.parse_args(argv)

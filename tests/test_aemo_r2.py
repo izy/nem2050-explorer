@@ -210,6 +210,41 @@ class DropCheck(unittest.TestCase):
         self.assertEqual([x["kind"] for x in p], ["rows"])
 
 
+class Polite(unittest.TestCase):
+    def test_refusal_markers_set_the_wait_and_the_pace(self):
+        import aemo_r2
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(aemo_r2.polite_plan([], now), (0.0, 2.0))
+        recent = ["runs/backfill/refusals/20261216T235000Z-2012-06.json"]
+        self.assertEqual(aemo_r2.polite_plan(recent, now), (1200.0, 8.0), "20 minutes left of the 30, then slower")
+        older = ["runs/backfill/refusals/20261216T210000Z-2012-06.json"]
+        self.assertEqual(aemo_r2.polite_plan(older, now), (0.0, 8.0), "no wait after 30 minutes, still slower")
+        old = ["runs/backfill/refusals/20261216T100000Z-2012-06.json"]
+        self.assertEqual(aemo_r2.polite_plan(old, now), (0.0, 2.0), "back to the usual pace after 6 hours")
+
+    def test_monthly_pauses_between_files(self):
+        import time as _t
+        from test_aemo_data import SCADA
+        web = FakeNemweb()
+        rows = [(x, 1, r, 1, 0, 50.0, x) for d in NOV for x in intervals(d) for r in REGIONS]
+        srows = [(x, u, 1.0, x) for d in NOV for x in intervals(d) for u in ("A", "B")]
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        for table, spec, rr in (("DISPATCHPRICE", PRICE, rows), ("DISPATCH_UNIT_SCADA", SCADA, srows)):
+            name = f"PUBLIC_ARCHIVE#{table}#FILE01#202611010000.zip"
+            web.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([t(spec, rr)])}))
+        slept = []
+        orig = _t.sleep
+        monthly.time.sleep = lambda s: slept.append(s)
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                a = SimpleNamespace(store=d, month="2026-11", tables="DISPATCHPRICE,DISPATCH_UNIT_SCADA", record="", pause_seconds=2.0)
+                monthly.run(a, fetch=web)
+        finally:
+            monthly.time.sleep = orig
+        self.assertEqual(slept, [2.0], "one pause, between the two files")
+
+
 class KeyCheck(Base):
     def test_key_check(self):
         ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")

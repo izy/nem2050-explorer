@@ -10,6 +10,9 @@ the workflows from GitHub secrets; nothing here prints them.
                                  copy what the run wrote back up, behind the 60 GB guard
     summary [--out F]            the bucket's size by folder
     stage-raw --from O --store S move a perishable run's zips and manifest into the store's raw/ folder
+    polite [--out F]             before a history month: wait until 30 minutes after the last refusal any
+                                 job recorded, and print the pause between files (longer for 6 hours after one)
+    refused --store S --month M  record a refusal in the store (copied up by the next push) for the other jobs
 
 pull, push and summary use R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY. Exit codes: 0 done; 4 the guard
 or a push rule refused; 1 anything else.
@@ -151,6 +154,61 @@ def cmd_stage_raw(a) -> int:
     return 0
 
 
+REFUSALS = "runs/backfill/refusals/"
+WAIT_AFTER_REFUSAL = timedelta(minutes=30)
+SLOW_FOR = timedelta(hours=6)
+PAUSE, SLOW_PAUSE = 2.0, 8.0
+
+
+def polite_plan(keys: list[str], now) -> tuple[float, float]:
+    """(seconds to wait, pause between files) from the refusal markers in the bucket. Isaac, 17 Dec 2026,
+    8:29 am: "on any refusal (403 or 429) stop that month, wait at least 30 minutes, then carry on more
+    slowly"."""
+    from datetime import datetime, timezone
+    times = []
+    for k in keys:
+        name = k.rsplit("/", 1)[-1]
+        try:
+            times.append(datetime.strptime(name[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc))
+        except ValueError:
+            continue
+    if not times:
+        return 0.0, PAUSE
+    last = max(times)
+    wait = max(0.0, (last + WAIT_AFTER_REFUSAL - now).total_seconds())
+    return wait, SLOW_PAUSE if now - last < SLOW_FOR else PAUSE
+
+
+def cmd_polite(a) -> int:
+    import time
+    from datetime import datetime, timezone
+    keys = list(env_bucket("R2").list(REFUSALS))
+    wait, pause = polite_plan(keys, datetime.now(timezone.utc))
+    if wait:
+        print(f"NEMWEB refused a job {int(WAIT_AFTER_REFUSAL.total_seconds() // 60)} minutes ago or less: waiting {wait / 60:.1f} minutes", file=sys.stderr)
+        time.sleep(wait + 5)
+    if a.out:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        json.dump({"refusals_seen": len(keys), "waited_seconds": round(wait), "pause_seconds": pause}, open(a.out, "w"))
+    print(pause)
+    return 0
+
+
+def cmd_refused(a) -> int:
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    path = os.path.join(a.store, *REFUSALS.rstrip("/").split("/"), f"{now:%Y%m%dT%H%M%SZ}-{a.month}.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    rec = {"month": a.month, "at": now.isoformat(timespec="seconds"), "run": os.environ.get("GITHUB_RUN_ID", "")}
+    try:
+        rec["refused"] = json.load(open(a.record)).get("refused") if a.record else None
+    except (OSError, ValueError):
+        pass
+    json.dump(rec, open(path, "w"))
+    print(f"recorded a refusal for {a.month}")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -172,12 +230,18 @@ def main(argv=None) -> int:
     c = sub.add_parser("summary")
     c.add_argument("--through", default="", help="also count history months loaded up to YYYY-MM (or 'latest')")
     c.add_argument("--out", default="")
+    c = sub.add_parser("polite")
+    c.add_argument("--out", default="")
+    c = sub.add_parser("refused")
+    c.add_argument("--store", required=True)
+    c.add_argument("--month", required=True)
+    c.add_argument("--record", default="")
     c = sub.add_parser("stage-raw")
     c.add_argument("--from", dest="from_dir", required=True)
     c.add_argument("--store", required=True)
     a = p.parse_args(argv)
     return {"check": cmd_check, "pull": cmd_pull, "push": cmd_push, "summary": cmd_summary,
-            "stage-raw": cmd_stage_raw}[a.cmd](a)
+            "stage-raw": cmd_stage_raw, "polite": cmd_polite, "refused": cmd_refused}[a.cmd](a)
 
 
 if __name__ == "__main__":
