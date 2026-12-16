@@ -37,13 +37,13 @@ jobs:
     timeout-minutes: 120
     env:
       DAYS: ${{ inputs.days || '60' }}
-      STORE: ${{ runner.temp }}/store
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
