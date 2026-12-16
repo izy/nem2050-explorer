@@ -312,6 +312,15 @@ class Page(unittest.TestCase):
         site = json.loads((SITE / "data/site.json").read_text())
         self.assertEqual(sorted(c["id"] for c in reality["cards"]), sorted(a["id"] for a in site["assumptions"]))
 
+    def test_model_internals_sit_behind_technical_details(self):
+        # Isaac, 17 Dec 2026: what changed in the model, coefficients and the run line behind a closed toggle.
+        js = (SITE / "assets/app.js").read_text()
+        body = js[js.index("function caseResult("):js.index("// Open the assumption a link points at.")]
+        tech = body.index('"Technical details"')
+        for words in ('"What changed in the model"', '"From the built model"', "`Test ${t.test_id}`"):
+            self.assertGreater(body.index(words), tech, words)
+        self.assertNotIn("open: ", body[tech - 120:tech])
+
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
             text = path.read_text()
