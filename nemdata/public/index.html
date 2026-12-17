@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Grid data · NEM 2050 explorer</title>
+<title>The latest day on the grid · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/day.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
@@ -20,11 +21,39 @@
   </div>
 </header>
 <main class="wrap">
+  <p class="banner" id="stale" hidden></p>
   <section>
-    <h1>Grid data</h1>
-    <p class="lead">This part of the site is being built.</p>
-    <p>It will show what happened on the National Electricity Market, the grid that links Queensland, New South Wales, the ACT, Victoria, South Australia and Tasmania, day by day: where the power came from, what it cost and how it moved between states. The figures will be worked out from AEMO's published data, with the method shown for each one.</p>
-    <p>Until then, the <a href="https://gencost2050.au/">NEM 2050 explorer</a> has the 2050 results.</p>
+    <h1>The latest day on the grid</h1>
+    <p class="lead" id="headline">Loading the newest day…</p>
+    <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/status.json">/data/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
+      <div class="daynav">
+        <button type="button" id="prev" aria-label="Previous day">‹</button>
+        <span id="day"></span>
+        <button type="button" id="next" aria-label="Next day">›</button>
+      </div>
+    </div>
+    <figure class="daychart">
+      <svg id="chart" viewBox="0 0 960 520" role="img" aria-labelledby="chart-summary"></svg>
+      <figcaption>
+        <p id="readout" class="readout">Tap or point at the chart to see the figures for a 5-minute interval.</p>
+        <ul class="legend" id="legend"></ul>
+        <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
+      </figcaption>
+    </figure>
+    <p class="muted" id="chart-summary"></p>
+    <details>
+      <summary>What this shows</summary>
+      <p>The top panel is the region's wholesale price for each 5-minute interval. The main panel stacks the power each kind of power station was producing, measured at each unit, with rooftop solar (AEMO's half-hourly estimate) on top. Batteries charging and hydro pumping show below zero. The white line is AEMO's operational demand for the region; the dashed line is net imports from neighbouring regions (below zero when the region is exporting).</p>
+      <p>Output includes smaller non-scheduled stations where AEMO publishes their output, so the stack can sit a little above AEMO's demand figure, which counts them differently.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimate arrives with its monthly archive, so recent days show without it until then.</p>
+      <p id="credit" class="muted"></p>
+      <p class="muted">Download this day's figures: <a id="download" href="/data/status.json">the data file</a> (JSON).</p>
+    </details>
   </section>
 </main>
 </div>
