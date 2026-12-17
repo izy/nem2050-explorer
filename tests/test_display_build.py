@@ -173,6 +173,8 @@ class Build(unittest.TestCase):
         self.assertEqual(index["prices"]["vic"], {"first": "2026-11", "last": "2026-11", "missing": []})
         self.assertEqual(index["links"]["vic1-nsw1"], {"id": "VIC1-NSW1", "from": "VIC1", "to": "NSW1", "first": DAY, "last": DAY, "missing": []})
         self.assertEqual(status["files_on_hand"], {"day": 5, "price": 5, "link": 1})
+        self.assertFalse(status["latest_day_provisional"])
+        self.assertFalse(self.nsw["provisional"])
 
     def test_prices_by_day_for_the_month(self):
         p = json.loads(self.site.get_bytes("price/nsw/2026-11.json"))
@@ -246,6 +248,22 @@ class DailyRefusal(unittest.TestCase):
             self.assertIsNone(build.daily_refusal(raw), "a later clean run clears it")
             raw.put_bytes("runs/daily/2026-12/1001.json", json.dumps({"perishable": {"x": [{"refused": {"code": 429, "url": "v"}}]}}).encode())
             self.assertEqual(build.daily_refusal(raw), {"record": "runs/daily/2026-12/1001.json", "code": 429, "url": "v"})
+
+
+class EarlyDay(unittest.TestCase):
+    """A day whose price still comes from the early (provisional) files is marked and noted."""
+
+    def test_an_early_day_is_marked(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            folder = os.path.join(raw.root, "parquet", "DISPATCHPRICE", "version=1", "month=2026-11")
+            os.rename(os.path.join(folder, "month__t.parquet"), os.path.join(folder, f"day-{DAY}__provisional__PUBLIC_DAILY_x.parquet"))
+            build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            nsw = json.loads(site.get_bytes(f"day/nsw/{DAY}.json"))
+            self.assertTrue(nsw["provisional"])
+            self.assertEqual(nsw["notes"][-1], build.PROVISIONAL_NOTE)
+            self.assertTrue(json.loads(site.get_bytes("status.json"))["latest_day_provisional"])
 
 
 class BeforeFiveMinuteSettlement(unittest.TestCase):

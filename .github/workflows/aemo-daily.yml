@@ -35,6 +35,13 @@ on:
         description: Run even if today's update already succeeded
         type: boolean
         default: false
+      early_test:
+        description: Only fetch AEMO's next-morning daily reports and compare them with the archive; keep nothing
+        type: boolean
+        default: false
+      early_overlap:
+        description: Also fetch this many daily reports for days the archive has, to compare (0 to 5)
+        default: "0"
 
 permissions:
   contents: read
@@ -76,6 +83,8 @@ jobs:
       push_rc: ${{ steps.push.outputs.rc }}   # the copy-up's result, for the display job
     env:
       DAYS: ${{ inputs.days || '60' }}
+      EARLY_TEST: ${{ inputs.early_test || false }}
+      EARLY_OVERLAP: ${{ inputs.early_overlap || '0' }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
     steps:
@@ -93,7 +102,9 @@ jobs:
       - run: pip install -q -r requirements-aemo.txt
 
       - name: Check inputs
-        run: '[[ "$DAYS" =~ ^[0-9]{1,2}$ ]] && (( DAYS >= 2 && DAYS <= 60 )) || { echo "days: 2 to 60"; exit 1; }'
+        run: |
+          [[ "$DAYS" =~ ^[0-9]{1,2}$ ]] && (( DAYS >= 2 && DAYS <= 60 )) || { echo "days: 2 to 60"; exit 1; }
+          [[ "$EARLY_OVERLAP" =~ ^[0-5]$ ]] || { echo "early_overlap: 0 to 5"; exit 1; }
 
       - name: Copy recent coverage and manifests down
         run: python3 -I scripts/aemo_r2.py pull --store "$STORE" --window-days "$DAYS" --out record/pull.json
@@ -113,7 +124,10 @@ jobs:
         id: daily
         run: |
           set +e
-          python3 -I scripts/aemo_daily.py --store "$STORE" --days "$DAYS" --record record/run-record.json
+          extra=(--provisional-overlap "$EARLY_OVERLAP")
+          # A test run: only the daily reports, compared with the archive, nothing kept.
+          [[ "$EARLY_TEST" == "true" ]] && extra+=(--provisional-test --sources daily_reports)
+          python3 -I scripts/aemo_daily.py --store "$STORE" --days "$DAYS" --record record/run-record.json "${extra[@]}"
           echo "rc=$?" >> "$GITHUB_OUTPUT"
 
       - name: A new month in AEMO's archive
@@ -195,6 +209,23 @@ jobs:
               print(f"| {t} | {c['complete_through']} | {c['problems']} |")
           for p in r.get("problems", [])[:20]:
               print(f"- {p['table']} {p['day']}: {p['kind']} ({p['detail']})")
+          e = r.get("provisional")
+          if e:
+              print(f"\n### Early figures (next-morning daily report)\n\nArchive through {e.get('archive_through')}; "
+                    f"reports fetched {len(e['fetched'])}; held: {e.get('held') or 'no'}\n")
+              print("| Day | Table | Intervals | Complete |")
+              print("|---|---|---|---|")
+              for d, ts in sorted(e["kept"].items()):
+                  for tb, v in ts.items():
+                      print(f"| {d} | {tb} | {v['intervals']} | {v['complete']} |")
+              print("\n| Compared day | Table | Matched | Over tolerance or missing | Missing output share | Unit difference |")
+              print("|---|---|---|---|---|---|")
+              for c in e["compared"]:
+                  print(f"| {c['day']} | {c['table']} | {c.get('rows_matched', c.get('unit_rows_matched'))} | "
+                        f"{c.get('rows_over_tolerance', '')} {c.get('archive_only_rows', '')} | {c.get('missing_output_share', '')} | "
+                        f"{c.get('matched_abs_diff_share', '')} |")
+              for p in e["problems"]:
+                  print(f"- {p}")
           PY
 
       - uses: actions/upload-artifact@v4
