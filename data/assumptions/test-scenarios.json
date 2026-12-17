@@ -1601,6 +1601,590 @@
      ],
      "requires": [],
      "slider_pilot": true
+    },
+    "csiro_tx_0_75": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; transmission costs x0.75",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); interconnector and renewable zone transmission costs x0.75.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_renewables_high": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries at GenCost's Current policies (2050)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and batteries cost what GenCost's Current policies scenario has for 2050.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_tx_2_price_150": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; transmission costs x2; carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); interconnector and renewable zone transmission costs x2; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "csiro_renewables_low_price_150": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries at GenCost's Global NZE by 2050 (2050); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and batteries cost what GenCost's Global NZE by 2050 scenario has for 2050; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "csiro_tx_1_5": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; transmission costs x1.5",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); interconnector and renewable zone transmission costs x1.5.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_renewables_p0_5": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries halfway to GenCost's Current policies",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and battery build costs halfway from CSIRO's to GenCost's Current policies values.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1020500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2375000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5031000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5385500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 334500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 231000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 177500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "csiro_tx_1_5_price_100": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; transmission costs x1.5; carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); interconnector and renewable zone transmission costs x1.5; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
+    },
+    "csiro_renewables_m0_5_price_100": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; solar, wind and batteries halfway to GenCost's Global NZE by 2050; carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and battery build costs halfway from CSIRO's to GenCost's Global NZE by 2050 values; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },
@@ -2438,6 +3022,268 @@
         ]
        },
        "scale": 2.581719758484281
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
+    },
+    "cost_31000": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 31,000 $/kW overnight (FOAK costs scaled alike) (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing and its first-of-a-kind cost scaled to match (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 31000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 3.2271496981053507
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_31000_price_150": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 31,000 $/kW overnight (FOAK costs scaled alike); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 31000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 3.2271496981053507
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "cost_28000_r10": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 28,000 $/kW overnight (FOAK costs scaled alike); 10% discount rate",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 28,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 28000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.9148448886112845
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_30000_price_100": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 30,000 $/kW overnight (FOAK costs scaled alike); carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 30,000 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 30000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 3.1230480949406623
       }
      ],
      "requires": [],

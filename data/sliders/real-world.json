@@ -43,10 +43,17 @@
    "label": "US $25,000, overnight, 2026 money",
    "at": 25000,
    "why": "Vogtle 3 and 4, USA: about US$15,000 per kW overnight in 2024 dollars (Georgia Power's figures, owner's cost included, financing left out), about A$25,000 in 2026 money. Hinkley Point C in the UK is dearer, about A$31,000 in 2026 money, but that is the owner's estimate during construction, not a final cost."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UK $31,000, owner's estimate, overnight, 2026 money",
+   "at": 31000,
+   "why": "Hinkley Point C, UK: £35 billion in 2015 money, construction only (before financing, the slider's basis). It is the owner's estimate during construction (EDF, February 2026), not a final cost. About A$31,000 per kW in 2026 money (UK consumer prices since 2015)."
   }
  ],
  "held": {
-  "about": "Earlier nuclear marks, replaced 17 Dec 2026 by the figures restated in 2026 money (UAE overnight $9,100; Vogtle overnight $25,000). Hinkley Point C ($31,000 in 2026 money, the owner's estimate during construction) is not marked: Isaac's rule of 9:10 am takes a sourced overnight Vogtle figure first.",
+  "about": "Earlier nuclear marks, replaced 17 Dec 2026 by the figures restated in 2026 money: UAE overnight $9,100; Vogtle overnight $25,000; Hinkley Point C $31,000, the owner's estimate during construction (Isaac, 17 Dec, 11 am: the slider must reach it).",
   "marks": [
    {
     "slider": "sl-nuccost",

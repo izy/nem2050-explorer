@@ -49,6 +49,8 @@
     {"name": "P5", "about": "Slider batch P5 (Isaac, 17 December 2026, 9:10 am): nuclear build cost at the UAE's $5,800 overnight, so the slider can widen to that mark, and the real-world lives step (C04 by_record), each with runs held back (data/sliders/pilot-1.json)",
      "cases": ["C02 cost_5800", "C02 cost_5800_price_150", "C02 cost_6200_r10", "C02 cost_6000_price_100", "C04 by_record_r3", "C04 by_record_r10", "C04 by_record_r5_gas_15_5", "C04 by_record_price_100", "C01 csiro_by_record"]},
     {"name": "P5n", "about": "Slider batch P5, nuclear part (review 17 December 2026, 9:45 am): the dear end at Vogtle's overnight cost in 2026 money (about $25,000 per kW), on top of the first plants, two stored and two held back; runs with P5",
-     "cases": ["C02 cost_25000", "C02 cost_25000_price_150", "C02 cost_24500_r10", "C02 cost_24800_price_100"]}
+     "cases": ["C02 cost_25000", "C02 cost_25000_price_150", "C02 cost_24500_r10", "C02 cost_24800_price_100"]},
+    {"name": "P6", "about": "Slider batch P6 (Isaac, 17 December 2026, 11 am): Hinkley Point C at about $31,000 per kW (the owner's estimate during construction, 2026 money), so the slider reaches its mark; then sliders 7 and 8 with the first nuclear plants, and with nuclear plus a carbon price. The combined real-world case goes first once it is defined",
+     "cases": ["C02 cost_31000", "C02 cost_31000_price_150", "C02 cost_28000_r10", "C02 cost_30000_price_100", "C01 csiro_tx_0_75", "C01 csiro_renewables_high", "C01 csiro_tx_2_price_150", "C01 csiro_renewables_low_price_150", "C01 csiro_tx_1_5", "C01 csiro_renewables_p0_5", "C01 csiro_tx_1_5_price_100", "C01 csiro_renewables_m0_5_price_100"]}
   ]
 }

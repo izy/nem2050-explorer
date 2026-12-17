@@ -288,11 +288,13 @@
     }
 
     // Each label's tick sits on its point. A label is centred on its tick unless that would
-    // take it past either end of the track; then it runs inward from the tick instead.
-    // Rechecked whenever the track changes size or comes into view (a hidden row has no size).
+    // take it past either end of the track; then it runs inward from the tick instead. A label
+    // wider than the whole track wraps across it. Real-world labels that would overlap go on
+    // further rows, each with a longer tick. All rechecked whenever a track changes size or
+    // comes into view (a hidden row has no size).
     const placed = new Map();
     const fit = typeof ResizeObserver === "function"
-      ? new ResizeObserver((es) => { for (const e of es) for (const [m, a] of placed) if (a[0] === e.target) place(m, ...a); })
+      ? new ResizeObserver((es) => { for (const e of es) { for (const [m, a] of placed) if (a[0] === e.target) place(m, ...a); stack(e.target); } })
       : null;
     function align(m, edge) {
       m.style.transform = { start: "translateX(-8px)", end: "translateX(calc(-100% + 8px))", mid: "translateX(-50%)" }[edge];
@@ -304,13 +306,43 @@
       const lo = Number(input.min), hi = Number(input.max);
       const x = clampIt ? Math.min(hi, Math.max(lo, v)) : v;
       const pos = (x - lo) / (hi - lo);
+      m.style.whiteSpace = ""; m.style.width = "";
       m.style.left = `calc(${(pos * 100).toFixed(3)}% + ${(8 - 16 * pos).toFixed(2)}px)`;
       align(m, pos < 0.12 ? "start" : pos > 0.88 ? "end" : "mid");
-      if (!m.isConnected || pos < 0.12 || pos > 0.88) return;
-      const r = m.getBoundingClientRect(), t = input.getBoundingClientRect();
+      if (!m.isConnected) return;
+      const t = input.getBoundingClientRect();
       if (!t.width) return;
+      const r = m.getBoundingClientRect();
+      if (r.width > t.width) {
+        m.style.whiteSpace = "normal"; m.style.width = `${t.width}px`; m.style.left = "0px"; m.style.transform = "none";
+        m.style.setProperty("--tick", `${(8 + pos * (t.width - 16)).toFixed(1)}px`);
+        return;
+      }
+      if (pos < 0.12 || pos > 0.88) return;
       if (r.left < t.left) align(m, "start");
       else if (r.right > t.right) align(m, "end");
+    }
+    function stack(input) {
+      const host = input.parentElement;
+      const ms = [...host.querySelectorAll(".sl-real")];
+      for (const m of ms) { m.style.removeProperty("--top"); m.style.removeProperty("--lift"); m.style.zIndex = ""; }
+      host.style.paddingBottom = "";
+      if (ms.length < 2 || !input.getBoundingClientRect().width) return;
+      const rows = [], row = new Map();
+      for (const [m, r] of ms.map((m) => [m, m.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left)) {
+        let k = rows.findIndex((rs) => !rs.some((q) => r.left < q.right + 6 && r.right + 6 > q.left));
+        if (k < 0) k = rows.push([]) - 1;
+        rows[k].push(r); row.set(m, k);
+      }
+      if (rows.length < 2) return;
+      const tops = [42];
+      for (const rs of rows) tops.push(tops[tops.length - 1] + Math.max(...rs.map((r) => r.height)) + 6);
+      // Upper labels sit in front, so a lower label's tick passes behind them.
+      for (const [m, k] of row) {
+        m.style.zIndex = String(20 - k);
+        if (k) { m.style.setProperty("--top", `${tops[k]}px`); m.style.setProperty("--lift", `${tops[k] - 42}px`); }
+      }
+      host.style.paddingBottom = `${44 + tops[rows.length] - tops[1]}px`;
     }
 
     function placeMarks() {
@@ -338,6 +370,7 @@
         }
         input.parentElement.classList.add("sl-has-real");
       }
+      for (const id of new Set((D.real_world || []).map((r) => r.slider))) if (el(id)) stack(el(id));
     }
 
     const acc = D.accuracy;

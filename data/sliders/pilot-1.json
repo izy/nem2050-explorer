@@ -319,6 +319,25 @@
     "C02:cost_24500_r10",
     "C02:cost_24800_price_100"
    ]
+  },
+  "batch_p6": {
+   "about": "Isaac, 17 Dec 2026, 11 am: Hinkley Point C's runs (about $31,000 per kW), then sliders 7 and 8 with nuclear, and with nuclear plus a carbon price",
+   "stored": [
+    "C02:cost_31000",
+    "C02:cost_31000_price_150",
+    "C01:csiro_tx_0_75",
+    "C01:csiro_renewables_high",
+    "C01:csiro_tx_2_price_150",
+    "C01:csiro_renewables_low_price_150"
+   ],
+   "held_back": [
+    "C02:cost_28000_r10",
+    "C02:cost_30000_price_100",
+    "C01:csiro_tx_1_5",
+    "C01:csiro_renewables_p0_5",
+    "C01:csiro_tx_1_5_price_100",
+    "C01:csiro_renewables_m0_5_price_100"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -1371,6 +1390,121 @@
     "carbon": 100.0
    },
    "source": "batch P5 (dear end, 2026 money)"
+  },
+  "C02:cost_31000": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 31000000.0
+   },
+   "source": "batch P6"
+  },
+  "C02:cost_31000_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 31000000.0,
+    "carbon": 150.0
+   },
+   "source": "batch P6"
+  },
+  "C02:cost_28000_r10": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 28000000.0,
+    "rate": 0.1
+   },
+   "source": "batch P6"
+  },
+  "C02:cost_30000_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 30000000.0,
+    "carbon": 100.0
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_tx_0_75": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "tx": 0.75
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_renewables_high": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": 1.0
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_tx_2_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "tx": 2.0,
+    "carbon": 150.0
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_renewables_low_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -1.0,
+    "carbon": 150.0
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_tx_1_5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "tx": 1.5
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_renewables_p0_5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": 0.5
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_tx_1_5_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "tx": 1.5,
+    "carbon": 100.0
+   },
+   "source": "batch P6"
+  },
+  "C01:csiro_renewables_m0_5_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -0.5,
+    "carbon": 100.0
+   },
+   "source": "batch P6"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
