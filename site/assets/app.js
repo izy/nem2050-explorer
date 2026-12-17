@@ -730,6 +730,10 @@ function render(data) {
   drawCards(data);
   drawCharts(data);
   openFromHash();
+  // Arriving from another page at a section (such as the header's "Independent" link to #about): the browser
+  // jumped there before the results were drawn above it, so go there again now that they are.
+  const target = location.hash.length > 1 && !location.hash.startsWith("#a-") && document.getElementById(location.hash.slice(1));
+  if (target) target.scrollIntoView({ block: "start", behavior: "instant" });
   window.addEventListener("hashchange", openFromHash);
   let lastW = window.innerWidth, timer = 0;
   window.addEventListener("resize", () => {

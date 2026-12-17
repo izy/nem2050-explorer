@@ -1,6 +1,7 @@
 """The public website (site/): its data file is current, every number has a source, and it stays
 independent of CSIRO and AEMO in name while crediting both."""
 import csv
+import html
 import json
 import re
 import sys
@@ -370,6 +371,21 @@ class Page(unittest.TestCase):
             self.assertIn('class="menu-button"', text, path.name)
             self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
         self.assertEqual(len(labels), 6)
+
+    def test_every_header_says_it_is_independent(self):
+        # Isaac, 17 Dec 2026, 11:25 am: "Independent: not CSIRO or AEMO" in the header on every page, visible on
+        # phones without opening the menu (so outside the nav), linking to the About section.
+        for path in sorted(SITE.glob("*.html")):
+            text = path.read_text()
+            header = text[text.index("<header"):text.index("</header>")]
+            nav = re.search(r'<nav class="site-nav".*?</nav>', header, re.S).group(0)
+            m = re.search(r'<a class="indep" href="([^"]+)">([^<]+)</a>', header)
+            self.assertEqual(html.unescape(m.group(2)).replace("\xa0", " "), "Independent: not CSIRO or AEMO", path.name)
+            self.assertIsNotNone(m, path.name)
+            self.assertNotIn("indep", nav, path.name)
+            self.assertTrue(m.group(1).endswith("#about"), path.name)
+            about = re.search(r'<a href="([^"]*#about)">About</a>', nav).group(1)
+            self.assertEqual(m.group(1), about, path.name)
 
     def test_rows_and_reality_cards_link_both_ways(self):
         app = (SITE / "assets/app.js").read_text()
