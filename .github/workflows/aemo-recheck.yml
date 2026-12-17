@@ -1,0 +1,64 @@
+# Rechecks stored AEMO data from the files already in the private R2 bucket (scripts/aemo_r2.py
+# recheck): recomputes the chosen tables' day statistics for the chosen months, checks every day, and
+# copies the new statistics up. Downloads nothing from AEMO. Started by hand, for example after a
+# change to how days are counted.
+#
+# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
+# GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
+name: aemo-recheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      tables:
+        description: Comma-separated tables
+        required: true
+      months:
+        description: Comma-separated months (YYYY-MM)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aemo-data
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TABLES: ${{ inputs.tables }}
+      MONTHS: ${{ inputs.months }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Recheck
+        run: |
+          [[ "$TABLES" =~ ^[A-Z0-9_,]+$ ]] || { echo "tables: names separated by commas"; exit 1; }
+          [[ "$MONTHS" =~ ^(20[0-9]{2}-(0[1-9]|1[0-2]),?)+$ ]] || { echo "months: YYYY-MM separated by commas"; exit 1; }
+          python3 -I scripts/aemo_r2.py recheck --store "$RUNNER_TEMP/store" --tables "$TABLES" --months "$MONTHS" --out record/run-record.json > /dev/null
+          python3 -I - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          r = json.load(open("record/run-record.json"))
+          print("## AEMO recheck\n\n" + r["summary"] + "\n")
+          for m, v in r["months"].items():
+              for p in v["problems"]:
+                  print(f"- {m} {p['table']} {p['day']}: {p['kind']} ({p['detail']})")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 30

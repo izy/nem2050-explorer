@@ -13,6 +13,9 @@ the workflows from GitHub secrets; nothing here prints them.
     polite [--out F]             before a history month: wait until 30 minutes after the last refusal any
                                  job recorded, and print the pause between files (longer for 6 hours after one)
     refused --store S --month M  record a refusal in the store (copied up by the next push) for the other jobs
+    recheck --store S --tables T1,T2 --months M1,M2 [--out F]
+                                 recompute those tables' day statistics from the files in the bucket (no
+                                 AEMO downloads), check each month, and copy the new coverage up
     held-elsewhere --store S --candidates F
                                  write raw/manifest/held-in-ops-release.csv: the saved reports the bucket
                                  lacks, kept only in the ops repo's private release (Isaac, 17 Dec, 9 am)
@@ -215,6 +218,45 @@ def cmd_refused(a) -> int:
     return 0
 
 
+def cmd_recheck(a) -> int:
+    out = recheck(env_bucket("R2"), a.store, a.tables.split(","), a.months.split(","))
+    write_out(a.out, out)
+    return 0
+
+
+def recheck(bucket, store_dir: str, tables: list[str], months: list[str]) -> dict:
+    import glob as _glob
+
+    class A:  # the names the steps below use
+        store = store_dir
+    a = A()
+    prev = set()
+    for m in months:
+        start = date.fromisoformat(m + "-01")
+        prev.update(checks.months_between(start - timedelta(days=35), start))
+    r2.pull(bucket, a.store, set(months) | prev, prefixes=("coverage/",))
+    for t in tables:  # forget the old statistics, so they are worked out again from the files
+        for m in months:
+            p = store.coverage_path(a.store, t, m)
+            if os.path.exists(p):
+                os.remove(p)
+    store.FETCH = lambda rel, path: bucket.download(rel, path)
+    out = {"tables": tables, "months": {}}
+    for m in months:
+        start = date.fromisoformat(m + "-01")
+        end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        problems, summary = checks.check_store(a.store, tables, start, end)
+        out["months"][m] = {"problems": problems, "checks": summary}
+    for f in _glob.glob(os.path.join(a.store, "parquet", "**", "*.parquet"), recursive=True):
+        if os.path.getsize(f) > 0:  # fetched only to recompute: never copied up again
+            os.truncate(f, 0)
+    out["push"] = r2.push(bucket, a.store)
+    out["summary"] = f"rechecked {len(tables)} tables in {len(months)} months: " + \
+        f"{sum(len(v['problems']) for v in out['months'].values())} problems"
+    store.FETCH = None
+    return out
+
+
 def held_elsewhere(candidates: list[dict], bucket_rows: list[dict]) -> list[dict]:
     """The candidate files the bucket's raw manifests don't hold (by name and SHA-256), each with the
     oldest newer file of the same source in the bucket, which for rolling or repeating reports holds
@@ -280,6 +322,11 @@ def main(argv=None) -> int:
     c.add_argument("--store", required=True)
     c.add_argument("--month", required=True)
     c.add_argument("--record", default="")
+    c = sub.add_parser("recheck")
+    c.add_argument("--store", required=True)
+    c.add_argument("--tables", required=True)
+    c.add_argument("--months", required=True)
+    c.add_argument("--out", default="")
     c = sub.add_parser("held-elsewhere")
     c.add_argument("--store", required=True)
     c.add_argument("--candidates", required=True)
@@ -289,7 +336,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     return {"check": cmd_check, "pull": cmd_pull, "push": cmd_push, "summary": cmd_summary,
             "stage-raw": cmd_stage_raw, "polite": cmd_polite, "refused": cmd_refused,
-            "held-elsewhere": cmd_held_elsewhere}[a.cmd](a)
+            "held-elsewhere": cmd_held_elsewhere, "recheck": cmd_recheck}[a.cmd](a)
 
 
 if __name__ == "__main__":

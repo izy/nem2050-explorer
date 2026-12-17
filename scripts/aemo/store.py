@@ -142,11 +142,12 @@ def day_stats(con, table: str, relation: str) -> dict[str, dict]:
     cols = {r[0] for r in con.execute(f"DESCRIBE {relation}").fetchall()}
     time = schema.ident(t["time"]) if t.get("time") in cols else None
     per = t.get("per") if t.get("per") in cols else None
-    live = "INTERVENTION = 0" if "INTERVENTION" in cols else "TRUE"
     parts = ["__day", "count(*) AS rows"]
     if time:
         key = f"{schema.ident(per)} || '|' || CAST({time} AS VARCHAR)" if per else f"CAST({time} AS VARCHAR)"
-        parts.append(f"count(DISTINCT {key}) FILTER (WHERE {live}) AS intervals")
+        # Every interval counts whatever its INTERVENTION flag: on intervention days AEMO's case results
+        # carry only the intervention run's row (found in the history load, Sep 2017).
+        parts.append(f"count(DISTINCT {key}) AS intervals")
         if per:
             parts.append(f"count(DISTINCT {schema.ident(per)}) AS keys")
     units = t.get("units")
