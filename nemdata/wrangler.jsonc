@@ -1,0 +1,26 @@
+// The data site at nemdata.gencost2050.au: static pages in public/, served by Cloudflare Workers
+// (static assets), and src/index.js for two kinds of address only: /health and /data/...
+// Cloudflare's Git integration (Workers Builds, root directory nemdata, build watch paths nemdata/*)
+// runs `npx wrangler deploy` here on every push to main that changes this folder, so merging to main
+// is how the data site deploys, as for the explorer.
+// The Custom Domain is the only way in: no workers.dev address and no preview addresses.
+// This Worker has no binding to the private bucket of converted AEMO files, and
+// tests/test_nemdata.py keeps it that way. The public bucket of ready-made files is bound later,
+// as SITE, once it exists.
+{
+  "name": "nemdata",
+  "compatibility_date": "2026-12-14",
+  "main": "src/index.js",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // The code answers these itself, before any static file, page visits included.
+    "run_worker_first": ["/health", "/data/*"]
+  },
+  "routes": [
+    { "pattern": "nemdata.gencost2050.au", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

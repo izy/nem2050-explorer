@@ -1,0 +1,212 @@
+"""Checks on the data site's Worker (nemdata/): its settings, its static pages, and its two routes.
+
+- Settings: the Worker is reachable only at its Custom Domain (no workers.dev or preview address),
+  runs its code first for /health and /data/*, and has no binding to the private bucket of converted
+  AEMO files. No Wrangler file in the repository may name that bucket, except one for named analysts.
+- Pages: hidden from search engines until the site goes public, no scripts, no file at a code route.
+- Routes (run with Node and a fake bucket; skipped where Node isn't installed): /health answers;
+  /data/ serves only listed names with fixed content types and never asks the bucket for anything
+  else, whatever the spelling of the path.
+
+Run with: python3 -m unittest discover -s tests
+"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "nemdata"
+PUBLIC = SITE / "public"
+RAW_BUCKET = "nem2050-aemo"
+
+
+def strip_jsonc(text: str) -> str:
+    """Remove // and /* */ comments outside strings, so JSONC parses as JSON."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            out.append(c)
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def tracked_files() -> list[str]:
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+        return [f for f in out.decode().split("\0") if f]
+    except (OSError, subprocess.CalledProcessError):
+        return [str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
+
+
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.cfg = json.loads(strip_jsonc((SITE / "wrangler.jsonc").read_text(encoding="utf-8")))
+
+    def test_one_way_in(self):
+        c = self.cfg
+        self.assertEqual(c["name"], "nemdata")
+        self.assertIs(c.get("workers_dev"), False, "no workers.dev address")
+        self.assertIs(c.get("preview_urls"), False, "no preview addresses")
+        self.assertEqual(c["routes"], [{"pattern": "nemdata.gencost2050.au", "custom_domain": True}])
+        self.assertNotIn("aemo", c["name"] + json.dumps(c["routes"]), "no 'aemo' in any address")
+
+    def test_code_first_for_its_routes(self):
+        a = self.cfg["assets"]
+        self.assertEqual(a["directory"], "./public")
+        self.assertEqual(sorted(a["run_worker_first"]), ["/data/*", "/health"])
+        self.assertTrue((SITE / self.cfg["main"]).is_file())
+
+    def test_no_raw_bucket_binding(self):
+        text = json.dumps(self.cfg)
+        self.assertNotIn(RAW_BUCKET, text)
+        for b in self.cfg.get("r2_buckets", []):
+            self.assertNotEqual(b.get("bucket_name"), RAW_BUCKET)
+
+    def test_no_wrangler_file_names_the_raw_bucket(self):
+        names = ("wrangler.json", "wrangler.jsonc", "wrangler.toml")
+        found = [f for f in tracked_files()
+                 if f.rsplit("/", 1)[-1] in names and not f.startswith("nemdata-analyst/")
+                 and RAW_BUCKET in (ROOT / f).read_text(encoding="utf-8")]
+        self.assertEqual(found, [], "only the named analysts' Worker may bind the private bucket")
+
+
+class Pages(unittest.TestCase):
+    def test_hidden_from_search_engines(self):
+        self.assertEqual((PUBLIC / "robots.txt").read_text(encoding="utf-8").split(), ["User-agent:", "*", "Disallow:", "/"])
+        headers = (PUBLIC / "_headers").read_text(encoding="utf-8")
+        self.assertIn("X-Robots-Tag: noindex", headers)
+        self.assertIn("X-Content-Type-Options: nosniff", headers)
+        self.assertIn("script-src 'none'", headers)
+        pages = sorted(PUBLIC.rglob("*.html"))
+        self.assertEqual([p.name for p in pages], ["404.html", "index.html"])
+        for p in pages:
+            html = p.read_text(encoding="utf-8")
+            self.assertIn('<meta name="robots" content="noindex, nofollow">', html, p.name)
+            self.assertNotIn("<script", html, p.name)
+            self.assertIn('href="https://gencost2050.au/"', html, p.name)
+
+    def test_no_static_file_at_a_code_route(self):
+        files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
+        self.assertEqual([f for f in files if f.startswith(("data/", "health"))], [])
+
+    def test_only_page_files(self):
+        kinds = {p.suffix for p in PUBLIC.rglob("*") if p.is_file() and p.name != "_headers"}
+        self.assertLessEqual(kinds, {".html", ".css", ".txt", ".woff2"})
+
+
+HARNESS = r"""
+import worker, { dataKey } from "%s";
+const objects = {
+  "status.json": "{\"ok\":true}", "day/nsw/2026-11-30.json": "{}", "img/a.png": "PNG",
+  "evil.html": "<script>alert(1)</script>", "x.svg": "<svg/>", "Status.json": "{}", "a.b.json": "{}",
+};
+const asked = [];
+const SITE = {
+  async get(k) { asked.push(k); return k in objects ? { body: objects[k], httpEtag: '"e1"' } : null; },
+  async head(k) { asked.push(k); return k in objects ? { httpEtag: '"e1"' } : null; },
+};
+const passed = [];
+const ASSETS = { fetch: async (r) => { passed.push(new URL(r.url).pathname); return new Response("the 404 page", { status: 404 }); } };
+async function call(path, method = "GET", env = { SITE, ASSETS }) {
+  const res = await worker.fetch(new Request("https://nemdata.test" + path, { method }), env);
+  const h = (k) => res.headers.get(k);
+  return { path, method, status: res.status, body: await res.text(), type: h("content-type"),
+           nosniff: h("x-content-type-options"), csp: h("content-security-policy"), robots: h("x-robots-tag"),
+           cache: h("cache-control"), etag: h("etag") };
+}
+const paths = ["/health", "/data/status.json", "/data/day/nsw/2026-11-30.json", "/data/img/a.png",
+  "/data/evil.html", "/data/x.svg", "/data/Status.json", "/data/a.b.json", "/data//status.json",
+  "/data/%%73tatus.json", "/data/status.json%%00", "/data/.status.json", "/data/", "/data",
+  "/data/../evil.html", "/data/%%2e%%2e/evil.html", "/elsewhere"];
+const results = [];
+for (const p of paths) results.push(await call(p));
+results.push(await call("/data/status.json", "POST"));
+results.push(await call("/data/status.json", "HEAD"));
+results.push(await call("/health", "POST"));
+const unbound = await call("/data/status.json", "GET", { ASSETS });
+process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json") }));
+"""
+
+SERVED = {"/data/status.json": "application/json; charset=utf-8",
+          "/data/day/nsw/2026-11-30.json": "application/json; charset=utf-8",
+          "/data/img/a.png": "image/png"}
+REFUSED = ["/data/evil.html", "/data/x.svg", "/data/Status.json", "/data/a.b.json", "/data//status.json",
+           "/data/%73tatus.json", "/data/status.json%00", "/data/.status.json", "/data/", "/data"]
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Routes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = subprocess.run(["node", "--input-type=module", "-e", HARNESS % (SITE / "src" / "index.js").as_uri()],
+                             capture_output=True, text=True, timeout=60, check=True)
+        cls.r = json.loads(out.stdout)
+        cls.by = {(x["path"], x["method"]): x for x in cls.r["results"]}
+
+    def test_health(self):
+        h = self.by[("/health", "GET")]
+        self.assertEqual(h["status"], 200)
+        self.assertEqual(json.loads(h["body"]), {"ok": True, "site": "nemdata"})
+        self.assertEqual(h["cache"], "no-store")
+        self.assertEqual(self.by[("/health", "POST")]["status"], 405)
+
+    def test_listed_files_served_with_fixed_types(self):
+        for path, kind in SERVED.items():
+            x = self.by[(path, "GET")]
+            self.assertEqual((x["status"], x["type"]), (200, kind), path)
+            self.assertEqual(x["nosniff"], "nosniff", path)
+            self.assertEqual(x["csp"], "default-src 'none'; sandbox", path)
+            self.assertTrue(x["robots"].startswith("noindex"), path)
+            self.assertEqual(x["etag"], '"e1"', path)
+
+    def test_anything_else_refused_without_asking_the_bucket(self):
+        for path in REFUSED:
+            x = self.by[(path, "GET")]
+            self.assertEqual((x["status"], x["type"]), (404, "text/plain; charset=utf-8"), path)
+        self.assertEqual(sorted(set(self.r["asked"])), ["day/nsw/2026-11-30.json", "img/a.png", "status.json"])
+        self.assertIsNone(self.r["deep"], "no more than six folders deep")
+
+    def test_dot_segments_leave_the_data_route(self):
+        # A path with ".." (plain or encoded) resolves before the Worker sees it, so it falls to the
+        # static files, never to the bucket.
+        self.assertIn("/evil.html", self.r["passed"])
+        self.assertNotIn("evil.html", self.r["asked"])
+
+    def test_other_addresses_go_to_the_static_files(self):
+        self.assertIn("/elsewhere", self.r["passed"])
+        self.assertEqual(self.by[("/elsewhere", "GET")]["body"], "the 404 page")
+
+    def test_methods(self):
+        self.assertEqual(self.by[("/data/status.json", "POST")]["status"], 405)
+        head = self.by[("/data/status.json", "HEAD")]
+        self.assertEqual((head["status"], head["body"]), (200, ""))
+
+    def test_no_bucket_yet_means_404(self):
+        self.assertEqual(self.r["unbound"]["status"], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
