@@ -1,0 +1,281 @@
+"""The ask box on the sliders page (site/assets/ask.js).
+
+A visitor's words are read, in their own browser, as slider settings; the reading is shown back before any
+answer; the answer is the sliders' own estimate. These tests run ask.js in Node over a fixed set of requests
+(ordinary, awkward, out of range and off topic), check its answers against the sliders' estimator, check its
+wording for words that take a side, and check that nothing in it can send or keep what a visitor types.
+"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ASK = ROOT / "site" / "assets" / "ask.js"
+SLIDERS = ROOT / "site" / "assets" / "sliders.js"
+PAGE = ROOT / "site" / "data" / "sliders.json"
+SITE = ROOT / "site" / "data" / "site.json"
+ACCURACY = ROOT / "data" / "sliders" / "accuracy-1.json"
+
+GAS_LOW = 9.3386865119637
+
+# (words, expected): a dict of changed settings, or ("reply", key), or ("outside", [keys]).
+CASES = [
+    ("a 5% discount rate", {"rate": 5}),
+    ("What if borrowing cost 5% and transmission lines cost twice as much?", {"rate": 5, "tx": 2}),
+    ("interest rates of 8%", {"rate": 8}),
+    ("interest rates 2 points higher", {"rate": 9}),
+    ("cost of capital halved", {"rate": 3.5}),
+    ("a 5.3% discount rate", {"rate": 5.5}),
+    ("discount rate 12%", ("outside", ["rate"])),
+    ("a discount rate of 7%", {}),
+    ("gas at $15 a gigajoule", {"gas": 15}),
+    ("gas 20% dearer", {"gas": 16.07}),
+    ("gas price $11", {"gas": 11}),
+    ("GenCost's low gas price", {"gas": GAS_LOW}),
+    ("gas at $25", ("outside", ["gas"])),
+    ("gas twice as expensive", ("outside", ["gas"])),
+    ("a carbon price of $100 a tonne", {"carbon": 100}),
+    ("carbon tax of $35", {"carbon": 35}),
+    ("carbon price $105 a tonne", {"carbon": 100}),
+    ("carbon price $600", ("outside", ["carbon"])),
+    ("no 30% rule", {"carbon": 0}),
+    ("drop the target and add a carbon price of $200", {"carbon": 200}),
+    ("nuclear plants at $12,000 a kilowatt", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("What if nuclear cost $15,000 a kilowatt and gas was $14?", {"gas": 14, "nuclear": "csiro", "nuclear_cost": 15000}),
+    ("nuclear at 12k per kW", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear at $12 million per MW", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear costs double", {"nuclear": "csiro", "nuclear_cost": 19212}),
+    ("nuclear at $4,000 per kW", ("outside", ["nuclear_cost"])),
+    ("what if nuclear cost what the UAE paid", {"nuclear": "csiro", "nuclear_cost": 9100}),
+    ("nuclear at Hinkley's cost", {"nuclear": "csiro", "nuclear_cost": 31000}),
+    ("allow nuclear", {"nuclear": "csiro"}),
+    ("what if the first nuclear plants cost more", {"nuclear": "high"}),
+    ("nuclear with no extra cost for being first", {"nuclear": "low"}),
+    ("no nuclear", {}),
+    ("transmission lines costing twice as much", {"tx": 2}),
+    ("transmission 50% dearer", {"tx": 1.5}),
+    ("transmission costs 25% lower", {"tx": 0.75}),
+    ("transmission three times the cost", ("outside", ["tx"])),
+    ("solar and wind at GenCost's lowest costs", {"renewables": -1}),
+    ("renewables at GenCost's highest", {"renewables": 1}),
+    ("solar 10% cheaper", {"renewables": -0.65}),
+    ("batteries half the price", ("outside", ["renewables"])),
+    ("plants last 10 years longer", {"life": "plus10"}),
+    ("every plant life 5 years longer", {"life": "plus5"}),
+    ("real-world lives", {"life": "by_record"}),
+    ("plants paid off over 25 years", {"life": "cap25"}),
+    ("plants paid off over 50 years", ("outside", ["life"])),
+    ("a 5% discount rate, gas at $15 and a carbon price of $100", {"rate": 5, "gas": 15, "carbon": 100}),
+    ("nuclear at $10,000 a kilowatt with a 4% discount rate", {"rate": 4, "nuclear": "csiro", "nuclear_cost": 10000}),
+    ("CSIRO's settings", {}),
+    ("what about small modular reactors?", ("reply", "smr")),
+    ("how much will my power bill be?", ("reply", "bills")),
+    ("what is the grid doing right now?", ("reply", "now")),
+    ("what about the grid in 2030", ("reply", "years")),
+    ("what if Eraring stays open?", ("reply", "untested")),
+    ("what about nuclear waste costs?", ("reply", "untested")),
+    ("no nuclear before 2040", ("reply", "untested")),
+    ("a cap on building wind farms", ("reply", "untested")),
+    ("what about Germany?", ("reply", "places")),
+    ("90% renewables", ("reply", "target")),
+    ("is nuclear better than renewables?", ("reply", "view")),
+    ("hello there", ("reply", "unread")),
+    ("", ("reply", "empty")),
+    ("cheaper renewables", ("reply", "unread")),
+]
+
+RUN = r"""
+const A = require(process.argv[1]), SE = require(process.argv[2]);
+const D = require(process.argv[3]), site = require(process.argv[4]);
+const job = JSON.parse(require("fs").readFileSync(0, "utf8"));
+if (job.accuracy) { D.accuracy_sets = job.accuracy.sets; D.accuracy_levers = job.accuracy.levers; }
+const C = A.context(D, site);
+const out = {};
+out.cases = job.cases.map((q) => {
+  const r = A.read(q, C);
+  const res = { kind: r.kind, reply: r.reply, changed: r.changed, outside: r.outside.map((o) => o.key), notes: r.notes,
+    settings: Object.fromEntries(r.changed.map((k) => [k, r.settings[k]])) };
+  if (r.kind === "reading" && !r.outside.length) {
+    const q2 = A.toQuery(r.settings, C);
+    res.query = q2;
+    res.back = A.changedKeys(A.fromQuery("?" + q2, C), C);
+    const a = A.answer(SE, C, r.settings);
+    const e = A.estSetting(r.settings, C);
+    const est = SE.estimateReported(D, e);
+    res.answer = a; res.direct = est.reported / D.base_reported;
+    res.sure = A.howSure(C, r.settings);
+    res.ways = A.bothWays(SE, C, r.settings).map((w) => ({ key: w.key, value: w.value, other: w.other.map((o) => ({ value: o.value, end: !!o.end })) }));
+  }
+  return res;
+});
+const T = A.TEXT, words = [];
+const walk = (o) => { for (const k in o) { const v = o[k]; if (typeof v === "string") words.push(v);
+  else if (typeof v === "function") words.push(v("1", "2", "3", "4")); else if (v && typeof v === "object") walk(v); } };
+walk(T);
+out.words = words.concat(A.EXAMPLES);
+console.log(JSON.stringify(out));
+"""
+
+
+def run(cases, accuracy=None):
+    job = {"cases": cases, "accuracy": accuracy}
+    proc = subprocess.run(["node", "-e", RUN, str(ASK), str(SLIDERS), str(PAGE), str(SITE)],
+                          input=json.dumps(job), capture_output=True, text=True, check=True)
+    return json.loads(proc.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Readings(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.out = run([q for q, _ in CASES])
+
+    def test_there_are_at_least_60_requests(self):
+        self.assertGreaterEqual(len(CASES), 60)
+
+    def test_each_request_reads_as_expected(self):
+        for (q, want), got in zip(CASES, self.out["cases"]):
+            with self.subTest(q=q):
+                if isinstance(want, tuple) and want[0] == "reply":
+                    self.assertEqual(got["kind"], "reply", got)
+                    self.assertEqual(got["reply"], want[1])
+                elif isinstance(want, tuple) and want[0] == "outside":
+                    self.assertEqual(got["kind"], "reading", got)
+                    self.assertEqual(sorted(got["outside"]), sorted(want[1]))
+                else:
+                    self.assertEqual(got["kind"], "reading", got)
+                    self.assertEqual(got["outside"], [])
+                    self.assertEqual(sorted(got["changed"]), sorted(want), got)
+                    for k, v in want.items():
+                        if isinstance(v, str):
+                            self.assertEqual(got["settings"][k], v)
+                        else:
+                            self.assertAlmostEqual(got["settings"][k], v, places=2, msg=k)
+
+    def test_the_address_carries_the_reading_and_nothing_else(self):
+        # Only the sliders' own keys, each with a number or one of the sliders' fixed choices: no room for words.
+        allowed = {"rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables"}
+        choices = {"cap25", "csiro", "by_record", "plus5", "plus10", "low", "high"}
+        for (q, _), got in zip(CASES, self.out["cases"]):
+            if "query" not in got:
+                continue
+            with self.subTest(q=q):
+                for kv in filter(None, got["query"].split("&")):
+                    k, v = kv.split("=")
+                    self.assertIn(k, allowed)
+                    self.assertTrue(re.fullmatch(r"-?\d+(\.\d+)?", v) or v in choices, kv)
+                self.assertEqual(sorted(got["back"]), sorted(got["changed"]), "reading the address back gives the same settings")
+
+    def test_answers_are_the_sliders_own_estimate(self):
+        for (q, _), got in zip(CASES, self.out["cases"]):
+            if "answer" not in got or not got["answer"]["ready"]:
+                continue
+            with self.subTest(q=q):
+                self.assertAlmostEqual(got["answer"]["pct"], (got["direct"] - 1) * 100, places=9)
+
+    def test_csiro_settings_give_csiro_answer(self):
+        got = self.out["cases"][[q for q, _ in CASES].index("CSIRO's settings")]
+        # The page calls anything within 5 cents "the same as CSIRO's", as the sliders do.
+        self.assertLess(abs(got["answer"]["avg"] - json.loads(SITE.read_text())["base"]["average_cost"]), 0.05)
+
+    def test_both_ways_mirror_or_the_slider_end(self):
+        by_q = {q: got for (q, _), got in zip(CASES, self.out["cases"])}
+        ways = {w["key"]: w for w in by_q["What if borrowing cost 5% and transmission lines cost twice as much?"]["ways"]}
+        self.assertAlmostEqual(ways["rate"]["other"][0]["value"], 9)      # 2 points below CSIRO's 7%, so 2 above
+        self.assertFalse(ways["rate"]["other"][0]["end"])
+        self.assertAlmostEqual(ways["tx"]["other"][0]["value"], 0.75)     # the mirror, 0, is past the slider's end
+        self.assertTrue(ways["tx"]["other"][0]["end"])
+        gas = by_q["gas at $15 a gigajoule"]["ways"][0]["other"][0]
+        csiro_gas = json.loads(PAGE.read_text())["gen"]["CCGTgas"]["fuel_price"] if "CCGTgas" in json.loads(PAGE.read_text())["gen"] else None
+        if csiro_gas:
+            self.assertAlmostEqual(gas["value"], round(2 * csiro_gas - 15, 2), places=2)
+        nuc = {w["key"]: w for w in by_q["nuclear plants at $12,000 a kilowatt"]["ways"]}["nuclear"]
+        self.assertEqual(len(nuc["other"]), 3)  # the mirror cost and the two other first-plant choices
+        self.assertEqual([o["value"] for o in by_q["a carbon price of $100 a tonne"]["ways"][0]["other"]], [0])
+
+    def test_how_sure_uses_the_page_figure_until_the_page_has_figures_by_kind(self):
+        for got in self.out["cases"]:
+            if "sure" in got:
+                self.assertIn(got["sure"]["kind"], ("overall", "unknown"))
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class HowSure(unittest.TestCase):
+    def test_figures_by_kind_and_less_sure_where_untested(self):
+        acc = json.loads(ACCURACY.read_text())
+        sets = {k: {"count": v["count"], "worst": v["worst"]} for k, v in acc["sets"].items()}
+        levers = {k: {"count": v["count"], "worst": v["worst"]} for k, v in acc["levers"].items()}
+        out = run(["a 5% discount rate", "transmission lines costing twice as much", "a carbon price of $100 a tonne"],
+                  {"sets": sets, "levers": levers})
+        rate, tx, carbon = (c["sure"] for c in out["cases"])
+        pct = lambda w: max(0.1, -(-w * 1000 // 1) / 10)
+        self.assertEqual(rate["kind"], "kind")
+        self.assertAlmostEqual(rate["z"], pct(sets["S0"]["worst"]))
+        self.assertAlmostEqual(tx["z"], pct(max(sets["S0"]["worst"], levers["tx"]["worst"])))
+        self.assertAlmostEqual(carbon["z"], pct(sets["S1"]["worst"]))
+        levers["tx"]["count"] = 0
+        out = run(["transmission lines costing twice as much"], {"sets": sets, "levers": levers})
+        self.assertEqual(out["cases"][0]["sure"]["kind"], "less")
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Wording(unittest.TestCase):
+    SIDE = re.compile(r"\b(cheap|cheaper|cheapest|expensive|dear|dearer|realistic|unrealistic|better|best|worse|worst|should|must|"
+                      r"obviously|clearly|wrong|proves?|truth|winners?|losers?|favou?rs?)\b", re.I)
+
+    def test_no_words_that_take_a_side(self):
+        out = run([])
+        for w in out["words"]:
+            with self.subTest(w=w):
+                self.assertIsNone(self.SIDE.search(w), w)
+
+    def test_plain_words(self):
+        text = ASK.read_text()
+        for word in ("pyomo", "linopy", "HiGHS", "GAMS", "run_id"):
+            self.assertNotIn(word, text)
+
+
+class Privacy(unittest.TestCase):
+    def test_nothing_can_send_or_keep_the_words(self):
+        text = ASK.read_text()
+        for word in ("XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "localStorage", "sessionStorage", "document.cookie",
+                     "indexedDB", "navigator.clipboard", "postMessage", "import("):
+            self.assertNotIn(word, text, word)
+        calls = re.findall(r"fetch\(([^)]*)\)", text)
+        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"'])
+
+    def test_the_page_loads_the_box_and_the_estimator_is_shared(self):
+        html = (ROOT / "site" / "sliders.html").read_text()
+        self.assertIn('<script src="assets/ask.js" defer></script>', html)
+        self.assertIn('<link rel="stylesheet" href="assets/ask.css">', html)
+        self.assertLess(html.index("assets/sliders.js"), html.index("assets/ask.js"))
+        self.assertIn("window.SliderEstimate = api", SLIDERS.read_text())
+
+
+class MatchesTheSliders(unittest.TestCase):
+    def test_ranges_and_words_match_the_sliders_page(self):
+        html = (ROOT / "site" / "sliders.html").read_text()
+        js = ASK.read_text()
+        for sid, lo, hi, step in (("sl-rate", "3", "10", "0.5"), ("sl-gas", "9.34", "17.45", "0.01"), ("sl-tx", "0.75", "2", "0.05"),
+                                  ("sl-ren", "-1", "1", "0.05")):
+            self.assertIn(f'id="{sid}" min="{lo}" max="{hi}" step="{step}"', html, sid)
+        self.assertIn("rate: [3, 10, 0.5], gas: [9.34, 17.45, 0.01]", js)
+        self.assertIn("tx: [0.75, 2, 0.05], renewables: [-1, 1, 0.05]", js)
+        for label in ("Cost of borrowing (discount rate)", "Gas price", "How long power plants are paid off over", "How emissions are limited",
+                      "The first nuclear plants", "Nuclear build cost", "Cost of new transmission lines", "Solar, wind and battery build costs"):
+            self.assertIn(label, html)
+            self.assertIn(f'"{label}"', js)
+        for words in ("Built, no extra cost for being first", "Built, at CSIRO's extra cost for being first", "Built, the first costing more"):
+            self.assertIn(words, html)
+            self.assertIn(words, js)
+        sjs = SLIDERS.read_text()
+        for words in ("25 years at most", "CSIRO's: 20 to 40 years", "Every life 5 years longer", "Every life 10 years longer"):
+            self.assertIn(words, sjs)
+            self.assertIn(words, js)
+
+
+if __name__ == "__main__":
+    unittest.main()

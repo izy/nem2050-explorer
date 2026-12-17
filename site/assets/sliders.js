@@ -119,6 +119,7 @@
   }
 
   const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting };
+  if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ---------------------------------------------------------------- the page
