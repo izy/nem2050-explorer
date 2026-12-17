@@ -158,6 +158,34 @@ class Batch(unittest.TestCase):
         self.assertEqual(c["publish"], "no: the NUC re-check disagrees")
 
 
+class CompareWith(unittest.TestCase):
+    """A case whose test file names "compare_with" (C14: the final Step Change) is also measured from
+    that case; its change against the base is unchanged."""
+
+    def test_measured_from_the_named_case(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        nuc, records = tmp / "nuc", tmp / "records"
+        write_run(nuc / "Ren70", 32.4e9)
+        tests = copy.deepcopy(TESTS["tests"])
+        tests["C08"]["cases"]["2013"] = dict(tests["C08"]["cases"]["2012"], compare_with="2012")
+        tests["C08"]["cases"]["2013"]["intent"] = dict(tests["C08"]["cases"]["2012"]["intent"])
+        for case, obj in (("2012", 31.0e9), ("2013", 31.62e9)):
+            (records / f"Ren70-C08-{case}").mkdir(parents=True)
+            (records / f"Ren70-C08-{case}" / "record.json").write_text(json.dumps(RECORD))
+            write_run(nuc / f"Ren70-C08-{case}", obj, test={"weather_year": "2012"})
+        trial = copy.deepcopy(TRIAL)
+        trial["_name"] = "t.json"
+        out = ct.judge(trial, None, nuc, nuc / "Ren70", records, tests, "blob", ct.fixed_mix_thresholds())
+        c = {x["case"]: x for x in out["assumptions"][0]["cases"]}
+        self.assertNotIn("change_vs_compare_with", c["2012"])
+        m = c["2013"]["change_vs_compare_with"]
+        self.assertEqual(m["case"], "2012")
+        self.assertAlmostEqual(m["total_cost_pct"], (31.62 / 31.0 - 1) * 100, places=3)
+        self.assertAlmostEqual(c["2013"]["change_vs_base"]["total_cost_pct"], (31.62 / 32.4 - 1) * 100, places=3)
+        self.assertIn("2013 against C08 2012: total cost +620 $m a year (+2.00%)", ct.summary_md(out))
+
+
 class Site(unittest.TestCase):
     """build_site.py shows a NUC answer only with a builders match, and measures it from the NUC base."""
 

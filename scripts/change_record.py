@@ -213,6 +213,18 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         add("data:swapped", f"traces at the same {case['traces'].get('step_hours'):g} h steps, made by "
             f"{case['traces'].get('method')} of each step's half-hours (structural: "
             f"{sum(len(diff[p]) for p in weather):,} values)", 1, weather)
+    if case.get("demand"):
+        # C14: AEMO's demand for another scenario in place of CSIRO's (change T5). A data swap.
+        dw = [p for p in ("ElecDemand", "PeakDemand") if p in diff and p not in used]
+        log = case.get("demand_log") or {}
+        name = log.get("scenario_name") or case["demand"].get("scenario")
+        former = f" (formerly {log['former_name']})" if log.get("former_name") else ""
+        if dw:
+            add("data:swapped", f"demand from AEMO's 2026 ISP {name}{former} forecast (final traces, "
+                f"POE{log.get('poe', case['demand'].get('poe', 50))}, {log.get('financial_year', '2049-50')}"
+                + (f", {log['nem_twh']:.1f} TWh" if log.get("nem_twh") else "")
+                + ") in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped "
+                f"(structural: {sum(len(diff[p]) for p in dw):,} values)", 1, dw)
 
     # Forced builds: existing capacity placed where a first-of-a-kind project is sized, and paid for.
     foak = {k for k, v in pd1.get("FOAKProjCap", {}).items() if float(v) > 0}

@@ -30,6 +30,12 @@ def traces_built(case) -> bool:
     return (traces.default_dir() / traces.file_name(str(case.get("weather_year") or "2011"), step, method)).exists()
 
 
+
+def demand_built(case) -> bool:
+    import demand
+    return (demand.default_dir() / demand.file_name(case["demand"], str(case.get("weather_year") or "2011"))).exists()
+
+
 class Definitions(unittest.TestCase):
     def setUp(self):
         self.tests = ov.load()
@@ -48,8 +54,14 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"),
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("demand"),
                                     f"{tid} {name} changes nothing")
+                if c.get("demand"):
+                    import demand
+                    demand.check_spec(c["demand"])
+                if c.get("compare_with"):
+                    self.assertIn(c["compare_with"], t["cases"], f"{tid} {name}: compare_with names no case")
+                    self.assertTrue(ov.run_ready(t["cases"][c["compare_with"]]), f"{tid} {name}: compare_with is not run-ready")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
                     self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
@@ -137,7 +149,7 @@ class AgainstData(unittest.TestCase):
         for tid, t in tests["tests"].items():
             for name in t["cases"]:
                 c = ov.get_case(tests, tid, name)
-                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)):
+                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)) or (c.get("demand") and not demand_built(c)):
                     continue
                 sv = ov.apply_scalars(c, self.sv)
                 sem.scenario_param_data(self.raw, "Ren70", case=c, sv=sv)

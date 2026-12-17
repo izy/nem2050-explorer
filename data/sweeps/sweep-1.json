@@ -65,6 +65,8 @@
     {"name": "P12", "about": "Slider batch P12 (18 December 2026, standard tolerance): a carbon price in place of the target with transmission, build costs and gas, where the estimate sits closest to the 1% line; five stored, four held back",
      "cases": ["C11 tx_1_5_price_75", "C11 tx_1_75_price_40_gas_14", "C11 tx_1_25_price_35", "C12 renewables_m0_5_price_60_gas_15", "C20 price_55_gas_14", "C11 tx_1_4_price_45", "C11 tx_1_6_price_65_gas_15_5", "C12 renewables_p0_25_price_45_gas_15_5", "C20 price_50_gas_15"]},
     {"name": "P13", "about": "Slider batch P13 (18 December 2026, standard tolerance): six check-only runs on a carbon price in place of the target, spread across carbon prices and the other sliders, both ways; all held back, so they test the estimate without changing it",
-     "cases": ["C20 price_60_r4", "C20 price_130_gas_12_r8", "C12 renewables_p0_75_price_90", "C11 tx_1_75_price_120_gas_16", "C04 plus_5_price_70_gas_14_5", "C20 price_300_gas_15"]}
+     "cases": ["C20 price_60_r4", "C20 price_130_gas_12_r8", "C12 renewables_p0_75_price_90", "C11 tx_1_75_price_120_gas_16", "C04 plus_5_price_70_gas_14_5", "C20 price_300_gas_15"]},
+    {"name": "C14", "about": "Demand both ways (18 December 2026): AEMO's 2026 ISP demand from the final traces for Step Change (the comparison point; CSIRO used the draft's), Slower Growth (formerly Progressive Change) and Accelerated Transition (formerly Green Energy), built on the NUC by scripts/build_demand.py from the zips fetch-aemo-traces keeps. Base size, standard tolerance.",
+     "cases": ["C14 step_final", "C14 low", "C14 high"]}
   ]
 }
