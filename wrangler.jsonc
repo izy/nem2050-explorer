@@ -15,11 +15,13 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page"
   },
+  // 6:41 am Brisbane: start aemo-daily
   "triggers": {
-    "crons": ["41 20 * * *"]  // 6:41 am Brisbane: start aemo-daily
+    "crons": ["41 20 * * *"]
   },
+  // Keeps the timer's log line (GitHub's answer) in Workers Logs
   "observability": {
-    "enabled": true  // keeps the timer's log line (GitHub's answer) in Workers Logs
+    "enabled": true
   },
   "workers_dev": true,
   "preview_urls": false
