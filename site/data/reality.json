@@ -124,22 +124,29 @@
    "nearest": [
     {
      "case": "rez_record",
-     "label": "At the real-world record",
-     "full_label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+     "label": "At the record, 2024-25 dollars",
+     "full_label": "Costs at the real-world record in AEMO's 2024-25 dollars: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
      "status": "checked",
      "change_pct": 4.974,
      "annual_change_m": 1599.0,
      "average_cost": 133.74
+    },
+    {
+     "case": "rez_record_2026",
+     "label": "At the record, today's money",
+     "full_label": "Costs at the real-world record in today's money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
+     "status": "checked",
+     "change_pct": 5.642,
+     "annual_change_m": 1814.0,
+     "average_cost": 134.59
     }
    ],
-   "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7%: an estimate until a run backs it.",
+   "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer): +5.0%. At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times): +5.6%.",
    "size": {
     "basis": "at_record",
     "low_pct": 4.974,
-    "high_pct": 5.655,
-    "about_ends": [
-     "high"
-    ]
+    "high_pct": 5.642,
+    "about_ends": []
    },
    "money": [
     {
@@ -173,8 +180,8 @@
      "how": "Australian consumer prices (ABS) since 2023: ×1.11"
     }
    ],
-   "size_text": "+5.0% to about +5.7%",
-   "basis_text": "at the record; +5.7% is an estimate until a run backs it"
+   "size_text": "+5.0% to +5.6%",
+   "basis_text": "at the record"
   },
   {
    "id": "C08",
@@ -540,6 +547,19 @@
    ],
    "nearest": [
     {
+     "case": "cost_9060",
+     "label": "$9,060/kW for all (UAE)",
+     "full_label": "If every nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money",
+     "status": "checked",
+     "change_pct": -0.771,
+     "annual_change_m": -248.0,
+     "average_cost": 140.99,
+     "on_top_of": {
+      "label": "building the first plants at CSIRO's costs",
+      "change_pct": 11.441
+     }
+    },
+    {
      "case": "high",
      "label": "$24,000/kW for all",
      "full_label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
@@ -553,14 +573,12 @@
      }
     }
    ],
-   "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): about −0.8%, an estimate until a run backs it. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run.",
+   "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): −0.8%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +30.2%.",
    "size": {
     "basis": "record_range",
     "low_pct": -0.771,
     "high_pct": 20.329,
-    "about_ends": [
-     "low"
-    ]
+    "about_ends": []
    },
    "money": [
     {
@@ -594,8 +612,8 @@
      "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
     }
    ],
-   "size_text": "about −0.8% to +20.3%",
-   "basis_text": "across the record's range, on top of the first plants; −0.8% is an estimate until a run backs it"
+   "size_text": "−0.8% to +20.3%",
+   "basis_text": "across the record's range, on top of the first plants"
   },
   {
    "id": "C01",

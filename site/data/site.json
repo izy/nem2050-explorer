@@ -1117,6 +1117,84 @@
      }
     },
     {
+     "annual_change_m": -248.0,
+     "annual_change_pct": -0.771,
+     "average_cost_from_published": 140.99,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "case": "cost_9060",
+     "change_pct": -0.771,
+     "change_per_mwh": -0.982,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "text": "capital cost of large-scale nuclear × 0.943"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.943 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 down",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 5,959 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -0.982,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 9,060 $/kW before financing and its first-of-a-kind cost scaled to match (Barakah in the UAE, overnight, in 2026 money)."
+     },
+     "label": "If every nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money",
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "label": "building the first plants at CSIRO's costs",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 5.1e-05,
+      "nuc_run_id": "49961519530",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/slider-p6/results.json#C02/cost_9060",
+     "short": "$9,060/kW for all (UAE)",
+     "trace": {
+      "model_version": "23df7c6cf48d7767017f4f0ae4e606b0721e405c",
+      "test_file_version": "3707b2546ecbd6fe208463a2f0ba8eb89f551079",
+      "test_id": "C02/cost_9060"
+     }
+    },
+    {
      "annual_change_m": 6536.0,
      "annual_change_pct": 20.329,
      "average_cost_from_published": 167.88,
@@ -1203,7 +1281,7 @@
     20.329
    ],
    "short_title": "Nuclear build cost",
-   "tested": 2,
+   "tested": 3,
    "title": "What a nuclear plant costs to build",
    "why_it_matters": null
   },
@@ -2525,7 +2603,7 @@
       "expected_cost": "up",
       "label": "Dearer transmission at the record: renewable zone lines cost twice as much, as the first contracted zone did like for like, and new interconnectors 12% more, as VNI West's latest estimate does."
      },
-     "label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+     "label": "Costs at the real-world record in AEMO's 2024-25 dollars: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
      "mix_moves": [
       [
        "Solar",
@@ -2560,11 +2638,93 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-r-2026-12-16/results.json#C11/rez_record",
-     "short": "At the real-world record",
+     "short": "At the record, 2024-25 dollars",
      "trace": {
       "model_version": "d27dbe5fd83c4243a803c1ade7ed93150bb26d9f",
       "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
       "test_id": "C11/rez_record"
+     }
+    },
+    {
+     "annual_change_m": 1814.0,
+     "annual_change_pct": 5.642,
+     "average_cost_from_published": 134.59,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "rez_record_2026",
+     "change_pct": 5.642,
+     "change_per_mwh": 7.192,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "renewable zone transmission cost in 13 places × 2.13"
+       },
+       {
+        "kind": "cost:dearer",
+        "text": "interconnector cost in 32 places × 1.19"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 52 up, transmission capacity 32 up"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 7.19,
+     "emissions_mt": 55.11,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Dearer transmission at the record in 2026 money: renewable zone lines cost 2.126 times CSIRO's figure, as the first contracted zone did like for like, and new interconnectors 1.1867 times, as VNI West's latest estimate does; CSIRO's model uses AEMO's 2024-25 costs unchanged."
+     },
+     "label": "Costs at the real-world record in today's money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
+     "mix_moves": [
+      [
+       "Solar",
+       -1.6
+      ],
+      [
+       "Wind",
+       1.4
+      ],
+      [
+       "Gas",
+       1.0
+      ],
+      [
+       "Coal",
+       -0.9
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.68,
+      "Gas": 10.8,
+      "Hydro": 6.31,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.11,
+      "Wind": 52.1
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "49961519530",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/slider-p6/results.json#C11/rez_record_2026",
+     "short": "At the record, today's money",
+     "trace": {
+      "model_version": "23df7c6cf48d7767017f4f0ae4e606b0721e405c",
+      "test_file_version": "3707b2546ecbd6fe208463a2f0ba8eb89f551079",
+      "test_id": "C11/rez_record_2026"
      }
     }
    ],
@@ -2573,10 +2733,10 @@
    "id": "C11",
    "range_pct": [
     -1.64,
-    5.637
+    5.642
    ],
    "short_title": "Transmission cost",
-   "tested": 3,
+   "tested": 4,
    "title": "The cost of transmission lines",
    "why_it_matters": null
   },
@@ -6622,6 +6782,15 @@
    "Wind": 0.021
   },
   "data/results/slider-p2/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/slider-p6/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,

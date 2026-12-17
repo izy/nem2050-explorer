@@ -356,7 +356,7 @@
       "why": "$6,700 per kW: below the UAE's cost in 2026 money (about $9,100), so beyond the record"
      }
     ],
-    "summary": "On top of building the first plants: about −0.8% at the UAE's overnight cost in 2026 money (slider estimator, until a run backs it); +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money. Hinkley Point C's figure (about $31,000) hasn't been run."
+    "summary": "On top of building the first plants: −0.8% at the UAE's overnight cost in 2026 money; +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money. At Hinkley Point C's figure (about $31,000, the owner's estimate during construction): +30.2%."
    },
    "gap": {
     "case": "C02/cost_15000 (run for the sliders, not yet a published result)",
@@ -376,30 +376,21 @@
      }
     ],
     "nearest": [
+     "C02/cost_9060",
      "C02/high"
     ],
-    "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): about −0.8%, an estimate until a run backs it. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run."
+    "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): −0.8%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +30.2%."
    },
    "size": {
     "basis": "record_range",
     "low_pct": -0.771,
     "high_pct": 20.329,
     "cases": [
+     "C02/cost_9060",
      "C02/high"
     ],
     "on_top_of_first_plants": true,
-    "estimates": [
-     {
-      "end": "low",
-      "pct": -0.771,
-      "how": "slider estimator",
-      "setting": {
-       "nuclear": "csiro",
-       "nuclear_cost": 9060370.0
-      }
-     }
-    ],
-    "note": "On the overnight basis (CSIRO's figure leaves out interest during construction), the UAE's cost in 2026 money is about $9,100 per kW, about 5% below CSIRO's $9,606: the slider estimator gives about −0.8% there, an estimate until a run backs it. The $24,000 case is a little below Vogtle's overnight cost in 2026 money; Hinkley Point C's figure, the owner's estimate during construction (about $31,000), is above it and hasn't been run."
+    "note": "On the overnight basis (CSIRO's figure leaves out interest during construction), the UAE's cost in 2026 money is about $9,100 per kW, about 5% below CSIRO's $9,606: −0.8% there. The $24,000 case is a little below Vogtle's overnight cost in 2026 money. Both ends are finished plants' costs; Hinkley Point C's figure (about $31,000) is the owner's estimate during construction, not a final cost, so it is quoted (+30.2%) but doesn't set the size."
    },
    "in_2026_money": [
     {
@@ -1469,7 +1460,7 @@
       "change_pct": 0.11
      }
     ],
-    "summary": "+5.0% with zone lines 2.0 times and interconnectors 12% dearer, the record in 2024-25 dollars (published). At the record in 2026 money against the model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7% (slider estimator, until a run backs it). +5.6% with both kinds doubled (published). Zone lines alone across the like-for-like range: at most +3.1% to +5.4% (estimate)."
+    "summary": "+5.0% with zone lines 2.0 times and interconnectors 12% dearer, the record in 2024-25 dollars. +5.6% at the record in 2026 money against the model (zone lines 2.13 times, interconnectors 1.19 times). +5.6% with both kinds doubled. Zone lines alone across the like-for-like range: at most +3.1% to +5.4% (estimate)."
    },
    "gap": null,
    "confidence": "medium: one contracted zone, and the AER does not publish the split of EnergyCo's fees or the access-fee contribution to the core network",
@@ -1508,29 +1499,20 @@
      }
     ],
     "nearest": [
-     "C11/rez_record"
+     "C11/rez_record",
+     "C11/rez_record_2026"
     ],
-    "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7%: an estimate until a run backs it."
+    "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer): +5.0%. At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times): +5.6%."
    },
    "size": {
     "basis": "at_record",
     "low_pct": 4.974,
-    "high_pct": 5.655,
+    "high_pct": 5.642,
     "cases": [
-     "C11/rez_record"
+     "C11/rez_record",
+     "C11/rez_record_2026"
     ],
-    "estimates": [
-     {
-      "end": "high",
-      "pct": 5.655,
-      "how": "slider estimator",
-      "setting": {
-       "rez_scale": 2.126,
-       "tx_scale": 1.1867
-      }
-     }
-    ],
-    "note": "The published case is the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). CSIRO's model uses AEMO's 2024-25 transmission costs unchanged among its 2026-dollar costs, so at the record in 2026 money (zone lines 2.13 times, interconnectors 1.19 times) the slider estimator gives about +5.7%, an estimate until a run backs it."
+    "note": "The record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer) gives +5.0%. CSIRO's model uses AEMO's 2024-25 transmission costs unchanged among its 2026-dollar costs, so at the record in 2026 money (zone lines 2.13 times, interconnectors 1.19 times) it gives +5.6%."
    },
    "in_2026_money": [
     {
@@ -2767,7 +2749,7 @@
   "largest_in_range": [
    {
     "id": "C02",
-    "effect": "+20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money; about −0.8% at the UAE's overnight cost in 2026 money (an estimate until a run backs it), on top of the first plants"
+    "effect": "+20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money; −0.8% at the UAE's overnight cost in 2026 money, on top of the first plants"
    },
    {
     "id": "C08",
