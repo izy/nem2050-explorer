@@ -751,6 +751,54 @@
    "error_total": -1.6458119958055452e-11,
    "error_sums_vs_rows": 4.0860299308141517e-16,
    "error_reported": -2.973126829443675e-11
+  },
+  {
+   "system": "C20:price_45_gas_16",
+   "solved": 35155838313.55293,
+   "repriced": 35155838313.69362,
+   "error_total": 4.001782972759153e-12,
+   "error_sums_vs_rows": 1.7361314415371537e-15,
+   "error_reported": 1.192794827979634e-11
+  },
+  {
+   "system": "C20:price_60_gas_14_5",
+   "solved": 35197907173.863815,
+   "repriced": 35197907173.06296,
+   "error_total": -2.2752987556600775e-11,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": -2.4315070624681132e-11
+  },
+  {
+   "system": "C20:price_30_gas_15",
+   "solved": 34361647134.60997,
+   "repriced": 34361647134.425545,
+   "error_total": -5.367186074678827e-12,
+   "error_sums_vs_rows": -2.2203227049632374e-16,
+   "error_reported": 2.9101885977393886e-12
+  },
+  {
+   "system": "C20:price_80_gas_15_5",
+   "solved": 35982312676.5229,
+   "repriced": 35982312675.655716,
+   "error_total": -2.4100382535050535e-11,
+   "error_sums_vs_rows": -2.1203180017975227e-16,
+   "error_reported": -2.91831168487071e-11
+  },
+  {
+   "system": "C20:price_120_gas_14",
+   "solved": 36263387834.471825,
+   "repriced": 36263387835.129135,
+   "error_total": 1.8126008767857238e-11,
+   "error_sums_vs_rows": 4.2077671098667947e-16,
+   "error_reported": 2.6021741349229998e-11
+  },
+  {
+   "system": "C01:csiro_renewables_low_price_75",
+   "solved": 36987929913.70218,
+   "repriced": 36987929914.630196,
+   "error_total": 2.5089716152346023e-11,
+   "error_sums_vs_rows": -1.2376028421475306e-15,
+   "error_reported": 1.446291623217701e-11
   }
  ],
  "held_back": [
@@ -927,12 +975,12 @@
   {
    "system": "C20:price_55_gas_15_5",
    "solved": 35340250120.5094,
-   "estimate": 35435055017.72627,
-   "from": "C20:price_50",
-   "error": 0.002682632321321744,
+   "estimate": 35366442260.6431,
+   "from": "C20:price_45_gas_16",
+   "error": 0.0007411419003652477,
    "reported": 33591532488.999996,
-   "estimate_reported": 33812383939.906704,
-   "error_reported": 0.006574616712679857
+   "estimate_reported": 33373938692.409637,
+   "error_reported": -0.006477638275705724
   },
   {
    "system": "C04:by_record_r5_gas_15_5",
@@ -1037,12 +1085,12 @@
   {
    "system": "C01:csiro_renewables_m0_5_price_100",
    "solved": 38245325794.505066,
-   "estimate": 38300810740.57157,
-   "from": "C02:cost_25000_price_150",
-   "error": 0.0014507641107472874,
+   "estimate": 38275799142.95395,
+   "from": "C01:csiro_renewables_low_price_75",
+   "error": 0.0007967862167685167,
    "reported": 36436103432.0,
-   "estimate_reported": 36655850846.76343,
-   "error_reported": 0.0060310349918052605
+   "estimate_reported": 36441877068.2595,
+   "error_reported": 0.00015845921258495225
   },
   {
    "system": "C11:tx_1_5_price_50",
@@ -1077,12 +1125,12 @@
   {
    "system": "C20:price_40_gas_15_5",
    "solved": 34858938036.20884,
-   "estimate": 34940245060.81992,
-   "from": "C20:price_35_gas_high",
-   "error": 0.00233245845087502,
+   "estimate": 34862951878.23398,
+   "from": "C20:price_45_gas_16",
+   "error": 0.00011514527553792884,
    "reported": 33306319296.0,
-   "estimate_reported": 32953468835.5718,
-   "error_reported": -0.01059409949482398
+   "estimate_reported": 33373938692.409645,
+   "error_reported": 0.00203022723131601
   },
   {
    "system": "C01:csiro_by_record_price_100",
@@ -1203,6 +1251,46 @@
    "reported": 36949305296.0,
    "estimate_reported": 36900855958.4232,
    "error_reported": -0.0013112381190572057
+  },
+  {
+   "system": "C20:price_50_gas_16_5_r6",
+   "solved": 32773671147.37725,
+   "estimate": 32832902413.485588,
+   "from": "C20:price_45_gas_16",
+   "error": 0.0018072820051798638,
+   "reported": 31114850258.0,
+   "estimate_reported": 31008228972.721836,
+   "error_reported": -0.0034267008966482266
+  },
+  {
+   "system": "C20:price_70_gas_14",
+   "solved": 35260476782.19588,
+   "estimate": 35261090821.54076,
+   "from": "C20:price_75",
+   "error": 1.7414380091116583e-05,
+   "reported": 33749593342.0,
+   "estimate_reported": 33728936404.043133,
+   "error_reported": -0.0006120647957900132
+  },
+  {
+   "system": "C20:price_35_gas_14_5_r8",
+   "solved": 37043143936.62299,
+   "estimate": 37055069522.07807,
+   "from": "C20:low",
+   "error": 0.00032193772417053946,
+   "reported": 35514714649.0,
+   "estimate_reported": 35636496506.4862,
+   "error_reported": 0.0034290535258355926
+  },
+  {
+   "system": "C01:csiro_renewables_m0_25_price_50",
+   "solved": 37642893547.693726,
+   "estimate": 37654211341.22703,
+   "from": "C01:csiro_price_150_r10",
+   "error": 0.00030066215603119376,
+   "reported": 36598281943.0,
+   "estimate_reported": 36588466914.480736,
+   "error_reported": -0.0002681827670094088
   }
  ],
  "held_back_published": [
@@ -1234,8 +1322,8 @@
    "worst": 0.0028249378586200913
   },
   "renewables": {
-   "count": 10,
-   "worst": 0.0060310349918052605
+   "count": 11,
+   "worst": 0.003803298201163338
   },
   "life_by_record": {
    "count": 5,
@@ -1253,9 +1341,9 @@
    "ready": true
   },
   "S1": {
-   "count": 12,
-   "worst": 0.01059409949482398,
-   "ready": false
+   "count": 15,
+   "worst": 0.006477638275705724,
+   "ready": true
   },
   "S2": {
    "count": 12,
@@ -1263,21 +1351,21 @@
    "ready": true
   },
   "S3": {
-   "count": 13,
-   "worst": 0.0060310349918052605,
+   "count": 14,
+   "worst": 0.0026501519630732695,
    "ready": true
   }
  },
  "summary": {
   "self_worst": 1.505965612606885e-10,
-  "held_back_worst": 0.01059409949482398,
-  "held_back_mean": 0.001523853769534774,
-  "held_back_count": 45,
+  "held_back_worst": 0.006477638275705724,
+  "held_back_mean": 0.0012744245209765509,
+  "held_back_count": 49,
   "lowest_total_error": -2.478910272030022e-06,
-  "lowest_reported_error": -0.01059409949482398,
-  "under_1pct": false,
-  "shown_count": 36,
-  "shown_worst": 0.0060310349918052605,
+  "lowest_reported_error": -0.006477638275705724,
+  "under_1pct": true,
+  "shown_count": 52,
+  "shown_worst": 0.006477638275705724,
   "page_ok": true
  }
 }
