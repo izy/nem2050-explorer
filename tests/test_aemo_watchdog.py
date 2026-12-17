@@ -34,7 +34,7 @@ class FakeGitHub:
         if path.endswith(f"workflows/{wd.WORKFLOW}"):
             return {"state": self.state}
         if f"workflows/{wd.WORKFLOW}/runs" in path:
-            assert "status=completed" in path, "every finished run, not only those that ended green"
+            assert "status=" not in path, "every run, finished or not, not only those that ended green"
             return {"workflow_runs": [{"id": i, "event": e, "updated_at": iso(h)} for i, e, h, _ in self.runs]}
         if "/jobs" in path:
             rid = int(path.split("/runs/")[1].split("/")[0])
@@ -78,6 +78,12 @@ class Watchdog(unittest.TestCase):
                          extra_jobs={5: [{"name": "display", "conclusion": "failure"}]})
         self.assertEqual(wd.run(args(), api, NOW), 0)
         self.assertEqual(api.posts(), [], "no out-of-date issue for a display problem")
+
+    def test_a_finished_update_counts_while_a_later_job_still_runs(self):
+        api = FakeGitHub([(8, "workflow_dispatch", 0.5, "success")],
+                         extra_jobs={8: [{"name": "display", "conclusion": None, "status": "in_progress"}]})
+        self.assertEqual(wd.run(args(), api, NOW), 0)
+        self.assertEqual(api.posts(), [])
 
     def test_the_update_jobs_own_finish_time_is_used(self):
         class Timed(FakeGitHub):
