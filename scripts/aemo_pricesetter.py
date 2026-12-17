@@ -21,6 +21,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aemo import nemweb, pricesetter  # noqa: E402
 
+ACCOUNT_ID = "732e03784574ac9dc6ee07b3d0b380a4"  # as scripts/aemo/r2.py
+
 # Jobs that talk to AEMO; none may run alongside a price-setter fetch.
 AEMO_JOBS = [("izy/nem2050-explorer", "aemo-daily.yml"), ("izy/nem2050-explorer", "aemo-backfill.yml"),
              ("izy/nem2050-explorer-ops", "aemo-perishable.yml")]
@@ -54,6 +56,42 @@ def deadline_today(hhmm: str) -> datetime:
     return d if d > now else d + timedelta(days=1)
 
 
+def fetch_to_bucket(a, months: list[str], deadline) -> dict:
+    """Month by month: skip a month the bucket already holds complete (no AEMO request), else fetch it and
+    hand it over. The key is proven first with a small write and read-back, before any AEMO request."""
+    from aemo import handoff
+    bucket = handoff.Bucket.from_env(ACCOUNT_ID, a.to_bucket)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    probe, body = f"{a.prefix}runs/key-check-{stamp}.json", json.dumps({"at": stamp}).encode()
+    bucket.put_bytes(probe, body)
+    if bucket.get(probe) != body:
+        raise SystemExit("the bucket key could not write and read back a test file: nothing fetched")
+    down, up = pricesetter.handoff.Throttle(a.rate_kb * 1000), pricesetter.handoff.Throttle(a.rate_kb * 1000)
+    run = {"bucket": a.to_bucket, "prefix": a.prefix, "months": {}, "skipped": [], "refused": None, "stopped": None,
+           "started": stamp}
+    for month in months:
+        if deadline and datetime.now(timezone.utc) >= deadline:
+            run["stopped"] = "deadline"
+            break
+        if pricesetter.month_in_bucket(bucket, a.prefix, month):
+            run["skipped"].append(month)
+            continue
+        part = pricesetter.fetch([month], a.out, throttle=down, pause=a.pause_seconds, busy=busy)
+        run["months"].update(part["months"])
+        if part["refused"]:
+            run["refused"] = part["refused"]
+            pricesetter.refusal_marker(bucket, a.prefix, month, part["refused"], datetime.now(timezone.utc))
+            break
+        if part["stopped"]:
+            run["stopped"] = part["stopped"]
+            break
+        run["months"][month]["handed_over"] = pricesetter.upload_month(bucket, a.prefix, month, a.out, up)
+    run["bytes_down"], run["bytes_up"] = down.total, up.total
+    run["finished"] = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    bucket.put_bytes(f"{a.prefix}runs/{stamp}.json", json.dumps(run, indent=1).encode())
+    return run
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -68,6 +106,8 @@ def main(argv=None) -> int:
     f.add_argument("--rate-kb", type=float, default=250)
     f.add_argument("--pause-seconds", type=float, default=2.0)
     f.add_argument("--deadline", default="", help="HH:MM Brisbane: start no month after this")
+    f.add_argument("--to-bucket", default="", help="hand each month over through this bucket (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)")
+    f.add_argument("--prefix", default=pricesetter.INBOX_PREFIX)
     a = p.parse_args(argv)
     out, code = {}, 0
     try:
@@ -96,8 +136,12 @@ def main(argv=None) -> int:
                 months = pricesetter.list_months()
             else:
                 months = a.month
-            out = pricesetter.fetch(months, a.out, rate=a.rate_kb * 1000, pause=a.pause_seconds, busy=busy,
-                                    deadline=deadline_today(a.deadline) if a.deadline else None)
+            deadline = deadline_today(a.deadline) if a.deadline else None
+            if not a.to_bucket:
+                out = pricesetter.fetch(months, a.out, rate=a.rate_kb * 1000, pause=a.pause_seconds, busy=busy,
+                                        deadline=deadline)
+            else:
+                out = fetch_to_bucket(a, months, deadline)
             code = 3 if out["refused"] else 4 if out["stopped"] else 0
     except nemweb.Refused as err:
         out["refused"] = {"url": err.url, "code": err.code}

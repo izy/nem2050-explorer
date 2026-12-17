@@ -111,3 +111,154 @@ class PriceSetter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------- reading, checking, handing over and loading ----------
+
+import hashlib  # noqa: E402
+import io  # noqa: E402
+import zipfile  # noqa: E402
+from datetime import date, timedelta  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+import aemo_pricesetter  # noqa: E402
+import aemo_pricesetter_load  # noqa: E402
+from aemo import r2  # noqa: E402
+from test_aemo_handoff import MemBucket  # noqa: E402
+
+REGIONS5 = ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")
+
+
+def day_zip(day: date, drop_file=None, no_energy=None) -> bytes:
+    """A NemPriceSetter day: 288 interval files, an energy setter per region (one joint, one constraint)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for k in range(1, 289):
+            if k == drop_file:
+                continue
+            end = datetime(day.year, day.month, day.day, 4, 0) + timedelta(minutes=5 * k)
+            rows = []
+            for reg in REGIONS5:
+                if (k, reg) == no_energy:
+                    continue
+                unit = {"SA1": "UNITA,ENOF,3,UNITB,ENOF,2", "TAS1": "#SOME_CONSTRAINT"}.get(reg, f"G{reg}")
+                band = "202611150000001" if reg == "TAS1" else "3"
+                rows.append(f'<PriceSetting PeriodID="{end:%Y-%m-%dT%H:%M:%S}+10:00" RegionID="{reg}" Market="Energy" '
+                            f'Price="50.5" Unit="{unit}" DispatchedMarket="ENOF" BandNo="{band}" Increase="1" '
+                            f'RRNBandPrice="48" BandCost="50.5" />')
+                rows.append(f'<PriceSetting PeriodID="{end:%Y-%m-%dT%H:%M:%S}+10:00" RegionID="{reg}" Market="R6SE" '
+                            f'Price="0.1" Unit="F1" DispatchedMarket="R6SE" BandNo="1" Increase="-1" RRNBandPrice="0.1" BandCost="-0.1" />')
+            z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00.xml",
+                       '<?xml version="1.0" encoding="UTF-8"?>\n<SolutionAnalysis>' + "".join(rows) + "</SolutionAnalysis>")
+    return buf.getvalue()
+
+
+def fetched_month(root: str, month: str, days: int, drop_day=None, **kw) -> str:
+    """A month as the fetcher leaves it: out/<month>/ with the zips and a complete manifest."""
+    d = os.path.join(root, month)
+    os.makedirs(d, exist_ok=True)
+    files = []
+    y, m = int(month[:4]), int(month[5:7])
+    for i in range(1, days + 1):
+        if i == drop_day:
+            continue
+        day = date(y, m, i)
+        data = day_zip(day, **(kw if i == 2 else {}))
+        name = f"NemPriceSetter_{day:%Y%m%d}_xml.zip"
+        open(os.path.join(d, name), "wb").write(data)
+        files.append({"name": name, "bytes": len(data), "listed_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+    json.dump({"month": month, "complete": True, "files": files}, open(os.path.join(d, "manifest.json"), "w"))
+    return root
+
+
+class Loading(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_a_clean_month_loads_with_its_findings_recorded(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, no_energy=(10, "QLD1"))
+        rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
+        self.assertEqual(rec["problems"], [])
+        self.assertEqual(rec["surprises"], [])
+        self.assertEqual(rec["info"]["energy_without_setter"], {"count": 1, "first": ["2026-02-02 04:50 QLD1"]})
+        self.assertEqual(rec["info"]["joint_offers"], 28 * 288)
+        self.assertEqual(rec["info"]["constraint_deficits"], 28 * 288)
+        self.assertEqual(rec["stored_rows"], 28 * 288 * 10 - 2)  # that region-interval lacks both its rows
+        import duckdb
+        f = pricesetter.month_path(os.path.join(self.tmp, "store"), "2026-02")
+        first, band = duckdb.connect().execute(
+            f"SELECT min(PERIODID), max(BANDNO) FROM read_parquet('{f}', hive_partitioning=false)").fetchone()
+        self.assertEqual(first, datetime(2026, 2, 1, 4, 5), "interval end, market time")
+        self.assertEqual(band, 202611150000001, "a constraint's long number fits")
+        cov = json.load(open(os.path.join(self.tmp, "store", "coverage", "PRICESETTER", "2026-02.json")))
+        self.assertEqual(len(cov["days"]), 28)
+
+    def test_a_missing_day_or_interval_file_is_a_problem(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, drop_day=5, drop_file=7)
+        rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
+        self.assertEqual(sorted(p["kind"] for p in rec["problems"]), ["day missing", "intervals"])
+
+    def test_a_changed_file_or_an_incomplete_fetch_is_refused(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28)
+        p = os.path.join(src, "2026-02", "NemPriceSetter_20260203_xml.zip")
+        open(p, "ab").write(b"x")
+        with self.assertRaises(ValueError):
+            pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
+
+    def test_hand_over_then_load_from_the_inbox(self):
+        out = fetched_month(os.path.join(self.tmp, "out"), "2026-02", 28)
+        mem = MemBucket()
+        self.assertFalse(pricesetter.month_in_bucket(mem, "p/", "2026-02"))
+        sent = pricesetter.upload_month(mem, "p/", "2026-02", out)
+        self.assertEqual(sent["files"], 28)
+        self.assertTrue(pricesetter.month_in_bucket(mem, "p/", "2026-02"))
+        self.assertFalse(any(f.endswith(".zip") for f in os.listdir(os.path.join(out, "2026-02"))), "local copies removed")
+        pricesetter.refusal_marker(mem, "p/", "2026-03", {"code": 403}, datetime(2026, 12, 17, tzinfo=timezone.utc))
+        # The inbox as the loading job sees it.
+        inbox = r2.LocalBucket(os.path.join(self.tmp, "inbox"))
+        for k, v in mem.objects.items():
+            path = os.path.join(self.tmp, "inbox", *k.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "wb").write(v)
+        store_dir = os.path.join(self.tmp, "store")
+        a = SimpleNamespace(store=store_dir, months="ready", inbox_bucket="inbox", prefix="p/", record=os.path.join(self.tmp, "r.json"))
+        self.assertEqual(aemo_pricesetter_load.run(a, inbox), 0)
+        rec = json.load(open(a.record))
+        self.assertEqual(list(rec["months"]), ["2026-02"])
+        self.assertEqual(rec["markers"], ["20261217T000000Z-2026-03.json"])
+        self.assertTrue(os.path.exists(os.path.join(store_dir, "runs", "backfill", "refusals", "20261217T000000Z-2026-03.json")))
+        self.assertTrue(aemo_pricesetter_load.stored(store_dir, "2026-02"))
+        rec2 = (aemo_pricesetter_load.run(a, inbox), json.load(open(a.record)))[1]
+        self.assertEqual(rec2["months"], {}, "a stored month isn't loaded again")
+
+    def test_fetch_to_bucket_skips_months_already_handed_over_and_stops_at_a_refusal(self):
+        mem = MemBucket()
+        mem.objects["p/2026-01/manifest.json"] = json.dumps({"complete": True}).encode()
+        calls = []
+
+        def fake_fetch(months, out_dir, **kw):
+            calls.append(months[0])
+            if months[0] == "2026-03":
+                return {"months": {"2026-03": {}}, "refused": {"code": 403, "url": "u"}, "stopped": None}
+            fetched_month(out_dir, months[0], 3)
+            return {"months": {months[0]: {"complete": True}}, "refused": None, "stopped": None}
+        a = SimpleNamespace(to_bucket="inbox", prefix="p/", out=os.path.join(self.tmp, "out"), rate_kb=250, pause_seconds=2.0)
+        real_fetch = pricesetter.fetch
+        from aemo import handoff
+        real_from_env = handoff.Bucket.from_env
+        pricesetter.fetch = fake_fetch
+        handoff.Bucket.from_env = classmethod(lambda cls, acct, name: mem)
+        try:
+            run = aemo_pricesetter.fetch_to_bucket(a, ["2026-01", "2026-02", "2026-03", "2026-04"], None)
+        finally:
+            pricesetter.fetch = real_fetch
+            handoff.Bucket.from_env = real_from_env
+        self.assertEqual(run["skipped"], ["2026-01"])
+        self.assertEqual(calls, ["2026-02", "2026-03"], "nothing after the refusal")
+        self.assertEqual(run["refused"]["code"], 403)
+        self.assertTrue(pricesetter.month_in_bucket(mem, "p/", "2026-02"))
+        self.assertTrue(any(k.startswith("p/refusals/") for k in mem.objects))
+        self.assertTrue(any(k.startswith("p/runs/key-check-") for k in mem.objects), "key proven first")

@@ -141,3 +141,188 @@ def fetch(months: list[str], out_dir: str, *, deadline: datetime | None = None, 
     run["finished"] = now().isoformat(timespec="seconds")
     run["bytes_down"] = throttle.total
     return run
+
+
+# ---------- reading and loading (DuckDB, on a GitHub runner) ----------
+
+TABLE = "PRICESETTER"
+VERSION = 1
+REGIONS = ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")
+ATTRS = ("PeriodID", "RegionID", "Market", "Price", "Unit", "DispatchedMarket", "BandNo", "Increase",
+         "RRNBandPrice", "BandCost")
+# AEMO's attributes as columns, upper case as in its other tables, plus the trading day from the file name.
+COLUMNS = (("TRADINGDATE", "DATE"), ("PERIODID", "TIMESTAMP"), ("REGIONID", "VARCHAR"), ("MARKET", "VARCHAR"),
+           ("PRICE", "DOUBLE"), ("UNIT", "VARCHAR"), ("DISPATCHEDMARKET", "VARCHAR"), ("BANDNO", "BIGINT"),
+           ("INCREASE", "DOUBLE"), ("RRNBANDPRICE", "DOUBLE"), ("BANDCOST", "DOUBLE"))
+INTERVALS_PER_DAY = 288
+
+
+def _num(v, kind=float, field=""):
+    v = (v or "").strip()
+    if not v:
+        return None
+    try:
+        return kind(v)
+    except ValueError:
+        raise ValueError(f"{field}: {v!r} is not a number; the month is not loaded") from None
+
+
+def parse_day(path: str) -> tuple[list[tuple], dict]:
+    """One NemPriceSetter_YYYYMMDD_xml.zip: a row for each PriceSetting (an offer AEMO's dispatch engine
+    records as setting a region's price in a market for a 5-minute interval). PERIODID is the interval's
+    end in market time (AEST); UNIT is AEMO's field as given: usually a unit, sometimes several offers
+    jointly ("UNIT,MARKET,BAND,UNIT,MARKET,BAND"), and sometimes a constraint ("#NAME", with
+    DISPATCHEDMARKET GenericConstraintDeficit and a long number in BANDNO). Returns the rows and what
+    was found (files, surprises)."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+    m = FILE.match(os.path.basename(path))
+    trading = datetime.strptime(m.group(1), "%Y%m%d").date()
+    rows, surprises, files, empty = [], set(), 0, 0
+    with zipfile.ZipFile(path) as z:
+        for name in sorted(z.namelist()):
+            files += 1
+            root = ET.fromstring(z.read(name))
+            if root.tag != "SolutionAnalysis":
+                surprises.add(f"root element {root.tag}")
+            n = 0
+            for el in root:
+                if el.tag != "PriceSetting":
+                    surprises.add(f"element {el.tag}")
+                    continue
+                extra = set(el.attrib) - set(ATTRS)
+                if extra:
+                    surprises.add("new attributes " + ",".join(sorted(extra)))
+                t = datetime.fromisoformat(el.get("PeriodID"))
+                if t.utcoffset() != timedelta(hours=10):
+                    surprises.add(f"time offset {t.utcoffset()}")
+                t = t.astimezone(MARKET).replace(tzinfo=None) if t.tzinfo else t
+                rows.append((trading, t, el.get("RegionID"), el.get("Market"), _num(el.get("Price"), float, "Price"),
+                             el.get("Unit"), el.get("DispatchedMarket"), _num(el.get("BandNo"), int, "BandNo"),
+                             _num(el.get("Increase"), float, "Increase"), _num(el.get("RRNBandPrice"), float, "RRNBandPrice"),
+                             _num(el.get("BandCost"), float, "BandCost")))
+                n += 1
+            empty += n == 0
+    return rows, {"trading_day": trading.isoformat(), "files": files, "rows": len(rows), "files_without_rows": empty,
+                  "surprises": sorted(surprises)}
+
+
+def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
+    """Problems: a trading day missing, or a day without all 288 interval files, or a format surprise.
+    Recorded, not problems: interval-regions with no energy price setter, how the energy shares
+    ("Increase") add up (losses between regions mean they need not be exactly 1), and joint offers."""
+    import calendar
+    y, mo = int(month[:4]), int(month[5:7])
+    want = [f"{month}-{d:02d}" for d in range(1, calendar.monthrange(y, mo)[1] + 1)]
+    problems = [{"kind": "day missing", "day": d} for d in want if d not in days]
+    problems += [{"kind": "intervals", "day": d, "detail": f"{v['files']} of {INTERVALS_PER_DAY} interval files"}
+                 for d, v in sorted(days.items()) if v["files"] != INTERVALS_PER_DAY]
+    surprises = sorted({s for v in days.values() for s in v["surprises"]})
+    energy: dict = {}
+    for r in rows:
+        if r[3] == "Energy":
+            energy.setdefault((r[1], r[2]), []).append(r[8] or 0.0)
+    periods = sorted({r[1] for r in rows})
+    no_setter = [f"{p:%Y-%m-%d %H:%M} {reg}" for p in periods for reg in REGIONS if (p, reg) not in energy]
+    sums = [sum(v) for v in energy.values()]
+    return {"problems": problems, "surprises": surprises,
+            "info": {"rows": len(rows), "intervals": len(periods),
+                     "energy_without_setter": {"count": len(no_setter), "first": no_setter[:20]},
+                     "energy_share_sums": {"exactly_1": sum(abs(s - 1) < 0.005 for s in sums),
+                                           "within_0.9_to_1.1": sum(0.9 <= s <= 1.1 for s in sums), "all": len(sums)},
+                     "joint_offers": sum("," in (r[5] or "") for r in rows),
+                     "constraint_deficits": sum((r[5] or "").startswith("#") for r in rows),
+                     "units": len({r[5] for r in rows if r[5] and "," not in r[5] and not r[5].startswith("#")})}}
+
+
+def month_path(store_dir: str, month: str) -> str:
+    return os.path.join(store_dir, "parquet", TABLE, f"version={VERSION}", f"month={month}",
+                        f"month__NEMDE_{month.replace('-', '_')}.parquet")
+
+
+def load_month(month: str, src_dir: str, store_dir: str) -> dict:
+    """Read a month's fetched zips (src_dir/<month>/, checked against its manifest), check them, and write
+    the month's file and its coverage into the store. Returns the run record."""
+    import csv
+    import gzip
+    import tempfile
+    import duckdb
+    src = os.path.join(src_dir, month)
+    with open(os.path.join(src, "manifest.json")) as fh:
+        man = json.load(fh)
+    if not man.get("complete") or man.get("month") != month:
+        raise ValueError(f"{month}: the fetch is not complete ({man.get('stopped') or man.get('refused')})")
+    days, rows = {}, []
+    for f in man["files"]:
+        path = os.path.join(src, f["name"])
+        with open(path, "rb") as fh:
+            data = fh.read()
+        if len(data) != f["bytes"] or hashlib.sha256(data).hexdigest() != f["sha256"]:
+            raise ValueError(f"{f['name']}: not the file that was fetched")
+        r, info = parse_day(path)
+        days[info["trading_day"]] = info
+        rows += r
+    rec = {"kind": "aemo-pricesetter", "month": month, "table": TABLE, "version": VERSION,
+           "files": len(man["files"]), "source_bytes": sum(f["bytes"] for f in man["files"]),
+           "folder": man.get("folder"), **check_month(month, days, rows)}
+    out = month_path(store_dir, month)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        csv_path = os.path.join(tmp, "rows.csv.gz")
+        with gzip.open(csv_path, "wt", newline="") as fh:
+            csv.writer(fh).writerows(rows)
+        types = ", ".join(f"'{c}': '{t}'" for c, t in COLUMNS)
+        con = duckdb.connect()
+        con.execute("SET threads=2")
+        con.execute(f"COPY (SELECT * FROM read_csv('{csv_path}', header=false, columns={{{types}}}, nullstr='') "
+                    "ORDER BY PERIODID, REGIONID, MARKET, UNIT) "
+                    f"TO '{out}' (FORMAT parquet, COMPRESSION zstd, COMPRESSION_LEVEL 9, ROW_GROUP_SIZE 500000)")
+        stored = con.execute(f"SELECT count(*) FROM read_parquet('{out}')").fetchone()[0]
+        con.close()
+    if stored != len(rows):
+        raise RuntimeError(f"{month}: wrote {stored} rows of {len(rows)}")
+    rec["stored_rows"], rec["stored_bytes"] = stored, os.path.getsize(out)
+    cov = os.path.join(store_dir, "coverage", TABLE, f"{month}.json")
+    os.makedirs(os.path.dirname(cov), exist_ok=True)
+    with open(cov, "w") as fh:
+        json.dump({"month": month, "file": os.path.relpath(out, store_dir).replace(os.sep, "/"),
+                   "days": {d: {"files": v["files"], "rows": v["rows"]} for d, v in sorted(days.items())}}, fh, indent=1)
+    return rec
+
+
+# ---------- handing a fetched month over through a bucket (standard library) ----------
+
+INBOX_PREFIX = "nemde-pricesetter/"
+
+
+def month_in_bucket(bucket, prefix: str, month: str) -> bool:
+    """True when the bucket already holds this month's complete fetch (so no AEMO request is needed)."""
+    raw = bucket.get(f"{prefix}{month}/manifest.json")
+    return bool(raw) and json.loads(raw).get("complete") is True
+
+
+def upload_month(bucket, prefix: str, month: str, out_dir: str, throttle: handoff.Throttle | None = None) -> dict:
+    """Copy a completely fetched month (out_dir/<month>/) into the bucket: each zip unless already there at
+    its size, then the manifest last, so a manifest in the bucket means every file is there. Local copies
+    are removed once they are up."""
+    src = os.path.join(out_dir, month)
+    with open(os.path.join(src, "manifest.json"), "rb") as fh:
+        manifest = fh.read()
+    man = json.loads(manifest)
+    if not man.get("complete"):
+        raise ValueError(f"{month}: not completely fetched")
+    sent = 0
+    for f in man["files"]:
+        key = f"{prefix}{month}/{f['name']}"
+        path = os.path.join(src, f["name"])
+        if bucket.size(key) != f["bytes"]:
+            bucket.put(key, path, f["sha256"], throttle)
+            sent += f["bytes"]
+        os.remove(path)
+    bucket.put_bytes(f"{prefix}{month}/manifest.json", manifest)
+    return {"files": len(man["files"]), "bytes_sent": sent}
+
+
+def refusal_marker(bucket, prefix: str, month: str, refused: dict, now: datetime) -> None:
+    marker = {"month": month, "at": now.isoformat(timespec="seconds"), "run": "pricesetter-fetch", "refused": refused}
+    bucket.put_bytes(f"{prefix}refusals/{now:%Y%m%dT%H%M%SZ}-{month}.json", json.dumps(marker).encode())

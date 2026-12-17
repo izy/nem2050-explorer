@@ -1,0 +1,67 @@
+name: aemo-pricesetter-load
+
+# Loads AEMO's price-setter history (phase 4) into the bucket. Another machine fetches the files
+# politely from NEMWEB's NEMDE archive and leaves each month in a hand-over bucket with a manifest
+# (scripts/aemo/pricesetter.py); this job checks every file against the manifest, reads and checks each
+# month, writes parquet/PRICESETTER/version=1/month=<M>/ and coverage/PRICESETTER/<M>.json, and copies
+# the store up behind the 60 GB guard. It never contacts AEMO. By hand: months "ready" loads every
+# complete month not yet stored. Details in scripts/aemo_pricesetter_load.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "ready, or YYYY-MM,YYYY-MM"
+        required: true
+        default: ready
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aemo-pricesetter-load
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 60
+    env:
+      MONTHS: ${{ inputs.months }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Inputs
+        run: |
+          [[ "$MONTHS" == ready || "$MONTHS" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])(,20[0-9]{2}-(0[1-9]|1[0-2]))*$ ]] || { echo "months: ready or YYYY-MM[,YYYY-MM]"; exit 1; }
+          echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - name: Copy the bucket's listing down
+        run: python3 -I scripts/aemo_r2.py pull --store "$STORE" --window-days 1
+      - name: Load the price setters
+        id: load
+        run: |
+          set +e
+          python3 -I scripts/aemo_pricesetter_load.py --store "$STORE" --months "$MONTHS" --record record/run-record.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Copy the new files up (60 GB guard)
+        run: python3 -I scripts/aemo_r2.py push --store "$STORE" --reserve-gb 2 --out record/push.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 90
+          if-no-files-found: ignore
+      - name: Fail if a month needs a look
+        if: steps.load.outputs.rc != '0'
+        run: |
+          echo "load exit ${{ steps.load.outputs.rc }} (2: a check or a format surprise to review; clean months were still loaded)"
+          exit 1
