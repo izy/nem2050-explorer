@@ -1,0 +1,39 @@
+# Switches the data site's live panel off or on with no deploy: "off" puts the switch-off file
+# live/off.json in the public bucket, and the panel's timer then asks AEMO for nothing (within
+# 5 minutes); "on" removes it. Started by hand. The write key is in the aemo-data environment (main only).
+name: live-switch
+
+on:
+  workflow_dispatch:
+    inputs:
+      switch:
+        description: "off or on"
+        required: true
+        type: choice
+        options: ["off", "on"]
+
+permissions:
+  contents: read
+
+jobs:
+  switch:
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Switch
+        env:
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          SWITCH: ${{ inputs.switch }}
+        run: python3 -I scripts/live_switch.py "$SWITCH"

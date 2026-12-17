@@ -127,7 +127,7 @@ class Build(unittest.TestCase):
         keys = sorted(self.site.list(""))
         regions = ("nsw", "qld", "sa", "tas", "vic")
         self.assertEqual(keys, sorted([f"day/{r}/{DAY}.json" for r in regions] + [f"price/{r}/2026-11.json" for r in regions]
-                                      + [f"link/vic1-nsw1/{DAY}.json", "index.json", "status.json"]))
+                                      + [f"link/vic1-nsw1/{DAY}.json", "live/units.json", "index.json", "status.json"]))
         why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind", "day") == "day"}
         self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
         self.assertEqual((self.rec["days_written"], self.rec["written"]), (5, {"day": 5, "price": 5, "link": 1}))
@@ -185,6 +185,14 @@ class Build(unittest.TestCase):
         why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind") == "price"}
         self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
 
+    def test_live_panel_unit_list(self):
+        u = json.loads(self.site.get_bytes("live/units.json"))["units"]
+        self.assertEqual(u["COAL1"], ["nsw", "coal", "G"])
+        self.assertEqual(u["BATT1"], ["nsw", "battery", "B"])
+        self.assertEqual(u["PUMP1"], ["nsw", "other", "L"])
+        self.assertEqual(u["MOVER"], ["nsw", "hydro", "G"], "the newest registration decides the region")
+        self.assertIsNone(json.loads(self.site.get_bytes("status.json"))["aemo_refusal"], "no daily record, no pause")
+
     def test_interconnector_day(self):
         x = json.loads(self.site.get_bytes(f"link/vic1-nsw1/{DAY}.json"))
         self.assertEqual((x["link"], x["from"], x["to"], len(x["flow"])), ("VIC1-NSW1", "VIC1", "NSW1", 288))
@@ -199,6 +207,45 @@ class Build(unittest.TestCase):
         worker_rule = re.compile(r"^(?:[a-z0-9][a-z0-9-]{0,63}/){0,6}[a-z0-9][a-z0-9-]{0,63}\.(json|csv|png)$")
         for k in self.site.list(""):
             self.assertRegex(k, worker_rule)
+
+
+class LivePanel(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("node"), "needs node")
+    def test_the_panels_code_gives_the_day_files_figures(self):
+        from display import live_check
+        with tempfile.TemporaryDirectory() as t:
+            raw = r2.LocalBucket(os.path.join(t, "raw"))
+            make_raw(raw.root)
+            rec = live_check.run(raw, os.path.join(t, "store"), os.path.join(t, "out"), "2026-11")
+        self.assertEqual(rec["region_intervals_compared"], 288 * 5)
+        self.assertEqual({k: rec["over_tolerance"][k] for k in ("price", "demand", "net_imports")}, {"price": 0, "demand": 0, "net_imports": 0})
+        # The only differences: MOVER changed region at noon. The panel uses each unit's newest registration;
+        # the day files use the one in force at the time, so its 10 MW sits in the other region before noon.
+        self.assertEqual((rec["over_tolerance"]["mix"], rec["largest_difference"]["mix"]), (143 * 2, 10.0))
+
+    def test_switch_off_and_on(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import live_switch
+        with tempfile.TemporaryDirectory() as t:
+            site = r2.LocalBucket(os.path.join(t, "site"))
+            live_switch.switch(site, "off")
+            self.assertIn("live/off.json", site.list("live/"))
+            live_switch.switch(site, "on")
+            self.assertNotIn("live/off.json", site.list("live/"))
+            with self.assertRaises(SystemExit):
+                live_switch.switch(site, "maybe")
+
+
+class DailyRefusal(unittest.TestCase):
+    def test_the_newest_daily_record_decides(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw = r2.LocalBucket(os.path.join(t, "raw"))
+            self.assertIsNone(build.daily_refusal(raw))
+            raw.put_bytes("runs/daily/2026-12/900.json", json.dumps({"daily": {"refused": {"url": "u", "code": 403}}}).encode())
+            raw.put_bytes("runs/daily/2026-12/1000.json", json.dumps({"daily": {"refused": None}}).encode())
+            self.assertIsNone(build.daily_refusal(raw), "a later clean run clears it")
+            raw.put_bytes("runs/daily/2026-12/1001.json", json.dumps({"perishable": {"x": [{"refused": {"code": 429, "url": "v"}}]}}).encode())
+            self.assertEqual(build.daily_refusal(raw), {"record": "runs/daily/2026-12/1001.json", "code": 429, "url": "v"})
 
 
 class BeforeFiveMinuteSettlement(unittest.TestCase):
@@ -227,9 +274,10 @@ class BeforeFiveMinuteSettlement(unittest.TestCase):
 
     def test_public_names(self):
         ok = ["day/nsw/2026-11-15.json", "price/sa/2009-07.json", "link/vic1-nsw1/2010-01-02.json", "link/t-v-mnsp1/2026-12-01.json",
-              "index.json", "status.json"]
+              "index.json", "status.json", "live/now.json", "live/status.json", "live/units.json", "live/off.json"]
         bad = ["day/nsw/2026-11-15.csv", "price/nsw/2009.json", "link/VIC1-NSW1/2010-01-02.json", "raw/DISPATCHPRICE.parquet",
-               "parquet/DISPATCHPRICE/version=1/month=2026-11/a.parquet", "bids/all-units.json", "link/vic1-nsw1/2010-01.json"]
+               "parquet/DISPATCHPRICE/version=1/month=2026-11/a.parquet", "bids/all-units.json", "link/vic1-nsw1/2010-01.json",
+               "live/history.json", "live/now.csv"]
         for k in ok:
             self.assertRegex(k, build.SITE_KEYS)
         for k in bad:

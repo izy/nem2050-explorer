@@ -1,0 +1,261 @@
+// The grid right now: the data site's live panel (docs: the display plan's phase 5).
+//
+// A Cloudflare timer runs tick() two minutes after each 5-minute mark. Each run makes at most three
+// small requests to AEMO's NEMWEB, strictly one after another and never retried within the run:
+//   1. the dispatch folder's listing, to find the newest 5-minute dispatch file;
+//   2. that file, if it's new: each region's price and demand, and every interconnector's flow;
+//   3. taking turns: the unit output (SCADA) folder's listing, then, next run, the newest unit output
+//      file that listing named: the mix by fuel, every 10 minutes.
+// It sends its own user-agent. Any refusal (401, 403 or 429) stops it for at least 30 minutes; after
+// the first it carries on with the dispatch file alone, and each further refusal doubles the wait, up to
+// 12 hours. A timeout or a server error skips that 5 minutes only. It does nothing at all while the
+// switch-off file live/off.json is in the public bucket, or while the daily job has recorded a refusal
+// (status.json's aemo_refusal, copied there by the daily build). Every answer from AEMO is recorded in
+// live/status.json; the figures go to live/now.json, which the data route serves with "AEMO data
+// delayed" in place of any part that has grown too old.
+
+export const UA = "nem2050-explorer/live-panel (+https://nemdata.gencost2050.au)";
+export const DISPATCH_DIR = "https://nemweb.com.au/Reports/Current/DispatchIS_Reports/";
+export const SCADA_DIR = "https://nemweb.com.au/Reports/Current/Dispatch_SCADA/";
+export const REGIONS = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1: "vic" };
+export const GROUPS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
+export const LIMITS = { price_demand: 10, mix: 20 };  // minutes behind before "AEMO data delayed"
+const REFUSED = new Set([401, 403, 429]);
+const FIRST_PAUSE = 30, LONGEST_PAUSE = 12 * 60;  // minutes
+const TIMEOUT_MS = 15000;
+const TIME_NOTE = "NEM time (AEST, no daylight saving)";
+const LABEL = "AEMO's dispatch figures, without rooftop solar";
+
+// ------------------------------------------------------------------ reading AEMO's files
+
+// The newest file in a NEMWEB folder listing, by the 12-digit time in its name.
+export function newest(listing, prefix) {
+  const re = new RegExp(`${prefix}_(\\d{12})_\\d+\\.zip`, "gi");
+  let best = null;
+  for (const m of String(listing).matchAll(re)) {
+    const name = m[0].toUpperCase().replace(/\.ZIP$/, ".zip");
+    if (!best || m[1] > best.stamp || (m[1] === best.stamp && name > best.name)) best = { name, stamp: m[1] };
+  }
+  return best;
+}
+
+// The first file in a zip (AEMO's current reports hold one CSV each).
+export async function unzipFirst(buffer) {
+  const b = new Uint8Array(buffer), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let end = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i -= 1) {
+    if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error("not a zip file");
+  const cd = dv.getUint32(end + 16, true);
+  if (dv.getUint32(cd, true) !== 0x02014b50) throw new Error("zip: no central directory");
+  const method = dv.getUint16(cd + 10, true), size = dv.getUint32(cd + 20, true), local = dv.getUint32(cd + 42, true);
+  if (dv.getUint32(local, true) !== 0x04034b50) throw new Error("zip: no local header");
+  const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+  const data = b.subarray(start, start + size);
+  if (method === 0) return new TextDecoder().decode(data);
+  if (method !== 8) throw new Error(`zip: compression method ${method}`);
+  const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  return new TextDecoder().decode(out);
+}
+
+function fields(line) {
+  const out = [];
+  let cur = "", quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i += 1; } else quoted = false; } else cur += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { out.push(cur); cur = ""; } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+// The rows of the named tables in an AEMO CSV file ("I" rows name the columns, "D" rows carry data).
+export function tables(text, names) {
+  const want = names.map((n) => [n, `I,${n},`, `D,${n},`]);
+  const cols = {}, rows = {};
+  for (const n of names) rows[n] = [];
+  for (const line of String(text).split(/\r?\n/)) {
+    if (line[0] !== "I" && line[0] !== "D") continue;
+    for (const [n, i, d] of want) {
+      if (line.startsWith(i)) { cols[n] = fields(line).slice(4); break; }
+      if (line.startsWith(d) && cols[n]) {
+        const f = fields(line), o = {};
+        cols[n].forEach((c, k) => { o[c] = f[4 + k]; });
+        rows[n].push(o);
+        break;
+      }
+    }
+  }
+  return rows;
+}
+
+const nemTime = (s) => String(s || "").replace(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}).*$/, "$1-$2-$3T$4:$5");
+const num = (s) => (s === "" || s == null ? null : Number(s));
+const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+
+// Each region's price, demand and net imports, and each interconnector's flow, from a dispatch file.
+export function readDispatch(text) {
+  const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES"]);
+  const out = { interval: null, regions: {}, links: {} };
+  for (const r of t["DISPATCH,PRICE"]) {
+    const k = REGIONS[r.REGIONID];
+    if (!k || String(r.INTERVENTION) !== "0") continue;
+    out.interval = nemTime(r.SETTLEMENTDATE);
+    (out.regions[k] = out.regions[k] || {}).price = r2(num(r.RRP));
+  }
+  for (const r of t["DISPATCH,REGIONSUM"]) {
+    const k = REGIONS[r.REGIONID];
+    if (!k || String(r.INTERVENTION) !== "0") continue;
+    const o = (out.regions[k] = out.regions[k] || {});
+    o.demand = r1(num(r.TOTALDEMAND));
+    o.net_imports = r1(-num(r.NETINTERCHANGE));
+  }
+  for (const r of t["DISPATCH,INTERCONNECTORRES"]) {
+    if (String(r.INTERVENTION) !== "0") continue;
+    out.links[String(r.INTERCONNECTORID).toLowerCase()] = r1(num(r.MWFLOW));
+  }
+  return out;
+}
+
+// Output by fuel for each region from a unit output file, with the unit list from the daily build
+// ({DUID: [region, fuel group, G|L|B]}): the same rules as the day files. Units not on the list can't
+// be placed in a region, so they're left out and named.
+export function readScada(text, units) {
+  const t = tables(text, ["DISPATCH,UNIT_SCADA"]);
+  const out = { interval: null, regions: {}, left_out: [] };
+  for (const k of Object.values(REGIONS)) {
+    out.regions[k] = {};
+    for (const g of GROUPS) out.regions[k][g] = 0;
+    out.regions[k].charging = 0;
+  }
+  for (const r of t["DISPATCH,UNIT_SCADA"]) {
+    out.interval = nemTime(r.SETTLEMENTDATE);
+    const u = units[r.DUID], mw = num(r.SCADAVALUE) || 0;
+    if (!u) { out.left_out.push(r.DUID); continue; }
+    const [region, group, type] = u, o = out.regions[region];
+    if (!o) continue;
+    if (type === "L") o.charging -= Math.max(mw, 0);
+    else {
+      o[group in o ? group : "other"] += Math.max(mw, 0);
+      if (type === "B") o.charging += Math.min(mw, 0);
+    }
+  }
+  for (const o of Object.values(out.regions)) for (const k in o) o[k] = r1(o[k]);
+  out.left_out.sort();
+  return out;
+}
+
+// ------------------------------------------------------------------ the timer's run
+
+const isoNow = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+export function freshStatus() {
+  return { checked_at: null, off: false, paused: null, mode: "full", turn: 0, pause_until: null, refusals: 0,
+    last_refusal: null, dispatch: { file: null, interval: null, at: null }, scada: { next: null, file: null, interval: null, at: null },
+    left_out: [], requests: [] };
+}
+
+// One run. env.SITE is the public bucket; fetcher is fetch (tests pass their own).
+export async function tick(env, now = Date.now(), fetcher = fetch) {
+  const S = env.SITE;
+  const read = async (k) => { const o = await S.get(k); return o ? JSON.parse(await o.text()) : null; };
+  const st = Object.assign(freshStatus(), (await read("live/status.json")) || {});
+  const nowFile = (await read("live/now.json")) || { time: TIME_NOTE, label: LABEL };
+  st.checked_at = isoNow(now);
+  st.requests = [];
+  const save = async () => {
+    nowFile.time = TIME_NOTE; nowFile.label = LABEL;
+    nowFile.source = "AEMO NEMWEB current reports: DispatchIS (prices, demand, interconnectors), Dispatch SCADA (unit output)";
+    nowFile.credit = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+    await S.put("live/now.json", JSON.stringify(nowFile) + "\n", { httpMetadata: { contentType: "application/json; charset=utf-8" } });
+    await S.put("live/status.json", JSON.stringify(st) + "\n", { httpMetadata: { contentType: "application/json; charset=utf-8" } });
+    return st;
+  };
+
+  if (await S.head("live/off.json")) { st.off = true; return save(); }
+  st.off = false;
+  const build = await read("status.json");
+  if (build && build.aemo_refusal) { st.paused = "the daily update recorded a refusal from AEMO"; return save(); }
+  st.paused = null;
+  if (st.pause_until && now < Date.parse(st.pause_until)) { st.paused = "waiting after a refusal from AEMO"; return save(); }
+
+  // One request, recorded; a refusal or failure ends this run.
+  const ask = async (url, what) => {
+    const t0 = Date.now();
+    let res;
+    try {
+      res = await fetcher(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (e) {
+      st.requests.push({ what, ok: false, error: String(e && e.name || e), ms: Date.now() - t0 });
+      return { stop: true };
+    }
+    const body = res.ok ? await res.arrayBuffer() : null;
+    st.requests.push({ what, status: res.status, ms: Date.now() - t0, bytes: body ? body.byteLength : 0 });
+    if (REFUSED.has(res.status)) {
+      st.refusals += 1;
+      st.last_refusal = { at: isoNow(now), what, status: res.status };
+      const wait = st.refusals === 1 ? FIRST_PAUSE : Math.min(LONGEST_PAUSE, FIRST_PAUSE * 2 ** (st.refusals - 1));
+      st.pause_until = isoNow(now + wait * 60000);
+      st.paused = "waiting after a refusal from AEMO";
+      st.mode = "dispatch only";
+      return { stop: true };
+    }
+    if (!res.ok) return { stop: true };
+    return { body };
+  };
+
+  const list = await ask(DISPATCH_DIR, "dispatch listing");
+  if (list.stop) return save();
+  const latest = newest(new TextDecoder().decode(list.body), "PUBLIC_DISPATCHIS");
+  if (latest && latest.name !== st.dispatch.file) {
+    const f = await ask(DISPATCH_DIR + latest.name, "dispatch file");
+    if (f.stop) return save();
+    const d = readDispatch(await unzipFirst(f.body));
+    if (d.interval) {
+      nowFile.price_demand = { interval: d.interval, fetched_at: isoNow(now), regions: d.regions, links: d.links };
+      st.dispatch = { file: latest.name, interval: d.interval, at: isoNow(now) };
+    }
+  }
+  if (st.mode === "full") {
+    if (st.turn % 2 === 0) {
+      const l = await ask(SCADA_DIR, "unit output listing");
+      if (l.stop) return save();
+      const n = newest(new TextDecoder().decode(l.body), "PUBLIC_DISPATCHSCADA");
+      st.scada.next = n && n.name !== st.scada.file ? n.name : null;
+    } else if (st.scada.next) {
+      const f = await ask(SCADA_DIR + st.scada.next, "unit output file");
+      if (f.stop) return save();
+      const units = ((await read("live/units.json")) || {}).units || {};
+      const m = readScada(await unzipFirst(f.body), units);
+      if (m.interval) {
+        nowFile.mix = { interval: m.interval, fetched_at: isoNow(now), regions: m.regions, units_left_out: m.left_out.length };
+        st.scada = { next: null, file: st.scada.next, interval: m.interval, at: isoNow(now) };
+        st.left_out = m.left_out.slice(0, 50);
+      }
+    }
+    st.turn += 1;
+  }
+  return save();
+}
+
+// ------------------------------------------------------------------ serving the figures
+
+// now.json as visitors get it: any part older than its limit, or everything after a refusal, switch-off
+// or pause, becomes "AEMO data delayed" with the time of the last good figures, and no numbers.
+export function serveNow(nowFile, status, now = Date.now()) {
+  const out = { time: nowFile.time || TIME_NOTE, label: nowFile.label || LABEL, source: nowFile.source, credit: nowFile.credit };
+  const held = status && (status.off || status.paused);
+  for (const part of ["price_demand", "mix"]) {
+    const p = nowFile[part];
+    if (!p || !p.interval) { out[part] = { delayed: true, last_good: null }; continue; }
+    const behind = (now - (Date.parse(p.interval + ":00+10:00") - 5 * 60000)) / 60000;
+    out[part] = held || behind > LIMITS[part] ? { delayed: true, last_good: p.interval } : p;
+  }
+  if (nowFile.mix && nowFile.mix.units_left_out != null && !out.mix.delayed) out.mix.units_left_out = nowFile.mix.units_left_out;
+  return out;
+}
