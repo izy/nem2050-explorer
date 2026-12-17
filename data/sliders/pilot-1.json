@@ -359,6 +359,25 @@
     "C11:tx_1_25_renewables_p0_5_by_record",
     "C02:cost_15000_tx_1_5_renewables_m0_5_price_100"
    ]
+  },
+  "batch_p8": {
+   "about": "Slider batch P8 (17 December 2026): the plant-life steps other than real-world lives with a carbon price and with nuclear (none tested there yet), CSIRO's lives plus 10 years held back for the first time, the other two nuclear buttons with a carbon price, and gas with nuclear; four stored, eight held back (data/sliders/pilot-1.json)",
+   "stored": [
+    "C04:low_price_100",
+    "C04:plus_10_price_100",
+    "C01:csiro_cap25",
+    "C01:csiro_plus_10_price_150"
+   ],
+   "held_back": [
+    "C04:plus_10_r5",
+    "C04:plus_5_price_50",
+    "C01:csiro_plus_5",
+    "C01:csiro_cap25_price_100",
+    "C01:low_price_100",
+    "C01:high_price_150",
+    "C01:csiro_gas_15_5_r10",
+    "C01:csiro_price_100_gas_13"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -1662,6 +1681,128 @@
     "carbon": 100.0
    },
    "source": "batch P7"
+  },
+  "C04:low_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "life": "cap25",
+    "carbon": 100.0
+   },
+   "source": "batch P8"
+  },
+  "C04:plus_10_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "life": {
+     "plus": 10
+    },
+    "carbon": 100.0
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_cap25": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "life": "cap25"
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_plus_10_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "life": {
+     "plus": 10
+    },
+    "carbon": 150.0
+   },
+   "source": "batch P8"
+  },
+  "C04:plus_10_r5": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "life": {
+     "plus": 10
+    },
+    "rate": 0.05
+   },
+   "source": "batch P8"
+  },
+  "C04:plus_5_price_50": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "life": {
+     "plus": 5
+    },
+    "carbon": 50.0
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_plus_5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "life": {
+     "plus": 5
+    }
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_cap25_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "life": "cap25",
+    "carbon": 100.0
+   },
+   "source": "batch P8"
+  },
+  "C01:low_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "low",
+    "carbon": 100.0
+   },
+   "source": "batch P8"
+  },
+  "C01:high_price_150": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "high",
+    "carbon": 150.0
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_gas_15_5_r10": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "gas": 15.5,
+    "rate": 0.1
+   },
+   "source": "batch P8"
+  },
+  "C01:csiro_price_100_gas_13": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 100.0,
+    "gas": 13.0
+   },
+   "source": "batch P8"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
