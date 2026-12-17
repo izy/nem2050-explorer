@@ -21,10 +21,11 @@ def iso(hours_ago):
 
 
 class FakeGitHub:
-    """runs: (id, event, hours ago, update job conclusion), newest first; all concluded success."""
+    """runs: (id, event, hours ago, update job conclusion), newest first; extra_jobs: run id -> more jobs."""
 
-    def __init__(self, runs, state="active", issues=()):
+    def __init__(self, runs, state="active", issues=(), extra_jobs=None):
         self.runs, self.state, self.issues = runs, state, list(issues)
+        self.extra_jobs = extra_jobs or {}
         self.calls = []
         self.next_issue = 50
 
@@ -33,12 +34,13 @@ class FakeGitHub:
         if path.endswith(f"workflows/{wd.WORKFLOW}"):
             return {"state": self.state}
         if f"workflows/{wd.WORKFLOW}/runs" in path:
-            assert "status=success" in path
+            assert "status=completed" in path, "every finished run, not only those that ended green"
             return {"workflow_runs": [{"id": i, "event": e, "updated_at": iso(h)} for i, e, h, _ in self.runs]}
         if "/jobs" in path:
             rid = int(path.split("/runs/")[1].split("/")[0])
             upd = next(u for i, _, _, u in self.runs if i == rid)
-            return {"jobs": [{"name": "gate", "conclusion": "success"}, {"name": "update", "conclusion": upd}]}
+            return {"jobs": [{"name": "gate", "conclusion": "success"}, {"name": "update", "conclusion": upd}]
+                    + self.extra_jobs.get(rid, [])}
         if "issues?state=open" in path:
             return [{"number": 7, "pull_request": {}, "title": wd.TITLE}] + \
                 [i for i in self.issues if i.get("state", "open") == "open"]
@@ -69,6 +71,27 @@ class Watchdog(unittest.TestCase):
         api = FakeGitHub([(3, "workflow_dispatch", 2.5, "success")])
         self.assertEqual(wd.run(args(), api, NOW), 0)
         self.assertEqual(api.posts(), [], "no issue when current")
+
+    def test_a_failed_later_job_does_not_hide_a_good_update(self):
+        # The update finished 2.5 hours ago; a later job in the same run failed, so the run is red.
+        api = FakeGitHub([(5, "workflow_dispatch", 2.0, "success")],
+                         extra_jobs={5: [{"name": "display", "conclusion": "failure"}]})
+        self.assertEqual(wd.run(args(), api, NOW), 0)
+        self.assertEqual(api.posts(), [], "no out-of-date issue for a display problem")
+
+    def test_the_update_jobs_own_finish_time_is_used(self):
+        class Timed(FakeGitHub):
+            def __call__(self, path, token=None, method="GET", body=None):
+                out = super().__call__(path, token, method, body)
+                if "/jobs" in path:
+                    for j in out["jobs"]:
+                        if j["name"] == "update":
+                            j["completed_at"] = iso(25)
+                return out
+        # The run itself was last touched 1 hour ago (a later job), but the update finished 25 hours ago.
+        api = Timed([(6, "workflow_dispatch", 1, "success")])
+        self.assertEqual(wd.run(args(), api, NOW), 1)
+        self.assertIn("last completed on Thu 17 Dec 2026, 8:17 am Brisbane time", api.issues[0]["body"])
 
     def test_a_skipped_run_does_not_count(self):
         # Today's only success skipped (gate); the last real update was 26.5 hours ago.
