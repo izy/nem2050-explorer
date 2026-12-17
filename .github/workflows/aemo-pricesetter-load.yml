@@ -26,7 +26,7 @@ jobs:
   load:
     runs-on: ubuntu-24.04
     environment: aemo-data   # the R2 keys: an Environment only main can use
-    timeout-minutes: 60
+    timeout-minutes: 150
     env:
       MONTHS: ${{ inputs.months }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
