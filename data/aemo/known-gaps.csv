@@ -81,5 +81,3 @@ BIDPEROFFER_D,2024-04,Not in AEMO's monthly archive (whole archive listed 16 Dec
 BIDPEROFFER_D,2024-05,Not in AEMO's monthly archive (whole archive listed 16 Dec 2026); phase 2 rebuilds it from the bid revision tables,Claude (AEMO data side chat) 17 Dec 2026
 BIDPEROFFER_D,2024-06,Not in AEMO's monthly archive (whole archive listed 16 Dec 2026); phase 2 rebuilds it from the bid revision tables,Claude (AEMO data side chat) 17 Dec 2026
 BIDPEROFFER_D,2024-07,Not in AEMO's monthly archive (whole archive listed 16 Dec 2026); phase 2 rebuilds it from the bid revision tables,Claude (AEMO data side chat) 17 Dec 2026
-DISPATCHCASESOLUTION,2009-11-20,AEMO's monthly archive has 270 of 288 intervals; the other dispatch tables are complete that day,Claude (AEMO data side chat) 17 Dec 2026
-DISPATCHCASESOLUTION,2009-12-31,AEMO's monthly archive has 279 of 288 intervals; the other dispatch tables are complete that day,Claude (AEMO data side chat) 17 Dec 2026
