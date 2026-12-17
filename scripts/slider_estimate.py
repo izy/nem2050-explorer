@@ -416,6 +416,9 @@ def cmd_page(args) -> int:
     if acc.exists():
         a = json.loads(acc.read_text())
         page["accuracy"] = a["summary"]
+        # By combination of limits and by slider, so the ask box can state the figure for a visitor's own kind of setting.
+        page["accuracy_sets"] = {k: {"count": v["count"], "worst": v["worst"]} for k, v in a.get("sets", {}).items()}
+        page["accuracy_levers"] = {k: {"count": v["count"], "worst": v["worst"]} for k, v in a.get("levers", {}).items()}
         page["sets_ready"] = {k: v["ready"] for k, v in a.get("sets", {}).items()}
         page["ready"] = {lev: bool(page["accuracy"].get("page_ok")) and v["count"] > 0 and v["worst"] < 0.01
                          for lev, v in a.get("levers", {}).items()}

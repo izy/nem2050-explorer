@@ -1,0 +1,741 @@
+"use strict";
+// The ask box on the sliders page (sliders.html). A visitor types what they want modelled; fixed rules,
+// run here in the browser, read it as slider settings; the page shows that reading, with CSIRO's setting
+// on each line, and answers only after the visitor confirms it. The answer is the sliders' own estimate
+// (sliders.js), shown with each change on its own in both directions and how sure it is.
+// The typed words never leave the browser and are never put in the page address: only the confirmed
+// settings are, in the sliders' own address format. tests/test_ask.py checks the readings and the wording.
+(function () {
+  // ------------------------------------------------------------ the words the page shows
+  // Kept together so tests/test_ask.py can check none of them takes a side.
+  const TEXT = {
+    title: "Ask in your own words",
+    label: "What do you want modelled?",
+    placeholder: "What if borrowing cost 5% and transmission lines cost twice as much?",
+    read: "Read it",
+    examples: "For example:",
+    privacy: "Your words stay in your browser: they're read here and never sent or kept.",
+    heading: "Here's how we read your question",
+    everythingElse: "Everything else stays at CSIRO's settings.",
+    nothingChanged: "Everything stays at CSIRO's settings.",
+    yes: "Yes, show the answer",
+    notQuite: "Not quite",
+    notQuiteHint: "Try other words, or set the sliders below yourself.",
+    nearest: "Show the nearest the sliders reach",
+    outside: (lo, hi) => `outside the range this slider covers (${lo} to ${hi})`,
+    rounded: "rounded to the slider's nearest step",
+    unread: (bits) => `We couldn't read this part: ${bits}.`,
+    asked: "You asked for",
+    askedNearest: "The nearest the sliders reach",
+    answer: (avg, d, base, pct) => Math.abs(d) < 0.05
+      ? `With these settings, the 2050 grid costs ${avg} per MWh, the same as CSIRO's ${base}.`
+      : `With these settings, the 2050 grid costs ${avg} per MWh, ${d} than CSIRO's ${base} (${pct}).`,
+    noClear: (z) => `That's inside the estimate's tested accuracy (within ${z}%), so it's no clear change from CSIRO's answer.`,
+    notReady: "These settings aren't on the sliders yet: they're still being checked.",
+    eachWay: "Each change on its own, both ways",
+    forComparison: "for comparison,",
+    sure: (z) => `How sure: tested against full runs kept aside, within ${z}% for these kinds of settings.`,
+    sureOverall: (z) => `How sure: tested against full runs kept aside, within ${z}% across every kind of setting tested.`,
+    lessSure: (z) => `How sure: less sure. This combination hasn't been tested against full runs yet; across the kinds that have, the estimate was within ${z}%.`,
+    sureUnknown: "How sure: how close the estimate gets is still being checked.",
+    again: "Ask something else",
+    moved: "You've moved the sliders since; the answer beside them is for their settings now.",
+    reply: {
+      empty: "Type what you'd like to change, for example a discount rate, a gas price or a carbon price.",
+      unread: "We couldn't read that.",
+      smr: "The model's nuclear option is a large plant, so small modular reactors aren't on the sliders.",
+      bills: "The explorer works out what the 2050 grid costs to build and run, not household bills.",
+      now: "That's about the grid now. The explorer models the grid in 2050.",
+      years: "The model is Australia's main grid in 2050, so other years aren't on the sliders.",
+      places: "The model is Australia's main grid (the NEM) in 2050, so other places aren't on the sliders.",
+      untested: "The explorer doesn't test that yet. The reality check lists the arguments its tests don't cover yet, two from each side.",
+      untestedLink: "See what isn't covered yet",
+      target: "The sliders keep CSIRO's rule (fossil fuels make 30% of power) or swap it for a carbon price. Other targets aren't on the sliders.",
+      view: "The explorer shows what changes when an assumption changes; it doesn't take sides. Try a change to one of the sliders.",
+      hidden: "That slider isn't shown yet: it's still being checked.",
+    },
+    sharedSlider: "Solar, wind and batteries move together on this slider.",
+  };
+
+  const EXAMPLES = ["a 5% discount rate", "nuclear plants at $12,000 a kilowatt", "solar and wind at GenCost's lowest costs",
+    "a carbon price of $100 a tonne", "gas at $15 a gigajoule", "transmission lines costing twice as much"];
+
+  // ------------------------------------------------------------ what the sliders reach
+  const GAS_LOW = 9.3386865119637, GAS_HIGH = 17.44741429983381;  // as sliders.js: GenCost's low and high 2050 gas prices
+  const LIFE_VALUE = { cap25: "cap25", csiro: "csiro", by_record: "by_record", plus5: { plus: 5 }, plus10: { plus: 10 } };
+  const LIFE_WORDS = { cap25: "25 years at most", csiro: "CSIRO's: 20 to 40 years",
+    by_record: "Real-world lives: coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO",
+    plus5: "Every life 5 years longer", plus10: "Every life 10 years longer" };
+  const NUC_WORDS = { none: "Not built", low: "Built, no extra cost for being first", csiro: "Built, at CSIRO's extra cost for being first",
+    high: "Built, the first costing more" };
+  const NUC_SHORT = { low: "no extra cost for being first", csiro: "CSIRO's extra cost for being first", high: "the first costing more" };
+  const LIFE_SHORT = { cap25: "25 years at most", csiro: "CSIRO's lives", by_record: "real-world lives", plus5: "every life 5 years longer",
+    plus10: "every life 10 years longer" };
+  const LABEL = { rate: "Cost of borrowing (discount rate)", gas: "Gas price", life: "How long power plants are paid off over",
+    carbon: "How emissions are limited", nuclear: "The first nuclear plants", nuclear_cost: "Nuclear build cost",
+    tx: "Cost of new transmission lines", renewables: "Solar, wind and battery build costs" };
+  const NUCLEAR_TESTED_HIGH = 24000;  // $/kW; dearer than this has its own held-back check (slider_estimate.py)
+
+  function carbonSteps() {
+    const c = [];
+    for (let v = 0; v <= 510; v += 10) c.push(v);
+    for (const v of [35, 40, 316, 517]) if (!c.includes(v)) c.push(v);
+    return c.sort((a, b) => a - b);
+  }
+
+  function context(D, site) {
+    const nr = D.nuclear_cost_range || [6700, 24000];
+    return {
+      D, base: site.base.average_cost,
+      csiro: { rate: D.scalars.DiscountRate * 100, gas: D.gen[D.levers.gas_technologies[0]].fuel_price, life: "csiro", carbon: null,
+        nuclear: "none", nuclear_cost: D.levers.nuclear_cost_csiro / 1000, tx: 1, renewables: 0 },
+      range: { rate: [3, 10, 0.5], gas: [9.34, 17.45, 0.01], nuclear_cost: [nr[0], nr[1], 1], tx: [0.75, 2, 0.05], renewables: [-1, 1, 0.05] },
+      carbon: carbonSteps(),
+      life: D.life_steps || ["cap25", "csiro", "plus5", "plus10"],
+      ready: D.ready || {},
+      marks: (D.real_world || []).filter((r) => r.slider === "sl-nuccost" && r.at != null),
+    };
+  }
+
+  // ------------------------------------------------------------ reading the words
+  const NUM = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)`;
+  const SCALE = String.raw`(?:\s?(k|thousand|m|million|bn|billion)\b)?`;
+  const WORD_NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15,
+    twenty: 20, "twenty-five": 25, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+
+  function normalise(text) {
+    let t = " " + String(text || "").toLowerCase() + " ";
+    t = t.replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[\u2013\u2014\u2212]/g, "-").replace(/\s+/g, " ");
+    t = t.replace(/\b(a|au|aud)\s?\$/g, "$").replace(/\baud\s?(?=\d)/g, "$");
+    t = t.replace(/\bper ?cent\b|\bpercent\b|\bpct\b/g, "%");
+    const words = Object.keys(WORD_NUM).sort((a, b) => b.length - a.length).join("|");
+    t = t.replace(new RegExp(String.raw`\b(${words})\b(?=\s?(%|years?|times|dollars?|per|a tonne|points?))`, "g"), (m) => String(WORD_NUM[m]));
+    t = t.replace(new RegExp(NUM + String.raw`\s?(k|thousand|million|billion)?\s?(?:australian )?dollars?\b`, "g"),
+      (m, n, s) => `$${n}${s ? " " + s : ""}`);
+    t = t.replace(/\b(in|by|for|at|around|from) 2050\b|\b2050'?s?\b/g, " ");
+    t = t.replace(/\bco2\b|\bco2e\b/g, " ");
+    return t.replace(/\s+/g, " ");
+  }
+
+  const num = (s) => Number(String(s).replace(/,/g, ""));
+  const scaled = (n, s) => n * ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, bn: 1e9, billion: 1e9 }[s] || 1);
+  const UNIT = (u) => /^(gj|gigajoules?)$/.test(u) ? "gj" : /^(kw|kilowatts?)$/.test(u) ? "kw" : /^(mw|megawatts?)$/.test(u) ? "mw"
+    : /^(t|tonnes?|tons?)$/.test(u) ? "t" : /^(kwh|mwh|kilowatt[- ]hours?|megawatt[- ]hours?)$/.test(u) ? "energy" : null;
+  const DOWN = "cheaper|lower|less|down|fall|falls|drop|drops|cut|decrease|smaller|reduction|off|below";
+  const UP = "dearer|higher|more expensive|more costly|costlier|more|up|rise|rises|increase|bigger|above|extra";
+
+  // Values in the words: each with its kind and where it sits.
+  const TOKENS = [
+    ["nuc_low", /\b(no extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
+    ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
+    ["nuc_csiro", /\bcsiro'?s extra cost( for being first)?\b/g, () => ({})],
+    ["nuc_none", /\b(not built|no nuclear|without nuclear|nuclear ban|ban(ned)? nuclear|keep the ban)\b/g, () => ({})],
+    ["nuc_built", /\b(build(ing)? nuclear|with nuclear|allow(ed|ing)? nuclear|nuclear (is |was |were )?(allowed|built|included|in the mix)|add(ing)? nuclear|lift(ing)? the (nuclear )?ban)\b/g, () => ({})],
+    ["no_rule", /\b(no (30% )?(rule|target)|without (the |a )?(30% )?(rule|target)|(drop|dropped|scrap|scrapped|remove|removed|replace|replaced|instead of|swap|swapped)( the)? (30% )?(rule|target))\b/g, () => ({})],
+    ["realworld", /\b(real[- ]world (lives|life|lifetimes)|(as long as )?they really last|actual (lives|lifetimes)|record lives)\b/g, () => ({})],
+    ["end", /\b(gencost'?s )?(lowest|cheapest|lowest[- ]cost)\b/g, () => ({ value: -1 })],
+    ["end", /\b(gencost'?s )?(highest|dearest|highest[- ]cost)\b/g, () => ({ value: 1 })],
+    ["end", /\bgencost'?s (low)\b/g, () => ({ value: -1 })],
+    ["end", /\bgencost'?s (high)\b/g, () => ({ value: 1 })],
+    ["csiro", /\bcsiro'?s( own)?( settings?| figures?| lives| life| rate| price| cost| assumptions?)?\b/g, () => ({})],
+    ["money", new RegExp(String.raw`(?:\$\s?)?${NUM}${SCALE}\s?(?:(?:per|a|an|each|\/)\s?)(gj|gigajoules?|kw|kilowatts?|mw|megawatts?|kwh|mwh|kilowatt[- ]hours?|megawatt[- ]hours?|tonnes?|tons?|t)\b`, "g"),
+      (m) => ({ value: scaled(num(m[1]), m[2]), unit: UNIT(m[3]) })],
+    ["money", new RegExp(String.raw`\$\s?${NUM}${SCALE}`, "g"), (m) => ({ value: scaled(num(m[1]), m[2]), unit: null })],
+    ["change", new RegExp(String.raw`${NUM}\s?%\s?(?:(?:more|less) )?(${DOWN}|${UP})\b`, "g"),
+      (m) => ({ value: num(m[1]) * (new RegExp(`^(${DOWN})$`).test(m[2]) ? -1 : 1) })],
+    ["change", new RegExp(String.raw`\b(cut|cuts|reduced?|lowered|lower|drops?|falls?|raised?|increased?|rises?|goes up|goes down|up|down)\s(?:by\s)?${NUM}\s?%`, "g"),
+      (m) => ({ value: num(m[2]) * (/^(cut|cuts|reduced?|lowered|lower|drops?|falls?|goes down|down)$/.test(m[1]) ? -1 : 1) })],
+    ["points", new RegExp(String.raw`${NUM}\s?(?:percentage )?points? (higher|lower|up|down|more|less|above|below)\b`, "g"),
+      (m) => ({ value: num(m[1]) * (/^(lower|down|less|below)$/.test(m[2]) ? -1 : 1) })],
+    ["pct", new RegExp(String.raw`${NUM}\s?%`, "g"), (m) => ({ value: num(m[1]) })],
+    ["times", new RegExp(String.raw`${NUM}\s?(?:x|times)\b`, "g"), (m) => ({ value: num(m[1]) })],
+    ["times", /\b(twice|double[ds]?|doubling)\b/g, () => ({ value: 2 })],
+    ["times", /\b(triple[ds]?|tripling)\b/g, () => ({ value: 3 })],
+    ["times", /\b(half|halve[ds]?|halving)\b/g, () => ({ value: 0.5 })],
+    ["years", new RegExp(String.raw`${NUM}\s?-?\s?(?:years?|yrs?)\b(?:\s(longer|more|extra))?`, "g"), (m) => ({ value: num(m[1]), more: !!m[2] })],
+    ["years", new RegExp(String.raw`\b${NUM} (?:more|extra) years\b`, "g"), (m) => ({ value: num(m[1]), more: true })],
+    ["year", /\b(19\d\d|20\d\d)\b/g, (m) => ({ value: Number(m[1]) })],
+  ];
+
+  // Where each slider is named in the words. Earlier entries take their words first.
+  const MENTIONS = [
+    ["smr", /\b(smrs?|small modular( nuclear)?( reactors?)?)\b/g],
+    ["rule", /\b(\d+(?:\.\d+)? ?% (?:renewables?|renewable energy|clean energy|target|rule|share)|(?:30|70) ?% (?:fossil|rule|target)|fossil[- ]fuel (?:share|limit|cap)|(?:the )?30% rule|share target|renewables? target|renewable energy target|emissions? (?:target|limit|cap)|(?:the )?(?:30% )?(?:rule|target))\b/g],
+    ["carbon", /\b(carbon (?:price|tax|pricing|cost)|price on (?:carbon|emissions)|emissions? (?:price|pricing|tax)|carbon)\b/g],
+    ["rate", /\b(discount rates?|cost of borrowing|borrowing(?: costs?)?|borrow|interest(?: rates?)?|cost of capital|wacc|financ(?:e|ing)(?: costs?)?)\b/g],
+    ["gas", /\b(gas prices?|price of gas|gas)\b/g],
+    ["life", /\b(economic li(?:fe|ves)|plant li(?:fe|ves)|li(?:fe|ves)|lifetimes?|lifespans?|paid off|pay(?:ing)? off|(?:plants?|stations?|they) last(?:s|ed|ing)?|last(?:s|ing)? longer|\d+ (?:more )?years? longer|\d+ more years)\b/g],
+    ["nuclear", /\b(nuclear(?: power)?(?: plants?| reactors?| stations?)?(?: build)?(?: costs?)?|reactors?)\b/g],
+    ["tx", /\b(transmission(?: lines?| costs?| network)?|poles and wires|power lines|new lines|interconnectors?|network costs?|grid lines)\b/g],
+    ["renewables", /\b(solar(?: farms?| panels?| pv)?|wind(?: farms?| turbines?| power)?|batter(?:y|ies)(?: storage)?|renewables?|storage)\b/g],
+  ];
+
+  const REFUSALS = [
+    ["smr", /\b(smrs?|small modular)\b/],
+    ["untested", /\b(waste|decommission\w*|keep(ing)? coal|coal (plants? )?(open|running) (longer|past|until|to|beyond)|extend\w* (the life of )?coal|coal life extension|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|(wind|transmission) (build )?(caps?|limits?)|limits? on (building )?(new )?(wind|transmission)|caps? on (building )?(new )?(wind|transmission)|total cap)\b/],
+    ["bills", /\b(bills?|household|retail|tariffs?|my (power|electricity)|network charges?|electricity prices? (for|at) home)\b/],
+    ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|power stations?|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b/],
+    ["places", /\b(western australia|northern territory|new zealand|united kingdom|britain|england|the us|the usa|united states|america|china|germany|france|japan|india|canada|korea|europe|the world)\b/],
+  ];
+  const MARK_WORDS = [[/\b(uae|barakah|emirates)\b/, "UAE"], [/\b(vogtle|the us|the usa|united states|america(n)?)\b/, "US"],
+    [/\b(hinkley|the uk|britain|british|united kingdom)\b/, "UK"]];
+  const VIEW = /\b(better|best|worse|worst|should|good idea|bad idea|worth it|which is (cheaper|dearer)|cheaper than|dearer than|vs\.?|versus|right choice|the answer to)\b/;
+
+  function scan(t, list) {
+    const out = [], used = [];
+    const free = (a, b) => used.every(([x, y]) => b <= x || a >= y);
+    for (const [kind, re, f] of list) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(t)) !== null) {
+        const a = m.index, b = m.index + m[0].length;
+        if (!free(a, b)) continue;
+        used.push([a, b]);
+        out.push(Object.assign({ kind, start: a, end: b, text: m[0].trim() }, f ? f(m) : {}));
+      }
+    }
+    return out.sort((x, y) => x.start - y.start);
+  }
+
+  // Which value kinds each slider takes, and into which slot.
+  function accepts(lever, tok) {
+    const k = tok.kind;
+    switch (lever) {
+      case "rate": return ["pct", "points", "change", "times", "csiro"].includes(k) ? "value" : null;
+      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro"].includes(k) ? "value" : null;
+      case "carbon": return k === "money" && (tok.unit === null || tok.unit === "t") ? "value" : k === "no_rule" ? "norule" : null;
+      case "rule": return k === "no_rule" ? "norule" : k === "csiro" ? "value" : null;
+      case "life": return ["years", "realworld", "csiro"].includes(k) ? "value" : null;
+      case "nuclear":
+        if (k === "money" && (tok.unit === "kw" || tok.unit === "mw" || (tok.unit === null && tok.value >= 1000))) return "cost";
+        if (k === "change" || k === "times") return "cost";
+        return /^nuc_/.test(k) ? "choice" : null;
+      case "tx": return ["times", "change", "csiro"].includes(k) ? "value" : null;
+      case "renewables": return ["change", "end", "times", "csiro"].includes(k) ? "value" : null;
+      default: return null;
+    }
+  }
+
+  function snap(v, lo, step) { return lo + Math.round((v - lo) / step) * step; }
+  const round = (v, d) => Number(v.toFixed(d));
+
+  function read(text, C) {
+    const t = normalise(text);
+    const r = { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
+    const reply = (key) => Object.assign(r, { kind: "reply", reply: key, changed: [], outside: [], notes: [], unread: [] });
+    if (!t.replace(/[^a-z0-9$%]/g, "")) return reply("empty");
+    const mentions = scan(t, MENTIONS);
+    const levers = new Set(mentions.map((m) => m.kind));
+    let mark = null;
+    if (levers.has("nuclear")) {
+      for (const [re, lead] of MARK_WORDS) {
+        if (!re.test(t)) continue;
+        mark = C.marks.find((x) => x.label.startsWith(lead + " ")) || null;
+        if (mark) break;
+      }
+    }
+    const all = scan(t, TOKENS);
+    for (const [key, re] of REFUSALS) {
+      if (key === "places" && mark) continue;
+      if (re.test(t)) return reply(key);
+      if (key === "now" && all.some((tok) => tok.kind === "year" && tok.value !== 2050)) return reply("years");
+    }
+    if (mentions.some((m) => m.kind === "rule" && /^\d/.test(m.text) && !/^(30|70) ?%/.test(m.text))) return reply("target");
+
+    // Values inside the name of the 30% rule are part of the name.
+    const tokens = all.filter((tok) => tok.kind !== "year" && !mentions.some((m) => m.kind === "rule" && tok.start >= m.start && tok.end <= m.end));
+    for (const m of mentions) m.got = {};
+    for (const tok of tokens) {
+      let best = null;
+      for (const m of mentions) {
+        const slot = accepts(m.kind, tok);
+        if (!slot) continue;
+        const gap = tok.start >= m.end ? tok.start - m.end : m.start >= tok.end ? m.start - tok.end : 0;
+        const lo = Math.min(tok.start, m.start), hi = Math.max(tok.end, m.end);
+        const crosses = mentions.some((o) => o !== m && o.kind !== m.kind && o.start >= lo && o.end <= hi
+          && !(o.start <= tok.start && o.end >= tok.end) && !(o.start <= m.start && o.end >= m.end));
+        const score = gap + (crosses ? 1000 : 0);
+        if (!best || score < best.score) best = { m, slot, score };
+      }
+      if (!best) { if (tok.kind !== "csiro") r.unread.push(tok.text); continue; }
+      const had = best.m.got[best.slot];
+      if (!had || best.score < had.score) {
+        if (had) r.unread.push(had.tok.text);
+        best.m.got[best.slot] = { tok, score: best.score };
+      } else r.unread.push(tok.text);
+    }
+    // One value per slider: the closest across all the places it's named.
+    let valued = false;
+    const pick = (lever, slot) => {
+      let best = null;
+      for (const m of mentions) if (m.kind === lever && m.got[slot] && (!best || m.got[slot].score < best.score)) best = m.got[slot];
+      for (const m of mentions) if (m.kind === lever && m.got[slot] && m.got[slot] !== best) r.unread.push(m.got[slot].tok.text);
+      if (best) valued = true;
+      return best ? best.tok : null;
+    };
+    const s = r.settings, cs = C.csiro;
+    const missing = [];
+    let touched = false;
+    const set = (key, v) => { touched = true; s[key] = v; if (!r.changed.includes(key)) r.changed.push(key); };
+
+    if (levers.has("rate")) {
+      const v = pick("rate", "value");
+      if (!v) missing.push("rate");
+      else if (v.kind === "pct") set("rate", v.value);
+      else if (v.kind === "points") set("rate", cs.rate + v.value);
+      else if (v.kind === "change") set("rate", cs.rate * (1 + v.value / 100));
+      else if (v.kind === "times") set("rate", cs.rate * v.value);
+      else touched = true;
+    }
+    if (levers.has("gas")) {
+      const v = pick("gas", "value");
+      if (!v) missing.push("gas");
+      else if (v.kind === "money") set("gas", v.value);
+      else if (v.kind === "change") set("gas", cs.gas * (1 + v.value / 100));
+      else if (v.kind === "times") set("gas", cs.gas * v.value);
+      else if (v.kind === "end") set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
+      else touched = true;
+    }
+    if (levers.has("carbon") || levers.has("rule")) {
+      const v = pick("carbon", "value"), nr = pick("carbon", "norule") || pick("rule", "norule"), keep = pick("rule", "value");
+      if (v) set("carbon", v.value);
+      else if (nr) set("carbon", 0);
+      else if (keep) touched = true;
+      else if (levers.has("carbon")) missing.push("carbon");
+    }
+    if (levers.has("life")) {
+      const v = pick("life", "value");
+      if (!v) missing.push("life");
+      else if (v.kind === "realworld") set("life", "by_record");
+      else if (v.kind === "csiro") touched = true;
+      else if (v.kind === "years" && v.more && (v.value === 5 || v.value === 10)) set("life", v.value === 5 ? "plus5" : "plus10");
+      else if (v.kind === "years" && !v.more && v.value === 25) set("life", "cap25");
+      else { touched = true; r.outside.push({ key: "life", asked: v.text }); }
+    }
+    if (levers.has("nuclear")) {
+      const c = pick("nuclear", "choice"), v = pick("nuclear", "cost");
+      const choice = c ? { nuc_none: "none", nuc_low: "low", nuc_high: "high", nuc_csiro: "csiro", nuc_built: "csiro" }[c.kind] : "csiro";
+      if (choice !== "none") {
+        set("nuclear", choice);
+        if (v && v.kind === "money") set("nuclear_cost", v.unit === "mw" ? v.value / 1000 : v.value);
+        else if (v && v.kind === "change") set("nuclear_cost", cs.nuclear_cost * (1 + v.value / 100));
+        else if (v && v.kind === "times") set("nuclear_cost", cs.nuclear_cost * v.value);
+        else if (mark) { set("nuclear_cost", mark.at); valued = true; r.notes.push({ key: "nuclear_cost", mark: mark.label }); }
+      } else {
+        touched = true;
+        if (v) r.unread.push(v.text);
+      }
+    }
+    if (levers.has("tx")) {
+      const v = pick("tx", "value");
+      if (!v) missing.push("tx");
+      else if (v.kind === "times") set("tx", v.value);
+      else if (v.kind === "change") set("tx", 1 + v.value / 100);
+      else touched = true;
+    }
+    if (levers.has("renewables")) {
+      const v = pick("renewables", "value");
+      const named = mentions.filter((m) => m.kind === "renewables").map((m) => m.text).join(" ");
+      const tech = /solar|renewable/.test(named) || !/wind|batter|storage/.test(named) ? "SolLargePV" : /wind/.test(named) ? "WindOn" : "BattStor02";
+      if (!v) missing.push("renewables");
+      else if (v.kind === "end") set("renewables", v.value);
+      else if (v.kind === "csiro") touched = true;
+      else {
+        // The change in the named technology's cost, as a position on the slider (which moves all three together).
+        const f = v.kind === "times" ? v.value - 1 : v.value / 100;
+        const base = (C.D.gen[tech] || C.D.sto[tech]).capex, ren = C.D.levers.renewables[tech];
+        set("renewables", (f * base) / Math.abs((f < 0 ? ren.low : ren.high) - base));
+      }
+      if (r.changed.includes("renewables") && !(/renewable/.test(named) || (/solar/.test(named) && /wind/.test(named) && /batter|storage/.test(named))))
+        r.notes.push({ key: "renewables", text: TEXT.sharedSlider });
+    }
+
+    // "CSIRO's settings" on its own asks for CSIRO's answer.
+    if (tokens.some((tok) => tok.kind === "csiro" && /settings?|assumptions?|figures?/.test(tok.text))) touched = true;
+    // A question about which option is better, with no settings given, is a view.
+    if (VIEW.test(t) && !valued) return reply("view");
+    if (!touched && !r.outside.length) return reply("unread");
+    for (const k of missing) r.notes.push({ key: k, missing: true });
+
+    // Snap to each slider's steps; anything past a slider's ends is outside, never squeezed in.
+    const fmtRange = { rate: (x) => `${x}%`, gas: (x) => `$${x.toFixed(2)} per GJ`, nuclear_cost: (x) => `$${Math.round(x).toLocaleString("en-AU")} per kW`,
+      tx: (x) => `${x.toFixed(2)} times CSIRO's`, renewables: (x) => (x < 0 ? "GenCost's lowest" : "GenCost's highest") };
+    for (const key of ["rate", "gas", "nuclear_cost", "tx", "renewables"]) {
+      if (!r.changed.includes(key)) continue;
+      const [lo, hi, step] = C.range[key];
+      const v = s[key];
+      if (key === "gas" && (Math.abs(v - GAS_LOW) < 1e-9 || Math.abs(v - GAS_HIGH) < 1e-9)) continue;  // GenCost's own ends
+      if (v < lo - 1e-9 || v > hi + 1e-9) {
+        r.outside.push({ key, value: v, range: [fmtRange[key](lo), fmtRange[key](hi)] });
+        continue;
+      }
+      const sv = round(snap(v, lo, step), 6);
+      if (key !== "gas" && Math.abs(sv - v) > 1e-6) r.notes.push({ key, rounded: true });
+      s[key] = sv;
+    }
+    if (r.changed.includes("carbon")) {
+      const c = s.carbon, top = C.carbon[C.carbon.length - 1];
+      if (c < 0 || c > top) r.outside.push({ key: "carbon", value: c, range: ["$0 a tonne", `$${top} a tonne`] });
+      else {
+        const near = C.carbon.reduce((a, b) => (Math.abs(b - c) < Math.abs(a - c) ? b : a));
+        if (near !== c) r.notes.push({ key: "carbon", rounded: true });
+        s.carbon = near;
+      }
+    }
+    if (r.changed.includes("life") && !C.life.includes(s.life)) r.outside.push({ key: "life", asked: s.life });
+    for (const key of ["tx", "renewables"]) if (r.changed.includes(key) && !C.ready[key]) return reply("hidden");
+    // Settings at CSIRO's own values aren't changes.
+    r.changed = r.changed.filter((k) => !same(k, s[k], cs[k]));
+    if (s.nuclear === "none") r.changed = r.changed.filter((k) => k !== "nuclear_cost");
+    return r;
+  }
+
+  function same(key, a, b) {
+    if (key === "life" || key === "nuclear") return a === b;
+    if (a === null || b === null) return a === b;
+    return Math.abs(a - b) <= (key === "gas" ? 0.005 : key === "nuclear_cost" ? 1 : 1e-9);
+  }
+
+  // ------------------------------------------------------------ settings, addresses and answers
+  // The sliders' own address format (sliders.js toAddress and fromAddress).
+  function toQuery(s, C) {
+    const q = new URLSearchParams();
+    const cs = C.csiro;
+    if (!same("rate", s.rate, cs.rate)) q.set("rate", s.rate.toFixed(1));
+    if (!same("gas", s.gas, cs.gas)) q.set("gas", s.gas.toFixed(2));
+    if (s.life !== "csiro") q.set("life", s.life);
+    if (s.carbon != null) q.set("carbon", String(s.carbon));
+    if (s.nuclear !== "none") {
+      q.set("nuclear", s.nuclear);
+      if (!same("nuclear_cost", s.nuclear_cost, cs.nuclear_cost)) q.set("nuclear_cost", String(Math.round(s.nuclear_cost)));
+    }
+    if (C.ready.tx && !same("tx", s.tx, 1)) q.set("tx", s.tx.toFixed(2));
+    if (C.ready.renewables && !same("renewables", s.renewables, 0)) q.set("renewables", s.renewables.toFixed(2));
+    return q.toString();
+  }
+
+  function fromQuery(search, C) {
+    const q = new URLSearchParams(search);
+    const s = Object.assign({}, C.csiro);
+    const n = (k) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
+    const clamp = (k, v) => Math.min(C.range[k][1], Math.max(C.range[k][0], v));
+    if (n("rate") != null) s.rate = clamp("rate", n("rate"));
+    if (n("gas") != null) s.gas = clamp("gas", n("gas"));
+    if (q.has("life") && C.life.includes(q.get("life"))) s.life = q.get("life");
+    if (n("carbon") != null) s.carbon = C.carbon.reduce((a, b) => (Math.abs(b - n("carbon")) < Math.abs(a - n("carbon")) ? b : a));
+    if (["low", "csiro", "high"].includes(q.get("nuclear"))) {
+      s.nuclear = q.get("nuclear");
+      if (n("nuclear_cost") != null) s.nuclear_cost = clamp("nuclear_cost", n("nuclear_cost"));
+    }
+    if (C.ready.tx && n("tx") != null) s.tx = clamp("tx", n("tx"));
+    if (C.ready.renewables && n("renewables") != null) s.renewables = clamp("renewables", n("renewables"));
+    return s;
+  }
+
+  function changedKeys(s, C) {
+    return ["rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables"]
+      .filter((k) => !same(k, s[k], C.csiro[k]) && !(k === "nuclear_cost" && s.nuclear === "none"));
+  }
+
+  // The estimator's own setting object, exactly as sliders.js builds it from the controls.
+  function estSetting(s, C) {
+    const e = {};
+    if (Math.abs(s.rate - C.csiro.rate) > 1e-9) e.rate = s.rate / 100;
+    if (Math.abs(s.gas - C.csiro.gas) > 0.005) e.gas = s.gas <= 9.34 ? GAS_LOW : s.gas >= 17.45 ? GAS_HIGH : s.gas;
+    e.life = LIFE_VALUE[s.life];
+    if (s.carbon != null) e.carbon = s.carbon;
+    e.nuclear = s.nuclear === "none" ? null : s.nuclear;
+    if (e.nuclear && Math.abs(s.nuclear_cost - C.csiro.nuclear_cost) > 1) e.nuclear_cost = s.nuclear_cost * 1000;
+    if (C.ready.tx && Math.abs(s.tx - 1) > 1e-9) e.tx = s.tx;
+    if (C.ready.renewables && Math.abs(s.renewables) > 1e-9) e.renewables = s.renewables;
+    return e;
+  }
+
+  function answer(SE, C, s) {
+    const D = C.D, e = estSetting(s, C), set = SE.setOf(e);
+    if (D.sets_ready && D.sets_ready[set] === false) return { ready: false, set };
+    const est = SE.estimateReported(D, e);
+    const avg = C.base * est.reported / D.base_reported;
+    return { ready: true, set, avg, d: avg - C.base, pct: (est.reported / D.base_reported - 1) * 100 };
+  }
+
+  const pctOf = (w) => Math.max(0.1, Math.ceil(w * 1000) / 10);
+
+  // How sure: the widest held-back gap for this combination and for each slider whose own check applies.
+  function howSure(C, s) {
+    const D = C.D, A = D.accuracy || {};
+    if (!A.page_ok || A.shown_worst == null) return { kind: "unknown", z: null };
+    const overall = pctOf(A.shown_worst);
+    if (!D.accuracy_sets) return { kind: "overall", z: overall };
+    const e = estSetting(s, C);
+    const need = [["set", D.accuracy_sets[setOfSetting(e)]]];
+    const lev = D.accuracy_levers || {};
+    if (e.tx) need.push(["tx", lev.tx]);
+    if (e.renewables) need.push(["renewables", lev.renewables]);
+    if (s.life === "by_record") need.push(["life_by_record", lev.life_by_record]);
+    if (e.nuclear && s.nuclear_cost > NUCLEAR_TESTED_HIGH) need.push(["nuclear_cost_high", lev.nuclear_cost_high]);
+    if (need.some(([, v]) => !v || !v.count)) return { kind: "less", z: overall };
+    return { kind: "kind", z: pctOf(Math.max(...need.map(([, v]) => v.worst))) };
+  }
+  function setOfSetting(e) { return e.carbon != null ? (e.nuclear ? "S3" : "S1") : (e.nuclear ? "S2" : "S0"); }
+
+  // Each change on its own, and the same distance the other side of CSIRO's setting (or the slider's end).
+  function bothWays(SE, C, s) {
+    const cs = C.csiro, out = [];
+    const alone = (patch) => answer(SE, C, Object.assign({}, cs, patch));
+    const keys = changedKeys(s, C);
+    for (const k of ["rate", "gas", "tx", "renewables"]) {
+      if (!keys.includes(k)) continue;
+      const [lo, hi, step] = C.range[k];
+      const mirror0 = 2 * cs[k] - s[k];
+      const mirror = Math.min(hi, Math.max(lo, round(snap(mirror0, lo, step), 6)));
+      const atEnd = mirror0 < lo - 1e-9 || mirror0 > hi + 1e-9;
+      out.push({ key: k, value: s[k], effect: alone({ [k]: s[k] }), other: [{ value: k === "gas" && atEnd ? (mirror0 < lo ? GAS_LOW : GAS_HIGH) : mirror, end: atEnd,
+        effect: alone({ [k]: k === "gas" && atEnd ? (mirror0 < lo ? GAS_LOW : GAS_HIGH) : mirror }) }] });
+    }
+    if (keys.includes("carbon")) {
+      out.push({ key: "carbon", value: s.carbon, effect: alone({ carbon: s.carbon }),
+        other: s.carbon > 0 ? [{ value: 0, effect: alone({ carbon: 0 }) }] : [] });
+    }
+    if (keys.includes("life")) {
+      out.push({ key: "life", value: s.life, effect: alone({ life: s.life }),
+        other: C.life.filter((x) => x !== s.life && x !== "csiro").map((x) => ({ value: x, effect: alone({ life: x }) })) });
+    }
+    if (keys.includes("nuclear")) {
+      const cost = s.nuclear_cost;
+      const other = ["low", "csiro", "high"].filter((x) => x !== s.nuclear).map((x) => ({ value: x, choice: true, effect: alone({ nuclear: x, nuclear_cost: cost }) }));
+      if (!same("nuclear_cost", cost, cs.nuclear_cost)) {
+        const [lo, hi] = C.range.nuclear_cost;
+        const m0 = 2 * cs.nuclear_cost - cost, m = Math.min(hi, Math.max(lo, Math.round(m0)));
+        other.unshift({ value: m, cost: true, end: m0 < lo || m0 > hi, effect: alone({ nuclear: s.nuclear, nuclear_cost: m }) });
+      }
+      out.push({ key: "nuclear", value: s.nuclear, cost, effect: alone({ nuclear: s.nuclear, nuclear_cost: cost }), other });
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ words for settings
+  const fmt = (x, d) => x.toLocaleString("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
+  function renWords(C, rx) {
+    const D = C.D;
+    const cost = (t) => {
+      const base = (D.gen[t] || D.sto[t]).capex, ren = D.levers.renewables[t];
+      return rx ? base + Math.abs(rx) * ((rx > 0 ? ren.high : ren.low) - base) : base;
+    };
+    const where = Math.abs(rx) < 1e-9 ? "CSIRO's" : rx <= -1 ? "GenCost's lowest" : rx >= 1 ? "GenCost's highest"
+      : `${fmt(Math.abs(rx) * 100, 0)}% of the way to GenCost's ${rx < 0 ? "lowest" : "highest"}`;
+    return `${where} (solar $${fmt(cost("SolLargePV") / 1000, 0)} and onshore wind $${fmt(cost("WindOn") / 1000, 0)} per kW; 2-hour batteries $${fmt(cost("BattStor02") / 1000, 0)} per kWh)`;
+  }
+  function valueWords(C, key, v, s) {
+    switch (key) {
+      case "rate": return `${fmt(v, 1)}% a year`;
+      case "gas": return `$${fmt(v, 2)} per GJ`;
+      case "life": return LIFE_WORDS[v];
+      case "carbon": return v == null ? "CSIRO's rule: fossil fuels make 30% of power" : `No 30% rule; carbon price $${fmt(v, 0)} a tonne`;
+      case "nuclear": return NUC_WORDS[v];
+      case "nuclear_cost": return `$${fmt(v, 0)} per kW`;
+      case "tx": return `${fmt(v, 2)} times CSIRO's`;
+      case "renewables": return renWords(C, v);
+      default: return String(v);
+    }
+  }
+  function csiroWords(C, key) {
+    const cs = C.csiro;
+    return { rate: `${fmt(cs.rate, 1)}%`, gas: `$${fmt(cs.gas, 2)}`, life: "20 to 40 years", carbon: "fossil fuels make 30% of power",
+      nuclear: "not built", nuclear_cost: `$${fmt(cs.nuclear_cost, 0)}`, tx: "1.00 times", renewables: "CSIRO's" }[key];
+  }
+  function lines(C, s, keys) {
+    return keys.map((k) => ({ key: k, label: LABEL[k], value: valueWords(C, k, s[k], s), csiro: csiroWords(C, k) }));
+  }
+
+  const signed = (p) => `${p >= 0 ? "+" : "−"}${fmt(Math.abs(p), 1)}%`;
+  function effectWords(a, z) {
+    if (!a.ready) return "not on the sliders yet";
+    if (z != null && Math.abs(a.pct) < z) return `${signed(a.pct)} (no clear change)`;
+    return signed(a.pct);
+  }
+
+  const api = { TEXT, EXAMPLES, context, normalise, read, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
+    lines, valueWords, effectWords, pctOf };
+  if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
+
+  // ------------------------------------------------------------ the page
+  const el = (id) => document.getElementById(id);
+  const make = (tag, attrs = {}, text) => {
+    const e = document.createElement(tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+
+  function box() {
+    const wrap = make("div", { class: "ask", id: "ask", role: "region", "aria-labelledby": "ask-h" });
+    wrap.append(make("h2", { id: "ask-h", class: "ask-h" }, TEXT.title));
+    const form = make("form", { class: "ask-form", id: "ask-form", autocomplete: "off" });
+    const label = make("label", { for: "ask-text", class: "ask-label" }, TEXT.label);
+    const input = make("input", { type: "text", id: "ask-text", maxlength: "300", placeholder: TEXT.placeholder, spellcheck: "false", autocapitalize: "off" });
+    const go = make("button", { type: "submit", class: "button" }, TEXT.read);
+    const row = make("div", { class: "ask-row" });
+    row.append(input, go);
+    form.append(label, row);
+    wrap.append(form);
+    const eg = make("p", { class: "ask-eg" });
+    eg.append(document.createTextNode(TEXT.examples + " "));
+    EXAMPLES.forEach((x, i) => {
+      if (i) eg.append(document.createTextNode(" · "));
+      eg.append(make("button", { type: "button", class: "ask-ex", "data-ex": x }, `“${x}”`));
+    });
+    wrap.append(eg, make("p", { class: "ask-note" }, TEXT.privacy), make("div", { id: "ask-out", class: "ask-out", "aria-live": "polite" }));
+    return wrap;
+  }
+
+  function setup(SE, D, site) {
+    const C = context(D, site);
+    const out = el("ask-out"), input = el("ask-text");
+
+    function readingTable(rows) {
+      const t = make("dl", { class: "ask-lines" });
+      for (const r of rows) {
+        const d = make("div", { class: "ask-line" });
+        d.append(make("dt", {}, r.label), make("dd", { class: "ask-val" }, r.value), make("dd", { class: "ask-csiro" }, `CSIRO: ${r.csiro}`));
+        t.append(d);
+      }
+      return t;
+    }
+
+    function showReply(key) {
+      out.textContent = "";
+      const p = make("p", { class: "ask-reply" }, TEXT.reply[key]);
+      out.append(p);
+      if (key === "untested") {
+        const a = make("a", { href: "reality-check.html#coverage" }, TEXT.reply.untestedLink);
+        const pa = make("p", { class: "ask-help" });
+        pa.append(a);
+        out.append(pa);
+      }
+      if (["unread", "view", "empty"].includes(key)) out.append(make("p", { class: "ask-help" }, `${TEXT.examples} ${EXAMPLES.slice(0, 3).map((x) => `“${x}”`).join(" · ")}`));
+    }
+
+    function showReading(r) {
+      out.textContent = "";
+      if (r.kind === "reply") return showReply(r.reply);
+      out.append(make("h3", { class: "ask-h3" }, TEXT.heading));
+      const rows = lines(C, r.settings, r.changed.filter((k) => !r.outside.some((o) => o.key === k)));
+      const tbl = readingTable(rows);
+      for (const o of r.outside) {
+        const d = make("div", { class: "ask-line ask-outside" });
+        d.append(make("dt", {}, LABEL[o.key]), make("dd", { class: "ask-val" }, o.range ? TEXT.outside(o.range[0], o.range[1]) : "not one of the slider's choices"),
+          make("dd", { class: "ask-csiro" }, `CSIRO: ${csiroWords(C, o.key)}`));
+        tbl.append(d);
+      }
+      if (rows.length || r.outside.length) out.append(tbl);
+      out.append(make("p", { class: "ask-help" }, rows.length || r.outside.length ? TEXT.everythingElse : TEXT.nothingChanged));
+      for (const n of r.notes) {
+        if (n.text) out.append(make("p", { class: "ask-help" }, n.text));
+        else if (n.rounded) out.append(make("p", { class: "ask-help" }, `${LABEL[n.key]}: ${TEXT.rounded}.`));
+        else if (n.mark) out.append(make("p", { class: "ask-help" }, `${LABEL[n.key]}: the real-world mark “${n.mark}” on the sliders.`));
+        else if (n.missing) out.append(make("p", { class: "ask-help" }, `${LABEL[n.key] || "A setting"}: we couldn't read a value for it.`));
+      }
+      if (r.unread.length) out.append(make("p", { class: "ask-help" }, TEXT.unread(r.unread.map((x) => `“${x}”`).join(", "))));
+      const btns = make("p", { class: "ask-btns" });
+      if (!r.outside.length) {
+        const yes = make("button", { type: "button", class: "button", id: "ask-yes" }, TEXT.yes);
+        yes.addEventListener("click", () => go(r.settings, "1"));
+        btns.append(yes);
+      } else {
+        const near = make("button", { type: "button", class: "button", id: "ask-near" }, TEXT.nearest);
+        near.addEventListener("click", () => {
+          const s = Object.assign({}, r.settings);
+          for (const o of r.outside) {
+            if (C.range[o.key]) s[o.key] = Math.min(C.range[o.key][1], Math.max(C.range[o.key][0], o.value));
+            else if (o.key === "carbon") s.carbon = C.carbon[C.carbon.length - 1];
+            else if (o.key === "life") s.life = "csiro";
+          }
+          go(s, "nearest");
+        });
+        btns.append(near);
+      }
+      const no = make("button", { type: "button", class: "button button-alt", id: "ask-no" }, TEXT.notQuite);
+      no.addEventListener("click", () => { out.textContent = ""; out.append(make("p", { class: "ask-help" }, TEXT.notQuiteHint)); input.focus(); });
+      btns.append(no);
+      out.append(btns);
+    }
+
+    // The confirmed settings go into the address in the sliders' own format; the page reloads at them.
+    function go(s, how) {
+      const q = toQuery(s, C);
+      location.assign(`${location.pathname}?${q}${q ? "&" : ""}asked=${how}#ask`);
+    }
+
+    function showAnswer(s, how) {
+      out.textContent = "";
+      out.append(make("h3", { class: "ask-h3" }, how === "nearest" ? TEXT.askedNearest : TEXT.asked));
+      const keys = changedKeys(s, C);
+      if (keys.length) out.append(readingTable(lines(C, s, keys)));
+      out.append(make("p", { class: "ask-help" }, keys.length ? TEXT.everythingElse : TEXT.nothingChanged));
+      const a = answer(SE, C, s);
+      const sure = howSure(C, s);
+      if (!a.ready) { out.append(make("p", { class: "ask-answer" }, TEXT.notReady)); return; }
+      const d = `$${fmt(Math.abs(a.d), 1)} ${a.d > 0 ? "more" : "less"}`;
+      const p = make("p", { class: "ask-answer " + (Math.abs(a.d) < 0.05 ? "" : a.d > 0 ? "sl-up" : "sl-down") },
+        TEXT.answer(`$${fmt(a.avg, 1)}`, d, `$${fmt(C.base, 1)}`, signed(a.pct)));
+      out.append(p);
+      if (sure.z != null && Math.abs(a.pct) < sure.z && Math.abs(a.d) >= 0.05) out.append(make("p", { class: "ask-help" }, TEXT.noClear(fmt(sure.z, 1))));
+      const ways = bothWays(SE, C, s);
+      if (ways.length) {
+        out.append(make("h4", { class: "ask-h4" }, TEXT.eachWay));
+        const ul = make("ul", { class: "ask-ways" });
+        for (const w of ways) {
+          const li = make("li");
+          const head = w.key === "nuclear" ? `Nuclear built (${NUC_SHORT[w.value]}), $${fmt(w.cost, 0)} per kW`
+            : w.key === "life" ? `${LABEL.life}: ${LIFE_SHORT[w.value]}`
+            : w.key === "carbon" ? `No 30% rule and a carbon price of $${fmt(w.value, 0)} a tonne` : `${LABEL[w.key]} at ${valueWords(C, w.key, w.value, s)}`;
+          li.append(make("span", { class: "ask-way" }, `${head}: ${effectWords(w.effect, sure.z)}`));
+          const bits = w.other.map((o) => {
+            if (w.key === "carbon") return `with no 30% rule and no carbon price: ${effectWords(o.effect, sure.z)}`;
+            if (w.key === "life") return `${LIFE_SHORT[o.value]}: ${effectWords(o.effect, sure.z)}`;
+            if (o.choice) return `${NUC_SHORT[o.value]}: ${effectWords(o.effect, sure.z)}`;
+            const where = o.end ? "the slider's end" : "the same distance the other side of CSIRO's";
+            const v = w.key === "nuclear" ? `$${fmt(o.value, 0)} per kW` : valueWords(C, w.key, o.value, s);
+            return `${v}, ${where}: ${effectWords(o.effect, sure.z)}`;
+          });
+          if (bits.length) li.append(make("span", { class: "ask-cmp" }, ` ${TEXT.forComparison} ${bits.join("; ")}`));
+          ul.append(li);
+        }
+        out.append(ul);
+      }
+      out.append(make("p", { class: "ask-sure" }, sure.kind === "kind" ? TEXT.sure(fmt(sure.z, 1)) : sure.kind === "overall" ? TEXT.sureOverall(fmt(sure.z, 1))
+        : sure.kind === "less" ? TEXT.lessSure(fmt(sure.z, 1)) : TEXT.sureUnknown));
+      const again = make("button", { type: "button", class: "button button-alt", id: "ask-again" }, TEXT.again);
+      again.addEventListener("click", () => { out.textContent = ""; input.value = ""; input.focus(); });
+      const pb = make("p", { class: "ask-btns" });
+      pb.append(again);
+      out.append(pb);
+      // Moving a slider afterwards makes this answer out of date: say so rather than leave it standing.
+      const stale = () => { out.textContent = ""; out.append(make("p", { class: "ask-help" }, TEXT.moved)); };
+      for (const i of document.querySelectorAll("#sl-form input")) i.addEventListener("input", stale, { once: true });
+      for (const i of document.querySelectorAll('input[name="sl-nuc"]')) i.addEventListener("change", stale, { once: true });
+    }
+
+    el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); showReading(read(input.value, C)); });
+    for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; showReading(read(input.value, C)); });
+    return { C, showAnswer };
+  }
+
+  // Read the flag before sliders.js rewrites the address (it drops anything that isn't a setting).
+  const startSearch = location.search, startHash = location.hash;
+  document.addEventListener("DOMContentLoaded", () => {
+    const layout = document.querySelector(".sl-layout");
+    if (!layout || !window.SliderEstimate) return;
+    const b = box();
+    layout.parentNode.insertBefore(b, layout);
+    if (startHash === "#ask" || new URLSearchParams(startSearch).has("asked")) b.scrollIntoView();
+    Promise.all([fetch("data/sliders.json").then((r) => r.json()), fetch("data/site.json").then((r) => r.json())])
+      .then(([D, site]) => {
+        const page = setup(window.SliderEstimate, D, site);
+        const q = new URLSearchParams(startSearch);
+        if (q.has("asked")) page.showAnswer(fromQuery(startSearch, page.C), q.get("asked"));
+      })
+      .catch((err) => { console.error(err); const out = el("ask-out"); if (out) out.textContent = "The settings data could not be loaded."; });
+  });
+})();
