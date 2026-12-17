@@ -150,9 +150,12 @@ def day_zip(day: date, drop_file=None, no_energy=None, extra=()) -> bytes:
                             f'Price="0.1" Unit="F1" DispatchedMarket="R6SE" BandNo="1" Increase="-1" RRNBandPrice="0.1" BandCost="-0.1" />')
             body = '<?xml version="1.0" encoding="UTF-8"?>\n<SolutionAnalysis>' + "".join(rows) + "</SolutionAnalysis>"
             z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00.xml", body)
-            for tag, how in extra:  # a second file for this interval: the same rows, or a changed price
+            for tag, how in extra:  # a second file for this interval: an identical copy, an OCD re-run, or a conflict
                 if tag == k:
-                    z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00_rerun.xml", body if how == "same" else body.replace('Price="50.5"', 'Price="60.5"'))
+                    name, data = {"same": (f"NEMPriceSetter_{day:%Y%m%d}{k:03d}.xml", body),
+                                  "ocd": (f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00_OCD.xml", body.replace('Price="50.5"', 'Price="60.5"')),
+                                  "conflict": (f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00x.xml", body.replace('Price="50.5"', 'Price="70.5"'))}[how]
+                    z.writestr(name, data)
     return buf.getvalue()
 
 
@@ -204,13 +207,25 @@ class Loading(unittest.TestCase):
         rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
         self.assertEqual(sorted(p["kind"] for p in rec["problems"]), ["day missing", "intervals"])
 
-    def test_extra_interval_files_are_named(self):
-        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, extra=((5, "same"), (6, "changed")))
+    def test_ocd_reruns_are_kept_apart_and_identical_copies_kept_once(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, extra=((5, "same"), (6, "ocd")))
+        rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
+        self.assertEqual(rec["problems"], [], "an OCD re-run and an identical copy are not problems")
+        self.assertEqual(rec["info"]["ocd_reruns"], {"intervals": 1, "days": ["2026-02-02"]})
+        self.assertEqual(len(rec["info"]["identical_files_dropped"]), 1, "one of the two identical files kept")
+        self.assertEqual(rec["stored_rows"], 28 * 288 * 10 + 10, "the OCD re-run's 10 rows, not the copy's")
+        import duckdb
+        f = pricesetter.month_path(os.path.join(self.tmp, "store"), "2026-02")
+        got = duckdb.connect().execute(f"SELECT RUNTYPE, count(*), max(PRICE) FROM read_parquet('{f}', hive_partitioning=false) "
+                                       "WHERE PERIODID = TIMESTAMP '2026-02-02 04:30' GROUP BY 1 ORDER BY 1").fetchall()
+        self.assertEqual(got, [("DISPATCH", 10, 50.5), ("OCD", 10, 60.5)])
+
+    def test_two_different_files_for_one_interval_are_a_problem(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, extra=((7, "conflict"),))
         rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
         (p,) = rec["problems"]
-        self.assertEqual((p["day"], p["detail"], p["covered"], p["missing"]), ("2026-02-02", "290 of 288 interval files", 288, []))
-        self.assertEqual((p["in_several_files"], p["in_several_files_identical"]), (2, 1))
-        self.assertIn("NEMPriceSetter_2026020200500_rerun.xml", p["several_examples"][0])
+        self.assertEqual((p["day"], p["in_several_files"], p["covered"]), ("2026-02-02", 1, 288))
+        self.assertIn("NEMPriceSetter_2026020200700x.xml", p["several_examples"][0])
 
     def test_a_changed_file_or_an_incomplete_fetch_is_refused(self):
         src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28)

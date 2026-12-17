@@ -153,7 +153,11 @@ ATTRS = ("PeriodID", "RegionID", "Market", "Price", "Unit", "DispatchedMarket", 
 # AEMO's attributes as columns, upper case as in its other tables, plus the trading day from the file name.
 COLUMNS = (("TRADINGDATE", "DATE"), ("PERIODID", "TIMESTAMP"), ("REGIONID", "VARCHAR"), ("MARKET", "VARCHAR"),
            ("PRICE", "DOUBLE"), ("UNIT", "VARCHAR"), ("DISPATCHEDMARKET", "VARCHAR"), ("BANDNO", "BIGINT"),
-           ("INCREASE", "DOUBLE"), ("RRNBANDPRICE", "DOUBLE"), ("BANDCOST", "DOUBLE"))
+           ("INCREASE", "DOUBLE"), ("RRNBANDPRICE", "DOUBLE"), ("BANDCOST", "DOUBLE"), ("RUNTYPE", "VARCHAR"))
+# RUNTYPE: DISPATCH for an interval's file, OCD for a second file of the same interval named *_OCD.xml,
+# AEMO's re-run of dispatch when constraints can't all be met (over-constrained dispatch); where an
+# interval has both, the OCD rows are the re-run's price setters.
+RUN_SUFFIX = re.compile(r"_([A-Za-z]+)\.xml$")
 INTERVALS_PER_DAY = 288
 
 
@@ -178,12 +182,16 @@ def parse_day(path: str) -> tuple[list[tuple], dict]:
     import zipfile
     m = FILE.match(os.path.basename(path))
     trading = datetime.strptime(m.group(1), "%Y%m%d").date()
-    rows, surprises, files, empty = [], set(), 0, 0
-    by_period: dict = {}  # interval end -> [(file name, its rows as a sorted tuple)]
+    rows, surprises, files, empty, dropped = [], set(), 0, 0, []
+    by_period: dict = {}  # (interval end, run type) -> [(file name, its rows as a sorted tuple)]
     with zipfile.ZipFile(path) as z:
         for name in sorted(z.namelist()):
             files += 1
             start = len(rows)
+            suffix = RUN_SUFFIX.search(name)
+            runtype = suffix.group(1).upper() if suffix else "DISPATCH"
+            if runtype not in ("DISPATCH", "OCD"):
+                surprises.add(f"file name suffix {runtype}")
             root = ET.fromstring(z.read(name))
             if root.tag != "SolutionAnalysis":
                 surprises.add(f"root element {root.tag}")
@@ -202,27 +210,37 @@ def parse_day(path: str) -> tuple[list[tuple], dict]:
                 rows.append((trading, t, el.get("RegionID"), el.get("Market"), _num(el.get("Price"), float, "Price"),
                              el.get("Unit"), el.get("DispatchedMarket"), _num(el.get("BandNo"), int, "BandNo"),
                              _num(el.get("Increase"), float, "Increase"), _num(el.get("RRNBandPrice"), float, "RRNBandPrice"),
-                             _num(el.get("BandCost"), float, "BandCost")))
+                             _num(el.get("BandCost"), float, "BandCost"), runtype))
                 n += 1
             empty += n == 0
-            for p in sorted({r[1] for r in rows[start:]}):
-                by_period.setdefault(p, []).append((name, tuple(sorted(map(str, (r for r in rows[start:] if r[1] == p))))))
+            mine = rows[start:]
+            content = tuple(sorted(map(str, mine)))
+            periods = sorted({r[1] for r in mine})
+            if any(content == c for p in periods for _, c in by_period.get((p, runtype), [])):
+                del rows[start:]  # an identical copy of a file already read, under another name: keep one
+                dropped.append(name)
+                continue
+            for p in periods:
+                by_period.setdefault((p, runtype), []).append((name, tuple(sorted(map(str, (r for r in mine if r[1] == p))))))
     # What the day's interval files cover: each should be one interval of this trading day, once.
     first = datetime(trading.year, trading.month, trading.day, 4, 5)
     want = {first + timedelta(minutes=5 * k) for k in range(INTERVALS_PER_DAY)}
-    several = {p: v for p, v in by_period.items() if len(v) > 1}
-    outside = sorted(p for p in by_period if p not in want)
+    several = {k: v for k, v in by_period.items() if len(v) > 1}  # same interval and run type, different content
+    covered = {p for p, _ in by_period}
+    outside = sorted(p for p in covered if p not in want)
     return rows, {"trading_day": trading.isoformat(), "files": files, "rows": len(rows), "files_without_rows": empty,
-                  "surprises": sorted(surprises),
-                  "intervals": {"covered": len(want & set(by_period)), "missing": [f"{p:%H:%M}" for p in sorted(want - set(by_period))][:24],
+                  "surprises": sorted(surprises), "identical_files_dropped": dropped,
+                  "ocd_intervals": sum(1 for _, rt in by_period if rt == "OCD"),
+                  "intervals": {"covered": len(want & covered), "missing": [f"{p:%H:%M}" for p in sorted(want - covered)][:24],
                                 "in_several_files": len(several),
-                                "in_several_files_identical": sum(len({rows_ for _, rows_ in v}) == 1 for v in several.values()),
+                                "in_several_files_identical": 0,
                                 "several_examples": [[n for n, _ in v] for _, v in sorted(several.items())[:3]],
                                 "outside_the_day": [f"{p:%Y-%m-%d %H:%M}" for p in outside][:12]}}
 
 
 def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
-    """Problems: a trading day missing, or a day without all 288 interval files, or a format surprise.
+    """Problems: a trading day missing, a day whose files don't cover each of its 288 intervals exactly once
+    per run type (an *_OCD re-run alongside is expected, and recorded), or a format surprise.
     Recorded, not problems: interval-regions with no energy price setter, how the energy shares
     ("Increase") add up (losses between regions mean they need not be exactly 1), and joint offers."""
     import calendar
@@ -231,7 +249,7 @@ def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
     problems = [{"kind": "day missing", "day": d} for d in want if d not in days]
     for d, v in sorted(days.items()):
         iv = v.get("intervals", {})
-        if v["files"] != INTERVALS_PER_DAY or iv.get("in_several_files") or iv.get("outside_the_day") or iv.get("missing"):
+        if iv.get("in_several_files") or iv.get("outside_the_day") or iv.get("missing") or iv.get("covered") != INTERVALS_PER_DAY:
             problems.append({"kind": "intervals", "day": d, "detail": f"{v['files']} of {INTERVALS_PER_DAY} interval files",
                              "covered": iv.get("covered"), "missing": iv.get("missing"),
                              "in_several_files": iv.get("in_several_files"),
@@ -241,9 +259,10 @@ def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
     energy: dict = {}
     for r in rows:
         if r[3] == "Energy":
-            energy.setdefault((r[1], r[2]), []).append(r[8] or 0.0)
+            energy.setdefault((r[1], r[2], r[11]), []).append(r[8] or 0.0)
     periods = sorted({r[1] for r in rows})
-    no_setter = [f"{p:%Y-%m-%d %H:%M} {reg}" for p in periods for reg in REGIONS if (p, reg) not in energy]
+    have = {(p, reg) for p, reg, _ in energy}
+    no_setter = [f"{p:%Y-%m-%d %H:%M} {reg}" for p in periods for reg in REGIONS if (p, reg) not in have]
     sums = [sum(v) for v in energy.values()]
     return {"problems": problems, "surprises": surprises,
             "info": {"rows": len(rows), "intervals": len(periods),
@@ -251,6 +270,9 @@ def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
                      "energy_share_sums": {"exactly_1": sum(abs(s - 1) < 0.005 for s in sums),
                                            "within_0.9_to_1.1": sum(0.9 <= s <= 1.1 for s in sums), "all": len(sums)},
                      "joint_offers": sum("," in (r[5] or "") for r in rows),
+                     "ocd_reruns": {"intervals": sum(v.get("ocd_intervals", 0) for v in days.values()),
+                                    "days": sorted(d for d, v in days.items() if v.get("ocd_intervals"))},
+                     "identical_files_dropped": sorted(n for v in days.values() for n in v.get("identical_files_dropped", [])),
                      "constraint_deficits": sum((r[5] or "").startswith("#") for r in rows),
                      "units": len({r[5] for r in rows if r[5] and "," not in r[5] and not r[5].startswith("#")})}}
 
