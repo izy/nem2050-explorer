@@ -287,15 +287,30 @@
       drawMix(D.systems[est.from].mix);
     }
 
+    // Each label's tick sits on its point. A label is centred on its tick unless that would
+    // take it past either end of the track; then it runs inward from the tick instead.
+    // Rechecked whenever the track changes size or comes into view (a hidden row has no size).
+    const placed = new Map();
+    const fit = typeof ResizeObserver === "function"
+      ? new ResizeObserver((es) => { for (const e of es) for (const [m, a] of placed) if (a[0] === e.target) place(m, ...a); })
+      : null;
+    function align(m, edge) {
+      m.style.transform = { start: "translateX(-8px)", end: "translateX(calc(-100% + 8px))", mid: "translateX(-50%)" }[edge];
+      m.style.setProperty("--tick", { start: "8px", end: "calc(100% - 8px)", mid: "50%" }[edge]);
+    }
     function place(m, input, v, clampIt) {
+      if (!placed.has(m) && fit) fit.observe(input);
+      placed.set(m, [input, v, clampIt]);
       const lo = Number(input.min), hi = Number(input.max);
       const x = clampIt ? Math.min(hi, Math.max(lo, v)) : v;
       const pos = (x - lo) / (hi - lo);
       m.style.left = `calc(${(pos * 100).toFixed(3)}% + ${(8 - 16 * pos).toFixed(2)}px)`;
-      // Near either end a label sits inside the track, with its tick still on the point.
-      const edge = pos < 0.12 ? "start" : pos > 0.88 ? "end" : "mid";
-      m.style.transform = { start: "translateX(-8px)", end: "translateX(calc(-100% + 8px))", mid: "translateX(-50%)" }[edge];
-      m.style.setProperty("--tick", { start: "8px", end: "calc(100% - 8px)", mid: "50%" }[edge]);
+      align(m, pos < 0.12 ? "start" : pos > 0.88 ? "end" : "mid");
+      if (!m.isConnected || pos < 0.12 || pos > 0.88) return;
+      const r = m.getBoundingClientRect(), t = input.getBoundingClientRect();
+      if (!t.width) return;
+      if (r.left < t.left) align(m, "start");
+      else if (r.right > t.right) align(m, "end");
     }
 
     function placeMarks() {
@@ -315,11 +330,12 @@
           band.style.left = `calc(${(p0 * 100).toFixed(3)}% + ${(8 - 16 * p0).toFixed(2)}px)`;
           band.style.width = `calc(${((p1 - p0) * 100).toFixed(3)}% - ${(16 * (p1 - p0)).toFixed(2)}px)`;
           input.parentElement.append(band);
+          input.parentElement.append(a);
           place(a, input, (r.from + r.to) / 2);
         } else {
+          input.parentElement.append(a);
           place(a, input, r.at);
         }
-        input.parentElement.append(a);
         input.parentElement.classList.add("sl-has-real");
       }
     }
