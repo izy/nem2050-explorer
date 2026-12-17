@@ -18,17 +18,16 @@ A case goes on the site here only when all of these hold:
 
 - compare_trial.py passes it and marks it publish "yes": the NUC answer counts (Optimal, or stopped
   at its time limit under a 1e-4 gap), every hourly balance is within 1 MW, the NUC base passes the
-  same, and the input gate passes (Isaac, 14 and 15 December 2026);
-- the builders workflow found that Pyomo and linopy build the same LP for it (15 December 2026);
+  same, and the input gate passes;
+- the builders workflow found that Pyomo and linopy build the same LP for it;
 - it is on the site's list (data/site/content.json) with its hand-written label: a case that isn't
   (slider data, or a card still to be written) is only listed;
 - it is not already shown: a shown card is never replaced; its re-solve is compared with the
-  published total cost, and Isaac hears of any that differs by more than 0.1% (R11; 16 December
-  2026, 7:19 pm);
+  published total cost, and any that differs by more than 0.1% goes for review (rule R11);
 - it is not held, and not one of the three biggest movers among the batch's cards that could go
-  up: those go to Isaac (R9; 14 December 2026, 4:15 pm);
-- it has no hand-written note, since a note was written about an earlier answer (R10; hand-written
-  words never go up on their own: decision f, 15 December 2026).
+  up: those go for review (rule R9);
+- it has no hand-written note, since a note was written about an earlier answer (rule R10; hand-written
+  words never go up on their own: decision f).
 
 Publishing changes only that case's "result" and "confidence" in data/site/content.json, which is
 what scripts/automerge_scope.py allows a pull request to merge on its own. Every other case is
@@ -132,17 +131,16 @@ def trial_file(a, cases, content: dict, tests: dict, matched: list[str], model_c
         "scenario": a.scenario,
         "status": f"solved and judged {today} (pyomo-sem run{'s' if len(runs) > 1 else ''} {', '.join(runs)}), by the batch-finish workflow",
         "pass_test": {
-            "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+            "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
             "nuc_answer": [
                 "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
                 "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
                 "the NUC base passes the same",
             ],
             "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
-            "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026); "
+            "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; "
                           "results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
             "input_checks": {
-                "decided": "Isaac, 14 December 2026, 4:15 pm",
                 "record": f"scripts/change_record.py (change-records workflow, explorer run {a.change_records_run or 'not given'}), stored in data/results/{a.name}/records",
                 "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
                 "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)",
@@ -274,14 +272,14 @@ def main(argv=None) -> int:
     by_case = {(e["test"], c["case"]): c for e in res["assumptions"] for c in e["cases"]}
     in_content = {(x["id"], c["case"]): c for x in content["assumptions"] for c in x["cases"]}
     summary = {"name": a.name, "cases": [f"{t}:{c}" for t, c in cases], "published": [],
-               "for_isaac": {"held": [], "biggest_movers": [], "resolves_differ": []},
+               "for_review": {"held": [], "biggest_movers": [], "resolves_differ": []},
                "for_a_chat": {"not_passing": [], "not_solved": [], "builders_not_matched": [], "no_change_record": no_record,
                               "not_on_the_site_list": [], "has_a_note": [], "already_shown": [], "refused_by_the_site": []},
                "changes": {}}
     # Order matters. A case that isn't a card on the site (slider data, or a card still to be written)
-    # can't go up, so it is only listed (Isaac, 16 Dec, 7:19 pm: slider data needs no movers check).
+    # can't go up, so it is only listed (slider data needs no movers check).
     # A card already shown is never replaced; its re-solve is compared with the published figure and
-    # Isaac hears of any that differs by more than 0.1% of total cost (R11; Isaac, 7:19 pm). The three
+    # any that differs by more than 0.1% of total cost goes for review (R11). The three
     # biggest movers (R9) are counted among the rest: the cards that could go up.
     candidates = []
     for t, c in cases:
@@ -299,7 +297,7 @@ def main(argv=None) -> int:
                      **published_vs_new(root, cc, t, c, r.get("total_cost_musd"))}
             summary["for_a_chat"]["already_shown"].append(entry)
             if entry.get("over_0_1pct"):
-                summary["for_isaac"]["resolves_differ"].append(entry)
+                summary["for_review"]["resolves_differ"].append(entry)
         else:
             candidates.append((t, c, r, cc, ch))
     movers = {(t, c) for t, c, *_ in sorted(candidates, key=lambda x: -abs(x[4] or 0))[:3]} if candidates else set()
@@ -307,9 +305,9 @@ def main(argv=None) -> int:
     for t, c, r, cc, ch in candidates:
         k = f"{t}:{c}"
         if r.get("gate") == "held":
-            summary["for_isaac"]["held"].append({"case": k, "why": r.get("held_reason"), "total_cost_pct": ch})
+            summary["for_review"]["held"].append({"case": k, "why": r.get("held_reason"), "total_cost_pct": ch})
         elif (t, c) in movers:
-            summary["for_isaac"]["biggest_movers"].append({"case": k, "total_cost_pct": ch, "passes": r.get("passes")})
+            summary["for_review"]["biggest_movers"].append({"case": k, "total_cost_pct": ch, "passes": r.get("passes")})
         elif not (r.get("passes") and r.get("publish") == "yes"):
             summary["for_a_chat"]["not_passing"].append({"case": k, "publish": r.get("publish")})
         elif k not in matched:
@@ -344,7 +342,7 @@ def main(argv=None) -> int:
             summary["for_a_chat"]["refused_by_the_site"] = [f"{t}:{c}" for t, c in refused]
     build_pages(root)
     summary["published"] = [f"{t}:{c}" for t, c in publish]
-    summary["needs_a_person"] = bool(any(summary["for_isaac"].values())
+    summary["needs_a_person"] = bool(any(summary["for_review"].values())
                                      or any(v for k, v in summary["for_a_chat"].items() if k not in ("already_shown", "not_on_the_site_list")))
     if a.summary:
         a.summary.write_text(dump(summary, 1))

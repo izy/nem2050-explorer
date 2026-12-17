@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The change record of a both-ways test case: what the case actually changed, in plain English.
 
-Isaac, 14 December 2026: "From the test's edits and a comparison of the built model against the
-base, produce a plain-English list of what actually changed, grouped by kind with counts ... Mark
-structural changes (time steps, years) as such instead of listing every number. Store it with the
-run." The record is generated after the build and is compared with the case's intent (its
+From the test's edits and a comparison of the built model against the base: a plain-English list of
+what actually changed, grouped by kind with counts, with structural changes (time steps, years)
+marked as such instead of listing every number, stored with the run. The record is generated after the build and is compared with the case's intent (its
 hand-written label and expected cost direction in data/assumptions/test-scenarios.json) by the gate
 in scripts/compare_trial.py.
 
@@ -17,7 +16,7 @@ Two comparisons against the scenario's base:
           reads them): columns and rows added or removed, cost, bound, right-hand-side and
           coefficient changes, counted by family, and the objective constant.
 
-Each input change is put in one kind (the six kinds of change in Isaac's rule, with the way each
+Each input change is put in one kind (the six kinds of change in the project's rule, with the way each
 pushes total cost):
 
   cost:dearer, cost:cheaper, cost:mixed      making something dearer or cheaper (cost scaling)
@@ -48,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "models" / "pyomo"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-KINDS = {  # kind: (Isaac's name for it, the way it pushes total cost)
+KINDS = {  # kind: (its name in the rule, the way it pushes total cost)
     "cost:dearer": ("making something dearer", "up"),
     "cost:cheaper": ("making something cheaper", "down"),
     "cost:mixed": ("mixed cost changes", "either"),
@@ -62,7 +61,7 @@ KINDS = {  # kind: (Isaac's name for it, the way it pushes total cost)
     "time_steps:changed": ("changing time steps", "either"),
 }
 STRUCTURAL = {"data:swapped", "time_steps:changed"}
-# The NUC sample (Isaac's rule 4) covers at least one case of each of these.
+# The NUC sample (rule 4) covers at least one case of each of these.
 SAMPLE_KIND = {"cost": "cost scaling", "option": "adding an option", "limit": "changing a limit",
                "build": "forcing a build", "data": "swapping data", "time_steps": "changing time steps"}
 

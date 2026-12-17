@@ -54,7 +54,7 @@ SHARE = {
     "Ren95": 95, "Ren97": 97,
 }
 REPORTING_VIEWS = {"both", "csiro_reporting"}
-# Only results that pass both checks are shown (Isaac, 14 December 2026): checked. A case that has
+# Only results that pass both checks are shown: checked. A case that has
 # run but not passed both checks is being_checked and the page shows no number for it.
 CONFIDENCE = {"checked", "being_checked", "not_tested"}
 SHOWN = {"checked"}
@@ -121,7 +121,7 @@ def run_summary(folder: Path, groups: list[dict]) -> dict:
 
 def mix_thresholds(trial: dict) -> dict:
     """Per technology, the largest generation-share gap (percentage points) between the GPU and NUC
-    answers of the same case in this batch: its base and each NUC sample (Isaac, 14 December 2026).
+    answers of the same case in this batch: its base and each NUC sample.
     A mix change no bigger than this is not stated on the page."""
     if trial.get("mix_thresholds"):  # written by the trial batch itself, so the gate and the page share it
         return {t: float(v) for t, v in trial["mix_thresholds"].items()}
@@ -187,7 +187,7 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     if src == "gpu" and own.get("needed") and not (own.get("agreement") or {}).get("agrees"):
         raise NotPublishable(f"{test} {case}: its own NUC re-check is needed and has not agreed yet")
     checked = sample_agrees(trial, a) if src == "gpu" else nuc_base_passes(trial)
-    # Isaac, 15 December 2026: a case published from its NUC answer alone needs the builders workflow
+    # A case published from its NUC answer alone needs the builders workflow
     # to have found that the Pyomo and linopy ports build the same LP for it (the batch's "builders").
     matched = set((trial.get("builders") or {}).get("matched", []))
     if (src == "nuc" or trial.get("builders")) and f"{test}:{case}" not in matched:
@@ -274,8 +274,8 @@ def same_forced_builds(c: dict, rc: dict) -> tuple[bool, str]:
 def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
            names: list[str]) -> dict:
     """Measure a published case against another published case of the same scenario instead of the
-    base (Isaac, 16 December 2026: each nuclear assumption is shown on top of the first plants being
-    built, C01 csiro, not against Renewable 70%). Both answers must come from the same base solve.
+    base (each nuclear assumption is shown on top of the first plants being built, C01 csiro, not
+    against Renewable 70%). Both answers must come from the same base solve.
     The change stays a share of the base's average cost and annual cost, so it is comparable with
     every other number on the site; the mix and emissions are compared with the reference case."""
     def entry(p, t, k):
@@ -288,9 +288,9 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     rtrial, rc, rres, rtb = entry(ref["path"], ref["test"], ref["case"])
     if rtb != tb:
         raise ValueError(f"{test} {case}: measured from {ref['test']} {ref['case']}, which has another base solve")
-    # Isaac, 16 December 2026: only where the case builds the same forced plants, in the same places,
+    # Only where the case builds the same forced plants, in the same places,
     # at the same first-of-a-kind costs as its reference; the change records must say exactly the same.
-    # The one difference allowed (Isaac, 16 December 2026, C02): the first plants' cost scaled by the
+    # The one difference allowed (C02): the first plants' cost scaled by the
     # case's own build-cost change, the same factor as its "capital cost of ... × F" line.
     same, why = same_forced_builds(c, rc)
     if not same:
@@ -319,7 +319,7 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
 
 
 def combined_case(content: dict, base: dict, root: Path, names: list[str]) -> dict:
-    """The home page's headline (Isaac, 17 December 2026, 11:15 am): the combined real-world case at a
+    """The home page's headline: the combined real-world case at a
     middle weather year, with the cheapest year and CSIRO's 2011 for the range. Shown only once all three
     runs pass the same checks as every published case; until then it is "being worked out"."""
     spec = content["site"]["what_matters"]["combined"]

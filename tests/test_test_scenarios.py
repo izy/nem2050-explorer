@@ -178,8 +178,8 @@ if __name__ == "__main__":
 
 
 class CombinedRealWorld(unittest.TestCase):
-    """The combined real-world case (Isaac, 17 Dec 2026, 11 am: "every measured assumption set to what
-    has actually happened, all at once, no nuclear") is rebuilt here from its parts and the reality check."""
+    """The combined real-world case (every measured assumption set to what has actually happened, all
+    at once, no nuclear) is rebuilt here from its parts and the reality check."""
 
     def setUp(self):
         import json
@@ -199,7 +199,7 @@ class CombinedRealWorld(unittest.TestCase):
             self.assertEqual(c["real_world_combined"], y)
 
     def test_weather_years(self):
-        # Isaac, 17 Dec 2026, 11:15 am: the median year (2015) for the main figure, the cheapest (2019) and CSIRO's 2011 for the range.
+        # The median year (2015) for the main figure, the cheapest (2019) and CSIRO's 2011 for the range.
         import json
         site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
         c08 = [a for a in site["assumptions"] if a["id"] == "C08"][0]

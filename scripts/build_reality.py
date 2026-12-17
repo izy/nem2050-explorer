@@ -3,7 +3,7 @@
 
 Joins data/assumptions/reality-check.json (the record, verdicts and card words) with the published
 results in site/data/site.json. Only double-checked results carry numbers; same-build estimates
-never reach the page (Isaac, 16 December 2026: "Estimates stay off the page"). A case nearest the
+never reach the page (estimates stay off the page). A case nearest the
 record that has not been run and checked yet shows as "not run yet", and its number appears once
 build_site.py marks it checked and this script is run again.
 
@@ -20,8 +20,7 @@ CHECK = ROOT / "data" / "assumptions" / "reality-check.json"
 SITE = ROOT / "site" / "data" / "site.json"
 OUT = ROOT / "site" / "data" / "reality.json"
 
-# The verdicts in plain words, the same for both directions (Isaac, 16 December 2026: "Same standard
-# both ways"). The arrow says which way going by the record would move the cost.
+# The verdicts in plain words, the same for both directions (the same standard both ways). The arrow says which way going by the record would move the cost.
 LABEL = {
     "in_line": "In line with the record",
     "looks_lower": "Makes the cost look lower than the record suggests",
@@ -33,7 +32,7 @@ ARROW = {
     "looks_lower": "Going by the record would raise the cost",
     "looks_higher": "Going by the record would lower the cost",
 }
-# What each card's number measures (Isaac, 17 December 2026).
+# What each card's number measures.
 BASIS = {
     "at_record": "at the record",
     "record_range": "across the record's range",
@@ -115,7 +114,7 @@ def size_text(size: dict) -> str:
 
 
 def estimate_text(size: dict) -> str:
-    """Says which figure beside the title is a slider estimate (Isaac, 17 December 2026)."""
+    """Says which figure beside the title is a slider estimate, quoted until a run backs it."""
     ests = size.get("estimates", [])
     return "; " + " and ".join(pct(e["pct"]) for e in ests) + " is an estimate until a run backs it" if ests else ""
 
@@ -184,7 +183,7 @@ def build() -> dict:
             "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else "")
                           + estimate_text(a["size"]),
         })
-    # The page's order (Isaac, 17 December 2026): biggest move first whichever way, nuclear on its own,
+    # The page's order: biggest move first whichever way, nuclear on its own,
     # small effects, then not measured yet (never ranked as zero). The verdict groups follow the same order.
     first = next(c for c in cards_by_id["C01"]["cases"] if c["case"] == "csiro")["change_pct"]
     secs = sections(cards, check["ranking"], site["base"], first)

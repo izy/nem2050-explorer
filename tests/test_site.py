@@ -111,7 +111,7 @@ class DataFile(unittest.TestCase):
 
 
 class InputChecks(unittest.TestCase):
-    """Isaac, 14 December 2026: intent before the run, change record after, gate, tracing, mix wording."""
+    """Intent before the run, change record after, gate, tracing, mix wording."""
 
     def trial(self, **case_fields):
         import copy
@@ -224,7 +224,7 @@ class WhatMattersMost(unittest.TestCase):
             self.assertGreaterEqual(by_group[g], 20.0, g)  # "a fifth or more"
 
     def test_the_named_smallest_moved_it_least(self):
-        # Isaac, 17 Dec 2026, 11:15 am: nothing is said to "barely matter" unless it has been measured against the
+        # Nothing is said to "barely matter" unless it has been measured against the
         # record; the tests tab names what moved it least in our tests, leaving out what isn't measured yet (C06).
         rc = json.loads((SITE / "data" / "reality.json").read_text())
         unmeasured = {c["id"] for c in rc["cards"] if c["size"]["basis"] == "not_measured"}
@@ -252,7 +252,7 @@ class WhatMattersMost(unittest.TestCase):
         self.assertLess(section.index('id="combined"'), section.index('role="tablist"'))
 
     def test_the_combined_answer(self):
-        # Isaac, 17 Dec 2026, 11:15 am: the combined case at a middle weather year (2015), with 2019 and CSIRO's 2011 for
+        # The combined case at a middle weather year (2015), with 2019 and CSIRO's 2011 for
         # the range; "being worked out" until all three pass the checks.
         sys.path.insert(0, str(ROOT / "models" / "pyomo"))
         import overrides as ov
@@ -359,7 +359,7 @@ class Page(unittest.TestCase):
         self.assertEqual(depth, 0)
 
     def test_every_page_has_the_same_menu(self):
-        # Isaac, 17 Dec 2026: the same header and menu on every page, one Menu button on phones.
+        # The same header and menu on every page, one Menu button on phones.
         labels = None
         for path in sorted(SITE.glob("*.html")):
             text = path.read_text()
@@ -382,7 +382,7 @@ class Page(unittest.TestCase):
         self.assertEqual(sorted(c["id"] for c in reality["cards"]), sorted(a["id"] for a in site["assumptions"]))
 
     def test_model_internals_sit_behind_technical_details(self):
-        # Isaac, 17 Dec 2026: what changed in the model, coefficients and the run line behind a closed toggle.
+        # What changed in the model, coefficients and the run line behind a closed toggle.
         js = (SITE / "assets/app.js").read_text()
         body = js[js.index("function caseResult("):js.index("// Open the assumption a link points at.")]
         tech = body.index('"Technical details"')
@@ -391,7 +391,7 @@ class Page(unittest.TestCase):
         self.assertNotIn("open: ", body[tech - 120:tech])
 
     def test_plain_labels(self):
-        # Isaac, 17 Dec 2026: plain titles, and the wind case named for what it is.
+        # Plain titles, and the wind case named for what it is.
         content = json.loads(b.CONTENT.read_text())
         short = {a["id"]: a.get("short_title") for a in content["assumptions"]}
         self.assertEqual(short["C20"], "How emissions are limited")

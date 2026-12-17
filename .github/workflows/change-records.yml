@@ -1,4 +1,4 @@
-# Change records for both-ways test cases (Isaac, 14 December 2026, 4:15 pm): for each case, a
+# Change records for both-ways test cases: for each case, a
 # plain-English list of what it actually changed, grouped by kind with counts, from the test's edits
 # and a comparison of the built model against the scenario's base (scripts/change_record.py). The
 # gate in scripts/compare_trial.py (scripts/input_gate.py) holds a result whose record does something

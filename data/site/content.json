@@ -1,5 +1,5 @@
 {
-  "about": "Words and settings for the public website (docs/). scripts/build_site.py joins this file with CSIRO's published results (data/targets) and our stored runs (data/runs) into docs/data/site.json, which the page reads. Every assumption in data/assumptions/test-ranges.csv appears here once. To add a result, add a case with its run folder and its base run folder, then rebuild. Confidence levels: checked (passed both checks: the answer is sound, and a second, independent solve on the NUC agrees), being_checked (run, but not yet through both checks: the page shows no number), not_tested. Only checked results are shown (Isaac, 14 December 2026).",
+  "about": "Words and settings for the public website (docs/). scripts/build_site.py joins this file with CSIRO's published results (data/targets) and our stored runs (data/runs) into docs/data/site.json, which the page reads. Every assumption in data/assumptions/test-ranges.csv appears here once. To add a result, add a case with its run folder and its base run folder, then rebuild. Confidence levels: checked (passed both checks: the answer is sound, and a second, independent solve on the NUC agrees), being_checked (run, but not yet through both checks: the page shows no number), not_tested. Only checked results are shown.",
   "site": {
     "title": "NEM 2050 explorer",
     "title_note": "",

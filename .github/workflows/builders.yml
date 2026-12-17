@@ -1,7 +1,6 @@
 # Check that the linopy port (the production builder) and the Pyomo port build the same LP.
 #
-# linopy builds the model since Isaac's decision of 13 December 2026; the Pyomo port is kept as a
-# check on it. On every pull request or push to main that touches the model, this builds Renewable
+# linopy builds the model; the Pyomo port is kept as a check on it. On every pull request or push to main that touches the model, this builds Renewable
 # 70% with both and compares the two LP files row by row and column by column
 # (scripts/check_builders.py, scripts/compare_lp.py). Nothing is solved. Run by hand, it takes
 # scenarios (comma separated, or all for the 13) and both-ways cases (TEST:CASE, comma separated):

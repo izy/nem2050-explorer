@@ -414,7 +414,7 @@ function caseResult(c, groups) {
   return box;
 }
 
-// 0. What matters most (Isaac, 17 December 2026, 11:15 am): the combined real-world answer first, then
+// 0. What matters most: the combined real-world answer first, then
 // two tabs. "Against the real world" ranks the assumptions by the reality-check page's own sizes and
 // sections; "How far our tests moved it" keeps the widest-tests chart and its two lines.
 function drawCombined(data) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).
+"""The input checks on a both-ways test result.
 
 The 1 MW check says whether the solver solved; these say whether the case did what it meant to:
 
@@ -9,7 +9,7 @@ The 1 MW check says whether the solver solved; these say whether the case did wh
               record whose kinds make the cost direction certain where the intent says otherwise,
               an input the record cannot name, an edit that did not reach the built model, or a run
               whose case definition differs from the test file's. Held results and the three biggest
-              movers go to Isaac; the rest go on the site with label and record side by side.
+              movers go for review; the rest go on the site with label and record side by side.
   nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'
               case, every held result and the three biggest movers.
   mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest
@@ -30,7 +30,7 @@ DEFINITION_KEYS = ("changes", "weather_year", "weather_years", "traces", "model"
 
 
 def kind_names(record: dict) -> list[str]:
-    """The six kinds of change (Isaac's names) the record shows."""
+    """The six kinds of change (the rule's names) the record shows."""
     out = []
     for it in record.get("items", []):
         fam = it["kind"].split(":")[0]

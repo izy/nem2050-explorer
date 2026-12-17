@@ -19,7 +19,7 @@ local store as usual. `push` uploads what the job wrote and deletes what it remo
 - a zero-byte file is never uploaded (a placeholder must never overwrite data);
 - before anything is written, the bucket's total plus the new bytes minus the deleted bytes must
   stay under the guard (60 GB, about US$0.93 a month at US$0.0185 per GB-month). Raising it is a
-  spend-cap change, so it goes to Isaac.
+  spend-cap change, so it needs the project owner's decision.
 
 Keys stay in GitHub secrets: the workflows pass them in as R2_ACCESS_KEY_ID and
 R2_SECRET_ACCESS_KEY. Nothing here prints them.
