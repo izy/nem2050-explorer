@@ -231,6 +231,7 @@ class Loading(unittest.TestCase):
         self.assertEqual(rec["markers"], ["20261217T000000Z-2026-03.json"])
         self.assertTrue(os.path.exists(os.path.join(store_dir, "runs", "backfill", "refusals", "20261217T000000Z-2026-03.json")))
         self.assertTrue(aemo_pricesetter_load.stored(store_dir, "2026-02"))
+        self.assertEqual(rec["fetch_records"], [])
         rec2 = (aemo_pricesetter_load.run(a, inbox), json.load(open(a.record)))[1]
         self.assertEqual(rec2["months"], {}, "a stored month isn't loaded again")
 
@@ -262,3 +263,27 @@ class Loading(unittest.TestCase):
         self.assertTrue(pricesetter.month_in_bucket(mem, "p/", "2026-02"))
         self.assertTrue(any(k.startswith("p/refusals/") for k in mem.objects))
         self.assertTrue(any(k.startswith("p/runs/key-check-") for k in mem.objects), "key proven first")
+
+    def test_key_check_only_then_the_loader_moves_the_record(self):
+        mem = MemBucket()
+        from aemo import handoff
+        real_from_env, real_fetch = handoff.Bucket.from_env, pricesetter.fetch
+        handoff.Bucket.from_env = classmethod(lambda cls, acct, name: mem)
+        pricesetter.fetch = lambda *a, **k: self.fail("no AEMO request")
+        try:
+            a = SimpleNamespace(to_bucket="inbox", prefix="p/", out=self.tmp, rate_kb=250, pause_seconds=2.0, key_check_only=True)
+            run = aemo_pricesetter.fetch_to_bucket(a, [], None)
+        finally:
+            handoff.Bucket.from_env, pricesetter.fetch = real_from_env, real_fetch
+        self.assertTrue(run["key_check"].startswith("p/runs/key-check-"))
+        inbox = r2.LocalBucket(os.path.join(self.tmp, "inbox"))
+        for k, v in mem.objects.items():
+            path = os.path.join(self.tmp, "inbox", *k.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "wb").write(v)
+        store_dir = os.path.join(self.tmp, "store")
+        b = SimpleNamespace(store=store_dir, months="ready", inbox_bucket="inbox", prefix="p/", record=os.path.join(self.tmp, "r.json"))
+        self.assertEqual(aemo_pricesetter_load.run(b, inbox), 0)
+        name = run["key_check"].rsplit("/", 1)[1]
+        self.assertEqual(json.load(open(b.record))["fetch_records"], [name])
+        self.assertTrue(os.path.exists(os.path.join(store_dir, "runs", "pricesetter", "fetch", name)))

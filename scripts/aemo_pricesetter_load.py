@@ -2,8 +2,9 @@
 
 The fetching machine leaves each month's zips and manifest in the hand-over bucket
 (scripts/aemo/pricesetter.py). This copies a month down, checks every file against the manifest,
-reads, checks and writes it (pricesetter.load_month), and copies any refusal marker the fetcher left
-into this store's runs/backfill/refusals/, where every job's politeness rule sees it. Copying the
+reads, checks and writes it (pricesetter.load_month), copies any refusal marker the fetcher left into
+this store's runs/backfill/refusals/, where every job's politeness rule sees it, and the fetcher's run
+records and key checks into runs/pricesetter/fetch/. Copying the
 store up is aemo_r2.py push, as for every other job. Never contacts AEMO.
 
 Exit codes: 0 loaded and clean, 2 a check or a format surprise to review (clean months still load), 1 other.
@@ -40,6 +41,13 @@ def run(a, inbox) -> int:
         if not os.path.exists(dest):
             inbox.download(key, dest)
             rec["markers"].append(key.rsplit("/", 1)[1])
+    # The fetching machine's run records and key checks, kept with the other run records.
+    rec["fetch_records"] = []
+    for key in sorted(k for k in listing if k.startswith(a.prefix + "runs/")):
+        dest = os.path.join(a.store, "runs", "pricesetter", "fetch", key.rsplit("/", 1)[1])
+        if not os.path.exists(dest):
+            inbox.download(key, dest)
+            rec["fetch_records"].append(key.rsplit("/", 1)[1])
     for month in months:
         with tempfile.TemporaryDirectory() as tmp:
             for key in sorted(k for k in listing if k.startswith(f"{a.prefix}{month}/")):
