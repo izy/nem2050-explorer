@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Check that a pull request changes only what may merge on its own (Isaac, 15 December 2026,
-decision f: "Only results data, generated labels and site.json auto-merge; hand-written words never
-do").
+"""Check that a pull request changes only what may merge on its own (decision f: only
+results data, generated labels and site.json merge on their own; hand-written words never do).
 
     python3 scripts/automerge_scope.py --base origin/main [--head HEAD]
 

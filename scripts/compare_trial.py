@@ -4,8 +4,8 @@
 A case's answer is its GPU solve (gpu-pyomo-cuopt run records) when it has one, else its NUC solve
 (pyomo-sem records). Each is measured against the base solve of the same kind.
 
-A NUC answer alone (Isaac, 15 December 2026: publish from the NUC answers, with the builders
-workflow as the independent check) passes when:
+A NUC answer alone (results are published from the NUC answers, with the builders workflow as the
+independent check) passes when:
 
   1. the NUC solve ends Optimal, or stopped at its time limit and run_sem.py accepted it with
      HiPO's last gap under 1e-4;
@@ -14,7 +14,7 @@ workflow as the independent check) passes when:
 The NUC base must pass 1 and 2 too; a base solved before run_sem.py recorded the 1 MW check can
 stand on evidence stated in the batch file (nuc.base_check), which is copied into the results.
 
-A GPU answer passes (Isaac, 14 December 2026, 4:15 pm) when it ends Optimal, every hourly balance
+A GPU answer passes when it ends Optimal, every hourly balance
 row is within 1 MW (the run's feasibility.json), the input gate passes, and its assumption's NUC
 re-check agrees: the NUC answer counts (1 above) and the two total costs (each solve's objective)
 are within 0.1% of each other. The earlier rule that each of CSIRO's 46 gated rows also sit within
@@ -22,7 +22,7 @@ its allowance against the NUC answer is superseded (14 December 2026, 4:15 pm) a
 applied; the annual cost in the reporting view is reported for information. CSIRO's 46 checks
 against its published figures are reported for information only.
 
-Input checks (Isaac, 14 December 2026, 4:15 pm; scripts/input_gate.py): each case carries its
+Input checks (scripts/input_gate.py): each case carries its
 hand-written intent (label, expected direction of total cost, kinds of change) and its change record
 (scripts/change_record.py, from the change-records workflow, in <out>/records). A result is held if
 its total cost (the solve's objective) moves against the expected direction or its record does
@@ -116,7 +116,7 @@ def gpu_checks(d: Path) -> dict:
     status = (rec.get("result") or {}).get("model_status")
     cmp_ = (d / "comparison.md").read_text() if (d / "comparison.md").exists() else ""
     line = next((l for l in cmp_.splitlines() if l.startswith("Gated rows")), "")
-    # Candidate checks (Isaac, 14 December 2026): (a) the worst row of every group, not only the hourly
+    # Candidate checks: (a) the worst row of every group, not only the hourly
     # balance, in the LP's own units (MW, or MWh for annual limits); (b) the solver's relative duality gap.
     worst = max(((v["worst"], k, v.get("at")) for k, v in feas["groups"].items() if v.get("worst") is not None),
                 key=lambda x: x[0])
@@ -140,8 +140,8 @@ def objective(d: Path) -> float | None:
 
 
 def nuc_status(d: Path) -> dict:
-    """How the NUC solve ended: Optimal, or stopped at its time limit and accepted (Isaac, 14 December
-    2026: gap under 1e-4 and every hourly balance within 1 MW). counts: the answer may be used."""
+    """How the NUC solve ended: Optimal, or stopped at its time limit and accepted (gap under
+    1e-4 and every hourly balance within 1 MW). counts: the answer may be used."""
     r = json.loads((d / "run-record.json").read_text()).get("result") or {}
     gap = r.get("gap_at_time_limit")
     accepted = bool(r.get("time_limited_accepted")) and gap is not None and gap < GAP_LIMIT
@@ -152,7 +152,7 @@ def nuc_status(d: Path) -> dict:
 
 
 def nuc_checks(d: Path, run_id=None, base_check: dict | None = None) -> dict:
-    """The checks on a NUC answer used on its own (Isaac, 15 December 2026): it counts (Optimal, or
+    """The checks on a NUC answer used on its own: it counts (Optimal, or
     time-limited and accepted under a 1e-4 gap) and every hourly balance is within 1 MW, from
     run_sem.py's own check. base_check: evidence stated in the batch file for a base solved before
     run_sem.py recorded the 1 MW check; it stands in for the missing record and is carried along."""
@@ -176,7 +176,7 @@ def nuc_checks(d: Path, run_id=None, base_check: dict | None = None) -> dict:
 
 
 def nuc_agreement(gpu: dict, nuc: dict, gpu_obj: float | None = None, nuc_obj: float | None = None) -> dict:
-    """A GPU answer against its NUC re-check (Isaac, 14 December 2026, 4:15 pm): total cost (each
+    """A GPU answer against its NUC re-check: total cost (each
     solve's objective) within 0.1%. The reporting view's annual cost is given for information; the
     earlier rule on CSIRO's 46 gated rows is superseded and not applied."""
     g, n = gpu[("annual_cost", "Total", VIEW)], nuc[("annual_cost", "Total", VIEW)]
@@ -249,7 +249,7 @@ def judge(trial: dict, gpu: Path | None, nuc: Path, nuc_base: Path, records: Pat
            "assumptions": []}
     if base_check:
         out["base"]["nuc_base_check"] = base_check
-    if trial.get("builders"):  # the builders workflow's result for these cases (Isaac, 15 December 2026)
+    if trial.get("builders"):  # the builders workflow's result for these cases
         out["builders"] = trial["builders"]
 
     # Mix thresholds: fixed at trial batch 1's values (R5, 15 December 2026); the gaps this batch's
@@ -330,7 +330,7 @@ def judge(trial: dict, gpu: Path | None, nuc: Path, nuc_base: Path, records: Pat
                          "cost_change_rel": rel, "nuc_checked": src == "nuc" or c["nuc_check"] is not None, "ref": c})
         out["assumptions"].append(entry)
 
-    # Isaac's rule 4 (GPU answers): the NUC sample, and what each case still waits for. A NUC answer
+    # Rule 4 (GPU answers): the NUC sample, and what each case still waits for. A NUC answer
     # is its own NUC check.
     need = ig.nuc_sample(flat)
     movers = ig.biggest_movers(flat)
@@ -372,7 +372,7 @@ def judge(trial: dict, gpu: Path | None, nuc: Path, nuc_base: Path, records: Pat
         c["biggest_mover"] = f["id"] in movers
     out["nuc_sample"] = {f["id"]: {"why": need.get(f["id"], []), "done": f["ref"]["nuc_check"]["done"]}
                          for f in flat if need.get(f["id"])}
-    out["for_isaac"] = {"held": [{"case": f["id"], "why": f["ref"]["held_reason"]} for f in flat if f["gate"] == "held"],
+    out["for_review"] = {"held": [{"case": f["id"], "why": f["ref"]["held_reason"]} for f in flat if f["gate"] == "held"],
                         "not_passing": [{"case": f["id"], "publish": f["ref"]["publish"]} for f in flat
                                         if f["ref"]["publish"] not in ("yes", "held")],
                         "biggest_movers": [{"case": m, "total_cost_pct": next(f["ref"]["change_vs_base"]["total_cost_pct"]
@@ -410,11 +410,11 @@ def summary_md(out: dict) -> str:
             lines.append(f"| {e['name']} | {c['case']} | {c['answer_from'].upper()} | {tc} | {tp} | "
                          f"{(c['intent'] or {}).get('expected_cost', '?')} | {c['gate']} | {c['checks'].get('hourly_balance_worst_mw')} | "
                          f"{ntxt} | {c['publish']} |")
-    lines += ["", "## For Isaac", ""]
-    held = out["for_isaac"]["held"]
+    lines += ["", "## For review", ""]
+    held = out["for_review"]["held"]
     lines += [f"- Held: {h['case']}: " + "; ".join(h["why"]) for h in held] or ["- Held: none."]
-    lines += [f"- Not passing: {n['case']}: {n['publish']}" for n in out["for_isaac"]["not_passing"]]
-    lines += ["- Biggest movers: " + ", ".join(f"{m['case']} ({m['total_cost_pct']:+.2f}%)" for m in out["for_isaac"]["biggest_movers"])]
+    lines += [f"- Not passing: {n['case']}: {n['publish']}" for n in out["for_review"]["not_passing"]]
+    lines += ["- Biggest movers: " + ", ".join(f"{m['case']} ({m['total_cost_pct']:+.2f}%)" for m in out["for_review"]["biggest_movers"])]
     lines += ["", "## Label and change record", ""]
     for e in out["assumptions"]:
         for c in e["cases"]:

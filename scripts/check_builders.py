@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the linopy port and the Pyomo port build the same LP.
 
-linopy is the production builder (Isaac's decision, 13 December 2026); the Pyomo port is kept as a
+linopy is the production builder; the Pyomo port is kept as a
 check on it. This builds one scenario with each (run_sem.py --build-only) and compares the two LP
 files row by row and column by column with scripts/compare_lp.py, after mapping linopy's x<label>
 and c<label> names to GAMS's names. Nothing is solved.

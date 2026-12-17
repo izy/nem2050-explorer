@@ -2,7 +2,7 @@
 
 Only double-checked results carry numbers, never an estimate; every card's record line has a source a
 reader can open; every verdict looks the same whichever way it leans; and the page is linked from the
-menu (Isaac, 17 Dec 2026).
+menu.
 
 Run with: python3 -m unittest discover -s tests
 """
@@ -48,9 +48,9 @@ class RealityPage(unittest.TestCase):
 
     def test_no_estimates_on_the_page(self):
         # Estimates are worded "at most +x%" or "at least -x%" in the repo; none may reach the page.
-        # A project still being built is "the owner's estimate during construction" (Isaac, 17 Dec 2026): that phrase is
+        # A project still being built is "the owner's estimate during construction": that phrase is
         # about the record, not ours, and is allowed.
-        # Isaac, 17 Dec 2026: a slider estimate may stand in for a run at a record value, labelled
+        # A slider estimate may stand in for a run at a record value, labelled
         # "an estimate until a run backs it", and only on a card whose size has an estimated end.
         page = json.loads((SITE / "data" / "reality.json").read_text())
         parts = [json.dumps({k: v for k, v in page.items() if k != "cards"})]
@@ -89,13 +89,13 @@ class RealityPage(unittest.TestCase):
             self.assertTrue(c["arrow"].startswith("Going by the record would"), c["id"])
 
     def test_linked_from_the_menu_and_open_to_search_engines(self):
-        # Isaac, 17 Dec 2026, 6:50 am: "link it from the menu now that batch R's numbers are in".
+        # The page is linked from the menu.
         index = (SITE / "index.html").read_text()
         self.assertEqual(index.count('<li><a href="reality-check.html">'), 2)  # the top menu and the jump bar
         self.assertNotIn('name="robots"', (SITE / "reality-check.html").read_text())
 
     def test_order_comes_from_the_sizes(self):
-        # Isaac, 17 December 2026: biggest effect first whichever way; nuclear on its own; under 1% in small
+        # Biggest effect first whichever way; nuclear on its own; under 1% in small
         # effects at the bottom; not measured yet last and never as zero; verdict groups in the same order.
         rank = self.check["ranking"]
         small, nuclear = rank["small_under_pct"], set(rank["nuclear"])
@@ -123,7 +123,7 @@ class RealityPage(unittest.TestCase):
             self.assertTrue(c["verdict_label"], c["id"])
 
     def test_home_page_ranks_by_the_same_data(self):
-        # Isaac, 17 Dec 2026, 11:15 am: the home page's first tab is ranked by this page's sizes, from this page's data.
+        # The home page's first tab is ranked by this page's sizes, from this page's data.
         index = (SITE / "index.html").read_text()
         app = (SITE / "assets" / "app.js").read_text()
         self.assertNotIn("Ranked by our widest tests", index)

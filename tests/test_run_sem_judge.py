@@ -1,5 +1,5 @@
 """Checks on run_sem.py's judgement of an LP-file answer: the hourly balance check (1 MW) from a
-linopy model's rows, and HiPO's last gap for a time-limited answer (Isaac, 14 December 2026)."""
+linopy model's rows, and HiPO's last gap for a time-limited answer."""
 import importlib.util
 import sys
 import unittest

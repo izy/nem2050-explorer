@@ -119,7 +119,7 @@ class RealityCheck(unittest.TestCase):
         self.assertGreater(n, 0)
 
     def test_sizes_come_from_published_results(self):
-        # Isaac, 17 December 2026: the size behind the page's order is stored as numbers, with its basis.
+        # The size behind the page's order is stored as numbers, with its basis.
         basis_for = {"looks_lower": {"at_record", "not_measured"}, "looks_higher": {"at_record", "not_measured"},
                      "in_line": {"record_range"}, "no_record": {"gencost_range", "not_measured"},
                      "differs_unmeasured": {"not_measured"}}
@@ -139,7 +139,7 @@ class RealityCheck(unittest.TestCase):
             self.assertLessEqual(z["low_pct"], z["high_pct"], a["id"])
             ests = {e["pct"]: e for e in z.get("estimates", [])}
             for e in ests.values():
-                # A slider estimate quoted until a run backs it (Isaac, 17 Dec 2026): recomputed here.
+                # A slider estimate quoted until a run backs it: recomputed here.
                 self.assertEqual(e["how"], "slider estimator", a["id"])
                 self.assertAlmostEqual(reality_estimates.change_pct(e["setting"]), e["pct"], places=3, msg=a["id"])
                 self.assertIn("estimate until a run backs it", z.get("note", ""), a["id"])
@@ -156,7 +156,7 @@ class RealityCheck(unittest.TestCase):
                              any((self.cases[r].get("on_top_of") or {}).get("test_id") for r in z["cases"]), a["id"])
 
     def test_record_costs_restated_in_2026_money(self):
-        # Isaac, 17 Dec 2026: every record cost beside its 2026-money figure, with the index and source year named.
+        # Every record cost beside its 2026-money figure, with the index and source year named.
         idx = json.loads((ROOT / "data" / "assumptions" / "price-indices.json").read_text())
         n = 0
         for a in self.doc["assumptions"]:
@@ -178,7 +178,7 @@ class RealityCheck(unittest.TestCase):
                     self.assertIn("owner's estimate during construction", text, a["id"])
 
     def test_every_quoted_ratio_rebuilds_from_the_figures(self):
-        # Isaac, 17 Dec 2026: a ratio in the text went stale after the 2026-money restatement; this keeps them honest.
+        # Every ratio quoted in the text must rebuild from the figures it comes from, so none can go stale.
         ratio = re.compile(r"\b(?:(?:about|a little over|more than|at least|nearly|almost|still|so still) )?(?:(?:\d+(?:\.\d+)? to )?\d+(?:\.\d+)? times"
                            r"|twice|three times|a (?:fifth|quarter|third) (?:above|below|more|less)|\d+(?:\.\d+)?% (?:above|below|dearer|cheaper)"
                            r"|\d+(?:\.\d+)?% of (?:that|the) pace|\d+(?:\.\d+)?% of Renewable 70%'s cost)", re.I)

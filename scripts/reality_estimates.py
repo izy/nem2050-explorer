@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Slider-estimator figures quoted on the reality page until a run backs them (Isaac, 17 December 2026).
+"""Slider-estimator figures quoted on the reality page until a run backs them.
 
 The slider estimator prices every stored grid at a setting and takes the cheapest (scripts/slider_estimate.py):
 never below the true answer, exact at a stored run. Here it gives an assumption's effect at a record value that

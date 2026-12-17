@@ -1,5 +1,5 @@
 {
- "about": "Consumer price indexes used to restate the reality check's record costs in 2026 money (Isaac, 17 December 2026: CSIRO's figures are in 2026 dollars, so a record from an earlier year is understated against them). A figure is restated in its own currency from its money year to the latest 2026 reading of that country's index, then converted at the Reserve Bank's rates of 16 December 2026. tests/test_reality_check.py recomputes every restated figure from this file.",
+ "about": "Consumer price indexes used to restate the reality check's record costs in 2026 money (CSIRO's figures are in 2026 dollars, so a record from an earlier year is understated against them). A figure is restated in its own currency from its money year to the latest 2026 reading of that country's index, then converted at the Reserve Bank's rates of 16 December 2026. tests/test_reality_check.py recomputes every restated figure from this file.",
  "rates_aud": {
   "USD": 1.556,
   "GBP": 1.995,

@@ -1,5 +1,5 @@
 """scripts/compare_trial.py's judging on small made-up run records: a case judged on its NUC answer
-alone (Isaac, 15 December 2026), a GPU answer against its NUC re-check (total cost within 0.1%; the
+alone, a GPU answer against its NUC re-check (total cost within 0.1%; the
 46-row allowance rule is gone), the fixed mix thresholds, and scripts/build_site.py's use of both."""
 import copy
 import csv
@@ -196,7 +196,7 @@ class Site(unittest.TestCase):
 
 
 class OnTop(unittest.TestCase):
-    """Isaac, 16 December 2026: a nuclear case shown on top of the first plants being built (C01 csiro),
+    """A nuclear case shown on top of the first plants being built (C01 csiro),
     only where it forces the same plants at the same first-of-a-kind costs."""
 
     def results(self, forced_case: str, extra_items=()):
@@ -250,7 +250,7 @@ class OnTop(unittest.TestCase):
             self.shown(self.results(self.SCALED))
 
     def test_accepted_where_the_first_plants_scale_with_the_cases_own_build_cost(self):
-        """C02: every nuclear plant, the first ones included, at the case's build cost (Isaac, 16 Dec 2026)."""
+        """C02: every nuclear plant, the first ones included, at the case's build cost."""
         _, c = self.shown(self.results(self.SCALED, [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 2.5", "count": 1}]))
         self.assertEqual(c["on_top_of"]["test_id"], "C08/2012")
 

@@ -1,10 +1,10 @@
 // The public website: static files in site/, served by Cloudflare Workers (static assets), plus one
-// daily timer in worker/index.js that starts the aemo-daily workflow (Isaac, 17 Dec 2026). Files are
+// daily timer in worker/index.js that starts the aemo-daily workflow. Files are
 // served before any Worker code runs; the code hands any other request back to the files.
 // Cloudflare's Git integration (Workers Builds) runs `npx wrangler deploy` on every push to main, so
 // merging to main is how the site and the timer deploy. No build step: the page reads
 // site/data/site.json, which scripts/build_site.py writes and tests/test_site.py keeps current.
-// The timer's token is the Worker secret GH_AEMO_DISPATCH_TOKEN, set in Cloudflare by Isaac; a
+// The timer's token is the Worker secret GH_AEMO_DISPATCH_TOKEN, set in Cloudflare by hand; a
 // deploy keeps it.
 {
   "name": "nem2050-explorer",

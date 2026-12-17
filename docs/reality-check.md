@@ -2,7 +2,7 @@
 
 Checked 16 December 2026; batch R's measured effects added 17 December 2026; C19 judged on five years of wind building, 17 December 2026. On the site at /reality-check, linked from the menu since 17 December 2026, with published results only. Data, with every source and link: [`data/assumptions/reality-check.json`](../data/assumptions/reality-check.json); kept honest by [`tests/test_reality_check.py`](../tests/test_reality_check.py).
 
-Isaac, 16 December 2026: "Point out where CSIRO's assumptions don't align with reality, regardless of which way that swings the renewables or costing numbers."
+The aim: point out where CSIRO's assumptions don't align with reality, whichever way that swings the renewables or costing numbers.
 
 ## In short
 
@@ -76,7 +76,7 @@ Documents used: the AER's summary report on the Central-West Orana network deter
 
 ## How fast wind and solar are built (C19)
 
-Isaac, 17 December 2026: judge C19 on wind, over more than one year, from both of the Clean Energy Council's counts where they differ.
+C19 is judged on wind, over more than one year, from both of the Clean Energy Council's counts where they differ.
 
 Renewable 70% needs 42.5 GW of wind and 20.9 GW of large solar by 2050: over 24 years, 1.77 GW of wind and 0.87 GW of large solar a year (2.64 GW together). What was built, in MW, from every figure the Council has published (for 2025's wind, the key findings' 1.4 GW):
 
@@ -129,7 +129,7 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 
 ## Costs in 2026 money
 
-Isaac, 17 December 2026: CSIRO's figures are in 2026 dollars, so a record cost from an earlier year is understated against them, whichever way that cuts. Every record cost is now restated in 2026 money beside the figure as published: in its own currency, from its money year to the latest 2026 reading of that country's consumer price index (ABS, BLS CPI-U, ONS CPI, INSEE), then converted at the Reserve Bank's rates of 16 December 2026. The indexes and their sources are in [`data/assumptions/price-indices.json`](../data/assumptions/price-indices.json); each restated figure is in its entry's `in_2026_money`, and a test recomputes them all. Figures already in as-spent dollars that include escalation (Canada's first small reactor) are not restated. Hinkley Point C's figure is the owner's estimate during construction, not a final cost.
+CSIRO's figures are in 2026 dollars, so a record cost from an earlier year is understated against them, whichever way that cuts. Every record cost is now restated in 2026 money beside the figure as published: in its own currency, from its money year to the latest 2026 reading of that country's consumer price index (ABS, BLS CPI-U, ONS CPI, INSEE), then converted at the Reserve Bank's rates of 16 December 2026. The indexes and their sources are in [`data/assumptions/price-indices.json`](../data/assumptions/price-indices.json); each restated figure is in its entry's `in_2026_money`, and a test recomputes them all. Figures already in as-spent dollars that include escalation (Canada's first small reactor) are not restated. Hinkley Point C's figure is the owner's estimate during construction, not a final cost.
 
 What moved: no verdict. C02's size: on the overnight basis CSIRO's figure uses (no interest during construction), the UAE's cost in 2026 money is about $9,100, about 5% below CSIRO's $9,606; the slider estimator puts that end at about −0.8% (an estimate until a run backs it), and $6,700 is below every record now; the dear end stays +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money, with Hinkley Point C's figure (about $31,000) not yet run. C01's range still runs from the UAE's case to Vogtle's, with Hinkley Point C's figure above it. Kidston, close to CSIRO's pumped hydro figure at the time, is about a fifth above it.
 

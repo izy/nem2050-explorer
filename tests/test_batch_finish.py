@@ -20,7 +20,7 @@ from test_compare_trial import write_run  # noqa: E402
 BASE = 1e10
 # case: (total cost change, change-record kind, builders match)
 CASES = {
-    "C06:high": (0.10, "time_steps:changed", True),       # the three biggest movers go to Isaac
+    "C06:high": (0.10, "time_steps:changed", True),       # the three biggest movers go for review
     "C06:low": (0.05, "time_steps:changed", True),
     "C14:high": (0.03, "data:swapped", True),
     "C14:low": (0.005, "data:swapped", True),             # publishes
@@ -101,8 +101,8 @@ class BatchFinish(unittest.TestCase):
             t, c = k.split(":")
             self.assertEqual(site_case(self.site, t, c)["confidence"], "checked")
 
-    def test_top_three_movers_go_to_isaac(self):
-        self.assertEqual([m["case"] for m in self.summary["for_isaac"]["biggest_movers"]],
+    def test_top_three_movers_go_for_review(self):
+        self.assertEqual([m["case"] for m in self.summary["for_review"]["biggest_movers"]],
                          ["C06:high", "C06:low", "C14:high"])
         self.assertEqual(site_case(self.site, "C06", "high")["confidence"], "not_tested")
 
@@ -126,7 +126,7 @@ class BatchFinish(unittest.TestCase):
 
     def test_slider_data_is_listed_not_a_mover(self):
         self.assertEqual([x["case"] for x in self.summary["for_a_chat"]["not_on_the_site_list"]], ["C05:rate_5"])
-        self.assertNotIn("C05:rate_5", [m["case"] for m in self.summary["for_isaac"]["biggest_movers"]])
+        self.assertNotIn("C05:rate_5", [m["case"] for m in self.summary["for_review"]["biggest_movers"]])
 
     def test_shown_cards_are_never_replaced_and_their_re_solves_are_compared(self):
         shown = {x["case"]: x for x in self.summary["for_a_chat"]["already_shown"]}
@@ -134,7 +134,7 @@ class BatchFinish(unittest.TestCase):
         self.assertAlmostEqual(shown["C07:low"]["differs_pct"], 0.0, places=3)
         self.assertFalse(shown["C07:low"]["over_0_1pct"])
         self.assertAlmostEqual(shown["C07:high"]["differs_pct"], 1.0, places=2)
-        self.assertEqual([x["case"] for x in self.summary["for_isaac"]["resolves_differ"]], ["C07:high"])
+        self.assertEqual([x["case"] for x in self.summary["for_review"]["resolves_differ"]], ["C07:high"])
         for k in SHOWN:
             t, c = k.split(":")
             self.assertEqual(site_case(self.after, t, c), site_case(self.before, t, c))
