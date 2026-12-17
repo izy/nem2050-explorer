@@ -124,7 +124,7 @@ def validate(raw: dict, sv: dict, scenario: str, tests: dict) -> list[dict]:
                     sets = [e.get("values_set") for e in c["log"] if "values_set" in e]
                     row["changes"] = len(c.get("changes", []))
                     row["values_set"] = sum(sets)
-                    empty = not (c.get("changes") or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("regions"))
+                    empty = not (c.get("changes") or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("regions") or c.get("demand"))
                     if c.get("traces_log"):
                         row["traces"] = trace_label(c['traces_log'])
                     row["data_check"] = "fail: a change set nothing" if (sets and min(sets) == 0) or empty else "pass"
