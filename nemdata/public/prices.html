@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prices weighted by demand · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/prices.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <ul>
+        <li><a href="/">Latest day</a></li>
+        <li><a href="/prices" aria-current="page">Prices</a></li>
+        <li><a href="/links">Interconnectors</a></li>
+        <li><a href="/publish">What we publish</a></li>
+        <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="banner" id="stale" hidden></p>
+  <section>
+    <h1>Prices weighted by demand</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/index.json">/data/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
+      <div class="daynav">
+        <button type="button" id="earlier" aria-label="A year earlier">‹</button>
+        <span id="window"></span>
+        <button type="button" id="later" aria-label="A year later">›</button>
+      </div>
+    </div>
+    <figure class="daychart">
+      <svg id="chart" viewBox="0 0 960 420" role="img" aria-labelledby="chart-summary"></svg>
+      <figcaption>
+        <p id="readout" class="readout">Tap or point at the chart to see one day's figures.</p>
+        <ul class="legend" id="legend"></ul>
+        <p class="muted">Days are market days in NEM time (AEST, no daylight saving).</p>
+      </figcaption>
+    </figure>
+    <p class="muted" id="chart-summary"></p>
+    <details>
+      <summary>What this shows</summary>
+      <p>The grey line is each day's plain average of the region's 5-minute wholesale prices. The other two lines weight each price by how much power the region needed at the time, so an expensive hour of high demand counts for more than an expensive hour at night: the gold line over the 7 days to each day, the blue line from the start of the quarter to each day. So it shows the average spot price for each unit of electricity used, rather than for each interval of time.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p>Prices and demand are AEMO's figures as published: its regional price and its operational demand figure for the region. From 1 October 2021 the market settles on 5-minute prices, so each 5-minute price is weighted by that interval's demand; before then it settled on half-hourly prices, so each half-hour's price is weighted by that half-hour's demand. A period's price weighted by demand is the total of price times energy over the total energy. A 7-day figure is shown only when all 7 days are complete; the quarter's figure uses the complete days so far, and the readout says when any are missing. Prices exclude intervention pricing runs. Figures go back to July 2009.</p>
+      <p class="muted">Download the figures: <a id="download" href="/data/index.json">the month file</a> (JSON). <a href="/publish">What we publish</a> lists every kind of file.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

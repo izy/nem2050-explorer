@@ -1,0 +1,235 @@
+// "Prices weighted by demand": reads the build's status, index and region-month price files from /data/
+// and draws a year of one region's daily prices: the plain average of the day's 5-minute prices, the
+// price weighted by demand over the 7 days to each day, and the price weighted by demand for the quarter
+// so far. Tap or point for one day's figures. A banner shows when the newest day is more than 3 days old.
+// No other site is contacted.
+(() => {
+  const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
+  const LINES = [["avg", "Plain average of the day's 5-minute prices", "#a7b0b6", "avg"],
+    ["week", "Weighted by demand, 7 days to each day", "#f5b841", "week"],
+    ["quarter", "Weighted by demand, quarter so far", "#338ced", "quarter"]];
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const cache = new Map();
+  let index = null, region = "nsw", end = null, rows = null;
+
+  const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(iso + "T00:00:00Z"));
+  const fmtShort = (iso) => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(iso + "T00:00:00Z"));
+  const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
+  const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
+  const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+  const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
+  const quarterStart = (iso) => `${iso.slice(0, 4)}-${String(Math.floor((Number(iso.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+  const monthsBetween = (a, b) => {
+    const out = [];
+    let y = Number(a.slice(0, 4)), m = Number(a.slice(5, 7));
+    while (`${y}-${String(m).padStart(2, "0")}` <= b.slice(0, 7)) {
+      out.push(`${y}-${String(m).padStart(2, "0")}`);
+      if (++m > 12) { m = 1; y += 1; }
+    }
+    return out;
+  };
+
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  async function getJSON(path) {
+    if (cache.has(path)) return cache.get(path);
+    const r = await fetch(path, { cache: "no-cache" });
+    if (r.status === 404) { cache.set(path, null); return null; }
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+    const j = await r.json();
+    cache.set(path, j);
+    return j;
+  }
+
+  function nice(max) {
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
+    return 10 * p;
+  }
+
+  // Every day from a quarter before the window to its end, with the month files' figures.
+  async function load(r, from, to) {
+    const span = index.prices[r] || {};
+    const months = monthsBetween(from, to).filter((m) => span.first && m >= span.first && m <= span.last && !(span.missing || []).includes(m));
+    const files = await Promise.all(months.map((m) => getJSON(`/data/price/${r}/${m}.json`)));
+    const by = new Map();
+    files.forEach((f) => {
+      if (!f) return;
+      for (let i = 0; i < f.days; i += 1) {
+        const d = addDays(f.first_day, i);
+        by.set(d, { avg: f.avg5[i], hi: f.max5[i], lo: f.min5[i], w: f.weighted[i], e: f.energy[i] });
+      }
+    });
+    return by;
+  }
+
+  // The 7-day and quarter-so-far figures: total of price times energy over total energy, complete days
+  // only, from running totals so a year of days takes one pass.
+  function compute(by, from, start, stop) {
+    const days = [];
+    for (let d = from; d <= stop; d = addDays(d, 1)) days.push(d);
+    const pe = [0], e = [0], n = [0];
+    for (const d of days) {
+      const v = by.get(d);
+      const ok = v && v.w != null && v.e;
+      pe.push(pe[pe.length - 1] + (ok ? v.w * v.e : 0));
+      e.push(e[e.length - 1] + (ok ? v.e : 0));
+      n.push(n[n.length - 1] + (ok ? 1 : 0));
+    }
+    const at = new Map(days.map((d, i) => [d, i]));
+    const out = [];
+    days.forEach((d, i) => {
+      if (d < start) return;
+      const day = by.get(d) || {};
+      const w0 = Math.max(0, i - 6), q0 = at.get(quarterStart(d)) ?? 0;
+      const wn = n[i + 1] - n[w0], qn = n[i + 1] - n[q0];
+      out.push({ d, avg: day.avg ?? null, hi: day.hi ?? null, lo: day.lo ?? null,
+        week: wn === 7 ? (pe[i + 1] - pe[w0]) / (e[i + 1] - e[w0]) : null, weekN: wn,
+        quarter: qn ? (pe[i + 1] - pe[q0]) / (e[i + 1] - e[q0]) : null, quarterN: qn, quarterAll: i + 1 - q0 });
+    });
+    return out;
+  }
+
+  function draw() {
+    const svg = $("chart");
+    svg.textContent = "";
+    const W = Math.max(320, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
+    const small = W < 600, H = small ? 360 : 420;
+    const L = small ? 52 : 64, R = 12, T = 34, B = H - 36;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const n = rows.length;
+    const x = (i) => L + (i * (W - L - R)) / Math.max(1, n - 1);
+    const vals = rows.flatMap((r) => [r.avg, r.week, r.quarter]).filter((v) => v != null);
+    if (!vals.length) { el("text", { x: L, y: T + 20, class: "tick" }, svg).textContent = "No complete days in this period."; return; }
+    const top = Math.max(...vals, 1), bottom = Math.min(0, ...vals);
+    const step = nice((top - bottom) / 5);
+    const hi = Math.ceil(top / step) * step, lo = Math.floor(bottom / step) * step;
+    const y = (v) => B - ((v - lo) * (B - T)) / (hi - lo || 1);
+    for (let t = lo; t <= hi + 1e-9; t += step) {
+      el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: Math.abs(t) < 1e-9 ? "zero" : "grid" }, svg);
+      el("text", { x: L - 6, y: y(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
+    }
+    el("text", { x: 0, y: T - 16, class: "axis" }, svg).textContent = "Price, $/MWh";
+    // A tick at the start of each month; labels every month on a wide screen, every quarter on a phone.
+    rows.forEach((r, i) => {
+      if (r.d.slice(8) !== "01") return;
+      const m = Number(r.d.slice(5, 7));
+      el("line", { x1: x(i), x2: x(i), y1: B, y2: B + 6, class: "grid" }, svg);
+      if (small && (m - 1) % 3) return;
+      const label = m === 1 ? r.d.slice(0, 4) : new Intl.DateTimeFormat("en-AU", { month: "short", timeZone: "UTC" }).format(new Date(r.d + "T00:00:00Z"));
+      el("text", { x: x(i), y: B + 22, class: "tick", "text-anchor": "middle" }, svg).textContent = label;
+    });
+    for (const [k, , colour] of LINES) {
+      let d = "", pen = false;
+      rows.forEach((r, i) => {
+        const v = r[k];
+        if (v == null) { pen = false; return; }
+        d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+        pen = true;
+      });
+      el("path", { d, class: `pline pline-${k}`, stroke: colour }, svg);
+    }
+    const guide = el("line", { x1: 0, x2: 0, y1: T, y2: B, class: "guide", visibility: "hidden" }, svg);
+    const pick = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const fx = ((ev.clientX - r.left) / r.width) * W;
+      const i = Math.max(0, Math.min(n - 1, Math.round(((fx - L) * (n - 1)) / (W - L - R))));
+      guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("visibility", "visible");
+      const v = rows[i];
+      $("readout").textContent = v.avg == null ? `${fmtDate(v.d)}: no complete figures for this day.`
+        : `${fmtDate(v.d)}: 5-minute prices averaged ${money(v.avg)}/MWh (from ${money(v.lo)} to ${money(v.hi)}). `
+          + `Weighted by demand: ${v.week == null ? "–" : money(v.week)} over the 7 days to this day; `
+          + `${money(v.quarter)} for the quarter so far${v.quarterN < v.quarterAll ? ` (${v.quarterN} of ${v.quarterAll} days complete)` : ""}.`;
+    };
+    svg.onpointermove = pick;
+    svg.onclick = pick;
+  }
+
+  function describe() {
+    const last = [...rows].reverse().find((r) => r.week != null || r.quarter != null);
+    const name = REGIONS[region];
+    $("window").textContent = `${fmtShort(rows[0].d)} to ${fmtShort(rows[rows.length - 1].d)}`;
+    if (!last) { $("headline").textContent = `No complete days for ${name} in this period.`; return; }
+    $("headline").textContent = `In ${name}, the price weighted by demand was ${money(last.week)} per MWh over the 7 days to `
+      + `${fmtDate(last.d)}, and ${money(last.quarter)} for the quarter so far (from ${fmtShort(quarterStart(last.d))}).`;
+    const done = rows.filter((r) => r.avg != null);
+    const avg = done.reduce((a, r) => a + r.avg, 0) / (done.length || 1);
+    const peak = done.reduce((b, r) => (r.avg > b.avg ? r : b), done[0] || {});
+    $("chart-summary").textContent = `${name}, ${$("window").textContent}. Across the ${num(done.length)} complete days, the day's plain average `
+      + `of 5-minute prices was ${money(avg)}/MWh on average; the highest day was ${peak.d ? fmtDate(peak.d) : "–"} at ${money(peak.avg)}/MWh.`;
+    const span = index.prices[region];
+    $("earlier").disabled = !span.first || addDays(rows[0].d, -1).slice(0, 7) < span.first;
+    $("later").disabled = rows[rows.length - 1].d >= lastDay(region);
+    const months = monthsBetween(rows[0].d, rows[rows.length - 1].d);
+    $("download").href = `/data/price/${region}/${months[months.length - 1]}.json`;
+    $("download").textContent = `the month file for ${months[months.length - 1]}`;
+    $("readout").textContent = "Tap or point at the chart to see one day's figures.";
+  }
+
+  const lastKnown = new Map();
+  function lastDay(r) { return lastKnown.get(r) || `${(index.prices[r] || {}).last}-28`; }
+
+  async function show(r, stop) {
+    region = r;
+    for (const b of $("regions").children) b.setAttribute("aria-selected", String(b.dataset.region === region));
+    const span = index.prices[region];
+    if (!span || !span.last) { $("headline").textContent = `No prices for ${REGIONS[region]} yet.`; return; }
+    if (!lastKnown.has(r)) {
+      const f = await getJSON(`/data/price/${r}/${span.last}.json`);
+      let li = f ? f.days - 1 : -1;
+      while (li >= 0 && f.weighted[li] == null) li -= 1;
+      lastKnown.set(r, li >= 0 ? addDays(f.first_day, li) : `${span.last}-01`);
+    }
+    end = stop && stop <= lastDay(r) ? stop : lastDay(r);
+    const start = addDays(end, -364);
+    history.replaceState(null, "", `#${region}/${end}`);
+    const from = quarterStart(addDays(start, -6));
+    const by = await load(region, from, end);
+    rows = compute(by, from, start, end);
+    describe();
+    draw();
+  }
+
+  async function start() {
+    for (const [, label, , cls] of LINES) {
+      const li = document.createElement("li"), sw = document.createElement("span");
+      sw.className = `ln ln-${cls}`;
+      li.append(sw, label);
+      $("legend").appendChild(li);
+    }
+    for (const [k, name] of Object.entries(REGIONS)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.dataset.region = k; b.textContent = k.toUpperCase(); b.title = name;
+      b.onclick = () => show(k, end);
+      $("regions").appendChild(b);
+    }
+    const [status, idx] = await Promise.all([getJSON("/data/status.json"), getJSON("/data/index.json")]);
+    index = idx;
+    if (!index.prices) throw new Error("no prices in the index yet");
+    const age = status.latest_day ? daysBetween(status.latest_day, marketToday()) : null;
+    if (age === null || age > 3) {
+      const b = $("stale");
+      b.hidden = false;
+      b.textContent = status.latest_day
+        ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
+        : "No complete day is available yet.";
+    }
+    $("earlier").onclick = () => show(region, addDays(end, -365));
+    $("later").onclick = () => show(region, addDays(end, 365));
+    const [r, dd] = (location.hash.slice(1) || "").split("/");
+    await show(REGIONS[r] ? r : "nsw", /^\d{4}-\d{2}-\d{2}$/.test(dd || "") ? dd : null);
+    let t = 0;
+    window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => rows && draw(), 150); });
+  }
+
+  start().catch((e) => { $("headline").textContent = "The data couldn't be loaded. Please try again later."; console.error(e); });
+})();

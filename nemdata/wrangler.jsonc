@@ -24,6 +24,10 @@
   "r2_buckets": [
     { "binding": "SITE", "bucket_name": "nemdata-site" }
   ],
+  // At most 120 data requests a minute from each visitor's address (src/index.js): a page needs a few.
+  "ratelimits": [
+    { "name": "SCRAPE", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }
+  ],
   "workers_dev": false,
   "preview_urls": false
 }

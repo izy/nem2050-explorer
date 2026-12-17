@@ -71,6 +71,41 @@ def make_raw(root: str) -> None:
     write("""SELECT * FROM (VALUES ('OLD1', 'Brown coal'), ('G_COAL', 'Black coal'), ('G_WIND', 'Wind'),
               ('G_BATT', 'Battery Storage'), ('G_PUMP', ''), ('G_HYDRO', 'Hydro'), ('G_GAS', 'Natural Gas (Pipeline)'))
               v(GENSETID, CO2E_ENERGY_SOURCE)""", "GENUNITS", "snapshot=2026-11")
+    # Interconnectors: Victoria to NSW complete (with an intervention row to leave out); Heywood only 100 intervals.
+    write(f"""SELECT t AS SETTLEMENTDATE, 'VIC1-NSW1' AS INTERCONNECTORID, 0::BIGINT AS INTERVENTION, 300.0 AS MWFLOW,
+                     700.0 AS EXPORTLIMIT, -400.0 AS IMPORTLIMIT, {lc} FROM ({ivals})
+              UNION ALL SELECT TIMESTAMP '{DAY} 00:05:00', 'VIC1-NSW1', 1, 9999.0, 1.0, -1.0, {lc}
+              UNION ALL SELECT TIMESTAMP '{DAY} 00:05:00' + INTERVAL (i * 5) MINUTE, 'V-SA', 0, -50.0, 600.0, -500.0, {lc} FROM range(100) r(i)""",
+          "DISPATCHINTERCONNECTORRES", "month=2026-11")
+    write(f"""SELECT * FROM (VALUES ('VIC1-NSW1', 'VIC1', 'NSW1', {lc.split(' AS ')[0]}), ('V-SA', 'VIC1', 'SA1', {lc.split(' AS ')[0]}))
+              v(INTERCONNECTORID, REGIONFROM, REGIONTO, LASTCHANGED)""", "INTERCONNECTOR", "snapshot=2026-11")
+
+
+OLD_DAY = "2021-09-30"  # before five-minute settlement: the weighted price uses half-hourly settlement figures
+
+
+def make_raw_before_5ms(root: str) -> None:
+    import duckdb
+
+    con = duckdb.connect()
+
+    def write(sql: str, table: str, part: str) -> None:
+        path = os.path.join(root, "parquet", table, "version=1", part, "data.parquet" if part.startswith("snapshot") else "month__t.parquet")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+    lc = "TIMESTAMP '2021-10-20 00:00:00' AS LASTCHANGED"
+    ivals = f"SELECT TIMESTAMP '{OLD_DAY} 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288) r(i)"
+    halfs = f"SELECT i, TIMESTAMP '{OLD_DAY} 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48) r(i)"
+    regions = "(VALUES ('NSW1'), ('QLD1'), ('SA1'), ('TAS1'), ('VIC1')) v(reg)"
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, 50.0 AS RRP, {lc} FROM ({ivals}), {regions}",
+          "DISPATCHPRICE", "month=2021-09")
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, 1000.0 AS TOTALDEMAND, 0.0 AS NETINTERCHANGE, {lc} FROM ({ivals}), {regions}",
+          "DISPATCHREGIONSUM", "month=2021-09")
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, CASE WHEN i < 24 THEN 10.0 ELSE 30.0 END AS RRP, {lc} FROM ({halfs}), {regions}",
+          "TRADINGPRICE", "month=2021-09")
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, CASE WHEN i < 24 THEN 1000.0 ELSE 3000.0 END AS TOTALDEMAND, {lc} FROM ({halfs}), {regions}",
+          "TRADINGREGIONSUM", "month=2021-09")
 
 
 class Build(unittest.TestCase):
@@ -90,10 +125,12 @@ class Build(unittest.TestCase):
 
     def test_complete_days_only(self):
         keys = sorted(self.site.list(""))
-        self.assertEqual(keys, sorted([f"day/{r}/{DAY}.json" for r in ("nsw", "qld", "sa", "tas", "vic")] + ["index.json", "status.json"]))
-        why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"]}
+        regions = ("nsw", "qld", "sa", "tas", "vic")
+        self.assertEqual(keys, sorted([f"day/{r}/{DAY}.json" for r in regions] + [f"price/{r}/2026-11.json" for r in regions]
+                                      + [f"link/vic1-nsw1/{DAY}.json", "index.json", "status.json"]))
+        why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind", "day") == "day"}
         self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
-        self.assertEqual(self.rec["days_written"], 5)
+        self.assertEqual((self.rec["days_written"], self.rec["written"]), (5, {"day": 5, "price": 5, "link": 1}))
 
     def test_price_demand_and_imports(self):
         n = self.nsw
@@ -132,13 +169,71 @@ class Build(unittest.TestCase):
         status = json.loads(self.site.get_bytes("status.json"))
         self.assertEqual((status["latest_day"], status["days_written"]), (DAY, 5))
         index = json.loads(self.site.get_bytes("index.json"))
-        self.assertEqual(index["regions"]["nsw"], [DAY])
+        self.assertEqual(index["regions"]["nsw"], {"first": DAY, "last": DAY, "missing": []})
+        self.assertEqual(index["prices"]["vic"], {"first": "2026-11", "last": "2026-11", "missing": []})
+        self.assertEqual(index["links"]["vic1-nsw1"], {"id": "VIC1-NSW1", "from": "VIC1", "to": "NSW1", "first": DAY, "last": DAY, "missing": []})
+        self.assertEqual(status["files_on_hand"], {"day": 5, "price": 5, "link": 1})
+
+    def test_prices_by_day_for_the_month(self):
+        p = json.loads(self.site.get_bytes("price/nsw/2026-11.json"))
+        i = int(DAY[-2:]) - 1
+        self.assertEqual((p["days"], p["first_day"], len(p["avg5"])), (30, "2026-11-01", 30))
+        self.assertEqual((p["avg5"][i], p["max5"][i], p["min5"][i]), (100.0, 100.0, 100.0), "the intervention row is left out")
+        self.assertEqual((p["weighted"][i], p["energy"][i]), (100.0, 24000.0))
+        self.assertIsNone(p["weighted"][i + 1], "an incomplete day is null")
+        self.assertEqual(json.loads(self.site.get_bytes("price/vic/2026-11.json"))["avg5"][i], 104.0)
+        why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind") == "price"}
+        self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
+
+    def test_interconnector_day(self):
+        x = json.loads(self.site.get_bytes(f"link/vic1-nsw1/{DAY}.json"))
+        self.assertEqual((x["link"], x["from"], x["to"], len(x["flow"])), ("VIC1-NSW1", "VIC1", "NSW1", 288))
+        self.assertEqual((set(x["flow"]), set(x["export_limit"]), set(x["import_limit"])), ({300.0}, {700.0}, {-400.0}))
+        self.assertEqual((set(x["price_from"]), set(x["price_to"])), ({104.0}, {100.0}), "price at each end: Victoria, then NSW")
+        self.assertNotIn(f"link/v-sa/{DAY}.json", self.site.list(""))
+        why = {(s["link"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind") == "link"}
+        self.assertIn("100 of 288", why[("v-sa", DAY)])
 
     def test_every_key_fits_the_data_route(self):
         import re
         worker_rule = re.compile(r"^(?:[a-z0-9][a-z0-9-]{0,63}/){0,6}[a-z0-9][a-z0-9-]{0,63}\.(json|csv|png)$")
         for k in self.site.list(""):
             self.assertRegex(k, worker_rule)
+
+
+class BeforeFiveMinuteSettlement(unittest.TestCase):
+    def test_weighted_price_uses_half_hourly_settlement_figures(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw_before_5ms(raw.root)
+            rec = build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-09"],
+                            now=datetime(2021, 10, 2, 0, 0, tzinfo=timezone.utc))
+            p = json.loads(site.get_bytes("price/nsw/2021-09.json"))
+            self.assertEqual(p["avg5"][29], 50.0, "the plain average is of the 5-minute price")
+            # (10 x 1000 x 24 + 30 x 3000 x 24) / (1000 x 24 + 3000 x 24) = 25; energy (24 x 1000 + 24 x 3000) / 2 MWh
+            self.assertEqual((p["weighted"][29], p["energy"][29]), (25.0, 48000.0))
+            self.assertEqual(rec["written"]["day"], 0, "no unit output, so no day views")
+
+    def test_raw_files_leave_out_settlement_tables_after_five_minute_settlement(self):
+        listing = {"parquet/TRADINGPRICE/version=1/month=2021-09/a.parquet": 1, "parquet/TRADINGPRICE/version=1/month=2021-10/a.parquet": 1,
+                   "parquet/DISPATCHPRICE/version=1/month=2021-10/a.parquet": 1}
+        self.assertEqual(sorted(build.raw_keys(listing, ["2021-09", "2021-10"])),
+                         ["parquet/DISPATCHPRICE/version=1/month=2021-10/a.parquet", "parquet/TRADINGPRICE/version=1/month=2021-09/a.parquet"])
+
+    def test_spans(self):
+        self.assertEqual(build.spans(["2024-02-27", "2024-03-01"]), {"first": "2024-02-27", "last": "2024-03-01", "missing": ["2024-02-28", "2024-02-29"]})
+        self.assertEqual(build.spans(["2024-11", "2025-02"])["missing"], ["2024-12", "2025-01"])
+        self.assertEqual(build.spans([]), {"first": None, "last": None, "missing": []})
+
+    def test_public_names(self):
+        ok = ["day/nsw/2026-11-15.json", "price/sa/2009-07.json", "link/vic1-nsw1/2010-01-02.json", "link/t-v-mnsp1/2026-12-01.json",
+              "index.json", "status.json"]
+        bad = ["day/nsw/2026-11-15.csv", "price/nsw/2009.json", "link/VIC1-NSW1/2010-01-02.json", "raw/DISPATCHPRICE.parquet",
+               "parquet/DISPATCHPRICE/version=1/month=2026-11/a.parquet", "bids/all-units.json", "link/vic1-nsw1/2010-01.json"]
+        for k in ok:
+            self.assertRegex(k, build.SITE_KEYS)
+        for k in bad:
+            self.assertNotRegex(k, build.SITE_KEYS)
 
 
 class Guards(unittest.TestCase):

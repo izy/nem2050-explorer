@@ -16,10 +16,36 @@
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
+  const fmtDay = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(iso + "T00:00:00Z"));
   const hhmm = (i) => { const m = (i + 1) * 5; return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
+  const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
+  // The days on hand for a region (index.json): first, last and the missing ones. An older index
+  // listed every day; read that too.
+  function span(r) {
+    const s = index.regions[r] || {};
+    if (!Array.isArray(s)) return s;
+    if (!s.length) return {};
+    const have = new Set(s), missing = [];
+    for (let x = s[0]; x < s[s.length - 1]; x = addDays(x, 1)) if (!have.has(x)) missing.push(x);
+    return { first: s[0], last: s[s.length - 1], missing };
+  }
+  function has(r, d) {
+    const s = span(r);
+    return !!(d && s.first && d >= s.first && d <= s.last && !(s.missing || []).includes(d));
+  }
+  function stepDay(r, d, n) {
+    const s = span(r);
+    for (let x = addDays(d, n), i = 0; i < 400; x = addDays(x, n), i += 1) {
+      if (x < s.first || x > s.last) return null;
+      if (has(r, x)) return x;
+    }
+    return null;
+  }
 
   function el(name, attrs, parent) {
     const e = document.createElementNS(NS, name);
@@ -133,19 +159,20 @@
   // One sentence: the day's largest source by name, then wind and solar together, so neither is
   // reported without the other. Works whichever source leads, in any region.
   const LEAD = { coal: "Coal", gas: "Gas", hydro: "Hydro", wind: "Wind", solar: "Solar farms", battery: "Batteries", other: "Other sources", rooftop: "Rooftop solar" };
-  function headline(pct, ws, hasRoof, name, when) {
+  function headline(pct, ws, hasRoof, name, when, early) {
     const keys = STACK.map(([k]) => k).filter((k) => hasRoof || k !== "rooftop");
     const top = keys.reduce((a, k) => (pct[k] > pct[a] ? k : a), keys[0]);
     const wsName = hasRoof ? "wind and solar (rooftops included)" : "wind and solar farms";
     const together = ["wind", "solar", "rooftop"].includes(top) ? " together" : "";
-    const tail = hasRoof ? "." : "; AEMO's rooftop solar estimate for the day isn't out yet.";
+    const tail = hasRoof ? "." : early ? "; AEMO's rooftop solar estimates begin in August 2016."
+      : "; AEMO's rooftop solar estimate for the day isn't out yet.";
     return `${LEAD[top]} made ${num(pct[top])}% and ${wsName}${together} ${num(ws)}% of the power generated in ${name} on ${when}${tail}`;
   }
 
   function describe() {
     const d = data, s = series(d), hasRoof = !!d.rooftop_solar, { pct, ws } = shares(s, hasRoof);
     const name = REGIONS[region], when = fmtDate(d.date);
-    $("headline").textContent = headline(pct, ws, hasRoof, name, when);
+    $("headline").textContent = headline(pct, ws, hasRoof, name, when, d.date < "2016-08-01");
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
@@ -153,17 +180,17 @@
       + `highest $${num(Math.max(...d.price), 2)}). Demand peaked at ${num(d.demand[peak])} MW at ${hhmm(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`;
     $("download").href = `/data/day/${region}/${d.date}.json`;
-    $("day").textContent = when;
-    const days = index.regions[region] || [];
-    $("prev").disabled = days.indexOf(d.date) <= 0;
-    $("next").disabled = days.indexOf(d.date) >= days.length - 1;
+    $("day").textContent = fmtDay(d.date);
+    $("pick").value = d.date;
+    $("prev").disabled = !stepDay(region, d.date, -1);
+    $("next").disabled = !stepDay(region, d.date, 1);
     $("readout").textContent = "Tap or point at the chart to see the figures for a 5-minute interval.";
   }
 
   async function show(r, dayIso) {
     region = r;
-    const days = index.regions[region] || [];
-    day = days.includes(dayIso) ? dayIso : days[days.length - 1];
+    day = has(region, dayIso) ? dayIso : span(region).last;
+    $("pick").min = span(region).first || ""; $("pick").max = span(region).last || "";
     for (const b of $("regions").children) b.setAttribute("aria-selected", String(b.dataset.region === region));
     if (!day) { $("headline").textContent = `No days for ${REGIONS[region]} yet.`; return; }
     history.replaceState(null, "", `#${region}/${day}`);
@@ -204,8 +231,9 @@
         : "No complete day is available yet.";
     }
     const [r, dd] = (location.hash.slice(1) || "").split("/");
-    $("prev").onclick = () => { const ds = index.regions[region]; show(region, ds[ds.indexOf(day) - 1]); };
-    $("next").onclick = () => { const ds = index.regions[region]; show(region, ds[ds.indexOf(day) + 1]); };
+    $("prev").onclick = () => { const d = stepDay(region, day, -1); if (d) show(region, d); };
+    $("next").onclick = () => { const d = stepDay(region, day, 1); if (d) show(region, d); };
+    $("pick").onchange = () => { const v = $("pick").value; if (v) show(region, has(region, v) ? v : stepDay(region, v, -1) || stepDay(region, v, 1)); };
     await show(REGIONS[r] ? r : "nsw", dd || status.latest_day);
     window.addEventListener("hashchange", () => {
       const [r2, d2] = location.hash.slice(1).split("/");
