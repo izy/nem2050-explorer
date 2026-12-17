@@ -1,9 +1,9 @@
 {
- "about": "Sweep 1, batch A's three cases (13 and 14 December 2026): C19 build_cap, C20 no_target and C06 mean_2h, from Renewable 70%, first solved on the NUC in pyomo-sem #12 to #14 (data/runs), before run_sem.py recorded the 1 MW check; C19 and C20 re-solved in pyomo-sem #24 and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check.",
+ "about": "Sweep 1, batch A's three cases (13 and 14 December 2026): C19 build_cap, C20 no_target and C06 mean_2h, from Renewable 70%, first solved on the NUC in pyomo-sem #12 to #14 (data/runs), before run_sem.py recorded the 1 MW check; C19 and C20 re-solved in pyomo-sem #24 and judged on those answers alone, with the builders workflow as the independent check.",
  "scenario": "Ren70",
  "status": "C19 build_cap and C20 no_target re-solved 15 December 2026 (pyomo-sem #24, which records the 1 MW check) and judged on those answers; C06 mean_2h waits for chat 4 (its change record and builders check need its time-step files).",
  "pass_test": {
-  "set_by": "Isaac, 15 December 2026, 9:42 am (decision a): batch A's three cases publish from the NUC answers alone, with the builders workflow as the independent check",
+  "rule": "decision a: batch A's three cases publish from the NUC answers alone, with the builders workflow as the independent check",
   "nuc_answer": [
    "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
    "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
@@ -11,7 +11,6 @@
   ],
   "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
   "input_checks": {
-   "decided": "Isaac, 14 December 2026, 4:15 pm",
    "record": "scripts/change_record.py (change-records workflow, explorer run 49438910413), stored in data/results/batch-a/records",
    "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
   }

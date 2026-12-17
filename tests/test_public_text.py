@@ -1,8 +1,7 @@
 """This repository is public: its files say what changed and why, and name no one.
 
 The check compares every word in every tracked text file against SHA-256 fingerprints of the words
-kept out, so the words themselves never appear here. A few files are held for a later sweep (they
-are read by runs in progress); once they are swept, HELD shrinks to nothing.
+kept out, so the words themselves never appear here.
 
 Run with: python3 -m unittest tests.test_public_text
 """
@@ -17,10 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # SHA-256 of each lower-case word kept out of the repository's files.
 KEPT_OUT = {"1fd6227a465211891ddf2da7cd8b8f143097d5ebefa804e65afe3724ee127a20"}
 
-# Held for a later sweep: run inputs and results read by runs in progress, and the model code
-# (a change there changes the model version a batch records).
-HELD = ("data/assumptions/test-scenarios.json", "data/sweeps/sweep-1.json", "data/sliders/pilot-1.json",
-        "data/results/", "data/trials/", "models/")
+# Nothing is held back: every tracked file is checked.
+HELD = ()
 
 
 def tracked_files() -> list[str]:
@@ -39,7 +36,7 @@ class PublicText(unittest.TestCase):
     def test_no_file_names_anyone(self):
         found = []
         for f in tracked_files():
-            if f.startswith(HELD) or f == "tests/test_public_text.py":
+            if (HELD and f.startswith(HELD)) or f == "tests/test_public_text.py":
                 continue
             try:
                 text = (ROOT / f).read_text(encoding="utf-8")

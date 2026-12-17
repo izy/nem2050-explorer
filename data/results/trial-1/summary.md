@@ -18,7 +18,7 @@ Base (GPU): total cost 32,447.3 $m a year (the solve's objective); 32,149.9 $m a
 | Weather year | 2019 | -1,778 | -5.48 | either | pass | 0.001 | agrees (+0.0000%) | yes |
 | Weather year | 2011 | -0 | -0.00 | either | pass | 0.049 | agrees (-0.0015%) | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C05 low (-29.13%), C05 high (+22.77%), C01 high (+14.18%)
