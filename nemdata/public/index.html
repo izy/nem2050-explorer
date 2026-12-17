@@ -40,6 +40,7 @@
         <p id="readout" class="readout">Tap or point at the chart to see the figures for a 5-minute interval.</p>
         <ul class="legend" id="legend"></ul>
         <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
+        <p id="credit" class="muted"></p>
       </figcaption>
     </figure>
     <p class="muted" id="chart-summary"></p>
@@ -51,7 +52,6 @@
     <details>
       <summary>Data and method</summary>
       <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimate arrives with its monthly archive, so recent days show without it until then.</p>
-      <p id="credit" class="muted"></p>
       <p class="muted">Download this day's figures: <a id="download" href="/data/status.json">the data file</a> (JSON).</p>
     </details>
   </section>
