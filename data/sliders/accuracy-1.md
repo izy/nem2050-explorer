@@ -14,10 +14,17 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C01:csiro_r5_gas_15_5 | 30,401.1 | 30,428.7 | +0.091% | 30,015.1 | 30,057.2 | +0.140% | C01:csiro_gas_high |
 | C02:cost_15000 | 38,598.6 | 38,598.6 | -0.000% | 38,278.0 | 38,278.0 | -0.000% | C02:high |
 | C01:csiro_price_100 | 38,980.7 | 39,041.0 | +0.155% | 37,094.2 | 37,396.2 | +0.814% | C01:csiro_price_150 |
+| C11:tx_1_25_gas_15_5 | 33,460.9 | 33,485.8 | +0.074% | 33,129.0 | 33,170.7 | +0.126% | C04:plus_10 |
+| C11:tx_1_75_r5 | 28,644.5 | 28,676.0 | +0.110% | 28,317.3 | 28,330.1 | +0.045% | C11:tx_2_r3 |
+| C11:tx_1_5_price_100 | 37,025.5 | 37,057.7 | +0.087% | 34,703.9 | 34,724.7 | +0.060% | C20:price_150_r10 |
+| C12:renewables_m0_5_r5 | 27,108.7 | 27,125.2 | +0.061% | 26,751.0 | 26,763.5 | +0.047% | C13:high |
+| C12:renewables_p0_5_tx_1_5 | 33,948.8 | 33,951.5 | +0.008% | 33,674.7 | 33,672.2 | -0.007% | C11:tx_1_5 |
+| C12:renewables_low_price_316 | 37,083.3 | 37,224.4 | +0.380% | 33,590.0 | 33,471.5 | -0.353% | C20:high_lower |
+| C01:csiro_renewables_m0_5 | 35,701.2 | 35,718.9 | +0.050% | 35,375.8 | 35,398.4 | +0.064% | C01:csiro |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,653.4 | -0.515% | C20:low |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C04:nuclear_60 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,729.0 | +0.000% | C04:nuclear_60 |
 
-Held back: 8 runs, mean error 0.142%, worst 0.814%: under 1% of total cost. Lowest signed error: total -0.000%, reported -0.081%.
+Held back: 15 runs, mean error 0.132%, worst 0.814%: under 1% of total cost. Lowest signed error: total -0.000%, reported -0.353%.
 
-By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 3 held back, worst 0.054%, shown; S1 3 held back, worst 0.515%, shown; S2 4 held back, worst 0.140%, shown; S3 1 held back, worst 0.814%, shown. The page shows the combinations that pass: 11 runs held back, worst 0.814%.
+By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 7 held back, worst 0.126%, shown; S1 5 held back, worst 0.515%, shown; S2 5 held back, worst 0.140%, shown; S3 1 held back, worst 0.814%, shown. The page shows the combinations that pass: 18 runs held back, worst 0.814%.
