@@ -318,6 +318,28 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     }
 
 
+def combined_case(content: dict, base: dict, root: Path, names: list[str]) -> dict:
+    """The home page's headline (Isaac, 17 December 2026, 11:15 am): the combined real-world case at a
+    middle weather year, with the cheapest year and CSIRO's 2011 for the range. Shown only once all three
+    runs pass the same checks as every published case; until then it is "being worked out"."""
+    spec = content["site"]["what_matters"]["combined"]
+    out = {"status": "being_worked_out"}
+    vals = {}
+    for k, c in spec["cases"].items():
+        if not c.get("result"):
+            return out
+        test, case = c["case"].split(":")
+        try:
+            item = trial_case(root / c["result"], test, case, base, names)
+        except NotPublishable:
+            return out
+        vals[k] = {"case": c["case"], "weather_year": c["weather_year"], "change_pct": item["change_pct"],
+                   "average_cost": item["average_cost_from_published"], "run": item["run"]}
+    costs = [v["average_cost"] for v in vals.values()]
+    return {"status": "worked_out", "main": vals["main"], "low": vals["low"], "high": vals["high"],
+            "range": [min(costs), max(costs)]}
+
+
 def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path = ROOT) -> dict:
     content = json.loads(content_path.read_text())
     t = load_targets(targets_path)
@@ -459,6 +481,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
         "scenarios": scenarios,
         "curve": curve,
         "assumptions": assumptions,
+        "combined": combined_case(content, base, root, [g["name"] for g in groups]),
     }
 
 

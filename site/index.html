@@ -58,10 +58,28 @@
 
   <section id="matters" aria-labelledby="matters-h">
     <h2 id="matters-h">What matters most</h2>
-    <ul class="key-lines" id="key-lines"></ul>
-    <figure class="chart" id="matters-chart"></figure>
-    <p class="matters-note">Ranked by our widest tests, not by what's likely. See <a href="reality-check.html">Against the real world</a> for effects at real-world values.</p>
-    <p class="matters-links"><a href="#mixes">Why start at 70%?</a> <span aria-hidden="true">·</span> <a href="#assumptions">Every assumption in detail</a></p>
+    <div class="combined" id="combined">
+      <p class="combined-k" data-fill="combined-lead">Going by the real world, all at once</p>
+      <p class="combined-v" id="combined-v" aria-live="polite">being worked out</p>
+      <p class="combined-what" id="combined-what"></p>
+      <details class="more combined-more">
+        <summary id="combined-inc-h">What's set to the record</summary>
+        <ul id="combined-inc"></ul>
+        <p id="combined-weather"></p>
+      </details>
+    </div>
+    <div class="tabs" role="tablist" aria-label="How the assumptions are ranked">
+      <button type="button" role="tab" id="tab-rw" aria-controls="panel-rw" aria-selected="true">Against the real world</button>
+      <button type="button" role="tab" id="tab-tests" aria-controls="panel-tests" aria-selected="false" tabindex="-1">How far our tests moved it</button>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="panel-rw" aria-labelledby="tab-rw" tabindex="0">
+      <div id="rw-matters"></div>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="panel-tests" aria-labelledby="tab-tests" tabindex="0" hidden>
+      <ul class="key-lines" id="key-lines"></ul>
+      <figure class="chart" id="matters-chart"></figure>
+    </div>
+    <p class="matters-links"><a href="reality-check.html">Every assumption against the record</a> <span aria-hidden="true">·</span> <a href="#mixes">Why start at 70%?</a> <span aria-hidden="true">·</span> <a href="#assumptions">Every assumption in detail</a></p>
   </section>
 
   <section id="start" aria-labelledby="start-h">

@@ -526,10 +526,46 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rc-basis { color: var(--text-secondary); font-size: .85rem; font-weight: 400; }
 .rc-glance-size { font-size: .85rem; white-space: nowrap; }
 @media (max-width: 600px) { .rc-size-wrap { white-space: normal; display: block; margin-top: 2px; } }
-.matters-note { margin: 14px 0 0; max-width: 72ch; font-size: .95rem; }
 /* Reality page: every record cost restated in 2026 money (17 Dec 2026). */
 .rc-money { margin: 0 0 12px; max-width: 80ch; font-size: .88rem; }
 .rc-money .rc-k { display: block; margin: 0 0 4px; }
 .rc-money ul { margin: 0; padding-left: 18px; }
 .rc-money li { margin: 2px 0; }
 .rc-money strong { color: var(--text-primary); font-weight: 600; }
+/* What matters most, reworked (17 Dec 2026, 11:15 am): the combined real-world answer, then two tabs. */
+.combined { margin: 4px 0 26px; padding: 16px 20px; background: var(--surface-2); border-left: 3px solid var(--brand); max-width: 80ch; }
+.combined-k { margin: 0; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.combined-v { margin: 4px 0 8px; font-size: 1.6rem; line-height: 1.3; }
+.combined-v strong { color: var(--brand); font-weight: 600; }
+.combined-v.pending { color: var(--text-secondary); font-style: italic; font-size: 1.3rem; }
+.combined-what { margin: 0 0 6px; font-size: .95rem; }
+.combined-more { margin: 6px 0 0; }
+.combined-more ul { margin: 8px 0; padding-left: 20px; }
+.combined-more li { margin: 3px 0; font-size: .95rem; }
+.combined-more p { margin: 6px 0 0; font-size: .92rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 14px; border-bottom: 1px solid var(--text-secondary); }
+.tabs [role="tab"] { appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 10px 16px; color: var(--text-secondary); font: inherit; font-size: 1rem; cursor: pointer; }
+.tabs [role="tab"][aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--brand); font-weight: 600; }
+.tabs [role="tab"]:hover { color: var(--text-primary); }
+.tabs [role="tab"]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.tab-panel:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
+.tab-panel[hidden] { display: none; }
+.rw-sec { margin: 0 0 22px; }
+.rw-h { margin: 18px 0 4px; font-size: 1.2rem; font-weight: 500; }
+.rw-note { margin: 0 0 8px; max-width: 80ch; font-size: .92rem; color: var(--text-secondary); }
+.matters.rw .mname { display: block; line-height: 1.35; }
+.msize { color: var(--brand); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mbasis { color: var(--text-secondary); font-size: .8rem; white-space: nowrap; }
+.tbar.pale { background: transparent; border: 1.5px dashed; box-sizing: border-box; }
+.tbar.pale.up { border-color: var(--up); }
+.tbar.pale.down { border-color: var(--down); }
+@media (min-width: 601px) { .matters.rw .mt { display: block; } }
+.rw-fold { margin: 4px 0 18px; }
+.rw-list { margin: 6px 0 0; padding-left: 20px; }
+.rw-list li { margin: 4px 0; }
+@media (max-width: 600px) {
+  .combined { padding: 12px 14px; }
+  .combined-v { font-size: 1.3rem; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .tabs [role="tab"] { padding: 8px 6px; font-size: .9rem; text-align: center; line-height: 1.25; }
+}

@@ -6138,6 +6138,9 @@
   },
   "why": "The cheapest of CSIRO's thirteen 2050 mixes."
  },
+ "combined": {
+  "status": "being_worked_out"
+ },
  "curve": {
   "accuracy": {
    "max_pct": 1.4,
@@ -6867,15 +6870,46 @@
   "title": "NEM 2050 explorer",
   "title_note": "",
   "what_matters": {
+   "combined": {
+    "cases": {
+     "high": {
+      "case": "C11:real_world_2011",
+      "result": null,
+      "weather_year": "2011"
+     },
+     "low": {
+      "case": "C11:real_world_2019",
+      "result": null,
+      "weather_year": "2019"
+     },
+     "main": {
+      "case": "C11:real_world_2015",
+      "result": null,
+      "weather_year": "2015"
+     }
+    },
+    "included": [
+     "Transmission lines at what recent projects have cost, in today's money",
+     "Transmission paid for at 4% a year after inflation, nearer what the regulator lets a network company earn than CSIRO's 7%",
+     "Coal and gas plants paid off over 40 years and pumped hydro over 60, as such plants have actually run",
+     "New wind farms held to 1.3 GW a year, about their average over 2021 to 2025",
+     "Gas power held to its 2022 level",
+     "Pumped hydro at what recent schemes are costing"
+    ],
+    "included_lead": "What's set to the record",
+    "lead": "Going by the real world, all at once",
+    "pending": "being worked out",
+    "weather": "The main figure uses 2015's weather, a middle year. The range runs from 2019, the cheapest of the 15 years on record, to 2011, CSIRO's own year and the dearest.",
+    "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in a middle weather year, with everything else at CSIRO's settings and no nuclear."
+   },
    "least": {
     "ids": [
      "C17",
      "C18",
-     "C07",
-     "C06"
+     "C07"
     ],
-    "lead": "Barely matter:",
-    "line": "hydrogen and long-term storage, how reliable the grid must be, keeping the grid stable, and how finely the model looks at time. Each moves it by about 1% or less."
+    "lead": "Moved it least:",
+    "line": "hydrogen and long-term storage, how reliable the grid must be, and keeping the grid stable. Each moved it by about 1% or less."
    },
    "most": {
     "ids": [
@@ -6884,12 +6918,12 @@
      "C01",
      "C02"
     ],
-    "lead": "Swing the cost most:",
-    "line": "the cost of borrowing, how emissions are limited, and nuclear (whether the first plants are built, and what they cost). Each can move it by a fifth or more."
+    "lead": "Moved it most:",
+    "line": "the cost of borrowing, how emissions are limited, and nuclear (whether the first plants are built, and what they cost). Each moved it by a fifth or more."
    },
-   "real_world": {
-    "lead": "Against the real world:",
-    "line": "how CSIRO's assumptions compare with what has actually happened."
+   "tabs": {
+    "real_world": "Against the real world",
+    "tests": "How far our tests moved it"
    }
   }
  }
