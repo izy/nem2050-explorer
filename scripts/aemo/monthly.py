@@ -72,6 +72,13 @@ def fetch_source(src: dict, tmp: str, fetch, fetch_range=None) -> tuple[str, obj
     if "member_suffix" in src:
         name, data = nemweb.read_remote_member(src["url"], src["size"], src["member_suffix"], fetch_range)
         return os.path.basename(name), data, len(data), hashlib.sha256(data).hexdigest()
+    if hasattr(fetch, "local_path"):  # a handed-off file already on disk (handoff.HandoffFetch)
+        path = fetch.local_path(src["url"])
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return src["name"], open(path, "rb"), os.path.getsize(path), h.hexdigest()
     if fetch is nemweb.get:
         path = os.path.join(tmp, re.sub(r"[^A-Za-z0-9_.]", "_", src["name"]))
         nemweb.download(nemweb.quote_path(src["url"]), path)
@@ -108,6 +115,8 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
         raise SystemExit("--month: YYYY-MM")
     record = {"kind": "aemo-monthly", "month": month, "tables": {}, "problems": [], "surprises": [], "refused": None,
               "environment": schema.environment_note()}
+    if hasattr(fetch, "manifest"):  # files fetched elsewhere and handed over through the bucket
+        record["from_handoff"] = {"files": len(fetch.manifest.get("files", [])), "written": fetch.manifest.get("written")}
     code = 0
     tables = tables_for_month(month, args.tables.split(",") if args.tables else None)
     gaps = checks.known_gaps()
@@ -253,6 +262,8 @@ def main(argv=None) -> int:
                    help="backfill: table versions older than schemas.json are expected (recorded, not surprises)")
     p.add_argument("--skip-if-stored", action="store_true", help="do nothing if every table of the month is already stored")
     p.add_argument("--pause-seconds", type=float, default=0.0, help="wait this long between archive files")
+    p.add_argument("--from-handoff", default="",
+                   help="read the month's archive files from this local copy of its hand-off folder, not NEMWEB")
     p.add_argument("--recent", type=int, default=0,
                    help="the daily job's step: the newest N months in AEMO's archive, each skipped if already stored")
     a = p.parse_args(argv)
@@ -269,6 +280,11 @@ def main(argv=None) -> int:
             a.record = base.replace(".json", f"-{month}.json") if base else ""
             codes.append(run(a))
         return max(codes)
+    if a.from_handoff:
+        from . import handoff
+        if not a.month:
+            raise SystemExit("--from-handoff needs --month")
+        return run(a, fetch=handoff.HandoffFetch(a.from_handoff, schema.catalog(), a.month))
     if not a.month:
         a.month = latest_month()
     return run(a)

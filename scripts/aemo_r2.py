@@ -217,6 +217,23 @@ def cmd_refused(a) -> int:
     return 0
 
 
+def handoff_pull(bucket, month: str, out: str) -> dict:
+    """Copy a month's hand-off folder (handoff/mmsdm/<month>/: listing, manifest and AEMO's files) down."""
+    from aemo import handoff
+    prefix = f"{handoff.PREFIX}{month}/"
+    got = bucket.list(prefix)
+    if prefix + "manifest.json" not in got:
+        raise SystemExit(f"no hand-off for {month} in the bucket")
+    for key in sorted(got):
+        bucket.download(key, os.path.join(out, key[len(prefix):]))
+    return {"month": month, "files": len(got), "bytes": sum(got.values())}
+
+
+def cmd_handoff_pull(a) -> int:
+    write_out(a.out_record, handoff_pull(env_bucket("R2"), a.month, a.out))
+    return 0
+
+
 def cmd_recheck(a) -> int:
     out = recheck(env_bucket("R2"), a.store, a.tables.split(","), a.months.split(","))
     write_out(a.out, out)
@@ -329,6 +346,10 @@ def main(argv=None) -> int:
     c.add_argument("--tables", required=True)
     c.add_argument("--months", required=True)
     c.add_argument("--out", default="")
+    c = sub.add_parser("handoff-pull")
+    c.add_argument("--month", required=True)
+    c.add_argument("--out", required=True)
+    c.add_argument("--out-record", default="")
     c = sub.add_parser("held-elsewhere")
     c.add_argument("--store", required=True)
     c.add_argument("--candidates", required=True)
@@ -338,7 +359,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     return {"check": cmd_check, "pull": cmd_pull, "push": cmd_push, "summary": cmd_summary,
             "stage-raw": cmd_stage_raw, "polite": cmd_polite, "refused": cmd_refused,
-            "held-elsewhere": cmd_held_elsewhere, "recheck": cmd_recheck}[a.cmd](a)
+            "held-elsewhere": cmd_held_elsewhere, "recheck": cmd_recheck, "handoff-pull": cmd_handoff_pull}[a.cmd](a)
 
 
 if __name__ == "__main__":

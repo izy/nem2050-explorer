@@ -39,6 +39,10 @@ on:
         description: Fetch the named tables again even where the month is stored (needs tables)
         type: boolean
         default: false
+      handoff:
+        description: Load from the month's hand-off folder in the bucket (files fetched elsewhere), not NEMWEB
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -111,6 +115,7 @@ jobs:
       TO: ${{ needs.plan.outputs.to }}
       TABLES: ${{ inputs.tables }}
       REFETCH: ${{ inputs.refetch }}
+      HANDOFF: ${{ inputs.handoff }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
     steps:
@@ -135,6 +140,18 @@ jobs:
           # A stored table is skipped, unless refetch is set: then the named tables are fetched again and
           # their month file is rewritten in place (same name), for a month AEMO has since completed.
           skip="--skip-if-stored"; [[ "$REFETCH" == "true" ]] && skip=""
+          if [[ "$HANDOFF" == "true" ]]; then
+            # The month's archive files were fetched on another machine and left in the bucket's hand-off
+            # folder (scripts/aemo/handoff.py). Same build and checks; no request to NEMWEB, so no pauses.
+            python3 -I scripts/aemo_r2.py handoff-pull --month "$MONTH" --out "$RUNNER_TEMP/handoff" \
+              --out-record record/handoff-pull.json || { echo "rc=1" >> "$GITHUB_OUTPUT"; exit 0; }
+            python3 -I scripts/aemo_monthly.py --store "$STORE" --month "$MONTH" --history $skip \
+              --from-handoff "$RUNNER_TEMP/handoff" ${TABLES:+--tables "$TABLES"} --record record/run-record.json
+            rc=$?
+            echo "rc=$rc" >> "$GITHUB_OUTPUT"
+            du -sh "$STORE/parquet" 2>/dev/null || true
+            exit 0
+          fi
           build() {
             python3 -I scripts/aemo_monthly.py --store "$STORE" --month "$MONTH" --history $skip \
               --pause-seconds "$1" ${TABLES:+--tables "$TABLES"} --record record/run-record.json
