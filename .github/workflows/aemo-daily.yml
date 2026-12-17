@@ -214,6 +214,9 @@ jobs:
   display:
     # The data site's build, after the day's data is copied up (display-build.yml).
     needs: [gate, update]
-    # The build's keys come from the aemo-data environment its own job names, so no secrets are passed.
+    # The build's keys come from the aemo-data environment its own job names. A called workflow only
+    # sees an environment's secrets when the caller passes `secrets: inherit` (without it, its first run
+    # on 18 Dec 2026 got empty keys), so it stays, and the build reads only the four it names.
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
     uses: ./.github/workflows/display-build.yml
+    secrets: inherit
