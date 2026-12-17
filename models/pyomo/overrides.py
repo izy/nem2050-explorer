@@ -33,7 +33,8 @@ A case may also set "weather_year" (2011 to 2025), "model": options for extensio
 changes that are off unless asked for), "traces": {"step_hours": 2, 1 or 0.5, "method": "sample"
 or "mean"} (traces.py: dt becomes the step and the demand, wind, solar and hydro traces come from
 a file scripts/build_traces.py writes), "weather_years": [2011, ...] (multiyear.py: one system
-operated through several weather years), and list "requires": model changes it needs that are not
+operated through several weather years), "regions": {"aggregate": "states"} (regions.py: each
+state as one region, test C10 aggregated), and list "requires": model changes it needs that are not
 built yet. A case with an empty "requires" is run-ready, unless it is "report_only": the name of a
 script that computes the case from a solved run's results, with no solve of its own.
 """
@@ -194,4 +195,5 @@ def summary(case: dict, log: list) -> dict:
     """What the run record keeps about the case."""
     return {"test": case["test"], "case": case["case"], "label": case.get("label"),
             "file": case.get("file"), "weather_year": case.get("weather_year"),
-            "traces": case.get("traces_log") or case.get("traces"), "changes": log}
+            "traces": case.get("traces_log") or case.get("traces"), "regions": case.get("regions_log"),
+            "changes": log}

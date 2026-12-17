@@ -66,7 +66,8 @@ class Intent(unittest.TestCase):
                 if it is None:
                     continue
                 if "changing time steps" in it["kinds"] or "swapping data" in it["kinds"] \
-                        or case.get("traces") or case.get("weather_year") or case.get("weather_years"):
+                        or case.get("traces") or case.get("weather_year") or case.get("weather_years") \
+                        or case.get("regions"):
                     self.assertEqual(it["expected_cost"], "either", f"{tid} {name}")
 
 
