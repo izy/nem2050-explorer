@@ -6,7 +6,7 @@ Held back: total cost is what the model minimises (carbon payments included), so
 
 | held back | total, $m a year | estimate | error | reported, $m a year | estimate | error | estimated from |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C05:r4_gas_15_5 | 25,478.8 | 25,484.2 | +0.021% | 25,091.7 | 25,097.4 | +0.023% | C05:r3_life_plus_10 |
+| C05:r4_gas_15_5 | 25,478.8 | 25,482.9 | +0.016% | 25,091.7 | 25,091.9 | +0.001% | C05:r5_gas_high |
 | C05:r8_5_gas_11_5_life_5 | 33,940.7 | 33,941.5 | +0.002% | 33,940.7 | 33,941.5 | +0.002% | C04:by_record_r10 |
 | C05:r6_life_low | 30,465.8 | 30,474.7 | +0.029% | 30,154.2 | 30,170.4 | +0.054% | C04:by_record |
 | C20:price_80_r5 | 30,048.0 | 30,074.4 | +0.088% | 28,707.7 | 28,684.5 | -0.081% | C20:price_150 |

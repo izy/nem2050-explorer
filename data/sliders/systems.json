@@ -9,7 +9,7 @@
    "objective": 32447718145.25525,
    "reported": 32150408369.0,
    "model_status": "Optimal",
-   "model_commit": "1ae570bc3d82559fcb8ac6afe775736dd439396e",
+   "model_commit": "ff88c904be1bffa982009ac8e1578be49b966966",
    "quantities": "quantities/base.csv",
    "sums": {
     "regcap": {
@@ -4115,6 +4115,81 @@
     },
     "emissions_t": 52471670.02938995,
     "coal_gj": 261594465.41880342
+   }
+  },
+  "C05:r5_gas_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.05,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5; re-run with its solution kept (pyomo-sem run 50170082694, the same answer: Unknown only on the final check, 100.3 against 100) and loaded into SEM's GAMS model",
+   "objective": 28106353861.090897,
+   "reported": 27715331466.0,
+   "model_status": "Unknown",
+   "model_commit": "ff88c904be1bffa982009ac8e1578be49b966966",
+   "quantities": "quantities/C05-r5_gas_high.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 11439.659902000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.1303397516909041,
+     "OCGTgas": 11486.624131491913,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1903.9984769999999,
+     "RecipH2": 0.05152899999999999,
+     "SolLargePV": 23746.14123002714,
+     "WindOn": 42975.31592475717,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1644800959.9590414,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 48120.838701704,
+     "OCGTgas": 5680095583.235876,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1051802902.7398953,
+     "RecipH2": 29988.422469669185,
+     "SolLargePV": 6541224241.890067,
+     "WindOn": 11225184381.793653,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 18994836800.84403,
+    "sto_regcap": {
+     "BattStor02": 28219.874078132536,
+     "BattStor04": 4071.16025106585,
+     "BattStor08": 34332.71356904261,
+     "HydPump10": 4.934945253150465,
+     "HydPump24": 9.50180750084593,
+     "HydPump48": 10.539812310514376,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1372333913.0910118,
+     "BattStor04": 101601949.81772062,
+     "BattStor08": 421642618.2005279,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 17177552879.297632,
+    "fixed": 5786865042.997224,
+    "gas_gj": {
+     "CCGTgas": 3411.611787819253,
+     "OCGTgas": 64241083.0054054,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 51381198.26405868
+    },
+    "emissions_t": 57630240.29653122,
+    "coal_gj": 548165021.3675213
    }
   },
   "C02:low_r10": {

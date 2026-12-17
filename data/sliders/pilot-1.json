@@ -963,8 +963,8 @@
     "rate": 0.05,
     "gas": 17.44741429983381
    },
-   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5",
-   "awaiting_gams_check": "Ended Unknown three times (batches P2, P4, P9) only because HiGHS's final check after postsolve came out at 100.3 times its tolerance against its allowance of 100 (HiPO's last gap 2.02e-5). Accepted under the final-check rule from 18 Dec 2026, but not used until its answer has been loaded back into GAMS on the NUC and matches."
+   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5; re-run with its solution kept (pyomo-sem run 50170082694, the same answer: Unknown only on the final check, 100.3 against 100) and loaded into SEM's GAMS model",
+   "gams_check": "Accepted under the final-check rule from 18 Dec 2026 (HiGHS's final check after postsolve at 100.3 times its tolerance against its allowance of 100; HiPO's last gap 2.02e-5; every hour within 1 MW). Its answer, loaded into CSIRO's GAMS model on the NUC in place of the solve with the case's inputs (gams-loadpoint run 50187655012), gives GAMS's own report within the match tolerances on all 46 gated rows of our model's results for it: total cost 27,715.3 $m a year in both."
   },
   "C02:low_r10": {
    "set": "S2",
