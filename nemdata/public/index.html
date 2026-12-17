@@ -40,7 +40,6 @@
         <p id="readout" class="readout">Tap or point at the chart to see the figures for a 5-minute interval.</p>
         <ul class="legend" id="legend"></ul>
         <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
-        <p id="credit" class="muted"></p>
       </figcaption>
     </figure>
     <p class="muted" id="chart-summary"></p>
@@ -51,11 +50,18 @@
     </details>
     <details>
       <summary>Data and method</summary>
-      <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimate arrives with its monthly archive, so recent days show without it until then.</p>
+      <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Price, demand, net imports and rooftop solar are AEMO's figures as published; net imports are AEMO's net interchange with its sign turned round. Output by fuel, and charging and pumping, are our sums of AEMO's unit data. Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimate arrives with its monthly archive, so recent days show without it until then.</p>
       <p class="muted">Download this day's figures: <a id="download" href="/data/status.json">the data file</a> (JSON).</p>
     </details>
   </section>
 </main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
 </div>
 </body>
 </html>

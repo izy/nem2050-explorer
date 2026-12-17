@@ -22,7 +22,10 @@ body { background: var(--surface-0); }
   color: var(--text-primary);
   font: 400 16px/1.65 "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
+.viz-root > main { flex: 1 0 auto; width: 100%; }
 a { color: var(--link); text-underline-offset: 3px; }
 a:hover { color: var(--text-primary); }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
@@ -63,6 +66,7 @@ section > p { max-width: 72ch; }
 .legend .ln-imports { border-top: 2px dashed #a7b0b6; }
 .legend .ln-price { border-top-color: var(--brand); }
 details { margin: 18px 0 0; max-width: 72ch; }
+.site-footer { padding: 36px 0 56px; color: var(--text-secondary); font-size: .85rem; background: #08090a; border-top: 1px solid var(--rule); }
 summary { cursor: pointer; color: var(--brand); }
 @media (max-width: 900px) {
   .wrap { padding: 0 20px; }

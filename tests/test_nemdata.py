@@ -110,6 +110,18 @@ class Pages(unittest.TestCase):
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
 
+    def test_the_explorers_footer_word_for_word_at_the_bottom(self):
+        explorer = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        want = re.findall(r"<p>(?:Independent project|This project's results)[^\n]*</p>", explorer)
+        self.assertEqual(len(want), 2)
+        for p in sorted(PUBLIC.rglob("*.html")):
+            html = p.read_text(encoding="utf-8")
+            footer = html[html.index('<footer class="site-footer">'):]
+            for line in want:
+                self.assertIn(line, footer, p.name)
+            self.assertGreater(html.index('<footer class="site-footer">'), html.index("</main>"), p.name)
+            self.assertNotIn('id="credit"', html, p.name)
+
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
         self.assertEqual([f for f in files if f.startswith(("data/", "health"))], [])
