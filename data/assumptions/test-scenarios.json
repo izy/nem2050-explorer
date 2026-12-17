@@ -5750,8 +5750,8 @@
      "label": "C02 low (large-scale nuclear at 6,700 $/kW), with no nuclear beyond CSIRO's first plants by 2050: first deployment from 2040 (GenCost 2023-24)",
      "intent": {
       "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), but no new nuclear beyond CSIRO's first plants (2.6 GW) by 2050: GenCost 2023-24 found the earliest deployment would be from 2040, with 4 to 6 years of construction before full operation, and CSIRO builds its first projects one after the other, so only the first plants run by 2050.",
-      "expected_cost": "up",
-      "rule": "adds a limit: so up (or no change if it doesn't bind)",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
       "kinds": [
        "adding an option",
        "changing a limit",
@@ -5822,8 +5822,8 @@
      "label": "C02 low (large-scale nuclear at 6,700 $/kW), with nuclear by 2050 at most 13.3 GW: the Coalition's programme as modelled by Frontier Economics (Dec 2024)",
      "intent": {
       "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), with new nuclear beyond CSIRO's first plants limited to 10.7 GW, so at most 13.3 GW by 2050: the programme Frontier Economics modelled for the Coalition (December 2024), from about 1 GW in 2035-36 to 13.3 GW by 2048-49.",
-      "expected_cost": "up",
-      "rule": "adds a limit: so up (or no change if it doesn't bind)",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
       "kinds": [
        "adding an option",
        "changing a limit",
