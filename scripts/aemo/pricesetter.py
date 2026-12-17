@@ -56,11 +56,13 @@ def window(now: datetime) -> str | None:
     return None
 
 
-def list_months(get=nemweb.get) -> list[str]:
-    """Every month folder in the NEMDE archive, oldest first (one listing per year, plus the root)."""
+def list_months(get=nemweb.get, pause: float = 2.0, sleep=time.sleep) -> list[str]:
+    """Every month folder in the NEMDE archive, oldest first (one listing per year, plus the root, with
+    a pause between listings as between files)."""
     years = sorted(f.name.strip("/") for f in nemweb.list_folder(NEMDE, get) if YEAR.match(f.name.strip("/")))
     out = []
     for y in years:
+        sleep(pause)
         for f in nemweb.list_folder(f"{NEMDE}{y}/", get):
             m = MONTH_DIR.match(f.name.strip("/"))
             if m:
