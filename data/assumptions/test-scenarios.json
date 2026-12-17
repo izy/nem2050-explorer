@@ -3292,6 +3292,68 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "cost_9060": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 9,060 $/kW overnight (FOAK costs scaled alike) (Barakah, UAE, overnight in 2026 money)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 9,060 $/kW before financing and its first-of-a-kind cost scaled to match (Barakah in the UAE, overnight, in 2026 money).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 9060370.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.9431990422652509
+      }
+     ],
+     "requires": [],
+     "note": "Backs the reality page's estimate for C02's cheap end (about -0.8%, from the slider estimator; Isaac, 17 Dec 2026, 10:50 am)"
     }
    }
   },
@@ -5848,6 +5910,154 @@
      "requires": [],
      "note": "Batch R (reality check, 16 December 2026): see data/assumptions/reality-check.json, C11 like_for_like",
      "batch_r": true
+    },
+    "real_world_combined": {
+     "label": "Combined real-world case: every measured assumption that differs from the record set at the record, all at once, no nuclear",
+     "intent": {
+      "label": "Every measured assumption that differs from what has actually happened, set to what has happened, all at once, no nuclear: renewable zone lines 2.126 times and new interconnectors 1.1867 times CSIRO's costs (the record in 2026 money against CSIRO's model), transmission financed at 4% a year as a regulated network is, coal and gas paid off over 40 years and pumped hydro over 60 as such plants have actually run, new wind held to 1.3 GW a year (31.2 GW by 2050), gas power held to its 2022 level, and pumped hydro at its record costs (24 hours 2.105 times, Borumba; 10 hours 1.184 times, Kidston). Everything else stays at CSIRO's settings.",
+      "expected_cost": "either",
+      "rule": "makes some things dearer and others cheaper and adds limits: so either direction",
+      "kinds": [
+       "cost scaling",
+       "changing a limit"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.1867
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.126
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "scale": 2.105
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "scale": 1.184
+      }
+     ],
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "gas_generation_cap_mwh": 13200000.0
+     },
+     "requires": [],
+     "note": "Isaac, 17 December 2026, 11 am: 'put the combined real-world case first (every measured assumption set to what has actually happened, all at once, no nuclear)'. Defined by chat 4 from data/assumptions/reality-check.json: the assumptions whose verdict differs from the record and whose effect is measured, each at the record: C11 (record in 2026 money against CSIRO's model, which uses AEMO's 2024-25 costs unchanged), C05 (C05 tx_4's scaling), C04 (C04 by_record's lives), C19 (C19 wind_cap_1_3's cap), C13 (C13 supply_cap's cap) and C16 (pumped hydro where there is a record; Renewable 70% builds none on its own, so this matters only if the other changes make it build some). In line or no record: CSIRO's settings (weather 2011, coal limits, gas price, reliability, the fixed fossil share, technology costs, demand, rooftop solar, grid stability, hydrogen). Not yet measured (C06 time steps, C10 regions): CSIRO's settings. No nuclear (C01 to C03). Built-in check: tests/test_test_scenarios.py rebuilds this case from its parts",
+     "real_world_combined": true
+    },
+    "rez_record_2026": {
+     "label": "Renewable zone transmission cost x2.126, interconnector cost x1.1867 (the record in 2026 money against CSIRO's model)",
+     "intent": {
+      "label": "Dearer transmission at the record in 2026 money: renewable zone lines cost 2.126 times CSIRO's figure, as the first contracted zone did like for like, and new interconnectors 1.1867 times, as VNI West's latest estimate does; CSIRO's model uses AEMO's 2024-25 costs unchanged.",
+      "expected_cost": "up",
+      "rule": "makes something dearer (transmission)",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.1867
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.126
+      }
+     ],
+     "requires": [],
+     "note": "Backs the reality page's estimate for C11's dear end (about +5.7%, from the slider estimator; Isaac, 17 Dec 2026, 10:50 am). See data/assumptions/reality-check.json, C11"
     }
    }
   },

@@ -175,3 +175,57 @@ class AgainstData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CombinedRealWorld(unittest.TestCase):
+    """The combined real-world case (Isaac, 17 Dec 2026, 11 am: "every measured assumption set to what
+    has actually happened, all at once, no nuclear") is rebuilt here from its parts and the reality check."""
+
+    def setUp(self):
+        import json
+        self.tests = ov.load()["tests"]
+        self.rc = json.loads((ROOT / "data" / "assumptions" / "reality-check.json").read_text())
+        self.items = {it["key"]: it for a in self.rc["assumptions"] for it in a.get("in_2026_money", [])}
+        self.case = self.tests["C11"]["cases"]["real_world_combined"]
+
+    def test_it_covers_every_measured_difference(self):
+        differs = sorted(a["id"] for a in self.rc["assumptions"]
+                         if a["verdict"] in ("looks_lower", "looks_higher") and a["size"]["basis"] != "not_measured")
+        # If a verdict changes, this list changes and the case must be looked at again.
+        self.assertEqual(differs, ["C04", "C05", "C11", "C13", "C16", "C19"])
+        self.assertTrue(ov.run_ready(self.case))
+        self.assertTrue(self.case["real_world_combined"])
+
+    def test_it_is_its_parts_together(self):
+        c, t = self.case, self.tests
+        zone = round(self.items["cwo_like_for_like"]["aud_2026"] / 574, 3)
+        link = round(self.items["vni_west"]["aud_2026"] / 6.95e9, 4)
+        self.assertEqual((zone, link), (2.126, 1.1867))
+        want = (t["C11"]["cases"]["rez_record_2026"]["changes"] + t["C05"]["cases"]["tx_4"]["changes"]
+                + t["C04"]["cases"]["by_record"]["changes"]
+                + [{"param": "ElecStoCapCost", "index": "HydPump24", "scale": round(self.items["borumba"]["aud_2026"] / 196, 3)},
+                   {"param": "ElecStoCapCost", "index": "HydPump10", "scale": round(self.items["kidston"]["aud_2026"] / 3280, 3)}])
+        self.assertEqual(c["changes"], want)
+        self.assertEqual(t["C11"]["cases"]["rez_record_2026"]["changes"],
+                         [{"param": "TxCapCost", "index": "*", "scale": link}, {"param": "REZTxCost", "index": "*", "scale": zone}])
+        self.assertEqual(c["model"], {"max_new_capacity_mw": t["C19"]["cases"]["wind_cap_1_3"]["model"]["max_new_capacity_mw"],
+                                      "gas_generation_cap_mwh": t["C13"]["cases"]["supply_cap"]["model"]["gas_generation_cap_mwh"]})
+        # No nuclear, and nothing beyond the parts: CSIRO's settings everywhere else.
+        self.assertFalse([ch for ch in c["changes"] if ch.get("param") in ("FuelAllowed_int", "FOAKProjCap", "ElecConvCapCost")])
+        self.assertFalse(c.get("weather_year") or c.get("weather_years") or c.get("traces"))
+
+    def test_transmission_scalings_compound(self):
+        # C11's record and C05's 4% finance are two scalings of the same costs: applied in order, they multiply.
+        part = {"changes": [ch for ch in self.case["changes"] if ch["param"] in ("TxCapCost", "REZTxCost")]}
+        pd_ = {"TxCapCost": {("CNSW", "NNSW"): 100.0}, "REZTxCost": {"N1": 10.0}}
+        out, _ = ov.apply(part, pd_, {}, {"DiscountRate": 0.07})
+        self.assertAlmostEqual(out["REZTxCost"]["N1"], 10.0 * 2.126 * 0.606909, places=9)
+        self.assertAlmostEqual(out["TxCapCost"][("CNSW", "NNSW")], 100.0 * 1.1867 * 0.606909, places=9)
+
+    def test_estimate_runs_match_the_page_estimates(self):
+        ests = {a["id"]: e["setting"] for a in self.rc["assumptions"] for e in a["size"].get("estimates", [])}
+        c02 = {ch["param"]: ch for ch in self.tests["C02"]["cases"]["cost_9060"]["changes"]}
+        self.assertEqual(c02["ElecConvCapCost"]["value"], ests["C02"]["nuclear_cost"])
+        self.assertAlmostEqual(c02["FOAKProjCapCost"]["scale"], ests["C02"]["nuclear_cost"] / 9606000.0, places=12)
+        c11 = {ch["param"]: ch["scale"] for ch in self.tests["C11"]["cases"]["rez_record_2026"]["changes"]}
+        self.assertEqual((c11["REZTxCost"], c11["TxCapCost"]), (ests["C11"]["rez_scale"], ests["C11"]["tx_scale"]))
