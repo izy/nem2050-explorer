@@ -66,10 +66,11 @@ def last_update(api, repo: str, token) -> dict | None:
     """The newest aemo-daily run, started on a schedule or by hand, that completed its update.
 
     Judged on the update job alone, whatever the run's overall result: a later job in the same run
-    (such as the data site's display build) can fail without the stored data being out of date.
-    The time returned is when the update job finished, where GitHub gives it.
+    (such as the data site's display build) can fail, or still be running, without the stored data
+    being out of date. So runs of every status are listed, and the time returned is when the update
+    job finished, where GitHub gives it.
     """
-    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?status=completed&per_page=30", token)["workflow_runs"]
+    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page=30", token)["workflow_runs"]
     for run in runs:
         if run.get("event") not in ("schedule", "workflow_dispatch"):
             continue
