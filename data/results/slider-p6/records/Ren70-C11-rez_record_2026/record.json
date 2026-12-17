@@ -1,0 +1,100 @@
+{
+ "test": "C11",
+ "case": "rez_record_2026",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "c04d613893dcdb7014f681df3bd20a0d20821f63eda2f62f291d185e6853d251"
+ },
+ "test_file_blob": "0e31d59a0763f4d08a2695ada07e44fe4d8c3755",
+ "model_commit": "23df7c6cf48d7767017f4f0ae4e606b0721e405c",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Dearer transmission at the record in 2026 money: renewable zone lines cost 2.126 times CSIRO's figure, as the first contracted zone did like for like, and new interconnectors 1.1867 times, as VNI West's latest estimate does; CSIRO's model uses AEMO's 2024-25 costs unchanged.",
+  "expected_cost": "up",
+  "rule": "makes something dearer (transmission)",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-17"
+ },
+ "items": [
+  {
+   "kind": "cost:dearer",
+   "text": "renewable zone transmission cost in 13 places × 2.13",
+   "count": 13,
+   "inputs": [
+    "REZTxCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "interconnector cost in 32 places × 1.19",
+   "count": 32,
+   "inputs": [
+    "TxCapCost"
+   ]
+  }
+ ],
+ "plain": [
+  "renewable zone transmission cost in 13 places × 2.13 [making something dearer]",
+  "interconnector cost in 32 places × 1.19 [making something dearer]"
+ ],
+ "kinds": [
+  "cost:dearer"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "REZTxCost": 13,
+  "TxCapCost": 32
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 52,
+    "down": 0
+   },
+   "TxCap": {
+    "up": 32,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 52 up, transmission capacity 32 up"
+ ]
+}

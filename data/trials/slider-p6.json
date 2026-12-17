@@ -1,0 +1,99 @@
+{
+ "about": "Cases chosen for this batch",
+ "scenario": "Ren70",
+ "status": "solved and judged 17 December 2026 (pyomo-sem run 49961519530), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49961528151), stored in data/results/slider-p6/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "49961519530",
+  "runs": "pyomo-sem run 49961519530: model 23df7c6, dispatched by the ops batch workflow (run 49961493417) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "",
+  "base": "this run's own Renewable 70% solve"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49961528783",
+  "date": "17 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C11:real_world_2015",
+   "C11:real_world_2019",
+   "C11:real_world_2011",
+   "C02:cost_31000",
+   "C02:cost_31000_price_150",
+   "C02:cost_28000_r10",
+   "C02:cost_30000_price_100",
+   "C01:csiro_tx_0_75",
+   "C01:csiro_renewables_high",
+   "C01:csiro_tx_2_price_150",
+   "C01:csiro_renewables_low_price_150",
+   "C01:csiro_tx_1_5",
+   "C01:csiro_renewables_p0_5",
+   "C01:csiro_tx_1_5_price_100",
+   "C01:csiro_renewables_m0_5_price_100",
+   "C02:cost_9060",
+   "C11:rez_record_2026"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C11",
+   "name": "The cost of transmission lines",
+   "low": null,
+   "high": null,
+   "extra": [
+    "real_world_2015",
+    "real_world_2019",
+    "real_world_2011",
+    "rez_record_2026"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C02",
+   "name": "What a nuclear plant costs to build",
+   "low": null,
+   "high": null,
+   "extra": [
+    "cost_31000",
+    "cost_31000_price_150",
+    "cost_28000_r10",
+    "cost_30000_price_100",
+    "cost_9060"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "low": null,
+   "high": null,
+   "extra": [
+    "csiro_tx_0_75",
+    "csiro_renewables_high",
+    "csiro_tx_2_price_150",
+    "csiro_renewables_low_price_150",
+    "csiro_tx_1_5",
+    "csiro_renewables_p0_5",
+    "csiro_tx_1_5_price_100",
+    "csiro_renewables_m0_5_price_100"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
