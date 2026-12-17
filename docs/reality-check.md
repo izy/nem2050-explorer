@@ -112,12 +112,12 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | Nuclear runs more than 90% of the time | those who say CSIRO's answer favours renewables | C03 |
 | Wind and solar's transmission, storage and stability costs are understated | those who say CSIRO's answer favours renewables | C11, C16, C07 |
 | Long wind droughts and reliability | those who say CSIRO's answer favours renewables | C08 (several years in one run is a gap), C18 |
-| Wind, solar and new lines can't be built that fast, or communities won't accept them | those who say CSIRO's answer favours renewables | C19 (wind-only caps on Renewable 70%, published); land and community acceptance only through build caps |
+| Wind, solar and new lines can't be built that fast, or communities won't accept them | those who say CSIRO's answer favours renewables | C19 (total wind caps on Renewable 70%, published); land and community acceptance only through build caps; a looser limit is not yet tested (below) |
 | Existing coal could be life-extended | those who say CSIRO's answer favours renewables | C09 life extension (on hold since 13 Dec) |
 | A 2050 snapshot ignores the path and stranded assets | both sides | C19 pathway (needs a multi-year model) |
 | Nuclear overruns and delays | those who say CSIRO's answer favours nuclear or gas | C01, C02 |
-| No nuclear before about 2040 | those who say CSIRO's answer favours nuclear or gas | Not covered: needs C19's pathway model or an earliest-start date |
-| Nuclear waste and decommissioning costs | those who say CSIRO's answer favours nuclear or gas | Not covered: first check how GenCost counts them |
+| No nuclear before about 2040 | those who say CSIRO's answer favours nuclear or gas | C02 low_start_2040, with C02 low_start_frontier the other way (built, not yet run) |
+| Nuclear waste and decommissioning costs | those who say CSIRO's answer favours nuclear or gas | Checked: CSIRO's model counts neither (below); not yet run |
 | Gas supply and price risk | those who say CSIRO's answer favours nuclear or gas | C13 (a winter limit is a gap) |
 | Batteries and solar keep getting cheaper | those who say CSIRO's answer favours nuclear or gas | C12, C16 |
 | Home batteries, virtual power plants and car batteries | those who say CSIRO's answer favours nuclear or gas | C15 |
@@ -125,7 +125,14 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | The weather year is the worst one | those who say CSIRO's answer favours nuclear or gas | C08 |
 | Demand, regions, time steps, finance | neither in particular | C14 (not run), C10, C06, C05 |
 
-**Not covered, two from each side:** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. Recommendation: add a wind-only build cap now (it runs on the current model; done in batch R, published 17 December 2026), and check how GenCost counts waste and decommissioning before deciding on a test; leave the pathway model and coal life extension parked.
+**Not covered, two from each side (first check):** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. A wind-only build cap was added (batch R, published 17 December 2026).
+
+**Where each stands (18 December 2026):**
+
+- *No nuclear before about 2040.* Built as two cases on C02 low, the only case in the record range where the model builds nuclear beyond CSIRO's first plants (4.2 GW against 2.6 GW). At CSIRO's own cost and at the UAE's, it builds only the first plants, so a start date cannot change those answers. One case allows no nuclear beyond the first plants by 2050: GenCost 2023-24 put the earliest deployment at 2040, CSIRO's construction times are 4.4 to 5.75 years, and its first projects are built one after the other. The other allows up to 13.3 GW by 2050, the programme Frontier Economics modelled in December 2024 (about 1 GW in 2035-36); no run so far builds more than 4.9 GW, so it is expected to change nothing. CSIRO's setting: no limit.
+- *Nuclear waste and decommissioning.* CSIRO's model costs nuclear with its construction cost, a fixed running cost ($200 per kW a year), a variable running cost ($5.33 per MWh) and fuel ($0.60 per GJ in 2050, the middle of GenCost's range). None of these is labelled as waste or decommissioning, and the sources read do not say whether the running costs include a waste fee. GenCost's report lists plant decommissioning and recycling among the costs its estimates leave out, and does not mention nuclear waste. Two published fees could be added to nuclear's variable running cost: the US Nuclear Waste Fund fee, 1.0 mill per kWh (US$1 per MWh) set by law in 1982 for waste disposal only, about $1.56 per MWh in Australian dollars; and the fee Sweden's National Debt Office set in February 2025 for a new 2,500 MW programme, 12.5 öre per kWh, covering waste storage, transport, repositories and decommissioning, about $18.76 per MWh in 2026 Australian dollars. Because CSIRO counts none of this, both figures raise nuclear's cost: there is no published figure that would lower it, so this test can only run one way. Not yet run.
+- *A total cap on wind.* CSIRO's 2050 grid has no wind from today, so C19's caps (31.2 GW and 36 GW) already cap total wind, in the tighter direction. In the looser direction, CSIRO's zone limits (from AEMO's input workbook) bind in the base run only in Central NSW and South-East Victoria, so a looser limit can only matter there. AEMO's workbook also allows building past a zone's limit at an extra land-use cost, up to a higher limit; a run at those settings would be the looser direction. Not yet built.
+- *Coal life extension* stays on hold (since 13 December). *The pathway* (C19) needs a multi-year model.
 
 ## Costs in 2026 money
 
