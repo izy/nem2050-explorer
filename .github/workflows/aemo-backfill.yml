@@ -94,6 +94,7 @@ jobs:
     needs: plan
     name: month ${{ matrix.month }}
     runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -198,6 +199,7 @@ jobs:
     needs: [plan, month]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 15
     env:
       TO: ${{ needs.plan.outputs.to }}

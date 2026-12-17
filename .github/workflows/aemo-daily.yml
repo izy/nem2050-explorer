@@ -66,6 +66,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 120
     env:
       DAYS: ${{ inputs.days || '60' }}

@@ -27,6 +27,7 @@ concurrency:
 jobs:
   recheck:
     runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 60
     env:
       TABLES: ${{ inputs.tables }}
