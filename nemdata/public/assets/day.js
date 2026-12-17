@@ -152,7 +152,6 @@
     $("chart-summary").textContent = `${name}, ${when}. Average price $${num(avg, 2)}/MWh (lowest $${num(Math.min(...d.price), 2)}, `
       + `highest $${num(Math.max(...d.price), 2)}). Demand peaked at ${num(d.demand[peak])} MW at ${hhmm(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`;
-    $("credit").textContent = d.credit + " " + d.licence;
     $("download").href = `/data/day/${region}/${d.date}.json`;
     $("day").textContent = when;
     const days = index.regions[region] || [];
