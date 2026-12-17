@@ -28,9 +28,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: aemo-data
     timeout-minutes: 30
-    concurrency:
-      group: display-build
-      cancel-in-progress: false
+    # No concurrency group: inside aemo-daily it must never wait on another run and so hold aemo-daily's
+    # own. Two builds at once write the same files, the later one last.
     steps:
       - uses: actions/checkout@v4
         with:
