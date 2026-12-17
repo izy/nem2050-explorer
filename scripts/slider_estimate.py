@@ -185,13 +185,18 @@ def cmd_collect(args) -> int:
         if d["role"] == "held_back_published":
             systems[cid] = {k: d[k] for k in ("set", "role", "setting", "source")}
             continue
+        if d.get("awaiting_gams_check"):
+            # an answer accepted only because HiGHS's final check was just over its allowance, not
+            # used until it has been loaded back into GAMS on the NUC and matches
+            missing.append(f"{cid} (awaiting the GAMS check)")
+            continue
         src = next((Path(r) / folder(cid) for r in args.records if (Path(r) / folder(cid) / "quantities.csv").exists()), None)
         if src is None:
             missing.append(cid)
             continue
         rec = json.loads((src / "run-record.json").read_text())
         res = rec["result"]
-        ok = res.get("model_status") == "Optimal" or res.get("time_limited_accepted")
+        ok = res.get("model_status") == "Optimal" or res.get("time_limited_accepted") or res.get("final_check_accepted")
         if not ok:
             missing.append(f"{cid} ({res.get('model_status')})")
             continue

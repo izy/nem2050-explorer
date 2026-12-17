@@ -145,10 +145,15 @@ def nuc_status(d: Path) -> dict:
     r = json.loads((d / "run-record.json").read_text()).get("result") or {}
     gap = r.get("gap_at_time_limit")
     accepted = bool(r.get("time_limited_accepted")) and gap is not None and gap < GAP_LIMIT
+    # HiGHS's final check after postsolve just over its allowance (under twice it), HiPO's gap within 1e-4
+    fc = r.get("final_check") or {}
+    fc_ok = (bool(r.get("final_check_accepted")) and fc.get("hipo_gap") is not None and fc["hipo_gap"] < GAP_LIMIT
+             and fc.get("allowance") is not None and fc["allowance"] < fc.get("violation", 0) < 2 * fc["allowance"])
     return {"status": r.get("model_status"), "time_limited_accepted": r.get("time_limited_accepted"),
             "gap_at_time_limit": gap,
+            "final_check_accepted": fc_ok, "final_check": fc or None, "accepted_as": r.get("accepted_as") if fc_ok else None,
             "hourly_balance_worst_mw": (r.get("hourly_balance") or {}).get("worst_mw"),
-            "counts": r.get("model_status") == "Optimal" or accepted}
+            "counts": r.get("model_status") == "Optimal" or accepted or fc_ok}
 
 
 def nuc_checks(d: Path, run_id=None, base_check: dict | None = None) -> dict:
@@ -449,6 +454,9 @@ def summary_md(out: dict) -> str:
                 continue
             st = ag["nuc_status"]
             ended = st["status"] + (f", accepted at gap {st['gap_at_time_limit']:.1e}" if st.get("time_limited_accepted") else "")
+            if st.get("final_check_accepted"):
+                fc = st["final_check"]
+                ended += f", accepted: final check just over ({fc['violation']:.1f} against HiGHS's {fc['allowance']:g})"
             tr = "missing" if ag["total_cost_rel_diff"] is None else f"{ag['total_cost_rel_diff'] * 100:+.4f}%"
             lines.append(f"| {name} | {tr} | {ag['annual_cost_rel_diff'] * 100:+.4f}% | {ended} | {'yes' if ag['agrees'] else 'NO'} |")
     return "\n".join(lines) + "\n"
