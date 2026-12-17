@@ -75,6 +75,12 @@
   }
 
   const CANDIDATES = { S0: ["S0"], S1: ["S0", "S1"], S2: ["S2"], S3: ["S2", "S3"] };
+  // What the page says when a combination's held-back runs don't yet pass the 1% check.
+  const NOT_READY = {
+    S1: "A carbon price in place of CSIRO's fossil-share target isn't available yet: it is still being checked.",
+    S2: "Building the first nuclear plants isn't available yet: it is still being checked.",
+    S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
+  };
   function setOf(s) {
     const noTarget = s.carbon != null;
     return noTarget ? (s.nuclear ? "S3" : "S1") : (s.nuclear ? "S2" : "S0");
@@ -272,7 +278,7 @@
       const open = !D.sets_ready || D.sets_ready[setOf(s)] !== false;
       el("sl-mix-box").hidden = !open;
       if (!open) {
-        show("—", "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.", "");
+        show("—", NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }
       const est = estimateReported(D, s);
