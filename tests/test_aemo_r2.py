@@ -378,18 +378,18 @@ class KeyCheck(Base):
 class History(Base):
     def test_old_version_is_typed_from_known_columns(self):
         web = FakeNemweb()
-        self.archive(web, NOV, version=1)
+        self.archive(web, NOV, version=2)  # a version schemas.json does not list
         s = self.fresh()
         a = SimpleNamespace(store=s, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s, "m.json"), history=True)
         self.assertEqual(monthly.run(a, fetch=web), 0)
         rec = json.load(open(a.record))
         self.assertEqual(rec["surprises"], [])
-        self.assertEqual(rec["new_versions"][0]["version"], 1)
+        self.assertEqual(rec["new_versions"][0]["version"], 2)
         self.assertEqual(rec["new_versions"][0]["columns"]["RRP"], "DOUBLE")
         # An old version with a column we've never seen: stored, recorded with the inferred column, not a surprise.
         web2 = FakeNemweb()
         rows = [(x, 1, r, 1, 0, 50.0, x, "") for d in NOV for x in intervals(d) for r in REGIONS]
-        spec = ("DISPATCH", "PRICE", 1, PRICE[3] + ["OLD_FLAG"])
+        spec = ("DISPATCH", "PRICE", 2, PRICE[3] + ["OLD_FLAG"])
         folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
         name = "PUBLIC_ARCHIVE#DISPATCHPRICE#FILE01#202611010000.zip"
         web2.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([(spec[0], spec[1], spec[2], spec[3], rows)])}))
