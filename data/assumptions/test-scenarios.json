@@ -2184,6 +2184,268 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "cost_25000": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 25,000 $/kW overnight (FOAK costs scaled alike) (Vogtle, US, overnight in 2026 money)",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 25,000 $/kW before financing and its first-of-a-kind cost scaled to match (Vogtle in the US, overnight, in 2026 money).",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 25000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.6025400791172184
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_25000_price_150": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 25,000 $/kW overnight (FOAK costs scaled alike); carbon price 150 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 25,000 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 25000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.6025400791172184
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "cost_24500_r10": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,500 $/kW overnight (FOAK costs scaled alike); 10% discount rate",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,500 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 24500000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.550489277534874
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "cost_24800_price_100": {
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,800 $/kW overnight (FOAK costs scaled alike); carbon price 100 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,800 $/kW before financing and its first-of-a-kind cost scaled to match; and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-17"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 24800000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.581719758484281
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },

@@ -44,7 +44,8 @@ BOOK = DIR / "prices.json"
 SYSTEMS = DIR / "systems.json"
 QDIR = DIR / "quantities"
 CANDIDATE_SETS = {"S0": ["S0"], "S1": ["S0", "S1"], "S2": ["S2"], "S3": ["S2", "S3"]}
-NUCLEAR_TESTED_LOW = 6700000.0  # the nuclear cost slider's low end before batch P5 ($/MW)
+NUCLEAR_TESTED_LOW = 6700000.0   # the nuclear cost slider's tested ends before batch P5 ($/MW)
+NUCLEAR_TESTED_HIGH = 24000000.0
 LIFE_STEPS = ["cap25", "csiro", "by_record", "plus5", "plus10"]
 
 
@@ -265,6 +266,8 @@ def cmd_check(args) -> int:
             by_lever.setdefault("life_by_record", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] < NUCLEAR_TESTED_LOW:
             by_lever.setdefault("nuclear_cost_low", []).append(e)
+        if st.get("nuclear_cost") and st["nuclear_cost"] > NUCLEAR_TESTED_HIGH:
+            by_lever.setdefault("nuclear_cost_high", []).append(e)
     out["levers"] = {lev: {"count": len(v), "worst": max(v)} for lev, v in by_lever.items()}
     # Each combination of limits (S0 to S3) is shown only once held-back runs in it pass under 1%; the
     # published cards held back count too (another solve of the same model and settings).
@@ -358,10 +361,11 @@ def reachable(v: float, lo: float, hi: float, step: float) -> bool:
 
 def nuclear_cost_range(systems: dict, ready: dict) -> list:
     """The nuclear cost slider's ends in $/kW: the dearest and cheapest stored grids, never past them, and below
-    the tested 6,700 only once held-back runs there pass. Isaac, 17 Dec 2026: don't extrapolate past a stored end."""
+    the tested 6,700 or above the tested 24,000 only once held-back runs there pass. Isaac, 17 Dec 2026: don't extrapolate past a stored end."""
     vals = [sy["setting"].get("nuclear_cost") or NUC_CSIRO for sy in systems.values()
             if sy["role"] == "stored" and sy.get("setting") and sy["setting"].get("nuclear")]
-    vals = [v for v in vals if v >= NUCLEAR_TESTED_LOW or ready.get("nuclear_cost_low")]
+    vals = [v for v in vals if (v >= NUCLEAR_TESTED_LOW or ready.get("nuclear_cost_low"))
+            and (v <= NUCLEAR_TESTED_HIGH or ready.get("nuclear_cost_high"))]
     return [min(vals) / 1000, max(vals) / 1000]
 
 

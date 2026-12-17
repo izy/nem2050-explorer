@@ -29,10 +29,24 @@
    "label": "Zone record",
    "at": 2.0,
    "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like. This slider scales zone lines and interconnectors together, so at x2.0 the cost is +5.6%; the record has zone lines at 2.0 times and interconnectors at 1.12 times (VNI West), which gives +5.0% (C11 rez_record)."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UAE $9,100, overnight, 2026 money",
+   "at": 9100,
+   "why": "Barakah, UAE: the overnight prime contract of 2009, about A$5,800 per kW at today's exchange rate, restated in 2026 money (US consumer prices): about A$9,100. Overnight is the slider's basis: CSIRO's cost leaves out interest during construction, which the model adds."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "US $25,000, overnight, 2026 money",
+   "at": 25000,
+   "why": "Vogtle 3 and 4, USA: about US$15,000 per kW overnight in 2024 dollars (Georgia Power's figures, owner's cost included, financing left out), about A$25,000 in 2026 money. Hinkley Point C in the UK is dearer, about A$31,000 in 2026 money, but that is the owner's estimate during construction, not a final cost."
   }
  ],
  "held": {
-  "about": "Off the page (review, 17 Dec 2026, 9:45 am): the UAE's $5,800 is a 2009 contract price and Hinkley's $21,400 is in 2015 money, so neither is on the slider's 2026 basis. They come back at the figures restated in 2026 money, each labelled with its money year, Hinkley as an estimate.",
+  "about": "Earlier nuclear marks, replaced 17 Dec 2026 by the figures restated in 2026 money (UAE overnight $9,100; Vogtle overnight $25,000). Hinkley Point C ($31,000 in 2026 money, the owner's estimate during construction) is not marked: Isaac's rule of 9:10 am takes a sourced overnight Vogtle figure first.",
   "marks": [
    {
     "slider": "sl-nuccost",

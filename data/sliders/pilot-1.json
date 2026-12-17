@@ -312,6 +312,12 @@
     "C02:cost_6200_r10",
     "C04:by_record_price_100",
     "C04:by_record_r5_gas_15_5"
+   ],
+   "nuclear_dear_end": [
+    "C02:cost_25000",
+    "C02:cost_25000_price_150",
+    "C02:cost_24500_r10",
+    "C02:cost_24800_price_100"
    ]
   }
  },
@@ -1326,6 +1332,45 @@
     "tx": 0.727964
    },
    "source": "batch R (pyomo-sem #27)"
+  },
+  "C02:cost_25000": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 25000000.0
+   },
+   "source": "batch P5 (dear end, 2026 money)"
+  },
+  "C02:cost_25000_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 25000000.0,
+    "carbon": 150.0
+   },
+   "source": "batch P5 (dear end, 2026 money)"
+  },
+  "C02:cost_24500_r10": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 24500000.0,
+    "rate": 0.1
+   },
+   "source": "batch P5 (dear end, 2026 money)"
+  },
+  "C02:cost_24800_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 24800000.0,
+    "carbon": 100.0
+   },
+   "source": "batch P5 (dear end, 2026 money)"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
