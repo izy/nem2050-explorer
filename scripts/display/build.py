@@ -13,7 +13,11 @@ day on the grid":
 - storage charging and pumping, below zero;
 - AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
 A day is written only when every 5-minute interval of price, demand and unit output is present; other
-days are listed as skipped. Rooftop solar arrives later (with AEMO's monthly archive), so a day without
+days are listed as skipped. Until AEMO's day bundles arrive (about two days after the day), the newest
+day's figures come early from AEMO's next-morning daily report (scripts/aemo/provisional.py: unit
+output there is each unit's measured output as dispatch recorded it); such a day is marked
+"provisional" with a note, and the next build after the bundles arrive rewrites it from them.
+Rooftop solar arrives later (with AEMO's monthly archive), so a day without
 all 48 half-hours of it is written with rooftop solar left empty and a note, and filled in by a later
 build.
 For each region and month it writes price/<region>/<YYYY-MM>.json, the data behind "prices weighted by
@@ -36,6 +40,7 @@ The log shows counts, dates and sizes only, never AEMO's figures: this repositor
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -223,6 +228,20 @@ ORDER BY region, t
 """
 
 
+PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning daily report, with each unit's output as AEMO's dispatch "
+                    "recorded it. They are replaced by AEMO's full dispatch records about two days after the day.")
+PROVISIONAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA")
+
+
+def provisional_days(root: str) -> set[str]:
+    """Days whose price, demand or unit output still comes from the early files."""
+    out = set()
+    for t in PROVISIONAL_TABLES:
+        for f in glob.glob(os.path.join(root, "parquet", t, "version=*", "month=*", "day-*__provisional__*.parquet")):
+            out.add(os.path.basename(f)[4:14])
+    return out
+
+
 def has_table(root: str, table: str) -> bool:
     folder = os.path.join(root, "parquet", table)
     return os.path.isdir(folder) and any(n.endswith(".parquet") for _, _, ns in os.walk(folder) for n in ns)
@@ -336,6 +355,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
     rby: dict[tuple, list] = {}
     for day, t, region, mw in roof:
         rby.setdefault((region, day), []).append((t, mw))
+    early = provisional_days(root)
     files, skipped = {}, []
     for region, short in REGIONS.items():
         for day in days:
@@ -360,9 +380,11 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "charging": [r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
-                "notes": [] if len(rf) == 48 else [
+                "notes": ([] if len(rf) == 48 else [
                     "AEMO's rooftop solar estimates begin in August 2016." if day.strftime("%Y-%m") < ROOFTOP_FROM else
-                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."],
+                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."])
+                         + ([PROVISIONAL_NOTE] if day.isoformat() in early else []),
+                "provisional": day.isoformat() in early,
                 "units": "MW, except price in $/MWh",
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }
@@ -603,6 +625,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
               "files_on_hand": {"day": len(on_hand), "price": sum(map(len, prices_by.values())), "link": sum(map(len, links_by.values()))},
               "aemo_refusal": daily_refusal(read_bucket),
               "source": SOURCE, "credit": credit(market_today(now).year)}
+    status["latest_day_provisional"] = bool(status["latest_day"]) and status["latest_day"] in provisional_days(os.path.abspath(store_dir))
     site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
 

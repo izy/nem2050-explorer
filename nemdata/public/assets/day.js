@@ -172,7 +172,8 @@
   function describe() {
     const d = data, s = series(d), hasRoof = !!d.rooftop_solar, { pct, ws } = shares(s, hasRoof);
     const name = REGIONS[region], when = fmtDate(d.date);
-    $("headline").textContent = headline(pct, ws, hasRoof, name, when, d.date < "2016-08-01");
+    $("headline").textContent = headline(pct, ws, hasRoof, name, when, d.date < "2016-08-01")
+      + (d.provisional ? " These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "");
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
