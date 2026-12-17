@@ -219,9 +219,13 @@ class DropCheck(unittest.TestCase):
         days["2026-10-25"] = {"rows": 5296}
         p, _ = checks.check_table("DISPATCHCONSTRAINT", days, date(2026, 10, 25), date(2026, 10, 25), gaps=set())
         self.assertEqual(p, [])
-        p, _ = checks.check_table("DISPATCH_UNIT_SCADA", {k: {**v, "intervals": 288} for k, v in days.items()},
-                                  date(2026, 10, 25), date(2026, 10, 25), gaps=set())
-        self.assertEqual([x["kind"] for x in p], ["rows"])
+        # Where intervals are checked, a row drop alone (interventions ending) isn't flagged; fewer units is.
+        scada = {k: {**v, "intervals": 288, "units": 300} for k, v in days.items()}
+        p, _ = checks.check_table("DISPATCH_UNIT_SCADA", scada, date(2026, 10, 25), date(2026, 10, 25), gaps=set())
+        self.assertEqual(p, [])
+        scada["2026-10-25"]["units"] = 200
+        p, _ = checks.check_table("DISPATCH_UNIT_SCADA", scada, date(2026, 10, 25), date(2026, 10, 25), gaps=set())
+        self.assertEqual([x["kind"] for x in p], ["units"])
 
 
 class Polite(unittest.TestCase):
@@ -270,6 +274,33 @@ class HeldElsewhere(unittest.TestCase):
         out = aemo_r2.held_elsewhere(cands, bucket)
         self.assertEqual([(r["file_name"], r["newer_in_bucket"]) for r in out],
                          [("PUBLIC_NETWORK_20261209203005_1.zip", "PUBLIC_NETWORK_20261210083006_2.zip")])
+
+
+class Interventions(Base):
+    def test_an_interval_with_only_an_intervention_row_counts(self):
+        from test_aemo_data import PRICE as _P
+        web = FakeNemweb()
+        rows = []
+        for d in NOV:
+            for x in intervals(d):
+                for r in REGIONS:
+                    flag = 1 if d == NOV[5] else 0  # one day: only the intervention run's rows
+                    rows.append((x, 1, r, 1, flag, 50.0, x))
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        name = "PUBLIC_ARCHIVE#DISPATCHPRICE#FILE01#202611010000.zip"
+        web.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([t(_P, rows)])}))
+        s1 = self.fresh()
+        a = SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s1, "m.json"))
+        self.assertEqual(monthly.run(a, fetch=web), 0, json.load(open(a.record))["problems"])
+        r2.push(self.bucket, s1)
+        # Recheck from the bucket alone: the same answer, no AEMO request.
+        import aemo_r2
+        web.requests.clear()
+        out = aemo_r2.recheck(self.bucket, os.path.join(self.tmp.name, "re"), ["DISPATCHPRICE"], ["2026-11"])
+        self.assertEqual(out["months"]["2026-11"]["problems"], [])
+        self.assertEqual(out["months"]["2026-11"]["checks"]["DISPATCHPRICE"]["complete_through"], "2026-11-30")
+        self.assertEqual(web.requests, [])
+        self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
 
 
 class KeyCheck(Base):
