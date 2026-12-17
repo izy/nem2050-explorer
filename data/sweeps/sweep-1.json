@@ -70,6 +70,8 @@
      "cases": ["C02 low_start_2040", "C02 low_start_frontier"]},
     {"name": "G1", "about": "Geography, the other end: CSIRO's 15 sub-regions pooled into its 5 states (C10 aggregated; C10 low already removes the network inside each state). Base size, one run",
      "cases": ["C10 aggregated"]},
+    {"name": "C14", "about": "Demand both ways (18 December 2026): AEMO's 2026 ISP demand from the final traces for Step Change (the comparison point; CSIRO used the draft's), Slower Growth (formerly Progressive Change) and Accelerated Transition (formerly Green Energy), built on the NUC by scripts/build_demand.py from the zips fetch-aemo-traces keeps. Base size, standard tolerance.",
+     "cases": ["C14 step_final", "C14 low", "C14 high"]},
     {"name": "S1", "about": "A minimum of inertia in each state (C07), both ends: AEMO's secure levels with new synchronous condensers, and AEMO's connected-grid shares with flywheels on the condensers CSIRO's system strength cost pays for. Base size, two runs",
      "cases": ["C07 inertia_secure_new", "C07 inertia_allocation_flywheel"]}
   ]

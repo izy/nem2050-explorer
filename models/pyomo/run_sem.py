@@ -193,7 +193,7 @@ def case_inputs_for_gams(case: dict, pd_: dict, sv: dict) -> dict:
     unsupported lists what the GAMS check can't apply (model options, weather, traces)."""
     import overrides
     out = {"case": case.get("label"), "scalars": {}, "params": {}, "unsupported": []}
-    for k in ("model", "weather_year", "weather_years", "traces", "regions"):
+    for k in ("model", "weather_year", "weather_years", "traces", "regions", "demand"):
         if case.get(k):
             out["unsupported"].append(k)
     conv = False

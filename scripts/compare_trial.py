@@ -324,6 +324,17 @@ def judge(trial: dict, gpu: Path | None, nuc: Path, nuc_base: Path, records: Pat
                  "intent": {k: intent[k] for k in ("label", "expected_cost", "rule", "kinds")} if intent else None,
                  "change_record": record_for_site(rec), "gate": gate, "held_reason": held or None,
                  "trace": trace, "mix": ig.mix_statement(ch["generation_share_pp"], thresholds), "nuc_check": None}
+            cw = (file_case or {}).get("compare_with")
+            if cw:  # also measured from another case of the same test (C14: the final Step Change)
+                cdir = (gpu / f"{t}-{cw}") if src == "gpu" else (nuc / f"{scen}-{t}-{cw}")
+                if has(cdir):
+                    cs, cobj = summary(load(cdir / "results.csv")), objective(cdir)
+                    cc = change(s, cs)
+                    cc["total_cost_musd"] = round((obj - cobj) / 1e6, 3) if obj and cobj else None
+                    cc["total_cost_pct"] = round(100 * (obj - cobj) / cobj, 4) if obj and cobj else None
+                    c["change_vs_compare_with"] = {"case": cw, **cc}
+                else:
+                    c["change_vs_compare_with"] = {"case": cw, "status": "not yet solved"}
             if src == "gpu":
                 c["gpu"], c["gpu_checks"] = s, chk
                 own = agreement(gdir, ndir)
@@ -415,6 +426,16 @@ def summary_md(out: dict) -> str:
             lines.append(f"| {e['name']} | {c['case']} | {c['answer_from'].upper()} | {tc} | {tp} | "
                          f"{(c['intent'] or {}).get('expected_cost', '?')} | {c['gate']} | {c['checks'].get('hourly_balance_worst_mw')} | "
                          f"{ntxt} | {c['publish']} |")
+    measured = [(e, c) for e in out["assumptions"] for c in e["cases"] if c.get("change_vs_compare_with")]
+    if measured:
+        lines += ["", "Measured from another case of the same test (the like-for-like comparison its test file names):", ""]
+        for e, c in measured:
+            m = c["change_vs_compare_with"]
+            if m.get("total_cost_pct") is None:
+                lines.append(f"- {e['test']} {c['case']} against {e['test']} {m['case']}: {m.get('status', 'no total cost')}.")
+            else:
+                lines.append(f"- {e['test']} {c['case']} against {e['test']} {m['case']}: total cost {m['total_cost_musd']:+,.0f} $m a year "
+                             f"({m['total_cost_pct']:+.2f}%).")
     lines += ["", "## For review", ""]
     held = out["for_review"]["held"]
     lines += [f"- Held: {h['case']}: " + "; ".join(h["why"]) for h in held] or ["- Held: none."]

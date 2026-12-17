@@ -61,6 +61,7 @@ from data_utils_SEMModel2050 import build_dataportal # import function to build 
 
 # Time sets
 import traces  # noqa: E402  (nem2050 change T3: traces at other time steps, for test C06)
+import demand  # noqa: E402  (nem2050 change T6: AEMO's 2026 ISP demand, for test C14)
 import multiyear  # noqa: E402  (nem2050 change T4: several weather years in one run, for test C08)
 
 
@@ -333,6 +334,12 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
         param_data = {**param_data, **tr["data"]}
         hl = tr["periods"]
         case["traces_log"] = tr["meta"]
+    if case and case.get("demand"):  # nem2050 change T6: demand from AEMO's 2026 ISP traces (test C14)
+        if float((sv or {}).get("dt", 2.0)) != 2.0:
+            raise ValueError("demand from AEMO's traces is built for 2-hour steps only")
+        dm = demand.load(case["demand"], weather_year)
+        param_data = {**param_data, **dm["data"]}
+        case["demand_log"] = dm["meta"]
     if scen not in S_list:
         raise ValueError(f"unknown scenario {scen!r}; expected one of {S_list}")
     pd_ = {k: v for k, v in param_data.items() if k not in WEATHER_INDEXED}

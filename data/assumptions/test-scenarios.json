@@ -12110,36 +12110,63 @@
    "assumption": "Demand and electrification",
    "cases": {
     "low": {
-     "label": "AEMO Progressive Change demand",
+     "label": "AEMO Slower Growth demand (formerly Progressive Change), final 2026 ISP",
      "intent": {
-      "label": "AEMO's Progressive Change demand instead of Step Change.",
+      "label": "AEMO's Slower Growth demand (formerly Progressive Change) instead of Step Change, both from AEMO's final 2026 ISP traces.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
        "swapping data"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "AEMO's demand traces for this scenario, loaded and checked"
-     ]
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "slower_growth"
+     },
+     "compare_with": "step_final"
     },
     "high": {
-     "label": "AEMO Green Energy demand",
+     "label": "AEMO Accelerated Transition demand (formerly Green Energy), final 2026 ISP",
      "intent": {
-      "label": "AEMO's Green Energy demand instead of Step Change.",
+      "label": "AEMO's Accelerated Transition demand (formerly Green Energy) instead of Step Change, both from AEMO's final 2026 ISP traces.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
        "swapping data"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "AEMO's demand traces for this scenario, loaded and checked"
-     ]
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "accelerated_transition"
+     },
+     "compare_with": "step_final"
+    },
+    "step_final": {
+     "label": "AEMO Step Change demand from the final 2026 ISP (CSIRO used the draft's)",
+     "intent": {
+      "label": "AEMO's Step Change demand from the final 2026 ISP traces instead of the draft's, which CSIRO used: the point C14's low and high are compared with.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "step_change"
+     }
     }
    }
   },
