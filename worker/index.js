@@ -1,15 +1,16 @@
 // The site's Worker. The site itself is the static files in site/, which Cloudflare serves before any
-// code here runs. This code adds one thing, a daily timer: GitHub has
-// never started a scheduled run for this account, so a Cloudflare cron at 6:41 am Brisbane (20:41 UTC,
-// wrangler.jsonc) starts aemo-daily on main through GitHub's workflow_dispatch, logs GitHub's answer,
-// and does nothing else.
+// code here runs. This code adds one thing, two daily timers: GitHub has never started a scheduled run
+// for this account, so Cloudflare crons (wrangler.jsonc) start two workflows on main through GitHub's
+// workflow_dispatch, log GitHub's answer, and do nothing else:
+//   6:41 am Brisbane (20:41 UTC)  aemo-daily, the daily AEMO data update;
+//   9:17 am Brisbane (23:17 UTC)  aemo-watchdog, which checks that update completed.
 //
 // The token is a fine-grained GitHub token for this repository only, with Actions read and write and
 // nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
 // keys rule, recorded in the ops repo).
 
 const REPO = "izy/nem2050-explorer";
-const WORKFLOW = "aemo-daily.yml";
+export const WORKFLOWS = { "41 20 * * *": "aemo-daily.yml", "17 23 * * *": "aemo-watchdog.yml" };
 
 export default {
   // With code present, a request that matches no file and isn't a page visit reaches the Worker.
@@ -19,7 +20,7 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(startAemoDaily(env, controller));
+    ctx.waitUntil(startWorkflow(env, controller));
   },
 };
 
@@ -29,19 +30,26 @@ async function readToken(env) {
   return t && typeof t.get === "function" ? await t.get() : t;
 }
 
-export async function startAemoDaily(env, controller, fetchImpl = fetch) {
+export async function startWorkflow(env, controller, fetchImpl = fetch) {
+  const cron = controller && controller.cron;
+  const workflow = WORKFLOWS[cron];
   const record = {
-    job: "aemo-daily timer",
-    cron: controller && controller.cron,
+    job: `${workflow ? workflow.replace(".yml", "") : "unknown"} timer`,
+    cron,
     scheduled: new Date((controller && controller.scheduledTime) || Date.now()).toISOString(),
   };
+  if (!workflow) {
+    Object.assign(record, { status: null, answer: "no workflow for this timer" });
+    console.log(JSON.stringify(record));
+    return record;
+  }
   const token = await readToken(env);
   if (!token) {
     Object.assign(record, { status: null, answer: "GH_AEMO_DISPATCH_TOKEN is not set" });
     console.log(JSON.stringify(record));
     return record;
   }
-  const resp = await fetchImpl(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+  const resp = await fetchImpl(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
