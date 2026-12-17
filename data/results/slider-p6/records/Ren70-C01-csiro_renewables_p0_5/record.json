@@ -1,0 +1,157 @@
+{
+ "test": "C01",
+ "case": "csiro_renewables_p0_5",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "c04d613893dcdb7014f681df3bd20a0d20821f63eda2f62f291d185e6853d251"
+ },
+ "test_file_blob": "0e31d59a0763f4d08a2695ada07e44fe4d8c3755",
+ "model_commit": "23df7c6cf48d7767017f4f0ae4e606b0721e405c",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); solar, wind and battery build costs halfway from CSIRO's to GenCost's Current policies values.",
+  "expected_cost": "either",
+  "rule": "adds an option and forces a build and changes costs: so either direction",
+  "kinds": [
+   "adding an option",
+   "forcing a build",
+   "cost scaling"
+  ],
+  "written": "2026-12-17"
+ },
+ "items": [
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "capital cost of large-scale solar and onshore wind × 1.04 to 1.08",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.06 to 1.08",
+   "count": 3,
+   "inputs": [
+    "ElecStoCapCost"
+   ]
+  }
+ ],
+ "plain": [
+  "capital cost of large-scale solar and onshore wind × 1.04 to 1.08 [making something dearer]",
+  "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.06 to 1.08 [making something dearer]",
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV) [forcing a build]",
+  "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "build:forced",
+  "cost:dearer",
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCost": 4,
+  "ElecConvCapExisting": 3,
+  "ElecStoCapCost": 3,
+  "FOAKProjCap": 3,
+  "FuelAllowed_int": 20
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14287094
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 60,
+    "down": 0
+   },
+   "ElecStoCap": {
+    "up": 45,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 6206725.792283575
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConReserveMargin": {
+    "up": 3,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 87600
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 60 up, storage capacity 45 up",
+  "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+  "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 6,207 $m a year"
+ ]
+}
