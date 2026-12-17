@@ -448,7 +448,7 @@ class Page(unittest.TestCase):
         # every other request back to the static files through the ASSETS binding.
         self.assertEqual(cfg.get("main"), "worker/index.js")
         self.assertEqual(cfg["assets"].get("binding"), "ASSETS")
-        self.assertIn("41 20 * * *", cfg.get("triggers", {}).get("crons", []))
+        self.assertEqual(cfg.get("triggers", {}).get("crons"), ["41 20 * * *"])
         self.assertIn("env.ASSETS.fetch(request)", (ROOT / "worker" / "index.js").read_text())
 
 
