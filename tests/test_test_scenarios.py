@@ -249,3 +249,23 @@ class CombinedRealWorld(unittest.TestCase):
         sizes = {a["id"]: a["size"] for a in self.rc["assumptions"]}
         self.assertIn("C02/cost_9060", sizes["C02"]["cases"])
         self.assertIn("C11/rez_record_2026", sizes["C11"]["cases"])
+
+
+class NuclearStartDate(unittest.TestCase):
+    """No nuclear before about 2040, both ways, on C02 low: the case's own changes plus a limit on new nuclear
+    beyond CSIRO's first plants (2.6 GW: 1,000 MW large-scale in CNSW and in SEV, 600 MW SMR in CSA)."""
+
+    FIRST = 2600.0
+
+    def test_cases_are_c02_low_with_a_cap(self):
+        t = ov.load()["tests"]["C02"]["cases"]
+        low = t["low"]
+        caps = {"low_start_2040": 0.0, "low_start_frontier": 13300.0 - self.FIRST}  # GenCost 2040; Frontier Economics 13.3 GW by 2049
+        for name, mw in caps.items():
+            c = t[name]
+            self.assertTrue(ov.run_ready(c), name)
+            self.assertEqual(c["changes"], low["changes"], name)
+            self.assertEqual(c["model"], dict(low.get("model") or {}, max_new_capacity_mw={"techs": ["NucLarge", "NucSMR"], "mw": mw}), name)
+            self.assertEqual(c["intent"]["expected_cost"], "up", name)
+            self.assertIn("changing a limit", c["intent"]["kinds"], name)
+            self.assertIn("CSIRO's setting: no limit", c["note"], name)
