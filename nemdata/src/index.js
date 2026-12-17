@@ -9,8 +9,8 @@
 // at most six folders deep, ending in .json, .csv or .png. Each kind goes out with a fixed content
 // type, "nosniff" and a content-security header that lets nothing run, so a stray HTML or SVG file in
 // the bucket can never be served as a page. Odd spellings of a path (capitals, double slashes, dots,
-// encoded characters) fail the match and never reach the bucket. Until the bucket is bound, every
-// data address answers 404.
+// encoded characters) fail the match and never reach the bucket. Without the bucket bound (tests),
+// every data address answers 404.
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -55,7 +55,9 @@ export async function serveData(request, env, pathname) {
     ...COMMON,
     "Content-Type": TYPES[key.slice(key.lastIndexOf(".") + 1)],
     "Content-Security-Policy": "default-src 'none'; sandbox",
-    "Cache-Control": "public, max-age=300",
+    // Day files change rarely (when AEMO's monthly archive replaces the daily files); status and
+    // index files change with every build.
+    "Cache-Control": key.startsWith("day/") ? "public, max-age=3600" : "public, max-age=300",
   };
   if (object.httpEtag) headers.ETag = object.httpEtag;
   return new Response(head ? null : object.body, { status: 200, headers });

@@ -82,8 +82,8 @@ class Settings(unittest.TestCase):
     def test_no_raw_bucket_binding(self):
         text = json.dumps(self.cfg)
         self.assertNotIn(RAW_BUCKET, text)
-        for b in self.cfg.get("r2_buckets", []):
-            self.assertNotEqual(b.get("bucket_name"), RAW_BUCKET)
+        self.assertEqual(self.cfg.get("r2_buckets"), [{"binding": "SITE", "bucket_name": "nemdata-site"}],
+                         "the public bucket only")
 
     def test_no_wrangler_file_names_the_raw_bucket(self):
         names = ("wrangler.json", "wrangler.jsonc", "wrangler.toml")
@@ -181,6 +181,7 @@ class Routes(unittest.TestCase):
             self.assertEqual(x["csp"], "default-src 'none'; sandbox", path)
             self.assertTrue(x["robots"].startswith("noindex"), path)
             self.assertEqual(x["etag"], '"e1"', path)
+            self.assertEqual(x["cache"], "public, max-age=3600" if path.startswith("/data/day/") else "public, max-age=300", path)
 
     def test_anything_else_refused_without_asking_the_bucket(self):
         for path in REFUSED:

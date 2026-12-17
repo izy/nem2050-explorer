@@ -1,0 +1,3 @@
+# Files the data site's build must not write to the public bucket, one per line, as served under /data/
+# (for example day/nsw/2026-11-30.json). The display-takedown workflow removes a file at once; listing it
+# here keeps the next build from writing it again.

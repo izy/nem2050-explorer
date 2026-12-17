@@ -5,8 +5,7 @@
 // is how the data site deploys, as for the explorer.
 // The Custom Domain is the only way in: no workers.dev address and no preview addresses.
 // This Worker has no binding to the private bucket of converted AEMO files, and
-// tests/test_nemdata.py keeps it that way. The public bucket of ready-made files is bound later,
-// as SITE, once it exists.
+// tests/test_nemdata.py keeps it that way. The public bucket of ready-made files is bound as SITE.
 {
   "name": "nemdata",
   "compatibility_date": "2026-12-14",
@@ -20,6 +19,10 @@
   },
   "routes": [
     { "pattern": "nemdata.gencost2050.au", "custom_domain": true }
+  ],
+  // The public bucket of ready-made files, read by the /data/ route. Nothing else is bound.
+  "r2_buckets": [
+    { "binding": "SITE", "bucket_name": "nemdata-site" }
   ],
   "workers_dev": false,
   "preview_urls": false
