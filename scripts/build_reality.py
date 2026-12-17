@@ -103,13 +103,21 @@ def size_text(size: dict) -> str:
     lo, hi = size["low_pct"], size["high_pct"]
     if lo is None:
         return "not measured yet"
+    est = {e["pct"] for e in size.get("estimates", [])}
+    show = lambda x: ("about " if x in est else "") + pct(x)
     if pct(lo) == pct(hi):
-        return pct(lo)
+        return show(lo)
     if lo < 0 < hi:
         a, b = lo, hi
     else:
         a, b = sorted((lo, hi), key=abs)
-    return f"{pct(a)} to {pct(b)}"
+    return f"{show(a)} to {show(b)}"
+
+
+def estimate_text(size: dict) -> str:
+    """Says which figure beside the title is a slider estimate (Isaac, 17 December 2026)."""
+    ests = size.get("estimates", [])
+    return "; " + " and ".join(pct(e["pct"]) for e in ests) + " is an estimate until a run backs it" if ests else ""
 
 
 def magnitude(size: dict):
@@ -169,10 +177,12 @@ def build() -> dict:
             "csiro": s["csiro"], "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
             "arrow": ARROW.get(a["verdict"], ""), "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],
-            "size": {k: a["size"][k] for k in ("basis", "low_pct", "high_pct")},
+            "size": dict({k: a["size"][k] for k in ("basis", "low_pct", "high_pct")},
+                         about_ends=[e["end"] for e in a["size"].get("estimates", [])]),
             "money": money_lines(a.get("in_2026_money", [])),
             "size_text": size_text(a["size"]),
-            "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else ""),
+            "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else "")
+                          + estimate_text(a["size"]),
         })
     # The page's order (Isaac, 17 December 2026): biggest move first whichever way, nuclear on its own,
     # small effects, then not measured yet (never ranked as zero). The verdict groups follow the same order.

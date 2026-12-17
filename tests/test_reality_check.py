@@ -8,11 +8,14 @@ Run with: python3 -m unittest discover -s tests
 """
 import csv
 import json
+import sys
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import reality_estimates  # noqa: E402
 CHECK = ROOT / "data" / "assumptions" / "reality-check.json"
 TESTS = ROOT / "data" / "assumptions" / "test-scenarios.json"
 SITE = ROOT / "site" / "data" / "site.json"
@@ -134,8 +137,16 @@ class RealityCheck(unittest.TestCase):
                 self.assertEqual(case["confidence"], "checked", ref)
                 vals.append(round(case["change_pct"], 3))
             self.assertLessEqual(z["low_pct"], z["high_pct"], a["id"])
+            ests = {e["pct"]: e for e in z.get("estimates", [])}
+            for e in ests.values():
+                # A slider estimate quoted until a run backs it (Isaac, 17 Dec 2026): recomputed here.
+                self.assertEqual(e["how"], "slider estimator", a["id"])
+                self.assertAlmostEqual(reality_estimates.change_pct(e["setting"]), e["pct"], places=3, msg=a["id"])
+                self.assertIn("estimate until a run backs it", z.get("note", ""), a["id"])
             for end in (z["low_pct"], z["high_pct"]):
-                # Each end is a published result, or nil where the record sits at CSIRO's own value (said in a note).
+                # Each end is a published result, a labelled estimate, or nil where the record sits at CSIRO's own value (said in a note).
+                if end in ests:
+                    continue
                 if end not in vals:
                     self.assertEqual(end, 0.0, a["id"])
                     self.assertRegex(z.get("note", ""), r"(?i)\bnil\b", a["id"])
@@ -165,6 +176,66 @@ class RealityCheck(unittest.TestCase):
             for text in [a["card"]["record_line"], a["record_summary"]] + [r["value"] for r in a["record"]]:
                 if "Hinkley" in text and "31,000" in text:
                     self.assertIn("owner's estimate during construction", text, a["id"])
+
+    def test_every_quoted_ratio_rebuilds_from_the_figures(self):
+        # Isaac, 17 Dec 2026: a ratio in the text went stale after the 2026-money restatement; this keeps them honest.
+        ratio = re.compile(r"\b(?:(?:about|a little over|more than|at least|nearly|almost|still|so still) )?(?:(?:\d+(?:\.\d+)? to )?\d+(?:\.\d+)? times"
+                           r"|twice|three times|a (?:fifth|quarter|third) (?:above|below|more|less)|\d+(?:\.\d+)?% (?:above|below|dearer|cheaper)"
+                           r"|\d+(?:\.\d+)?% of (?:that|the) pace|\d+(?:\.\d+)?% of Renewable 70%'s cost)", re.I)
+        words = {"twice": (1.8, 2.3), "a little over twice": (2.0, 2.5), "about twice": (1.8, 2.3), "three times": (2.7, 3.3),
+                 "about three times": (2.7, 3.3), "a fifth above": (1.15, 1.25), "about a fifth above": (1.15, 1.25)}
+        for a in self.doc["assumptions"]:
+            items = {it["key"]: it for it in a.get("in_2026_money", [])}
+            for other in self.doc["assumptions"]:  # C02 quotes C01's figures
+                for it in other.get("in_2026_money", []):
+                    items.setdefault(it["key"], it)
+            def value(ref):
+                if not isinstance(ref, str):
+                    return float(ref)
+                expr = ref
+                for key in sorted(items, key=len, reverse=True):
+                    for tag, field in ((f"item:{key}@then", "aud_then"), (f"item:{key}", "aud_2026")):
+                        expr = expr.replace(tag, repr(items[key][field]))
+                self.assertNotIn("item:", expr, ref)
+                return float(eval(expr, {"__builtins__": {}}))
+            texts = [a.get("position"), a.get("record_summary"), a.get("verdict_text"), a["card"].get("record_line"),
+                     a["card"].get("nearest_note"), a["effect"].get("summary"), a["size"].get("note"), a.get("tilt")]
+            texts = [t for t in texts + [rec["value"] for rec in a["record"]] if isinstance(t, str)]
+            declared = a.get("ratios", [])
+            for t in texts:
+                for m in ratio.finditer(t):
+                    covering = [d for d in declared if d["quote"] in t and t.index(d["quote"]) <= m.start()
+                                and m.end() <= t.index(d["quote"]) + len(d["quote"])]
+                    self.assertTrue(covering, f"{a['id']}: '{m.group(0)}' in \"{t[max(0, m.start() - 40):m.end() + 20]}\" is not in its ratios")
+            for d in declared:
+                self.assertTrue(any(d["quote"] in t for t in texts), f"{a['id']}: '{d['quote']}' is not in the text")
+                if d.get("source"):
+                    continue
+                got = [value(n) / value(den) for n, den in d["pairs"]]
+                q = d["quote"]
+                tm = re.search(r"(\d+(?:\.\d+)?)(?: to (\d+(?:\.\d+)?))? times", q)
+                nums = [float(x) for x in tm.groups() if x] if tm else []
+                pct_m = re.search(r"(\d+(?:\.\d+)?)% (above|below|dearer|cheaper|of)", q)
+                word = next((w for w in sorted(words, key=len, reverse=True) if w in q), None)
+                if q.startswith("more than") and nums:
+                    self.assertTrue(all(g > nums[0] for g in got), q)
+                elif nums:
+                    places = len(tm.group(1).split(".")[1]) if "." in tm.group(1) else 0
+                    want = nums if len(nums) == len(got) else nums * len(got)
+                    for g, w in zip(got, want):
+                        self.assertAlmostEqual(round(g, places), w, places=6, msg=f"{a['id']}: {q} -> {g:.4f}")
+                elif pct_m:
+                    n, kind = float(pct_m.group(1)), pct_m.group(2)
+                    for g in got:
+                        shown = g * 100 if kind == "of" else ((g - 1) * 100 if kind in ("above", "dearer") else (1 - g) * 100)
+                        tol = 2.0 if q.startswith("about") else 0.5 * 10 ** -(len(pct_m.group(1).split(".")[1]) if "." in pct_m.group(1) else 0)
+                        self.assertLessEqual(abs(shown - n), tol + 1e-9, f"{a['id']}: {q} -> {shown:.2f}%")
+                elif word:
+                    lo, hi = words[word]
+                    for g in got:
+                        self.assertTrue(lo <= g <= hi, f"{a['id']}: {q} -> {g:.3f}")
+                else:
+                    self.fail(f"{a['id']}: can't read the ratio in '{q}'")
 
     def test_biggest_mismatches_are_mismatches(self):
         verdict = {a["id"]: a["verdict"] for a in self.doc["assumptions"]}

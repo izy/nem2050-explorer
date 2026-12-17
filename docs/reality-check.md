@@ -18,7 +18,7 @@ The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 
 So the biggest difference makes the renewables-heavy answer look cheaper than the record suggests, and the next two make it look dearer. Next in size: how fast wind is built (+1.5% with wind held to about its pace of the last five years, looks lower), then unlimited gas (+0.8%, looks lower).
 
-Two in-line assumptions still move the answer a lot, because the record itself is wide: nuclear build costs (in 2026 money, Vogtle's overnight cost would add about 20% on top of the first plants and Hinkley Point C's owner's estimate more; the UAE's cost is about CSIRO's own figure), and the weather year (2011 is the costliest of 15 observed years; a typical year is 2.8% cheaper).
+Two in-line assumptions still move the answer a lot, because the record itself is wide: nuclear build costs (in 2026 money, Vogtle's overnight cost would add about 20% on top of the first plants and Hinkley Point C's owner's estimate more; CSIRO's figure is about 1.06 times the UAE's overnight cost), and the weather year (2011 is the costliest of 15 observed years; a typical year is 2.8% cheaper).
 
 ## How we judged
 
@@ -32,7 +32,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | | Assumption | Verdict | Where CSIRO sits | Effect nearest the record |
 |---|---|---|---|---|
 | C01 | Extra cost of the first nuclear plants | In line | In 2026 money, inside recent Western first builds ($16,700 to $31,000 per kW; the top is Hinkley Point C, the owner's estimate during construction); a little over twice the UAE's | +11.4% at CSIRO's premiums; +3.0% (no premium, about the UAE) to +14.2% (160%, about Vogtle's overnight cost) |
-| C02 | Nuclear build cost | In line, low end | In 2026 money, recent Western builds cost 1.7 to 3.2 times CSIRO's figure; the UAE's about the same as it | Nil at the UAE's cost; +20.3% at $24,000, a little below Vogtle's overnight cost (on top of the first plants); Hinkley Point C's not run |
+| C02 | Nuclear build cost | In line, low end | In 2026 money, recent Western builds cost 1.7 to 3.2 times CSIRO's figure; CSIRO's is about 1.06 times the UAE's overnight cost | About −0.8% at the UAE's overnight cost (an estimate until a run backs it); +20.3% at $24,000, a little below Vogtle's overnight cost (on top of the first plants); Hinkley Point C's not run |
 | C03 | How much nuclear runs | In line, high end | 90%, between the world average (83%) and the US (92%) | +0.3% at the world average (on top of the first plants) |
 | C04 | How long plants are paid off over | Looks higher | Coal, gas, nuclear and pumped hydro paid off well short of their record lives; wind in line | See table above |
 | C05 | Cost of finance | Looks higher (transmission); no record (power stations) | 7% after inflation, above the regulated return for transmission | See table above |
@@ -61,7 +61,7 @@ The differences don't all lean one way:
 - **Make coal, gas, nuclear and pumped hydro look dearer:** short paying-off periods (C04).
 - **Make gas-firmed systems look cheaper:** unlimited gas (C13).
 - **Make systems that build new pumped hydro look cheaper:** pumped hydro costs (C16).
-- **Sit inside a very wide record:** nuclear build cost and first-plant premium (C01, C02), where the record in 2026 money runs from the UAE's cost, about CSIRO's own figure, to roughly three times it.
+- **Sit inside a very wide record:** nuclear build cost and first-plant premium (C01, C02), where the record in 2026 money runs from the UAE's overnight cost, a little under CSIRO's figure, to roughly three times it.
 
 ## How the zone transmission figure is made like for like
 
@@ -131,7 +131,11 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 
 Isaac, 17 December 2026: CSIRO's figures are in 2026 dollars, so a record cost from an earlier year is understated against them, whichever way that cuts. Every record cost is now restated in 2026 money beside the figure as published: in its own currency, from its money year to the latest 2026 reading of that country's consumer price index (ABS, BLS CPI-U, ONS CPI, INSEE), then converted at the Reserve Bank's rates of 16 December 2026. The indexes and their sources are in [`data/assumptions/price-indices.json`](../data/assumptions/price-indices.json); each restated figure is in its entry's `in_2026_money`, and a test recomputes them all. Figures already in as-spent dollars that include escalation (Canada's first small reactor) are not restated. Hinkley Point C's figure is the owner's estimate during construction, not a final cost.
 
-What moved: no verdict. C02's size: the UAE's cost in 2026 money (about $9,100 overnight, $9,900 with financing) brackets CSIRO's $9,606, so its cheap end is nil, not −4.4% ($6,700 is below every record now); its dear end stays +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money (about $25,000), with Hinkley Point C's figure (about $31,000) not yet run. C01's range still runs from the UAE's case to Vogtle's, with Hinkley Point C's figure above it. Kidston, close to CSIRO's pumped hydro figure at the time, is about a fifth above it. Central-West Orana stays 2.0 times like for like: CSIRO's transmission costs are AEMO's 2024-25 dollars, so both sides were compared in that money, and restating both keeps the ratio.
+What moved: no verdict. C02's size: on the overnight basis CSIRO's figure uses (no interest during construction), the UAE's cost in 2026 money is about $9,100, about 5% below CSIRO's $9,606; the slider estimator puts that end at about −0.8% (an estimate until a run backs it), and $6,700 is below every record now; the dear end stays +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money, with Hinkley Point C's figure (about $31,000) not yet run. C01's range still runs from the UAE's case to Vogtle's, with Hinkley Point C's figure above it. Kidston, close to CSIRO's pumped hydro figure at the time, is about a fifth above it.
+
+**Transmission against CSIRO's model.** CSIRO's ParameterData2050.xlsx copies AEMO's flow path and zone costs (2024-25 dollars) into TxCost_working and REZTxCost_working with no price adjustment, and LoadData2050.gms reads them as they are (the 2050 column, zone costs × 1,000), so the model uses them unchanged among its 2026-dollar costs. Against the model, the record is therefore restated to 2026 money and CSIRO's figure is not: Central-West Orana is about 2.1 times CSIRO's figure like for like (1.7 to 2.2 times), not 2.0, and VNI West is 19% above CSIRO's figure, not 12%. The published case (zone lines 2.0 times, interconnectors 12% dearer) is the record in 2024-25 dollars, +5.0%; at the record in 2026 money (2.13 and 1.19 times) the slider estimator gives about +5.7%, an estimate until a run backs it. That moves C11 to the top of the main list.
+
+Every ratio quoted in the text is listed with the figures it comes from (`ratios` on each entry), and a test rebuilds them all.
 
 ## Gaps: cases that would test the record directly
 

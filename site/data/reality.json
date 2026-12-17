@@ -56,8 +56,8 @@
    "key": "main",
    "title": "Largest effects first",
    "ids": [
-    "C08",
     "C11",
+    "C08",
     "C12",
     "C05",
     "C15",
@@ -103,6 +103,80 @@
  ],
  "cards": [
   {
+   "id": "C11",
+   "title": "Transmission cost",
+   "heading": "The cost of transmission lines",
+   "csiro": "AEMO's published costs.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about 2.1 times CSIRO's figure for that region, like for like, in 2026 money (CSIRO's model uses AEMO's 2024-25 costs unchanged). The builders' latest figure for the VNI West line is 19% above the one CSIRO uses.",
+   "sources": [
+    {
+     "name": "Australian Energy Regulator, Central-West Orana determination",
+     "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf"
+    },
+    {
+     "name": "VicGrid and Transgrid, letter to the regulator on VNI West",
+     "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "rez_record",
+     "label": "At the real-world record",
+     "full_label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+     "status": "checked",
+     "change_pct": 4.974,
+     "annual_change_m": 1599.0,
+     "average_cost": 133.74
+    }
+   ],
+   "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7%: an estimate until a run backs it.",
+   "size": {
+    "basis": "at_record",
+    "low_pct": 4.974,
+    "high_pct": 5.655,
+    "about_ends": [
+     "high"
+    ]
+   },
+   "money": [
+    {
+     "label": "Central-West Orana zone network: $1,207 per kW of network in 2024-25 dollars ($5,526.1 million nominal for 4.5 GW)",
+     "now": "about $1,280 per kW of network in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "Central-West Orana, like for like (without EnergyCo's own overheads and social licence spending): about $1,150 per kW of network in 2024-25 dollars",
+     "now": "about $1,220 per kW of network in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "Central-West Orana without all of EnergyCo's fees: about $940 per kW of network in 2024-25 dollars",
+     "now": "about $999 per kW of network in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "VNI West: $7,750 million in 2024-25 dollars (proponents, September 2026)",
+     "now": "about $8.2 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "HumeLink: $3.3 billion (2021)",
+     "now": "about $4.1 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2021: ×1.25"
+    },
+    {
+     "label": "HumeLink: $4.9 billion (2023)",
+     "now": "about $5.4 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    }
+   ],
+   "size_text": "+5.0% to about +5.7%",
+   "basis_text": "at the record; +5.7% is an estimate until a run backs it"
+  },
+  {
    "id": "C08",
    "title": "Weather year",
    "heading": "Which year's weather",
@@ -141,82 +215,12 @@
    "size": {
     "basis": "record_range",
     "low_pct": -5.402,
-    "high_pct": -0.702
+    "high_pct": -0.702,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−0.7% to −5.4%",
    "basis_text": "across the record's range"
-  },
-  {
-   "id": "C11",
-   "title": "Transmission cost",
-   "heading": "The cost of transmission lines",
-   "csiro": "AEMO's published costs.",
-   "verdict": "looks_lower",
-   "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
-   "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like (about $1,280 against $611 per kW of network in 2026 money). The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
-   "sources": [
-    {
-     "name": "Australian Energy Regulator, Central-West Orana determination",
-     "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf"
-    },
-    {
-     "name": "VicGrid and Transgrid, letter to the regulator on VNI West",
-     "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf"
-    }
-   ],
-   "nearest": [
-    {
-     "case": "rez_record",
-     "label": "At the real-world record",
-     "full_label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
-     "status": "checked",
-     "change_pct": 4.974,
-     "annual_change_m": 1599.0,
-     "average_cost": 133.74
-    }
-   ],
-   "nearest_note": "Transmission costs at the real-world record.",
-   "size": {
-    "basis": "at_record",
-    "low_pct": 4.974,
-    "high_pct": 4.974
-   },
-   "money": [
-    {
-     "label": "Central-West Orana zone network: $1,207 per kW of network in 2024-25 dollars ($5,526.1 million nominal for 4.5 GW)",
-     "now": "about $1,280 per kW of network in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
-    },
-    {
-     "label": "CSIRO's central NSW zone network: $574 per kW of network, from AEMO's 2024-25 dollars",
-     "now": "about $611 per kW of network in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
-    },
-    {
-     "label": "VNI West: $7,750 million in 2024-25 dollars (proponents, September 2026)",
-     "now": "about $8.2 billion in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
-    },
-    {
-     "label": "VNI West in CSIRO's figures: $6.95 billion, AEMO's 2024-25 dollars",
-     "now": "about $7.4 billion in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
-    },
-    {
-     "label": "HumeLink: $3.3 billion (2021)",
-     "now": "about $4.1 billion in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2021: ×1.25"
-    },
-    {
-     "label": "HumeLink: $4.9 billion (2023)",
-     "now": "about $5.4 billion in 2026 money",
-     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
-    }
-   ],
-   "size_text": "+5.0%",
-   "basis_text": "at the record"
   },
   {
    "id": "C12",
@@ -238,7 +242,8 @@
    "size": {
     "basis": "gencost_range",
     "low_pct": -3.257,
-    "high_pct": 3.52
+    "high_pct": 3.52,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−3.3% to +3.5%",
@@ -283,7 +288,8 @@
    "size": {
     "basis": "at_record",
     "low_pct": -2.872,
-    "high_pct": -1.814
+    "high_pct": -1.814,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−1.8% to −2.9%",
@@ -313,7 +319,8 @@
    "size": {
     "basis": "gencost_range",
     "low_pct": -2.415,
-    "high_pct": 1.135
+    "high_pct": 1.135,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−2.4% to +1.1%",
@@ -366,7 +373,8 @@
    "size": {
     "basis": "at_record",
     "low_pct": -2.016,
-    "high_pct": -2.016
+    "high_pct": -2.016,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−2.0%",
@@ -392,7 +400,8 @@
    "size": {
     "basis": "record_range",
     "low_pct": -1.602,
-    "high_pct": 0.0
+    "high_pct": 0.0,
+    "about_ends": []
    },
    "money": [],
    "size_text": "nil to −1.6%",
@@ -461,7 +470,8 @@
    "size": {
     "basis": "at_record",
     "low_pct": 1.521,
-    "high_pct": 1.521
+    "high_pct": 1.521,
+    "about_ends": []
    },
    "money": [],
    "size_text": "+1.5%",
@@ -491,7 +501,8 @@
    "size": {
     "basis": "gencost_range",
     "low_pct": -1.071,
-    "high_pct": 1.069
+    "high_pct": 1.069,
+    "about_ends": []
    },
    "money": [
     {
@@ -516,7 +527,7 @@
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
-   "record": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction); the UAE's plants cost about the same as it.",
+   "record": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction), and CSIRO's figure is about 1.06 times the UAE's overnight cost.",
    "sources": [
     {
      "name": "ENEC (owner of the UAE's Barakah plant)",
@@ -542,11 +553,14 @@
      }
     }
    ],
-   "nearest_note": "The UAE's cost in 2026 money is about CSIRO's own figure, so nil at that end. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run.",
+   "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): about −0.8%, an estimate until a run backs it. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run.",
    "size": {
     "basis": "record_range",
-    "low_pct": 0.0,
-    "high_pct": 20.329
+    "low_pct": -0.771,
+    "high_pct": 20.329,
+    "about_ends": [
+     "low"
+    ]
    },
    "money": [
     {
@@ -580,8 +594,8 @@
      "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
     }
    ],
-   "size_text": "nil to +20.3%",
-   "basis_text": "across the record's range, on top of the first plants"
+   "size_text": "about −0.8% to +20.3%",
+   "basis_text": "across the record's range, on top of the first plants; −0.8% is an estimate until a run backs it"
   },
   {
    "id": "C01",
@@ -630,7 +644,8 @@
    "size": {
     "basis": "record_range",
     "low_pct": 3.04,
-    "high_pct": 14.241
+    "high_pct": 14.241,
+    "about_ends": []
    },
    "money": [
     {
@@ -731,7 +746,8 @@
    "size": {
     "basis": "record_range",
     "low_pct": 0.297,
-    "high_pct": 0.297
+    "high_pct": 0.297,
+    "about_ends": []
    },
    "money": [],
    "size_text": "+0.3%",
@@ -771,7 +787,8 @@
    "size": {
     "basis": "at_record",
     "low_pct": 0.761,
-    "high_pct": 0.761
+    "high_pct": 0.761,
+    "about_ends": []
    },
    "money": [
     {
@@ -817,7 +834,8 @@
    "size": {
     "basis": "record_range",
     "low_pct": -0.117,
-    "high_pct": -0.117
+    "high_pct": -0.117,
+    "about_ends": []
    },
    "money": [],
    "size_text": "−0.1%",
@@ -847,7 +865,8 @@
    "size": {
     "basis": "at_record",
     "low_pct": 0.0,
-    "high_pct": 0.0
+    "high_pct": 0.0,
+    "about_ends": []
    },
    "money": [
     {
@@ -899,7 +918,8 @@
    "size": {
     "basis": "gencost_range",
     "low_pct": 0.0,
-    "high_pct": 0.0
+    "high_pct": 0.0,
+    "about_ends": []
    },
    "money": [
     {
@@ -932,7 +952,8 @@
    "size": {
     "basis": "record_range",
     "low_pct": 0.0,
-    "high_pct": 0.0
+    "high_pct": 0.0,
+    "about_ends": []
    },
    "money": [],
    "size_text": "nil",
@@ -958,7 +979,8 @@
    "size": {
     "basis": "not_measured",
     "low_pct": null,
-    "high_pct": null
+    "high_pct": null,
+    "about_ends": []
    },
    "money": [],
    "size_text": "not measured yet",
@@ -984,7 +1006,8 @@
    "size": {
     "basis": "not_measured",
     "low_pct": null,
-    "high_pct": null
+    "high_pct": null,
+    "about_ends": []
    },
    "money": [],
    "size_text": "not measured yet",
@@ -1010,7 +1033,8 @@
    "size": {
     "basis": "not_measured",
     "low_pct": null,
-    "high_pct": null
+    "high_pct": null,
+    "about_ends": []
    },
    "money": [],
    "size_text": "not measured yet",

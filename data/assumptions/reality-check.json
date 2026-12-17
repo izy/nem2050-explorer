@@ -5,7 +5,8 @@
   "same_standard": "Every assumption is held to the same test, whichever way it moves the answer. A value inside the range the record shows is 'in line', and the entry says where in the range it sits. A value outside that range differs from the record, and the verdict says which way that moves the 2050 cost. A 2050 figure below today's record is a forecast of falling costs, which no record can check yet; a 2050 figure above today's record would assume costs rise, and counts as differing.",
   "words": "Neutral words only: 'differs from the record', never 'wrong'. Where sources disagree, the range is given.",
   "sources": "Primary sources (project owners, regulators, AEMO, the IEA, operators' data) are preferred and marked primary: true; news reports, industry bodies and research reports are marked primary: false. Costs are quoted in the money of the year the source gives, and restated in 2026 money, the money of CSIRO's figures, with the consumer price index of the source's country from its money year to its latest 2026 reading (data/assumptions/price-indices.json; in_2026_money on each entry). Australian dollar equivalents use the Reserve Bank's rates of 16 December 2026 (A$1.556 per US$, A$1.995 per pound, A$1.672 per euro, A$1.078 per Canadian dollar). Figures already in as-spent dollars that include escalation to completion are not restated. Project totals that include financing overstate an overnight cost; CSIRO's capital costs exclude interest during construction, which its model adds. A figure from a project still being built is the owner's estimate during construction, not a final cost, and says so.",
-  "effects": "The effect is the change in Renewable 70%'s total annual system cost in 2050 (32,149 $m a year, 127.4 $/MWh), from the published, checked case nearest the record. For nuclear assumptions it is measured on top of building the first nuclear plants at CSIRO's costs (+11.4%), as the site shows them. Where no published case is near the record, a same-build estimate is given and the missing case is listed as a gap. A same-build estimate prices Renewable 70%'s published build at the record's cost. Because only costs change, that build is still allowed, so a re-solve can only do better: a dearer input raises cost by at most the estimate, a cheaper input lowers it by at least the estimate. Estimates are not model runs and are not for the site."
+  "effects": "The effect is the change in Renewable 70%'s total annual system cost in 2050 (32,149 $m a year, 127.4 $/MWh), from the published, checked case nearest the record. For nuclear assumptions it is measured on top of building the first nuclear plants at CSIRO's costs (+11.4%), as the site shows them. Where no published case is near the record, a same-build estimate is given and the missing case is listed as a gap. A same-build estimate prices Renewable 70%'s published build at the record's cost. Because only costs change, that build is still allowed, so a re-solve can only do better: a dearer input raises cost by at most the estimate, a cheaper input lowers it by at least the estimate. Estimates are not model runs and are not for the site.",
+  "ratios": "Every ratio quoted in an entry's text (so many times, twice, a fifth above, so many per cent above or below, a share of a pace or a cost) is listed in its ratios, with the figures it comes from; tests/test_reality_check.py rebuilds each one and fails if a ratio in the text is missing from the list. Ratios quoted from a source are listed as such."
  },
  "verdicts": {
   "in_line": "In line with the record",
@@ -87,7 +88,7 @@
    ],
    "record_summary": "In 2026 money, recent first builds in the US, UK and France cost about A$16,700 to A$31,000 per kW (the top is Hinkley Point C, the owner's estimate during construction), and Canada's first small reactor A$21,900 to A$27,700 as spent; the UAE's first plant, built by an experienced Korean vendor, about A$9,100 to A$9,900.",
    "verdict": "in_line",
-   "position": "middle of the Western first-build range; three times or more the UAE's cost",
+   "position": "middle of the Western first-build range in 2026 money; a little over twice the UAE's cost",
    "verdict_text": "CSIRO's first-plant cost (about $21,100) sits inside the range of recent first builds in 2026 money: above Flamanville's construction-only cost, close to Canada's first small reactor, below Vogtle and Hinkley Point C's owner's estimate, and a little over twice the UAE's Barakah.",
    "tilt": "Neither way: the record sits on both sides of CSIRO's figure.",
    "tilt_code": "neutral",
@@ -156,7 +157,8 @@
      "per": 2234000.0,
      "unit": "per kW",
      "aud_then": 23340.0,
-     "aud_2026": 25003.02
+     "aud_2026": 25003.02,
+     "key": "vogtle_overnight"
     },
     {
      "label": "Vogtle 3 and 4, USA: about US$35 billion with financing, as spent to 2024 (restated from 2023, so a floor)",
@@ -168,7 +170,8 @@
      "per": 2234000.0,
      "unit": "per kW",
      "aud_then": 24377.8,
-     "aud_2026": 26885.01
+     "aud_2026": 26885.01,
+     "key": "vogtle_financing"
     },
     {
      "label": "Vogtle 3 and 4, USA: US$14 billion when approved in 2008",
@@ -180,7 +183,8 @@
      "per": 2234000.0,
      "unit": "per kW",
      "aud_then": 9751.12,
-     "aud_2026": 15219.32
+     "aud_2026": 15219.32,
+     "key": "vogtle_approved"
     },
     {
      "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
@@ -192,7 +196,8 @@
      "per": 3260000.0,
      "unit": "per kW",
      "aud_then": 21418.71,
-     "aud_2026": 31035.71
+     "aud_2026": 31035.71,
+     "key": "hinkley"
     },
     {
      "label": "Hinkley Point C, UK: £18 billion in 2015 money at launch (2016)",
@@ -204,7 +209,8 @@
      "per": 3260000.0,
      "unit": "per kW",
      "aud_then": 11015.34,
-     "aud_2026": 15961.22
+     "aud_2026": 15961.22,
+     "key": "hinkley_launch"
     },
     {
      "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
@@ -216,7 +222,8 @@
      "per": 1650000.0,
      "unit": "per kW",
      "aud_then": 13376.0,
-     "aud_2026": 16715.96
+     "aud_2026": 16715.96,
+     "key": "flamanville_construction"
     },
     {
      "label": "Flamanville 3, France: €23.7 billion in 2023 euros with financing (Cour des comptes)",
@@ -228,7 +235,8 @@
      "per": 1650000.0,
      "unit": "per kW",
      "aud_then": 24016.0,
-     "aud_2026": 25571.92
+     "aud_2026": 25571.92,
+     "key": "flamanville_financing"
     },
     {
      "label": "Flamanville 3, France: €3.3 billion first quoted (2005)",
@@ -240,7 +248,8 @@
      "per": 1650000.0,
      "unit": "per kW",
      "aud_then": 3344.0,
-     "aud_2026": 4758.09
+     "aud_2026": 4758.09,
+     "key": "flamanville_first"
     },
     {
      "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
@@ -252,7 +261,8 @@
      "per": 5380000.0,
      "unit": "per kW",
      "aud_then": 5784.39,
-     "aud_2026": 9060.37
+     "aud_2026": 9060.37,
+     "key": "barakah_overnight"
     },
     {
      "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
@@ -264,7 +274,37 @@
      "per": 5380000.0,
      "unit": "per kW",
      "aud_then": 7056.95,
-     "aud_2026": 9880.62
+     "aud_2026": 9880.62,
+     "key": "barakah_financing"
+    }
+   ],
+   "ratios": [
+    {
+     "quote": "a little over twice the UAE's cost",
+     "pairs": [
+      [
+       21133,
+       "item:barakah_overnight"
+      ],
+      [
+       21133,
+       "item:barakah_financing"
+      ]
+     ],
+     "from": "CSIRO's first large plant: $9,606 × 2.2"
+    },
+    {
+     "quote": "a little over twice the UAE's Barakah",
+     "pairs": [
+      [
+       21133,
+       "item:barakah_overnight"
+      ],
+      [
+       21133,
+       "item:barakah_financing"
+      ]
+     ]
     }
    ]
   },
@@ -297,8 +337,8 @@
    ],
    "record_summary": "No Western country has recently built a repeat plant, so there is no Western record for a cost like CSIRO's. In 2026 money the record runs from about A$9,100 (UAE, overnight) to A$31,000 (Hinkley Point C, the owner's estimate during construction) per kW.",
    "verdict": "in_line",
-   "position": "low end: 1.4 to 1.7 times the UAE's cost; recent Western first builds cost 1.4 to 2.5 times CSIRO's figure",
-   "verdict_text": "Inside the range of recent builds, at its low end: about the UAE's cost in 2026 money. If Australia's costs followed recent Western builds, nuclear would cost much more than CSIRO assumes.",
+   "position": "low end: about 1.06 times the UAE's overnight cost; recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C's owner's estimate during construction)",
+   "verdict_text": "Inside the range of recent builds, at its low end: about 1.06 times the UAE's overnight cost in 2026 money. If Australia's costs followed recent Western builds, nuclear would cost much more than CSIRO assumes.",
    "tilt": "If the Western record applied, systems with nuclear would look dearer; if the UAE record applied, cheaper.",
    "tilt_code": "neutral",
    "effect": {
@@ -316,7 +356,7 @@
       "why": "$6,700 per kW: below the UAE's cost in 2026 money (about $9,100), so beyond the record"
      }
     ],
-    "summary": "On top of building the first plants: nil at the UAE's cost in 2026 money (it brackets CSIRO's own figure); +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money. Hinkley Point C's figure (about $31,000) hasn't been run."
+    "summary": "On top of building the first plants: about −0.8% at the UAE's overnight cost in 2026 money (slider estimator, until a run backs it); +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money. Hinkley Point C's figure (about $31,000) hasn't been run."
    },
    "gap": {
     "case": "C02/cost_15000 (run for the sliders, not yet a published result)",
@@ -324,7 +364,7 @@
    },
    "confidence": "medium",
    "card": {
-    "record_line": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction); the UAE's plants cost about the same as it.",
+    "record_line": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction), and CSIRO's figure is about 1.06 times the UAE's overnight cost.",
     "sources": [
      {
       "name": "ENEC (owner of the UAE's Barakah plant)",
@@ -338,17 +378,28 @@
     "nearest": [
      "C02/high"
     ],
-    "nearest_note": "The UAE's cost in 2026 money is about CSIRO's own figure, so nil at that end. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run."
+    "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): about −0.8%, an estimate until a run backs it. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run."
    },
    "size": {
     "basis": "record_range",
-    "low_pct": 0.0,
+    "low_pct": -0.771,
     "high_pct": 20.329,
     "cases": [
      "C02/high"
     ],
     "on_top_of_first_plants": true,
-    "note": "Nil at the UAE's cost: in 2026 money (about $9,100 overnight, $9,900 with financing) it brackets CSIRO's own $9,606. The $24,000 case is a little below Vogtle's overnight cost in 2026 money; Hinkley Point C's figure, the owner's estimate during construction (about $31,000), is above it and hasn't been run."
+    "estimates": [
+     {
+      "end": "low",
+      "pct": -0.771,
+      "how": "slider estimator",
+      "setting": {
+       "nuclear": "csiro",
+       "nuclear_cost": 9060370.0
+      }
+     }
+    ],
+    "note": "On the overnight basis (CSIRO's figure leaves out interest during construction), the UAE's cost in 2026 money is about $9,100 per kW, about 5% below CSIRO's $9,606: the slider estimator gives about −0.8% there, an estimate until a run backs it. The $24,000 case is a little below Vogtle's overnight cost in 2026 money; Hinkley Point C's figure, the owner's estimate during construction (about $31,000), is above it and hasn't been run."
    },
    "in_2026_money": [
     {
@@ -361,7 +412,8 @@
      "per": 2234000.0,
      "unit": "per kW",
      "aud_then": 23340.0,
-     "aud_2026": 25003.02
+     "aud_2026": 25003.02,
+     "key": "vogtle_overnight"
     },
     {
      "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
@@ -373,7 +425,8 @@
      "per": 3260000.0,
      "unit": "per kW",
      "aud_then": 21418.71,
-     "aud_2026": 31035.71
+     "aud_2026": 31035.71,
+     "key": "hinkley"
     },
     {
      "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
@@ -385,7 +438,8 @@
      "per": 1650000.0,
      "unit": "per kW",
      "aud_then": 13376.0,
-     "aud_2026": 16715.96
+     "aud_2026": 16715.96,
+     "key": "flamanville_construction"
     },
     {
      "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
@@ -397,7 +451,8 @@
      "per": 5380000.0,
      "unit": "per kW",
      "aud_then": 5784.39,
-     "aud_2026": 9060.37
+     "aud_2026": 9060.37,
+     "key": "barakah_overnight"
     },
     {
      "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
@@ -409,7 +464,50 @@
      "per": 5380000.0,
      "unit": "per kW",
      "aud_then": 7056.95,
-     "aud_2026": 9880.62
+     "aud_2026": 9880.62,
+     "key": "barakah_financing"
+    }
+   ],
+   "ratios": [
+    {
+     "quote": "about 1.06 times the UAE's overnight cost",
+     "pairs": [
+      [
+       9606,
+       "item:barakah_overnight"
+      ]
+     ]
+    },
+    {
+     "quote": "about 1.7 to 3.2 times CSIRO's figure",
+     "pairs": [
+      [
+       "item:flamanville_construction",
+       9606
+      ],
+      [
+       "item:hinkley",
+       9606
+      ]
+     ]
+    },
+    {
+     "quote": "about 5% below CSIRO's figure",
+     "pairs": [
+      [
+       "item:barakah_overnight",
+       9606
+      ]
+     ]
+    },
+    {
+     "quote": "about 5% below CSIRO's $9,606",
+     "pairs": [
+      [
+       "item:barakah_overnight",
+       9606
+      ]
+     ]
     }
    ]
   },
@@ -816,7 +914,19 @@
      "C05/tx_5",
      "C05/tx_4"
     ]
-   }
+   },
+   "ratios": [
+    {
+     "quote": "5.9% of Renewable 70%'s cost",
+     "pairs": [
+      [
+       1887,
+       32149
+      ]
+     ],
+     "from": "CSIRO's published Renewable 70%: zone transmission $1,574m plus other transmission $313m of $32,149m a year"
+    }
+   ]
   },
   {
    "id": "C06",
@@ -970,7 +1080,8 @@
      "per": null,
      "unit": "",
      "aud_then": 166000000.0,
-     "aud_2026": 215200950.65
+     "aud_2026": 215200950.65,
+     "key": "sa_condensers"
     },
     {
      "label": "Transgrid's preferred system strength plan, NSW: about $6.3 billion (July 2025)",
@@ -982,7 +1093,8 @@
      "per": null,
      "unit": "",
      "aud_then": 6300000000.0,
-     "aud_2026": 6592276238.07
+     "aud_2026": 6592276238.07,
+     "key": "transgrid"
     }
    ]
   },
@@ -1203,14 +1315,14 @@
    "assumption": "Transmission and renewable zone costs",
    "measured_on": "Renewable 70%",
    "csiro": {
-    "value": "Links between regions at AEMO's 2025 costs in 2024-25 dollars (for example VNI West, $6.95 billion for 1,890 MW). Renewable zone lines at the average of AEMO's options in each region, after dropping options above $1,000 per kW (and below $100) as outliers: in central NSW, $574 per kW of zone network, charged on half of each kW of new wind and solar, so $287 per kW of wind or solar. Connections from each project and system strength are priced separately (C07).",
+    "value": "Links between regions at AEMO's 2025 costs in 2024-25 dollars, used unchanged among the model's 2026-dollar costs (ParameterData2050.xlsx TxCost_working and REZTxCost_working; LoadData2050.gms applies no price adjustment) (for example VNI West, $6.95 billion for 1,890 MW). Renewable zone lines at the average of AEMO's options in each region, after dropping options above $1,000 per kW (and below $100) as outliers: in central NSW, $574 per kW of zone network, charged on half of each kW of new wind and solar, so $287 per kW of wind or solar. Connections from each project and system strength are priced separately (C07).",
     "source": "SEM workbook TxCost_working, REZTxCost_working and REZTxCost",
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
    "record": [
     {
      "what": "Central-West Orana renewable energy zone, NSW: the first zone with a contract price",
-     "value": "$5,526.1 million (nominal) for 4.5 GW of network: the part paid by NSW electricity customers. The AER says this leaves out the costs generators pay through access fees and leaves out interest during construction and finance fees; it includes land and biodiversity costs. That is $1,228 per kW of network, about $1,207 in 2024-25 dollars: 2.1 times CSIRO's $574 for central NSW. In 2026 money (Australian consumer prices since 2024-25): about $1,280 per kW of network, against CSIRO's $574 restated the same way to $611, so still 2.1 times.",
+     "value": "$5,526.1 million (nominal) for 4.5 GW of network: the part paid by NSW electricity customers. The AER says this leaves out the costs generators pay through access fees and leaves out interest during construction and finance fees; it includes land and biodiversity costs. That is $1,228 per kW of network, about $1,207 in 2024-25 dollars: 2.1 times CSIRO's $574 for central NSW in the same money. In 2026 money (Australian consumer prices since 2024-25) it is about $1,280, against the $574 CSIRO's model uses unchanged: 2.2 times.",
      "kind": "contract price (regulator decision)",
      "source": "AER, CWO REZ network project remade revenue determination, summary report, August 2025",
      "link": "https://www.aer.gov.au/system/files/2025-08/CWO%20REZ%20network%20project%20-%20remade%20revenue%20determination%20-%20summary%20report.pdf",
@@ -1258,7 +1370,7 @@
     },
     {
      "what": "VNI West (Victoria to NSW)",
-     "value": "$7,750 million in 2024-25 dollars (proponents, September 2026), 12% above the figure CSIRO uses; its first assessment put it at about $3.2 billion. In 2026 money: about $8.2 billion, against CSIRO's $6.95 billion restated to $7.4 billion: still 12% above.",
+     "value": "$7,750 million in 2024-25 dollars (proponents, September 2026), 12% above the figure CSIRO uses in the same money; its first assessment put it at about $3.2 billion. In 2026 money it is about $8.2 billion, against the $6.95 billion CSIRO's model uses unchanged: 19% above.",
      "kind": "owner's estimate",
      "source": "VicGrid and Transgrid letter to the AER, September 2026",
      "link": "https://www.aer.gov.au/system/files/2026-11/VicGrid%20%26%20Transgrid-%20MCC%20letter%20on%20VNI%20West%20to%20AER%20-%2023%20Sept%2026.pdf",
@@ -1281,7 +1393,7 @@
      "primary": false
     }
    ],
-   "record_summary": "Like for like (the core network only, per kW of network, in 2024-25 dollars, the money of AEMO's costs that CSIRO uses; restating both to 2026 money leaves the ratio unchanged), the one zone with a contract price cost about 2.0 times CSIRO's figure for that region: 1.6 to 2.1 times, depending on how much of EnergyCo's fees a database estimate would contain. Interconnector estimates have kept rising after each AEMO update; the latest for VNI West is 12% above CSIRO's.",
+   "record_summary": "Like for like (the core network only, per kW of network), the one zone with a contract price cost about 2.1 times CSIRO's figure for that region in 2026 money: CSIRO's model uses AEMO's 2024-25 costs unchanged among its 2026-dollar costs, so the record is restated to 2026 money and CSIRO's figure stays as the model uses it (2.0 times with both in 2024-25 dollars). The range is 1.7 to 2.2 times, depending on how much of EnergyCo's fees a database figure would contain. Interconnector estimates have kept rising after each AEMO update; the latest for VNI West is 19% above CSIRO's in 2026 money.",
    "verdict": "looks_lower",
    "parts": [
     {
@@ -1357,7 +1469,7 @@
       "change_pct": 0.11
      }
     ],
-    "summary": "+5.0% at the real-world record: zone lines 2.0 times, like for like, and interconnectors 12% dearer (published). +5.6% with both kinds doubled (published). Zone lines alone across the like-for-like range: at most +3.1% to +5.4% (estimate)."
+    "summary": "+5.0% with zone lines 2.0 times and interconnectors 12% dearer, the record in 2024-25 dollars (published). At the record in 2026 money against the model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7% (slider estimator, until a run backs it). +5.6% with both kinds doubled (published). Zone lines alone across the like-for-like range: at most +3.1% to +5.4% (estimate)."
    },
    "gap": null,
    "confidence": "medium: one contracted zone, and the AER does not publish the split of EnergyCo's fees or the access-fee contribution to the core network",
@@ -1384,7 +1496,7 @@
     "other_reading": "Read per kW of generation instead, the published figure is $628 at 8.8 GW (2.2 times CSIRO's $287) or $718 at 7.7 GW (2.5 times). That basis depends on which generation figure is right and on the zone's network-to-generation ratio, so the network basis is used."
    },
    "card": {
-    "record_line": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like (about $1,280 against $611 per kW of network in 2026 money). The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
+    "record_line": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about 2.1 times CSIRO's figure for that region, like for like, in 2026 money (CSIRO's model uses AEMO's 2024-25 costs unchanged). The builders' latest figure for the VNI West line is 19% above the one CSIRO uses.",
     "sources": [
      {
       "name": "Australian Energy Regulator, Central-West Orana determination",
@@ -1398,15 +1510,27 @@
     "nearest": [
      "C11/rez_record"
     ],
-    "nearest_note": "Transmission costs at the real-world record."
+    "nearest_note": "At the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). At the record in 2026 money against CSIRO's model (zone lines 2.13 times, interconnectors 1.19 times), about +5.7%: an estimate until a run backs it."
    },
    "size": {
     "basis": "at_record",
     "low_pct": 4.974,
-    "high_pct": 4.974,
+    "high_pct": 5.655,
     "cases": [
      "C11/rez_record"
-    ]
+    ],
+    "estimates": [
+     {
+      "end": "high",
+      "pct": 5.655,
+      "how": "slider estimator",
+      "setting": {
+       "rez_scale": 2.126,
+       "tx_scale": 1.1867
+      }
+     }
+    ],
+    "note": "The published case is the record in 2024-25 dollars (zone lines 2.0 times, interconnectors 12% dearer). CSIRO's model uses AEMO's 2024-25 transmission costs unchanged among its 2026-dollar costs, so at the record in 2026 money (zone lines 2.13 times, interconnectors 1.19 times) the slider estimator gives about +5.7%, an estimate until a run backs it."
    },
    "in_2026_money": [
     {
@@ -1419,19 +1543,34 @@
      "per": null,
      "unit": "per kW of network",
      "aud_then": 1207.0,
-     "aud_2026": 1284.46
+     "aud_2026": 1284.46,
+     "key": "cwo_published"
     },
     {
-     "label": "CSIRO's central NSW zone network: $574 per kW of network, from AEMO's 2024-25 dollars",
-     "amount": 574,
+     "key": "cwo_like_for_like",
+     "label": "Central-West Orana, like for like (without EnergyCo's own overheads and social licence spending): about $1,150 per kW of network in 2024-25 dollars",
+     "amount": 1146.5,
      "currency": "AUD",
      "money_year": "2024-25",
      "index": "AU",
      "factor": 1.0642,
      "per": null,
      "unit": "per kW of network",
-     "aud_then": 574.0,
-     "aud_2026": 610.84
+     "aud_then": 1146.5,
+     "aud_2026": 1220.08
+    },
+    {
+     "key": "cwo_low",
+     "label": "Central-West Orana without all of EnergyCo's fees: about $940 per kW of network in 2024-25 dollars",
+     "amount": 939.0,
+     "currency": "AUD",
+     "money_year": "2024-25",
+     "index": "AU",
+     "factor": 1.0642,
+     "per": null,
+     "unit": "per kW of network",
+     "aud_then": 939.0,
+     "aud_2026": 999.26
     },
     {
      "label": "VNI West: $7,750 million in 2024-25 dollars (proponents, September 2026)",
@@ -1443,19 +1582,8 @@
      "per": null,
      "unit": "",
      "aud_then": 7750000000.0,
-     "aud_2026": 8247355991.37
-    },
-    {
-     "label": "VNI West in CSIRO's figures: $6.95 billion, AEMO's 2024-25 dollars",
-     "amount": 6950000000.0,
-     "currency": "AUD",
-     "money_year": "2024-25",
-     "index": "AU",
-     "factor": 1.0642,
-     "per": null,
-     "unit": "",
-     "aud_then": 6950000000.0,
-     "aud_2026": 7396016018.07
+     "aud_2026": 8247355991.37,
+     "key": "vni_west"
     },
     {
      "label": "HumeLink: $3.3 billion (2021)",
@@ -1467,7 +1595,8 @@
      "per": null,
      "unit": "",
      "aud_then": 3300000000.0,
-     "aud_2026": 4123856031.83
+     "aud_2026": 4123856031.83,
+     "key": "humelink_2021"
     },
     {
      "label": "HumeLink: $4.9 billion (2023)",
@@ -1479,7 +1608,137 @@
      "per": null,
      "unit": "",
      "aud_then": 4900000000.0,
-     "aud_2026": 5439837180.65
+     "aud_2026": 5439837180.65,
+     "key": "humelink_2023"
+    }
+   ],
+   "ratios": [
+    {
+     "quote": "about 2.1 times CSIRO's figure for that region",
+     "pairs": [
+      [
+       "item:cwo_like_for_like",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "2.0 times with both in 2024-25 dollars",
+     "pairs": [
+      [
+       "item:cwo_like_for_like@then",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "1.7 to 2.2 times",
+     "pairs": [
+      [
+       "item:cwo_low",
+       574
+      ],
+      [
+       "item:cwo_published",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "19% above CSIRO's in 2026 money",
+     "pairs": [
+      [
+       "item:vni_west",
+       6950000000.0
+      ]
+     ]
+    },
+    {
+     "quote": "19% above the one CSIRO uses",
+     "pairs": [
+      [
+       "item:vni_west",
+       6950000000.0
+      ]
+     ]
+    },
+    {
+     "quote": "unchanged: 19% above",
+     "pairs": [
+      [
+       "item:vni_west",
+       6950000000.0
+      ]
+     ]
+    },
+    {
+     "quote": "12% above the figure CSIRO uses",
+     "pairs": [
+      [
+       "item:vni_west@then",
+       6950000000.0
+      ]
+     ]
+    },
+    {
+     "quote": "zone lines 2.0 times",
+     "pairs": [
+      [
+       "item:cwo_like_for_like@then",
+       574
+      ]
+     ],
+     "from": "the published case's setting, the like-for-like record in 2024-25 dollars"
+    },
+    {
+     "quote": "interconnectors 12% dearer",
+     "pairs": [
+      [
+       "item:vni_west@then",
+       6950000000.0
+      ]
+     ],
+     "from": "the published case's setting"
+    },
+    {
+     "quote": "zone lines 2.13 times",
+     "pairs": [
+      [
+       "item:cwo_like_for_like",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "interconnectors 1.19 times",
+     "pairs": [
+      [
+       "item:vni_west",
+       6950000000.0
+      ]
+     ]
+    },
+    {
+     "quote": "2.1 times CSIRO's $574 for central NSW",
+     "pairs": [
+      [
+       "item:cwo_published@then",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "unchanged: 2.2 times",
+     "pairs": [
+      [
+       "item:cwo_published",
+       574
+      ]
+     ]
+    },
+    {
+     "quote": "about 100% above those for the 2024 plan",
+     "source": "AEMO's own statement, quoted"
     }
    ]
   },
@@ -1644,7 +1903,8 @@
      "per": null,
      "unit": "per GJ",
      "aud_then": 15.0,
-     "aud_2026": 16.65
+     "aud_2026": 16.65,
+     "key": "gas_2023"
     },
     {
      "label": "Long-term gas contracts at the low end of the post-2022 range: $13 per GJ (2025)",
@@ -1656,7 +1916,8 @@
      "per": null,
      "unit": "per GJ",
      "aud_then": 13.0,
-     "aud_2026": 13.6
+     "aud_2026": 13.6,
+     "key": "gas_2025"
     },
     {
      "label": "Victorian gas in mid-May 2022: $55 per GJ",
@@ -1668,7 +1929,8 @@
      "per": null,
      "unit": "per GJ",
      "aud_then": 55.0,
-     "aud_2026": 65.08
+     "aud_2026": 65.08,
+     "key": "gas_2022"
     }
    ]
   },
@@ -1928,7 +2190,8 @@
      "per": 920000.0,
      "unit": "per kWh",
      "aud_then": 532.61,
-     "aud_2026": 591.29
+     "aud_2026": 591.29,
+     "key": "eraring_low"
     },
     {
      "label": "Eraring battery stage 1: A$600 million, high end (2023 decision), per kWh of storage",
@@ -1940,7 +2203,8 @@
      "per": 920000.0,
      "unit": "per kWh",
      "aud_then": 652.17,
-     "aud_2026": 724.02
+     "aud_2026": 724.02,
+     "key": "eraring_high"
     },
     {
      "label": "Kidston pumped hydro: $777 million when building began (2021), per kW",
@@ -1952,7 +2216,8 @@
      "per": 250000.0,
      "unit": "per kW",
      "aud_then": 3108.0,
-     "aud_2026": 3883.92
+     "aud_2026": 3883.92,
+     "key": "kidston"
     },
     {
      "label": "Borumba pumped hydro: about $18.4 billion (Queensland Government, December 2024), per kWh of storage",
@@ -1964,7 +2229,8 @@
      "per": 48000000.0,
      "unit": "per kWh",
      "aud_then": 383.33,
-     "aud_2026": 412.5
+     "aud_2026": 412.5,
+     "key": "borumba"
     },
     {
      "label": "Snowy 2.0: $12 billion in 2023",
@@ -1976,7 +2242,60 @@
      "per": null,
      "unit": "",
      "aud_then": 12000000000.0,
-     "aud_2026": 13322050238.34
+     "aud_2026": 13322050238.34,
+     "key": "snowy_2023"
+    }
+   ],
+   "ratios": [
+    {
+     "quote": "about twice CSIRO's figures",
+     "pairs": [
+      [
+       "item:borumba",
+       196
+      ]
+     ]
+    },
+    {
+     "quote": "about twice CSIRO's figure",
+     "pairs": [
+      [
+       "item:borumba",
+       196
+      ]
+     ]
+    },
+    {
+     "quote": "about a fifth above it",
+     "pairs": [
+      [
+       "item:kidston",
+       3280
+      ]
+     ],
+     "from": "CSIRO's 10-hour pumped hydro: $328 per kWh × 10 hours"
+    },
+    {
+     "quote": "the US about three times China",
+     "source": "BloombergNEF's survey, quoted"
+    },
+    {
+     "quote": "twice CSIRO's 24-hour $196",
+     "pairs": [
+      [
+       "item:borumba@then",
+       196
+      ]
+     ]
+    },
+    {
+     "quote": "in 2026 money, 2.1 times",
+     "pairs": [
+      [
+       "item:borumba",
+       196
+      ]
+     ]
     }
    ]
   },
@@ -2058,7 +2377,33 @@
      "per": null,
      "unit": "per kg",
      "aud_then": 5.72,
-     "aud_2026": 5.97
+     "aud_2026": 5.97,
+     "key": "hydrogen_low"
+    }
+   ],
+   "ratios": [
+    {
+     "quote": "about 1.5 to 1.8 times CSIRO's 2050 price",
+     "pairs": [
+      [
+       "item:hydrogen_low*1000/141.8",
+       27.29
+      ],
+      [
+       "item:hydrogen_low*1000/120",
+       27.29
+      ]
+     ],
+     "from": "per kg to per GJ: 141.8 MJ (higher heating value) and 120 MJ (lower) a kg; CSIRO's $27.29 per GJ"
+    },
+    {
+     "quote": "more than 1.5 times CSIRO's 2050 price",
+     "pairs": [
+      [
+       "item:hydrogen_low*1000/141.8",
+       27.29
+      ]
+     ]
     }
    ]
   },
@@ -2277,7 +2622,36 @@
     "cases": [
      "C19/wind_cap_1_3"
     ]
-   }
+   },
+   "ratios": [
+    {
+     "quote": "about 70% of that pace",
+     "pairs": [
+      [
+       1254.5,
+       1770.8
+      ],
+      [
+       1268.4,
+       1770.8
+      ]
+     ],
+     "from": "wind built a year on average, 2021 to 2025, low and high count (MW), against 42,500 MW over 24 years"
+    },
+    {
+     "quote": "about 70% of the pace",
+     "pairs": [
+      [
+       1254.5,
+       1770.8
+      ],
+      [
+       1268.4,
+       1770.8
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "C20",
@@ -2393,7 +2767,7 @@
   "largest_in_range": [
    {
     "id": "C02",
-    "effect": "+20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money; nil at the UAE's cost in 2026 money (on top of the first plants)"
+    "effect": "+20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money; about −0.8% at the UAE's overnight cost in 2026 money (an estimate until a run backs it), on top of the first plants"
    },
    {
     "id": "C08",

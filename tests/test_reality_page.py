@@ -50,7 +50,17 @@ class RealityPage(unittest.TestCase):
         # Estimates are worded "at most +x%" or "at least -x%" in the repo; none may reach the page.
         # A project still being built is "the owner's estimate during construction" (Isaac, 17 Dec 2026): that phrase is
         # about the record, not ours, and is allowed.
-        text = (SITE / "data" / "reality.json").read_text().lower().replace("owner's estimate", "owner's figure")
+        # Isaac, 17 Dec 2026: a slider estimate may stand in for a run at a record value, labelled
+        # "an estimate until a run backs it", and only on a card whose size has an estimated end.
+        page = json.loads((SITE / "data" / "reality.json").read_text())
+        parts = [json.dumps({k: v for k, v in page.items() if k != "cards"})]
+        for c in page["cards"]:
+            t = json.dumps(c)
+            if c["size"].get("about_ends"):
+                self.assertIn("an estimate until a run backs it", t, c["id"])
+                t = t.replace("an estimate until a run backs it", "")
+            parts.append(t)
+        text = " ".join(parts).lower().replace("owner's estimate", "owner's figure")
         for word in ("estimate", "bound", "same-build", "same build"):
             self.assertNotIn(word, text, msg=word)
         self.assertIsNone(re.search(r"at (most|least) [+\u2212-]\d", text))
@@ -107,7 +117,9 @@ class RealityPage(unittest.TestCase):
         for g in self.page["groups"]:
             self.assertEqual(g["ids"], [i for i in order if i in g["ids"]], g["title"])
         for c in self.page["cards"]:
-            self.assertRegex(c["size_text"], r"^(nil|[+\u2212]\d+\.\d%)( to ([+\u2212]\d+\.\d%))?$|^not measured yet$", c["id"])
+            self.assertRegex(c["size_text"], r"^(about )?(nil|[+\u2212]\d+\.\d%)( to (about )?([+\u2212]\d+\.\d%))?$|^not measured yet$", c["id"])
+            # "about" marks a slider estimate, and only an estimated end carries it.
+            self.assertEqual(c["size_text"].count("about "), len(c["size"]["about_ends"]), c["id"])
             self.assertTrue(c["verdict_label"], c["id"])
 
     def test_home_page_says_how_its_chart_is_ranked(self):
