@@ -63,14 +63,20 @@ def brisbane(t: datetime) -> str:
 
 
 def last_update(api, repo: str, token) -> dict | None:
-    """The newest aemo-daily run, started on a schedule or by hand, that completed its update."""
-    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?status=success&per_page=30", token)["workflow_runs"]
+    """The newest aemo-daily run, started on a schedule or by hand, that completed its update.
+
+    Judged on the update job alone, whatever the run's overall result: a later job in the same run
+    (such as the data site's display build) can fail without the stored data being out of date.
+    The time returned is when the update job finished, where GitHub gives it.
+    """
+    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?status=completed&per_page=30", token)["workflow_runs"]
     for run in runs:
         if run.get("event") not in ("schedule", "workflow_dispatch"):
             continue
         jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=20", token)["jobs"]
-        if any(j["name"] == "update" and j.get("conclusion") == "success" for j in jobs):
-            return run
+        upd = next((j for j in jobs if j["name"] == "update" and j.get("conclusion") == "success"), None)
+        if upd:
+            return {**run, "updated_at": upd.get("completed_at") or run["updated_at"]}
     return None
 
 
