@@ -437,10 +437,10 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .sl-buttons input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
 .sl-tag { font-style: normal; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); margin-left: 6px; }
 .sl-track.sl-has-real { padding-bottom: 44px; }
-.sl-real { position: absolute; top: 42px; transform: translateX(-50%); font-size: .72rem; white-space: nowrap; color: var(--text-secondary);
+.sl-real { position: absolute; top: var(--top, 42px); transform: translateX(-50%); font-size: .72rem; white-space: nowrap; color: var(--text-secondary);
   text-decoration: none; border: 1px dashed var(--text-secondary); padding: 0 5px; line-height: 1.5; background: var(--surface-2); }
 .sl-real:hover, .sl-real:focus-visible { color: var(--text-primary); border-style: solid; }
-.sl-real::before { content: ""; position: absolute; left: var(--tick, 50%); top: -9px; height: 8px; border-left: 1px dashed var(--text-secondary); }
+.sl-real::before { content: ""; position: absolute; left: var(--tick, 50%); top: calc(-9px - var(--lift, 0px)); height: calc(8px + var(--lift, 0px)); border-left: 1px dashed var(--text-secondary); }
 .sl-band { position: absolute; top: 19px; height: 4px; background: var(--text-secondary); opacity: .35; }
 .sl-mix { margin: 18px 0 14px; }
 .sl-mixbar { display: flex; gap: 2px; height: 18px; margin: 8px 0 6px; }
