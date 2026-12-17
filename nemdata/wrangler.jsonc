@@ -28,6 +28,10 @@
   "ratelimits": [
     { "name": "SCRAPE", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }
   ],
+  // The live panel's timer (src/live.js): two minutes after each 5-minute mark, when AEMO has usually
+  // published. Processing is capped per run so a fault can't run up time (Workers Paid).
+  "triggers": { "crons": ["2-59/5 * * * *"] },
+  "limits": { "cpu_ms": 50 },
   "workers_dev": false,
   "preview_urls": false
 }

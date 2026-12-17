@@ -85,6 +85,10 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.cfg.get("r2_buckets"), [{"binding": "SITE", "bucket_name": "nemdata-site"}],
                          "the public bucket only")
 
+    def test_live_panel_timer_and_processing_cap(self):
+        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *"]}, "two minutes after each 5-minute mark")
+        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 50})
+
     def test_rate_limit_for_the_data_route(self):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}}])
 
