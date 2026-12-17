@@ -303,6 +303,33 @@ class Interventions(Base):
         self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
 
 
+class MissingIntervals(Base):
+    def test_recheck_names_the_missing_intervals(self):
+        from test_aemo_data import PRICE as _P
+        web = FakeNemweb()
+        rows = []
+        for d in NOV:
+            for i, x in enumerate(intervals(d)):
+                for r in REGIONS:
+                    if d == NOV[5] and (i in (0, 287) or (i == 100 and r == REGIONS[-1])):
+                        continue  # one day lacks its first and last intervals, and one region one more
+                    rows.append((x, 1, r, 1, 0, 50.0, x))
+        folder = "Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_11/MMSDM_Historical_Data_SQLLoader/DATA/"
+        name = "PUBLIC_ARCHIVE#DISPATCHPRICE#FILE01#202611010000.zip"
+        web.put(folder, name, zipped({name.replace(".zip", ".CSV"): aemo_csv([t(_P, rows)])}))
+        s1 = self.fresh()
+        a = SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s1, "m.json"))
+        monthly.run(a, fetch=web)
+        r2.push(self.bucket, s1)
+        import aemo_r2
+        out = aemo_r2.recheck(self.bucket, os.path.join(self.tmp.name, "re"), ["DISPATCHPRICE"], ["2026-11"])
+        probs = [p for p in out["months"]["2026-11"]["problems"] if p["kind"] == "intervals"]
+        self.assertEqual(len(probs), 1, out["months"]["2026-11"]["problems"])
+        self.assertEqual(probs[0]["day"], NOV[5].isoformat())
+        self.assertEqual(probs[0]["missing"], ["00:05", f"08:25 ({REGIONS[-1]})", "24:00"])
+        self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
+
+
 class KeyCheck(Base):
     def test_key_check(self):
         ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")

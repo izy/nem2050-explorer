@@ -245,6 +245,9 @@ def recheck(bucket, store_dir: str, tables: list[str], months: list[str]) -> dic
         start = date.fromisoformat(m + "-01")
         end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
         problems, summary = checks.check_store(a.store, tables, start, end)
+        for p in problems:  # name the intervals a day lacks, from the files fetched for the recheck
+            if p["kind"] == "intervals":
+                p["missing"] = checks.missing_intervals(a.store, p["table"], p["day"])
         out["months"][m] = {"problems": problems, "checks": summary}
     for f in _glob.glob(os.path.join(a.store, "parquet", "**", "*.parquet"), recursive=True):
         if os.path.getsize(f) > 0:  # fetched only to recompute: never copied up again
