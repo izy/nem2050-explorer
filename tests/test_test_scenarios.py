@@ -186,15 +186,33 @@ class CombinedRealWorld(unittest.TestCase):
         self.tests = ov.load()["tests"]
         self.rc = json.loads((ROOT / "data" / "assumptions" / "reality-check.json").read_text())
         self.items = {it["key"]: it for a in self.rc["assumptions"] for it in a.get("in_2026_money", [])}
-        self.case = self.tests["C11"]["cases"]["real_world_combined"]
+        self.cases = {y: self.tests["C11"]["cases"][f"real_world_{y}"] for y in ("2015", "2019", "2011")}
+        self.case = self.cases["2011"]
 
     def test_it_covers_every_measured_difference(self):
         differs = sorted(a["id"] for a in self.rc["assumptions"]
                          if a["verdict"] in ("looks_lower", "looks_higher") and a["size"]["basis"] != "not_measured")
         # If a verdict changes, this list changes and the case must be looked at again.
         self.assertEqual(differs, ["C04", "C05", "C11", "C13", "C16", "C19"])
-        self.assertTrue(ov.run_ready(self.case))
-        self.assertTrue(self.case["real_world_combined"])
+        for y, c in self.cases.items():
+            self.assertTrue(ov.run_ready(c), y)
+            self.assertEqual(c["real_world_combined"], y)
+
+    def test_weather_years(self):
+        # Isaac, 17 Dec 2026, 11:15 am: the median year (2015) for the main figure, the cheapest (2019) and CSIRO's 2011 for the range.
+        import json
+        site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+        c08 = [a for a in site["assumptions"] if a["id"] == "C08"][0]
+        years = {c["case"]: c["change_pct"] for c in c08["cases"] if c["case"].isdigit()}
+        years["2011"] = 0.0
+        order = sorted(years, key=years.get)
+        self.assertEqual((order[0], order[-1]), ("2019", "2011"))           # cheapest and dearest on record
+        others = [y for y in order if y != "2011"]
+        self.assertIn("2015", others[len(others) // 2 - 1:len(others) // 2 + 1])  # a middle year of the other 14
+        for y, c in self.cases.items():
+            self.assertEqual(c.get("weather_year", "2011"), y)
+            rest = {k: v for k, v in c.items() if k not in ("weather_year", "label", "intent", "note", "real_world_combined")}
+            self.assertEqual(rest, {k: v for k, v in self.case.items() if k not in ("label", "intent", "note", "real_world_combined")}, y)
 
     def test_it_is_its_parts_together(self):
         c, t = self.case, self.tests
@@ -212,7 +230,7 @@ class CombinedRealWorld(unittest.TestCase):
                                       "gas_generation_cap_mwh": t["C13"]["cases"]["supply_cap"]["model"]["gas_generation_cap_mwh"]})
         # No nuclear, and nothing beyond the parts: CSIRO's settings everywhere else.
         self.assertFalse([ch for ch in c["changes"] if ch.get("param") in ("FuelAllowed_int", "FOAKProjCap", "ElecConvCapCost")])
-        self.assertFalse(c.get("weather_year") or c.get("weather_years") or c.get("traces"))
+        self.assertFalse(c.get("weather_year") or c.get("weather_years") or c.get("traces"))  # the 2011 run; the others differ only in weather year
 
     def test_transmission_scalings_compound(self):
         # C11's record and C05's 4% finance are two scalings of the same costs: applied in order, they multiply.
