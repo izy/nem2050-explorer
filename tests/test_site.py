@@ -222,9 +222,77 @@ class WhatMattersMost(unittest.TestCase):
         for g in named:
             self.assertGreaterEqual(by_group[g], 20.0, g)  # "a fifth or more"
 
-    def test_the_named_smallest_barely_matter(self):
-        small = {i for i, v in self.size.items() if v <= 1.2}  # "about 1% or less"
+    def test_the_named_smallest_moved_it_least(self):
+        # Isaac, 17 Dec 2026, 11:15 am: nothing is said to "barely matter" unless it has been measured against the
+        # record; the tests tab names what moved it least in our tests, leaving out what isn't measured yet (C06).
+        rc = json.loads((SITE / "data" / "reality.json").read_text())
+        unmeasured = {c["id"] for c in rc["cards"] if c["size"]["basis"] == "not_measured"}
+        small = {i for i, v in self.size.items() if v <= 1.2} - unmeasured  # "about 1% or less"
         self.assertEqual(small, set(self.wm["least"]["ids"]))
+        self.assertIn("C06", unmeasured)
+        html = (SITE / "index.html").read_text()
+        section = html[html.index('<section id="matters"'):html.index('<section id="start"')]
+        self.assertNotIn("barely", (json.dumps(self.wm) + section).lower())
+
+    def test_two_tabs_real_world_first(self):
+        html = (SITE / "index.html").read_text()
+        section = html[html.index('<section id="matters"'):html.index('<section id="start"')]
+        self.assertNotIn("Ranked by our widest tests", html)
+        tabs = self.wm["tabs"]
+        self.assertIn(f'aria-selected="true">{tabs["real_world"]}</button>', section)
+        self.assertIn(f'aria-selected="false" tabindex="-1">{tabs["tests"]}</button>', section)
+        rw, tests = section.index('id="panel-rw"'), section.index('id="panel-tests"')
+        self.assertLess(rw, tests)
+        self.assertIn('id="rw-matters"', section[rw:tests])
+        self.assertIn('id="matters-chart"', section[tests:])
+        self.assertIn('id="key-lines"', section[tests:])
+        self.assertIn("hidden>", section[tests:section.index(">", tests) + 8])
+        # The combined answer comes before both tabs.
+        self.assertLess(section.index('id="combined"'), section.index('role="tablist"'))
+
+    def test_the_combined_answer(self):
+        # Isaac, 17 Dec 2026, 11:15 am: the combined case at a middle weather year (2015), with 2019 and CSIRO's 2011 for
+        # the range; "being worked out" until all three pass the checks.
+        sys.path.insert(0, str(ROOT / "models" / "pyomo"))
+        import overrides as ov
+        tests = ov.load()["tests"]
+        cm = self.wm["combined"]
+        self.assertEqual({k: (c["case"], c["weather_year"]) for k, c in cm["cases"].items()},
+                         {"main": ("C11:real_world_2015", "2015"), "low": ("C11:real_world_2019", "2019"), "high": ("C11:real_world_2011", "2011")})
+        for c in cm["cases"].values():
+            t, k = c["case"].split(":")
+            self.assertEqual(tests[t]["cases"][k].get("weather_year", "2011"), c["weather_year"])
+        res = self.site["combined"]
+        if not all(c.get("result") for c in cm["cases"].values()):
+            self.assertEqual(res, {"status": "being_worked_out"})
+        if res["status"] == "worked_out":
+            costs = [res[k]["average_cost"] for k in ("main", "low", "high")]
+            self.assertEqual(res["range"], [min(costs), max(costs)])
+        self.assertEqual(cm["pending"], "being worked out")
+
+    def test_the_combined_answer_needs_all_three_to_pass(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import build_site as bs
+        content = json.loads((ROOT / "data" / "site" / "content.json").read_text())
+        spec = content["site"]["what_matters"]["combined"]["cases"]
+        for c, pct in zip(spec.values(), (3.0, 1.0, 5.0)):
+            c["result"] = f"x/{c['weather_year']}.json"
+        base = {"average_cost": 100.0}
+        def fake(path, test, case, base_, names, fail=None):
+            if fail and case == fail:
+                raise bs.NotPublishable("held")
+            pct = {"real_world_2015": 3.0, "real_world_2019": 1.0, "real_world_2011": 5.0}[case]
+            return {"change_pct": pct, "average_cost_from_published": 100.0 + pct, "run": f"{path}#{test}/{case}"}
+        real = bs.trial_case
+        try:
+            bs.trial_case = fake
+            got = bs.combined_case(content, base, ROOT, [])
+            self.assertEqual(got["status"], "worked_out")
+            self.assertEqual((got["main"]["average_cost"], got["range"]), (103.0, [101.0, 105.0]))
+            bs.trial_case = lambda *a: fake(*a, fail="real_world_2019")
+            self.assertEqual(bs.combined_case(content, base, ROOT, []), {"status": "being_worked_out"})
+        finally:
+            bs.trial_case = real
 
     def test_how_we_know_and_the_second_button(self):
         html = (SITE / "index.html").read_text()

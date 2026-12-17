@@ -414,8 +414,31 @@ function caseResult(c, groups) {
   return box;
 }
 
-// 0. What matters most: three plain lines, then the eight assumptions that move the cost furthest,
-// each as one bar from its lowest to its highest double-checked result.
+// 0. What matters most (Isaac, 17 December 2026, 11:15 am): the combined real-world answer first, then
+// two tabs. "Against the real world" ranks the assumptions by the reality-check page's own sizes and
+// sections; "How far our tests moved it" keeps the widest-tests chart and its two lines.
+function drawCombined(data) {
+  const cm = data.site.what_matters && data.site.what_matters.combined;
+  const v = document.getElementById("combined-v");
+  if (!cm || !v) return;
+  fill("combined-lead", cm.lead);
+  const res = data.combined || { status: "being_worked_out" };
+  v.textContent = "";
+  if (res.status === "worked_out") {
+    v.append(el("strong", {}, `$${fmt(res.main.average_cost, 1)} per MWh`),
+      document.createTextNode(` (from $${fmt(res.range[0], 1)} to $${fmt(res.range[1], 1)} depending on the weather year)`));
+    v.classList.remove("pending");
+  } else {
+    v.append(document.createTextNode(cm.pending));
+    v.classList.add("pending");
+  }
+  document.getElementById("combined-what").textContent = `${cm.what} CSIRO's own figure is $${fmt(data.base.average_cost, 1)} per MWh.`;
+  document.getElementById("combined-inc-h").textContent = cm.included_lead;
+  const ul = document.getElementById("combined-inc");
+  ul.textContent = "";
+  cm.included.forEach((t) => ul.append(el("li", {}, t)));
+  document.getElementById("combined-weather").textContent = cm.weather;
+}
 function drawKeyLines(data) {
   const wm = data.site.what_matters;
   const ul = document.getElementById("key-lines");
@@ -426,11 +449,123 @@ function drawKeyLines(data) {
     li.append(el("strong", {}, k.lead), document.createTextNode(` ${k.line}`));
     ul.append(li);
   });
-  const li = el("li");
-  const a = el("a", { href: "reality-check.html" });
-  a.append(el("strong", {}, wm.real_world.lead));
-  li.append(a, document.createTextNode(` ${wm.real_world.line}`));
-  ul.append(li);
+}
+const RW_BASIS = { at_record: "at the record", record_range: "across the record's range", gencost_range: "GenCost's own range" };
+// One bar per assumption, from CSIRO's cost (0) to the furthest effect, as a share of the 70% grid's cost.
+// An end that is a slider estimate (labelled "about" on the reality page) is drawn dashed.
+function rwPieces(c) {
+  const lo = c.size.low_pct, hi = c.size.high_pct, est = c.size.about_ends || [];
+  const pub = [];
+  if (!est.includes("low")) pub.push(lo);
+  if (!est.includes("high")) pub.push(hi);
+  const fmin = Math.min(0, lo, hi), fmax = Math.max(0, lo, hi);
+  const smin = Math.min(0, ...pub), smax = Math.max(0, ...pub);
+  const cuts = [...new Set([fmin, smin, 0, smax, fmax])].sort((a, b) => a - b);
+  const out = [];
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    const a = cuts[k], b = cuts[k + 1];
+    if (b - a <= 0) continue;
+    out.push({ a, b, side: b <= 0 ? "down" : "up", pale: a < smin || b > smax });
+  }
+  return out;
+}
+function rwBlock(cards, data, label) {
+  const ext = Math.max(0.5, ...cards.map((c) => Math.max(Math.abs(c.size.low_pct), Math.abs(c.size.high_pct)))) * 1.08;
+  const pos = (v) => (v + ext) / (2 * ext) * 100;
+  const box = el("div", { class: "matters rw", role: "img",
+    "aria-label": `${label}: ` + cards.map((c) => `${c.title} ${c.size_text}, ${RW_BASIS[c.size.basis]}`).join("; ") });
+  const head = el("div", { class: "mrow mhead", "aria-hidden": "true" });
+  const ht = el("span", { class: "mtrack" });
+  ht.append(el("span", { class: "dir left" }, "\u2190 cheaper"), el("span", { class: "dir mid" }, `$${fmt(data.base.average_cost, 1)}`), el("span", { class: "dir right" }, "dearer \u2192"));
+  head.append(el("span"), ht);
+  box.append(head);
+  let pale = false;
+  cards.forEach((c) => {
+    const row = el("a", { class: "mrow", href: `reality-check.html#rc-${c.id}` });
+    const name = el("span", { class: "mname" });
+    name.append(el("span", { class: "mt" }, c.title), document.createTextNode(" "), el("span", { class: "msize" }, c.size_text),
+      document.createTextNode(" "), el("span", { class: "mbasis" }, RW_BASIS[c.size.basis]));
+    row.append(name);
+    const tr = el("span", { class: "mtrack" });
+    rwPieces(c).forEach((p) => {
+      const b = el("span", { class: `tbar ${p.side}${p.pale ? " pale" : ""}` });
+      b.style.left = `${pos(p.a)}%`; b.style.width = `${pos(p.b) - pos(p.a)}%`;
+      tr.append(b);
+      pale = pale || p.pale;
+    });
+    row.append(tr);
+    box.append(row);
+  });
+  return { box, pale };
+}
+function drawRealWorld(host, data) {
+  const rw = data.reality;
+  if (!rw) {
+    host.append(el("p", { class: "notice" }, "The comparison with the real world could not be loaded. Try reloading the page."));
+    return;
+  }
+  const byId = Object.fromEntries(rw.cards.map((c) => [c.id, c]));
+  rw.sections.forEach((sec) => {
+    const cards = sec.ids.map((i) => byId[i]).filter(Boolean);
+    if (!cards.length) return;
+    if (sec.key === "main" || sec.key === "nuclear") {
+      const fig = el("figure", { class: "chart rw-sec" });
+      if (sec.key !== "main") fig.append(el("h3", { class: "rw-h" }, sec.title));
+      fig.append(el("p", { class: "rw-note" }, sec.note));
+      const { box, pale } = rwBlock(cards, data, sec.title);
+      fig.append(box);
+      const notes = ["Each bar runs from CSIRO's cost to the furthest effect, as a share of the 70% grid's cost. Tap one for its record."];
+      if (pale) notes.push("A dashed end is an estimate until a run backs it.");
+      fig.append(el("figcaption", {}, notes.join(" ")));
+      fig.append(tableView("Show as a table", ["Assumption", "Effect", "Measured"],
+        cards.map((c) => [c.title, c.size_text, RW_BASIS[c.size.basis]])));
+      host.append(fig);
+    } else if (sec.key === "small") {
+      const d = el("details", { class: "more rw-fold" });
+      d.append(el("summary", {}, `${sec.title}: ${cards.length} assumptions`));
+      d.append(el("p", { class: "rw-note" }, sec.note));
+      const ul = el("ul", { class: "rw-list" });
+      cards.forEach((c) => {
+        const li = el("li");
+        li.append(el("a", { href: `reality-check.html#rc-${c.id}` }, c.title), document.createTextNode(" "), el("span", { class: "msize" }, c.size_text));
+        ul.append(li);
+      });
+      d.append(ul);
+      host.append(d);
+    } else {
+      const div = el("div", { class: "rw-sec" });
+      div.append(el("h3", { class: "rw-h" }, sec.title), el("p", { class: "rw-note" }, sec.note));
+      const ul = el("ul", { class: "rw-list" });
+      cards.forEach((c) => {
+        const li = el("li");
+        li.append(el("a", { href: `reality-check.html#rc-${c.id}` }, c.title), document.createTextNode(" "), el("span", { class: "mbasis" }, c.size_text));
+        ul.append(li);
+      });
+      div.append(ul);
+      host.append(div);
+    }
+  });
+}
+function setupTabs() {
+  const tabs = [...document.querySelectorAll('#matters [role="tab"]')];
+  const show = (t, focus) => {
+    tabs.forEach((x) => {
+      const on = x === t;
+      x.setAttribute("aria-selected", on ? "true" : "false");
+      x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) t.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => show(t, false));
+    t.addEventListener("keydown", (e) => {
+      const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (k === undefined) return;
+      e.preventDefault();
+      show(tabs[(k + tabs.length) % tabs.length], true);
+    });
+  });
 }
 function drawMatters(fig, data) {
   const base = data.base.average_cost;
@@ -589,7 +724,9 @@ function render(data) {
   document.getElementById("site-title-note").textContent = site.title_note ? `(${site.title_note})` : "";
   document.getElementById("repo-link").href = site.repository;
   document.querySelectorAll(".repo-link").forEach((a) => { a.href = site.repository; });
+  drawCombined(data);
   drawKeyLines(data);
+  setupTabs();
   drawCards(data);
   drawCharts(data);
   openFromHash();
@@ -618,7 +755,7 @@ function render(data) {
   } else if (jump) jump.classList.add("shown");
 }
 function drawCharts(data) {
-  const figs = [["matters-chart", drawMatters], ["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
+  const figs = [["rw-matters", drawRealWorld], ["matters-chart", drawMatters], ["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
   figs.forEach(([id, draw]) => {
     const f = document.getElementById(id);
     if (!f) return;

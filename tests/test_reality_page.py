@@ -122,9 +122,14 @@ class RealityPage(unittest.TestCase):
             self.assertEqual(c["size_text"].count("about "), len(c["size"]["about_ends"]), c["id"])
             self.assertTrue(c["verdict_label"], c["id"])
 
-    def test_home_page_says_how_its_chart_is_ranked(self):
+    def test_home_page_ranks_by_the_same_data(self):
+        # Isaac, 17 Dec 2026, 11:15 am: the home page's first tab is ranked by this page's sizes, from this page's data.
         index = (SITE / "index.html").read_text()
-        self.assertIn("Ranked by our widest tests, not by what's likely.", index)
+        app = (SITE / "assets" / "app.js").read_text()
+        self.assertNotIn("Ranked by our widest tests", index)
+        self.assertIn('aria-selected="true">Against the real world</button>', index)
+        self.assertIn("rw.sections.forEach", app)
+        self.assertIn('fetch("data/reality.json"', app)
 
     def test_plain_words_for_the_public(self):
         text = json.dumps(self.page) + (SITE / "reality-check.html").read_text()
