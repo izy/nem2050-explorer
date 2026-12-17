@@ -10,7 +10,12 @@
       "combined": {
         "lead": "Going by the real world, all at once",
         "pending": "being worked out",
-        "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in a middle weather year, with everything else at CSIRO's settings and no nuclear.",
+        "case": {
+          "case": "C11:real_world_2011",
+          "result": "data/results/slider-p6/results.json"
+        },
+        "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011), with everything else at CSIRO's settings and no nuclear.",
+        "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}) and gas power to its 2022 level ({C13/supply_cap}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
         "included_lead": "What's set to the record",
         "included": [
           "Transmission lines at what recent projects have cost, in today's money",
@@ -20,24 +25,7 @@
           "Gas power held to its 2022 level",
           "Pumped hydro at what recent schemes are costing"
         ],
-        "weather": "The main figure uses 2015's weather, a middle year. The range runs from 2019, the cheapest of the 15 years on record, to 2011, CSIRO's own year and the dearest.",
-        "cases": {
-          "main": {
-            "case": "C11:real_world_2015",
-            "weather_year": "2015",
-            "result": null
-          },
-          "low": {
-            "case": "C11:real_world_2019",
-            "weather_year": "2019",
-            "result": null
-          },
-          "high": {
-            "case": "C11:real_world_2011",
-            "weather_year": "2011",
-            "result": null
-          }
-        }
+        "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record."
       },
       "tabs": {
         "real_world": "Against the real world",

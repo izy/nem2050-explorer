@@ -252,46 +252,54 @@ class WhatMattersMost(unittest.TestCase):
         self.assertLess(section.index('id="combined"'), section.index('role="tablist"'))
 
     def test_the_combined_answer(self):
-        # The combined case at a middle weather year (2015), with 2019 and CSIRO's 2011 for
-        # the range; "being worked out" until all three pass the checks.
+        # Every measured real-world assumption at once, at CSIRO's own weather year (2011, the base's year), so it
+        # compares like for like with the base; the weather is a separate line and never added in.
         sys.path.insert(0, str(ROOT / "models" / "pyomo"))
         import overrides as ov
         tests = ov.load()["tests"]
         cm = self.wm["combined"]
-        self.assertEqual({k: (c["case"], c["weather_year"]) for k, c in cm["cases"].items()},
-                         {"main": ("C11:real_world_2015", "2015"), "low": ("C11:real_world_2019", "2019"), "high": ("C11:real_world_2011", "2011")})
-        for c in cm["cases"].values():
-            t, k = c["case"].split(":")
-            self.assertEqual(tests[t]["cases"][k].get("weather_year", "2011"), c["weather_year"])
+        self.assertEqual(cm["case"]["case"], "C11:real_world_2011")
+        self.assertNotIn("weather_year", tests["C11"]["cases"]["real_world_2011"])
+        self.assertNotIn("real_world_2015", json.dumps(cm))
+        self.assertNotIn("real_world_2019", json.dumps(cm))
         res = self.site["combined"]
-        if not all(c.get("result") for c in cm["cases"].values()):
-            self.assertEqual(res, {"status": "being_worked_out"})
-        if res["status"] == "worked_out":
-            costs = [res[k]["average_cost"] for k in ("main", "low", "high")]
-            self.assertEqual(res["range"], [min(costs), max(costs)])
-        self.assertEqual(cm["pending"], "being worked out")
+        cards = {f"{a['id']}/{c['case']}": c.get("change_pct") for a in self.site["assumptions"] for c in a["cases"]}
+        years = [cards[f"C08/{y}"] for y in range(2012, 2026)]
+        self.assertIn(f"comes out {abs(max(years)):.1f}% to {abs(min(years)):.1f}% cheaper than 2011", res["weather"])
+        if not cm["case"].get("result"):
+            self.assertEqual(res["status"], "being_worked_out")
+            return
+        self.assertEqual(res["status"], "worked_out")
+        run = json.loads((ROOT / cm["case"]["result"]).read_text())
+        c = [x for a in run["assumptions"] for x in a["cases"] if x.get("case") == "real_world_2011"][0]
+        self.assertEqual(c["publish"], "yes")
+        ch = c["change_vs_base"]
+        pct = ch["average_cost_per_mwh"] / (c["result"]["average_cost_per_mwh"] - ch["average_cost_per_mwh"]) * 100
+        self.assertAlmostEqual(res["change_pct"], round(pct, 3), places=3)
+        self.assertAlmostEqual(res["average_cost"], round(self.site["base"]["average_cost"] * (1 + pct / 100), 2), places=2)
+        # Each number in the explanation is the named card's, as the page shows it.
+        for key in re.findall(r"\{([A-Z0-9]+/[a-z0-9_]+)\}", cm["why"]):
+            v = cards[key]
+            self.assertIn(("\u2212" if v < 0 else "+") + f"{abs(v):.1f}%", res["why"], key)
+        self.assertIn(f"move the cost by +{res['change_pct']:.1f}%", res["why"])
 
-    def test_the_combined_answer_needs_all_three_to_pass(self):
+    def test_the_combined_answer_needs_its_run_to_pass(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         import build_site as bs
         content = json.loads((ROOT / "data" / "site" / "content.json").read_text())
-        spec = content["site"]["what_matters"]["combined"]["cases"]
-        for c, pct in zip(spec.values(), (3.0, 1.0, 5.0)):
-            c["result"] = f"x/{c['weather_year']}.json"
-        base = {"average_cost": 100.0}
-        def fake(path, test, case, base_, names, fail=None):
-            if fail and case == fail:
-                raise bs.NotPublishable("held")
-            pct = {"real_world_2015": 3.0, "real_world_2019": 1.0, "real_world_2011": 5.0}[case]
-            return {"change_pct": pct, "average_cost_from_published": 100.0 + pct, "run": f"{path}#{test}/{case}"}
+        content["site"]["what_matters"]["combined"]["case"]["result"] = "x/results.json"
+        assumptions = self.site["assumptions"]
         real = bs.trial_case
         try:
-            bs.trial_case = fake
-            got = bs.combined_case(content, base, ROOT, [])
-            self.assertEqual(got["status"], "worked_out")
-            self.assertEqual((got["main"]["average_cost"], got["range"]), (103.0, [101.0, 105.0]))
-            bs.trial_case = lambda *a: fake(*a, fail="real_world_2019")
-            self.assertEqual(bs.combined_case(content, base, ROOT, []), {"status": "being_worked_out"})
+            bs.trial_case = lambda *a: {"change_pct": 0.473, "average_cost_from_published": 128.0, "run": "x"}
+            got = bs.combined_case(content, {"average_cost": 127.4}, ROOT, [], assumptions)
+            self.assertEqual((got["status"], got["average_cost"]), ("worked_out", 128.0))
+            def held(*a):
+                raise bs.NotPublishable("held")
+            bs.trial_case = held
+            got = bs.combined_case(content, {"average_cost": 127.4}, ROOT, [], assumptions)
+            self.assertEqual(got["status"], "being_worked_out")
+            self.assertIn("cheaper than 2011", got["weather"])  # the weather line stands on its own
         finally:
             bs.trial_case = real
 
