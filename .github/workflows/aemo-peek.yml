@@ -1,0 +1,35 @@
+name: aemo-peek
+
+# By hand: looks inside NEMWEB report folders (file counts and dates; the tables in the newest file of
+# each) to choose a source before building on it. Stores nothing, no secrets. scripts/aemo_peek.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: "Folder and file-name pattern pairs, space-separated"
+        required: true
+        default: "Reports/Current/Daily_Reports/ ^PUBLIC_DAILY_ Reports/Current/Next_Day_Actual_Gen/ ^PUBLIC_NEXT_DAY_ACTUAL_GEN_ Reports/Current/DispatchIS_Reports/ ^PUBLIC_DISPATCHIS_ Reports/Current/Dispatch_SCADA/ ^PUBLIC_DISPATCHSCADA_"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aemo-peek
+  cancel-in-progress: false
+
+jobs:
+  peek:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Peek
+        env:
+          ARGS: ${{ inputs.args }}
+        run: |
+          read -ra a <<< "$ARGS"
+          python3 -I scripts/aemo_peek.py "${a[@]}"
