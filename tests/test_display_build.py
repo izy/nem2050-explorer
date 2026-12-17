@@ -301,6 +301,17 @@ class Guards(unittest.TestCase):
             build.run(*self.args, now=NOW)
         self.assertIn("notes/stray.html", str(cm.exception))
 
+    def test_older_files_without_a_last_changed_time(self):
+        # Some of AEMO's older files have no LASTCHANGED column; the build keeps one copy of each row anyway.
+        import duckdb
+        con = duckdb.connect()
+        for path in Path(self.raw.root, "parquet", "DISPATCH_UNIT_SCADA").rglob("*.parquet"):
+            con.execute(f"COPY (SELECT * EXCLUDE (LASTCHANGED) FROM read_parquet('{path}')) TO '{path}.tmp' (FORMAT parquet)")
+            os.replace(f"{path}.tmp", path)
+        build._COLUMNS.clear()
+        rec = build.run(*self.args, now=NOW)
+        self.assertEqual(rec["written"]["day"], 5)
+
     def test_size_guard(self):
         old = build.SITE_GUARD_BYTES
         build.SITE_GUARD_BYTES = 10

@@ -141,6 +141,28 @@ def withheld(path: str = WITHHELD) -> set[str]:
         return set()
 
 
+_COLUMNS: dict[tuple[str, str], set[str]] = {}
+
+
+def columns(root: str, table: str) -> set[str]:
+    """The columns of a stored table, across every version of its files."""
+    key = (root, table)
+    if key not in _COLUMNS:
+        import duckdb
+
+        if not has_table(root, table):
+            return set()
+        rows = duckdb.connect().execute(f"DESCRIBE SELECT * FROM read_parquet('{root}/parquet/{table}/*/*/*.parquet', "
+                                        "hive_partitioning=true, union_by_name=true)").fetchall()
+        _COLUMNS[key] = {r[0] for r in rows}
+    return _COLUMNS[key]
+
+
+def newest(root: str, table: str) -> str:
+    """ORDER BY for keeping the newest copy of a row: by LASTCHANGED where the files have it (some older ones don't)."""
+    return "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in columns(root, table) else ""
+
+
 def fuel_case(col: str) -> str:
     whens = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in FUEL_GROUP.items())
     return f"CASE lower(trim(coalesce({col}, ''))) {whens} ELSE 'other' END"
@@ -153,14 +175,14 @@ def day_sql(root: str) -> str:
     return f"""
 WITH price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1),
 rs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand, -NETINTERCHANGE AS net_imports
   FROM {p('DISPATCHREGIONSUM')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
 scada AS (
   SELECT SETTLEMENTDATE AS t, DUID, SCADAVALUE AS mw FROM {p('DISPATCH_UNIT_SCADA')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {newest(root, 'DISPATCH_UNIT_SCADA')}) = 1),
 gens AS (
   SELECT DUID, GENSETID FROM {p('DUALLOC')}
   QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
@@ -196,7 +218,7 @@ FROM {p}
 WHERE REGIONID IN ({", ".join(f"'{r}'" for r in REGIONS)})
   AND CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)
 QUALIFY row_number() OVER (PARTITION BY INTERVAL_DATETIME, REGIONID
-                           ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC, LASTCHANGED DESC) = 1
+                           ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC{", LASTCHANGED DESC" if "LASTCHANGED" in columns(root, "ROOFTOP_PV_ACTUAL") else ""}) = 1
 ORDER BY region, t
 """
 
@@ -213,10 +235,10 @@ def price_sql(root: str, trading: bool) -> str:
     half = f"""
 ,tp AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('TRADINGPRICE')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGPRICE')}) = 1),
 trs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('TRADINGREGIONSUM')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGREGIONSUM')}) = 1),
 d30 AS (
   SELECT CAST(tp.t - INTERVAL 1 MINUTE AS DATE) AS day, tp.region, count(*) AS n30,
          sum(tp.price * trs.demand) / 2 AS pe30, sum(trs.demand) / 2 AS e30
@@ -228,10 +250,10 @@ d30 AS (
     return f"""
 WITH price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1),
 rs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('DISPATCHREGIONSUM')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
 d5 AS (
   SELECT CAST(price.t - INTERVAL 1 MINUTE AS DATE) AS day, price.region, count(*) AS n5,
          avg(price.price) AS avg5, max(price.price) AS max5, min(price.price) AS min5,
@@ -251,13 +273,13 @@ def link_sql(root: str) -> str:
 WITH ic AS (
   SELECT SETTLEMENTDATE AS t, INTERCONNECTORID AS id, MWFLOW AS flow, EXPORTLIMIT AS export_limit, IMPORTLIMIT AS import_limit
   FROM {p('DISPATCHINTERCONNECTORRES')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID {newest(root, 'DISPATCHINTERCONNECTORRES')}) = 1),
 ends AS (
   SELECT INTERCONNECTORID AS id, REGIONFROM AS rfrom, REGIONTO AS rto FROM {p('INTERCONNECTOR')}
-  QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID {newest(root, 'INTERCONNECTOR')}) = 1),
 price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1)
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1)
 SELECT CAST(ic.t - INTERVAL 1 MINUTE AS DATE) AS day, ic.t, ic.id, e.rfrom, e.rto, ic.flow, ic.export_limit, ic.import_limit,
        pf.price AS price_from, pt.price AS price_to
 FROM ic JOIN ends e USING (id)
@@ -277,7 +299,7 @@ def link_ends(root: str) -> dict[str, tuple[str, str]]:
     con = duckdb.connect()
     rows = con.execute(f"""SELECT INTERCONNECTORID, REGIONFROM, REGIONTO
         FROM read_parquet('{root}/parquet/INTERCONNECTOR/*/*/*.parquet', hive_partitioning=true, union_by_name=true)
-        QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+        QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID {newest(root, "INTERCONNECTOR")}) = 1""").fetchall()
     return {i: (f, to) for i, f, to in rows}
 
 

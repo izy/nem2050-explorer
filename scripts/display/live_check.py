@@ -55,11 +55,11 @@ def files_by_interval(store: str, days: list[date]):
     con.executemany("INSERT INTO days VALUES (?)", [(d,) for d in days])
     within = "CAST(SETTLEMENTDATE - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)"
     price = con.execute(f"""SELECT SETTLEMENTDATE, REGIONID, INTERVENTION, RRP FROM {p('DISPATCHPRICE')} WHERE {within}
-        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID, INTERVENTION ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID, INTERVENTION {build.newest(root, 'DISPATCHPRICE')}) = 1""").fetchall()
     rs = con.execute(f"""SELECT SETTLEMENTDATE, REGIONID, INTERVENTION, TOTALDEMAND, NETINTERCHANGE FROM {p('DISPATCHREGIONSUM')} WHERE {within}
-        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID, INTERVENTION ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID, INTERVENTION {build.newest(root, 'DISPATCHREGIONSUM')}) = 1""").fetchall()
     scada = con.execute(f"""SELECT SETTLEMENTDATE, DUID, SCADAVALUE FROM {p('DISPATCH_UNIT_SCADA')} WHERE {within}
-        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, 'DISPATCH_UNIT_SCADA')}) = 1""").fetchall()
     by: dict[datetime, dict[str, list[str]]] = {}
     for t, reg, iv, rrp in price:
         by.setdefault(t, {"p": [], "r": [], "s": []})["p"].append(f"D,DISPATCH,PRICE,5,{stamp(t)},1,{reg},0,{iv},{rrp}")
