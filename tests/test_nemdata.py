@@ -97,17 +97,18 @@ class Settings(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    def test_hidden_from_search_engines(self):
-        self.assertEqual((PUBLIC / "robots.txt").read_text(encoding="utf-8").split(), ["User-agent:", "*", "Disallow:", "/"])
+    def test_open_to_search_engines_but_not_the_data_files(self):
+        self.assertEqual((PUBLIC / "robots.txt").read_text(encoding="utf-8").split(), ["User-agent:", "*", "Allow:", "/", "Disallow:", "/data/"])
         headers = (PUBLIC / "_headers").read_text(encoding="utf-8")
-        self.assertIn("X-Robots-Tag: noindex", headers)
+        self.assertNotIn("X-Robots-Tag", headers, "the pages may be indexed")
+        self.assertIn('"X-Robots-Tag": "noindex, nofollow"', (SITE / "src" / "index.js").read_text(encoding="utf-8"), "the data files may not")
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
         self.assertEqual([p.name for p in pages], ["404.html", "index.html", "links.html", "prices.html", "publish.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            self.assertIn('<meta name="robots" content="noindex, nofollow">', html, p.name)
+            self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in own], p.name)
