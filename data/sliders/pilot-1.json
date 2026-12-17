@@ -338,6 +338,27 @@
     "C01:csiro_tx_1_5_price_100",
     "C01:csiro_renewables_m0_5_price_100"
    ]
+  },
+  "batch_p7": {
+   "about": "Slider batch P7 (17 December 2026): firm up the estimate where it is weakest (a carbon price with no share target), transmission and build costs with a carbon price, plant lives with nuclear and a carbon price, and several sliders moved at once; six stored, eight held back (data/sliders/pilot-1.json)",
+   "stored": [
+    "C11:tx_2_price_100",
+    "C12:renewables_high_price_100",
+    "C20:price_75_gas_low",
+    "C20:price_35_gas_high",
+    "C01:csiro_by_record_price_150",
+    "C11:tx_0_75_renewables_high_gas_high"
+   ],
+   "held_back": [
+    "C11:tx_1_5_price_50",
+    "C12:renewables_m0_5_price_150",
+    "C20:price_100_gas_13_r5",
+    "C20:price_40_gas_15_5",
+    "C01:csiro_by_record_price_100",
+    "C11:tx_1_5_renewables_m0_5_r5_gas_15",
+    "C11:tx_1_25_renewables_p0_5_by_record",
+    "C02:cost_15000_tx_1_5_renewables_m0_5_price_100"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -1505,6 +1526,142 @@
     "carbon": 100.0
    },
    "source": "batch P6"
+  },
+  "C11:tx_2_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "tx": 2.0,
+    "carbon": 100.0
+   },
+   "source": "batch P7"
+  },
+  "C12:renewables_high_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "renewables": 1.0,
+    "carbon": 100.0
+   },
+   "source": "batch P7"
+  },
+  "C20:price_75_gas_low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 75.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P7"
+  },
+  "C20:price_35_gas_high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 35.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P7"
+  },
+  "C01:csiro_by_record_price_150": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "life": "by_record",
+    "carbon": 150.0
+   },
+   "source": "batch P7"
+  },
+  "C11:tx_0_75_renewables_high_gas_high": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "tx": 0.75,
+    "renewables": 1.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P7"
+  },
+  "C11:tx_1_5_price_50": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.5,
+    "carbon": 50.0
+   },
+   "source": "batch P7"
+  },
+  "C12:renewables_m0_5_price_150": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "renewables": -0.5,
+    "carbon": 150.0
+   },
+   "source": "batch P7"
+  },
+  "C20:price_100_gas_13_r5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 100.0,
+    "gas": 13.0,
+    "rate": 0.05
+   },
+   "source": "batch P7"
+  },
+  "C20:price_40_gas_15_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 40.0,
+    "gas": 15.5
+   },
+   "source": "batch P7"
+  },
+  "C01:csiro_by_record_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "life": "by_record",
+    "carbon": 100.0
+   },
+   "source": "batch P7"
+  },
+  "C11:tx_1_5_renewables_m0_5_r5_gas_15": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.5,
+    "renewables": -0.5,
+    "rate": 0.05,
+    "gas": 15.0
+   },
+   "source": "batch P7"
+  },
+  "C11:tx_1_25_renewables_p0_5_by_record": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.25,
+    "renewables": 0.5,
+    "life": "by_record"
+   },
+   "source": "batch P7"
+  },
+  "C02:cost_15000_tx_1_5_renewables_m0_5_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "nuclear_cost": 15000000.0,
+    "tx": 1.5,
+    "renewables": -0.5,
+    "carbon": 100.0
+   },
+   "source": "batch P7"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
