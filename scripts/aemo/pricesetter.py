@@ -179,9 +179,11 @@ def parse_day(path: str) -> tuple[list[tuple], dict]:
     m = FILE.match(os.path.basename(path))
     trading = datetime.strptime(m.group(1), "%Y%m%d").date()
     rows, surprises, files, empty = [], set(), 0, 0
+    by_period: dict = {}  # interval end -> [(file name, its rows as a sorted tuple)]
     with zipfile.ZipFile(path) as z:
         for name in sorted(z.namelist()):
             files += 1
+            start = len(rows)
             root = ET.fromstring(z.read(name))
             if root.tag != "SolutionAnalysis":
                 surprises.add(f"root element {root.tag}")
@@ -203,8 +205,20 @@ def parse_day(path: str) -> tuple[list[tuple], dict]:
                              _num(el.get("BandCost"), float, "BandCost")))
                 n += 1
             empty += n == 0
+            for p in sorted({r[1] for r in rows[start:]}):
+                by_period.setdefault(p, []).append((name, tuple(sorted(map(str, (r for r in rows[start:] if r[1] == p))))))
+    # What the day's interval files cover: each should be one interval of this trading day, once.
+    first = datetime(trading.year, trading.month, trading.day, 4, 5)
+    want = {first + timedelta(minutes=5 * k) for k in range(INTERVALS_PER_DAY)}
+    several = {p: v for p, v in by_period.items() if len(v) > 1}
+    outside = sorted(p for p in by_period if p not in want)
     return rows, {"trading_day": trading.isoformat(), "files": files, "rows": len(rows), "files_without_rows": empty,
-                  "surprises": sorted(surprises)}
+                  "surprises": sorted(surprises),
+                  "intervals": {"covered": len(want & set(by_period)), "missing": [f"{p:%H:%M}" for p in sorted(want - set(by_period))][:24],
+                                "in_several_files": len(several),
+                                "in_several_files_identical": sum(len({rows_ for _, rows_ in v}) == 1 for v in several.values()),
+                                "several_examples": [[n for n, _ in v] for _, v in sorted(several.items())[:3]],
+                                "outside_the_day": [f"{p:%Y-%m-%d %H:%M}" for p in outside][:12]}}
 
 
 def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
@@ -215,8 +229,14 @@ def check_month(month: str, days: dict, rows: list[tuple]) -> dict:
     y, mo = int(month[:4]), int(month[5:7])
     want = [f"{month}-{d:02d}" for d in range(1, calendar.monthrange(y, mo)[1] + 1)]
     problems = [{"kind": "day missing", "day": d} for d in want if d not in days]
-    problems += [{"kind": "intervals", "day": d, "detail": f"{v['files']} of {INTERVALS_PER_DAY} interval files"}
-                 for d, v in sorted(days.items()) if v["files"] != INTERVALS_PER_DAY]
+    for d, v in sorted(days.items()):
+        iv = v.get("intervals", {})
+        if v["files"] != INTERVALS_PER_DAY or iv.get("in_several_files") or iv.get("outside_the_day") or iv.get("missing"):
+            problems.append({"kind": "intervals", "day": d, "detail": f"{v['files']} of {INTERVALS_PER_DAY} interval files",
+                             "covered": iv.get("covered"), "missing": iv.get("missing"),
+                             "in_several_files": iv.get("in_several_files"),
+                             "in_several_files_identical": iv.get("in_several_files_identical"),
+                             "several_examples": iv.get("several_examples"), "outside_the_day": iv.get("outside_the_day")})
     surprises = sorted({s for v in days.values() for s in v["surprises"]})
     energy: dict = {}
     for r in rows:
@@ -253,7 +273,7 @@ def load_month(month: str, src_dir: str, store_dir: str) -> dict:
     if not man.get("complete") or man.get("month") != month:
         raise ValueError(f"{month}: the fetch is not complete ({man.get('stopped') or man.get('refused')})")
     days, rows = {}, []
-    for f in man["files"]:
+    for f in man["files"]:  # (each day's interval detail is in the record; rows are stored as AEMO's files give them)
         path = os.path.join(src, f["name"])
         with open(path, "rb") as fh:
             data = fh.read()

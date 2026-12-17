@@ -129,7 +129,7 @@ from test_aemo_handoff import MemBucket  # noqa: E402
 REGIONS5 = ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")
 
 
-def day_zip(day: date, drop_file=None, no_energy=None) -> bytes:
+def day_zip(day: date, drop_file=None, no_energy=None, extra=()) -> bytes:
     """A NemPriceSetter day: 288 interval files, an energy setter per region (one joint, one constraint)."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -148,8 +148,11 @@ def day_zip(day: date, drop_file=None, no_energy=None) -> bytes:
                             f'RRNBandPrice="48" BandCost="50.5" />')
                 rows.append(f'<PriceSetting PeriodID="{end:%Y-%m-%dT%H:%M:%S}+10:00" RegionID="{reg}" Market="R6SE" '
                             f'Price="0.1" Unit="F1" DispatchedMarket="R6SE" BandNo="1" Increase="-1" RRNBandPrice="0.1" BandCost="-0.1" />')
-            z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00.xml",
-                       '<?xml version="1.0" encoding="UTF-8"?>\n<SolutionAnalysis>' + "".join(rows) + "</SolutionAnalysis>")
+            body = '<?xml version="1.0" encoding="UTF-8"?>\n<SolutionAnalysis>' + "".join(rows) + "</SolutionAnalysis>"
+            z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00.xml", body)
+            for tag, how in extra:  # a second file for this interval: the same rows, or a changed price
+                if tag == k:
+                    z.writestr(f"NEMPriceSetter_{day:%Y%m%d}{k:03d}00_rerun.xml", body if how == "same" else body.replace('Price="50.5"', 'Price="60.5"'))
     return buf.getvalue()
 
 
@@ -200,6 +203,14 @@ class Loading(unittest.TestCase):
         src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, drop_day=5, drop_file=7)
         rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
         self.assertEqual(sorted(p["kind"] for p in rec["problems"]), ["day missing", "intervals"])
+
+    def test_extra_interval_files_are_named(self):
+        src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28, extra=((5, "same"), (6, "changed")))
+        rec = pricesetter.load_month("2026-02", src, os.path.join(self.tmp, "store"))
+        (p,) = rec["problems"]
+        self.assertEqual((p["day"], p["detail"], p["covered"], p["missing"]), ("2026-02-02", "290 of 288 interval files", 288, []))
+        self.assertEqual((p["in_several_files"], p["in_several_files_identical"]), (2, 1))
+        self.assertIn("NEMPriceSetter_2026020200500_rerun.xml", p["several_examples"][0])
 
     def test_a_changed_file_or_an_incomplete_fetch_is_refused(self):
         src = fetched_month(os.path.join(self.tmp, "src"), "2026-02", 28)
