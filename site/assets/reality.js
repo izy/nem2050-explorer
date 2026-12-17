@@ -69,6 +69,20 @@ function card(c) {
   });
   rec.append(src);
   art.append(rec);
+  if (c.money && c.money.length) {
+    // Every record cost in 2026 money beside the figure as published (CSIRO's figures are in 2026 dollars).
+    const box = el("div", { class: "rc-money" });
+    box.append(el("p", { class: "rc-k" }, "In 2026 money"));
+    const ul = el("ul");
+    c.money.forEach((m) => {
+      const li = el("li");
+      li.append(el("span", {}, `${m.label}: `), el("strong", {}, m.now));
+      li.append(el("span", { class: "muted" }, ` (${m.then ? `${m.then}; ` : ""}${m.how})`));
+      ul.append(li);
+    });
+    box.append(ul);
+    art.append(box);
+  }
   art.append(verdictLine(c));
   const back = el("p", { class: "rc-back" });
   back.append(el("a", { href: `./#a-${c.id}` }, "See the results for this assumption"));
