@@ -57,8 +57,9 @@ NEEDED = {"DREGION": ("SETTLEMENTDATE", "REGIONID", "INTERVENTION", "RRP", "TOTA
 
 # Tolerances against the archive's rows for the same intervals. Price, demand and net interchange come
 # from the same dispatch run, so they should match to the cent and the hundredth of a MW. Unit output
-# is compared as totals: the share of the archive's output from units the report doesn't carry, and
-# the difference over the units both carry.
+# is compared as totals: the share of the archive's output from units the report doesn't carry, the
+# output of units only the report carries (as a share of the archive's), and the difference over the
+# units both carry.
 PRICE_TOL = 0.005          # $/MWh
 REGION_TOL = 0.05          # MW
 UNITS_MISSING_SHARE = 0.03
@@ -197,11 +198,13 @@ def compare(store_dir: str, table: str, day: str, early: list[str], archive: lis
                  count(DISTINCT d) FILTER (WHERE pv IS NULL), count(DISTINCT d) FILTER (WHERE av IS NULL),
                  sum(greatest(av, 0)) FILTER (WHERE pv IS NULL) / nullif(sum(greatest(av, 0)), 0),
                  sum(abs(pv - av)) FILTER (WHERE av IS NOT NULL AND pv IS NOT NULL)
-                   / nullif(sum(abs(av)) FILTER (WHERE av IS NOT NULL AND pv IS NOT NULL), 0)
+                   / nullif(sum(abs(av)) FILTER (WHERE av IS NOT NULL AND pv IS NOT NULL), 0),
+                 sum(greatest(pv, 0)) FILTER (WHERE av IS NULL) / nullif(sum(greatest(av, 0)), 0)
           FROM j""").fetchone()
         out.update(compared=True, intervals=r[0], early_only_intervals=r[1], unit_rows_matched=r[2],
                    archive_only_units=r[3], early_only_units=r[4],
-                   missing_output_share=round(r[5] or 0.0, 5), matched_abs_diff_share=round(r[6] or 0.0, 5))
+                   missing_output_share=round(r[5] or 0.0, 5), matched_abs_diff_share=round(r[6] or 0.0, 5),
+                   extra_output_share=round(r[7] or 0.0, 5))
         # The same measure with the archive's interval one step either side: shows the two line up.
         for name, shift in (("abs_diff_share_archive_5min_earlier", "-"), ("abs_diff_share_archive_5min_later", "+")):
             s = con.execute(f"""SELECT sum(abs(p.v - a.v)) / nullif(sum(abs(a.v)), 0) FROM p
@@ -209,6 +212,8 @@ def compare(store_dir: str, table: str, day: str, early: list[str], archive: lis
             out[name] = round(s, 5) if s is not None else None
         if out["missing_output_share"] > UNITS_MISSING_SHARE:
             problems.append(f"units the report lacks made {out['missing_output_share']:.1%} of the archive's output")
+        if out["extra_output_share"] > UNITS_MISSING_SHARE:
+            problems.append(f"units the archive lacks would add {out['extra_output_share']:.1%} to its output")
         if out["matched_abs_diff_share"] > UNITS_REL_DIFF:
             problems.append(f"unit output differs from the archive's by {out['matched_abs_diff_share']:.1%}")
     else:
