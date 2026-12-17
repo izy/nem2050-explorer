@@ -61,7 +61,7 @@ from data_utils_SEMModel2050 import build_dataportal # import function to build 
 
 # Time sets
 import traces  # noqa: E402  (nem2050 change T3: traces at other time steps, for test C06)
-import demand  # noqa: E402  (nem2050 change T5: AEMO's 2026 ISP demand, for test C14)
+import demand  # noqa: E402  (nem2050 change T6: AEMO's 2026 ISP demand, for test C14)
 import multiyear  # noqa: E402  (nem2050 change T4: several weather years in one run, for test C08)
 
 
@@ -334,7 +334,7 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
         param_data = {**param_data, **tr["data"]}
         hl = tr["periods"]
         case["traces_log"] = tr["meta"]
-    if case and case.get("demand"):  # nem2050 change T5: demand from AEMO's 2026 ISP traces (test C14)
+    if case and case.get("demand"):  # nem2050 change T6: demand from AEMO's 2026 ISP traces (test C14)
         if float((sv or {}).get("dt", 2.0)) != 2.0:
             raise ValueError("demand from AEMO's traces is built for 2-hour steps only")
         dm = demand.load(case["demand"], weather_year)
@@ -384,6 +384,12 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     if case:
         import overrides
         pd_, case["log"] = overrides.apply(case, pd_, param_data, sv)
+        if case.get("regions"):  # nem2050 change T5: each state as one region (test C10 aggregated)
+            import regions
+            if case.get("traces") or case.get("weather_years"):
+                raise ValueError("regions: not with traces or several weather years")
+            pd_, case["regions_log"] = regions.apply(case["regions"], pd_, param_data,
+                                                     generate_sets.generate_RMap(), Region_list)
     return pd_
 
 

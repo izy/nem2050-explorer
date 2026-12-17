@@ -1,4 +1,4 @@
-"""Demand from AEMO's 2026 ISP sub-regional traces, for test C14 (nem2050 change T5).
+"""Demand from AEMO's 2026 ISP sub-regional traces, for test C14 (nem2050 change T6).
 
 SEM's demand, DdProf2050 in DataUpLoad2050.gdx, is AEMO's operational demand (sent out) for the
 Step Change scenario, from the traces AEMO released with the Draft 2026 ISP (CSIRO's user guide

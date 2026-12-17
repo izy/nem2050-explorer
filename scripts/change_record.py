@@ -189,6 +189,17 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         items.append({"kind": kind, "text": text, "count": count, "inputs": sorted(set(inputs))})
         used.update(inputs)
 
+    # Each state as one region (C10 aggregated): structural, one item for every input it moves.
+    if case.get("regions"):
+        if case.get("changes") or case.get("model") or case.get("weather_year"):
+            add("unknown", "regions pooled together with other changes (not built: check)", 1, list(diff))
+            return items
+        n = sum(len(d) for d in diff.values())
+        add("data:swapped", "each state run as one region in place of 15 sub-regions: demand, wind and solar "
+            "traces and limits, hydro, storage and the links between states pooled by state "
+            f"(structural: {n:,} values in {len(diff)} inputs)", 1, list(diff))
+        return items
+
     # Weather year and time steps: structural, not listed number by number.
     weather = [p for p in diff if PARAMS.get(p, ("",))[0] == "weather"]
     years = case.get("weather_years")
@@ -214,7 +225,7 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
             f"{case['traces'].get('method')} of each step's half-hours (structural: "
             f"{sum(len(diff[p]) for p in weather):,} values)", 1, weather)
     if case.get("demand"):
-        # C14: AEMO's demand for another scenario in place of CSIRO's (change T5). A data swap.
+        # C14: AEMO's demand for another scenario in place of CSIRO's (change T6). A data swap.
         dw = [p for p in ("ElecDemand", "PeakDemand") if p in diff and p not in used]
         log = case.get("demand_log") or {}
         name = log.get("scenario_name") or case["demand"].get("scenario")

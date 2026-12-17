@@ -121,6 +121,44 @@ def bidmove(day):
     return zipped({f"PUBLIC_BIDMOVE_COMPLETE_{day:%Y%m%d}.CSV": aemo_csv([t(DAYOFFER, dayoffer), t(PEROFFER, per)])})
 
 
+DREGION2 = ("DREGION", "", 2, ["SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "RRP", "TOTALDEMAND", "NETINTERCHANGE"])
+DREGION3 = ("DREGION", "", 3, ["SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "RRP", "EEP", "ROP", "APCFLAG",
+                               "MARKETSUSPENDEDFLAG", "TOTALDEMAND", "DEMANDFORECAST", "NETINTERCHANGE", "EXCESSGENERATION"])
+DUNIT3 = ("DUNIT", "", 3, ["SETTLEMENTDATE", "RUNNO", "DUID", "INTERVENTION", "DISPATCHMODE", "AGCSTATUS", "INITIALMW", "TOTALCLEARED"])
+
+
+def archive_price(s):
+    """The price dispatchis_day gives the interval ending at s."""
+    j = int((s - datetime.combine((s - timedelta(minutes=1)).date(), datetime.min.time())).total_seconds() // 300) - 1
+    return 50 + (j % 144) % 7
+
+
+def daily_report(day, price_shift=0.0):
+    """AEMO's next-morning daily report for a trading day: DREGION and DUNIT in two versions each, as AEMO
+    ships them, plus a table we don't keep; one interval has an intervention run's rows too."""
+    ivs = trading_intervals(day)
+    reg = [(s, 1, r, 0, archive_price(s) + price_shift, 0, 0, 0, 0, 1000.5, 1001, 0, 0) for s in ivs for r in REGIONS]
+    reg += [(ivs[10], 1, r, 1, 99, 0, 0, 0, 0, 1000.5, 1001, 0, 0) for r in REGIONS]
+    units = [(s, 1, u, 0, 0, 1, 100.0 if u != "ER01" else 0.0, 90.0) for s in ivs for u in UNITS]
+    units += [(ivs[10], 1, u, 1, 0, 1, 100.0 if u != "ER01" else 0.0, 80.0) for u in UNITS]
+    tables = [t(CASE, [(s, 1, 0, 1.0) for s in ivs]),
+              t(DREGION2, [r[:5] + (r[9], r[11]) for r in reg]), t(DREGION3, reg),
+              t(DUNIT3, [u[:7] for u in units], version=2), t(DUNIT3, units)]
+    tables[3] = ("DUNIT", "", 2, DUNIT3[3][:7], [u[:7] for u in units])
+    return zipped({f"PUBLIC_DAILY_{day:%Y%m%d}0000_{day + timedelta(days=1):%Y%m%d}040503.CSV": aemo_csv(tables)})
+
+
+def add_reports(web, days, **kw):
+    for d in days:
+        web.put("Reports/Current/Daily_Reports/", f"PUBLIC_DAILY_{d:%Y%m%d}0000_{d + timedelta(days=1):%Y%m%d}040503.zip",
+                daily_report(d, **kw))
+
+
+def early_files(store_dir):
+    return sorted(os.path.relpath(f, store_dir) for f in
+                  Path(store_dir, "parquet").glob("*/version=*/month=*/day-*__provisional__*.parquet"))
+
+
 # ---------- a fake NEMWEB ----------
 
 class FakeNemweb:
@@ -227,7 +265,10 @@ class FormatTests(unittest.TestCase):
             for c in tab["sort"]:
                 self.assertTrue(any(c in s["columns"] for k, s in schema.schemas().items() if k.startswith(name + "/v")),
                                 f"{name}: sort column {c} not in any version")
-        for src in cat["daily_sources"]:
+        for src, d in cat["daily_sources"].items():
+            if d.get("provisional"):  # early copies of other sources' tables
+                self.assertTrue(all(cat["tables"][t].get("daily") for t in d["tables"]), src)
+                continue
             self.assertTrue(any(t.get("daily") == src for t in cat["tables"].values()))
 
     def test_archive_names(self):
@@ -323,6 +364,94 @@ class DailyTests(unittest.TestCase):
         self.assertTrue(any(x.startswith("DISPATCHPRICE version 99 is not in schemas.json") for x in self.record()["surprises"]))
         self.assertEqual(self.record()["new_versions"][0]["version"], 99)
         self.assertTrue(store.table_files(self.store, "DISPATCHPRICE")[0].count("version=99"))
+
+
+class EarlyFiguresTests(unittest.TestCase):
+    """Yesterday's price, demand and unit output from AEMO's next-morning daily report, until the
+    archive bundles arrive (provisional.py)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = os.path.join(self.tmp.name, "store")
+        self.cal = span(TODAY - timedelta(days=7), TODAY - timedelta(days=2))
+        self.trd = span(TODAY - timedelta(days=8), TODAY - timedelta(days=1))
+
+    def record(self):
+        return json.load(open(os.path.join(self.store, "record.json")))
+
+    def test_yesterday_early_then_replaced_by_the_archive(self):
+        web = fake_with_days(self.cal, self.trd)
+        add_reports(web, self.trd)
+        self.assertEqual(daily.run(daily_args(self.store), fetch=web, today=TODAY), 0, self.record()["surprises"])
+        r = self.record()["provisional"]
+        # Only the reports for days the archive lacks (and the day before, for its last four hours).
+        self.assertEqual([f["trading_day"] for f in r["fetched"]], [(TODAY - timedelta(days=2)).isoformat(), (TODAY - timedelta(days=1)).isoformat()])
+        y = (TODAY - timedelta(days=1)).isoformat()
+        self.assertEqual(r["kept"][y]["DISPATCHPRICE"]["intervals"], 1440)
+        self.assertEqual(r["kept"][y]["DISPATCHREGIONSUM"]["intervals"], 1440)
+        self.assertEqual(r["kept"][y]["DISPATCH_UNIT_SCADA"], {"intervals": 288, "complete": True, "units": 3, "fewest_units_in_an_interval": 3})
+        self.assertFalse(r["kept"][TODAY.isoformat()]["DISPATCHPRICE"]["complete"])  # only its first four hours so far
+        # The day the archive has was compared, matched, and not kept.
+        compared = {c["table"]: c for c in r["compared"]}
+        self.assertEqual(set(compared), {"DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA"})
+        self.assertTrue(all(not c["problems"] for c in r["compared"]), r["compared"])
+        self.assertEqual(compared["DISPATCHPRICE"]["rows_matched"], 240 * 5)  # the archive here has no intervention run
+        self.assertEqual(compared["DISPATCH_UNIT_SCADA"]["missing_output_share"], 0)
+        self.assertEqual(compared["DISPATCH_UNIT_SCADA"]["extra_output_share"], 0)
+        self.assertIsNone(r["held"])
+        files = early_files(self.store)
+        self.assertEqual({f.split("day-")[1][:10] for f in files}, {y, TODAY.isoformat()})
+        self.assertTrue(self.record()["summary"].endswith(f"early figures for {y}"), self.record()["summary"])
+        with duckdb.connect() as con:
+            n = con.execute(f"SELECT count(*), count(DISTINCT SETTLEMENTDATE) FROM read_parquet('{self.store}/parquet/DISPATCH_UNIT_SCADA/*/*/day-{y}__provisional__*.parquet')").fetchone()
+        self.assertEqual(n, (288 * 3, 288))  # one row per unit and interval, the intervention run's row dropped
+
+        # Next morning: the archive brings yesterday, which replaces the early copy; today's report comes in.
+        web2 = fake_with_days(self.cal + [TODAY - timedelta(days=1)], self.trd + [TODAY])
+        add_reports(web2, self.trd + [TODAY])
+        self.assertEqual(daily.run(daily_args(self.store), fetch=web2, today=TODAY + timedelta(days=1)), 0, self.record()["surprises"])
+        r = self.record()["provisional"]
+        self.assertEqual(sorted((x["table"], x["day"]) for x in r["replaced"]),
+                         [("DISPATCHPRICE", y), ("DISPATCHREGIONSUM", y), ("DISPATCH_UNIT_SCADA", y)])
+        self.assertEqual([f["trading_day"] for f in r["fetched"]], [TODAY.isoformat()])
+        self.assertEqual({f.split("day-")[1][:10] for f in early_files(self.store)},
+                         {TODAY.isoformat(), (TODAY + timedelta(days=1)).isoformat()})
+        self.assertEqual(r["kept"][TODAY.isoformat()]["DISPATCHPRICE"]["intervals"], 1440)
+        self.assertTrue(r["kept"][TODAY.isoformat()]["DISPATCHPRICE"]["complete"])
+
+    def test_a_report_that_disagrees_with_the_archive_is_held(self):
+        web = fake_with_days(self.cal, self.trd)
+        add_reports(web, self.trd, price_shift=0.5)
+        self.assertEqual(daily.run(daily_args(self.store), fetch=web, today=TODAY), 2)
+        rec = self.record()
+        self.assertTrue(rec["provisional"]["held"])
+        self.assertTrue(any("early figures, DISPATCHPRICE" in s for s in rec["surprises"]), rec["surprises"])
+        self.assertEqual(early_files(self.store), [])
+
+    def test_a_test_run_compares_and_keeps_nothing(self):
+        web = fake_with_days(self.cal, self.trd)
+        self.assertEqual(daily.run(daily_args(self.store), fetch=web, today=TODAY), 0)  # the archive, no reports yet
+        add_reports(web, self.trd)
+        args = daily_args(self.store, sources="daily_reports", provisional_test=True, provisional_overlap=2)
+        self.assertEqual(daily.run(args, fetch=web, today=TODAY), 0, self.record()["surprises"])
+        r = self.record()["provisional"]
+        self.assertEqual(len(r["fetched"]), 4)
+        self.assertEqual(sorted({c["day"] for c in r["compared"]}),
+                         [(TODAY - timedelta(days=k)).isoformat() for k in (4, 3, 2)])
+        self.assertTrue(all(c["compared"] and not c["problems"] for c in r["compared"]), r["compared"])
+        self.assertEqual(r["kept"][(TODAY - timedelta(days=1)).isoformat()]["DISPATCHPRICE"]["intervals"], 1440)
+        self.assertEqual(r["held"], "a test run keeps nothing")
+        self.assertEqual(early_files(self.store), [])
+        self.assertFalse([m for m in store.manifest(self.store) if m.get("source") == "daily_reports"])
+
+    def test_a_refused_report_stops_the_run(self):
+        web = fake_with_days(self.cal, self.trd)
+        add_reports(web, self.trd)
+        web.refuse.add(nemweb.HOST + "Reports/Current/Daily_Reports/PUBLIC_DAILY_")
+        self.assertEqual(daily.run(daily_args(self.store), fetch=web, today=TODAY), 3)
+        self.assertEqual(len([u for u in web.requests if "PUBLIC_DAILY_" in u]), 1)
+        self.assertEqual(early_files(self.store), [])
 
 
 class MonthlyTests(unittest.TestCase):

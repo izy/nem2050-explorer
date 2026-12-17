@@ -1,0 +1,158 @@
+{
+ "test": "C12",
+ "case": "renewables_m0_5_price_60_gas_15",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "08eebe59fd7165afc6b53b13f83770267563e267afb36c86c60b5da447380989"
+ },
+ "test_file_blob": "a8ce2feed819e91d61c548eda17e2a00c39e0460",
+ "model_commit": "1ae570bc3d82559fcb8ac6afe775736dd439396e",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 60 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+  "expected_cost": "either",
+  "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+  "kinds": [
+   "changing a limit",
+   "cost scaling"
+  ],
+  "written": "2026-12-18"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "capital cost of large-scale solar and onshore wind × 0.925 to 0.985",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.831 to 0.847",
+   "count": 3,
+   "inputs": [
+    "ElecStoCapCost"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+   "count": 1,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.12",
+   "count": 3,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "limit:relaxed",
+   "text": "fossil share target removed",
+   "count": 1,
+   "inputs": [
+    "model.fossil_share"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "carbon price of 60 $/tCO2e on every tonne emitted",
+   "count": 1,
+   "inputs": [
+    "model.carbon_price"
+   ]
+  }
+ ],
+ "plain": [
+  "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.12 [making something dearer]",
+  "carbon price of 60 $/tCO2e on every tonne emitted [making something dearer]",
+  "capital cost of large-scale solar and onshore wind × 0.925 to 0.985 [making something cheaper]",
+  "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 0.831 to 0.847 [making something cheaper]",
+  "fossil share target removed [relaxing a limit]",
+  "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]",
+  "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:cheaper",
+  "cost:dearer",
+  "limit:relaxed"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCost": 4,
+  "ElecStoCapCost": 3,
+  "FuelPrice": 4
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993626,
+   "cols": 3351210,
+   "nnz": 13411094
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 0,
+    "down": 60
+   },
+   "ElecStoCap": {
+    "up": 0,
+    "down": 45
+   },
+   "ElecEnergyProd": {
+    "up": 525600,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {
+   "ConMaxFossil": 1,
+   "ConMinFossil": 1
+  },
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+  "rows removed: fossil share ceiling 1, fossil share floor 1",
+  "costs changed: generating capacity 60 down, hourly generation 525,600 up, storage capacity 45 down"
+ ]
+}

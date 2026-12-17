@@ -197,9 +197,12 @@ class Readings(unittest.TestCase):
         self.assertEqual([o["value"] for o in by_q["a carbon price of $100 a tonne"]["ways"][0]["other"]], [0])
 
     def test_how_sure_uses_the_page_figure_until_the_page_has_figures_by_kind(self):
+        # Once the page carries figures by kind (accuracy_sets), each answer uses them: its own
+        # combination's figure, or "less" sure where a combination or lever has no held-back run.
+        by_kind = "accuracy_sets" in json.loads(PAGE.read_text())
         for got in self.out["cases"]:
             if "sure" in got:
-                self.assertIn(got["sure"]["kind"], ("overall", "unknown"))
+                self.assertIn(got["sure"]["kind"], ("kind", "less", "unknown") if by_kind else ("overall", "unknown"))
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")

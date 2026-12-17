@@ -2,9 +2,11 @@
 
 Sources (data/aemo/catalog.json, daily_sources): the day bundles of DispatchIS and Dispatch SCADA
 in Reports/Archive (one zip per day, about two days behind), and the next-day files for unit
-dispatch and final bids in Reports/Current (published about 4:15 and 5:00 am). Each file not in the
-manifest is fetched once, oldest first, within a time budget, so a missed day fills itself on the
-next run. Days already replaced by AEMO's monthly archive are left alone. Older gaps are the
+dispatch and final bids in Reports/Current (published about 4:15 and 5:00 am). Until a day's
+bundles arrive, its price, demand and unit output come early from AEMO's next-morning daily report
+(published about 4:10 am), as provisional day files the bundles replace (provisional.py). Each
+file not in the manifest is fetched once, oldest first, within a time budget, so a missed day fills
+itself on the next run. Days already replaced by AEMO's monthly archive are left alone. Older gaps are the
 monthly job's (monthly.py).
 
 Exit codes: 0 all good; 2 a check failed (a gap older than 3 days, rows or units down, a schema
@@ -22,7 +24,7 @@ import tempfile
 import time
 from datetime import date, datetime, timedelta
 
-from . import aemocsv, checks, nemweb, schema, store
+from . import aemocsv, checks, nemweb, provisional, schema, store
 
 
 def sources_for(names: list[str] | None = None) -> dict[str, dict]:
@@ -32,7 +34,7 @@ def sources_for(names: list[str] | None = None) -> dict[str, dict]:
         if names and name not in names:
             continue
         tables = [t for t, d in cat["tables"].items() if d.get("daily") == name]
-        out[name] = {**src, "tables": tables}
+        out[name] = {**src, "tables": tables}  # a provisional source's own list is for reference only
     return out
 
 
@@ -61,6 +63,8 @@ def run(args, fetch=nemweb.get, today: date | None = None) -> int:
               "environment": schema.environment_note()}
     code = 0
     for name, src in sources_for(args.sources.split(",") if args.sources else None).items():
+        if src.get("provisional"):
+            continue  # fetched after the archive sources (below), only for the days they don't have
         info = {"listed": 0, "new": 0, "fetched": 0, "bytes": 0, "skipped_month_closed": 0, "errors": []}
         record["sources"][name] = info
         first = open_from(args.store, src["tables"])
@@ -111,6 +115,8 @@ def run(args, fetch=nemweb.get, today: date | None = None) -> int:
                                             "listed_at": f.when.isoformat(), "mode": "daily", "written": written})
         if code == 3:
             break
+    if code != 3 and (not args.sources or provisional.SOURCE in args.sources.split(",")):
+        code = provisional.run(args, fetch, record, started, today)
     store.refresh_coverage(args.store)
     # Checks: every daily table, from the window's start to three days ago (tomorrow's run may still fill nearer days).
     tables = [t for s in sources_for().values() for t in s["tables"]]
@@ -156,6 +162,9 @@ def process_file(store_dir: str, source: str, file_name: str, data: bytes, want:
             if out.get("new_version") and not out["new_version"].get("inferred"):  # live data in a version we haven't listed: a chat looks the same day
                 record["surprises"].append(f"{table} version {version} is not in schemas.json (columns known from other versions)")
                 record.setdefault("new_versions", []).append(out["new_version"])
+            # An early (provisional) copy of a day this file now gives: compare it, then remove it.
+            for day in out["days"]:
+                provisional.replace(store_dir, table, day, record)
             t = record["tables"].setdefault(table, {"rows": 0, "days": set()})
             t["rows"] += out["rows"]
             t["days"] |= set(out["days"])
@@ -175,6 +184,15 @@ def summary_line(r: dict) -> str:
         msg += f"; {len(r['surprises'])} schema surprises"
     if r["budget_reached"]:
         msg += "; time budget reached, the rest next run"
+    p = r.get("provisional")
+    if p:
+        kept = sorted(d for d, t in p["kept"].items() if len(t) == 3 and all(v["complete"] for v in t.values()))
+        if p.get("held"):
+            msg += f"; early figures held ({p['held']})"
+        elif kept:
+            msg += f"; early figures for {', '.join(kept)}"
+        if p["replaced"]:
+            msg += f"; {len(p['replaced'])} early table-days replaced by the archive"
     return msg
 
 
@@ -185,8 +203,14 @@ def main(argv=None) -> int:
     p.add_argument("--sources", default="", help="comma-separated daily sources (default all)")
     p.add_argument("--max-files", type=int, default=0, help="at most this many new files per source")
     p.add_argument("--budget-seconds", type=int, default=3000)
+    p.add_argument("--provisional-overlap", type=int, default=0,
+                   help="also fetch this many daily reports the archive already covers, to compare (0 to 5)")
+    p.add_argument("--provisional-test", action="store_true",
+                   help="fetch and compare the daily reports but keep nothing (and record nothing in the manifest)")
     p.add_argument("--record", default="", help="write the run record JSON here")
     a = p.parse_args(argv)
+    if not 0 <= a.provisional_overlap <= 5:
+        p.error("--provisional-overlap: 0 to 5")
     return run(a)
 
 

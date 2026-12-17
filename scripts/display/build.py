@@ -13,7 +13,11 @@ day on the grid":
 - storage charging and pumping, below zero;
 - AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
 A day is written only when every 5-minute interval of price, demand and unit output is present; other
-days are listed as skipped. Rooftop solar arrives later (with AEMO's monthly archive), so a day without
+days are listed as skipped. Until AEMO's day bundles arrive (about two days after the day), the newest
+day's figures come early from AEMO's next-morning daily report (scripts/aemo/provisional.py: unit
+output there is each unit's measured output as dispatch recorded it); such a day is marked
+"provisional" with a note, and the next build after the bundles arrive rewrites it from them.
+Rooftop solar arrives later (with AEMO's monthly archive), so a day without
 all 48 half-hours of it is written with rooftop solar left empty and a note, and filled in by a later
 build.
 For each region and month it writes price/<region>/<YYYY-MM>.json, the data behind "prices weighted by
@@ -36,6 +40,7 @@ The log shows counts, dates and sizes only, never AEMO's figures: this repositor
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -141,6 +146,28 @@ def withheld(path: str = WITHHELD) -> set[str]:
         return set()
 
 
+_COLUMNS: dict[tuple[str, str], set[str]] = {}
+
+
+def columns(root: str, table: str) -> set[str]:
+    """The columns of a stored table, across every version of its files."""
+    key = (root, table)
+    if key not in _COLUMNS:
+        import duckdb
+
+        if not has_table(root, table):
+            return set()
+        rows = duckdb.connect().execute(f"DESCRIBE SELECT * FROM read_parquet('{root}/parquet/{table}/*/*/*.parquet', "
+                                        "hive_partitioning=true, union_by_name=true)").fetchall()
+        _COLUMNS[key] = {r[0] for r in rows}
+    return _COLUMNS[key]
+
+
+def newest(root: str, table: str) -> str:
+    """ORDER BY for keeping the newest copy of a row: by LASTCHANGED where the files have it (some older ones don't)."""
+    return "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in columns(root, table) else ""
+
+
 def fuel_case(col: str) -> str:
     whens = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in FUEL_GROUP.items())
     return f"CASE lower(trim(coalesce({col}, ''))) {whens} ELSE 'other' END"
@@ -153,14 +180,14 @@ def day_sql(root: str) -> str:
     return f"""
 WITH price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1),
 rs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand, -NETINTERCHANGE AS net_imports
   FROM {p('DISPATCHREGIONSUM')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
 scada AS (
   SELECT SETTLEMENTDATE AS t, DUID, SCADAVALUE AS mw FROM {p('DISPATCH_UNIT_SCADA')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {newest(root, 'DISPATCH_UNIT_SCADA')}) = 1),
 gens AS (
   SELECT DUID, GENSETID FROM {p('DUALLOC')}
   QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
@@ -196,9 +223,23 @@ FROM {p}
 WHERE REGIONID IN ({", ".join(f"'{r}'" for r in REGIONS)})
   AND CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)
 QUALIFY row_number() OVER (PARTITION BY INTERVAL_DATETIME, REGIONID
-                           ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC, LASTCHANGED DESC) = 1
+                           ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC{", LASTCHANGED DESC" if "LASTCHANGED" in columns(root, "ROOFTOP_PV_ACTUAL") else ""}) = 1
 ORDER BY region, t
 """
+
+
+PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning daily report, with each unit's output as AEMO's dispatch "
+                    "recorded it. They are replaced by AEMO's full dispatch records about two days after the day.")
+PROVISIONAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA")
+
+
+def provisional_days(root: str) -> set[str]:
+    """Days whose price, demand or unit output still comes from the early files."""
+    out = set()
+    for t in PROVISIONAL_TABLES:
+        for f in glob.glob(os.path.join(root, "parquet", t, "version=*", "month=*", "day-*__provisional__*.parquet")):
+            out.add(os.path.basename(f)[4:14])
+    return out
 
 
 def has_table(root: str, table: str) -> bool:
@@ -213,10 +254,10 @@ def price_sql(root: str, trading: bool) -> str:
     half = f"""
 ,tp AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('TRADINGPRICE')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGPRICE')}) = 1),
 trs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('TRADINGREGIONSUM')}
-  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGREGIONSUM')}) = 1),
 d30 AS (
   SELECT CAST(tp.t - INTERVAL 1 MINUTE AS DATE) AS day, tp.region, count(*) AS n30,
          sum(tp.price * trs.demand) / 2 AS pe30, sum(trs.demand) / 2 AS e30
@@ -228,10 +269,10 @@ d30 AS (
     return f"""
 WITH price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1),
 rs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('DISPATCHREGIONSUM')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
 d5 AS (
   SELECT CAST(price.t - INTERVAL 1 MINUTE AS DATE) AS day, price.region, count(*) AS n5,
          avg(price.price) AS avg5, max(price.price) AS max5, min(price.price) AS min5,
@@ -251,13 +292,13 @@ def link_sql(root: str) -> str:
 WITH ic AS (
   SELECT SETTLEMENTDATE AS t, INTERCONNECTORID AS id, MWFLOW AS flow, EXPORTLIMIT AS export_limit, IMPORTLIMIT AS import_limit
   FROM {p('DISPATCHINTERCONNECTORRES')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID {newest(root, 'DISPATCHINTERCONNECTORRES')}) = 1),
 ends AS (
   SELECT INTERCONNECTORID AS id, REGIONFROM AS rfrom, REGIONTO AS rto FROM {p('INTERCONNECTOR')}
-  QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+  QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID {newest(root, 'INTERCONNECTOR')}) = 1),
 price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1)
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1)
 SELECT CAST(ic.t - INTERVAL 1 MINUTE AS DATE) AS day, ic.t, ic.id, e.rfrom, e.rto, ic.flow, ic.export_limit, ic.import_limit,
        pf.price AS price_from, pt.price AS price_to
 FROM ic JOIN ends e USING (id)
@@ -277,7 +318,7 @@ def link_ends(root: str) -> dict[str, tuple[str, str]]:
     con = duckdb.connect()
     rows = con.execute(f"""SELECT INTERCONNECTORID, REGIONFROM, REGIONTO
         FROM read_parquet('{root}/parquet/INTERCONNECTOR/*/*/*.parquet', hive_partitioning=true, union_by_name=true)
-        QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+        QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID {newest(root, "INTERCONNECTOR")}) = 1""").fetchall()
     return {i: (f, to) for i, f, to in rows}
 
 
@@ -314,6 +355,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
     rby: dict[tuple, list] = {}
     for day, t, region, mw in roof:
         rby.setdefault((region, day), []).append((t, mw))
+    early = provisional_days(root)
     files, skipped = {}, []
     for region, short in REGIONS.items():
         for day in days:
@@ -338,9 +380,11 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "charging": [r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
-                "notes": [] if len(rf) == 48 else [
+                "notes": ([] if len(rf) == 48 else [
                     "AEMO's rooftop solar estimates begin in August 2016." if day.strftime("%Y-%m") < ROOFTOP_FROM else
-                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."],
+                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."])
+                         + ([PROVISIONAL_NOTE] if day.isoformat() in early else []),
+                "provisional": day.isoformat() in early,
                 "units": "MW, except price in $/MWh",
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }
@@ -581,6 +625,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
               "files_on_hand": {"day": len(on_hand), "price": sum(map(len, prices_by.values())), "link": sum(map(len, links_by.values()))},
               "aemo_refusal": daily_refusal(read_bucket),
               "source": SOURCE, "credit": credit(market_today(now).year)}
+    status["latest_day_provisional"] = bool(status["latest_day"]) and status["latest_day"] in provisional_days(os.path.abspath(store_dir))
     site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
 

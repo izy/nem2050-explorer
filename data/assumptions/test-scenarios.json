@@ -5745,6 +5745,150 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "low_start_2040": {
+     "label": "C02 low (large-scale nuclear at 6,700 $/kW), with no nuclear beyond CSIRO's first plants by 2050: first deployment from 2040 (GenCost 2023-24)",
+     "intent": {
+      "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), but no new nuclear beyond CSIRO's first plants (2.6 GW) by 2050: GenCost 2023-24 found the earliest deployment would be from 2040, with 4 to 6 years of construction before full operation, and CSIRO builds its first projects one after the other, so only the first plants run by 2050.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "changing a limit",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      }
+     ],
+     "requires": [],
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "NucLarge",
+        "NucSMR"
+       ],
+       "mw": 0.0
+      }
+     },
+     "note": "No nuclear before about 2040 (coverage gap). GenCost 2023-24 Final, executive summary: 'the earliest deployment would be from 2040'; construction 5.75 years for large-scale and 4.42 for small modular (CSIRO's GenTechParams); FOAKParams: two large-scale projects (1,000 MW each, deployed one after the other) and one small modular (600 MW). On C02 low because it is the only record-range case that builds nuclear beyond the first plants (4.2 GW; at CSIRO's cost and at the UAE's overnight cost the model builds only the 2.6 GW of first plants, so a 2040 start changes nothing there). CSIRO's setting: no limit."
+    },
+    "low_start_frontier": {
+     "label": "C02 low (large-scale nuclear at 6,700 $/kW), with nuclear by 2050 at most 13.3 GW: the Coalition's programme as modelled by Frontier Economics (Dec 2024)",
+     "intent": {
+      "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), with new nuclear beyond CSIRO's first plants limited to 10.7 GW, so at most 13.3 GW by 2050: the programme Frontier Economics modelled for the Coalition (December 2024), from about 1 GW in 2035-36 to 13.3 GW by 2048-49.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
+      "kinds": [
+       "adding an option",
+       "changing a limit",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      }
+     ],
+     "requires": [],
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "NucLarge",
+        "NucSMR"
+       ],
+       "mw": 10700.0
+      }
+     },
+     "note": "No nuclear before about 2040, the other direction: the fastest published Australian programme. Frontier Economics, 'Economic analysis of including nuclear power in the NEM' (13 Dec 2024), about 1 GW in FY2036 rising to 13.3 GW by FY2049 (as reported by RenewEconomy). Expected not to bind: no run so far builds more than 4.9 GW of nuclear. CSIRO's setting: no limit."
     }
    }
   },
@@ -8658,9 +8802,9 @@
      }
     },
     "aggregated": {
-     "label": "5 regions, with demand, traces and resources aggregated",
+     "label": "5 regions: each state's demand, wind and solar, hydro, storage and links pooled into one region",
      "intent": {
-      "label": "5 regions instead of 15, with demand and resources added together.",
+      "label": "5 regions instead of 15: each state run as one region, with its demand, wind and solar traces and limits, hydro, storage and links between states pooled.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
@@ -8669,9 +8813,11 @@
       "written": "2026-12-14"
      },
      "changes": [],
-     "requires": [
-      "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
-     ]
+     "requires": [],
+     "regions": {
+      "aggregate": "states"
+     },
+     "note": "CSIRO's 15 sub-regions pooled into its 5 states (models/pyomo/regions.py). CSIRO's earlier 5-region model gave a system cost 16-20% lower (Graham et al. 2025, section 3.2), but its aggregated data are not published with SEM v5, so this pooling is ours: demand, resource limits, hydro and storage summed; wind and solar traces, costs and peak contributions weighted by each sub-region's resource limit; other costs averaged where the technology may be built; links between states summed, at the cheapest link's cost. Each state's results sit under its sub-region with the most demand (SNW, SQ, CSA, TAS, MEL). CSIRO's setting: 15 sub-regions. C10 low keeps the 15 sub-regions' traces and limits and removes only the network inside each state."
     }
    }
   },

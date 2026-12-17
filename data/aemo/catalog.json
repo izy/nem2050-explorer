@@ -35,7 +35,8 @@
   "dispatchis": {"folder": "Reports/Archive/DispatchIS_Reports/", "pattern": "^PUBLIC_DISPATCHIS_(?P<day>\\d{8})\\.zip$", "day_kind": "calendar", "note": "One zip of the day's 288 five-minute files, about 6 MB, published about 1 am two days later; kept about 12 months."},
   "dispatch_scada": {"folder": "Reports/Archive/Dispatch_SCADA/", "pattern": "^PUBLIC_DISPATCHSCADA_(?P<day>\\d{8})\\.zip$", "day_kind": "calendar", "note": "As above, about 1.2 MB."},
   "next_day_dispatch": {"folder": "Reports/Current/Next_Day_Dispatch/", "pattern": "^PUBLIC_NEXT_DAY_DISPATCH_(?P<day>\\d{8})_\\d+\\.zip$", "day_kind": "trading", "note": "Each trading day (4:05 am to 4:00 am) next morning about 4:15 am, about 8.5 MB; kept about 13 months."},
-  "bidmove_complete": {"folder": "Reports/Current/Bidmove_Complete/", "pattern": "^PUBLIC_BIDMOVE_COMPLETE_(?P<day>\\d{8})_\\d+\\.zip$", "day_kind": "trading", "note": "Final bids for each trading day next morning about 5:00 am, about 9.5 MB; kept about 60 days."}
+  "bidmove_complete": {"folder": "Reports/Current/Bidmove_Complete/", "pattern": "^PUBLIC_BIDMOVE_COMPLETE_(?P<day>\\d{8})_\\d+\\.zip$", "day_kind": "trading", "note": "Final bids for each trading day next morning about 5:00 am, about 9.5 MB; kept about 60 days."},
+  "daily_reports": {"folder": "Reports/Current/Daily_Reports/", "pattern": "^PUBLIC_DAILY_(?P<day>\\d{8})0000_\\d{14}\\.zip$", "day_kind": "trading", "provisional": true, "tables": ["DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA"], "note": "Each trading day's 5-minute regional results (DREGION) and unit results (DUNIT) next morning about 4:10 am, about 7 MB; kept about 60 days. Stored only as provisional day files for the days the two archive bundles don't have yet, which replace them (scripts/aemo/provisional.py)."}
  },
  "mmsdm": {
   "base": "https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/",

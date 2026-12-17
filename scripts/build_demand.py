@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build SEM's 2050 demand from AEMO's 2026 ISP sub-regional traces (test C14, change T5).
+"""Build SEM's 2050 demand from AEMO's 2026 ISP sub-regional traces (test C14, change T6).
 
 Reads the zips scripts/fetch_aemo_traces.py keeps (data/aemo/isp2026-traces.csv lists them; a
 GitHub release's copies, with dots for spaces, also do) and writes, per scenario and weather year,
