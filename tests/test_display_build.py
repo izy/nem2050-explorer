@@ -51,8 +51,8 @@ def make_raw(root: str) -> None:
               FROM ({ivals}), {units}""", "DISPATCH_UNIT_SCADA", "month=2026-11")
     halfs = f"SELECT TIMESTAMP '{DAY} 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48) r(i)"
     write(f"""SELECT t AS INTERVAL_DATETIME, reg AS REGIONID, 300.0 AS POWER, 'MEASUREMENT' AS TYPE, {lc}
-              FROM ({halfs}), {regions} WHERE NOT (reg = 'NSW1' AND t = TIMESTAMP '{DAY} 12:00:00')
-              UNION ALL SELECT t, reg, 999.0, 'SATELLITE', {lc} FROM ({halfs}), {regions}""",
+              FROM ({halfs}), {regions} WHERE NOT (reg = 'NSW1' AND t = TIMESTAMP '{DAY} 12:00:00') AND reg <> 'TAS1'
+              UNION ALL SELECT t, reg, 999.0, 'SATELLITE', {lc} FROM ({halfs}), {regions} WHERE reg <> 'TAS1'""",
           "ROOFTOP_PV_ACTUAL", "month=2026-11")
     far, old = "TIMESTAMP '2999-12-31 00:00:00'", "TIMESTAMP '2020-01-01 00:00:00'"
     move = f"TIMESTAMP '{DAY} 12:00:00'"
@@ -119,6 +119,12 @@ class Build(unittest.TestCase):
         self.assertEqual((len(r["mw"]), r["first_interval_end"]), (48, f"{DAY}T00:30"))
         self.assertEqual(r["mw"][23], 999.0, "satellite figure only where no measurement figure exists")
         self.assertEqual(set(r["mw"][:23] + r["mw"][24:]), {300.0})
+
+    def test_a_day_without_rooftop_solar_is_written_with_a_note(self):
+        tas = json.loads(self.site.get_bytes(f"day/tas/{DAY}.json"))
+        self.assertIsNone(tas["rooftop_solar"])
+        self.assertIn("rooftop solar", tas["notes"][0])
+        self.assertEqual(self.nsw["notes"], [])
 
     def test_credit_licence_and_status(self):
         self.assertIn("AEMO", self.nsw["credit"])

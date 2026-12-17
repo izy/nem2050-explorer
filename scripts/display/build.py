@@ -7,7 +7,10 @@ day on the grid":
   and type taken from AEMO's registration data as at that time and its fuel from AEMO's genset data;
 - storage charging and pumping, below zero;
 - AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
-A day is written only when every interval is present in every table; other days are listed as skipped.
+A day is written only when every 5-minute interval of price, demand and unit output is present; other
+days are listed as skipped. Rooftop solar arrives later (with AEMO's monthly archive), so a day without
+all 48 half-hours of it is written with rooftop solar left empty and a note, and filled in by a later
+build.
 Then index.json (the days on hand, from the bucket itself) and status.json (when the build ran and the
 newest complete day), which every page reads to show a banner when the data is old.
 
@@ -199,8 +202,6 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 reasons.append(f"{len(recs)} of 288 price and demand intervals")
             elif any(r["units"] is None for r in recs):
                 reasons.append(f"unit output missing in {sum(r['units'] is None for r in recs)} intervals")
-            if len(rf) != 48:
-                reasons.append(f"{len(rf)} of 48 rooftop solar half-hours")
             if reasons:
                 skipped.append({"region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
                 continue
@@ -213,8 +214,9 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "net_imports": [r1(r["net_imports"]) for r in recs],
                 "output": {g: [r1(r[g]) for r in recs] for g in GROUPS},
                 "charging": [r1(r["charging"]) for r in recs],
-                "rooftop_solar": {"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
-                                  "mw": [r1(mw) for _, mw in rf]},
+                "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
+                                   "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
+                "notes": [] if len(rf) == 48 else ["AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."],
                 "units": "MW, except price in $/MWh",
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }
