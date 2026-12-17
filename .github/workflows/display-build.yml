@@ -1,0 +1,60 @@
+# The data site's build (scripts/display/build.py): ready-made files for nemdata.gencost2050.au from the
+# stored AEMO data. Called as the last job of aemo-daily once the day's data has been copied up, and
+# startable by hand (months: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). It reads the private bucket
+# with the read-only key and writes only to the public bucket nemdata-site; both keys are in the
+# aemo-data environment, which only main may use. The log shows counts, dates and sizes, never AEMO's
+# figures, because this repository is public.
+name: display-build
+
+on:
+  workflow_call:
+    inputs:
+      months:
+        type: string
+        required: false
+        default: recent
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "Months to build: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM"
+        required: false
+        default: recent
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 30
+    concurrency:
+      group: display-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Build
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          MONTHS: ${{ inputs.months }}
+        run: python3 -I scripts/display_build.py --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store" --out build-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: display-build-record
+          path: build-out/
+          retention-days: 14
+          if-no-files-found: ignore
