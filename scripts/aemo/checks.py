@@ -9,9 +9,12 @@ Binding constraints and daily bid headers only need rows. Days listed in data/ae
 from __future__ import annotations
 
 import csv
+import os
 import statistics
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+
+import duckdb
 
 from . import schema, store
 
@@ -38,6 +41,48 @@ def expected_intervals(table: str, day: date) -> int | None:
     if t.get("per") == "REGIONID":
         n *= len(cat["regions"])
     return n
+
+
+def missing_intervals(store_dir: str, table: str, day: str, limit: int = 24) -> list[str]:
+    """The interval ends (market time) a stored day lacks, from its data files, so an intervals problem
+    says which ones: "13:25" where every region lacks it, "13:25 (SA1)" where only some do. At most
+    `limit`; [] for tables whose intervals aren't checked."""
+    t = schema.catalog()["tables"][table]
+    d = date.fromisoformat(day)
+    want = expected_intervals(table, d)
+    if want is None or t.get("day_rule") != "interval_end":
+        return []
+    files = []
+    for f in store.table_files(store_dir, table, day[:7]):
+        if os.path.getsize(f) == 0 and store.FETCH is not None:  # a placeholder: fetch the real file
+            store.FETCH(os.path.relpath(f, store_dir).replace(os.sep, "/"), f)
+        if os.path.getsize(f) > 0:
+            files.append(f)
+    if not files:
+        return []
+    cat = schema.catalog()
+    minutes = t["minutes"]
+    if t.get("minutes_before_5ms") and d < date.fromisoformat(cat["five_minute_settlement"]):
+        minutes = t["minutes_before_5ms"]
+    regions = cat["regions"] if t.get("per") == "REGIONID" else [None]
+    time, per = schema.ident(t["time"]), schema.ident("REGIONID")
+    con = duckdb.connect()
+    src = "read_parquet([" + ", ".join(schema.quote(f) for f in files) + "], union_by_name=true, hive_partitioning=false)"
+    sel = f"{per}, {time}" if regions != [None] else f"NULL, {time}"
+    have = {(r[0], r[1]) for r in con.execute(
+        f"SELECT DISTINCT {sel} FROM {src} WHERE {store.day_expr(table)} = DATE '{day}'").fetchall()}
+    con.close()
+    out = []
+    for k in range(1, 24 * 60 // minutes + 1):
+        end = datetime(d.year, d.month, d.day) + timedelta(minutes=k * minutes)
+        lacking = [r for r in regions if (r, end) not in have]
+        if not lacking:
+            continue
+        hhmm = "24:00" if end.date() > d else end.strftime("%H:%M")
+        out.append(hhmm if len(lacking) == len(regions) else f"{hhmm} ({', '.join(lacking)})")
+        if len(out) >= limit:
+            break
+    return out
 
 
 def check_table(table: str, stats: dict[str, dict], start: date, end: date, gaps: set | None = None) -> tuple[list[dict], dict]:
