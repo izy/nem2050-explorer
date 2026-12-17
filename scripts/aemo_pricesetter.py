@@ -66,6 +66,8 @@ def fetch_to_bucket(a, months: list[str], deadline) -> dict:
     bucket.put_bytes(probe, body)
     if bucket.get(probe) != body:
         raise SystemExit("the bucket key could not write and read back a test file: nothing fetched")
+    if getattr(a, "key_check_only", False):
+        return {"bucket": a.to_bucket, "key_check": probe, "months": {}, "refused": None, "stopped": None}
     down, up = pricesetter.handoff.Throttle(a.rate_kb * 1000), pricesetter.handoff.Throttle(a.rate_kb * 1000)
     run = {"bucket": a.to_bucket, "prefix": a.prefix, "months": {}, "skipped": [], "refused": None, "stopped": None,
            "started": stamp}
@@ -108,6 +110,7 @@ def main(argv=None) -> int:
     f.add_argument("--deadline", default="", help="HH:MM Brisbane: start no month after this")
     f.add_argument("--to-bucket", default="", help="hand each month over through this bucket (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)")
     f.add_argument("--prefix", default=pricesetter.INBOX_PREFIX)
+    f.add_argument("--key-check-only", action="store_true", help="with --to-bucket: prove the key and stop (no AEMO request)")
     a = p.parse_args(argv)
     out, code = {}, 0
     try:
@@ -128,7 +131,9 @@ def main(argv=None) -> int:
                     out["probe"][m] = {"error": f"HTTP {err.code}"}
             out["all_months"] = months
         else:
-            if a.all:
+            if a.key_check_only and a.to_bucket:
+                months = []
+            elif a.all:
                 why = busy()
                 if why:
                     print(why)
