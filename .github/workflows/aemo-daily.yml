@@ -10,8 +10,10 @@
 #      which carries the bucket's size and how many history months are loaded (the status page's
 #      "AEMO data" tile, through the ops watchdog).
 #
-# The ops repo's aemo-watchdog fails and opens an issue if this has no successful scheduled run in
-# 36 hours or its schedule is switched off.
+# Started each morning at 6:41 am by a Cloudflare cron in the site's Worker (worker/index.js; Isaac,
+# 17 Dec 2026: GitHub has never started a scheduled run for this account). The schedule below stays in
+# case GitHub's starts working: a second run on the same Brisbane day skips itself (the gate job),
+# unless started by hand with force.
 #
 # Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
@@ -25,16 +27,44 @@ on:
       days:
         description: Look this many days back for daily files not yet stored
         default: "60"
+      force:
+        description: Run even if today's update already succeeded
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read   # the gate reads this workflow's earlier runs
 
 concurrency:
   group: aemo-data
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Once a day
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          # How many other runs of this workflow succeeded today, Brisbane time (UTC+10, no daylight saving)
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/aemo-daily.yml/runs?status=success&per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)
+                   | select(((.run_started_at | fromdate) + 36000 | strftime(\"%Y-%m-%d\")) == ((now + 36000) | strftime(\"%Y-%m-%d\")))
+                   | select(.conclusion == \"success\")] | length")
+          echo "Successful runs today before this one: $n"
+          if [[ "$FORCE" == "true" || "$n" == "0" ]]; then echo "run=true" >> "$GITHUB_OUTPUT"
+          else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Today's update already succeeded: skipping" >> "$GITHUB_STEP_SUMMARY"; fi
+
   update:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
