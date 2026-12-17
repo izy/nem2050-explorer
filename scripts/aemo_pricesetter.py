@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -78,6 +79,7 @@ def main(argv=None) -> int:
             months = pricesetter.list_months()
             out = {"months": len(months), "first": months[:1], "last": months[-1:], "probe": {}}
             for m in months[: a.probe] + months[-1:]:
+                time.sleep(2.0)  # a pause between listings, as between files
                 try:
                     files = pricesetter.list_month(m)
                     out["probe"][m] = {"files": len(files), "bytes": sum(x.size or 0 for x in files),

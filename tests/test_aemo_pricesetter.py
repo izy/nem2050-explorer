@@ -60,7 +60,8 @@ class PriceSetter(unittest.TestCase):
                     throttle=handoff.Throttle(1e12, sleep=lambda s: None))
 
     def test_months_oldest_first(self):
-        self.assertEqual(pricesetter.list_months(fake_archive()), ["2009-07", "2026-10", "2026-11"])
+        self.assertEqual(pricesetter.list_months(fake_archive(), sleep=self.slept.append), ["2009-07", "2026-10", "2026-11"])
+        self.assertEqual(self.slept, [2.0, 2.0], "a pause between listings")
 
     def test_a_month_fetches_only_the_price_setter_zips_with_a_manifest(self):
         web = fake_archive()
