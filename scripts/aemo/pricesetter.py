@@ -70,13 +70,29 @@ def list_months(get=nemweb.get, pause: float = 2.0, sleep=time.sleep) -> list[st
     return sorted(set(out))
 
 
+def list_recent_months(get=nemweb.get, today=None, pause: float = 2.0, sleep=time.sleep) -> list[str]:
+    """The month folders of this year and last (two year listings, not the whole archive), oldest first:
+    what the monthly run looks at."""
+    today = today or datetime.now(MARKET).date()
+    years = {str(today.year - 1), str(today.year)}
+    listed = {f.name.strip("/") for f in nemweb.list_folder(NEMDE, get)} & years
+    out = []
+    for y in sorted(listed):
+        sleep(pause)
+        for f in nemweb.list_folder(f"{NEMDE}{y}/", get):
+            m = MONTH_DIR.match(f.name.strip("/"))
+            if m:
+                out.append(f"{m.group(1)}-{m.group(2)}")
+    return sorted(set(out))
+
+
 def list_month(month: str, get=nemweb.get) -> list[nemweb.Listed]:
     return sorted((f for f in nemweb.list_folder(month_folder(month), get) if FILE.match(f.name)), key=lambda f: f.name)
 
 
 def fetch_month(month: str, out_dir: str, *, get=nemweb.get, fetch_file=handoff.download, rate: float = 250_000,
                 pause: float = 2.0, throttle: handoff.Throttle | None = None, now=lambda: datetime.now(timezone.utc),
-                sleep=time.sleep, busy=lambda: None) -> dict:
+                sleep=time.sleep, busy=lambda: None, require_every_day: bool = False) -> dict:
     """One month's price-setter zips into out_dir/<month>/, with manifest.json (name, AEMO's listed size and
     date, bytes, SHA-256). Files already there at their listed size are kept. Returns the month's record."""
     dest = os.path.join(out_dir, month)
@@ -90,6 +106,18 @@ def fetch_month(month: str, out_dir: str, *, get=nemweb.get, fetch_file=handoff.
             raise Stop(why)
         listed = list_month(month, get)
         rec["listed"] = len(listed)
+        if require_every_day:  # the monthly run: wait until AEMO's listing has a file for every day
+            import calendar
+            y, mo = int(month[:4]), int(month[5:7])
+            have = {FILE.match(f.name).group(1) for f in listed}
+            missing = [f"{month}-{d:02d}" for d in range(1, calendar.monthrange(y, mo)[1] + 1)
+                       if f"{y}{mo:02d}{d:02d}" not in have]
+            if missing:
+                rec["waiting"] = f"AEMO's listing lacks {len(missing)} day(s), from {missing[0]}: fetched once complete"
+                rec["bytes"] = 0
+                with open(os.path.join(dest, "manifest.json"), "w") as fh:
+                    json.dump(rec, fh, indent=1)
+                return rec
         for i, f in enumerate(listed):
             path = os.path.join(dest, f.name)
             entry = {"name": f.name, "day": FILE.match(f.name).group(1), "listed_bytes": f.size,
@@ -132,6 +160,8 @@ def fetch(months: list[str], out_dir: str, *, deadline: datetime | None = None, 
             break
         rec = fetch_month(month, out_dir, throttle=throttle, **kw)
         run["months"][month] = {k: rec[k] for k in ("complete", "refused", "stopped", "bytes")} | {"files": len(rec["files"])}
+        if rec.get("waiting"):
+            run["months"][month]["waiting"] = rec["waiting"]
         if rec["refused"]:
             run["refused"] = {"month": month, **rec["refused"]}
             break
