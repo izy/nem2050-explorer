@@ -13,7 +13,7 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C20:price_250_gas_11_5 | 37,710.2 | 37,714.2 | +0.011% | 33,957.0 | 33,960.5 | +0.010% | C20:price_150_gas_high |
 | C01:csiro_r5_gas_15_5 | 30,401.1 | 30,428.7 | +0.091% | 30,015.1 | 30,057.2 | +0.140% | C01:csiro_gas_high |
 | C02:cost_15000 | 38,598.6 | 38,598.6 | -0.000% | 38,278.0 | 38,278.0 | -0.000% | C02:high |
-| C01:csiro_price_100 | 38,980.7 | 39,041.0 | +0.155% | 37,094.2 | 37,396.2 | +0.814% | C01:csiro_price_150 |
+| C01:csiro_price_100 | 38,980.7 | 38,989.6 | +0.023% | 37,094.2 | 37,025.8 | -0.184% | C01:csiro_price_150_gas_low |
 | C11:tx_1_25_gas_15_5 | 33,460.9 | 33,485.8 | +0.074% | 33,129.0 | 33,170.7 | +0.126% | C04:plus_10 |
 | C11:tx_1_75_r5 | 28,644.5 | 28,676.0 | +0.110% | 28,317.3 | 28,330.1 | +0.045% | C11:tx_2_r3 |
 | C11:tx_1_5_price_100 | 37,025.5 | 37,057.7 | +0.087% | 34,703.9 | 34,724.7 | +0.060% | C20:price_150_r10 |
@@ -21,10 +21,13 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C12:renewables_p0_5_tx_1_5 | 33,948.8 | 33,951.5 | +0.008% | 33,674.7 | 33,672.2 | -0.007% | C11:tx_1_5 |
 | C12:renewables_low_price_316 | 37,083.3 | 37,224.4 | +0.380% | 33,590.0 | 33,471.5 | -0.353% | C20:high_lower |
 | C01:csiro_renewables_m0_5 | 35,701.2 | 35,718.9 | +0.050% | 35,375.8 | 35,398.4 | +0.064% | C01:csiro |
+| C01:csiro_price_75_r5 | 32,224.5 | 32,248.4 | +0.074% | 31,010.2 | 31,014.8 | +0.015% | C01:csiro_price_150 |
+| C01:csiro_price_200_gas_15_5 | 41,119.2 | 41,122.9 | +0.009% | 38,403.8 | 38,498.2 | +0.246% | C01:csiro_price_250 |
+| C20:price_55_gas_15_5 | 35,340.3 | 35,435.1 | +0.268% | 33,591.5 | 33,812.4 | +0.657% | C20:price_50 |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,653.4 | -0.515% | C20:low |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C04:nuclear_60 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,729.0 | +0.000% | C04:nuclear_60 |
 
-Held back: 15 runs, mean error 0.132%, worst 0.814%: under 1% of total cost. Lowest signed error: total -0.000%, reported -0.353%.
+Held back: 18 runs, mean error 0.129%, worst 0.657%: under 1% of total cost. Lowest signed error: total -0.000%, reported -0.353%.
 
-By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 7 held back, worst 0.126%, shown; S1 5 held back, worst 0.515%, shown; S2 5 held back, worst 0.140%, shown; S3 1 held back, worst 0.814%, shown. The page shows the combinations that pass: 18 runs held back, worst 0.814%.
+By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 7 held back, worst 0.126%, shown; S1 6 held back, worst 0.657%, shown; S2 5 held back, worst 0.140%, shown; S3 3 held back, worst 0.246%, shown. The page shows the combinations that pass: 21 runs held back, worst 0.657%.
