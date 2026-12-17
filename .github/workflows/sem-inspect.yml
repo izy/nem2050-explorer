@@ -1,0 +1,22 @@
+name: sem-inspect (one-off, not merged)
+on:
+  push:
+    branches: [claude/sem-inspect]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I scripts/fetch_sem.py --version 5 --include "GenCost2026-27_Model/2050Model_GenCost20261208/SEModel2050GenCost.gms" --dest sem
+      - run: |
+          f=$(find sem -name SEModel2050GenCost.gms | head -1); echo "file: $f"; wc -l "$f"
+          echo "== where data is read, the scenario loop, and the solve"
+          grep -n -i -E '\$gdxin|\$load|execute_load|^Loop\(S|solve SEM1|^\$include' "$f" | head -60
+          echo "== DiscountRate"
+          grep -n -i 'DiscountRate' "$f" | head -40
+          echo "== FuelPrice"
+          grep -n -i 'FuelPrice' "$f" | head -40
+          echo "== CRF / annuity"
+          grep -n -i -E 'CRF|annuit|AnnCap|CapRecov' "$f" | head -30
