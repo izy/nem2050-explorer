@@ -1,5 +1,5 @@
 {
- "about": "Slider pilot 1 (16 December 2026; decision e, 15 Dec). Six levers, chosen by how far each moved Renewable 70%'s 2050 total cost in the 63 published results, largest first, whichever way it moved (Isaac, 16 Dec: \"I want to stay impartial.\"). Left out as sliders, by the same rule applied to both sides: C10 (how many regions) and C08 (which weather year), which are a different model or a different data year rather than a setting to dial. Price levers are answered by re-pricing stored systems (scripts/slider_estimate.py); constraint levers by fixed steps, each its own solve.",
+ "about": "Slider pilot 1 (16 December 2026; decision e, 15 Dec). Six levers, chosen by how far each moved Renewable 70%'s 2050 total cost in the 63 published results, largest first, whichever way it moved, so that neither side is favoured. Left out as sliders, by the same rule applied to both sides: C10 (how many regions) and C08 (which weather year), which are a different model or a different data year rather than a setting to dial. Price levers are answered by re-pricing stored systems (scripts/slider_estimate.py); constraint levers by fixed steps, each its own solve.",
  "ranking": {
   "measure": "largest published move in total cost, either direction, % of Renewable 70%'s answer",
   "levers": [
@@ -251,7 +251,7 @@
    ]
   },
   "batch_p3": {
-   "about": "sliders 7 and 8 (Isaac, 16 Dec 2026, 7:19 pm): stored systems and held-back runs for transmission cost and solar, wind and battery build costs",
+   "about": "sliders 7 and 8 (16 Dec 2026): stored systems and held-back runs for transmission cost and solar, wind and battery build costs",
    "stored": [
     "C01:csiro_renewables_low",
     "C01:csiro_tx_2",
@@ -299,7 +299,7 @@
    ]
   },
   "batch_p5": {
-   "about": "Isaac, 17 Dec 9:10 am: the nuclear cost slider widens to the UAE's $5,800 overnight once a run there is stored and checked; the real-world lives step shows once its held-back runs pass Review, 17 Dec 9:45 am: nuclear runs held until the card figures are restated in 2026 money; P5 runs the real-world lives runs, plus nuclear runs at whichever end the restated figures fall outside.",
+   "about": "17 Dec 2026: the nuclear cost slider widens to the UAE's $5,800 overnight once a run there is stored and checked; the real-world lives step shows once its held-back runs pass Review, 17 Dec 9:45 am: nuclear runs held until the card figures are restated in 2026 money; P5 runs the real-world lives runs, plus nuclear runs at whichever end the restated figures fall outside.",
    "stored": [
     "C02:cost_5800",
     "C02:cost_5800_price_150",
@@ -321,7 +321,7 @@
    ]
   },
   "batch_p6": {
-   "about": "Isaac, 17 Dec 2026, 11 am: Hinkley Point C's runs (about $31,000 per kW), then sliders 7 and 8 with nuclear, and with nuclear plus a carbon price",
+   "about": "17 Dec 2026: Hinkley Point C's runs (about $31,000 per kW), then sliders 7 and 8 with nuclear, and with nuclear plus a carbon price",
    "stored": [
     "C02:cost_31000",
     "C02:cost_31000_price_150",

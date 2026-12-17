@@ -123,7 +123,7 @@ class Estimator(unittest.TestCase):
 
 class Page(unittest.TestCase):
     def test_sliders_7_and_8_hidden_until_checked(self):
-        # Isaac, 16 Dec 2026: transmission and solar, wind and battery costs show only after their own check.
+        # Transmission and solar, wind and battery costs show only after their own check.
         html = (ROOT / "site" / "sliders.html").read_text()
         self.assertIn('id="sl-tx-row" hidden', html)
         self.assertIn('id="sl-ren-row" hidden', html)
@@ -171,9 +171,9 @@ class Page(unittest.TestCase):
     def test_every_control_marks_csiro(self):
         html = (ROOT / "site" / "sliders.html").read_text()
         inputs = html.count('type="range"')
-        self.assertEqual(inputs, 7)  # the first nuclear plants are three buttons (Isaac, 17 Dec)
+        self.assertEqual(inputs, 7)  # the first nuclear plants are buttons
         self.assertEqual(html.count('class="sl-mark"'), inputs)
-        self.assertEqual(html.count('name="sl-nuc"'), 4)  # premium both ways (Isaac, 17 Dec 9:10 am)
+        self.assertEqual(html.count('name="sl-nuc"'), 4)  # premium both ways
         self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
 
     def test_real_world_marks_come_from_the_reality_check(self):
@@ -184,7 +184,7 @@ class Page(unittest.TestCase):
             self.assertNotIn("clamp", m)
 
     def test_every_shown_mark_is_a_position_the_slider_reaches(self):
-        # Isaac, 17 Dec 2026, 9:10 am: if a mark names a figure, the slider must be able to reach that exact position.
+        # If a mark names a figure, the slider must be able to reach that exact position.
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
         ranges = se.slider_ranges()
         ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])

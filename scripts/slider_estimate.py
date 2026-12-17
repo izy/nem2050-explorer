@@ -254,14 +254,14 @@ def cmd_check(args) -> int:
             out["held_back_published"].append({"system": cid, "published_reported": truth, "estimate_reported": rep, "from": which,
                                                "error_reported": None if truth is None else (rep - truth) / truth})
     errs = [max(abs(x["error"]), abs(x["error_reported"])) for x in out["held_back"]]
-    # Each newer lever shows on the page only once held-back runs that move it pass too (Isaac, 16 Dec 2026).
+    # Each newer lever shows on the page only once held-back runs that move it pass too.
     by_lever = {}
     for x, e in zip(out["held_back"], errs):
         st = systems[x["system"]]["setting"]
         for lev in ("tx", "renewables"):
             if st.get(lev):
                 by_lever.setdefault(lev, []).append(e)
-        # New steps and ends show only once held-back runs on them pass (Isaac, 17 Dec 2026, 9:10 am)
+        # New steps and ends show only once held-back runs on them pass
         if st.get("life") == "by_record":
             by_lever.setdefault("life_by_record", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] < NUCLEAR_TESTED_LOW:
@@ -361,7 +361,7 @@ def reachable(v: float, lo: float, hi: float, step: float) -> bool:
 
 def nuclear_cost_range(systems: dict, ready: dict) -> list:
     """The nuclear cost slider's ends in $/kW: the dearest and cheapest stored grids, never past them, and below
-    the tested 6,700 or above the tested 24,000 only once held-back runs there pass. Isaac, 17 Dec 2026: don't extrapolate past a stored end."""
+    the tested 6,700 or above the tested 24,000 only once held-back runs there pass. The page never extrapolates past a stored end."""
     vals = [sy["setting"].get("nuclear_cost") or NUC_CSIRO for sy in systems.values()
             if sy["role"] == "stored" and sy.get("setting") and sy["setting"].get("nuclear")]
     vals = [v for v in vals if (v >= NUCLEAR_TESTED_LOW or ready.get("nuclear_cost_low"))
@@ -374,7 +374,7 @@ NUC_CSIRO = 9606000.0
 
 def shown_marks(marks: list, ranges: dict, life_steps: list) -> list:
     """The real-world marks the page can show: a mark that names a figure sits only where the slider can
-    reach that exact position (Isaac, 17 Dec 2026, 9:10 am)."""
+    reach that exact position."""
     out = []
     for m in marks:
         if m["slider"] == "sl-life":
