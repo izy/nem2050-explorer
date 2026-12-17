@@ -4938,6 +4938,813 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "corner_dear_31000": {
+     "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 31000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 3.2271496981053507
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "corner_cheap_6700": {
+     "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 40.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 50.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "near_dear_25000": {
+     "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 25,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 9% a year instead of 7%; gas costs 16.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 25,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 9% a year instead of 7%; gas costs 16.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and changes costs: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 25000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 2.6025400791172184
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.09
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 16.0
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1020500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2375000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5031000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5385500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 334500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 231000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 177500.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "near_cheap_8000_price_100": {
+     "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 8,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 4% a year instead of 7%; gas costs 11.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 8,000 $/kW before financing and its first-of-a-kind cost scaled to match; everything new is paid off at 4% a year instead of 7%; gas costs 11.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 8000000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.8328128253175099
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.04
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 11.0
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 35.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 45.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     }
     }
    }
   },
@@ -8883,6 +9690,624 @@
       "fossil_share": "off",
       "carbon_price": 55.0
      }
+    },
+    "corner_dear": {
+     "label": "Everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years",
+     "intent": {
+      "label": "Everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years.",
+      "expected_cost": "up",
+      "rule": "makes every slider's thing dearer (finance, gas, transmission, solar, wind and batteries) and shortens what plants are paid off over: so up",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "corner_cheap": {
+     "label": "Everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives",
+     "intent": {
+      "label": "Everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives.",
+      "expected_cost": "down",
+      "rule": "makes every slider's thing cheaper (finance, gas, transmission, solar, wind and batteries) and lengthens what plants are paid off over: so down",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 40.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 50.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "near_dear": {
+     "label": "Everything new is paid off at 9% a year instead of 7%; gas costs 16.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years",
+     "intent": {
+      "label": "Everything new is paid off at 9% a year instead of 7%; gas costs 16.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years.",
+      "expected_cost": "up",
+      "rule": "makes every slider's thing dearer (finance, gas, transmission, solar, wind and batteries) and shortens what plants are paid off over: so up",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.09
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 16.5
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1056250.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2419500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5110000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5534250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 346250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 238500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 182750.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
+    },
+    "near_cheap": {
+     "label": "Everything new is paid off at 4% a year instead of 7%; gas costs 10.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives",
+     "intent": {
+      "label": "Everything new is paid off at 4% a year instead of 7%; gas costs 10.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives.",
+      "expected_cost": "down",
+      "rule": "makes every slider's thing cheaper (finance, gas, transmission, solar, wind and batteries) and lengthens what plants are paid off over: so down",
+      "kinds": [
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.04
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 10.5
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 842500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2235000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4755250.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4505250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 232250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 165000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 128750.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 35.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 45.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true
     }
    }
   },
@@ -11698,6 +13123,644 @@
      "model": {
       "fossil_share": "off",
       "carbon_price": 65.0
+     }
+    },
+    "corner_dear_price_400": {
+     "label": "Everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e",
+     "intent": {
+      "label": "Everything new is paid off at 10% a year instead of 7%; gas costs 17.45 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x2; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.44741429983381
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 400.0
+     }
+    },
+    "corner_cheap_price_50": {
+     "label": "Everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Everything new is paid off at 3% a year instead of 7%; gas costs 9.34 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.75; solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 10 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 9.3386865119637
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 40.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 30.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 50.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 50.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     }
+    },
+    "near_dear_price_200": {
+     "label": "Everything new is paid off at 9% a year instead of 7%; gas costs 16.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e",
+     "intent": {
+      "label": "Everything new is paid off at 9% a year instead of 7%; gas costs 16.00 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x1.75; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; nothing is paid off over more than 25 years; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.09
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 16.0
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1056250.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2419500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5110000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5534250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 346250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 238500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 182750.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 25
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 25
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 25
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 200.0
+     }
+    },
+    "near_cheap_price_75": {
+     "label": "Everything new is paid off at 4% a year instead of 7%; gas costs 10.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 75 $ a tonne of CO2e",
+     "intent": {
+      "label": "Everything new is paid off at 4% a year instead of 7%; gas costs 10.50 $/GJ instead of 13.39 $/GJ; interconnector and renewable zone transmission costs x0.85; solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Global NZE by 2050 values; every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 75 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.04
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 10.5
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.85
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 842500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2235000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4755250.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4505250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 232250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 165000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 128750.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 35.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 45.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 75.0
      }
     }
    }

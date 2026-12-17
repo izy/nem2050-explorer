@@ -419,6 +419,25 @@
     "C01:csiro_renewables_m0_75_price_75",
     "C01:csiro_price_85_gas_15_5"
    ]
+  },
+  "batch_p11": {
+   "about": "Slider batch P11 (18 December 2026, standard tolerance): the corners, where several sliders sit at their ends at once, both ways; six stored at the corners (everything dear, everything cheap; alone, with a carbon price, with the first nuclear plants), six held back just inside them",
+   "stored": [
+    "C11:corner_dear",
+    "C11:corner_cheap",
+    "C20:corner_dear_price_400",
+    "C20:corner_cheap_price_50",
+    "C02:corner_dear_31000",
+    "C02:corner_cheap_6700"
+   ],
+   "held_back": [
+    "C11:near_dear",
+    "C11:near_cheap",
+    "C20:near_dear_price_200",
+    "C20:near_cheap_price_75",
+    "C02:near_dear_25000",
+    "C02:near_cheap_8000_price_100"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -2074,6 +2093,175 @@
     "gas": 15.5
    },
    "source": "batch P10"
+  },
+  "C11:corner_dear": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "gas": 17.44741429983381,
+    "tx": 2.0,
+    "renewables": 1.0,
+    "life": "cap25"
+   },
+   "source": "batch P11"
+  },
+  "C11:corner_cheap": {
+   "set": "S0",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "gas": 9.3386865119637,
+    "tx": 0.75,
+    "renewables": -1.0,
+    "life": {
+     "plus": 10
+    }
+   },
+   "source": "batch P11"
+  },
+  "C20:corner_dear_price_400": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "gas": 17.44741429983381,
+    "tx": 2.0,
+    "renewables": 1.0,
+    "life": "cap25",
+    "carbon": 400.0
+   },
+   "source": "batch P11"
+  },
+  "C20:corner_cheap_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "gas": 9.3386865119637,
+    "tx": 0.75,
+    "renewables": -1.0,
+    "life": {
+     "plus": 10
+    },
+    "carbon": 50.0
+   },
+   "source": "batch P11"
+  },
+  "C02:corner_dear_31000": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "rate": 0.1,
+    "gas": 17.44741429983381,
+    "tx": 2.0,
+    "renewables": 1.0,
+    "life": "cap25",
+    "nuclear": "csiro",
+    "nuclear_cost": 31000000.0
+   },
+   "source": "batch P11"
+  },
+  "C02:corner_cheap_6700": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "rate": 0.03,
+    "gas": 9.3386865119637,
+    "tx": 0.75,
+    "renewables": -1.0,
+    "life": {
+     "plus": 10
+    },
+    "nuclear": "csiro",
+    "nuclear_cost": 6700000.0
+   },
+   "source": "batch P11"
+  },
+  "C11:near_dear": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.09,
+    "gas": 16.5,
+    "tx": 1.75,
+    "renewables": 0.75,
+    "life": "cap25"
+   },
+   "source": "batch P11"
+  },
+  "C11:near_cheap": {
+   "set": "S0",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.04,
+    "gas": 10.5,
+    "tx": 0.85,
+    "renewables": -0.75,
+    "life": {
+     "plus": 5
+    }
+   },
+   "source": "batch P11"
+  },
+  "C20:near_dear_price_200": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.09,
+    "gas": 16.0,
+    "tx": 1.75,
+    "renewables": 0.75,
+    "life": "cap25",
+    "carbon": 200.0
+   },
+   "source": "batch P11"
+  },
+  "C20:near_cheap_price_75": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.04,
+    "gas": 10.5,
+    "tx": 0.85,
+    "renewables": -0.75,
+    "life": {
+     "plus": 5
+    },
+    "carbon": 75.0
+   },
+   "source": "batch P11"
+  },
+  "C02:near_dear_25000": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.09,
+    "gas": 16.0,
+    "tx": 1.75,
+    "renewables": 0.5,
+    "life": "cap25",
+    "nuclear": "csiro",
+    "nuclear_cost": 25000000.0
+   },
+   "source": "batch P11"
+  },
+  "C02:near_cheap_8000_price_100": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "rate": 0.04,
+    "gas": 11.0,
+    "tx": 0.85,
+    "renewables": -0.5,
+    "life": {
+     "plus": 5
+    },
+    "nuclear": "csiro",
+    "nuclear_cost": 8000000.0,
+    "carbon": 100.0
+   },
+   "source": "batch P11"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
