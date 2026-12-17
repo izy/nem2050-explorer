@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>What we publish · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <ul>
+        <li><a href="/">Latest day</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links">Interconnectors</a></li>
+        <li><a href="/publish" aria-current="page">What we publish</a></li>
+        <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="prose">
+    <h1>What we publish</h1>
+    <p class="lead">Everything this site shows comes from a small set of ready-made files, listed here. Each is worked out ahead of time from AEMO's published data; nothing is looked up when you visit.</p>
+
+    <h2>The files</h2>
+    <div class="table-wrap">
+    <table class="files">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th><th scope="col">From</th><th scope="col">Size</th></tr></thead>
+      <tbody>
+        <tr><td><code>/data/day/&lt;region&gt;/&lt;date&gt;.json</code></td><td>One region's market day, for "the latest day on the grid": the 5-minute price, demand and net imports; output by fuel, summed from each unit's measured output; charging and pumping; AEMO's half-hourly rooftop solar estimate.</td><td>1 November 2010</td><td>about 20 KB</td></tr>
+        <tr><td><code>/data/price/&lt;region&gt;/&lt;month&gt;.json</code></td><td>One region's month of daily price figures: the plain average, highest and lowest 5-minute price, and the price weighted by demand with the energy it weights by.</td><td>July 2009</td><td>about 2 KB</td></tr>
+        <tr><td><code>/data/link/&lt;interconnector&gt;/&lt;date&gt;.json</code></td><td>One interconnector's market day: AEMO's 5-minute flow, its export and import limits, and the price at each end.</td><td>July 2009</td><td>about 10 KB</td></tr>
+        <tr><td><code>/data/index.json</code></td><td>Which days and months are on hand: the first, the last and any missing.</td><td></td><td>small</td></tr>
+        <tr><td><code>/data/status.json</code></td><td>When the files were last built, the newest complete day, and how many files of each kind there are.</td><td></td><td>small</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Regions are <code>nsw</code>, <code>qld</code>, <code>sa</code>, <code>tas</code> and <code>vic</code>. Interconnectors use AEMO's names in lower case, such as <code>vic1-nsw1</code>. Dates are market days (midnight to midnight, NEM time, AEST with no daylight saving), written as YYYY-MM-DD; months as YYYY-MM. A day is published only when all of its 5-minute figures are present; the index lists the days that aren't.</p>
+
+    <h2>When they change</h2>
+    <p>The files are rebuilt every morning, soon after AEMO's figures are copied at about 6:45 am Brisbane time, so the newest day is usually two days old. Recent days are first built from AEMO's daily files and are rebuilt when AEMO's monthly archive replaces them, about two weeks after each month ends; rooftop solar for recent days arrives then too. Every page shows a banner if the newest day is more than 3 days old.</p>
+
+    <h2>What we don't publish</h2>
+    <ul>
+      <li>AEMO's raw tables, whole or in part: they stay in a private store. AEMO publishes them itself on NEMWEB.</li>
+      <li>Bids, and anything about a particular company. Those come later, one unit's month at a time, with no bulk download.</li>
+      <li>Anything about visitors. There are no cookies and no visitor counts. Each visitor's address is used only to count requests for the rate limit below, and isn't kept.</li>
+    </ul>
+
+    <h2>Gentle use</h2>
+    <p>Each visitor's address may ask for up to 120 files a minute, far more than the pages need. Past that the site answers "too many requests" for a minute. If you need AEMO's figures in bulk, NEMWEB is the place.</p>
+
+    <h2>Credit and licence</h2>
+    <p>The source figures are AEMO's, used under <a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO's copyright permissions</a>; every file names its AEMO tables and carries a credit. Our sums and charts are under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Please credit "Source data: Australian Energy Market Operator (AEMO), NEMWEB. Calculations: NEM 2050 explorer." Nothing here is reviewed or endorsed by AEMO.</p>
+
+    <h2>Taking something down</h2>
+    <p>Any file can be taken down by hand and kept down if it turns out to be wrong or shouldn't be public; the next build leaves it out.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

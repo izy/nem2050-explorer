@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Interconnectors · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/links.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <ul>
+        <li><a href="/">Latest day</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links" aria-current="page">Interconnectors</a></li>
+        <li><a href="/publish">What we publish</a></li>
+        <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="banner" id="stale" hidden></p>
+  <section>
+    <h1>Interconnectors</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/index.json">/data/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Interconnector" id="links"></div>
+      <div class="daynav">
+        <button type="button" id="prev" aria-label="Previous day">‹</button>
+        <span id="day"></span>
+        <button type="button" id="next" aria-label="Next day">›</button>
+        <label class="pick"><span>Go to a day</span> <input type="date" id="pick"></label>
+      </div>
+    </div>
+    <figure class="daychart">
+      <svg id="chart" viewBox="0 0 960 520" role="img" aria-labelledby="chart-summary"></svg>
+      <figcaption>
+        <p id="readout" class="readout">Tap or point at the chart to see the figures for a 5-minute interval.</p>
+        <ul class="legend">
+          <li><span class="ln ln-flow"></span>Flow</li>
+          <li><span class="sw sw-band"></span>Between the import and export limits</li>
+          <li><span class="ln ln-pfrom"></span><span id="legend-from">Price at the first end</span></li>
+          <li><span class="ln ln-pto"></span><span id="legend-to">Price at the second end</span></li>
+        </ul>
+        <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
+      </figcaption>
+    </figure>
+    <p class="muted" id="chart-summary"></p>
+    <details>
+      <summary>What this shows</summary>
+      <p>Interconnectors are the high-voltage links between regions. The top panel is the wholesale price at each end. Below it, the white line is the power AEMO dispatched across the link in each 5-minute interval: above zero it runs towards the second region named, below zero towards the first. The shaded band runs between the link's import and export limits for that interval; when the line touches the band's edge, the link was carrying all it could in that direction, and prices at the two ends can then move apart.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p>Flow, limits and prices are AEMO's figures as published. Flow is AEMO's dispatch target for the interval (its "MW flow"), and the limits are its export and import limits for the same interval; prices are each region's 5-minute price. Intervention pricing runs are left out. A day appears only when every 5-minute interval of flow and of both prices is present. Days go back to July 2009; EnergyConnect appears from when AEMO first lists it. "At one of its limits" counts intervals with the flow within 1 MW of a limit.</p>
+      <p class="muted">Download this day's figures: <a id="download" href="/data/index.json">the data file</a> (JSON). <a href="/publish">What we publish</a> lists every kind of file.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

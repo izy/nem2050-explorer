@@ -1,5 +1,10 @@
 """The data site's build: ready-made files for nemdata.gencost2050.au from the stored AEMO data.
 
+Three kinds of ready-made file, each built only from complete data:
+- day/<region>/<YYYY-MM-DD>.json: a region's market day, from November 2010 (when unit output begins);
+- price/<region>/<YYYY-MM>.json: a region's month of daily price figures, from July 2009;
+- link/<interconnector>/<YYYY-MM-DD>.json: an interconnector's market day, from July 2009.
+
 For each region and market day it writes day/<region>/<YYYY-MM-DD>.json, the data behind "the latest
 day on the grid":
 - AEMO's 5-minute price, operational demand and net imports (AEMO's net interchange, sign turned round);
@@ -11,8 +16,18 @@ A day is written only when every 5-minute interval of price, demand and unit out
 days are listed as skipped. Rooftop solar arrives later (with AEMO's monthly archive), so a day without
 all 48 half-hours of it is written with rooftop solar left empty and a note, and filled in by a later
 build.
-Then index.json (the days on hand, from the bucket itself) and status.json (when the build ran and the
-newest complete day), which every page reads to show a banner when the data is old.
+For each region and month it writes price/<region>/<YYYY-MM>.json, the data behind "prices weighted by
+demand": for each day, the plain average, highest and lowest 5-minute price, and the day's price weighted
+by demand with the energy it weights by. The weighted price uses the price the market settled on: the
+half-hourly trading price weighted by half-hourly demand before five-minute settlement began on
+1 October 2021, and the 5-minute price weighted by 5-minute demand from then on. Summing price times
+energy and energy over any run of days gives that run's weighted price.
+For each interconnector and market day it writes link/<id>/<YYYY-MM-DD>.json: AEMO's 5-minute flow
+(the dispatch target; positive from the "from" region to the "to" region), its export and import
+limits, and the price at each end.
+Then index.json (the days and months on hand, from the bucket itself, as first, last and missing) and
+status.json (when the build ran and the newest complete day), which every page reads to show a banner
+when the data is old.
 
 It reads the private bucket with the read-only key (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) and writes
 only to the public bucket (R2_SITE_ACCESS_KEY_ID, R2_SITE_SECRET_ACCESS_KEY), behind a 5 GB guard.
@@ -34,16 +49,28 @@ FUEL_GROUP = {
     "natural gas (pipeline)": "gas", "coal seam methane": "gas", "coal mine waste gas": "gas", "ethane": "gas",
     "hydro": "hydro", "wind": "wind", "solar": "solar", "battery storage": "battery",
 }
-INTERVAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA", "ROOFTOP_PV_ACTUAL")
-STANDING_TABLES = ("DUDETAILSUMMARY", "DUALLOC", "GENUNITS")
+INTERVAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA", "ROOFTOP_PV_ACTUAL",
+                   "DISPATCHINTERCONNECTORRES", "TRADINGPRICE", "TRADINGREGIONSUM")
+TRADING_TABLES = ("TRADINGPRICE", "TRADINGREGIONSUM")  # needed only before five-minute settlement
+STANDING_TABLES = ("DUDETAILSUMMARY", "DUALLOC", "GENUNITS", "INTERCONNECTOR")
+FIVE_MINUTE_SETTLEMENT = date(2021, 10, 1)
+ROOFTOP_FROM = "2016-08"  # AEMO's rooftop solar estimates begin here
 SITE_BUCKET = "nemdata-site"
 SITE_GUARD_BYTES = 5 * 10**9
-SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|index\.json|status\.json)$")
+SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
+                       r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
+                       r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
+                       r"|index\.json|status\.json)$")
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 WITHHELD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "withheld.txt")
 TIME_NOTE = "NEM time (AEST, no daylight saving)"
 SOURCE = ("AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM, DISPATCH_UNIT_SCADA, ROOFTOP_PV_ACTUAL; "
           "registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
+PRICE_SOURCE = "AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM; before 1 October 2021 also TRADINGPRICE, TRADINGREGIONSUM"
+LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES, DISPATCHPRICE; MARKET_CONFIG INTERCONNECTOR"
+PRICE_LICENCE = ("Prices and demand are AEMO's figures as published; the daily averages and the prices weighted by "
+                 "demand are our sums of them, under CC BY 4.0.")
+LINK_LICENCE = "Flows, limits and prices are AEMO's figures as published, under AEMO's copyright permission."
 LICENCE = ("Price, demand, net imports and rooftop solar are AEMO's figures as published (net imports are "
            "AEMO's net interchange with its sign turned round). Output by fuel and charging are our sums of "
            "AEMO's unit data, under CC BY 4.0.")
@@ -90,7 +117,10 @@ def raw_keys(listing: dict[str, int], months: list[str]) -> dict[str, int]:
         parts = key.split("/")
         if len(parts) != 5 or parts[0] != "parquet" or not key.endswith(".parquet") or size == 0:
             continue
-        if parts[1] in INTERVAL_TABLES and parts[3].removeprefix("month=") in months:
+        month = parts[3].removeprefix("month=")
+        if parts[1] in INTERVAL_TABLES and month in months:
+            if parts[1] in TRADING_TABLES and month >= FIVE_MINUTE_SETTLEMENT.strftime("%Y-%m"):
+                continue
             want[key] = size
         elif parts[1] in STANDING_TABLES and parts[3].startswith("snapshot="):
             snaps[parts[1]] = max(snaps.get(parts[1], ""), parts[3])
@@ -170,21 +200,112 @@ ORDER BY region, t
 """
 
 
+def has_table(root: str, table: str) -> bool:
+    folder = os.path.join(root, "parquet", table)
+    return os.path.isdir(folder) and any(n.endswith(".parquet") for _, _, ns in os.walk(folder) for n in ns)
+
+
+def price_sql(root: str, trading: bool) -> str:
+    """One row per region and day: the 5-minute price's plain average, high and low, and the sums for the
+    price weighted by demand (settlement prices: half-hourly before five-minute settlement)."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    half = f"""
+,tp AS (
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('TRADINGPRICE')}
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+trs AS (
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('TRADINGREGIONSUM')}
+  QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+d30 AS (
+  SELECT CAST(tp.t - INTERVAL 1 MINUTE AS DATE) AS day, tp.region, count(*) AS n30,
+         sum(tp.price * trs.demand) / 2 AS pe30, sum(trs.demand) / 2 AS e30
+  FROM tp JOIN trs USING (t, region)
+  WHERE tp.t <= TIMESTAMP '{FIVE_MINUTE_SETTLEMENT.isoformat()} 00:00:00'
+  GROUP BY 1, 2)""" if trading else ""
+    join = "LEFT JOIN d30 USING (day, region)" if trading else ""
+    cols = "d30.n30, d30.pe30, d30.e30" if trading else "NULL AS n30, NULL AS pe30, NULL AS e30"
+    return f"""
+WITH price AS (
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+rs AS (
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('DISPATCHREGIONSUM')}
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1),
+d5 AS (
+  SELECT CAST(price.t - INTERVAL 1 MINUTE AS DATE) AS day, price.region, count(*) AS n5,
+         avg(price.price) AS avg5, max(price.price) AS max5, min(price.price) AS min5,
+         sum(price.price * rs.demand) / 12 AS pe5, sum(rs.demand) / 12 AS e5
+  FROM price JOIN rs USING (t, region) GROUP BY 1, 2){half}
+SELECT d5.day, d5.region, d5.n5, d5.avg5, d5.max5, d5.min5, d5.pe5, d5.e5, {cols}
+FROM d5 {join}
+WHERE d5.day IN (SELECT day FROM days) AND d5.region IN ({", ".join(f"'{r}'" for r in REGIONS)})
+ORDER BY d5.region, d5.day
+"""
+
+
+def link_sql(root: str) -> str:
+    """One row per interconnector and 5-minute interval: flow, limits and the price at each end."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    return f"""
+WITH ic AS (
+  SELECT SETTLEMENTDATE AS t, INTERCONNECTORID AS id, MWFLOW AS flow, EXPORTLIMIT AS export_limit, IMPORTLIMIT AS import_limit
+  FROM {p('DISPATCHINTERCONNECTORRES')}
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+ends AS (
+  SELECT INTERCONNECTORID AS id, REGIONFROM AS rfrom, REGIONTO AS rto FROM {p('INTERCONNECTOR')}
+  QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1),
+price AS (
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
+  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY LASTCHANGED DESC) = 1)
+SELECT CAST(ic.t - INTERVAL 1 MINUTE AS DATE) AS day, ic.t, ic.id, e.rfrom, e.rto, ic.flow, ic.export_limit, ic.import_limit,
+       pf.price AS price_from, pt.price AS price_to
+FROM ic JOIN ends e USING (id)
+LEFT JOIN price pf ON pf.t = ic.t AND pf.region = e.rfrom
+LEFT JOIN price pt ON pt.t = ic.t AND pt.region = e.rto
+WHERE CAST(ic.t - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)
+ORDER BY ic.id, ic.t
+"""
+
+
+def link_ends(root: str) -> dict[str, tuple[str, str]]:
+    """Each interconnector's "from" and "to" regions, from AEMO's interconnector table."""
+    import duckdb
+
+    if not has_table(root, "INTERCONNECTOR"):
+        return {}
+    con = duckdb.connect()
+    rows = con.execute(f"""SELECT INTERCONNECTORID, REGIONFROM, REGIONTO
+        FROM read_parquet('{root}/parquet/INTERCONNECTOR/*/*/*.parquet', hive_partitioning=true, union_by_name=true)
+        QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID ORDER BY LASTCHANGED DESC) = 1""").fetchall()
+    return {i: (f, to) for i, f, to in rows}
+
+
+def link_key(link_id: str) -> str:
+    return re.sub(r"[^a-z0-9-]", "-", link_id.lower())
+
+
 def r1(v):
     return None if v is None else round(float(v), 1)
+
+
+def r2(v):
+    return None if v is None else round(float(v), 2)
 
 
 def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[str, dict], list[dict]]:
     """{key: file content} for every complete region-day, and the skipped ones with their reasons."""
     import duckdb
 
+    root = os.path.abspath(store_dir)
+    if not has_table(root, "DISPATCH_UNIT_SCADA"):
+        return {}, []
+    days = [d for d in days if d.strftime("%Y-%m") >= "2010-11"]
     con = duckdb.connect()
     con.execute("CREATE TABLE days (day DATE)")
     con.executemany("INSERT INTO days VALUES (?)", [(d,) for d in days])
-    root = os.path.abspath(store_dir)
     rows = con.execute(day_sql(root)).fetchall()
     cols = [d[0] for d in con.description]
-    roof = con.execute(rooftop_sql(root)).fetchall()
+    roof = con.execute(rooftop_sql(root)).fetchall() if has_table(root, "ROOFTOP_PV_ACTUAL") else []
     by: dict[tuple, list] = {}
     for r in rows:
         rec = dict(zip(cols, r))
@@ -203,7 +324,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
             elif any(r["units"] is None for r in recs):
                 reasons.append(f"unit output missing in {sum(r['units'] is None for r in recs)} intervals")
             if reasons:
-                skipped.append({"region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
+                skipped.append({"kind": "day", "region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
                 continue
             start = datetime.combine(day, datetime.min.time()) + timedelta(minutes=5)
             files[f"day/{short}/{day.isoformat()}.json"] = {
@@ -216,11 +337,129 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "charging": [r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
-                "notes": [] if len(rf) == 48 else ["AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."],
+                "notes": [] if len(rf) == 48 else [
+                    "AEMO's rooftop solar estimates begin in August 2016." if day.strftime("%Y-%m") < ROOFTOP_FROM else
+                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."],
                 "units": "MW, except price in $/MWh",
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }
     return files, skipped
+
+
+def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[str, dict], list[dict]]:
+    """{key: file content} for each region-month with at least one complete day, and the incomplete days."""
+    import duckdb
+
+    root = os.path.abspath(store_dir)
+    if not (has_table(root, "DISPATCHPRICE") and has_table(root, "DISPATCHREGIONSUM")):
+        return {}, []
+    trading = has_table(root, "TRADINGPRICE") and has_table(root, "TRADINGREGIONSUM")
+    con = duckdb.connect()
+    con.execute("CREATE TABLE days (day DATE)")
+    con.executemany("INSERT INTO days VALUES (?)", [(d,) for d in days])
+    rows = con.execute(price_sql(root, trading)).fetchall()
+    cols = [d[0] for d in con.description]
+    got = {(r[cols.index("region")], r[cols.index("day")]): dict(zip(cols, r)) for r in rows}
+    files, skipped = {}, []
+    months = sorted({d.strftime("%Y-%m") for d in days})
+    for region, short in REGIONS.items():
+        for month in months:
+            mdays = [d for d in days if d.strftime("%Y-%m") == month]
+            first = date.fromisoformat(month + "-01")
+            n = ((first.replace(day=28) + timedelta(days=4)).replace(day=1) - first).days
+            arr = {k: [None] * n for k in ("avg5", "max5", "min5", "weighted", "energy")}
+            complete = 0
+            for d in mdays:
+                rec = got.get((region, d))
+                before = d < FIVE_MINUTE_SETTLEMENT
+                why = None
+                if not rec or rec["n5"] != 288:
+                    why = f"{rec['n5'] if rec else 0} of 288 price and demand intervals"
+                elif before and rec["n30"] != 48:
+                    why = f"{rec['n30'] or 0} of 48 half-hourly settlement intervals"
+                if why:
+                    skipped.append({"kind": "price", "region": short, "day": d.isoformat(), "why": why})
+                    continue
+                pe, e = (rec["pe30"], rec["e30"]) if before else (rec["pe5"], rec["e5"])
+                i = d.day - 1
+                arr["avg5"][i], arr["max5"][i], arr["min5"][i] = r2(rec["avg5"]), r2(rec["max5"]), r2(rec["min5"])
+                arr["weighted"][i], arr["energy"][i] = (r2(pe / e) if e else None), r1(e)
+                complete += 1
+            if not complete:
+                continue
+            files[f"price/{short}/{month}.json"] = {
+                "region": region, "month": month, "first_day": first.isoformat(), "days": n, "time": TIME_NOTE, **arr,
+                "units": "$/MWh, except energy in MWh",
+                "method": ("avg5, max5 and min5: the day's plain average, highest and lowest 5-minute price. weighted: the day's "
+                           "settlement price weighted by demand (half-hourly price and demand before 1 October 2021, 5-minute "
+                           "after); energy: the demand it weights by, in MWh. Over any run of days, the sum of weighted times "
+                           "energy divided by the sum of energy is that run's price weighted by demand. Intervention pricing "
+                           "runs are left out; null marks an incomplete day."),
+                "source": PRICE_SOURCE, "credit": credit(first.year), "licence": PRICE_LICENCE, "built_at": built_at,
+            }
+    return files, skipped
+
+
+def build_links(store_dir: str, days: list[date], built_at: str) -> tuple[dict[str, dict], list[dict]]:
+    """{key: file content} for each complete interconnector-day, and the incomplete ones."""
+    import duckdb
+
+    root = os.path.abspath(store_dir)
+    if not (has_table(root, "DISPATCHINTERCONNECTORRES") and has_table(root, "INTERCONNECTOR") and has_table(root, "DISPATCHPRICE")):
+        return {}, []
+    con = duckdb.connect()
+    con.execute("CREATE TABLE days (day DATE)")
+    con.executemany("INSERT INTO days VALUES (?)", [(d,) for d in days])
+    rows = con.execute(link_sql(root)).fetchall()
+    cols = [d[0] for d in con.description]
+    by: dict[tuple, list] = {}
+    for r in rows:
+        rec = dict(zip(cols, r))
+        by.setdefault((rec["id"], rec["day"]), []).append(rec)
+    files, skipped = {}, []
+    for (link, day), recs in sorted(by.items()):
+        bad = [r for r in recs if r["flow"] is None or r["price_from"] is None or r["price_to"] is None]
+        if len(recs) != 288 or bad:
+            skipped.append({"kind": "link", "link": link_key(link), "day": day.isoformat(),
+                            "why": f"{len(recs) - len(bad)} of 288 complete intervals"})
+            continue
+        start = datetime.combine(day, datetime.min.time()) + timedelta(minutes=5)
+        limits = all(r["export_limit"] is not None and r["import_limit"] is not None for r in recs)
+        files[f"link/{link_key(link)}/{day.isoformat()}.json"] = {
+            "link": link, "from": recs[0]["rfrom"], "to": recs[0]["rto"], "date": day.isoformat(), "time": TIME_NOTE,
+            "interval_minutes": 5, "first_interval_end": start.isoformat(timespec="minutes"),
+            "flow": [r1(r["flow"]) for r in recs],
+            "export_limit": [r1(r["export_limit"]) for r in recs] if limits else None,
+            "import_limit": [r1(r["import_limit"]) for r in recs] if limits else None,
+            "price_from": [r2(r["price_from"]) for r in recs], "price_to": [r2(r["price_to"]) for r in recs],
+            "units": "MW, except prices in $/MWh",
+            "notes": ["Flow is AEMO's dispatch target for the interval: positive from the first region to the second. "
+                      "The export limit caps flow towards the second region and the import limit (below zero) caps flow "
+                      "back. Prices are each region's 5-minute price."] + ([] if limits else ["AEMO's limits aren't stored for this day."]),
+            "source": LINK_SOURCE, "credit": credit(day.year), "licence": LINK_LICENCE, "built_at": built_at,
+        }
+    return files, skipped
+
+
+def _next(s: str) -> str:
+    """The day or month after s (YYYY-MM-DD or YYYY-MM)."""
+    if len(s) == 10:
+        return (date.fromisoformat(s) + timedelta(days=1)).isoformat()
+    y, m = int(s[:4]), int(s[5:7])
+    y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return f"{y:04d}-{m:02d}"
+
+
+def spans(dates: list[str]) -> dict:
+    """First, last and missing dates (YYYY-MM-DD) or months (YYYY-MM) of a sorted list: small, however long the history."""
+    if not dates:
+        return {"first": None, "last": None, "missing": []}
+    have, missing, cur = set(dates), [], dates[0]
+    while cur < dates[-1]:
+        cur = _next(cur)
+        if cur not in have:
+            missing.append(cur)
+    return {"first": dates[0], "last": dates[-1], "missing": missing}
 
 
 def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str], now: datetime | None = None,
@@ -237,6 +476,11 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     days = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1)
             if (first + timedelta(days=i)).strftime("%Y-%m") in months]
     files, skipped = build_days(store_dir, days, built_at) if keys else ({}, [])
+    pfiles, pskipped = build_prices(store_dir, days, built_at) if keys else ({}, [])
+    lfiles, lskipped = build_links(store_dir, days, built_at) if keys else ({}, [])
+    ends = link_ends(os.path.abspath(store_dir)) if keys else {}
+    counts = {"day": len(files), "price": len(pfiles), "link": len(lfiles)}
+    files = {**files, **pfiles, **lfiles}
     held = withheld() if held is None else held
     files = {k: v for k, v in files.items() if k not in held}
 
@@ -248,19 +492,34 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
 
-    on_hand = sorted(k for k in site_bucket.list("day/") if SITE_KEYS.match(k))
-    index = {r: [k.split("/")[2][:-5] for k in on_hand if k.split("/")[1] == r] for r in REGIONS.values()}
-    complete = set.intersection(*(set(v) for v in index.values())) if all(index.values()) else set()
+    listing = site_bucket.list("")
+    on_hand = sorted(k for k in listing if k.startswith("day/") and SITE_KEYS.match(k))
+    days_by = {r: [k.split("/")[2][:-5] for k in on_hand if k.split("/")[1] == r] for r in REGIONS.values()}
+    complete = set.intersection(*(set(v) for v in days_by.values())) if all(days_by.values()) else set()
+    prices_by = {r: sorted(k.split("/")[2][:-5] for k in listing if k.startswith(f"price/{r}/") and SITE_KEYS.match(k)) for r in REGIONS.values()}
+    links_by: dict[str, list[str]] = {}
+    for k in sorted(listing):
+        if k.startswith("link/") and SITE_KEYS.match(k):
+            links_by.setdefault(k.split("/")[1], []).append(k.split("/")[2][:-5])
+    names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
+    index = {"built_at": built_at,
+             "regions": {r: spans(v) for r, v in days_by.items()},
+             "prices": {r: spans(v) for r, v in prices_by.items()},
+             "links": {k: {"id": names.get(k, (k.upper(), None, None))[0], "from": names.get(k, (None, None, None))[1],
+                           "to": names.get(k, (None, None, None))[2], **spans(v)} for k, v in links_by.items()}}
+    skipped_all = skipped + pskipped + lskipped
     status = {"built_at": built_at, "latest_day": max(complete) if complete else None, "time": TIME_NOTE,
-              "days_written": len(files), "skipped": skipped[-50:], "skipped_count": len(skipped),
+              "days_written": counts["day"], "written": counts, "skipped": skipped_all[-50:], "skipped_count": len(skipped_all),
+              "files_on_hand": {"day": len(on_hand), "price": sum(map(len, prices_by.values())), "link": sum(map(len, links_by.values()))},
               "source": SOURCE, "credit": credit(market_today(now).year)}
-    site_bucket.put_bytes("index.json", (json.dumps({"built_at": built_at, "regions": index}, separators=(",", ":")) + "\n").encode())
+    site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
 
     extra = sorted(k for k in site_bucket.list("") if not SITE_KEYS.match(k))
     record = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
-              "days_written": len(files), "bytes_written": sum(len(b) for b in blobs.values()),
-              "skipped": skipped, "latest_day": status["latest_day"], "days_on_hand": len(on_hand),
+              "days_written": counts["day"], "written": counts, "bytes_written": sum(len(b) for b in blobs.values()),
+              "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand),
+              "files_on_hand": status["files_on_hand"],
               "site_bytes_before": sum(site_before.values()), "extra_files": extra}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "record.json"), "w") as fh:
@@ -287,9 +546,11 @@ def main(argv=None) -> int:
         raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
     site = r2.R2Bucket(key, secret, bucket=SITE_BUCKET)
     rec = run(read, site, a.store, a.out, months)
+    w, h = rec["written"], rec["files_on_hand"]
     print(f"months {', '.join(months)}: read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "
-          f"wrote {rec['days_written']} region-days ({rec['bytes_written'] / 1e6:.2f} MB); skipped {len(rec['skipped'])}; "
-          f"latest complete day {rec['latest_day']}; {rec['days_on_hand']} region-days on hand")
+          f"wrote {w['day']} region-days, {w['price']} region-months of prices, {w['link']} interconnector-days "
+          f"({rec['bytes_written'] / 1e6:.2f} MB); skipped {len(rec['skipped'])}; latest complete day {rec['latest_day']}; "
+          f"on hand: {h['day']} region-days, {h['price']} price months, {h['link']} interconnector-days")
     for s in rec["skipped"][-20:]:
-        print(f"  skipped {s['region']} {s['day']}: {s['why']}")
+        print(f"  skipped {s.get('kind', 'day')} {s.get('region') or s.get('link')} {s['day']}: {s['why']}")
     return 0

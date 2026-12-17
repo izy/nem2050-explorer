@@ -12,9 +12,13 @@
 <div class="viz-root">
 <header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
     <nav class="site-nav" aria-label="Site">
       <ul>
+        <li><a href="/" aria-current="page">Latest day</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links">Interconnectors</a></li>
+        <li><a href="/publish">What we publish</a></li>
         <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
       </ul>
     </nav>
@@ -32,6 +36,7 @@
         <button type="button" id="prev" aria-label="Previous day">‹</button>
         <span id="day"></span>
         <button type="button" id="next" aria-label="Next day">›</button>
+        <label class="pick"><span>Go to a day</span> <input type="date" id="pick"></label>
       </div>
     </div>
     <figure class="daychart">
@@ -50,7 +55,7 @@
     </details>
     <details>
       <summary>Data and method</summary>
-      <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Price, demand, net imports and rooftop solar are AEMO's figures as published; net imports are AEMO's net interchange with its sign turned round. Output by fuel, and charging and pumping, are our sums of AEMO's unit data. Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimate arrives with its monthly archive, so recent days show without it until then.</p>
+      <p>Each unit's region and type come from AEMO's registration records as they stood at each interval; its fuel comes from AEMO's genset records, grouped as coal (black and brown), gas (pipeline gas, coal seam and coal mine gas, ethane), hydro, wind, solar farms, batteries and other (diesel, biomass and the rest). Price, demand, net imports and rooftop solar are AEMO's figures as published; net imports are AEMO's net interchange with its sign turned round. Output by fuel, and charging and pumping, are our sums of AEMO's unit data. Prices exclude intervention pricing runs. A day appears only when every 5-minute interval of price, demand and unit output is present. AEMO's rooftop solar estimates begin in August 2016, and each month's arrive with AEMO's monthly archive, so recent days show without them until then. Days go back to 1 November 2010, when AEMO's unit output figures begin.</p>
       <p class="muted">Download this day's figures: <a id="download" href="/data/status.json">the data file</a> (JSON).</p>
     </details>
   </section>

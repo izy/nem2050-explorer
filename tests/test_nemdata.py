@@ -85,6 +85,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.cfg.get("r2_buckets"), [{"binding": "SITE", "bucket_name": "nemdata-site"}],
                          "the public bucket only")
 
+    def test_rate_limit_for_the_data_route(self):
+        self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}}])
+
     def test_no_wrangler_file_names_the_raw_bucket(self):
         names = ("wrangler.json", "wrangler.jsonc", "wrangler.toml")
         found = [f for f in tracked_files()
@@ -101,12 +104,13 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "index.html"])
+        self.assertEqual([p.name for p in pages], ["404.html", "index.html", "links.html", "prices.html", "publish.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
             self.assertIn('<meta name="robots" content="noindex, nofollow">', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
-            self.assertEqual(scripts, ['<script src="/assets/day.js" defer>'] if p.name == "index.html" else [], p.name)
+            own = {"index.html": "day.js", "prices.html": "prices.js", "links.html": "links.js"}.get(p.name)
+            self.assertEqual(scripts, [f'<script src="/assets/{own}" defer>'] if own else [], p.name)
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
 
@@ -121,6 +125,21 @@ class Pages(unittest.TestCase):
                 self.assertIn(line, footer, p.name)
             self.assertGreater(html.index('<footer class="site-footer">'), html.index("</main>"), p.name)
             self.assertNotIn('id="credit"', html, p.name)
+
+    def test_every_page_has_the_same_menu(self):
+        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/publish"', 'href="https://gencost2050.au/"']
+        for p in sorted(PUBLIC.rglob("*.html")):
+            html = p.read_text(encoding="utf-8")
+            nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
+            self.assertEqual(re.findall(r'href="[^"]*"', nav), menu, p.name)
+            self.assertLessEqual(nav.count('aria-current="page"'), 1, p.name)
+
+    def test_what_we_publish_lists_every_kind_of_file(self):
+        html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
+        for name in ("/data/day/", "/data/price/", "/data/link/", "/data/index.json", "/data/status.json"):
+            self.assertIn(name, html)
+        for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
+            self.assertIn(words, html)
 
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
@@ -157,11 +176,30 @@ const paths = ["/health", "/data/status.json", "/data/day/nsw/2026-11-30.json", 
   "/data/../evil.html", "/data/%%2e%%2e/evil.html", "/elsewhere"];
 const results = [];
 for (const p of paths) results.push(await call(p));
+// Cross-site header: our two sites only.
+async function from(origin) {
+  const res = await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: { Origin: origin } }), { SITE, ASSETS });
+  return { acao: res.headers.get("access-control-allow-origin"), vary: res.headers.get("vary") };
+}
+const origins = { explorer: await from("https://gencost2050.au"), itself: await from("https://nemdata.gencost2050.au"),
+                  other: await from("https://example.com"), lookalike: await from("https://gencost2050.au.example.com") };
+// Rate limit: a counter that refuses after two requests from one address, before the bucket is asked.
+const counts = {};
+const SCRAPE = { async limit({ key }) { counts[key] = (counts[key] || 0) + 1; return { success: counts[key] <= 2 }; } };
+const before = asked.length;
+const limited = [];
+for (let i = 0; i < 3; i++) {
+  const res = await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: { "CF-Connecting-IP": "203.0.113.9" } }), { SITE, ASSETS, SCRAPE });
+  limited.push({ status: res.status, retry: res.headers.get("retry-after") });
+}
+const other = await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: { "CF-Connecting-IP": "203.0.113.10" } }), { SITE, ASSETS, SCRAPE });
+const askedWhileLimited = asked.length - before;
 results.push(await call("/data/status.json", "POST"));
 results.push(await call("/data/status.json", "HEAD"));
 results.push(await call("/health", "POST"));
 const unbound = await call("/data/status.json", "GET", { ASSETS });
-process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json") }));
+process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
+  origins, limited, otherAddress: other.status, askedWhileLimited }));
 """
 
 SERVED = {"/data/status.json": "application/json; charset=utf-8",
@@ -195,7 +233,7 @@ class Routes(unittest.TestCase):
             self.assertEqual(x["csp"], "default-src 'none'; sandbox", path)
             self.assertTrue(x["robots"].startswith("noindex"), path)
             self.assertEqual(x["etag"], '"e1"', path)
-            self.assertEqual(x["cache"], "public, max-age=3600" if path.startswith("/data/day/") else "public, max-age=300", path)
+            self.assertEqual(x["cache"], "public, max-age=3600" if path.startswith(("/data/day/", "/data/link/", "/data/price/")) else "public, max-age=300", path)
 
     def test_anything_else_refused_without_asking_the_bucket(self):
         for path in REFUSED:
@@ -221,6 +259,20 @@ class Routes(unittest.TestCase):
 
     def test_no_bucket_yet_means_404(self):
         self.assertEqual(self.r["unbound"]["status"], 404)
+
+    def test_cross_site_header_for_our_two_sites_only(self):
+        o = self.r["origins"]
+        self.assertEqual(o["explorer"]["acao"], "https://gencost2050.au")
+        self.assertEqual(o["itself"]["acao"], "https://nemdata.gencost2050.au")
+        self.assertIsNone(o["other"]["acao"])
+        self.assertIsNone(o["lookalike"]["acao"])
+        self.assertEqual({v["vary"] for v in o.values()}, {"Origin"})
+
+    def test_rate_limit_slows_one_address(self):
+        self.assertEqual([x["status"] for x in self.r["limited"]], [200, 200, 429])
+        self.assertEqual(self.r["limited"][2]["retry"], "60")
+        self.assertEqual(self.r["otherAddress"], 200, "another address isn't held up")
+        self.assertEqual(self.r["askedWhileLimited"], 3, "the refused request never reaches the bucket")
 
 
 if __name__ == "__main__":
