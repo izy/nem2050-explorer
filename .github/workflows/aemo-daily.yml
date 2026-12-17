@@ -11,7 +11,8 @@
 #      "AEMO data" tile, through the ops watchdog).
 #   6. Once the new files are copied up, the data site's build (display-build.yml, a separate job): it
 #      reads the bucket with the read-only key and writes only to the public bucket nemdata-site. It runs
-#      even if a check failed elsewhere, as long as the copy-up worked, and not when the gate skips.
+#      even if a check failed elsewhere, as long as the copy-up worked; not when the gate skips, and not
+#      when the run is cancelled.
 #
 # Started each morning at 6:41 am by a Cloudflare cron in the site's Worker (worker/index.js), because
 # GitHub has never started a scheduled run for this account. The schedule below stays in
@@ -213,6 +214,6 @@ jobs:
   display:
     # The data site's build, after the day's data is copied up (display-build.yml).
     needs: [gate, update]
-    if: always() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0'
+    # The build's keys come from the aemo-data environment its own job names, so no secrets are passed.
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
     uses: ./.github/workflows/display-build.yml
-    secrets: inherit
