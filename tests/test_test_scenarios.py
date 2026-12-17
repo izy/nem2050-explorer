@@ -266,6 +266,9 @@ class NuclearStartDate(unittest.TestCase):
             self.assertTrue(ov.run_ready(c), name)
             self.assertEqual(c["changes"], low["changes"], name)
             self.assertEqual(c["model"], dict(low.get("model") or {}, max_new_capacity_mw={"techs": ["NucLarge", "NucSMR"], "mw": mw}), name)
-            self.assertEqual(c["intent"]["expected_cost"], "up", name)
+            # Against the base (not against C02 low), as the input gate judges: nuclear allowed, the first
+            # plants forced, cheaper and a new limit, so either direction.
+            self.assertEqual(c["intent"]["expected_cost"], "either", name)
+            self.assertEqual(set(c["intent"]["kinds"]), set(low["intent"]["kinds"]) | {"changing a limit"}, name)
             self.assertIn("changing a limit", c["intent"]["kinds"], name)
             self.assertIn("CSIRO's setting: no limit", c["note"], name)
