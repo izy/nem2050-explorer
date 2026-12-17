@@ -569,3 +569,10 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; }
   .tabs [role="tab"] { padding: 8px 6px; font-size: .9rem; text-align: center; line-height: 1.25; }
 }
+/* Independence notice in every page's header, outside the menu so phones see it (Isaac, 17 Dec 2026, 11:25 am). */
+.brand-col { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.indep { font-size: .84rem; font-weight: 500; color: var(--brand); text-decoration: none; line-height: 1.3; }
+@media (min-width: 701px) { .brand-col { flex: none; } .indep { white-space: nowrap; } }
+@media (max-width: 700px) { .indep { font-size: .78rem; } .menu-js .topbar { gap: 14px; } }
+.indep:hover, .indep:focus-visible { text-decoration: underline; }
+.indep:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
