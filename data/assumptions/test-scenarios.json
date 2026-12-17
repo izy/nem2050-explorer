@@ -8802,9 +8802,9 @@
      }
     },
     "aggregated": {
-     "label": "5 regions, with demand, traces and resources aggregated",
+     "label": "5 regions: each state's demand, wind and solar, hydro, storage and links pooled into one region",
      "intent": {
-      "label": "5 regions instead of 15, with demand and resources added together.",
+      "label": "5 regions instead of 15: each state run as one region, with its demand, wind and solar traces and limits, hydro, storage and links between states pooled.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
@@ -8813,9 +8813,11 @@
       "written": "2026-12-14"
      },
      "changes": [],
-     "requires": [
-      "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
-     ]
+     "requires": [],
+     "regions": {
+      "aggregate": "states"
+     },
+     "note": "CSIRO's 15 sub-regions pooled into its 5 states (models/pyomo/regions.py). CSIRO's earlier 5-region model gave a system cost 16-20% lower (Graham et al. 2025, section 3.2), but its aggregated data are not published with SEM v5, so this pooling is ours: demand, resource limits, hydro and storage summed; wind and solar traces, costs and peak contributions weighted by each sub-region's resource limit; other costs averaged where the technology may be built; links between states summed, at the cheapest link's cost. Each state's results sit under its sub-region with the most demand (SNW, SQ, CSA, TAS, MEL). CSIRO's setting: 15 sub-regions. C10 low keeps the 15 sub-regions' traces and limits and removes only the network inside each state."
     }
    }
   },

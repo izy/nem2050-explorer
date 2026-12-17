@@ -377,6 +377,12 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     if case:
         import overrides
         pd_, case["log"] = overrides.apply(case, pd_, param_data, sv)
+        if case.get("regions"):  # nem2050 change T5: each state as one region (test C10 aggregated)
+            import regions
+            if case.get("traces") or case.get("weather_years"):
+                raise ValueError("regions: not with traces or several weather years")
+            pd_, case["regions_log"] = regions.apply(case["regions"], pd_, param_data,
+                                                     generate_sets.generate_RMap(), Region_list)
     return pd_
 
 

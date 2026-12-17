@@ -26,7 +26,7 @@ KIND_NAME = {"cost": "cost scaling", "option": "adding an option", "limit": "cha
              "build": "forcing a build", "data": "swapping data", "time_steps": "changing time steps"}
 UP = {"cost:dearer", "option:removed", "limit:tightened", "build:forced"}  # can't lower total cost
 DOWN = {"cost:cheaper", "option:added", "limit:relaxed"}  # can't raise it
-DEFINITION_KEYS = ("changes", "weather_year", "weather_years", "traces", "model")
+DEFINITION_KEYS = ("changes", "weather_year", "weather_years", "traces", "model", "regions")
 
 
 def kind_names(record: dict) -> list[str]:
