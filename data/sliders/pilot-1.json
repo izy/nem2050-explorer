@@ -438,6 +438,22 @@
     "C02:near_dear_25000",
     "C02:near_cheap_8000_price_100"
    ]
+  },
+  "batch_p12": {
+   "about": "Slider batch P12 (18 December 2026, standard tolerance): a carbon price in place of the target with transmission, build costs and gas, where the estimate sits closest to the 1% line; five stored, four held back",
+   "stored": [
+    "C11:tx_1_5_price_75",
+    "C11:tx_1_75_price_40_gas_14",
+    "C11:tx_1_25_price_35",
+    "C12:renewables_m0_5_price_60_gas_15",
+    "C20:price_55_gas_14"
+   ],
+   "held_back": [
+    "C11:tx_1_4_price_45",
+    "C11:tx_1_6_price_65_gas_15_5",
+    "C12:renewables_p0_25_price_45_gas_15_5",
+    "C20:price_50_gas_15"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -2262,6 +2278,91 @@
     "carbon": 100.0
    },
    "source": "batch P11"
+  },
+  "C11:tx_1_5_price_75": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "tx": 1.5,
+    "carbon": 75.0
+   },
+   "source": "batch P12"
+  },
+  "C11:tx_1_75_price_40_gas_14": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "tx": 1.75,
+    "carbon": 40.0,
+    "gas": 14.0
+   },
+   "source": "batch P12"
+  },
+  "C11:tx_1_25_price_35": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "tx": 1.25,
+    "carbon": 35.0
+   },
+   "source": "batch P12"
+  },
+  "C12:renewables_m0_5_price_60_gas_15": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "renewables": -0.5,
+    "carbon": 60.0,
+    "gas": 15.0
+   },
+   "source": "batch P12"
+  },
+  "C20:price_55_gas_14": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 55.0,
+    "gas": 14.0
+   },
+   "source": "batch P12"
+  },
+  "C11:tx_1_4_price_45": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.4,
+    "carbon": 45.0
+   },
+   "source": "batch P12"
+  },
+  "C11:tx_1_6_price_65_gas_15_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "tx": 1.6,
+    "carbon": 65.0,
+    "gas": 15.5
+   },
+   "source": "batch P12"
+  },
+  "C12:renewables_p0_25_price_45_gas_15_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "renewables": 0.25,
+    "carbon": 45.0,
+    "gas": 15.5
+   },
+   "source": "batch P12"
+  },
+  "C20:price_50_gas_15": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 50.0,
+    "gas": 15.0
+   },
+   "source": "batch P12"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
