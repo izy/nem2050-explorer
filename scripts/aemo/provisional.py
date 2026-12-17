@@ -134,7 +134,8 @@ def convert(file_name: str, data: bytes, tmp: str) -> tuple[dict[str, tuple[str,
         part = newest[report]
         idx = {c: i for i, c in enumerate(part.columns)}
         keep = [(c, FROM_COLUMN.get(table, {}).get(c, c)) for c in columns]
-        keep = [(c, s) for c, s in keep if s in idx]
+        # LASTCHANGED always goes in (empty if the report lacks it): readers order the archive's rows by it.
+        keep = [(c, s) for c, s in keep if s in idx or c == "LASTCHANGED"]
         path = os.path.join(tmp, f"{table}.csv")
         with open(part.path, encoding="latin-1", newline="") as fi, open(path, "w", encoding="latin-1", newline="") as fo:
             reader = csv.reader(fi)
@@ -152,7 +153,7 @@ def convert(file_name: str, data: bytes, tmp: str) -> tuple[dict[str, tuple[str,
             w = csv.writer(fo, lineterminator="\n")
             w.writerow([c for c, _ in keep])
             for row in rows:
-                w.writerow([row[idx[s]] for _, s in keep])
+                w.writerow([row[idx[s]] if s in idx else "" for _, s in keep])
         out[table] = (path, [c for c, _ in keep])
     return out, surprises
 
