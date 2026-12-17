@@ -1,0 +1,47 @@
+/* The data site's styles: the explorer's dark theme, header and type (site/assets/style.css), cut
+   down to what these pages use. Fonts: Montserrat, under the SIL Open Font Licence (fonts/). */
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 300; font-display: swap; src: url("fonts/montserrat-latin-300-normal.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/montserrat-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/montserrat-latin-600-normal.woff2") format("woff2"); }
+.viz-root {
+  color-scheme: dark;
+  --slate-1: #1b2b37;
+  --slate-2: #222d35;
+  --surface-0: #0d0f10;
+  --text-primary: #f1f3f4;
+  --text-secondary: #a7b0b6;
+  --rule: #2b3338;
+  --brand: #f5b841;
+  --link: #f5b841;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--surface-0); }
+.viz-root {
+  background: var(--surface-0);
+  color: var(--text-primary);
+  font: 400 16px/1.65 "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+}
+a { color: var(--link); text-underline-offset: 3px; }
+a:hover { color: var(--text-primary); }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
+.site-header { background: linear-gradient(135deg, var(--slate-1) 0%, var(--slate-2) 100%); border-bottom: 4px solid #2c3a44; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding-top: 30px; padding-bottom: 20px; }
+.brand { color: var(--text-primary); text-decoration: none; font-weight: 600; font-size: 1.2rem; letter-spacing: .01em; line-height: 1.2; }
+.brand:hover { color: var(--text-primary); }
+.site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 40px; }
+.site-nav a { color: var(--text-primary); text-decoration: none; text-transform: uppercase; font-size: .95rem; font-weight: 400; letter-spacing: .01em; white-space: nowrap; }
+.site-nav a::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 12px; border-right: 1.5px solid var(--brand); border-bottom: 1.5px solid var(--brand); transform: translateY(-3px) rotate(45deg); }
+.site-nav a:hover { color: var(--brand); }
+h1 { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; margin: 0 0 24px; max-width: 22ch; }
+section { padding: 64px 0 56px; }
+section > p { max-width: 72ch; }
+.lead { font-size: 1.15rem; color: var(--brand); }
+@media (max-width: 900px) {
+  .wrap { padding: 0 20px; }
+  .topbar { flex-direction: column; align-items: flex-start; gap: 14px; padding-top: 20px; }
+  .site-nav ul { justify-content: flex-start; gap: 6px 22px; }
+  .site-nav a { font-size: .85rem; }
+}
+@media (max-width: 720px) { section { padding: 44px 0 40px; } }
