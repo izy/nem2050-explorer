@@ -7196,6 +7196,139 @@
       "fossil_share": "off",
       "carbon_price": 45.0
      }
+    },
+    "plus_5_price_70_gas_14_5": {
+     "label": "Every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 70 $ a tonne of CO2e; gas costs 14.50 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Every plant is paid off over 5 years longer than CSIRO's lives; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 70 $ a tonne of CO2e; gas costs 14.50 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "SolLargePV",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOn",
+       "value": 30.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFix",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "WindOffFloat",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 35.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 35.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor02",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor04",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "BattStor08",
+       "value": 25.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 45.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 45.0
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 14.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 70.0
+     }
     }
    }
   },
@@ -10487,6 +10620,49 @@
       "fossil_share": "off",
       "carbon_price": 65.0
      }
+    },
+    "tx_1_75_price_120_gas_16": {
+     "label": "Interconnector and renewable zone transmission costs x1.75; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 120 $ a tonne of CO2e; gas costs 16.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Interconnector and renewable zone transmission costs x1.75; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 120 $ a tonne of CO2e; gas costs 16.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.75
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 16.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 120.0
+     }
     }
    }
   },
@@ -11584,6 +11760,62 @@
      "model": {
       "fossil_share": "off",
       "carbon_price": 45.0
+     }
+    },
+    "renewables_p0_75_price_90": {
+     "label": "Solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 90 $ a tonne of CO2e",
+     "intent": {
+      "label": "Solar, wind and battery build costs 75% of the way from CSIRO's to GenCost's Current policies values; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 90 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1056250.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2419500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5110000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5534250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 346250.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 238500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 182750.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 90.0
      }
     }
    }
@@ -14142,6 +14374,101 @@
      "model": {
       "fossil_share": "off",
       "carbon_price": 50.0
+     }
+    },
+    "price_60_r4": {
+     "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 60 $ a tonne of CO2e; everything new is paid off at 4% a year instead of 7%",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 60 $ a tonne of CO2e; everything new is paid off at 4% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.04
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 60.0
+     }
+    },
+    "price_130_gas_12_r8": {
+     "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 130 $ a tonne of CO2e; gas costs 12.00 $/GJ instead of 13.39 $/GJ; everything new is paid off at 8% a year instead of 7%",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 130 $ a tonne of CO2e; gas costs 12.00 $/GJ instead of 13.39 $/GJ; everything new is paid off at 8% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 12.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.08
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 130.0
+     }
+    },
+    "price_300_gas_15": {
+     "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 300.0
      }
     }
    }
