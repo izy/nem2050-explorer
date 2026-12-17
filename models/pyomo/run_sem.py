@@ -803,12 +803,71 @@ def _last_hipo_gap(log: str) -> float | None:
     return abs(p - d) / abs(p) if p else None
 
 
+# HiGHS's final check (after postsolve) allows each relative error up to this many times its own
+# tolerance before it changes "Optimal" to "Unknown". HiPO stops on the same allowance, so every run
+# ends just under it and a run can drift just over it in the clean-up step.
+FINAL_CHECK_ALLOWANCE = 100.0
+FINAL_CHECK_LABEL = "accepted: final check just over"
+
+
+def _final_check(log: str) -> dict | None:
+    """When HiGHS changed "Optimal" to "Unknown" in its final check after postsolve, and only then:
+    the check before postsolve, the violation it found after (the largest relative error over its
+    tolerance; the P-D objective error from the summary's full-precision line) and that error itself.
+    None for any other ending."""
+    import re
+    num = r"([-+0-9.eE]+)"
+    down = re.findall(r'Model status changed from "Optimal" to "Unknown" since relative violation of tolerances is\s+' + num, log)
+    before = re.findall(r'Model status is "Optimal" since relative violation of tolerances is no more than\s+' + num, log)
+    if len(down) != 1 or not before or "Performed postsolve" not in log:
+        return None
+    after = log.split("Performed postsolve", 1)[1]
+    ratios = {}
+    for m in re.finditer(r"num/max\s+\d+\s*/\s*\S+\s*\(relative\s+\d+\s*/\s*" + num + r"\)\s*([a-zA-Z -]+?)\s*\(tolerance = " + num + r"\)", after):
+        ratios[m.group(2).strip()] = float(m.group(1)) / float(m.group(3))
+    pdm = re.search(r"^\s*\d+\s*/\s*\S+\s+P-D objective error\s*\(tolerance = " + num + r"\)", after, re.M)
+    full = re.search(r"^P-D objective error\s*:\s*" + num, log, re.M)
+    pd_err = pd_tol = None
+    if pdm and full:
+        pd_tol, pd_err = float(pdm.group(1)), float(full.group(1))
+        ratios["P-D objective error"] = pd_err / pd_tol
+    if not ratios:
+        return None
+    worst = max(ratios, key=ratios.get)
+    return {"before_postsolve": float(before[-1]), "violation": ratios[worst], "worst": worst,
+            "printed_violation": float(down[0]), "allowance": FINAL_CHECK_ALLOWANCE,
+            "pd_objective_error": pd_err, "pd_limit": None if pd_tol is None else round(pd_tol * FINAL_CHECK_ALLOWANCE, 15)}
+
+
 def _judge_lp_answer(args, record, tmp, status, names, values, balance_rows) -> bool:
-    """Whether an LP-file solve's answer counts: Optimal, or (with --accept-time-limit-gap) stopped by
-    the time limit with a solution and a small enough gap. Records the 1 MW balance check either way."""
+    """Whether an LP-file solve's answer counts: Optimal; or, with --accept-time-limit-gap (our 1e-4
+    acceptance standard), stopped by the time limit with a solution and a small enough gap; or marked
+    "Unknown" by HiGHS only because its final check after postsolve came out over its own allowance by
+    less than twice it, with the check before postsolve passed and HiPO's last gap within the standard
+    (recorded as "accepted: final check just over", with both numbers). Any other ending doesn't
+    count. Records the 1 MW balance check either way; both accepted kinds also need it."""
     ok = status == "Optimal"
     if balance_rows is not None and values:
         record["result"]["hourly_balance"] = _balance_check(balance_rows, names, values)
+    if not ok and args.accept_time_limit_gap is not None and str(status) == "Unknown":
+        log = (tmp / "highs.log").read_text(errors="replace") if (tmp / "highs.log").exists() else ""
+        fc = _final_check(log)
+        gap = _last_hipo_gap(log)
+        hb = record["result"].get("hourly_balance") or {}
+        accepted = (fc is not None and bool(values) and gap is not None and gap <= args.accept_time_limit_gap
+                    and fc["before_postsolve"] <= FINAL_CHECK_ALLOWANCE
+                    and FINAL_CHECK_ALLOWANCE < fc["violation"] < 2 * FINAL_CHECK_ALLOWANCE
+                    and hb.get("within_1mw", False))
+        record["result"]["final_check"] = None if fc is None else dict(fc, hipo_gap=gap)
+        record["result"]["final_check_accepted"] = accepted
+        if accepted:
+            record["result"]["accepted_as"] = (f"{FINAL_CHECK_LABEL}: {fc['worst']} {fc['violation']:.1f} times its tolerance "
+                                              f"against HiGHS's allowance of {FINAL_CHECK_ALLOWANCE:g}; HiPO's last gap {gap:.2e}")
+        record["result"]["final_check_rule"] = (f"accepted when HiGHS changed Optimal to Unknown only in its final check after "
+                                                f"postsolve, over its allowance ({FINAL_CHECK_ALLOWANCE:g} times its tolerance) by less "
+                                                f"than twice it, the check before postsolve passed, HiPO's last gap <= "
+                                                f"{args.accept_time_limit_gap:g} and every hourly balance within 1 MW")
+        return accepted
     if not ok and args.accept_time_limit_gap is not None and "time limit" in str(status).lower():
         log = (tmp / "highs.log").read_text(errors="replace") if (tmp / "highs.log").exists() else ""
         gap = _last_hipo_gap(log)

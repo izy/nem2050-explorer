@@ -951,7 +951,8 @@
     "rate": 0.05,
     "gas": 17.44741429983381
    },
-   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5"
+   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5",
+   "awaiting_gams_check": "Ended Unknown three times (batches P2, P4, P9) only because HiGHS's final check after postsolve came out at 100.3 times its tolerance against its allowance of 100 (HiPO's last gap 2.02e-5). Accepted under the final-check rule from 18 Dec 2026, but not used until its answer has been loaded back into GAMS on the NUC and matches."
   },
   "C02:low_r10": {
    "set": "S2",

@@ -268,5 +268,26 @@ class OnTop(unittest.TestCase):
                                     [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 2.5", "count": 1}]))
 
 
+class FinalCheck(unittest.TestCase):
+    """A NUC answer HiGHS marked Unknown only because its final check after postsolve was just over its
+    allowance counts when the run accepted it, the violation is under twice the allowance and HiPO's
+    last gap is under 1e-4; any other Unknown doesn't."""
+
+    def status(self, **res):
+        d = Path(tempfile.mkdtemp())
+        (d / "run-record.json").write_text(json.dumps({"result": dict({"model_status": "Unknown"}, **res)}))
+        return ct.nuc_status(d)
+
+    def test_counts_only_just_over(self):
+        fc = {"violation": 100.3, "allowance": 100.0, "hipo_gap": 2.02e-5, "before_postsolve": 98.9}
+        st = self.status(final_check_accepted=True, final_check=fc, accepted_as="accepted: final check just over: ...")
+        self.assertTrue(st["counts"])
+        self.assertTrue(st["final_check_accepted"])
+        self.assertFalse(self.status(final_check_accepted=True, final_check=dict(fc, violation=250.0))["counts"])
+        self.assertFalse(self.status(final_check_accepted=True, final_check=dict(fc, hipo_gap=2e-4))["counts"])
+        self.assertFalse(self.status(final_check_accepted=False, final_check=fc)["counts"])
+        self.assertFalse(self.status()["counts"])
+
+
 if __name__ == "__main__":
     unittest.main()
