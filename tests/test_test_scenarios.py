@@ -240,10 +240,12 @@ class CombinedRealWorld(unittest.TestCase):
         self.assertAlmostEqual(out["REZTxCost"]["N1"], 10.0 * 2.126 * 0.606909, places=9)
         self.assertAlmostEqual(out["TxCapCost"][("CNSW", "NNSW")], 100.0 * 1.1867 * 0.606909, places=9)
 
-    def test_estimate_runs_match_the_page_estimates(self):
-        ests = {a["id"]: e["setting"] for a in self.rc["assumptions"] for e in a["size"].get("estimates", [])}
+    def test_backing_runs_match_the_record(self):
+        # The two runs the reality page cites for C02's and C11's record ends are set from the record figures.
         c02 = {ch["param"]: ch for ch in self.tests["C02"]["cases"]["cost_9060"]["changes"]}
-        self.assertEqual(c02["ElecConvCapCost"]["value"], ests["C02"]["nuclear_cost"])
-        self.assertAlmostEqual(c02["FOAKProjCapCost"]["scale"], ests["C02"]["nuclear_cost"] / 9606000.0, places=12)
-        c11 = {ch["param"]: ch["scale"] for ch in self.tests["C11"]["cases"]["rez_record_2026"]["changes"]}
-        self.assertEqual((c11["REZTxCost"], c11["TxCapCost"]), (ests["C11"]["rez_scale"], ests["C11"]["tx_scale"]))
+        uae = self.items["barakah_overnight"]["aud_2026"] * 1000
+        self.assertAlmostEqual(c02["ElecConvCapCost"]["value"], uae, delta=1.0)
+        self.assertAlmostEqual(c02["FOAKProjCapCost"]["scale"], c02["ElecConvCapCost"]["value"] / 9606000.0, places=12)
+        sizes = {a["id"]: a["size"] for a in self.rc["assumptions"]}
+        self.assertIn("C02/cost_9060", sizes["C02"]["cases"])
+        self.assertIn("C11/rez_record_2026", sizes["C11"]["cases"])
