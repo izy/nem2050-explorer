@@ -17,8 +17,7 @@
   },
   // 6:41 am Brisbane: start aemo-daily
   "triggers": {
-    // "11 3 * * *": a one-off test of the timers, removed after it fires
-    "crons": ["41 20 * * *", "17 23 * * *", "11 3 * * *"]
+    "crons": ["41 20 * * *", "17 23 * * *"]
   },
   // Keeps the timers' log lines (GitHub's answer) in Workers Logs
   "observability": {
