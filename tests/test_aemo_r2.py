@@ -330,6 +330,24 @@ class MissingIntervals(Base):
         self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
 
 
+class Refetch(Base):
+    def test_fetching_a_stored_month_again_rewrites_its_file_in_place(self):
+        web = FakeNemweb()
+        self.archive(web, NOV)
+        s1 = self.fresh()
+        a = SimpleNamespace(store=s1, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s1, "m.json"), history=True)
+        self.assertEqual(monthly.run(a, fetch=web), 0)
+        r2.push(self.bucket, s1)
+        first = sorted(k for k in self.bucket.list("parquet/DISPATCHPRICE/"))
+        s2 = self.fresh()
+        r2.pull(self.bucket, s2, {"2026-11"})
+        b = SimpleNamespace(store=s2, month="2026-11", tables="DISPATCHPRICE", record=os.path.join(s2, "m.json"), history=True)
+        self.assertEqual(monthly.run(b, fetch=web), 0, json.load(open(b.record))["problems"])
+        r2.push(self.bucket, s2)
+        self.assertEqual(sorted(k for k in self.bucket.list("parquet/DISPATCHPRICE/")), first, "one month file, same name")
+        self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
+
+
 class KeyCheck(Base):
     def test_key_check(self):
         ok = r2.key_check(self.bucket, ReadOnly(self.bucket.root), "t1")
