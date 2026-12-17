@@ -63,6 +63,8 @@
     {"name": "P11", "about": "Slider batch P11 (18 December 2026, standard tolerance): the corners, where several sliders sit at their ends at once, both ways; six stored at the corners (everything dear, everything cheap; alone, with a carbon price, with the first nuclear plants), six held back just inside them",
      "cases": ["C11 corner_dear", "C11 corner_cheap", "C20 corner_dear_price_400", "C20 corner_cheap_price_50", "C02 corner_dear_31000", "C02 corner_cheap_6700", "C11 near_dear", "C11 near_cheap", "C20 near_dear_price_200", "C20 near_cheap_price_75", "C02 near_dear_25000", "C02 near_cheap_8000_price_100"]},
     {"name": "P12", "about": "Slider batch P12 (18 December 2026, standard tolerance): a carbon price in place of the target with transmission, build costs and gas, where the estimate sits closest to the 1% line; five stored, four held back",
-     "cases": ["C11 tx_1_5_price_75", "C11 tx_1_75_price_40_gas_14", "C11 tx_1_25_price_35", "C12 renewables_m0_5_price_60_gas_15", "C20 price_55_gas_14", "C11 tx_1_4_price_45", "C11 tx_1_6_price_65_gas_15_5", "C12 renewables_p0_25_price_45_gas_15_5", "C20 price_50_gas_15"]}
+     "cases": ["C11 tx_1_5_price_75", "C11 tx_1_75_price_40_gas_14", "C11 tx_1_25_price_35", "C12 renewables_m0_5_price_60_gas_15", "C20 price_55_gas_14", "C11 tx_1_4_price_45", "C11 tx_1_6_price_65_gas_15_5", "C12 renewables_p0_25_price_45_gas_15_5", "C20 price_50_gas_15"]},
+    {"name": "P13", "about": "Slider batch P13 (18 December 2026, standard tolerance): six check-only runs on a carbon price in place of the target, spread across carbon prices and the other sliders, both ways; all held back, so they test the estimate without changing it",
+     "cases": ["C20 price_60_r4", "C20 price_130_gas_12_r8", "C12 renewables_p0_75_price_90", "C11 tx_1_75_price_120_gas_16", "C04 plus_5_price_70_gas_14_5", "C20 price_300_gas_15"]}
   ]
 }
