@@ -376,7 +376,12 @@ class Page(unittest.TestCase):
         text = (ROOT / "wrangler.jsonc").read_text()
         cfg = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
         self.assertEqual(Path(cfg["assets"]["directory"]).resolve(), SITE.resolve())
-        self.assertNotIn("main", cfg, "no Worker code yet: static assets only")
+        # Since 17 Dec 2026 the Worker has code for one daily timer (aemo-daily, worker/index.js); it hands
+        # every other request back to the static files through the ASSETS binding.
+        self.assertEqual(cfg.get("main"), "worker/index.js")
+        self.assertEqual(cfg["assets"].get("binding"), "ASSETS")
+        self.assertEqual(cfg.get("triggers", {}).get("crons"), ["41 20 * * *"])
+        self.assertIn("env.ASSETS.fetch(request)", (ROOT / "worker" / "index.js").read_text())
 
 
 if __name__ == "__main__":
