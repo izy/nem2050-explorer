@@ -130,12 +130,22 @@
     svg.onclick = pick;
   }
 
+  // One sentence: the day's largest source by name, then wind and solar together, so neither is
+  // reported without the other. Works whichever source leads, in any region.
+  const LEAD = { coal: "Coal", gas: "Gas", hydro: "Hydro", wind: "Wind", solar: "Solar farms", battery: "Batteries", other: "Other sources", rooftop: "Rooftop solar" };
+  function headline(pct, ws, hasRoof, name, when) {
+    const keys = STACK.map(([k]) => k).filter((k) => hasRoof || k !== "rooftop");
+    const top = keys.reduce((a, k) => (pct[k] > pct[a] ? k : a), keys[0]);
+    const wsName = hasRoof ? "wind and solar (rooftops included)" : "wind and solar farms";
+    const together = ["wind", "solar", "rooftop"].includes(top) ? " together" : "";
+    const tail = hasRoof ? "." : "; AEMO's rooftop solar estimate for the day isn't out yet.";
+    return `${LEAD[top]} made ${num(pct[top])}% and ${wsName}${together} ${num(ws)}% of the power generated in ${name} on ${when}${tail}`;
+  }
+
   function describe() {
     const d = data, s = series(d), hasRoof = !!d.rooftop_solar, { pct, ws } = shares(s, hasRoof);
     const name = REGIONS[region], when = fmtDate(d.date);
-    $("headline").textContent = hasRoof
-      ? `Wind and solar, rooftops included, made ${num(ws)}% of the power generated in ${name} on ${when}.`
-      : `Wind and solar farms made ${num(ws)}% of the power generated in ${name} on ${when}; AEMO's rooftop solar estimate for the day isn't out yet.`;
+    $("headline").textContent = headline(pct, ws, hasRoof, name, when);
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
