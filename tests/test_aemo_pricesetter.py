@@ -102,6 +102,15 @@ class PriceSetter(unittest.TestCase):
         self.assertEqual(run["stopped"], "aemo-daily.yml is running")
         self.assertEqual(web.requests, [])
 
+    def test_the_monthly_run_looks_at_two_years_and_waits_for_a_complete_month(self):
+        web = fake_archive()
+        self.assertEqual(pricesetter.list_recent_months(web, today=date(2026, 12, 18), sleep=self.slept.append), ["2026-10", "2026-11"])
+        self.assertFalse(any("/2009/" in u for u in web.requests), "older years aren't listed")
+        rec = pricesetter.fetch_month("2026-11", self.tmp, require_every_day=True, **self.kw(web))  # only 3 of 30 days
+        self.assertIn("lacks 27 day(s), from 2026-11-04", rec["waiting"])
+        self.assertFalse(rec["complete"])
+        self.assertFalse(any("NemPriceSetter" in u for u in web.requests), "nothing fetched from a part-published month")
+
     def test_deadline(self):
         web = fake_archive()
         run = pricesetter.fetch(["2026-10", "2026-11"], self.tmp, deadline=DAY, **self.kw(web))

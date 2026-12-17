@@ -78,8 +78,11 @@ def fetch_to_bucket(a, months: list[str], deadline) -> dict:
         if pricesetter.month_in_bucket(bucket, a.prefix, month):
             run["skipped"].append(month)
             continue
-        part = pricesetter.fetch([month], a.out, throttle=down, pause=a.pause_seconds, busy=busy)
+        part = pricesetter.fetch([month], a.out, throttle=down, pause=a.pause_seconds, busy=busy,
+                                 require_every_day=getattr(a, "recent", False))
         run["months"].update(part["months"])
+        if part["months"].get(month, {}).get("waiting"):
+            continue  # not complete on AEMO's side yet: nothing handed over; the next monthly run tries again
         if part["refused"]:
             run["refused"] = part["refused"]
             pricesetter.refusal_marker(bucket, a.prefix, month, part["refused"], datetime.now(timezone.utc))
@@ -103,6 +106,8 @@ def main(argv=None) -> int:
     f = sub.add_parser("fetch")
     f.add_argument("--month", action="append", default=[], help="YYYY-MM; repeat for more")
     f.add_argument("--all", action="store_true", help="every month the archive holds, oldest first")
+    f.add_argument("--recent", action="store_true",
+                   help="the monthly run: this year's and last year's months, each fetched only once AEMO lists every day")
     f.add_argument("--out", required=True)
     f.add_argument("--record", default="")
     f.add_argument("--rate-kb", type=float, default=250)
@@ -133,12 +138,12 @@ def main(argv=None) -> int:
         else:
             if a.key_check_only and a.to_bucket:
                 months = []
-            elif a.all:
+            elif a.all or a.recent:
                 why = busy()
                 if why:
                     print(why)
                     return 4
-                months = pricesetter.list_months()
+                months = pricesetter.list_recent_months() if a.recent else pricesetter.list_months()
             else:
                 months = a.month
             deadline = deadline_today(a.deadline) if a.deadline else None
