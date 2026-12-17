@@ -37,7 +37,33 @@ a:hover { color: var(--text-primary); }
 h1 { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; margin: 0 0 24px; max-width: 22ch; }
 section { padding: 64px 0 56px; }
 section > p { max-width: 72ch; }
-.lead { font-size: 1.15rem; color: var(--brand); }
+.lead { font-size: 1.15rem; color: var(--brand); max-width: 60ch; }
+.muted { color: var(--text-secondary); font-size: .9rem; }
+.banner { margin: 24px 0 0; padding: 10px 14px; border-left: 3px solid #eb6263; background: rgba(235, 98, 99, .12); max-width: 72ch; }
+.controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin: 24px 0 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button, .daynav button { background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); font: inherit; font-size: .9rem; padding: 8px 12px; min-width: 44px; min-height: 44px; cursor: pointer; }
+.tabs button[aria-selected="true"] { border-color: var(--brand); color: var(--brand); }
+.daynav { display: flex; align-items: center; gap: 10px; }
+.daynav button:disabled { opacity: .35; cursor: default; }
+.daychart { margin: 0; }
+.daychart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.daychart .grid { stroke: #1e2529; stroke-width: 1; }
+.daychart .zero { stroke: #6e6e6e; stroke-width: 1; }
+.daychart .tick, .daychart .axis { fill: var(--text-secondary); font-size: 13px; }
+.daychart .price { fill: none; stroke: var(--brand); stroke-width: 1.5; }
+.daychart .area { stroke: var(--surface-0); stroke-width: .4; }
+.daychart .demand { fill: none; stroke: #efefef; stroke-width: 1.6; }
+.daychart .imports { fill: none; stroke: #a7b0b6; stroke-width: 1.4; stroke-dasharray: 5 4; }
+.daychart .guide { stroke: var(--text-primary); stroke-width: 1; }
+.readout { min-height: 3.2em; font-size: .92rem; margin: 10px 0 6px; }
+.legend { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .88rem; color: var(--text-secondary); }
+.legend .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+.legend .ln { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: 3px; border-top: 2px solid #efefef; }
+.legend .ln-imports { border-top: 2px dashed #a7b0b6; }
+.legend .ln-price { border-top-color: var(--brand); }
+details { margin: 18px 0 0; max-width: 72ch; }
+summary { cursor: pointer; color: var(--brand); }
 @media (max-width: 900px) {
   .wrap { padding: 0 20px; }
   .topbar { flex-direction: column; align-items: flex-start; gap: 14px; padding-top: 20px; }

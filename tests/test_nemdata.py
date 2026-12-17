@@ -99,13 +99,15 @@ class Pages(unittest.TestCase):
         headers = (PUBLIC / "_headers").read_text(encoding="utf-8")
         self.assertIn("X-Robots-Tag: noindex", headers)
         self.assertIn("X-Content-Type-Options: nosniff", headers)
-        self.assertIn("script-src 'none'", headers)
+        self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
         self.assertEqual([p.name for p in pages], ["404.html", "index.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
             self.assertIn('<meta name="robots" content="noindex, nofollow">', html, p.name)
-            self.assertNotIn("<script", html, p.name)
+            scripts = re.findall(r"<script[^>]*>", html)
+            self.assertEqual(scripts, ['<script src="/assets/day.js" defer>'] if p.name == "index.html" else [], p.name)
+            self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
 
     def test_no_static_file_at_a_code_route(self):
@@ -114,7 +116,7 @@ class Pages(unittest.TestCase):
 
     def test_only_page_files(self):
         kinds = {p.suffix for p in PUBLIC.rglob("*") if p.is_file() and p.name != "_headers"}
-        self.assertLessEqual(kinds, {".html", ".css", ".txt", ".woff2"})
+        self.assertLessEqual(kinds, {".html", ".css", ".js", ".txt", ".woff2"})
 
 
 HARNESS = r"""
