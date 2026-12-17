@@ -378,6 +378,26 @@
     "C01:csiro_gas_15_5_r10",
     "C01:csiro_price_100_gas_13"
    ]
+  },
+  "batch_p9": {
+   "about": "Slider batch P9 (17 December 2026), run at the tighter solver tolerance 5e-5: first the C05 r5_gas_high re-run (it ended Unknown twice at 1e-4, when HiGHS's final check after postsolve failed by 0.3%); then grids to bring a carbon price in place of the target back under the 1% check (mid carbon prices at mid gas prices; 5 stored, 3 held back); then build costs with nuclear and a carbon price (1 stored, 1 held back)",
+   "rerun": [
+    "C05:r5_gas_high"
+   ],
+   "stored": [
+    "C20:price_45_gas_16",
+    "C20:price_60_gas_14_5",
+    "C20:price_30_gas_15",
+    "C20:price_80_gas_15_5",
+    "C20:price_120_gas_14",
+    "C01:csiro_renewables_low_price_75"
+   ],
+   "held_back": [
+    "C20:price_50_gas_16_5_r6",
+    "C20:price_70_gas_14",
+    "C20:price_35_gas_14_5_r8",
+    "C01:csiro_renewables_m0_25_price_50"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -875,7 +895,7 @@
     "rate": 0.05,
     "gas": 17.44741429983381
    },
-   "source": "batch P2 (ended Unknown); re-run in batch P4"
+   "source": "batch P2 (ended Unknown); re-run in batch P4 (Unknown again); re-run in batch P9 at tolerance 5e-5"
   },
   "C02:low_r10": {
    "set": "S2",
@@ -1803,6 +1823,100 @@
     "gas": 13.0
    },
    "source": "batch P8"
+  },
+  "C20:price_45_gas_16": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 45.0,
+    "gas": 16.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_60_gas_14_5": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 60.0,
+    "gas": 14.5
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_30_gas_15": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 30.0,
+    "gas": 15.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_80_gas_15_5": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 80.0,
+    "gas": 15.5
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_120_gas_14": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 120.0,
+    "gas": 14.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_50_gas_16_5_r6": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 50.0,
+    "gas": 16.5,
+    "rate": 0.06
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_70_gas_14": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 70.0,
+    "gas": 14.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C20:price_35_gas_14_5_r8": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 35.0,
+    "gas": 14.5,
+    "rate": 0.08
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C01:csiro_renewables_low_price_75": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -1.0,
+    "carbon": 75.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
+  },
+  "C01:csiro_renewables_m0_25_price_50": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "renewables": -0.25,
+    "carbon": 50.0
+   },
+   "source": "batch P9 (tolerance 5e-5)"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
