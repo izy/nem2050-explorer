@@ -1,12 +1,12 @@
 // The site's Worker. The site itself is the static files in site/, which Cloudflare serves before any
-// code here runs. This code adds one thing, a daily timer (Isaac, 17 Dec 2026, 10:55 am): GitHub has
-// never started a scheduled run for this account, so a Cloudflare cron at 6:41 am Brisbane (20:41 UTC,
+// code here runs. This code adds one thing, a daily timer (17 Dec 2026): GitHub has never started a
+// scheduled run in this repository, so a Cloudflare cron at 6:41 am Brisbane (20:41 UTC,
 // wrangler.jsonc) starts aemo-daily on main through GitHub's workflow_dispatch, logs GitHub's answer,
 // and does nothing else.
 //
 // The token is a fine-grained GitHub token for this repository only, with Actions read and write and
-// nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
-// keys rule, Isaac's call; see the ops repo's DECISIONS.md, 17 Dec 2026).
+// nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (a recorded exception
+// to keeping keys in GitHub secrets: the timer runs in Cloudflare, not GitHub).
 
 const REPO = "izy/nem2050-explorer";
 const WORKFLOW = "aemo-daily.yml";

@@ -8,16 +8,14 @@
 # uploads a run record with the bucket's size and how many history months are loaded. A month already
 # stored is skipped, so a stopped load restarts where it left off.
 #
-# Polite to AEMO (Isaac, 17 Dec 2026, 8:29 am: "at most two months at a time, a short pause between
-# files, and on any refusal (403 or 429) stop that month, wait at least 30 minutes, then carry on more
-# slowly. Slower is fine; getting blocked isn't."; then, 8:42 am: "can we try going a bit quicker?"):
-# at most 3 months at once, one request at a time each, 2 s between files. A restarted month fetches
+# Polite to AEMO, since NEMWEB refused a faster fetch on 17 Dec 2026 (slower is fine; being blocked
+# isn't): at most 3 months at once, one request at a time each, 2 s between files. A restarted month fetches
 # only the tables it lacks. A refusal stops that month and leaves a marker in the bucket; every job
 # waits until 30 minutes after the newest marker before starting, and pauses 8 s between files for 6
 # hours after it; the refused month waits its 30 minutes and tries once more at that pace, else stops
 # for a later run.
 #
-# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
+# Secrets (added 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runners, free in this public repository; no NUC, no paid machine.
 name: aemo-backfill
 

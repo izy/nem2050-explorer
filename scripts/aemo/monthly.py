@@ -150,7 +150,7 @@ def run(args, fetch=nemweb.get, fetch_range=None) -> int:
             try:
                 for src in srcs:
                     if fetched_any and pause:
-                        time.sleep(pause)  # a pause between files (Isaac, 17 Dec, 8:29 am: "a short pause between files")
+                        time.sleep(pause)  # a pause between files, to be gentle on AEMO
                     loaded.append(fetch_source(src, tmp, fetch, fetch_range))
                     fetched_any = True
             except nemweb.Refused as e:

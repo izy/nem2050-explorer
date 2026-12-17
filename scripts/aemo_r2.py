@@ -18,7 +18,7 @@ the workflows from GitHub secrets; nothing here prints them.
                                  AEMO downloads), check each month, and copy the new coverage up
     held-elsewhere --store S --candidates F
                                  write raw/manifest/held-in-ops-release.csv: the saved reports the bucket
-                                 lacks, kept only in the ops repo's private release (Isaac, 17 Dec, 9 am)
+                                 lacks, kept only in the ops repo's private release
 
 pull, push and summary use R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY. Exit codes: 0 done; 4 the guard
 or a push rule refused; 1 anything else.
@@ -170,9 +170,8 @@ PAUSE, SLOW_PAUSE = 2.0, 8.0
 
 
 def polite_plan(keys: list[str], now) -> tuple[float, float]:
-    """(seconds to wait, pause between files) from the refusal markers in the bucket. Isaac, 17 Dec 2026,
-    8:29 am: "on any refusal (403 or 429) stop that month, wait at least 30 minutes, then carry on more
-    slowly"."""
+    """(seconds to wait, pause between files) from the refusal markers in the bucket: after any refusal
+    (403 or 429) every job waits until 30 minutes after it, then goes on more slowly for 6 hours."""
     from datetime import datetime, timezone
     times = []
     for k in keys:

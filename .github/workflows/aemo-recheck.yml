@@ -3,7 +3,7 @@
 # copies the new statistics up. Downloads nothing from AEMO. Started by hand, for example after a
 # change to how days are counted.
 #
-# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
+# Secrets (added 17 Dec 2026): R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
 name: aemo-recheck
 

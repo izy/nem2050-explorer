@@ -2,7 +2,7 @@
 # lists it, the read key reads it back unchanged and is refused writing and deleting, the write key
 # deletes it. Also reports the bucket's size by folder. Started by hand; touches nothing else.
 #
-# Secrets (Isaac, 17 Dec 2026): R2_AEMO_WRITE_* and R2_AEMO_READ_*, both scoped to the nem2050-aemo
+# Secrets (added 17 Dec 2026): R2_AEMO_WRITE_* and R2_AEMO_READ_*, both scoped to the nem2050-aemo
 # bucket. GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
 name: aemo-r2-check
 
