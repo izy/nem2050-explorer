@@ -159,8 +159,9 @@
     const name = REGIONS[region];
     $("window").textContent = `${fmtShort(rows[0].d)} to ${fmtShort(rows[rows.length - 1].d)}`;
     if (!last) { $("headline").textContent = `No complete days for ${name} in this period.`; return; }
+    const part = last.quarterN < last.quarterAll ? `, from the ${last.quarterN} of its ${last.quarterAll} days with complete figures` : "";
     $("headline").textContent = `In ${name}, the price weighted by demand was ${money(last.week)} per MWh over the 7 days to `
-      + `${fmtDate(last.d)}, and ${money(last.quarter)} for the quarter so far (from ${fmtShort(quarterStart(last.d))}).`;
+      + `${fmtDate(last.d)}, and ${money(last.quarter)} for the quarter so far (from ${fmtShort(quarterStart(last.d))}${part}).`;
     const done = rows.filter((r) => r.avg != null);
     const avg = done.reduce((a, r) => a + r.avg, 0) / (done.length || 1);
     const peak = done.reduce((b, r) => (r.avg > b.avg ? r : b), done[0] || {});
