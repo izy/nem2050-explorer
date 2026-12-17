@@ -25,7 +25,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | How fast technology costs fall | renewables_p0_5_tx_1_5 | NUC | +1,501 | +4.63 | up | pass | 0.0 | the answer is the NUC's | yes |
 | How fast technology costs fall | renewables_low_price_316 | NUC | +4,636 | +14.29 | either | pass | 9.9e-05 | the answer is the NUC's | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C12 renewables_high_r3 (-26.80%), C11 tx_2_r3 (-25.44%), C11 tx_0_75_r10 (+20.81%)

@@ -1,18 +1,17 @@
 {
- "about": "Sweep 1, batches D, E and F (15 December 2026): 26 cases from Renewable 70% (nuclear: C01 to C04; system strength, regions, home batteries, the last few per cent and reliability: C07, C10, C15, C17, C18; coal and gas limits: C09). Solved on the NUC only, in one run with its own base, and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check.",
+ "about": "Sweep 1, batches D, E and F (15 December 2026): 26 cases from Renewable 70% (nuclear: C01 to C04; system strength, regions, home batteries, the last few per cent and reliability: C07, C10, C15, C17, C18; coal and gas limits: C09). Solved on the NUC only, in one run with its own base, and judged on those answers alone, with the builders workflow as the independent check.",
  "scenario": "Ren70",
  "status": "solved 15 December 2026 (pyomo-sem #23); judged by chat 3, 15 December 2026",
  "pass_test": {
-  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
   "nuc_answer": [
    "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
    "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
    "the NUC base (this run's own) passes the same"
   ],
   "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
-  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026)",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes",
   "input_checks": {
-   "decided": "Isaac, 14 December 2026, 4:15 pm",
    "record": "scripts/change_record.py (change-records workflow, explorer run 49428386553), stored in data/results/batch-def/records",
    "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
    "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"

@@ -16,7 +16,7 @@ Base (GPU): total cost 32,447.3 $m a year (the solve's objective); 32,149.9 $m a
 | Transmission and renewable zone costs | low | -508 | -1.57 | down | pass | 0.054 | covered by the batch | yes |
 | Transmission and renewable zone costs | high | +1,782 | +5.49 | up | pass | 0.268 | covered by the batch | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C20 high (+23.56%), C20 high_lower (+20.26%), C20 intensity (+8.00%)

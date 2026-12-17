@@ -1,9 +1,9 @@
 {
- "about": "Sweep 1, batch C (14 December 2026): CSIRO's model with each weather year from 2012 to 2025 in place of 2011, one at a time, from Renewable 70%, except 2019 (in trial batch 1). Solved on the NUC only, and judged on those answers alone (Isaac, 15 December 2026), with the builders workflow as the independent check. Cases are from data/assumptions/test-scenarios.json; the order is data/sweeps/sweep-1.json's.",
+ "about": "Sweep 1, batch C (14 December 2026): CSIRO's model with each weather year from 2012 to 2025 in place of 2011, one at a time, from Renewable 70%, except 2019 (in trial batch 1). Solved on the NUC only, and judged on those answers alone, with the builders workflow as the independent check. Cases are from data/assumptions/test-scenarios.json; the order is data/sweeps/sweep-1.json's.",
  "scenario": "Ren70",
  "status": "solved 14 December 2026 (pyomo-sem #21); judged and published by chat 3, 15 December 2026",
  "pass_test": {
-  "set_by": "Isaac, 15 December 2026, 9:42 am (decision a): batch C publishes from the NUC answers alone, with the builders workflow (Pyomo and linopy build the same model) as the independent check",
+  "rule": "decision a: batch C publishes from the NUC answers alone, with the builders workflow (Pyomo and linopy build the same model) as the independent check",
   "nuc_answer": [
    "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
    "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
@@ -12,10 +12,9 @@
   "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
   "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only",
   "input_checks": {
-   "decided": "Isaac, 14 December 2026, 4:15 pm",
    "intent": "each case's hand-written label, expected direction of total cost (up, down or either) and kinds of change, in data/assumptions/test-scenarios.json, written before the run",
    "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow, explorer run 49263280033), stored in data/results/batch-c/records",
-   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
+   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go for review",
    "mix": "a mix change is stated only when bigger than the technology's threshold, fixed at trial batch 1's values (config/mix-thresholds.json)",
    "tracing": "each published result carries its test ID, test-file version and model version"
   }

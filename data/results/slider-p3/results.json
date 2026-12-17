@@ -2,22 +2,21 @@
  "trial": "slider-p3.json",
  "scenario": "Ren70",
  "pass_test": {
-  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
   "nuc_answer": [
    "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
    "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
    "the NUC base passes the same"
   ],
   "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
-  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026); results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
   "input_checks": {
-   "decided": "Isaac, 14 December 2026, 4:15 pm",
    "record": "scripts/change_record.py (change-records workflow, explorer run 49877012624), stored in data/results/slider-p3/records",
    "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
    "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
   }
  },
- "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
  "base": {
   "gpu": null,
   "total_cost_musd": null,
@@ -3256,7 +3255,7 @@
    "done": true
   }
  },
- "for_isaac": {
+ "for_review": {
   "held": [],
   "not_passing": [],
   "biggest_movers": [

@@ -514,7 +514,7 @@ def main() -> int:
     ap.add_argument("--time-limit", type=float, default=3600.0, help="seconds (default 3600)")
     ap.add_argument("--accept-time-limit-gap", type=float, default=None, metavar="GAP",
                     help="HiGHS from an LP file: count a solve stopped by the time limit as an answer when it returned a "
-                    "solution and HiPO's last relative primal-dual gap is at most GAP (Isaac, 14 December 2026: NUC "
+                    "solution and HiPO's last relative primal-dual gap is at most GAP (NUC "
                     "re-checks get a 30-minute limit, and a time-limited answer counts when its gap is under 1e-4, it "
                     "passes 1 MW and its cost agrees with the GPU's within 0.1%)")
     ap.add_argument("--keep-lp", action="store_true")
@@ -544,7 +544,7 @@ def main() -> int:
                     "of the same inputs and scenario) instead of building it again")
     ap.add_argument("--builder", choices=["pyomo", "linopy"],
                     help="--solver highs: build the LP with the linopy port (models/linopy/sem_linopy.py; the "
-                    "default, Isaac's decision of 13 December 2026) or the Pyomo port, which is kept as a check "
+                    "default) or the Pyomo port, which is kept as a check "
                     "that both build the same LP (scripts/check_builders.py). The in-memory solvers (cuopt, "
                     "highs-mem) and --from-lp use the Pyomo port")
     ap.add_argument("--highs-binary", type=Path,

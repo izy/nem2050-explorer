@@ -11,7 +11,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | How fast we can build | wind_cap_1_3 | NUC | +486 | +1.50 | up | pass | 0.0 | the answer is the NUC's | yes |
 | How fast we can build | wind_cap_1_5 | NUC | +182 | +0.56 | up | pass | 0.0 | the answer is the NUC's | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C11 rez_record (+4.89%), C05 tx_4 (-2.71%), C04 by_record (-1.98%)

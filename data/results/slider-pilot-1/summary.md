@@ -34,7 +34,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | If the first nuclear plants are built | csiro_price_100 | NUC | +6,533 | +20.13 | either | pass | 0.000355 | the answer is the NUC's | yes |
 | What a nuclear plant costs to build | cost_15000 | NUC | +6,151 | +18.96 | either | pass | 3.4e-05 | the answer is the NUC's | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C01 csiro_r10 (+41.51%), C20 price_150_r10 (+39.46%), C05 r3_gas_low (-31.16%)

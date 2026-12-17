@@ -18,7 +18,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | Which year's weather | 2024 | NUC | -501 | -1.54 | either | pass | 0.0 | the answer is the NUC's | yes |
 | Which year's weather | 2025 | NUC | -842 | -2.60 | either | pass | 0.0 | the answer is the NUC's | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C08 2014 (-5.35%), C08 2018 (-5.16%), C08 2020 (-3.96%)

@@ -8,7 +8,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | A fixed mix, or the cheapest mix | no_target | NUC | -10 | -0.03 | down | pass | 0.000249 | the answer is the NUC's | yes |
 | How finely the model looks at time | mean_2h | | | | | | | | not yet solved |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C20 no_target (-0.03%), C19 build_cap (+0.00%)

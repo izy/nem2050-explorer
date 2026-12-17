@@ -7,7 +7,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | How many regions the model uses | low | NUC | -2,142 | -6.60 | down | pass | 0.0 | the answer is the NUC's | yes |
 | How reliable the grid must be | unserved_energy | NUC | +0 | +0.00 | down | pass | 0.0 | the answer is the NUC's | yes |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Biggest movers: C10 low (-6.60%), C18 unserved_energy (+0.00%)

@@ -2,7 +2,7 @@
  "trial": "trial-1.json",
  "scenario": "Ren70",
  "pass_test": {
-  "set_by": "Isaac, 14 December 2026 (validation note fix 1): an assumption test is meant to differ from CSIRO, so CSIRO's 46 checks are reported but are not the pass test",
+  "rule": "validation note fix 1: an assumption test is meant to differ from CSIRO, so CSIRO's 46 checks are reported but are not the pass test",
   "gpu_answer": [
    "model status Optimal",
    "every hourly demand-supply balance row within 1 MW (scripts/check_feasibility.py)"
@@ -14,18 +14,17 @@
    "reported_rows": "each of the 46 gated rows within the allowance config/match-tolerances.json gives CSIRO's checks, measured against the NUC answer instead of CSIRO's figure (scripts/compare_runs.py)"
   },
   "csiro_checks": "the 46 checks against CSIRO's published figures are reported as information only",
-  "batch_sample_covers_unsampled": "Isaac, 14 December 2026, 1:48 pm: the 6 NUC cases solved in pyomo-sem #15 are the batch's sample; a case without its own NUC check (C08 2019, whose NUC solves stalled in #15 and #16) goes on the site once it passes the automatic checks, provided every sample case agreed",
+  "batch_sample_covers_unsampled": "the 6 NUC cases solved in pyomo-sem #15 are the batch's sample; a case without its own NUC check (C08 2019, whose NUC solves stalled in #15 and #16) goes on the site once it passes the automatic checks, provided every sample case agreed",
   "input_checks": {
-   "decided": "Isaac, 14 December 2026, 4:15 pm",
    "intent": "each case's hand-written label, expected direction of total cost (up, down or either) and kinds of change, in data/assumptions/test-scenarios.json, written before the run",
    "record": "scripts/change_record.py: what the case actually changed, from its inputs and its built LP against the base (change-records workflow), stored in data/results/trial-1/records",
-   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go to Isaac",
+   "gate": "held if total cost (the solve's objective) moves against the expected direction by more than 1e-4, or the record does something the label doesn't say; only held results and the three biggest movers go for review",
    "nuc_sample": "at least one case of each kind of change, every 'either' case, every held result and the three biggest movers; NUC re-checks get 30 minutes, and a time-limited answer counts when its gap is under 1e-4, it passes 1 MW and its total cost agrees with the GPU's within 0.1%",
    "mix": "a mix change is stated only when bigger than the technology's threshold: the largest generation share gap in the trial's GPU and NUC pairs that agree on total cost (six when set, every later NUC re-check added)",
    "tracing": "each published result carries its test ID, test-file version and model version"
   }
  },
- "input_checks": "The input checks on a both-ways test result (Isaac, 14 December 2026, 4:15 pm).\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go to Isaac; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
  "base": {
   "gpu": {
    "annual_cost_musd": 32149.877,
@@ -2679,7 +2678,7 @@
    "done": true
   }
  },
- "for_isaac": {
+ "for_review": {
   "held": [],
   "biggest_movers": [
    {

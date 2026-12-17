@@ -31,7 +31,7 @@ Base (NUC): total cost 32,447.7 $m a year; 127.47 $/MWh in the SEM reporting vie
 | How reliable the grid must be | high | NUC | +129 | +0.40 | up | pass | 1e-06 | the answer is the NUC's | yes |
 | How reliable the grid must be | unserved_energy | NUC | +0 | +0.00 | down | pass | None | the answer is the NUC's | no: the 1 MW check failed or is missing |
 
-## For Isaac
+## For review
 
 - Held: none.
 - Not passing: C18 unserved_energy: no: the 1 MW check failed or is missing
