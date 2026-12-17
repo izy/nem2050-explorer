@@ -1,0 +1,157 @@
+{
+ "test": "C11",
+ "case": "tx_0_75_renewables_high_gas_high",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "32dcd1bec34760a8a9e384fc146e88ba8fb78f7e6d55caed4a572e7935a23938"
+ },
+ "test_file_blob": "3707b2546ecbd6fe208463a2f0ba8eb89f551079",
+ "model_commit": "b5d0d9f426a8a69b0535b814aef26d812d41700b",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Interconnector and renewable zone transmission costs x0.75; solar, wind and batteries cost what GenCost's Current policies scenario has for 2050; gas costs 17.45 $/GJ instead of 13.39 $/GJ (GenCost's high 2050 price).",
+  "expected_cost": "either",
+  "rule": "makes some things cheaper and others dearer: so either direction",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-17"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "capital cost of large-scale solar and onshore wind × 1.08 to 1.15",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15",
+   "count": 3,
+   "inputs": [
+    "ElecStoCapCost"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+   "count": 1,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3",
+   "count": 3,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "renewable zone transmission cost in 13 places × 0.75",
+   "count": 13,
+   "inputs": [
+    "REZTxCost"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "interconnector cost in 32 places × 0.75",
+   "count": 32,
+   "inputs": [
+    "TxCapCost"
+   ]
+  }
+ ],
+ "plain": [
+  "capital cost of large-scale solar and onshore wind × 1.08 to 1.15 [making something dearer]",
+  "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15 [making something dearer]",
+  "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.3 [making something dearer]",
+  "renewable zone transmission cost in 13 places × 0.75 [making something cheaper]",
+  "interconnector cost in 32 places × 0.75 [making something cheaper]",
+  "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]",
+  "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:cheaper",
+  "cost:dearer"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCost": 4,
+  "ElecStoCapCost": 3,
+  "FuelPrice": 4,
+  "REZTxCost": 13,
+  "TxCapCost": 32
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 60,
+    "down": 0
+   },
+   "ElecStoCap": {
+    "up": 45,
+    "down": 0
+   },
+   "ElecEnergyProd": {
+    "up": 262800,
+    "down": 0
+   },
+   "TxCap": {
+    "up": 0,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 60 up, hourly generation 262,800 up, storage capacity 45 up, transmission capacity 32 down"
+ ]
+}
