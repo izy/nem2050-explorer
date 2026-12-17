@@ -41,6 +41,7 @@ class RealityCheck(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.doc = json.loads(CHECK.read_text())
+        cls.by_id = {a["id"]: a for a in cls.doc["assumptions"]}
         cls.tests = json.loads(TESTS.read_text())["tests"]
         site = json.loads(SITE.read_text())
         cls.base = site["base"]["annual_cost_m"]
@@ -142,6 +143,28 @@ class RealityCheck(unittest.TestCase):
                 self.assertTrue(z["low_pct"] <= v <= z["high_pct"], f"{a['id']}: {v}")
             self.assertEqual(bool(z.get("on_top_of_first_plants")),
                              any((self.cases[r].get("on_top_of") or {}).get("test_id") for r in z["cases"]), a["id"])
+
+    def test_record_costs_restated_in_2026_money(self):
+        # Isaac, 17 Dec 2026: every record cost beside its 2026-money figure, with the index and source year named.
+        idx = json.loads((ROOT / "data" / "assumptions" / "price-indices.json").read_text())
+        n = 0
+        for a in self.doc["assumptions"]:
+            for it in a.get("in_2026_money", []):
+                n += 1
+                i = idx["indices"][it["index"]]
+                f = i["latest"]["value"] / i["periods"][it["money_year"]]
+                self.assertAlmostEqual(it["factor"], round(f, 4), places=4, msg=it["label"])
+                rate = idx["rates_aud"][it["currency"]]
+                self.assertAlmostEqual(it["aud_2026"], it["amount"] * f * rate / (it["per"] or 1), delta=0.01 + 1e-6 * it["aud_2026"], msg=it["label"])
+                self.assertAlmostEqual(it["aud_then"], it["amount"] * rate / (it["per"] or 1), delta=0.01 + 1e-6 * it["aud_then"], msg=it["label"])
+        self.assertGreaterEqual(n, 25)
+        # Nuclear and storage cards carry their restated figures; a project still being built says so.
+        for aid in ("C01", "C02", "C07", "C11", "C13", "C16", "C17"):
+            self.assertTrue(self.by_id[aid].get("in_2026_money"), aid)
+        for a in self.doc["assumptions"]:
+            for text in [a["card"]["record_line"], a["record_summary"]] + [r["value"] for r in a["record"]]:
+                if "Hinkley" in text and "31,000" in text:
+                    self.assertIn("owner's estimate during construction", text, a["id"])
 
     def test_biggest_mismatches_are_mismatches(self):
         verdict = {a["id"]: a["verdict"] for a in self.doc["assumptions"]}

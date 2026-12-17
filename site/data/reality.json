@@ -143,6 +143,7 @@
     "low_pct": -5.402,
     "high_pct": -0.702
    },
+   "money": [],
    "size_text": "−0.7% to −5.4%",
    "basis_text": "across the record's range"
   },
@@ -154,7 +155,7 @@
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
-   "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like. The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
+   "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about twice CSIRO's figure for that region, like for like (about $1,280 against $611 per kW of network in 2026 money). The builders' latest figure for the VNI West line is 12% above the one CSIRO uses.",
    "sources": [
     {
      "name": "Australian Energy Regulator, Central-West Orana determination",
@@ -182,6 +183,38 @@
     "low_pct": 4.974,
     "high_pct": 4.974
    },
+   "money": [
+    {
+     "label": "Central-West Orana zone network: $1,207 per kW of network in 2024-25 dollars ($5,526.1 million nominal for 4.5 GW)",
+     "now": "about $1,280 per kW of network in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "CSIRO's central NSW zone network: $574 per kW of network, from AEMO's 2024-25 dollars",
+     "now": "about $611 per kW of network in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "VNI West: $7,750 million in 2024-25 dollars (proponents, September 2026)",
+     "now": "about $8.2 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "VNI West in CSIRO's figures: $6.95 billion, AEMO's 2024-25 dollars",
+     "now": "about $7.4 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024-25: ×1.06"
+    },
+    {
+     "label": "HumeLink: $3.3 billion (2021)",
+     "now": "about $4.1 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2021: ×1.25"
+    },
+    {
+     "label": "HumeLink: $4.9 billion (2023)",
+     "now": "about $5.4 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    }
+   ],
    "size_text": "+5.0%",
    "basis_text": "at the record"
   },
@@ -207,6 +240,7 @@
     "low_pct": -3.257,
     "high_pct": 3.52
    },
+   "money": [],
    "size_text": "−3.3% to +3.5%",
    "basis_text": "GenCost's own range"
   },
@@ -249,9 +283,10 @@
    "size": {
     "basis": "at_record",
     "low_pct": -2.872,
-    "high_pct": -2.872
+    "high_pct": -1.814
    },
-   "size_text": "−2.9%",
+   "money": [],
+   "size_text": "−1.8% to −2.9%",
    "basis_text": "at the record"
   },
   {
@@ -280,6 +315,7 @@
     "low_pct": -2.415,
     "high_pct": 1.135
    },
+   "money": [],
    "size_text": "−2.4% to +1.1%",
    "basis_text": "GenCost's own range"
   },
@@ -332,6 +368,7 @@
     "low_pct": -2.016,
     "high_pct": -2.016
    },
+   "money": [],
    "size_text": "−2.0%",
    "basis_text": "at the record"
   },
@@ -357,6 +394,7 @@
     "low_pct": -1.602,
     "high_pct": 0.0
    },
+   "money": [],
    "size_text": "nil to −1.6%",
    "basis_text": "across the record's range"
   },
@@ -425,6 +463,7 @@
     "low_pct": 1.521,
     "high_pct": 1.521
    },
+   "money": [],
    "size_text": "+1.5%",
    "basis_text": "at the record"
   },
@@ -436,7 +475,7 @@
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
-   "record": "South Australia's four grid-stabilising machines cost $166 million, and NSW's plan for ten about $6.3 billion. These are priced per project, not per kilowatt of wind and solar, so there is no figure to set against CSIRO's.",
+   "record": "South Australia's four grid-stabilising machines cost $166 million in 2019 (about $215 million in 2026 money), and NSW's plan for ten about $6.3 billion in 2025 ($6.6 billion). These are priced per project, not per kilowatt of wind and solar, so there is no figure to set against CSIRO's.",
    "sources": [
     {
      "name": "Australian Energy Regulator, South Australia",
@@ -454,6 +493,18 @@
     "low_pct": -1.071,
     "high_pct": 1.069
    },
+   "money": [
+    {
+     "label": "South Australia's four synchronous condensers: $166 million (AER, 2019)",
+     "now": "about $215 million in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2019: ×1.30"
+    },
+    {
+     "label": "Transgrid's preferred system strength plan, NSW: about $6.3 billion (July 2025)",
+     "now": "about $6.6 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2025: ×1.05"
+    }
+   ],
    "size_text": "−1.1% to +1.1%",
    "basis_text": "GenCost's own range"
   },
@@ -465,7 +516,7 @@
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
-   "record": "No Western country has built a repeat nuclear plant lately. Recent Western first builds cost 1.4 to 2.5 times CSIRO's figure; the UAE's plants cost a little over half of it.",
+   "record": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction); the UAE's plants cost about the same as it.",
    "sources": [
     {
      "name": "ENEC (owner of the UAE's Barakah plant)",
@@ -477,19 +528,6 @@
     }
    ],
    "nearest": [
-    {
-     "case": "low",
-     "label": "$6,700/kW for all",
-     "full_label": "If every nuclear plant, the first ones included, costs $6,700 per kilowatt",
-     "status": "checked",
-     "change_pct": -4.371,
-     "annual_change_m": -1405.0,
-     "average_cost": 136.41,
-     "on_top_of": {
-      "label": "building the first plants at CSIRO's costs",
-      "change_pct": 11.441
-     }
-    },
     {
      "case": "high",
      "label": "$24,000/kW for all",
@@ -504,13 +542,45 @@
      }
     }
    ],
-   "nearest_note": "Near the UAE's cost and near the US cost.",
+   "nearest_note": "The UAE's cost in 2026 money is about CSIRO's own figure, so nil at that end. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000); Hinkley Point C's figure (about $31,000, the owner's estimate during construction) hasn't been run.",
    "size": {
     "basis": "record_range",
-    "low_pct": -4.371,
+    "low_pct": 0.0,
     "high_pct": 20.329
    },
-   "size_text": "−4.4% to +20.3%",
+   "money": [
+    {
+     "label": "Vogtle 3 and 4, USA: overnight cost (MIT, from Georgia Power's figures; owner's cost in, financing out)",
+     "now": "about $25,000 per kW in 2026 money",
+     "then": "$23,300 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2024: ×1.07"
+    },
+    {
+     "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
+     "now": "about $31,000 per kW in 2026 money",
+     "then": "$21,400 per kW at today's exchange rate, without inflation",
+     "how": "UK consumer prices (ONS CPI) since 2015: ×1.45"
+    },
+    {
+     "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
+     "now": "about $16,700 per kW in 2026 money",
+     "then": "$13,400 per kW at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2015: ×1.25"
+    },
+    {
+     "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
+     "now": "about $9,100 per kW in 2026 money",
+     "then": "$5,800 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2009: ×1.57"
+    },
+    {
+     "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
+     "now": "about $9,900 per kW in 2026 money",
+     "then": "$7,100 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
+    }
+   ],
+   "size_text": "nil to +20.3%",
    "basis_text": "across the record's range, on top of the first plants"
   },
   {
@@ -521,7 +591,7 @@
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
-   "record": "Recent first nuclear plants in the US, UK and France cost about $13,000 to $24,000 per kilowatt; the UAE's first plant, built by a Korean company, about $6,000 to $7,000. CSIRO's first plant, about $21,000, sits inside that range.",
+   "record": "Recent first nuclear plants in the US, UK and France cost about $16,700 to $31,000 per kilowatt in 2026 money; the top is Hinkley Point C, the owner's estimate during construction, not a final cost. The UAE's first plant, built by a Korean company, cost about $9,100 to $9,900. CSIRO's first plant, about $21,100, sits inside that range.",
    "sources": [
     {
      "name": "Cour des comptes (France's national auditor), Flamanville 3",
@@ -530,6 +600,10 @@
     {
      "name": "ENEC (owner of the UAE's Barakah plant)",
      "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+    },
+    {
+     "name": "MIT, Vogtle's overnight cost",
+     "link": "https://web.mit.edu/kshirvan/www/research/ANP201%20TR%20CANES.pdf"
     }
    ],
    "nearest": [
@@ -552,12 +626,74 @@
      "average_cost": 145.54
     }
    ],
-   "nearest_note": "The record runs between these two results.",
+   "nearest_note": "The record runs between these two results: no premium is about the UAE's case, and 160% is about Vogtle's overnight cost in 2026 money. Hinkley Point C's figure, the owner's estimate during construction, would be a premium of about 220% and hasn't been run.",
    "size": {
     "basis": "record_range",
     "low_pct": 3.04,
     "high_pct": 14.241
    },
+   "money": [
+    {
+     "label": "Vogtle 3 and 4, USA: overnight cost (MIT, from Georgia Power's figures; owner's cost in, financing out)",
+     "now": "about $25,000 per kW in 2026 money",
+     "then": "$23,300 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2024: ×1.07"
+    },
+    {
+     "label": "Vogtle 3 and 4, USA: about US$35 billion with financing, as spent to 2024 (restated from 2023, so a floor)",
+     "now": "about $26,900 per kW in 2026 money",
+     "then": "$24,400 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2023: ×1.10"
+    },
+    {
+     "label": "Vogtle 3 and 4, USA: US$14 billion when approved in 2008",
+     "now": "about $15,200 per kW in 2026 money",
+     "then": "$9,800 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2008: ×1.56"
+    },
+    {
+     "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
+     "now": "about $31,000 per kW in 2026 money",
+     "then": "$21,400 per kW at today's exchange rate, without inflation",
+     "how": "UK consumer prices (ONS CPI) since 2015: ×1.45"
+    },
+    {
+     "label": "Hinkley Point C, UK: £18 billion in 2015 money at launch (2016)",
+     "now": "about $16,000 per kW in 2026 money",
+     "then": "$11,000 per kW at today's exchange rate, without inflation",
+     "how": "UK consumer prices (ONS CPI) since 2015: ×1.45"
+    },
+    {
+     "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
+     "now": "about $16,700 per kW in 2026 money",
+     "then": "$13,400 per kW at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2015: ×1.25"
+    },
+    {
+     "label": "Flamanville 3, France: €23.7 billion in 2023 euros with financing (Cour des comptes)",
+     "now": "about $25,600 per kW in 2026 money",
+     "then": "$24,000 per kW at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2023: ×1.06"
+    },
+    {
+     "label": "Flamanville 3, France: €3.3 billion first quoted (2005)",
+     "now": "about $4,760 per kW in 2026 money",
+     "then": "$3,340 per kW at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2005: ×1.42"
+    },
+    {
+     "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
+     "now": "about $9,100 per kW in 2026 money",
+     "then": "$5,800 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2009: ×1.57"
+    },
+    {
+     "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
+     "now": "about $9,900 per kW in 2026 money",
+     "then": "$7,100 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
+    }
+   ],
    "size_text": "+3.0% to +14.2%",
    "basis_text": "across the record's range"
   },
@@ -597,6 +733,7 @@
     "low_pct": 0.297,
     "high_pct": 0.297
    },
+   "money": [],
    "size_text": "+0.3%",
    "basis_text": "across the record's range, on top of the first plants"
   },
@@ -608,7 +745,7 @@
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
-   "record": "Gas contracts have been about $12 to $15 a gigajoule since 2022-23, in line with CSIRO's $13.39. But gas hasn't been unlimited: in 2022 it reached $55 in Victoria, and in June the electricity market was suspended.",
+   "record": "Gas contracts have been about $12 to $15 a gigajoule since 2022-23 (about $12 to $17 in 2026 money), in line with CSIRO's $13.39. But gas hasn't been unlimited: in 2022 it reached $55 in Victoria (about $65 in 2026 money), and in June the electricity market was suspended.",
    "sources": [
     {
      "name": "ACCC gas inquiry",
@@ -636,6 +773,23 @@
     "low_pct": 0.761,
     "high_pct": 0.761
    },
+   "money": [
+    {
+     "label": "Long-term gas contracts at the top of the post-2022 range: $15 per GJ (2023)",
+     "now": "about $17 per GJ in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    },
+    {
+     "label": "Long-term gas contracts at the low end of the post-2022 range: $13 per GJ (2025)",
+     "now": "about $14 per GJ in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2025: ×1.05"
+    },
+    {
+     "label": "Victorian gas in mid-May 2022: $55 per GJ",
+     "now": "about $65 per GJ in 2026 money",
+     "how": "Australian consumer prices (ABS) since June quarter 2022: ×1.18"
+    }
+   ],
    "size_text": "+0.8%",
    "basis_text": "at the record"
   },
@@ -665,6 +819,7 @@
     "low_pct": -0.117,
     "high_pct": -0.117
    },
+   "money": [],
    "size_text": "−0.1%",
    "basis_text": "across the record's range"
   },
@@ -676,7 +831,7 @@
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
-   "record": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, though the Kidston scheme is in line. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
+   "record": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, and the Kidston scheme, in 2026 money, is about a fifth above it. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
    "sources": [
     {
      "name": "Queensland Government, Borumba",
@@ -694,6 +849,33 @@
     "low_pct": 0.0,
     "high_pct": 0.0
    },
+   "money": [
+    {
+     "label": "Eraring battery stage 1: A$490 million, low end (2023 decision), per kWh of storage",
+     "now": "about $591 per kWh in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    },
+    {
+     "label": "Eraring battery stage 1: A$600 million, high end (2023 decision), per kWh of storage",
+     "now": "about $724 per kWh in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    },
+    {
+     "label": "Kidston pumped hydro: $777 million when building began (2021), per kW",
+     "now": "about $3,880 per kW in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2021: ×1.25"
+    },
+    {
+     "label": "Borumba pumped hydro: about $18.4 billion (Queensland Government, December 2024), per kWh of storage",
+     "now": "about $412 per kWh in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2024: ×1.08"
+    },
+    {
+     "label": "Snowy 2.0: $12 billion in 2023",
+     "now": "about $13.3 billion in 2026 money",
+     "how": "Australian consumer prices (ABS) since 2023: ×1.11"
+    }
+   ],
    "size_text": "nil",
    "basis_text": "at the record"
   },
@@ -705,7 +887,7 @@
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
-   "record": "Hydrogen made from renewables is under 1% of the world's hydrogen today, and even the cheapest costs 1.5 times CSIRO's 2050 price or more. Its cost in 2050 is a forecast.",
+   "record": "Hydrogen made from renewables is under 1% of the world's hydrogen today, and even the cheapest costs more than 1.5 times CSIRO's 2050 price in 2026 money. Its cost in 2050 is a forecast.",
    "sources": [
     {
      "name": "International Energy Agency, Global Hydrogen Review 2025",
@@ -719,6 +901,14 @@
     "low_pct": 0.0,
     "high_pct": 0.0
    },
+   "money": [
+    {
+     "label": "Hydrogen from onshore wind, cheapest, 2024: €3.42 per kg",
+     "now": "about $5.97 per kg in 2026 money",
+     "then": "$5.72 per kg at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2024: ×1.04"
+    }
+   ],
    "size_text": "nil",
    "basis_text": "GenCost's own range"
   },
@@ -744,6 +934,7 @@
     "low_pct": 0.0,
     "high_pct": 0.0
    },
+   "money": [],
    "size_text": "nil",
    "basis_text": "across the record's range"
   },
@@ -769,6 +960,7 @@
     "low_pct": null,
     "high_pct": null
    },
+   "money": [],
    "size_text": "not measured yet",
    "basis_text": "not measured yet"
   },
@@ -794,6 +986,7 @@
     "low_pct": null,
     "high_pct": null
    },
+   "money": [],
    "size_text": "not measured yet",
    "basis_text": "not measured yet"
   },
@@ -819,6 +1012,7 @@
     "low_pct": null,
     "high_pct": null
    },
+   "money": [],
    "size_text": "not measured yet",
    "basis_text": "not measured yet"
   }

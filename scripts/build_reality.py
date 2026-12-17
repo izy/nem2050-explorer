@@ -63,6 +63,32 @@ def result(case: dict) -> dict:
     return out
 
 
+INDEX_WORDS = {"AU": "Australian consumer prices (ABS)", "US": "US consumer prices (BLS CPI-U)",
+               "UK": "UK consumer prices (ONS CPI)", "FR": "French consumer prices (INSEE)"}
+
+
+def money(x: float, unit: str) -> str:
+    """A$ amount for the page: per-unit figures to a sensible step, totals in millions or billions."""
+    if unit:
+        step = 100 if x >= 5000 else (10 if x >= 1000 else 1)
+        return f"${round(x / step) * step:,.0f} {unit}" if x >= 10 else f"${x:,.2f} {unit}"
+    if x >= 1e9:
+        return f"${x / 1e9:,.1f} billion"
+    return f"${x / 1e6:,.0f} million"
+
+
+def money_lines(items: list) -> list:
+    """Each restated record cost as the page shows it: the figure as published, then in 2026 money and how."""
+    out = []
+    for it in items:
+        line = {"label": it["label"], "now": f"about {money(it['aud_2026'], it['unit'])} in 2026 money"}
+        if it["currency"] != "AUD":
+            line["then"] = f"{money(it['aud_then'], it['unit'])} at today's exchange rate, without inflation"
+        line["how"] = f"{INDEX_WORDS[it['index']]} since {it['money_year']}: \u00d7{it['factor']:.2f}"
+        out.append(line)
+    return out
+
+
 def pct(x: float) -> str:
     """One figure as the page shows it: nil, or a signed percentage with a true minus sign."""
     r = round(x, 1)
@@ -144,6 +170,7 @@ def build() -> dict:
             "arrow": ARROW.get(a["verdict"], ""), "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],
             "size": {k: a["size"][k] for k in ("basis", "low_pct", "high_pct")},
+            "money": money_lines(a.get("in_2026_money", [])),
             "size_text": size_text(a["size"]),
             "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else ""),
         })

@@ -48,7 +48,9 @@ class RealityPage(unittest.TestCase):
 
     def test_no_estimates_on_the_page(self):
         # Estimates are worded "at most +x%" or "at least -x%" in the repo; none may reach the page.
-        text = (SITE / "data" / "reality.json").read_text().lower()
+        # A project still being built is "the owner's estimate during construction" (Isaac, 17 Dec 2026): that phrase is
+        # about the record, not ours, and is allowed.
+        text = (SITE / "data" / "reality.json").read_text().lower().replace("owner's estimate", "owner's figure")
         for word in ("estimate", "bound", "same-build", "same build"):
             self.assertNotIn(word, text, msg=word)
         self.assertIsNone(re.search(r"at (most|least) [+\u2212-]\d", text))
