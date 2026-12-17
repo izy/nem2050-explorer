@@ -109,8 +109,8 @@ class Pages(unittest.TestCase):
             html = p.read_text(encoding="utf-8")
             self.assertIn('<meta name="robots" content="noindex, nofollow">', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
-            own = {"index.html": "day.js", "prices.html": "prices.js", "links.html": "links.js"}.get(p.name)
-            self.assertEqual(scripts, [f'<script src="/assets/{own}" defer>'] if own else [], p.name)
+            own = {"index.html": ["now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"]}.get(p.name, [])
+            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in own], p.name)
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
 
@@ -128,10 +128,12 @@ class Pages(unittest.TestCase):
 
     def test_every_page_has_the_same_menu(self):
         menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/publish"', 'href="https://gencost2050.au/"']
+        labels = ["Right now", "Prices", "Interconnectors", "What we publish", "Back to the explorer"]
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
             self.assertEqual(re.findall(r'href="[^"]*"', nav), menu, p.name)
+            self.assertEqual(re.findall(r'>([^<>]+)</a>', nav), labels, p.name)
             self.assertLessEqual(nav.count('aria-current="page"'), 1, p.name)
 
     def test_what_we_publish_lists_every_kind_of_file(self):
@@ -155,10 +157,11 @@ import worker, { dataKey } from "%s";
 const objects = {
   "status.json": "{\"ok\":true}", "day/nsw/2026-11-30.json": "{}", "img/a.png": "PNG",
   "evil.html": "<script>alert(1)</script>", "x.svg": "<svg/>", "Status.json": "{}", "a.b.json": "{}",
+  "live/now.json": JSON.stringify({ price_demand: { interval: "2020-01-01T00:05", regions: { nsw: { price: 50 } } } }),
 };
 const asked = [];
 const SITE = {
-  async get(k) { asked.push(k); return k in objects ? { body: objects[k], httpEtag: '"e1"' } : null; },
+  async get(k) { asked.push(k); return k in objects ? { body: objects[k], httpEtag: '"e1"', text: async () => objects[k] } : null; },
   async head(k) { asked.push(k); return k in objects ? { httpEtag: '"e1"' } : null; },
 };
 const passed = [];
@@ -198,8 +201,9 @@ results.push(await call("/data/status.json", "POST"));
 results.push(await call("/data/status.json", "HEAD"));
 results.push(await call("/health", "POST"));
 const unbound = await call("/data/status.json", "GET", { ASSETS });
+const live = await call("/data/live/now.json");
 process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
-  origins, limited, otherAddress: other.status, askedWhileLimited }));
+  origins, limited, otherAddress: other.status, askedWhileLimited, live }));
 """
 
 SERVED = {"/data/status.json": "application/json; charset=utf-8",
@@ -239,7 +243,7 @@ class Routes(unittest.TestCase):
         for path in REFUSED:
             x = self.by[(path, "GET")]
             self.assertEqual((x["status"], x["type"]), (404, "text/plain; charset=utf-8"), path)
-        self.assertEqual(sorted(set(self.r["asked"])), ["day/nsw/2026-11-30.json", "img/a.png", "status.json"])
+        self.assertEqual(sorted(set(self.r["asked"])), ["day/nsw/2026-11-30.json", "img/a.png", "live/now.json", "live/status.json", "status.json"])
         self.assertIsNone(self.r["deep"], "no more than six folders deep")
 
     def test_dot_segments_leave_the_data_route(self):
@@ -267,6 +271,13 @@ class Routes(unittest.TestCase):
         self.assertIsNone(o["other"]["acao"])
         self.assertIsNone(o["lookalike"]["acao"])
         self.assertEqual({v["vary"] for v in o.values()}, {"Origin"})
+
+    def test_live_figures_never_cached_and_old_ones_withheld(self):
+        x = self.r["live"]
+        self.assertEqual((x["status"], x["cache"]), (200, "no-store"))
+        body = json.loads(x["body"])
+        self.assertEqual(body["price_demand"], {"delayed": True, "last_good": "2020-01-01T00:05"}, "old figures become 'AEMO data delayed'")
+        self.assertNotIn("50", json.dumps(body["price_demand"]))
 
     def test_rate_limit_slows_one_address(self):
         self.assertEqual([x["status"] for x in self.r["limited"]], [200, 200, 429])

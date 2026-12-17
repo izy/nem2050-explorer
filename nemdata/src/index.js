@@ -17,6 +17,8 @@
 // address is used only as the counter's key and never kept), so a scrape is slowed while a person
 // reading the pages never notices; and the cross-site header goes only to our two sites.
 
+import { tick, serveNow } from "./live.js";
+
 export const TYPES = {
   json: "application/json; charset=utf-8",
   csv: "text/csv; charset=utf-8",
@@ -66,6 +68,7 @@ export async function serveData(request, env, pathname) {
   const key = dataKey(pathname);
   if (!key || !env.SITE) return plain(404, "Not found\n", crossSite(request));
   const head = request.method === "HEAD";
+  if (key === "live/now.json") return serveLive(request, env, head);
   const object = head ? await env.SITE.head(key) : await env.SITE.get(key);
   if (!object) return plain(404, "Not found\n", crossSite(request));
   const headers = {
@@ -75,10 +78,22 @@ export async function serveData(request, env, pathname) {
     "Content-Security-Policy": "default-src 'none'; sandbox",
     // Day, interconnector and price files change rarely (when AEMO's monthly archive replaces the
     // daily files); status and index files change with every build.
-    "Cache-Control": /^(day|link|price)\//.test(key) ? "public, max-age=3600" : "public, max-age=300",
+    "Cache-Control": /^(day|link|price)\//.test(key) ? "public, max-age=3600" : key.startsWith("live/") ? "no-store" : "public, max-age=300",
   };
   if (object.httpEtag) headers.ETag = object.httpEtag;
   return new Response(head ? null : object.body, { status: 200, headers });
+}
+
+// The live panel's figures: never cached, and any part that has grown too old served as "AEMO data
+// delayed" with no numbers (live.js serveNow).
+async function serveLive(request, env, head) {
+  const [n, s] = await Promise.all([env.SITE.get("live/now.json"), env.SITE.get("live/status.json")]);
+  if (!n) return plain(404, "Not found\n", crossSite(request));
+  const body = JSON.stringify(serveNow(JSON.parse(await n.text()), s ? JSON.parse(await s.text()) : null)) + "\n";
+  return new Response(head ? null : body, {
+    status: 200,
+    headers: { ...COMMON, ...crossSite(request), "Content-Type": TYPES.json, "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store" },
+  });
 }
 
 function health(request) {
@@ -90,6 +105,10 @@ function health(request) {
 }
 
 export default {
+  // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tick(env, event.scheduledTime));
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return health(request);

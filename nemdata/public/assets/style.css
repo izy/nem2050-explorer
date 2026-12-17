@@ -93,6 +93,18 @@ table.files { border-collapse: collapse; width: 100%; min-width: 560px; font-siz
 table.files th, table.files td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); }
 table.files th { color: var(--text-secondary); font-weight: 600; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; color: var(--text-primary); }
+h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height: 1.15; margin: 0 0 20px; }
+.now { padding-bottom: 32px; border-bottom: 1px solid var(--rule); }
+.now-h2 { font-size: 1.2rem; font-weight: 600; margin: 32px 0 12px; }
+.now-table-wrap { overflow-x: auto; max-width: 720px; }
+.now-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.now-table th, .now-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); text-align: left; }
+.now-table thead th { color: var(--text-secondary); font-weight: 600; font-size: .85rem; }
+.now-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.now-table tbody th { font-weight: 400; }
+.now-mix { display: flex; height: 28px; max-width: 720px; margin: 14px 0 8px; background: #1e2529; }
+.now-seg { display: block; height: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 details { margin: 18px 0 0; max-width: 72ch; }
 .site-footer { padding: 36px 0 56px; color: var(--text-secondary); font-size: .85rem; background: #08090a; border-top: 1px solid var(--rule); }
 summary { cursor: pointer; color: var(--brand); }

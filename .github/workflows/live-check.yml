@@ -1,0 +1,48 @@
+# The live panel's accuracy check (scripts/display/live_check.py; the display plan's phase 5): the
+# panel's own code (nemdata/src/live.js), run over a past month of the stored AEMO tables written out in
+# AEMO's file format, must give the same figures as the ready-made day files. Started by hand. It reads
+# the private bucket with the read-only key, in the aemo-data environment (main only), and writes to
+# neither bucket. The log shows counts and the largest differences, never AEMO's figures.
+name: live-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Month to check (YYYY-MM)"
+        required: true
+        default: "2026-11"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Check
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          MONTH: ${{ inputs.month }}
+        run: python3 -I scripts/display/live_check.py --month "$MONTH" --store "$RUNNER_TEMP/store" --out check-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-check-record
+          path: check-out/
+          retention-days: 14
+          if-no-files-found: ignore

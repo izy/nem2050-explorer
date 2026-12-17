@@ -60,6 +60,7 @@ SITE_GUARD_BYTES = 5 * 10**9
 SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
+                       r"|live/(?:now|status|units|off)\.json"
                        r"|index\.json|status\.json)$")
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 WITHHELD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "withheld.txt")
@@ -450,6 +451,72 @@ def _next(s: str) -> str:
     return f"{y:04d}-{m:02d}"
 
 
+def units_sql(root: str) -> str:
+    """Each unit's region, fuel group and type from its newest registration: the live panel's unit list."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    fuel_expr = fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
+    return f"""
+WITH latest AS (
+  SELECT DUID, REGIONID, DISPATCHTYPE FROM {p('DUDETAILSUMMARY')}
+  QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
+gens AS (
+  SELECT DUID, GENSETID FROM {p('DUALLOC')}
+  QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
+fuel AS (
+  SELECT DUID, {fuel_expr} AS grp
+  FROM gens JOIN (SELECT DISTINCT GENSETID, CO2E_ENERGY_SOURCE FROM {p('GENUNITS')}) g USING (GENSETID)
+  GROUP BY DUID)
+SELECT l.DUID, l.REGIONID, l.DISPATCHTYPE, coalesce(f.grp, 'other') AS grp FROM latest l LEFT JOIN fuel f USING (DUID) ORDER BY 1
+"""
+
+
+def build_units(store_dir: str, built_at: str) -> dict | None:
+    """The live panel's unit list: {DUID: [region, fuel group, G (generator) | L (load) | B (both)]}."""
+    import duckdb
+
+    root = os.path.abspath(store_dir)
+    if not all(has_table(root, t) for t in ("DUDETAILSUMMARY", "DUALLOC", "GENUNITS")):
+        return None
+    rows = duckdb.connect().execute(units_sql(root)).fetchall()
+    kind = {"LOAD": "L", "BIDIRECTIONAL": "B"}
+    units = {duid: [REGIONS[reg], grp, kind.get(str(dt or "").upper(), "G")] for duid, reg, dt, grp in rows if reg in REGIONS}
+    return {"built_at": built_at, "units": units, "note": "Each unit's region, fuel group and type (G generator, L load, "
+            "B both) from AEMO's newest registration records, for the live panel.", "source": SOURCE}
+
+
+def daily_refusal(read_bucket) -> dict | None:
+    """The newest daily update's refusal from AEMO, if it recorded one (the live panel pauses on it)."""
+    try:
+        keys = [k for k in read_bucket.list("runs/daily/") if k.endswith(".json")]
+    except Exception:  # noqa: BLE001 - no record means no pause
+        return None
+    if not keys:
+        return None
+    newest = max(keys, key=lambda k: (k.split("/")[2], int(re.sub(r"\D", "", k.split("/")[-1]) or 0)))
+    try:
+        record = json.loads(read_bucket.get_bytes(newest))
+    except Exception:  # noqa: BLE001
+        return None
+
+    def find(o):
+        if isinstance(o, dict):
+            if o.get("refused"):
+                return o["refused"] if isinstance(o["refused"], dict) else {"what": str(o["refused"])}
+            for v in o.values():
+                got = find(v)
+                if got:
+                    return got
+        elif isinstance(o, list):
+            for v in o:
+                got = find(v)
+                if got:
+                    return got
+        return None
+
+    got = find(record)
+    return {"record": newest, **{k: got[k] for k in ("code", "url", "what") if k in got}} if got else None
+
+
 def spans(dates: list[str]) -> dict:
     """First, last and missing dates (YYYY-MM-DD) or months (YYYY-MM) of a sorted list: small, however long the history."""
     if not dates:
@@ -479,8 +546,9 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     pfiles, pskipped = build_prices(store_dir, days, built_at) if keys else ({}, [])
     lfiles, lskipped = build_links(store_dir, days, built_at) if keys else ({}, [])
     ends = link_ends(os.path.abspath(store_dir)) if keys else {}
+    units = build_units(store_dir, built_at) if keys else None
     counts = {"day": len(files), "price": len(pfiles), "link": len(lfiles)}
-    files = {**files, **pfiles, **lfiles}
+    files = {**files, **pfiles, **lfiles, **({"live/units.json": units} if units else {})}
     held = withheld() if held is None else held
     files = {k: v for k, v in files.items() if k not in held}
 
@@ -511,6 +579,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     status = {"built_at": built_at, "latest_day": max(complete) if complete else None, "time": TIME_NOTE,
               "days_written": counts["day"], "written": counts, "skipped": skipped_all[-50:], "skipped_count": len(skipped_all),
               "files_on_hand": {"day": len(on_hand), "price": sum(map(len, prices_by.values())), "link": sum(map(len, links_by.values()))},
+              "aemo_refusal": daily_refusal(read_bucket),
               "source": SOURCE, "credit": credit(market_today(now).year)}
     site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())

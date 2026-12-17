@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>The latest day on the grid · NEM 2050 explorer</title>
+<title>The grid right now · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/now.js" defer></script>
 <script src="/assets/day.js" defer></script>
 </head>
 <body>
@@ -15,7 +16,7 @@
     <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
     <nav class="site-nav" aria-label="Site">
       <ul>
-        <li><a href="/" aria-current="page">Latest day</a></li>
+        <li><a href="/" aria-current="page">Right now</a></li>
         <li><a href="/prices">Prices</a></li>
         <li><a href="/links">Interconnectors</a></li>
         <li><a href="/publish">What we publish</a></li>
@@ -25,9 +26,31 @@
   </div>
 </header>
 <main class="wrap">
+  <section class="now" id="now" aria-labelledby="now-h" hidden>
+    <h1 id="now-h">The grid right now</h1>
+    <p class="lead" id="now-headline">Loading AEMO's latest figures…</p>
+    <div class="now-table-wrap">
+      <table class="now-table">
+        <caption class="visually-hidden">Each region's price, demand and net imports</caption>
+        <thead><tr><th scope="col">Region</th><th scope="col" class="num">Price, $/MWh</th><th scope="col" class="num">Demand, MW</th><th scope="col" class="num">Net imports, MW</th></tr></thead>
+        <tbody id="now-rows"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="now-pd-when"></p>
+    <h2 class="now-h2">Generation by fuel</h2>
+    <div class="tabs" role="tablist" aria-label="Region" id="now-regions"></div>
+    <div class="now-mix" id="now-mix" role="img"></div>
+    <ul class="legend" id="now-legend"></ul>
+    <p class="muted" id="now-charging"></p>
+    <p class="muted" id="now-mix-when"></p>
+    <details>
+      <summary>About these figures</summary>
+      <p>These are AEMO's own figures from its current dispatch and unit output files, read every 5 minutes (the mix every 10). Price and demand are for the 5-minute dispatch interval; generation by fuel is each unit's measured output, grouped by fuel from AEMO's registration records. They leave out rooftop solar, which AEMO estimates separately and later, so shares here are of grid-scale generation only, not of all the electricity used. The figures aren't revised: AEMO's final figures for each day appear in the latest day view below once they're published. If AEMO's figures stop arriving, the numbers are replaced with "AEMO data delayed".</p>
+    </details>
+  </section>
   <p class="banner" id="stale" hidden></p>
   <section>
-    <h1>The latest day on the grid</h1>
+    <h2 class="big">The latest day on the grid</h2>
     <p class="lead" id="headline">Loading the newest day…</p>
     <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/status.json">/data/</a>.</p></noscript>
     <div class="controls">
