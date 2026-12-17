@@ -292,6 +292,17 @@
           "short": "$6,700/kW for all"
         },
         {
+          "case": "cost_9060",
+          "label": "If every nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money",
+          "confidence": "checked",
+          "result": "data/results/slider-p6/results.json",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants at CSIRO's costs"
+          },
+          "short": "$9,060/kW for all (UAE)"
+        },
+        {
           "case": "high",
           "label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
           "confidence": "checked",
@@ -656,10 +667,17 @@
         },
         {
           "case": "rez_record",
-          "label": "Costs at the real-world record: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
-          "short": "At the real-world record",
+          "label": "Costs at the real-world record in AEMO's 2024-25 dollars: renewable energy zone lines twice as dear, as the first contracted zone was, and new interconnectors 12% dearer",
+          "short": "At the record, 2024-25 dollars",
           "confidence": "checked",
           "result": "data/results/batch-r-2026-12-16/results.json"
+        },
+        {
+          "case": "rez_record_2026",
+          "label": "Costs at the real-world record in today's money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
+          "short": "At the record, today's money",
+          "confidence": "checked",
+          "result": "data/results/slider-p6/results.json"
         }
       ],
       "detail": "AEMO's published transmission costs.",
