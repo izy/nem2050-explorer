@@ -10,7 +10,7 @@
 // keys rule, recorded in the ops repo).
 
 const REPO = "izy/nem2050-explorer";
-export const WORKFLOWS = { "41 20 * * *": "aemo-daily.yml", "17 23 * * *": "aemo-watchdog.yml" };
+export const WORKFLOWS = { "41 20 * * *": "aemo-daily.yml", "17 23 * * *": "aemo-watchdog.yml", "11 3 * * *": "aemo-watchdog.yml" };  // "11 3 * * *": a one-off test, removed after it fires
 
 export default {
   // With code present, a request that matches no file and isn't a page visit reaches the Worker.
