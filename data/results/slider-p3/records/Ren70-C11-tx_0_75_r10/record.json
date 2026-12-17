@@ -1,0 +1,154 @@
+{
+ "test": "C11",
+ "case": "tx_0_75_r10",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "bb67c2c2d9675fe4715217b5f70b0936554cc2f34bf4f67b114d16dc966e6e18"
+ },
+ "test_file_blob": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+ "model_commit": "76d76361c9afac21d9e89a0429f02f8341d379d4",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Two changes together: interconnector and renewable zone transmission costs x0.75, and everything new is paid off at 10% a year instead of 7%.",
+  "expected_cost": "either",
+  "rule": "makes some things cheaper and others dearer: so either direction",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-16"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "discount rate 7% → 10%",
+   "count": 1,
+   "inputs": [
+    "DiscountRate"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+   "count": 6,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+   "count": 7,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+   "count": 7,
+   "inputs": [
+    "ElecStoCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "renewable zone transmission cost in 13 places × 0.75",
+   "count": 13,
+   "inputs": [
+    "REZTxCost"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "interconnector cost in 32 places × 0.75",
+   "count": 32,
+   "inputs": [
+    "TxCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "transmission annual capital charge × 1.47",
+   "count": 1,
+   "inputs": [
+    "TxCapCostConversion"
+   ]
+  }
+ ],
+ "plain": [
+  "annual capital charge of 7 technologies × 1.32 to 1.39 [making something dearer]",
+  "storage annual capital charge of 7 technologies × 1.28 to 1.61 [making something dearer]",
+  "transmission annual capital charge × 1.47 [making something dearer]",
+  "renewable zone transmission cost in 13 places × 0.75 [making something cheaper]",
+  "interconnector cost in 32 places × 0.75 [making something cheaper]",
+  "discount rate 7% → 10% [input]",
+  "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:cheaper",
+  "cost:dearer"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCostConversion": 13,
+  "ElecStoCapCostConversion": 7,
+  "REZTxCost": 13,
+  "TxCapCost": 32,
+  "DiscountRate": 1,
+  "TxCapCostConversion": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 195,
+    "down": 0
+   },
+   "ElecStoCap": {
+    "up": 90,
+    "down": 0
+   },
+   "TxCap": {
+    "up": 32,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up"
+ ]
+}

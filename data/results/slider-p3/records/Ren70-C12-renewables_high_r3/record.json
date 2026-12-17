@@ -1,0 +1,163 @@
+{
+ "test": "C12",
+ "case": "renewables_high_r3",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "bb67c2c2d9675fe4715217b5f70b0936554cc2f34bf4f67b114d16dc966e6e18"
+ },
+ "test_file_blob": "4b45cde042dd3494b09cbbc207ab02580c0f84ef",
+ "model_commit": "76d76361c9afac21d9e89a0429f02f8341d379d4",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Two changes together: solar, wind and batteries cost what GenCost's Current policies scenario has for 2050, and everything new is paid off at 3% a year instead of 7%.",
+  "expected_cost": "either",
+  "rule": "makes some things cheaper and others dearer: so either direction",
+  "kinds": [
+   "cost scaling"
+  ],
+  "written": "2026-12-16"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "discount rate 7% → 3%",
+   "count": 1,
+   "inputs": [
+    "DiscountRate"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "capital cost of large-scale solar and onshore wind × 1.08 to 1.15",
+   "count": 2,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+   "count": 6,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "annual capital charge of 7 technologies × 0.587 to 0.644",
+   "count": 7,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15",
+   "count": 3,
+   "inputs": [
+    "ElecStoCapCost"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+   "count": 7,
+   "inputs": [
+    "ElecStoCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "transmission annual capital charge × 0.497",
+   "count": 1,
+   "inputs": [
+    "TxCapCostConversion"
+   ]
+  }
+ ],
+ "plain": [
+  "capital cost of large-scale solar and onshore wind × 1.08 to 1.15 [making something dearer]",
+  "storage capital cost of 2-hour batteries, 4-hour batteries and 8-hour batteries × 1.13 to 1.15 [making something dearer]",
+  "annual capital charge of 7 technologies × 0.587 to 0.644 [making something cheaper]",
+  "storage annual capital charge of 7 technologies × 0.459 to 0.685 [making something cheaper]",
+  "transmission annual capital charge × 0.497 [making something cheaper]",
+  "discount rate 7% → 3% [input]",
+  "capital cost of fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]",
+  "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:cheaper",
+  "cost:dearer"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCost": 4,
+  "ElecConvCapCostConversion": 13,
+  "ElecStoCapCost": 3,
+  "ElecStoCapCostConversion": 7,
+  "DiscountRate": 1,
+  "TxCapCostConversion": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 0,
+    "down": 195
+   },
+   "ElecStoCap": {
+    "up": 0,
+    "down": 90
+   },
+   "TxCap": {
+    "up": 0,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down"
+ ]
+}

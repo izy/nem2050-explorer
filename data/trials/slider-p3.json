@@ -1,0 +1,106 @@
+{
+ "about": "Cases chosen for this batch",
+ "scenario": "Ren70",
+ "status": "solved and judged 17 December 2026 (pyomo-sem run 49876995467), by the batch-finish workflow",
+ "pass_test": {
+  "set_by": "Isaac, 15 December 2026: publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go to Isaac first; everything else publishes as it passes (Isaac, 15 December 2026); results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "decided": "Isaac, 14 December 2026, 4:15 pm",
+   "record": "scripts/change_record.py (change-records workflow, explorer run 49877012624), stored in data/results/slider-p3/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "49876995467",
+  "runs": "pyomo-sem run 49876995467: model 76d7636, dispatched by the ops batch workflow (run 49876922793) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "",
+  "base": "this run's own Renewable 70% solve"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "49877012843",
+  "date": "17 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C11:tx_1_5",
+   "C11:tx_2_r3",
+   "C11:tx_0_75_r10",
+   "C11:tx_1_5_price_150",
+   "C01:csiro_tx_2",
+   "C11:tx_1_25_gas_15_5",
+   "C11:tx_1_75_r5",
+   "C11:tx_1_5_price_100",
+   "C12:renewables_low",
+   "C12:renewables_high",
+   "C12:renewables_low_r10",
+   "C12:renewables_high_r3",
+   "C12:renewables_low_tx_2",
+   "C12:renewables_low_price_150",
+   "C12:renewables_high_price_150",
+   "C01:csiro_renewables_low",
+   "C12:renewables_m0_5_r5",
+   "C12:renewables_p0_5_tx_1_5",
+   "C12:renewables_low_price_316",
+   "C01:csiro_renewables_m0_5"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C11",
+   "name": "The cost of transmission lines",
+   "low": null,
+   "high": null,
+   "extra": [
+    "tx_1_5",
+    "tx_2_r3",
+    "tx_0_75_r10",
+    "tx_1_5_price_150",
+    "tx_1_25_gas_15_5",
+    "tx_1_75_r5",
+    "tx_1_5_price_100"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "low": null,
+   "high": null,
+   "extra": [
+    "csiro_tx_2",
+    "csiro_renewables_low",
+    "csiro_renewables_m0_5"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C12",
+   "name": "How fast technology costs fall",
+   "low": null,
+   "high": null,
+   "extra": [
+    "renewables_low",
+    "renewables_high",
+    "renewables_low_r10",
+    "renewables_high_r3",
+    "renewables_low_tx_2",
+    "renewables_low_price_150",
+    "renewables_high_price_150",
+    "renewables_m0_5_r5",
+    "renewables_p0_5_tx_1_5",
+    "renewables_low_price_316"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
