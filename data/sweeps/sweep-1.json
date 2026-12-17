@@ -69,6 +69,8 @@
     {"name": "N1", "about": "Nuclear start date, both ways, on C02 low (the only record-range case that builds nuclear beyond the first plants): no new nuclear beyond CSIRO's first plants by 2050 (GenCost: earliest deployment 2040) and at most 13.3 GW by 2050 (Frontier Economics, Dec 2024). Base size, one part. Two runs; the slider chat queues it",
      "cases": ["C02 low_start_2040", "C02 low_start_frontier"]},
     {"name": "G1", "about": "Geography, the other end: CSIRO's 15 sub-regions pooled into its 5 states (C10 aggregated; C10 low already removes the network inside each state). Base size, one run",
-     "cases": ["C10 aggregated"]}
+     "cases": ["C10 aggregated"]},
+    {"name": "S1", "about": "A minimum of inertia in each state (C07), both ends: AEMO's secure levels with new synchronous condensers, and AEMO's connected-grid shares with flywheels on the condensers CSIRO's system strength cost pays for. Base size, two runs",
+     "cases": ["C07 inertia_secure_new", "C07 inertia_allocation_flywheel"]}
   ]
 }

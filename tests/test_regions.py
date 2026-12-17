@@ -156,3 +156,35 @@ class OnCsiroData(unittest.TestCase):
             self.assertAlmostEqual(sum(agg[p].values()), sum(base[p].values()), places=3, msg=p)
         # Links only between states: the ten one-way links of the five state pairs.
         self.assertEqual(len(agg["TxCapCost"]), 10)
+
+
+class Inertia(unittest.TestCase):
+    """C07's minimum inertia (models/pyomo/extensions.py min_inertia)."""
+
+    def test_cases_use_aemo_levels_and_the_same_h(self):
+        import overrides as ov
+        c = ov.load()["tests"]["C07"]["cases"]
+        secure = c["inertia_secure_new"]["model"]["min_inertia"]
+        shares = c["inertia_allocation_flywheel"]["model"]["min_inertia"]
+        # AEMO, 2024 Inertia Report, Table 1: secure levels; sub-network allocations (Tasmania: satisfactory level).
+        self.assertEqual(secure["mws"], {"NSW": 12500, "QLD": 13700, "SA": 5600, "TAS": 3800, "VIC": 15400})
+        self.assertEqual(shares["mws"], {"NSW": 9600, "QLD": 10500, "SA": 4300, "TAS": 3200, "VIC": 11800})
+        self.assertEqual((secure["price"], shares["price"]), (7600, 170))  # HoustonKemp for the AEMC, Table 3.1
+        self.assertEqual(secure["h"], shares["h"])
+        # The middle of each range in ERCOT's 2018 fleet survey.
+        for k, (lo, hi) in {"USCBlack": (2.9, 4.5), "CCGTgas": (1.1, 9), "OCGTgas": (1, 12.5), "RecipGas": (1.1, 2.1),
+                            "NucLarge": (3.8, 4.34), "hydro": (2, 3)}.items():
+            self.assertAlmostEqual(secure["h"][k], (lo + hi) / 2, places=2, msg=k)
+
+    def test_spec_refusals(self):
+        import extensions
+        states, fuels = ["NSW", "QLD", "SA", "TAS", "VIC"], ["USCBlack", "OCGTgas"]
+        ok = {"mws": {s: 1 for s in states}, "h": {"USCBlack": 3, "hydro": 2}, "price": 1}
+        extensions.inertia_spec(ok, states, fuels)
+        for bad in (dict(ok, mws={"NSW": 1}), dict(ok, h={"WindOn": 1}), dict(ok, price=0)):
+            with self.assertRaises(ValueError):
+                extensions.inertia_spec(bad, states, fuels)
+
+    def test_change_record_says_a_limit(self):
+        import change_record
+        self.assertEqual(change_record.MODEL_OPTIONS["min_inertia"][0], "limit:tightened")
