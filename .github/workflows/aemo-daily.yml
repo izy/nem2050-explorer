@@ -9,6 +9,10 @@
 #   5. Copy the new files up behind the 60 GB size guard (scripts/aemo/r2.py), with the run record,
 #      which carries the bucket's size and how many history months are loaded (the status page's
 #      "AEMO data" tile, through the ops watchdog).
+#   6. Once the new files are copied up, the data site's build (display-build.yml, a separate job): it
+#      reads the bucket with the read-only key and writes only to the public bucket nemdata-site. It runs
+#      even if a check failed elsewhere, as long as the copy-up worked; not when the gate skips, and not
+#      when the run is cancelled.
 #
 # Started each morning at 6:41 am by a Cloudflare cron in the site's Worker (worker/index.js), because
 # GitHub has never started a scheduled run for this account. The schedule below stays in
@@ -68,6 +72,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 120
+    outputs:
+      push_rc: ${{ steps.push.outputs.rc }}   # the copy-up's result, for the display job
     env:
       DAYS: ${{ inputs.days || '60' }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
@@ -204,3 +210,10 @@ jobs:
           echo "perishable ${{ steps.perishable.outputs.rc }}, daily ${{ steps.daily.outputs.rc }}, monthly ${{ steps.monthly.outputs.rc }}, push ${{ steps.push.outputs.rc }}"
           echo "(2: a check failed or a schema surprise; 3: NEMWEB refused; 4: the size guard or a push rule refused)"
           exit 1
+
+  display:
+    # The data site's build, after the day's data is copied up (display-build.yml).
+    needs: [gate, update]
+    # The build's keys come from the aemo-data environment its own job names, so no secrets are passed.
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    uses: ./.github/workflows/display-build.yml
