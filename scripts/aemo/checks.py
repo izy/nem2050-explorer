@@ -45,12 +45,14 @@ def expected_intervals(table: str, day: date) -> int | None:
 
 def missing_intervals(store_dir: str, table: str, day: str, limit: int = 24) -> list[str]:
     """The interval ends (market time) a stored day lacks, from its data files, so an intervals problem
-    says which ones: "13:25" where every region lacks it, "13:25 (SA1)" where only some do. At most
-    `limit`; [] for tables whose intervals aren't checked."""
+    says which ones: "13:25" where every region lacks it, "13:25 (SA1)" where only some do. A calendar
+    day's intervals end 00:05 to 24:00; a trading day's (bids) 04:05 to 04:00 the next morning, shown
+    as "00:05 next day". At most `limit`; [] for tables whose intervals aren't checked."""
     t = schema.catalog()["tables"][table]
     d = date.fromisoformat(day)
     want = expected_intervals(table, d)
-    if want is None or t.get("day_rule") != "interval_end":
+    rule = t.get("day_rule")
+    if want is None or rule not in ("interval_end", "trading_day"):
         return []
     files = []
     for f in store.table_files(store_dir, table, day[:7]):
@@ -73,12 +75,16 @@ def missing_intervals(store_dir: str, table: str, day: str, limit: int = 24) -> 
         f"SELECT DISTINCT {sel} FROM {src} WHERE {store.day_expr(table)} = DATE '{day}'").fetchall()}
     con.close()
     out = []
+    start = datetime(d.year, d.month, d.day) + (timedelta(hours=4) if rule == "trading_day" else timedelta(0))
     for k in range(1, 24 * 60 // minutes + 1):
-        end = datetime(d.year, d.month, d.day) + timedelta(minutes=k * minutes)
+        end = start + timedelta(minutes=k * minutes)
         lacking = [r for r in regions if (r, end) not in have]
         if not lacking:
             continue
-        hhmm = "24:00" if end.date() > d else end.strftime("%H:%M")
+        if end.date() == d:
+            hhmm = end.strftime("%H:%M")
+        else:
+            hhmm = "24:00" if rule == "interval_end" else end.strftime("%H:%M") + " next day"
         out.append(hhmm if len(lacking) == len(regions) else f"{hhmm} ({', '.join(lacking)})")
         if len(out) >= limit:
             break

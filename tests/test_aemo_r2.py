@@ -330,6 +330,23 @@ class MissingIntervals(Base):
         self.assertTrue(all(v > 0 for v in self.bucket.list().values()), "no placeholder copied up")
 
 
+class MissingTradingDay(unittest.TestCase):
+    def test_bids_count_from_four_am(self):
+        import duckdb
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, "parquet", "BIDPEROFFER_D", "version=4", "month=2026-11")
+            os.makedirs(folder)
+            con = duckdb.connect()
+            # Trading day 5 Nov: intervals ending 04:05 on the 5th to 04:00 on the 6th; drop 04:05, 13:00 and 01:00 next day.
+            con.execute("""CREATE TABLE t AS SELECT TIMESTAMP '2026-11-05 00:00:00' AS SETTLEMENTDATE, 'U1' AS DUID,
+                           TIMESTAMP '2026-11-05 04:00:00' + k * INTERVAL 5 MINUTE AS INTERVAL_DATETIME, 10.0 AS MAXAVAIL
+                           FROM range(1, 289) r(k) WHERE k NOT IN (1, 108, 252)""")
+            con.execute(f"COPY t TO '{os.path.join(folder, 'month__x.parquet')}' (FORMAT parquet)")
+            con.close()
+            self.assertEqual(checks.missing_intervals(tmp, "BIDPEROFFER_D", "2026-11-05"),
+                             ["04:05", "13:00", "01:00 next day"])
+
+
 class Refetch(Base):
     def test_fetching_a_stored_month_again_rewrites_its_file_in_place(self):
         web = FakeNemweb()
