@@ -148,6 +148,75 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     return 0 if status_ok else 1
 
 
+# For the GAMS check (gams-loadpoint): the rows whose duals SEM's reporting reads after its solve.
+GAMS_DUAL_ROWS = {"ConElecDemandSupplyBalance"}
+
+
+def write_gams_solution(raw: Path, out: Path, cols: dict, rows: dict) -> dict:
+    """Copy HiGHS's raw solution file (write_solution_style 0), gzipped, with each column and each row in
+    rows under its GAMS name. Names it can't map keep the LP's own (gams/loadpoint.py lists them as not
+    loaded). Only the primal and dual sections are renamed; the basis section is copied as it is."""
+    import gzip
+    n = {"columns": 0, "columns_renamed": 0, "rows": 0, "rows_renamed": 0}
+    phase, section, left = None, None, 0
+    with open(raw) as f, gzip.open(out, "wt") as g:
+        for line in f:
+            if left:
+                left -= 1
+                name, sep, val = line.rstrip("\n").rpartition(" ")
+                table = cols if section == "columns" else rows
+                new = table.get(name)
+                if phase == "primal":
+                    n[section] += 1
+                    n[section + "_renamed"] += new is not None
+                g.write(f"{new or name} {val}\n" if sep else line)
+                continue
+            g.write(line)
+            s = line.strip()
+            if s == "# Primal solution values":
+                phase = "primal"
+            elif s == "# Dual solution values":
+                phase = "dual"
+            elif s.startswith("# Basis"):
+                phase = None
+            elif phase and (s.startswith("# Columns ") or s.startswith("# Rows ")):
+                section, left = ("columns" if s.startswith("# Columns ") else "rows"), int(s.split()[-1])
+    n["file"] = out.name
+    n["bytes"] = out.stat().st_size
+    return n
+
+
+def case_inputs_for_gams(case: dict, pd_: dict, sv: dict) -> dict:
+    """A case's inputs as SEM's GAMS model reads them, with the values our model used: every key a
+    change touched, and, when a change touched the discount rate, a life or a build time, the annuity
+    factors GAMS reads in their place (it works none out: they come pre-worked in DataUpLoad2050.gdx).
+    unsupported lists what the GAMS check can't apply (model options, weather, traces)."""
+    import overrides
+    out = {"case": case.get("label"), "scalars": {}, "params": {}, "unsupported": []}
+    for k in ("model", "weather_year", "weather_years", "traces"):
+        if case.get(k):
+            out["unsupported"].append(k)
+    conv = False
+    for ch in case.get("changes", []):
+        if "scalar" in ch:
+            out["scalars"][ch["scalar"]] = float(sv[ch["scalar"]])
+            conv |= ch["scalar"] in overrides.CONVERSION_INPUTS
+        elif "param" in ch:
+            p = ch["param"]
+            conv |= p in overrides.CONVERSION_INPUTS
+            keys = overrides._keys(p, pd_[p], ch["index"])
+            out["params"].setdefault(p, {}).update({json.dumps(list(k) if isinstance(k, tuple) else [k]): float(pd_[p][k]) for k in keys})
+        elif "rate_by_tech" in ch:
+            conv = True  # a discount rate for each technology's annuity: the factors below carry it
+        else:
+            out["unsupported"].append(json.dumps(ch)[:80])
+    if conv:
+        for p in ("ElecConvCapCostConversion", "ElecStoCapCostConversion"):
+            out["params"][p] = {json.dumps(list(k) if isinstance(k, tuple) else [k]): float(v) for k, v in pd_[p].items()}
+        out["scalars"]["TxCapCostConversion"] = float(sv["TxCapCostConversion"])
+    return out
+
+
 WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDischar(")
 WANTED_FAMILIES = {w[:-1] for w in WANTED}
 
@@ -488,6 +557,9 @@ def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path):
     if sol.exists():
         sol_status, objective, names, values = read_raw_solution(sol)
         status = sol_status or status
+        if getattr(args, "_gams_names", None):
+            record["kept_solution"] = write_gams_solution(sol, tmp / "solution-gams.sol.gz",
+                                                          args._gams_names["cols"], args._gams_names["rows"])
         sol.unlink()  # 3 million lines; the levels go into results.csv
     it = re.search(r"HiPO iterations:\s*(\d+)", log) or re.search(r"IPM\s+iterations:\s*(\d+)", log)
     record["solve_seconds"] = round(solve_seconds, 2)
@@ -518,6 +590,11 @@ def main() -> int:
                     "re-checks get a 30-minute limit, and a time-limited answer counts when its gap is under 1e-4, it "
                     "passes 1 MW and its cost agrees with the GPU's within 0.1%)")
     ap.add_argument("--keep-lp", action="store_true")
+    ap.add_argument("--keep-solution", action="store_true",
+                    help="keep the solution for the GAMS check (gams-loadpoint): solution-gams.sol.gz (HiGHS's raw solution "
+                    "with every column and the demand-balance rows under GAMS's names), case-gams.json (the inputs a case "
+                    "changed, as GAMS reads them) and solution-lp.json (scenario, model commit, objective scaling); "
+                    "linopy builder only")
     ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
     ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt"], default="highs",
                     help="highs (default: LP file, HiPO on the CPU), highs-mem (HiGHS, arrays in memory) "
@@ -640,6 +717,8 @@ def main() -> int:
         shutil.copyfile(args.from_lp, lp_path)
         record["from_lp"] = {"path": str(args.from_lp), "sha256": inputs.sha256_of(lp_path),
                              "bytes": lp_path.stat().st_size}
+    elif getattr(args, "keep_solution", False) and args.builder != "linopy":
+        raise SystemExit("--keep-solution needs the linopy builder (it maps the LP's x<label> and c<label> names to GAMS's)")
     elif args.builder == "linopy":
         # The linopy port (models/linopy/sem_linopy.py): the same LP, built with linopy. Its file names
         # columns x<label> and rows c<label>; rename maps the columns the report reads to GAMS's names.
@@ -661,6 +740,16 @@ def main() -> int:
                                         "bytes": lp_path.stat().st_size}
         t = time.time()
         rename = dict(sem_linopy.label_names(lmodel, "var", WANTED_FAMILIES))
+        if getattr(args, "keep_solution", False):
+            args._gams_names = {"cols": dict(sem_linopy.label_names(lmodel, "var")),
+                                "rows": dict(sem_linopy.label_names(lmodel, "con", GAMS_DUAL_ROWS))}
+            (tmp / "case-gams.json").write_text(json.dumps(case_inputs_for_gams(args.case_def or {}, pd_, sv), indent=1) + "\n")
+            scale = args.obj_scale
+            (tmp / "solution-lp.json").write_text(json.dumps({
+                "scenario": args.scenario, "model_commit": record.get("model_commit"),
+                "objective_scaled_by": "1/1" if scale == 1 else f"1/{scale:.0e}".replace("e+0", "e").replace("e+", "e"),
+                "case": None if not args.case_def else f"{args.test} {args.case}", "builder": "linopy",
+                "note": "our model's LP (linopy), not one gams-reference exported: column and row names mapped to GAMS's"}, indent=1) + "\n")
         if args.keep_lp or args.build_only:
             sem_linopy.write_names(lmodel, lp_path.with_suffix(".names"))
         balance_rows = _balance_rows(lmodel)
@@ -725,6 +814,12 @@ def main() -> int:
         "max_primal_infeasibility": info.max_primal_infeasibility,
         "max_dual_infeasibility": info.max_dual_infeasibility,
     }
+    if getattr(args, "_gams_names", None):
+        raw = tmp / "solution.sol"
+        h.writeSolution(str(raw), 0)
+        record["kept_solution"] = write_gams_solution(raw, tmp / "solution-gams.sol.gz",
+                                                      args._gams_names["cols"], args._gams_names["rows"])
+        raw.unlink()
     lp = h.getLp()
     names = [n for n in lp.col_names_]
     values = list(h.getSolution().col_value)
