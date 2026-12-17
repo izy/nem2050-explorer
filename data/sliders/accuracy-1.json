@@ -671,6 +671,54 @@
    "error_total": -1.461421734072162e-11,
    "error_sums_vs_rows": 9.97543879328282e-16,
    "error_reported": -2.4092540468243028e-11
+  },
+  {
+   "system": "C11:tx_2_price_100",
+   "solved": 38217145008.63568,
+   "repriced": 38217145009.370094,
+   "error_total": 1.9216850102400523e-11,
+   "error_sums_vs_rows": -9.98163851509502e-16,
+   "error_reported": 1.81680738627244e-11
+  },
+  {
+   "system": "C12:renewables_high_price_100",
+   "solved": 37243330625.56195,
+   "repriced": 37243330624.83619,
+   "error_total": -1.9487016907024223e-11,
+   "error_sums_vs_rows": -6.145579143903613e-16,
+   "error_reported": -1.0365576319985893e-11
+  },
+  {
+   "system": "C20:price_75_gas_low",
+   "solved": 33283299872.1372,
+   "repriced": 33283299869.616817,
+   "error_total": -7.572512152258522e-11,
+   "error_sums_vs_rows": -8.022906672108898e-16,
+   "error_reported": -8.064171454587835e-11
+  },
+  {
+   "system": "C20:price_35_gas_high",
+   "solved": 35084396048.15824,
+   "repriced": 35084396047.926895,
+   "error_total": -6.5939892496236456e-12,
+   "error_sums_vs_rows": -2.174583401928281e-16,
+   "error_reported": -1.164667887501419e-11
+  },
+  {
+   "system": "C01:csiro_by_record_price_150",
+   "solved": 38758379513.84034,
+   "repriced": 38758379512.894035,
+   "error_total": -2.4415476940957865e-11,
+   "error_sums_vs_rows": 7.873801358193392e-16,
+   "error_reported": -2.2895333521552082e-11
+  },
+  {
+   "system": "C11:tx_0_75_renewables_high_gas_high",
+   "solved": 33806329582.285233,
+   "repriced": 33806329584.188553,
+   "error_total": 5.630070865478854e-11,
+   "error_sums_vs_rows": 1.0155576134086568e-15,
+   "error_reported": 7.05326869071621e-11
   }
  ],
  "held_back": [
@@ -963,6 +1011,86 @@
    "reported": 36436103432.0,
    "estimate_reported": 36655850846.76343,
    "error_reported": 0.0060310349918052605
+  },
+  {
+   "system": "C11:tx_1_5_price_50",
+   "solved": 35696793302.74488,
+   "estimate": 35797634525.57714,
+   "from": "C20:low",
+   "error": 0.0028249378586200913,
+   "reported": 33833467929.0,
+   "estimate_reported": 33820497233.27413,
+   "error_reported": -0.0003833687919041409
+  },
+  {
+   "system": "C12:renewables_m0_5_price_150",
+   "solved": 35780228831.55965,
+   "estimate": 35800425826.105,
+   "from": "C20:price_316_r10",
+   "error": 0.0005644735991051618,
+   "reported": 33276887983.0,
+   "estimate_reported": 33314905669.322475,
+   "error_reported": 0.0011424651951197282
+  },
+  {
+   "system": "C20:price_100_gas_13_r5",
+   "solved": 30267255925.35781,
+   "estimate": 30305667293.127098,
+   "from": "C20:price_150_gas_high",
+   "error": 0.0012690733465899097,
+   "reported": 28664773853.0,
+   "estimate_reported": 28804184488.567112,
+   "error_reported": 0.004863482833740254
+  },
+  {
+   "system": "C20:price_40_gas_15_5",
+   "solved": 34858938036.20884,
+   "estimate": 34940245060.81992,
+   "from": "C20:price_35_gas_high",
+   "error": 0.00233245845087502,
+   "reported": 33306319296.0,
+   "estimate_reported": 32953468835.5718,
+   "error_reported": -0.01059409949482398
+  },
+  {
+   "system": "C01:csiro_by_record_price_100",
+   "solved": 37850307459.525375,
+   "estimate": 37858856818.12149,
+   "from": "C01:csiro_price_150_gas_low",
+   "error": 0.00022587289694429123,
+   "reported": 35908624228.0,
+   "estimate_reported": 35895083182.23376,
+   "error_reported": -0.00037709731456891227
+  },
+  {
+   "system": "C11:tx_1_5_renewables_m0_5_r5_gas_15",
+   "solved": 28152558027.70443,
+   "estimate": 28177263267.60336,
+   "from": "C11:tx_2_r3",
+   "error": 0.000877548671584927,
+   "reported": 27801565323.0,
+   "estimate_reported": 27831387632.640503,
+   "error_reported": 0.001072684551895759
+  },
+  {
+   "system": "C11:tx_1_25_renewables_p0_5_by_record",
+   "solved": 32863985556.61469,
+   "estimate": 32871622651.8464,
+   "from": "C16:high",
+   "error": 0.00023238493756504183,
+   "reported": 32571811338.0,
+   "estimate_reported": 32579703686.363266,
+   "error_reported": 0.00024230609349190106
+  },
+  {
+   "system": "C02:cost_15000_tx_1_5_renewables_m0_5_price_100",
+   "solved": 41920271206.51979,
+   "estimate": 41952354624.97167,
+   "from": "C01:csiro_tx_2_price_150",
+   "error": 0.0007653437711274045,
+   "reported": 39947300747.0,
+   "estimate_reported": 39968845501.80305,
+   "error_reported": 0.0005393294265236474
   }
  ],
  "held_back_published": [
@@ -990,15 +1118,15 @@
  ],
  "levers": {
   "tx": {
-   "count": 6,
-   "worst": 0.0026501519630732695
+   "count": 10,
+   "worst": 0.0028249378586200913
   },
   "renewables": {
-   "count": 6,
+   "count": 10,
    "worst": 0.0060310349918052605
   },
   "life_by_record": {
-   "count": 3,
+   "count": 5,
    "worst": 0.0018202233251659445
   },
   "nuclear_cost_high": {
@@ -1008,14 +1136,14 @@
  },
  "sets": {
   "S0": {
-   "count": 8,
+   "count": 10,
    "worst": 0.0018202233251659445,
    "ready": true
   },
   "S1": {
-   "count": 7,
-   "worst": 0.006574616712679857,
-   "ready": true
+   "count": 11,
+   "worst": 0.01059409949482398,
+   "ready": false
   },
   "S2": {
    "count": 10,
@@ -1023,21 +1151,21 @@
    "ready": true
   },
   "S3": {
-   "count": 7,
+   "count": 9,
    "worst": 0.0060310349918052605,
    "ready": true
   }
  },
  "summary": {
   "self_worst": 1.505965612606885e-10,
-  "held_back_worst": 0.006574616712679857,
-  "held_back_mean": 0.00131704005171797,
-  "held_back_count": 29,
+  "held_back_worst": 0.01059409949482398,
+  "held_back_mean": 0.0016236913138705177,
+  "held_back_count": 37,
   "lowest_total_error": -2.478910272030022e-06,
-  "lowest_reported_error": -0.003527801047527541,
-  "under_1pct": true,
-  "shown_count": 32,
-  "shown_worst": 0.006574616712679857,
+  "lowest_reported_error": -0.01059409949482398,
+  "under_1pct": false,
+  "shown_count": 29,
+  "shown_worst": 0.0060310349918052605,
   "page_ok": true
  }
 }
