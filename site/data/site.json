@@ -6299,7 +6299,13 @@
   "why": "The cheapest of CSIRO's thirteen 2050 mixes."
  },
  "combined": {
-  "status": "being_worked_out"
+  "average_cost": 128.0,
+  "case": "C11:real_world_2011",
+  "change_pct": 0.473,
+  "run": "data/results/slider-p6/results.json#C11/real_world_2011",
+  "status": "worked_out",
+  "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
+  "why": "Dearer transmission (+5.6% on its own) is almost entirely offset by paying for it at 4% a year (−2.9%) and by plants lasting as long as they actually do (−2.0%). Holding wind to its recent pace (+1.5%) and gas power to its 2022 level (+0.8%) push the cost up on their own. Together the changes interact, and move the cost by +0.5%, less than their separate effects add up to."
  },
  "curve": {
   "accuracy": {
@@ -7040,22 +7046,9 @@
   "title_note": "",
   "what_matters": {
    "combined": {
-    "cases": {
-     "high": {
-      "case": "C11:real_world_2011",
-      "result": null,
-      "weather_year": "2011"
-     },
-     "low": {
-      "case": "C11:real_world_2019",
-      "result": null,
-      "weather_year": "2019"
-     },
-     "main": {
-      "case": "C11:real_world_2015",
-      "result": null,
-      "weather_year": "2015"
-     }
+    "case": {
+     "case": "C11:real_world_2011",
+     "result": "data/results/slider-p6/results.json"
     },
     "included": [
      "Transmission lines at what recent projects have cost, in today's money",
@@ -7068,8 +7061,9 @@
     "included_lead": "What's set to the record",
     "lead": "Going by the real world, all at once",
     "pending": "being worked out",
-    "weather": "The main figure uses 2015's weather, a middle year. The range runs from 2019, the cheapest of the 15 years on record, to 2011, CSIRO's own year and the dearest.",
-    "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in a middle weather year, with everything else at CSIRO's settings and no nuclear."
+    "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
+    "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011), with everything else at CSIRO's settings and no nuclear.",
+    "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}) and gas power to its 2022 level ({C13/supply_cap}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to."
    },
    "least": {
     "ids": [

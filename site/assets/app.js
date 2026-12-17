@@ -423,21 +423,29 @@ function drawCombined(data) {
   if (!cm || !v) return;
   fill("combined-lead", cm.lead);
   const res = data.combined || { status: "being_worked_out" };
+  const base = data.base.average_cost;
   v.textContent = "";
+  const why = document.getElementById("combined-why");
   if (res.status === "worked_out") {
-    v.append(el("strong", {}, `$${fmt(res.main.average_cost, 1)} per MWh`),
-      document.createTextNode(` (from $${fmt(res.range[0], 1)} to $${fmt(res.range[1], 1)} depending on the weather year)`));
+    const sign = res.change_pct < 0 ? "\u2212" : "+";
+    v.append(el("strong", {}, `$${fmt(res.average_cost, 1)} per MWh`),
+      document.createTextNode(`, ${sign}${fmt(Math.abs(res.change_pct), 1)}% on CSIRO's $${fmt(base, 1)}`));
     v.classList.remove("pending");
+    why.textContent = res.why;
+    why.hidden = false;
   } else {
     v.append(document.createTextNode(cm.pending));
     v.classList.add("pending");
+    why.hidden = true;
   }
-  document.getElementById("combined-what").textContent = `${cm.what} CSIRO's own figure is $${fmt(data.base.average_cost, 1)} per MWh.`;
+  document.getElementById("combined-what").textContent = res.status === "worked_out" ? cm.what : `${cm.what} CSIRO's own figure is $${fmt(base, 1)} per MWh.`;
   document.getElementById("combined-inc-h").textContent = cm.included_lead;
   const ul = document.getElementById("combined-inc");
   ul.textContent = "";
   cm.included.forEach((t) => ul.append(el("li", {}, t)));
-  document.getElementById("combined-weather").textContent = cm.weather;
+  const w = document.getElementById("combined-weather");
+  w.textContent = res.weather || "";
+  w.hidden = !res.weather;
 }
 function drawKeyLines(data) {
   const wm = data.site.what_matters;

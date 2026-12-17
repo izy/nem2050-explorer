@@ -318,26 +318,37 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     }
 
 
-def combined_case(content: dict, base: dict, root: Path, names: list[str]) -> dict:
-    """The home page's headline: the combined real-world case at a
-    middle weather year, with the cheapest year and CSIRO's 2011 for the range. Shown only once all three
-    runs pass the same checks as every published case; until then it is "being worked out"."""
+def signed_pct(v: float) -> str:
+    """A change as the page shows it: +5.6%, \u22122.9%."""
+    return ("\u2212" if v < 0 else "+") + f"{abs(v):.1f}%"
+
+
+def combined_case(content: dict, base: dict, root: Path, names: list[str], assumptions: list[dict]) -> dict:
+    """The home page's headline: every measured real-world assumption at once, at CSIRO's own weather year
+    (2011, the base's year), so it compares like for like with the base. Shown only once the run passes the
+    same checks as every published case; until then it is "being worked out". The explanation and the
+    weather line are filled from the published cards, and the weather is never added into the headline."""
     spec = content["site"]["what_matters"]["combined"]
+    cards = {f"{a['id']}/{c['case']}": c.get("change_pct") for a in assumptions for c in a["cases"]}
+    years = [cards[f"C08/{y}"] for y in range(2012, 2026) if cards.get(f"C08/{y}") is not None]
     out = {"status": "being_worked_out"}
-    vals = {}
-    for k, c in spec["cases"].items():
-        if not c.get("result"):
-            return out
-        test, case = c["case"].split(":")
-        try:
-            item = trial_case(root / c["result"], test, case, base, names)
-        except NotPublishable:
-            return out
-        vals[k] = {"case": c["case"], "weather_year": c["weather_year"], "change_pct": item["change_pct"],
-                   "average_cost": item["average_cost_from_published"], "run": item["run"]}
-    costs = [v["average_cost"] for v in vals.values()]
-    return {"status": "worked_out", "main": vals["main"], "low": vals["low"], "high": vals["high"],
-            "range": [min(costs), max(costs)]}
+    if len(years) == 14:
+        out["weather"] = spec["weather"].format(weather_low=f"{abs(max(years)):.1f}%", weather_high=f"{abs(min(years)):.1f}%")
+    c = spec["case"]
+    if not c.get("result"):
+        return out
+    test, case = c["case"].split(":")
+    try:
+        item = trial_case(root / c["result"], test, case, base, names)
+    except NotPublishable:
+        return out
+    why = spec["why"].replace("{combined}", signed_pct(item["change_pct"]))
+    for k in [m[1:-1] for m in re.findall(r"\{[A-Z0-9]+/[a-z0-9_]+\}", why)]:
+        if cards.get(k) is None:
+            return out  # a card the explanation quotes isn't published
+        why = why.replace("{" + k + "}", signed_pct(cards[k]))
+    return dict(out, status="worked_out", case=c["case"], change_pct=item["change_pct"],
+                average_cost=item["average_cost_from_published"], run=item["run"], why=why)
 
 
 def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path = ROOT) -> dict:
@@ -481,7 +492,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
         "scenarios": scenarios,
         "curve": curve,
         "assumptions": assumptions,
-        "combined": combined_case(content, base, root, [g["name"] for g in groups]),
+        "combined": combined_case(content, base, root, [g["name"] for g in groups], assumptions),
     }
 
 
