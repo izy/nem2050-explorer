@@ -119,9 +119,20 @@ class Pages(unittest.TestCase):
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["bids.js"]}.get(p.name, [])
-            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in own], p.name)
+            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
+            # The explorer's phone menu: one Menu button that controls the site menu.
+            self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
+            self.assertIn('<nav class="site-nav" id="site-nav" aria-label="Site">', html, p.name)
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
+
+    def test_the_explorers_phone_menu(self):
+        self.assertEqual((PUBLIC / "assets" / "nav.js").read_text(encoding="utf-8"),
+                         (ROOT / "site" / "assets" / "nav.js").read_text(encoding="utf-8"), "the same script as the explorer's")
+        css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width: 700px) {\n  .menu-js .topbar", css, "the explorer's breakpoint")
+        self.assertIn(".menu-js .site-nav.open a { display: block; min-height: 44px;", css, "links a thumb can hit")
+        self.assertIn(".menu-button { display: none; align-items: center; gap: 10px; min-height: 44px;", css)
 
     def test_the_explorers_footer_word_for_word_at_the_bottom(self):
         explorer = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
