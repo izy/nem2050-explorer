@@ -304,7 +304,7 @@ console.log(JSON.stringify({
             for i in ids:
                 self.assertIn(f'id="{i}"', html, page)
             self.assertIn('<div class="timepick">', html, page)
-            self.assertIn('class="pickline"', js, f"{script}: a dashed line at the chosen point")
+            self.assertIn('class: "pickline"', js, f"{script}: a dashed line at the chosen point")
         prices = (PUBLIC / "prices.html").read_text(encoding="utf-8")
         self.assertIn('<th scope="col" class="num">Cents a kWh</th>', prices)
         self.assertIn("sel = latest();", (PUBLIC / "assets" / "prices.js").read_text(encoding="utf-8"), "prices open on the latest day")
