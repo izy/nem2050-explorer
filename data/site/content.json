@@ -258,6 +258,28 @@
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "short": "Built, at CSIRO's extra cost"
+        },
+        {
+          "case": "csiro_waste_us",
+          "label": "Nuclear also pays the US waste fee ($1.56 per MWh). CSIRO counts nothing for nuclear waste, so this can only raise the cost",
+          "confidence": "being_checked",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants at CSIRO's costs"
+          },
+          "short": "First plants, US waste fee",
+          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
+        },
+        {
+          "case": "csiro_waste_sweden",
+          "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
+          "confidence": "being_checked",
+          "measured_from": {
+            "case": "C01:csiro",
+            "label": "building the first plants at CSIRO's costs"
+          },
+          "short": "First plants, Sweden's fee",
+          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
         }
       ],
       "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
@@ -300,6 +322,54 @@
             "label": "building the first plants at CSIRO's costs"
           },
           "short": "$24,000/kW for all"
+        },
+        {
+          "case": "low_start_2040",
+          "label": "No nuclear beyond the first plants by 2050: GenCost found new nuclear could come from 2040 at the earliest",
+          "confidence": "checked",
+          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "measured_from": {
+            "case": "C02:low",
+            "label": "every nuclear plant at $6,700 per kilowatt",
+            "short": "$6,700/kW for all"
+          },
+          "short": "No more nuclear by 2050"
+        },
+        {
+          "case": "low_start_frontier",
+          "label": "At most 13.3 GW of nuclear by 2050, the programme Frontier Economics modelled (December 2024). The cap doesn't bind: this case builds 4.2 GW, so it changes nothing",
+          "confidence": "checked",
+          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "measured_from": {
+            "case": "C02:low",
+            "label": "every nuclear plant at $6,700 per kilowatt",
+            "short": "$6,700/kW for all"
+          },
+          "short": "At most 13.3 GW"
+        },
+        {
+          "case": "low_waste_us",
+          "label": "Nuclear also pays the US waste fee ($1.56 per MWh). CSIRO counts nothing for nuclear waste, so this can only raise the cost",
+          "confidence": "checked",
+          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "measured_from": {
+            "case": "C02:low",
+            "label": "every nuclear plant at $6,700 per kilowatt",
+            "short": "$6,700/kW for all"
+          },
+          "short": "US waste fee"
+        },
+        {
+          "case": "low_waste_sweden",
+          "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
+          "confidence": "being_checked",
+          "measured_from": {
+            "case": "C02:low",
+            "label": "every nuclear plant at $6,700 per kilowatt",
+            "short": "$6,700/kW for all"
+          },
+          "short": "Sweden's waste fee",
+          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
         }
       ],
       "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
@@ -465,6 +535,20 @@
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
           "short": "Half the extra cost"
+        },
+        {
+          "case": "inertia_allocation_flywheel",
+          "label": "Each state must keep a minimum of inertia (the spinning mass that steadies the grid), its share of AEMO's level for a connected grid, from its own coal, gas and hydro or from flywheels on condensers already paid for ($170 per MWs a year)",
+          "confidence": "checked",
+          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "short": "Minimum inertia, flywheels"
+        },
+        {
+          "case": "inertia_secure_new",
+          "label": "Each state must keep AEMO's secure level of inertia, as if cut off from the rest of the grid, from its own plant or from new condensers with flywheels ($7,600 per MWs a year)",
+          "confidence": "being_checked",
+          "short": "Secure inertia, new condensers",
+          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (ended Unknown, not counted; solved again)"
         }
       ],
       "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
@@ -629,6 +713,13 @@
           "label": "One region per state",
           "confidence": "checked",
           "result": "data/results/batch-def-2/results.json"
+        },
+        {
+          "case": "aggregated",
+          "label": "Each state as one region (5 in place of 15), with its demand, wind, solar, hydro, storage and links pooled; results shown under each state's busiest sub-region",
+          "confidence": "checked",
+          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "short": "One region per state, pooled"
         }
       ],
       "detail": "15 regions, so limits on power flows inside each state are counted.",

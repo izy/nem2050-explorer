@@ -176,7 +176,7 @@ function effect(c, base) {
 // How a case measured from another names its reference: nuclear cases sit on top of the first plants;
 // C14's forecasts are measured from AEMO's final central forecast.
 function refWords(c) {
-  return c.on_top_of.kind === "demand" ? `, from ${c.on_top_of.short}` : ", on top of first plants";
+  return c.on_top_of.kind === "demand" ? `, from ${c.on_top_of.short}` : `, on top of ${c.on_top_of.short || "first plants"}`;
 }
 function caseName(c) {
   return c.on_top_of ? `${c.short || c.label}${refWords(c)}` : (c.short || c.label);
@@ -351,8 +351,8 @@ function caseResult(c, groups, lead, base) {
   const box = el("div", { class: "case" });
   const p = el("p", { class: "result" });
   const m = c.annual_change_m != null ? Math.abs(c.annual_change_m) : null;
-  const yr = m != null
-    ? `, about $${m < 950 ? `${fmt(m, 0)} million` : `${fmt(m / 1000, 1)} billion`} a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
+  const yr = m == null ? "" : Math.round(m) === 0 ? ", with no change to speak of in the annual cost"
+    : `, about $${m < 950 ? `${fmt(m, 0)} million` : `${fmt(m / 1000, 1)} billion`} a year ${c.annual_change_m < 0 ? "less" : "more"}`;
   if (lead === "per_mwh") {
     // Cost per MWh first, and the change against what the case is measured from (C14).
     p.append(el("strong", {}, `$${fmt(c.average_cost_from_published, 1)} per MWh`));
