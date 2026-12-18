@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who set the price · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/setters.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="/">Right now</a></li>
+          <li><a href="/prices" aria-current="page">Prices</a></li>
+          <li><a href="/links">Power flows</a></li>
+          <li><a href="/bids">Bids</a></li>
+          <li><a href="/publish">What we publish</a></li>
+          <li><a href="https://gencost2050.au/">The explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <nav class="subnav" aria-label="Prices">
+      <ul>
+        <li><a href="/prices">Wholesale prices</a></li>
+        <li><a href="/setters" aria-current="page">Who set the price</a></li>
+      </ul>
+    </nav>
+    <h1>Who set the price</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <p class="muted bidwords">This shows which offers set the price, as AEMO records them. It says nothing about why.</p>
+    <p class="muted">Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <noscript><p>This page needs JavaScript to draw its charts. The data files are under <a href="/data/setters/index.json">/data/setters/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
+      <div class="daynav">
+        <button type="button" id="prev" aria-label="Month before">‹</button>
+        <span id="month"></span>
+        <button type="button" id="next" aria-label="Month after">›</button>
+      </div>
+    </div>
+    <p class="muted" id="newest"></p>
+
+    <h2 class="now-h2" id="month-title">The month</h2>
+    <figure class="daychart fuelbars">
+      <svg id="share-chart" viewBox="0 0 960 300" role="img" aria-labelledby="share-summary"></svg>
+      <figcaption><p class="muted">How often each fuel set the price, as a share of the times any did. When offers of two fuels set the price together, each counts.</p></figcaption>
+    </figure>
+    <p class="visually-hidden" id="share-summary"></p>
+    <div class="tablewrap">
+      <table class="now-table setters-table" id="table">
+        <caption class="visually-hidden" id="table-caption"></caption>
+        <thead><tr><th scope="col">Fuel</th><th scope="col" class="num">Share of the time</th><th scope="col" class="num">Average offer when setting the price, $/MWh</th></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <p class="download"><a id="table-csv" href="#table">Download this table (CSV)</a></p>
+
+    <h2 class="now-h2">Through the day</h2>
+    <ul class="legend" id="key"></ul>
+    <figure class="daychart">
+      <svg id="hours-chart" viewBox="0 0 960 300" role="img" aria-labelledby="hours-summary"></svg>
+      <figcaption>
+        <div class="timepick">
+          <label for="hour-t">Hour of the day</label>
+          <input type="range" id="hour-t" min="0" max="23" step="1" value="18">
+        </div>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="hour-caption"></caption>
+            <thead><tr><th scope="col">Fuel</th><th scope="col" class="num">Share of the time</th></tr></thead>
+            <tbody id="hour-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">The share of the times each fuel set the price in each hour of the month's days. Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="hours-summary"></p>
+
+    <h2 class="now-h2">Month by month</h2>
+    <figure class="daychart">
+      <svg id="months-chart" viewBox="0 0 960 300" role="img" aria-labelledby="months-summary"></svg>
+      <figcaption>
+        <div class="timepick">
+          <label for="month-t">Month</label>
+          <input type="range" id="month-t" min="0" max="0" step="1" value="0">
+        </div>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="months-caption"></caption>
+            <thead><tr><th scope="col">Fuel</th><th scope="col" class="num">Share of the time</th></tr></thead>
+            <tbody id="months-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Every month since July 2009, the earliest AEMO's archive holds. The month chosen is marked; moving the slider chooses it for the whole page.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="months-summary"></p>
+
+    <details>
+      <summary>What this shows</summary>
+      <p>Every 5 minutes, AEMO's dispatch engine sets each region's wholesale price from the offers it needs to meet demand, and records which offers set it. This page counts those records by fuel: how often coal, gas, hydro, wind, solar farms, batteries and the rest set the price in each region and month, and the average price they offered when they did. Regions are often joined by the links between them, so one region's price can be set by a unit in another; it is counted in each region whose price it set.</p>
+      <p>Charging and pumping is batteries charging and pumped hydro pumping: a bid to take power can set the price too. Basslink, the undersea link between Victoria and Tasmania, makes offers like a generator, so it is shown as its own group.</p>
+      <p>AEMO publishes these records 2 to 6 weeks after each month ends, so the newest month here is usually the month before last. Companies and units aren't named here.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p id="method"></p>
+      <p id="counts"></p>
+      <p>Checked against AEMO's own figures in its Quarterly Energy Dynamics. For April to June 2026, with Basslink left out of the shares, each fuel's share across the NEM was within one percentage point of AEMO's, as were the regional battery and hydro shares AEMO gives, and Basslink's share in Tasmania (23%). For July to September 2025, batteries and charging were within half a point of AEMO's 9% each, and hydro 1.5 points below AEMO's 28%. AEMO names one price setter per interval (the offer whose dispatch moves closest to a whole megawatt) where the AER counts every fuel, so small differences are expected.</p>
+      <p class="muted">Download the figures: <a id="download" href="/data/setters/series.json">every month</a> and <a id="download-month" href="/data/setters/index.json">the month chosen</a> (JSON).</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>
