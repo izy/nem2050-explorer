@@ -13,7 +13,9 @@ day on the grid":
 - storage charging and pumping, below zero;
 - AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
 A day is written only when every 5-minute interval of price, demand and unit output is present; other
-days are listed as skipped. Until AEMO's day bundles arrive (about two days after the day), the newest
+days are listed as skipped. An interval where fewer than half the day's usual number of units report
+counts as missing unit output in every region (AEMO's own records have three such days, listed in
+data/aemo/known-gaps.csv; index.json carries their notes for the page). Until AEMO's day bundles arrive (about two days after the day), the newest
 day's figures come early from AEMO's next-morning daily report (scripts/aemo/provisional.py: unit
 output there is each unit's measured output as dispatch recorded it); such a day is marked
 "provisional" with a note, and the next build after the bundles arrive rewrites it from them.
@@ -201,6 +203,7 @@ units AS (
   JOIN {p('DUDETAILSUMMARY')} d ON d.DUID = s.DUID AND s.t >= d.START_DATE AND s.t < d.END_DATE
   LEFT JOIN fuel f ON f.DUID = s.DUID
   QUALIFY row_number() OVER (PARTITION BY s.t, s.DUID ORDER BY d.START_DATE DESC) = 1),
+nem AS (SELECT t, count(*) AS nem_units FROM scada GROUP BY t),
 out AS (
   SELECT t, region,
          {", ".join(f"sum(CASE WHEN dtype <> 'LOAD' AND grp = '{g}' THEN greatest(mw, 0) ELSE 0 END) AS {g}" for g in GROUPS)},
@@ -208,8 +211,8 @@ out AS (
          count(*) AS units
   FROM units GROUP BY 1, 2)
 SELECT CAST(price.t - INTERVAL 1 MINUTE AS DATE) AS day, price.t, price.region, price.price, rs.demand, rs.net_imports,
-       {", ".join(f"out.{g}" for g in GROUPS)}, out.charging, out.units
-FROM price JOIN rs USING (t, region) LEFT JOIN out USING (t, region)
+       {", ".join(f"out.{g}" for g in GROUPS)}, out.charging, out.units, nem.nem_units
+FROM price JOIN rs USING (t, region) LEFT JOIN out USING (t, region) LEFT JOIN nem USING (t)
 WHERE CAST(price.t - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days) AND price.region IN ({", ".join(f"'{r}'" for r in REGIONS)})
 ORDER BY region, t
 """
@@ -239,6 +242,39 @@ def provisional_days(root: str) -> set[str]:
     for t in PROVISIONAL_TABLES:
         for f in glob.glob(os.path.join(root, "parquet", t, "version=*", "month=*", "day-*__provisional__*.parquet")):
             out.add(os.path.basename(f)[4:14])
+    return out
+
+
+KNOWN_GAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "aemo", "known-gaps.csv")
+THIN_SHARE = 0.5  # an interval where fewer than half the day's usual number of units report has no complete unit output
+
+
+def unit_output_gaps(path: str = KNOWN_GAPS) -> dict[str, str]:
+    """{day: the site's note} for the days AEMO's own records lack unit output for part of (known-gaps.csv)."""
+    import csv
+    try:
+        with open(path, newline="") as fh:
+            return {r["day"]: r["site_note"] for r in csv.DictReader(fh)
+                    if r.get("table") == "DISPATCH_UNIT_SCADA" and r.get("site_note")}
+    except FileNotFoundError:
+        return {}
+
+
+def thin_intervals(rows: list, cols: list[str]) -> dict:
+    """{day: intervals} where fewer than THIN_SHARE of the day's usual number of units report output across
+    the NEM. In such an interval AEMO's unit table holds only a few units (three such days in 2024 and
+    2025), so every region's output by fuel would be far too low there."""
+    i_day, i_t, i_n = cols.index("day"), cols.index("t"), cols.index("nem_units")
+    per: dict = {}
+    for r in rows:
+        per.setdefault(r[i_day], {})[r[i_t]] = r[i_n] or 0
+    out = {}
+    for day, by_t in per.items():
+        counts = sorted(by_t.values())
+        usual = counts[len(counts) // 2]
+        n = sum(1 for c in counts if c < THIN_SHARE * usual)
+        if n:
+            out[day] = n
     return out
 
 
@@ -356,6 +392,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
     for day, t, region, mw in roof:
         rby.setdefault((region, day), []).append((t, mw))
     early = provisional_days(root)
+    gaps = unit_output_gaps()
+    thin = thin_intervals(rows, cols)
     files, skipped = {}, []
     for region, short in REGIONS.items():
         for day in days:
@@ -366,6 +404,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 reasons.append(f"{len(recs)} of 288 price and demand intervals")
             elif any(r["units"] is None for r in recs):
                 reasons.append(f"unit output missing in {sum(r['units'] is None for r in recs)} intervals")
+            elif thin.get(day):
+                reasons.append(gaps.get(day.isoformat()) or f"unit output from only a few units in {thin[day]} intervals")
             if reasons:
                 skipped.append({"kind": "day", "region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
                 continue
@@ -616,6 +656,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
     index = {"built_at": built_at,
              "regions": {r: spans(v) for r, v in days_by.items()},
+             "gaps": unit_output_gaps(),
              "prices": {r: spans(v) for r, v in prices_by.items()},
              "links": {k: {"id": names.get(k, (k.upper(), None, None))[0], "from": names.get(k, (None, None, None))[1],
                            "to": names.get(k, (None, None, None))[2], **spans(v)} for k, v in links_by.items()}}

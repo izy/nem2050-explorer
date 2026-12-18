@@ -176,9 +176,10 @@ class Pages(unittest.TestCase):
                           block("  const asDay = "), block("  function span(", "  }"), block("  function has(", "  }"),
                           block("  function stepDay(", "  }"), block("  function choose(", "  }")])
         script = ('const REGIONS = { sa: "South Australia" };\n'
-                  'const index = { regions: { sa: { first: "2010-11-01", last: "2026-12-17", missing: ["2024-09-05", "2024-11-19"] } } };\n'
+                  'const index = { regions: { sa: { first: "2010-11-01", last: "2026-12-17", missing: ["2024-09-05", "2024-11-19", "2025-03-04"] } },\n'
+                  '  gaps: { "2025-03-04": "AEMO\'s own records have no output figures for one interval." } };\n'
                   + code + '\nconsole.log(JSON.stringify(["2024-09-05", "2024-11-19", "2005-01-01", "2030-01-01", "2016-02-30", '
-                  '"2016-13-45", "x", null, "2020-01-01"].map((d) => choose("sa", d))));')
+                  '"2016-13-45", "x", null, "2020-01-01", "2025-03-04"].map((d) => choose("sa", d))));')
         out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
         got = json.loads(out)
         self.assertEqual(got[0], ["2024-09-04", "The figures for South Australia on Thursday 5 September 2024 are incomplete, "
@@ -186,8 +187,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(got[1][0], "2024-11-18")
         self.assertEqual(got[2], ["2010-11-01", "This view begins on Monday 1 November 2010, when AEMO's 5-minute records "
                                                 "of each power station's output start."])
-        self.assertEqual(got[3:], [["2026-12-17", ""], ["2016-03-01", ""], ["2026-12-17", ""], ["2026-12-17", ""],
-                                   ["2026-12-17", ""], ["2020-01-01", ""]])
+        self.assertEqual(got[3:9], [["2026-12-17", ""], ["2016-03-01", ""], ["2026-12-17", ""], ["2026-12-17", ""],
+                                    ["2026-12-17", ""], ["2020-01-01", ""]])
+        # A day in AEMO's own known gaps says so.
+        self.assertEqual(got[9], ["2025-03-03", "Tuesday 4 March 2025 isn't shown: AEMO's own records have no output "
+                                                "figures for one interval. This is the nearest complete day."])
 
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]

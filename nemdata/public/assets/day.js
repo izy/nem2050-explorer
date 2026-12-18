@@ -202,6 +202,8 @@
     if (has(r, d)) return [d, ""];
     const back = stepDay(r, d, -1), fwd = stepDay(r, d, 1);
     const near = back && (!fwd || daysBetween(back, d) <= daysBetween(d, fwd)) ? back : fwd;
+    const gap = (index.gaps || {})[d];
+    if (gap) return [near, `${fmtDate(d)} isn't shown: ${gap} This is the nearest complete day.`];
     return [near, `The figures for ${REGIONS[r]} on ${fmtDate(d)} are incomplete, so that day isn't shown. This is the nearest complete day.`];
   }
 
