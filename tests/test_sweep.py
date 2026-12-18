@@ -77,3 +77,9 @@ class SweepFiles(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchNames(unittest.TestCase):
+    def test_names_are_unique(self):
+        names = [b["name"] for b in json.loads((ROOT / "data" / "sweeps" / "sweep-1.json").read_text())["batches"]]
+        self.assertEqual(sorted({n for n in names if names.count(n) > 1}), [], "the batch workflow runs the first batch of a name")

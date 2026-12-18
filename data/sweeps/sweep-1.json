@@ -76,9 +76,9 @@
      "cases": ["C07 inertia_secure_new", "C07 inertia_allocation_flywheel"]},
     {"name": "W1", "about": "Nuclear waste and decommissioning, one way (CSIRO counts nothing for them): the US waste fee and Sweden's new-programme fee on nuclear's running cost, on C01 csiro and on C02 low. Base size, four runs",
      "cases": ["C01 csiro_waste_us", "C01 csiro_waste_sweden", "C02 low_waste_us", "C02 low_waste_sweden"]},
-    {"name": "P1", "about": "The pathway's 2035 step (C19, 18 December 2026): CSIRO's model solved for 2035 with CSIRO's own 2035 costs and traces and today's power stations still open in 2034-35 (AEMO's 2025 IASR), at two renewable shares: the 82% national target (78% large-scale once rooftop solar is counted) and a straight line from 2025's share to Renewable 70% (47.9%). Base size, two runs; each one's 2050 step follows once it is stored",
+    {"name": "C19-2035", "about": "The pathway's 2035 step (C19, 18 December 2026): CSIRO's model solved for 2035 with CSIRO's own 2035 costs and traces and today's power stations still open in 2034-35 (AEMO's 2025 IASR), at two renewable shares: the 82% national target (78% large-scale once rooftop solar is counted) and a straight line from 2025's share to Renewable 70% (47.9%). Base size, two runs; each one's 2050 step follows once it is stored",
      "cases": ["C19 pathway_2035_target", "C19 pathway_2035_line"]},
-    {"name": "P2", "about": "The pathway's 2050 step (C19, 18 December 2026): CSIRO's 2050 model with today's power stations still open in 2049-50 and everything each 2035 run of batch P1 built standing, and those builds' yearly charges at 2035 prices added to the total (data/pathway/carry-*.json). Base size, two runs",
+    {"name": "C19-2050", "about": "The pathway's 2050 step (C19, 18 December 2026): CSIRO's 2050 model with today's power stations still open in 2049-50 and everything each 2035 run of batch P1 built standing, and those builds' yearly charges at 2035 prices added to the total (data/pathway/carry-*.json). Base size, two runs",
      "cases": ["C19 pathway_2050_after_target", "C19 pathway_2050_after_line"]}
   ]
 }
