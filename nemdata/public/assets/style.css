@@ -39,6 +39,12 @@ a:hover { color: var(--text-primary); }
 .site-nav a { color: var(--text-primary); text-decoration: none; text-transform: uppercase; font-size: .95rem; font-weight: 400; letter-spacing: .01em; white-space: nowrap; }
 .site-nav a::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 12px; border-right: 1.5px solid var(--brand); border-bottom: 1.5px solid var(--brand); transform: translateY(-3px) rotate(45deg); }
 .site-nav a:hover { color: var(--brand); }
+/* The phone menu, as on the explorer (assets/nav.js): one Menu button under 700 px opens the links. */
+.nav-block { text-align: right; }
+.topbar { position: relative; }
+.menu-button { display: none; align-items: center; gap: 10px; min-height: 44px; background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); padding: 8px 14px; font: inherit; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.menu-button:hover, .menu-button[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+.menu-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 h1 { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; margin: 0 0 24px; max-width: 22ch; }
 section { padding: 64px 0 56px; }
 section > p { max-width: 72ch; }
@@ -167,8 +173,18 @@ summary { cursor: pointer; color: var(--brand); }
 @media (max-width: 900px) {
   .wrap { padding: 0 20px; }
   .topbar { flex-direction: column; align-items: flex-start; gap: 14px; padding-top: 20px; }
+  .nav-block { text-align: left; }
   .site-nav ul { justify-content: flex-start; gap: 6px 22px; }
   .site-nav a { font-size: .85rem; }
+}
+@media (max-width: 700px) {
+  .menu-js .topbar { flex-direction: row; align-items: center; justify-content: space-between; padding-bottom: 20px; }
+  .menu-js .menu-button { display: inline-flex; }
+  .menu-js .site-nav { display: none; }
+  .menu-js .site-nav.open { display: block; position: absolute; z-index: 20; left: 20px; right: 20px; top: calc(100% - 6px); background: var(--slate-1); border: 1px solid #2c3a44; box-shadow: 0 10px 24px rgba(0,0,0,.45); padding: 8px 0; }
+  .menu-js .site-nav.open ul { flex-direction: column; gap: 0; }
+  .menu-js .site-nav.open a { display: block; min-height: 44px; box-sizing: border-box; padding: 13px 18px; font-size: .95rem; }
+  .menu-js .site-nav.open a::after { display: none; }
 }
 @media (max-width: 720px) { section { padding: 44px 0 40px; } }
 @media (max-width: 600px) {
