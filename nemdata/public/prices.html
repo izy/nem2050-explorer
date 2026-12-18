@@ -45,8 +45,21 @@
     <figure class="daychart">
       <svg id="chart" viewBox="0 0 960 420" role="img" aria-labelledby="chart-summary"></svg>
       <figcaption>
-        <p id="readout" class="readout">Tap or point at the chart to see one day's figures.</p>
         <ul class="legend" id="legend"></ul>
+        <div class="timepick">
+          <label for="price-t">Day</label>
+          <input type="range" id="price-t" min="0" max="364" step="1" value="364">
+          <button type="button" id="price-high">Highest day</button>
+          <button type="button" id="price-latest">Latest</button>
+        </div>
+        <div class="pointbox">
+          <table class="pointtable pricetable">
+            <caption id="price-day"></caption>
+            <thead><tr><th scope="col" id="price-region">Region</th><th scope="col" class="num">$/MWh</th><th scope="col" class="num">Cents a kWh</th></tr></thead>
+            <tbody id="price-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted pointnote" id="price-note" hidden></p>
         <p class="muted">Days are market days in NEM time (AEST, no daylight saving).</p>
       </figcaption>
     </figure>
@@ -57,7 +70,7 @@
     </details>
     <details>
       <summary>Data and method</summary>
-      <p>Prices and demand are AEMO's figures as published: its regional price and its operational demand figure for the region. From 1 October 2021 the market settles on 5-minute prices, so each 5-minute price is weighted by that interval's demand; before then it settled on half-hourly prices, so each half-hour's price is weighted by that half-hour's demand. A period's price weighted by demand is the total of price times energy over the total energy. A 7-day figure is shown only when all 7 days are complete; the quarter's figure uses the complete days so far, and the readout says when any are missing. Prices exclude intervention pricing runs. Figures go back to July 2009.</p>
+      <p>Prices and demand are AEMO's figures as published: its regional price and its operational demand figure for the region. From 1 October 2021 the market settles on 5-minute prices, so each 5-minute price is weighted by that interval's demand; before then it settled on half-hourly prices, so each half-hour's price is weighted by that half-hour's demand. A period's price weighted by demand is the total of price times energy over the total energy. A 7-day figure is shown only when all 7 days are complete; the quarter's figure uses the complete days so far, and the table under the chart says when any are missing. Prices exclude intervention pricing runs. Figures go back to July 2009.</p>
       <p class="muted">Download the figures: <a id="download" href="/data/index.json">the month file</a> (JSON). <a href="/publish">What we publish</a> lists every kind of file.</p>
     </details>
   </section>

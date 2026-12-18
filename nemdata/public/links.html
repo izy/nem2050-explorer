@@ -46,13 +46,25 @@
     <figure class="daychart">
       <svg id="chart" viewBox="0 0 960 520" role="img" aria-labelledby="chart-summary"></svg>
       <figcaption>
-        <p id="readout" class="readout">Tap or point at the chart to see the figures for a 5-minute interval.</p>
         <ul class="legend">
           <li><span class="ln ln-flow"></span>Flow</li>
           <li><span class="sw sw-band"></span>Between the import and export limits</li>
           <li><span class="ln ln-pfrom"></span><span id="legend-from">Price at the first end</span></li>
           <li><span class="ln ln-pto"></span><span id="legend-to">Price at the second end</span></li>
         </ul>
+        <div class="timepick">
+          <label for="link-t">Time of day</label>
+          <input type="range" id="link-t" min="0" max="287" step="1" value="0">
+          <button type="button" id="link-largest">Largest flow</button>
+          <button type="button" id="link-latest">Latest</button>
+        </div>
+        <div class="pointbox">
+          <table class="pointtable linktable">
+            <caption id="link-time"></caption>
+            <thead><tr><th scope="col" id="link-name">Interconnector</th><th scope="col" class="num">For the 5 minutes</th></tr></thead>
+            <tbody id="link-rows"></tbody>
+          </table>
+        </div>
         <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
       </figcaption>
     </figure>

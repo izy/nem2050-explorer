@@ -1,7 +1,8 @@
 // "Interconnectors": reads the build's status, index and interconnector-day files from /data/ and draws
 // one interconnector's day: the price at each end on top, and below it the flow, with the band between
-// its import and export limits. Positive flow runs from the first region named to the second. Tap or
-// point for one interval's figures. A banner shows when the newest day is more than 3 days old.
+// its import and export limits. Positive flow runs from the first region named to the second. Nothing
+// happens on hover: a "Time of day" slider and two buttons move a dashed line, and a table under the chart
+// gives that 5-minute interval's figures. A banner shows when the newest day is more than 3 days old.
 // No other site is contacted.
 (() => {
   const REGION = { NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria" };
@@ -16,13 +17,19 @@
   const ORDER = ["nsw1-qld1", "n-q-mnsp1", "vic1-nsw1", "v-sa", "v-s-mnsp1", "nsw1-sa1", "t-v-mnsp1"];
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
-  let index = null, link = null, day = null, data = null;
+  let index = null, link = null, day = null, data = null, sel = 0, moveLine = () => {};
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
   const fmtDay = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
-  const hhmm = (i) => { const m = (i + 1) * 5; return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  // The end of 5-minute interval i (0 to 287) as a clock time: 12:05 am to midnight.
+  const clock = (i) => {
+    const m = (i + 1) * 5;
+    if (m >= 1440) return "midnight";
+    const h = Math.floor(m / 60);
+    return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  };
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -114,25 +121,52 @@
       el("line", { x1: x(i), x2: x(i), y1: M1, y2: M1 + 6, class: "grid" }, svg);
       el("text", { x: x(i), y: M1 + 22, class: "tick", "text-anchor": "middle" }, svg).textContent = `${String(h).padStart(2, "0")}:00`;
     }
-    const guide = el("line", { x1: 0, x2: 0, y1: P0, y2: M1, class: "guide", visibility: "hidden" }, svg);
-    const pick = (ev) => {
-      const r = svg.getBoundingClientRect();
-      const fx = ((ev.clientX - r.left) / r.width) * W;
-      const i = Math.max(0, Math.min(n - 1, Math.round(((fx - L) * (n - 1)) / (W - L - R))));
-      guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("visibility", "visible");
-      const f = d.flow[i], to = REGION[d.to] || d.to, from = REGION[d.from] || d.from;
-      const dir = Math.abs(f) < 0.5 ? "no flow" : `${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`;
-      const lim = d.export_limit ? ` Limits: ${num(d.export_limit[i])} MW towards ${to}, ${num(-d.import_limit[i])} MW towards ${from}.` : "";
-      $("readout").textContent = `${hhmm(i)}: ${dir}.${lim} Price ${money(d.price_from[i])}/MWh in ${from}, ${money(d.price_to[i])}/MWh in ${to}.`;
-    };
-    svg.onpointermove = pick;
-    svg.onclick = pick;
+    const pick = el("line", { x1: 0, x2: 0, y1: P0 - 6, y2: M1, class: "pickline" }, svg);
+    moveLine = (i) => { pick.setAttribute("x1", x(i).toFixed(1)); pick.setAttribute("x2", x(i).toFixed(1)); };
+    moveLine(sel);
   }
+
+  // At one of its limits: the flow within 1 MW of the limit that way.
+  const atLimit = (d, i) => (!d.export_limit ? null : d.flow[i] >= d.export_limit[i] - 1 ? "to" : d.flow[i] <= d.import_limit[i] + 1 ? "from" : "");
+
+  // The chosen interval's figures.
+  function table() {
+    const d = data, i = sel, to = REGION[d.to] || d.to, from = REGION[d.from] || d.from, f = d.flow[i];
+    $("link-time").textContent = clock(i);
+    $("link-name").textContent = nameOf(link);
+    const mw = (v) => (v == null ? "–" : `${num(v).replace("-", "−")} MW`);
+    const lim = atLimit(d, i);
+    const rows = [["Flow", Math.abs(f) < 0.5 ? "No flow" : `${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`]];
+    if (d.export_limit) {
+      rows.push([`Most it could carry towards ${to}`, mw(d.export_limit[i])], [`Most it could carry towards ${from}`, mw(-d.import_limit[i])],
+        ["At one of its limits", lim ? `Yes, towards ${lim === "to" ? to : from}` : "No"]);
+    }
+    rows.push([`Price in ${from}`, `${money(d.price_from[i])}/MWh`], [`Price in ${to}`, `${money(d.price_to[i])}/MWh`]);
+    const body = $("link-rows");
+    body.textContent = "";
+    for (const [label, value] of rows) {
+      const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
+      th.scope = "row"; th.textContent = label;
+      td.className = "num mw"; td.textContent = value;
+      tr.append(th, td);
+      body.appendChild(tr);
+    }
+  }
+
+  function select(i) {
+    sel = Math.max(0, Math.min(data.flow.length - 1, Math.round(i)));
+    $("link-t").value = String(sel);
+    $("link-t").setAttribute("aria-valuetext", clock(sel));
+    moveLine(sel);
+    table();
+  }
+  // The interval with the largest flow either way.
+  const largest = () => data.flow.reduce((b, v, i) => (Math.abs(v) > Math.abs(data.flow[b]) ? i : b), 0);
 
   function describe() {
     const d = data, to = REGION[d.to] || d.to, from = REGION[d.from] || d.from, n = d.flow.length;
     const fwd = d.flow.filter((v) => v > 0.5).length, back = d.flow.filter((v) => v < -0.5).length;
-    const at = d.export_limit ? d.flow.filter((v, i) => v >= d.export_limit[i] - 1 || v <= d.import_limit[i] + 1).length : null;
+    const at = d.export_limit ? d.flow.filter((v, i) => atLimit(d, i)).length : null;
     const mean = d.flow.reduce((a, v) => a + v, 0) / n;
     $("headline").textContent = `On ${fmtDate(d.date)}, the ${nameOf(link)} interconnector carried power from ${from} to ${to} `
       + `for ${hours(fwd)} and the other way for ${hours(back)}.` + (at != null ? ` It was at one of its limits for ${hours(at)}.` : "");
@@ -147,7 +181,6 @@
     $("next").disabled = !stepDay(link, d.date, 1);
     $("legend-from").textContent = `Price in ${from}`;
     $("legend-to").textContent = `Price in ${to}`;
-    $("readout").textContent = "Tap or point at the chart to see the figures for a 5-minute interval.";
   }
 
   // The day to show for a date asked for (in the address, the date picker or a tab): that date when
@@ -175,8 +208,11 @@
     $("pick").min = s.first; $("pick").max = s.last;
     history.replaceState(null, "", `#${link}/${day}`);
     data = await getJSON(`/data/link/${link}/${day}.json`);
+    $("link-t").max = String(data.flow.length - 1);
     describe();
+    sel = largest();
     draw();
+    select(sel);
   }
 
   async function start() {
@@ -198,6 +234,9 @@
         ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
         : "No complete day is available yet.";
     }
+    $("link-t").addEventListener("input", () => select(Number($("link-t").value)));
+    $("link-largest").addEventListener("click", () => { if (data) select(largest()); });
+    $("link-latest").addEventListener("click", () => { if (data) select(data.flow.length - 1); });
     $("prev").onclick = () => { const d = stepDay(link, day, -1); if (d) show(link, d); };
     $("next").onclick = () => { const d = stepDay(link, day, 1); if (d) show(link, d); };
     $("pick").onchange = () => { const v = $("pick").value; if (v) show(link, v); };

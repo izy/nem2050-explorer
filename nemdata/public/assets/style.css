@@ -127,6 +127,8 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 .pointtable td:last-child, .pointtable th:last-child { padding-right: 0; }
 .pointtable .mw { font-weight: 600; }
 .pointtable tr.zero th, .pointtable tr.zero td { color: var(--text-secondary); }
+.linktable td.num { white-space: normal; }
+.pricetable, .linktable { max-width: 560px; }
 .pointtable .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 .pointside { display: grid; grid-template-columns: auto auto; gap: 8px 18px; font-size: .95rem; padding-top: 30px; margin: 0; }
 .pointside dt { color: var(--text-secondary); }
