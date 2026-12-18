@@ -26,6 +26,8 @@
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  // A date typed into the address: kept only if it reads as one, and then written the usual way.
+  const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z")) ? addDays(s, 0) : null);
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
   const hours = (n) => { const h = (n * 5) / 60; return `${num(h, h % 1 ? 1 : 0)} hour${h === 1 ? "" : "s"}`; };
@@ -148,11 +150,27 @@
     $("readout").textContent = "Tap or point at the chart to see the figures for a 5-minute interval.";
   }
 
+  // The day to show for a date asked for (in the address, the date picker or a tab): that date when
+  // it's on hand, otherwise the nearest day that is, with a note saying why.
+  function choose(k, asked) {
+    const s = span(k), d = asDay(asked);
+    if (!s.first) return [null, ""];
+    if (!d || d > s.last) return [s.last, ""];
+    if (d < s.first) return [s.first, `Figures for the ${nameOf(k)} interconnector begin on ${fmtDate(s.first)}.`];
+    if (has(k, d)) return [d, ""];
+    const back = stepDay(k, d, -1), fwd = stepDay(k, d, 1);
+    const near = back && (!fwd || daysBetween(back, d) <= daysBetween(d, fwd)) ? back : fwd;
+    return [near, `The figures for the ${nameOf(k)} interconnector on ${fmtDate(d)} are incomplete, so that day isn't shown. This is the nearest complete day.`];
+  }
+
   async function show(k, dayIso) {
     link = k;
     for (const b of $("links").children) b.setAttribute("aria-selected", String(b.dataset.link === link));
     const s = span(link);
-    day = has(link, dayIso) ? dayIso : s.last;
+    const [d, note] = choose(link, dayIso);
+    day = d;
+    $("datenote").textContent = note;
+    $("datenote").hidden = !note;
     if (!day) { $("headline").textContent = `No days for ${nameOf(link)} yet.`; return; }
     $("pick").min = s.first; $("pick").max = s.last;
     history.replaceState(null, "", `#${link}/${day}`);
@@ -182,7 +200,7 @@
     }
     $("prev").onclick = () => { const d = stepDay(link, day, -1); if (d) show(link, d); };
     $("next").onclick = () => { const d = stepDay(link, day, 1); if (d) show(link, d); };
-    $("pick").onchange = () => { const v = $("pick").value; if (v) show(link, has(link, v) ? v : stepDay(link, v, -1) || stepDay(link, v, 1)); };
+    $("pick").onchange = () => { const v = $("pick").value; if (v) show(link, v); };
     const [k, dd] = (location.hash.slice(1) || "").split("/");
     await show(index.links[k] ? k : keys.includes("vic1-nsw1") ? "vic1-nsw1" : keys[0], dd);
     let t = 0;

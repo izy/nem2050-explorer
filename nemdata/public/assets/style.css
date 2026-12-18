@@ -45,6 +45,7 @@ section > p { max-width: 72ch; }
 .lead { font-size: 1.15rem; color: var(--brand); max-width: 60ch; }
 .muted { color: var(--text-secondary); font-size: .9rem; }
 .banner { margin: 24px 0 0; padding: 10px 14px; border-left: 3px solid #eb6263; background: rgba(235, 98, 99, .12); max-width: 72ch; }
+.datenote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); color: var(--text-primary); font-size: .9rem; max-width: 72ch; }
 .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin: 24px 0 8px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tabs button, .daynav button { background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); font: inherit; font-size: .9rem; padding: 8px 12px; min-width: 44px; min-height: 44px; cursor: pointer; }

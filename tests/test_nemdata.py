@@ -143,6 +143,48 @@ class Pages(unittest.TestCase):
         for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)
 
+    def test_a_date_not_on_hand_shows_the_nearest_with_a_note(self):
+        for page, script in (("index.html", "day.js"), ("links.html", "links.js"), ("prices.html", "prices.js")):
+            html = (PUBLIC / page).read_text(encoding="utf-8")
+            self.assertIn('<p class="datenote" id="datenote" role="status" hidden></p>', html, page)
+            self.assertLess(html.index('id="datenote"'), html.index('<figure class="daychart">'), page)
+            js = (PUBLIC / "assets" / script).read_text(encoding="utf-8")
+            self.assertIn('$("datenote").hidden = !note;', js, script)
+            self.assertIn("const asDay = ", js, script)
+        for script in ("day.js", "links.js"):
+            js = (PUBLIC / "assets" / script).read_text(encoding="utf-8")
+            self.assertIn("This is the nearest complete day.", js, script)
+            self.assertIn("const [d, note] = choose(", js, script)
+            self.assertIn('if (v) show(', js, script)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_day_view_choice_of_day(self):
+        js = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8").splitlines()
+
+        def block(start, end_line=None):
+            i = next(n for n, line in enumerate(js) if line.startswith(start))
+            j = i
+            while not (js[j] == end_line if end_line else js[j].rstrip().endswith(";")):
+                j += 1
+            return "\n".join(js[i:j + 1])
+
+        code = "\n".join([block("  const fmtDate = "), block("  const daysBetween = "), block("  const addDays = "),
+                          block("  const asDay = "), block("  function span(", "  }"), block("  function has(", "  }"),
+                          block("  function stepDay(", "  }"), block("  function choose(", "  }")])
+        script = ('const REGIONS = { sa: "South Australia" };\n'
+                  'const index = { regions: { sa: { first: "2010-11-01", last: "2026-12-17", missing: ["2024-09-05", "2024-11-19"] } } };\n'
+                  + code + '\nconsole.log(JSON.stringify(["2024-09-05", "2024-11-19", "2005-01-01", "2030-01-01", "2016-02-30", '
+                  '"2016-13-45", "x", null, "2020-01-01"].map((d) => choose("sa", d))));')
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        got = json.loads(out)
+        self.assertEqual(got[0], ["2024-09-04", "The figures for South Australia on Thursday 5 September 2024 are incomplete, "
+                                                "so that day isn't shown. This is the nearest complete day."])
+        self.assertEqual(got[1][0], "2024-11-18")
+        self.assertEqual(got[2], ["2010-11-01", "This view begins on Monday 1 November 2010, when AEMO's 5-minute records "
+                                                "of each power station's output start."])
+        self.assertEqual(got[3:], [["2026-12-17", ""], ["2016-03-01", ""], ["2026-12-17", ""], ["2026-12-17", ""],
+                                   ["2026-12-17", ""], ["2020-01-01", ""]])
+
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
         self.assertEqual([f for f in files if f.startswith(("data/", "health"))], [])
