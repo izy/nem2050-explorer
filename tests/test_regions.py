@@ -188,3 +188,12 @@ class Inertia(unittest.TestCase):
     def test_change_record_says_a_limit(self):
         import change_record
         self.assertEqual(change_record.MODEL_OPTIONS["min_inertia"][0], "limit:tightened")
+
+
+class RunningCost(unittest.TestCase):
+    def test_variable_running_cost_is_a_cost(self):
+        import change_record
+        diff = {"ElecConvVariableOM": {"NucLarge": (5.33, 24.09), "NucSMR": (5.33, 24.09)}}
+        items = change_record.describe({"changes": [{"param": "ElecConvVariableOM"}]}, diff,
+                                       {"FuelAllowed_int": {("NucLarge", "CNSW"): 1.0, ("NucSMR", "CSA"): 1.0}})
+        self.assertEqual([it["kind"] for it in items], ["cost:dearer"])
