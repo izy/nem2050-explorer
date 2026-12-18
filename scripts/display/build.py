@@ -14,8 +14,10 @@ day on the grid":
 - AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
 A day is written only when every 5-minute interval of price, demand and unit output is present; other
 days are listed as skipped. An interval where fewer than half the day's usual number of units report
-counts as missing unit output in every region (AEMO's own records have three such days, listed in
-data/aemo/known-gaps.csv; index.json carries their notes for the page). Until AEMO's day bundles arrive (about two days after the day), the newest
+counts as missing unit output in every region, so a gap is never drawn as a fall in output. Such a day
+is left out, except where data/aemo/known-gaps.csv records that AEMO's own records lack those intervals
+(three days): then the day is written with output by fuel and charging left blank (null) in them, the
+intervals listed in output_missing and the file's note naming them (index.json also carries the notes). Until AEMO's day bundles arrive (about two days after the day), the newest
 day's figures come early from AEMO's next-morning daily report (scripts/aemo/provisional.py: unit
 output there is each unit's measured output as dispatch recorded it); such a day is marked
 "provisional" with a note, and the next build after the bundles arrive rewrites it from them.
@@ -261,9 +263,9 @@ def unit_output_gaps(path: str = KNOWN_GAPS) -> dict[str, str]:
 
 
 def thin_intervals(rows: list, cols: list[str]) -> dict:
-    """{day: intervals} where fewer than THIN_SHARE of the day's usual number of units report output across
-    the NEM. In such an interval AEMO's unit table holds only a few units (three such days in 2024 and
-    2025), so every region's output by fuel would be far too low there."""
+    """{day: set of interval times} where fewer than THIN_SHARE of the day's usual number of units report
+    output across the NEM. In such an interval AEMO's unit table holds only a few units (three such days in
+    2024 and 2025), so every region's output by fuel would be far too low there."""
     i_day, i_t, i_n = cols.index("day"), cols.index("t"), cols.index("nem_units")
     per: dict = {}
     for r in rows:
@@ -272,9 +274,9 @@ def thin_intervals(rows: list, cols: list[str]) -> dict:
     for day, by_t in per.items():
         counts = sorted(by_t.values())
         usual = counts[len(counts) // 2]
-        n = sum(1 for c in counts if c < THIN_SHARE * usual)
-        if n:
-            out[day] = n
+        few = {t for t, c in by_t.items() if c < THIN_SHARE * usual}
+        if few:
+            out[day] = few
     return out
 
 
@@ -400,12 +402,18 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
             recs = by.get((region, day), [])
             rf = rby.get((region, day), [])
             reasons = []
+            few, note = thin.get(day, set()), gaps.get(day.isoformat())
+            blank: set = set()
             if len(recs) != 288:
                 reasons.append(f"{len(recs)} of 288 price and demand intervals")
-            elif any(r["units"] is None for r in recs):
-                reasons.append(f"unit output missing in {sum(r['units'] is None for r in recs)} intervals")
-            elif thin.get(day):
-                reasons.append(gaps.get(day.isoformat()) or f"unit output from only a few units in {thin[day]} intervals")
+            else:
+                none = {r["t"] for r in recs if r["units"] is None}
+                if note and few and none <= few:
+                    blank = few  # AEMO's own records lack these intervals (known-gaps.csv): left blank, never zero
+                elif none:
+                    reasons.append(f"unit output missing in {len(none)} intervals")
+                elif few:
+                    reasons.append(note or f"unit output from only a few units in {len(few)} intervals")
             if reasons:
                 skipped.append({"kind": "day", "region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
                 continue
@@ -416,15 +424,18 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "price": [round(float(r["price"]), 2) for r in recs],
                 "demand": [r1(r["demand"]) for r in recs],
                 "net_imports": [r1(r["net_imports"]) for r in recs],
-                "output": {g: [r1(r[g]) for r in recs] for g in GROUPS},
-                "charging": [r1(r["charging"]) for r in recs],
+                "output": {g: [None if r["t"] in blank else r1(r[g]) for r in recs] for g in GROUPS},
+                "charging": [None if r["t"] in blank else r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
                 "notes": ([] if len(rf) == 48 else [
                     "AEMO's rooftop solar estimates begin in August 2016." if day.strftime("%Y-%m") < ROOFTOP_FROM else
                     "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."])
-                         + ([PROVISIONAL_NOTE] if day.isoformat() in early else []),
+                         + ([PROVISIONAL_NOTE] if day.isoformat() in early else [])
+                         + ([note] if blank else []),
                 "provisional": day.isoformat() in early,
+                **({"output_missing": [i for i, r in enumerate(recs) if r["t"] in blank], "output_missing_note": note}
+                   if blank else {}),
                 "units": "MW, except price in $/MWh",
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }

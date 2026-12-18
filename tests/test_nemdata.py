@@ -194,6 +194,26 @@ class Pages(unittest.TestCase):
         self.assertEqual(got[9], ["2025-03-03", "Tuesday 4 March 2025 isn't shown: AEMO's own records have no output "
                                                 "figures for one interval. This is the nearest complete day."])
 
+    def test_a_known_gap_is_left_blank_and_shaded(self):
+        js = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
+        self.assertIn("d.output_missing", js)
+        self.assertIn('class: "gapband"', js)
+        self.assertIn("for (const [a, b] of have)", js, "output is drawn only over the runs with figures")
+        self.assertIn("AEMO's records have no figures for this interval.", js)
+        self.assertIn("No figures in AEMO's records", js)
+        css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
+        self.assertIn(".daychart .gapband {", css)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_runs_of_intervals(self):
+        js = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
+        i = js.index("  function runs(")
+        code = js[i:js.index("\n  }\n", i) + 4]
+        script = code + ('\nconst g = new Set([3, 4, 5, 9]);\nconsole.log(JSON.stringify([runs(12, g, true), runs(12, g, false), '
+                         'runs(4, new Set(), true), runs(3, new Set([0, 1, 2]), true)]));')
+        out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [[[0, 2], [6, 8], [10, 11]], [[3, 5], [9, 9]], [[0, 3]], []])
+
     def test_live_table_fits_a_phone(self):
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn(".now-table thead th.num { white-space: normal; }", css, "the column headings may wrap")
