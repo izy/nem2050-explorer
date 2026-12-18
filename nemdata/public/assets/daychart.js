@@ -122,8 +122,10 @@
 
     // Price panel
     const prices = pSlots.map((i) => d.price[i]);
-    const pmin = Math.min(0, ...prices), pmax = Math.max(1, ...prices);
-    const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (pmax - pmin || 1);
+    // The day's lowest (or zero) and highest prices are marked; the panel runs 15% higher than the highest,
+    // so the line never hugs the top.
+    const pmin = Math.min(0, ...prices), pmax = Math.max(1, ...prices), ptop = pmax + 0.15 * (pmax - pmin);
+    const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (ptop - pmin || 1);
     el("text", { x: 0, y: P0 - 14, class: "axis" }, svg).textContent = "Price, $/MWh";
     for (const v of [pmin, pmax]) {
       el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: "grid" }, svg);
