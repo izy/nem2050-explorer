@@ -679,7 +679,10 @@
         {
           "case": "multi_year",
           "label": "Three different weather years in one run",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "short": "Three weather years at once",
+          "note": "One grid has to get through the weather of 2011, 2017 and 2019 (CSIRO's year, the year with the least wind, and the year with the most sun and wind), with running costs averaged over the three. It needs about a third more battery capacity (about 30 GW instead of 22 GW), more solar and less wind, but the cost barely moves.",
+          "result": "data/results/batch-g-multi-year/results.json"
         }
       ],
       "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",

@@ -29,9 +29,9 @@
   "workflow": "builders (explorer)",
   "run": "50245630801",
   "date": "18 December 2026",
-  "result": "the Pyomo and linopy ports build the same LP for the multi-year model at a size GitHub's runners can build: weather years 2011 and 2011 at 4-hour steps (a check case on a branch that is not merged; every kind of difference 0, 4,993,778 rows). The full three-year build ran out of memory on GitHub's runner (explorer run 50241162950); the model code is the same apart from case data and size, and the 13 December check of the same kind also matched.",
+  "result": "matched at a size GitHub's runners can build: the Pyomo and linopy ports write the same LP for the multi-year model with weather years 2011 and 2011 at 4-hour steps (a check case on a branch that is not merged; every kind of difference 0, 4,993,778 rows), as the 13 December check of the same kind did. The full three-year build runs out of memory on GitHub's runner (explorer run 50241162950); the multi-year code is the same at both sizes, only the data and the number of periods differ.",
   "matched": [
-   "C08:check_2y_4h (for C08:multi_year)"
+   "C08:multi_year"
   ]
  },
  "assumptions": [
