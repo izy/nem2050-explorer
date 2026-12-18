@@ -262,24 +262,24 @@
         {
           "case": "csiro_waste_us",
           "label": "Nuclear also pays the US waste fee ($1.56 per MWh). CSIRO counts nothing for nuclear waste, so this can only raise the cost",
-          "confidence": "being_checked",
+          "confidence": "checked",
           "measured_from": {
             "case": "C01:csiro",
             "label": "building the first plants at CSIRO's costs"
           },
           "short": "First plants, US waste fee",
-          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
+          "result": "data/results/batch-n1-g1-s1-w1/results.json"
         },
         {
           "case": "csiro_waste_sweden",
           "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
-          "confidence": "being_checked",
+          "confidence": "checked",
           "measured_from": {
             "case": "C01:csiro",
             "label": "building the first plants at CSIRO's costs"
           },
           "short": "First plants, Sweden's fee",
-          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
+          "result": "data/results/batch-n1-g1-s1-w1/results.json"
         }
       ],
       "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
@@ -362,14 +362,14 @@
         {
           "case": "low_waste_sweden",
           "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
-          "confidence": "being_checked",
+          "confidence": "checked",
           "measured_from": {
             "case": "C02:low",
             "label": "every nuclear plant at $6,700 per kilowatt",
             "short": "$6,700/kW for all"
           },
           "short": "Sweden's waste fee",
-          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (solved and passing; waiting for review as one of its batch's biggest movers)"
+          "result": "data/results/batch-n1-g1-s1-w1/results.json"
         }
       ],
       "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",

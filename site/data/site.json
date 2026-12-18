@@ -1017,7 +1017,7 @@
    "why_it_matters": "A fixed share says nothing about whether the mix is the cheapest way to cut emissions. Letting the model choose shows how far the fixed mix is from the cheapest one."
   },
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
      "annual_change_m": -1405.0,
@@ -1585,10 +1585,110 @@
      }
     },
     {
+     "annual_change_m": 469.0,
+     "annual_change_pct": 1.46,
+     "average_cost_from_published": 138.27,
+     "base_emissions_mt": 56.96,
+     "base_mix_share_pct": {
+      "Coal": 21.38,
+      "Gas": 6.24,
+      "Hydro": 6.38,
+      "Hydrogen": 0.0,
+      "Nuclear": 12.0,
+      "Solar": 12.32,
+      "Wind": 41.68
+     },
      "case": "low_waste_sweden",
-     "confidence": "being_checked",
+     "change_pct": 1.46,
+     "change_pct_vs_reference": 1.363,
+     "change_per_mwh": 1.861,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "variable running cost of large-scale nuclear and small modular nuclear × 4.52"
+       },
+       {
+        "kind": "cost:cheaper",
+        "text": "capital cost of large-scale nuclear × 0.697"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.697 of the data's"
+       }
+      ],
+      "model_plain": [
+       "costs changed: generating capacity 15 down, hourly generation 131,400 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 4,887 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 1.86,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for."
+     },
      "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
-     "short": "Sweden's waste fee"
+     "mix_moves": [
+      [
+       "Nuclear",
+       -4.6
+      ],
+      [
+       "Wind",
+       4.0
+      ],
+      [
+       "Coal",
+       -2.2
+      ],
+      [
+       "Gas",
+       2.1
+      ],
+      [
+       "Solar",
+       0.7
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 19.16,
+      "Gas": 8.34,
+      "Hydro": 6.34,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.45,
+      "Solar": 13.04,
+      "Wind": 45.66
+     },
+     "on_top_of": {
+      "average_cost_from_published": 136.41,
+      "change_pct": 7.07,
+      "kind": "first plants",
+      "label": "every nuclear plant at $6,700 per kilowatt",
+      "short": "$6,700/kW for all",
+      "test_id": "C02/low"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 4.9e-05,
+      "nuc_run_id": "50201496814",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-n1-g1-s1-w1/results.json#C02/low_waste_sweden",
+     "short": "Sweden's waste fee",
+     "trace": {
+      "model_version": "2529705de2a952dc4d7659dbfa4703cdade2b244",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C02/low_waste_sweden"
+     }
     }
    ],
    "csiro": "About $9,600 per kilowatt.",
@@ -1600,12 +1700,12 @@
     20.329
    ],
    "short_title": "Nuclear build cost",
-   "tested": 6,
+   "tested": 7,
    "title": "What a nuclear plant costs to build",
    "why_it_matters": null
   },
   {
-   "being_checked": 2,
+   "being_checked": 0,
    "cases": [
     {
      "annual_change_m": 977.0,
@@ -1882,16 +1982,166 @@
      }
     },
     {
+     "annual_change_m": 32.0,
+     "annual_change_pct": 0.099,
+     "average_cost_from_published": 142.1,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
      "case": "csiro_waste_us",
-     "confidence": "being_checked",
+     "change_pct": 0.099,
+     "change_pct_vs_reference": 0.089,
+     "change_per_mwh": 0.126,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "variable running cost of large-scale nuclear and small modular nuclear × 1.29"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: hourly generation 131,400 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.126,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by the US Nuclear Waste Fund fee, $1.56 per MWh, for nuclear waste, which CSIRO counts nothing for."
+     },
      "label": "Nuclear also pays the US waste fee ($1.56 per MWh). CSIRO counts nothing for nuclear waste, so this can only raise the cost",
-     "short": "First plants, US waste fee"
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.08,
+      "Wind": 45.61
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "kind": "first plants",
+      "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 5e-05,
+      "nuc_run_id": "50201496814",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-n1-g1-s1-w1/results.json#C01/csiro_waste_us",
+     "short": "First plants, US waste fee",
+     "trace": {
+      "model_version": "2529705de2a952dc4d7659dbfa4703cdade2b244",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C01/csiro_waste_us"
+     }
     },
     {
+     "annual_change_m": 384.0,
+     "annual_change_pct": 1.193,
+     "average_cost_from_published": 143.5,
+     "base_emissions_mt": 55.88,
+     "base_mix_share_pct": {
+      "Coal": 19.18,
+      "Gas": 8.33,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.46,
+      "Solar": 13.07,
+      "Wind": 45.61
+     },
      "case": "csiro_waste_sweden",
-     "confidence": "being_checked",
+     "change_pct": 1.193,
+     "change_pct_vs_reference": 1.07,
+     "change_per_mwh": 1.521,
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "text": "variable running cost of large-scale nuclear and small modular nuclear × 4.52"
+       },
+       {
+        "kind": "option:added",
+        "text": "large-scale nuclear and small modular nuclear allowed in 20 places"
+       },
+       {
+        "kind": "build:forced",
+        "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)"
+       }
+      ],
+      "model_plain": [
+       "costs changed: hourly generation 131,400 up",
+       "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+       "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+       "fixed cost in the objective 0 → 6,207 $m a year"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 1.52,
+     "emissions_mt": 55.88,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for."
+     },
      "label": "Nuclear also pays Sweden's fee for a new nuclear programme ($18.76 per MWh, for waste and decommissioning). CSIRO counts nothing for either, so this can only raise the cost",
-     "short": "First plants, Sweden's fee"
+     "mix_moves": [],
+     "mix_share_pct": {
+      "Coal": 19.16,
+      "Gas": 8.34,
+      "Hydro": 6.35,
+      "Hydrogen": 0.0,
+      "Nuclear": 7.45,
+      "Solar": 13.04,
+      "Wind": 45.66
+     },
+     "on_top_of": {
+      "average_cost_from_published": 141.98,
+      "change_pct": 11.441,
+      "kind": "first plants",
+      "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
+      "test_id": "C01/csiro"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 5e-05,
+      "nuc_run_id": "50201496814",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-n1-g1-s1-w1/results.json#C01/csiro_waste_sweden",
+     "short": "First plants, Sweden's fee",
+     "trace": {
+      "model_version": "2529705de2a952dc4d7659dbfa4703cdade2b244",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C01/csiro_waste_sweden"
+     }
     }
    ],
    "csiro": "No nuclear. If built, the first plant costs 120% extra.",
@@ -1899,11 +2149,11 @@
    "id": "C01",
    "lead": null,
    "range_pct": [
-    3.04,
+    0.099,
     14.241
    ],
    "short_title": "First nuclear plants",
-   "tested": 3,
+   "tested": 5,
    "title": "If the first nuclear plants are built",
    "why_it_matters": null
   },
