@@ -41,18 +41,19 @@ def range_of(price: float) -> int:
     return len(RANGES) - 1
 
 
-def on_offer(f: dict, n: int) -> list[float]:
-    """Average MW offered to generate in each price range over the month's n intervals, cheapest first up to
-    the maximum availability. Runs hold until the next change point; band prices change each trading day."""
+def offered(f: dict, n: int) -> list[list[float]]:
+    """MW-intervals offered to generate in each price range, for each hour of the day (hour 0 is the
+    intervals ending 12:05 to 1:00 am), cheapest first up to the maximum availability. Runs hold until the
+    next change point; band prices change each trading day."""
     b = f.get("bids", {}).get("GEN")
-    total = [0.0] * len(RANGES)
+    total = [[0.0] * len(RANGES) for _ in range(24)]
     if not b or not b["runs"]:
         return total
     first = datetime.fromisoformat(f["first_day"])
-    # The first interval of each trading day (the 5 minutes ending 4:05 am) within the month.
+    # The first interval of each trading day (the 5 minutes ending 4:05 am), and of each hour.
     day_starts = [d * 288 + 48 for d in range(n // 288 + 1) if d * 288 + 48 < n]
     starts = [r[0] for r in b["runs"]]
-    cuts = sorted({0, n, *[s for s in starts if 0 <= s < n], *day_starts})
+    cuts = sorted({0, n, *[s for s in starts if 0 <= s < n], *day_starts, *range(0, n, 12)})
     for a, z in zip(cuts, cuts[1:]):
         k = bisect.bisect_right(starts, a) - 1
         if k < 0 or b["runs"][k][1] is None:
@@ -63,12 +64,19 @@ def on_offer(f: dict, n: int) -> list[float]:
         if not prices:
             continue
         left = max(0.0, run[1])
+        hour = (a % 288) // 12
         for p, mw in zip(prices, run[2:]):
             if mw and p is not None and left > 0:
                 take = min(mw, left)
-                total[range_of(p)] += take * (z - a)
+                total[hour][range_of(p)] += take * (z - a)
                 left -= take
-    return [round(v / n, 1) for v in total]
+    return total
+
+
+def on_offer(f: dict, n: int) -> list[float]:
+    """Average MW offered to generate in each price range over the month's n intervals (none counts as zero)."""
+    by_hour = offered(f, n)
+    return [round(sum(h[k] for h in by_hour) / n, 1) for k in range(len(RANGES))]
 
 
 def unit_stats(f: dict, p: dict, capacity: float | None) -> dict:
@@ -105,6 +113,7 @@ def unit_stats(f: dict, p: dict, capacity: float | None) -> dict:
         "avg_price_paid": round(cost_con / con, 2) if con >= 1 else None,
         "revenue": round(rev), "_rev_gen": rev_gen, "_cost_con": cost_con, "_gen": gen, "_con": con,
         "offered_mw": on_offer(f, n),
+        "_by_hour": offered(f, n), "_n": n,
     }
 
 
@@ -176,13 +185,26 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
             prices[pf] = json.loads(site_bucket.get_bytes(pf))
     units = [unit_stats(f, prices[f["price_file"].removeprefix("/data/")], caps.get(f["duid"])) for f in files]
     companies = company_stats(units)
+    # MW offered in each price range by hour of the day, averaged over the month's days, for each region
+    # and fuel and for all regions together.
+    days = files[0]["days"]
+    by_hour: dict[str, dict[str, list]] = {}
     for u in units:
-        for k in ("_rev_gen", "_cost_con", "_gen", "_con", "participant"):
+        for reg in (u["region"], "all"):
+            cell = by_hour.setdefault(reg, {}).setdefault(u.get("fuel") or "other", [[0.0] * len(RANGES) for _ in range(24)])
+            for h in range(24):
+                for k in range(len(RANGES)):
+                    cell[h][k] += u["_by_hour"][h][k]
+    for reg in by_hour.values():
+        for fuel, cell in reg.items():
+            reg[fuel] = [[round(v / (12 * days), 1) for v in row] for row in cell]
+    for u in units:
+        for k in ("_rev_gen", "_cost_con", "_gen", "_con", "participant", "_by_hour", "_n"):
             u.pop(k, None)
     first = files[0]
     return {"month": m, "first_day": first["first_day"], "days": first["days"], "time": first["time"],
             "ranges": [r[2] for r in RANGES], "units": sorted(units, key=lambda u: (u["station"] or u["duid"], u["duid"])),
-            "companies": companies, "method": METHOD, "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
+            "companies": companies, "offered_by_hour": by_hour, "method": METHOD, "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
             "credit": first.get("credit"), "licence": first.get("licence"), "built_at": built_at}
 
 
@@ -209,6 +231,22 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         rec["bytes_written"] += len(blob)
         print(f"  {m}: {len(out['units'])} units, {len(out['companies'])} companies, {len(blob) / 1e3:.0f} kB", flush=True)
     on_hand = sorted(k.split("/")[2][:-5] for k in site_bucket.list("bids/stats/") if k[len("bids/stats/"):-5][:4].isdigit())
+    series = {}
+    for m in on_hand:
+        doc = json.loads(site_bucket.get_bytes(f"bids/stats/{m}.json"))
+        cell = {}
+        for u in doc["units"]:
+            for reg in (u["region"], "all"):
+                c = cell.setdefault(reg, {}).setdefault(u.get("fuel") or "other", {"offered_mw": [0.0] * len(RANGES), "energy_mwh": 0})
+                c["offered_mw"] = [a + b for a, b in zip(c["offered_mw"], u["offered_mw"])]
+                c["energy_mwh"] += u["energy_mwh"] or 0
+        for reg in cell.values():
+            for c in reg.values():
+                c["offered_mw"] = [round(v, 1) for v in c["offered_mw"]]
+        series[m] = cell
+    site_bucket.put_bytes("bids/stats/series.json", (json.dumps({"months": on_hand, "ranges": [r[2] for r in RANGES], "built_at": built_at,
+                                                                "gap": list(bids.GAP), "gap_note": bids.GAP_NOTE, "series": series},
+                                                               separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("bids/stats/index.json", (json.dumps({"months": on_hand, "built_at": built_at, "ranges": [r[2] for r in RANGES]},
                                                                separators=(",", ":")) + "\n").encode())
     rec["on_hand"] = len(on_hand)

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How power is offered · NEM 2050 explorer</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/offers.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="/">Right now</a></li>
+          <li><a href="/prices">Prices</a></li>
+          <li><a href="/links">Power flows</a></li>
+          <li><a href="/publish">What we publish</a></li>
+          <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h1>How power is offered</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <p class="muted bidwords">This shows what was offered and dispatched, as AEMO records it. It says nothing about why.</p>
+    <noscript><p>This page needs JavaScript to draw its charts. The data files are under <a href="/data/bids/stats/series.json">/data/bids/stats/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
+      <div class="daynav">
+        <button type="button" id="prev" aria-label="Month before">‹</button>
+        <span id="month"></span>
+        <button type="button" id="next" aria-label="Month after">›</button>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="pick"><span>Fuel</span> <select id="fuel"></select></label>
+    </div>
+    <ul class="legend" id="key"></ul>
+
+    <h2 class="now-h2">Through the day</h2>
+    <figure class="daychart">
+      <svg id="hours-chart" viewBox="0 0 960 300" role="img" aria-labelledby="hours-summary"></svg>
+      <figcaption>
+        <div class="timepick">
+          <label for="hour-t">Hour of the day</label>
+          <input type="range" id="hour-t" min="0" max="23" step="1" value="18">
+          <button type="button" id="hour-most">Most on offer</button>
+        </div>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="hour-caption"></caption>
+            <thead><tr><th scope="col">Price range</th><th scope="col" class="num">MW on offer</th><th scope="col" class="num">Share</th></tr></thead>
+            <tbody id="hour-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Megawatts offered to generate in each price range, on average for each hour of the month's days, up to each unit's maximum availability. Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="hours-summary"></p>
+
+    <h2 class="now-h2">Month by month</h2>
+    <figure class="daychart">
+      <svg id="months-chart" viewBox="0 0 960 300" role="img" aria-labelledby="months-summary"></svg>
+      <figcaption>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="month-caption"></caption>
+            <thead><tr><th scope="col">Price range</th><th scope="col" class="num">MW on offer</th><th scope="col" class="num">Share</th></tr></thead>
+            <tbody id="month-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">The month chosen above is marked. AEMO's monthly archive has no final bids for March 2021 to July 2024, so those months are left blank.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="months-summary"></p>
+
+    <h2 class="now-h2" id="company-title">By company</h2>
+    <p class="muted">Tap a column heading to sort by it; tap again to reverse.</p>
+    <div class="tablewrap">
+      <table class="now-table stats-table" id="table">
+        <caption class="visually-hidden" id="table-caption"></caption>
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <p class="download"><a id="table-csv" href="#table">Download this table (CSV)</a></p>
+    <p class="muted">The company is the participant AEMO lists for each unit at the end of the month. It may trade the unit for its owners, so this isn't a statement of who owns it.</p>
+    <details>
+      <summary>Data and method</summary>
+      <p>From AEMO's final daily bids: for each unit and 5-minute interval, the megawatts in each of its ten price bands, taken cheapest first up to its maximum availability, then grouped by the band's price as the unit bid it (at its own connection point). Averages count every interval of the month, so an interval with no offer counts as zero. Offers to consume (batteries charging, pumps) aren't included here. Companies are the participants AEMO lists for each unit at the end of the month.</p>
+      <p class="muted">Download the figures: <a id="download" href="/data/bids/stats/series.json">every month</a> and <a id="download-month" href="/data/bids/stats/index.json">the month chosen</a> (JSON).</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>
