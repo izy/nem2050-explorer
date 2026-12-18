@@ -1,0 +1,274 @@
+"""Who set the price: AEMO's price-setter records added up by fuel and region, for the data site's view.
+
+AEMO's dispatch engine records, for each 5-minute interval and region, the offers that set the energy
+price (NEMWEB's NEMDE archive; stored as parquet/PRICESETTER/, see scripts/aemo/pricesetter.py). We count
+them the way the Australian Energy Regulator does (Wholesale electricity market performance report,
+methods, "Price setter by fuel type"):
+
+  - energy offers only: a generator's offer (ENOF), a two-way unit's offer to generate (BDOF,GEN), a
+    load's bid (LDOF) and a two-way unit's bid to consume (BDOF,LOAD). Frequency-service offers that
+    move the energy price through co-optimisation, the dispatch engine's tie-break helpers (tbslack) and
+    network constraints have no fuel and are left out;
+  - each group among a region-interval's price-setting offers counts once (two coal units count once; a
+    coal unit and a gas unit count once each), and each group's share is its count over all the counts,
+    so a region's shares add to 100%.
+
+Two differences from the AER, both shown in the page's method note: loads are shown as their own groups
+("Charging and pumping" for batteries and pumped hydro taking power, "Other loads" for the rest), as AEMO's
+Quarterly Energy Dynamics shows battery charging; and Basslink, the Victoria-Tasmania link, which makes
+energy offers like a generator, is its own group where the AER leaves interconnectors out. The whole NEM
+is the five regions' shares averaged, each region weighing the same, as AEMO's quarterly figures do.
+
+Where AEMO re-ran a region's interval because its constraints couldn't all be met (an over-constrained
+re-run, OCD), the re-run's price setters are used for that region. A unit's fuel comes from AEMO's
+registration (GENUNITS' CO2E_ENERGY_SOURCE through DUALLOC, the newest snapshot), grouped as on the rest
+of the site; a unit with no registered fuel counts as "Other". Loads are registered with no fuel, so a load
+counts as charging or pumping when it or a unit at its station (DUDETAILSUMMARY's STATIONID) is a battery
+or hydro: before two-way units began in June 2024, a battery's charging side was a load of its own
+(HPRL1 beside HPRG1), and pumps are loads at their hydro stations (SHPUMP at Shoalhaven); Tumut 3's
+pumps (SNOWYP), at a station of their own, are named in PUMPS. Any other load is "Other loads".
+
+For each month (trading days, 4:05 am on the 1st to 4 am on the next month's 1st, as AEMO's files run)
+and region, and the whole NEM: the shares; the shares in each hour of the day (hour 0 is the intervals
+ending 12:05 to 1:00 am, NEM time); the average price of the offers that set the price, for each group
+(the offer as AEMO refers it to the region, RRNBANDPRICE, as the AER and AEMO report it); and how many
+region-intervals were counted, had no energy offer recorded as setting the price, or are missing.
+
+    rec = run(read_bucket, site_bucket, store_dir, out_dir, months)   # months None: every month stored
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+from . import build
+
+TABLE = "PRICESETTER"
+GEN = ("ENOF", "BDOF,GEN")      # offers to generate
+LOAD = ("LDOF", "BDOF,LOAD")    # bids to consume
+FUELS = ("coal", "gas", "hydro", "other", "battery", "wind", "solar")   # the site's fuel groups
+# Every group, in the order the charts stack them (the day chart's fuel order, then the rest).
+GROUPS = (*FUELS, "basslink", "charging", "loads")
+LABELS = {"coal": "Coal", "gas": "Gas", "hydro": "Hydro", "other": "Other", "battery": "Batteries", "wind": "Wind",
+          "solar": "Solar farms", "basslink": "Basslink", "charging": "Charging and pumping", "loads": "Other loads"}
+REGIONS = ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")
+INTERVALS_PER_DAY = 288
+# Tumut 3's pumps: registered at a station of their own (SNOWY) with no unit of any fuel, so the station
+# rule can't place them; they pump water for the hydro station.
+PUMPS = ("SNOWYP",)
+WORDS = "This shows which offers set the price, as AEMO records them. It says nothing about why."
+METHOD = ("From AEMO's records of the offers that set each region's energy price every 5 minutes, counted as the "
+          "Australian Energy Regulator counts them: energy offers only (frequency-service offers, the dispatch "
+          "engine's tie-break helpers and network constraints are left out); each fuel among an interval's "
+          "price-setting offers counts once; each fuel's share is its count over all the counts. Unlike the AER, "
+          "batteries charging and pumped hydro pumping are shown as their own group, as are other loads, and "
+          "Basslink, the Victoria-Tasmania link, which makes offers like a generator. The whole NEM is the five "
+          "regions' shares averaged. Where AEMO re-ran a region's interval because its constraints couldn't all "
+          "be met, the re-run's price setters are used. A unit's fuel is from AEMO's registration. The average "
+          "offer is the price of the offers that set the price, as AEMO refers them to the region.")
+SOURCE = "AEMO NEMWEB, NEMDE archive (NemPriceSetter files); registration: DUALLOC, GENUNITS, DUDETAILSUMMARY"
+
+
+def is_basslink(duid: str) -> bool:
+    """Basslink is registered as a market network service (T-V-MNSP1), the only one since 2006."""
+    return duid.upper().endswith("-MNSP1")
+
+
+def group_of(dm: str, duid: str, fuel_of: dict[str, str], storage: set[str] = frozenset()) -> str | None:
+    """The group a price-setting row counts for, or None if it isn't an energy offer. `storage`: the loads
+    at battery or hydro stations (see fuels)."""
+    if dm in GEN:
+        if is_basslink(duid):
+            return "basslink"
+        f = fuel_of.get(duid, "other")
+        return f if f in FUELS else "other"
+    if dm in LOAD:
+        return "charging" if duid in storage or fuel_of.get(duid) in ("battery", "hydro") else "loads"
+    return None
+
+
+def duid_of(unit: str | None) -> str:
+    """AEMO's UNIT field names the unit first: "BW01"; Basslink's is "T-V-MNSP1,TAS1" (the link and the
+    region of its offer). Joint lists ("UNIT,MARKET,BAND,...") appear only on tie-break rows, left out."""
+    return (unit or "").split(",")[0].strip()
+
+
+def fuels(con, root: str) -> tuple[dict[str, str], set[str]]:
+    """Each unit's fuel group, from AEMO's registration (the standing tables' newest snapshot), and the
+    units whose station has a battery or hydro unit (for loads, which are registered with no fuel)."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    fuel_expr = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
+    con.execute(f"""
+CREATE OR REPLACE TEMP TABLE unit_fuel AS
+WITH gens AS (
+  SELECT DUID, GENSETID FROM {p('DUALLOC')}
+  QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1)
+SELECT DUID, {fuel_expr} AS grp
+FROM gens JOIN (SELECT DISTINCT GENSETID, CO2E_ENERGY_SOURCE FROM {p('GENUNITS')}) g USING (GENSETID)
+GROUP BY DUID""")
+    fuel_of = {d: g for d, g in con.execute("SELECT DUID, grp FROM unit_fuel").fetchall()}
+    storage = {d for (d,) in con.execute(f"""
+WITH dds AS (SELECT DUID, STATIONID FROM {p('DUDETAILSUMMARY')}
+             QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1)
+SELECT DISTINCT d.DUID FROM dds d JOIN dds s ON s.STATIONID = d.STATIONID JOIN unit_fuel f ON f.DUID = s.DUID
+WHERE f.grp IN ('battery', 'hydro')""").fetchall()}
+    return fuel_of, storage | set(PUMPS)
+
+
+def month_rows(con, root: str, m: str) -> list[tuple]:
+    """The month's energy-market price-setting rows: (interval end, region, unit, dispatched market,
+    offer price at the region), with a region's over-constrained re-run in place of its first run."""
+    src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    return con.execute(f"""
+WITH ps AS (SELECT PERIODID AS t, REGIONID AS region, UNIT AS unit, DISPATCHEDMARKET AS dm, CAST(RRNBANDPRICE AS DOUBLE) AS offer,
+                   RUNTYPE AS rt
+            FROM {src} WHERE MARKET = 'Energy'),
+ocd AS (SELECT DISTINCT t, region FROM ps WHERE rt = 'OCD')
+SELECT ps.t, ps.region, ps.unit, ps.dm, ps.offer
+FROM ps LEFT JOIN ocd o ON o.t = ps.t AND o.region = ps.region
+WHERE (o.t IS NULL AND ps.rt = 'DISPATCH') OR (o.t IS NOT NULL AND ps.rt = 'OCD')""").fetchall()
+
+
+def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozenset()) -> tuple[dict, dict]:
+    """Each region's shares, shares by hour, average offer when setting the price and counts, and the
+    whole NEM's (the regions averaged). Returns (regions, info)."""
+    setters: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    seen: set = set()
+    unknown: set = set()
+    for t, region, unit, dm, offer in rows:
+        if region not in REGIONS:
+            continue
+        key = (t, region)
+        seen.add(key)
+        duid = duid_of(unit)
+        g = group_of(dm, duid, fuel_of, storage)
+        if g is None:
+            continue
+        if g in FUELS and duid not in fuel_of:
+            unknown.add(duid)
+        offers = setters[key][g]
+        if offer is not None:
+            offers.append(offer)
+    out = {}
+    for reg in REGIONS:
+        keys = [k for k in seen if k[1] == reg]
+        counted = [k for k in keys if setters.get(k)]
+        occ, price_sum, price_n = defaultdict(int), defaultdict(float), defaultdict(int)
+        by_hour, hour_total = defaultdict(lambda: [0] * 24), [0] * 24
+        for k in counted:
+            h = (k[0] - timedelta(minutes=5)).hour
+            for g, offers in setters[k].items():
+                occ[g] += 1
+                by_hour[g][h] += 1
+                hour_total[h] += 1
+                if offers:
+                    price_sum[g] += sum(offers) / len(offers)
+                    price_n[g] += 1
+        total = sum(occ.values())
+        out[reg] = {
+            "intervals": len(counted), "no_offer": len(keys) - len(counted), "missing": max(0, days * INTERVALS_PER_DAY - len(keys)),
+            "share": {g: round(100 * occ[g] / total, 2) for g in GROUPS if occ[g]},
+            "by_hour": {g: [round(100 * by_hour[g][h] / hour_total[h], 1) if hour_total[h] else 0.0 for h in range(24)]
+                        for g in GROUPS if occ[g]},
+            "avg_offer": {g: round(price_sum[g] / price_n[g], 2) for g in GROUPS if price_n[g]},
+            "_sum": dict(price_sum), "_n": dict(price_n),
+        }
+    regs = [out[r] for r in REGIONS if out[r]["share"]]
+    n = len(regs) or 1
+    share = {g: round(sum(r["share"].get(g, 0) for r in regs) / n, 2) for g in GROUPS}
+    by_hour = {g: [round(sum(r["by_hour"].get(g, [0] * 24)[h] for r in regs) / n, 1) for h in range(24)] for g in GROUPS}
+    psum = {g: sum(r["_sum"].get(g, 0) for r in regs) for g in GROUPS}
+    pn = {g: sum(r["_n"].get(g, 0) for r in regs) for g in GROUPS}
+    out["all"] = {
+        "intervals": sum(out[r]["intervals"] for r in REGIONS), "no_offer": sum(out[r]["no_offer"] for r in REGIONS),
+        "missing": sum(out[r]["missing"] for r in REGIONS),
+        "share": {g: v for g, v in share.items() if v > 0},
+        "by_hour": {g: v for g, v in by_hour.items() if share[g] > 0},
+        "avg_offer": {g: round(psum[g] / pn[g], 2) for g in GROUPS if pn[g]},
+    }
+    for r in REGIONS:
+        out[r].pop("_sum"), out[r].pop("_n")
+    return out, {"unknown_units": sorted(unknown), "rows": len(rows)}
+
+
+def month_days(m: str) -> int:
+    first = date.fromisoformat(f"{m}-01")
+    return ((first.replace(day=28) + timedelta(days=4)).replace(day=1) - first).days
+
+
+def build_month(con, root: str, m: str, fuel_of: dict[str, str], built_at: str, storage: set[str] = frozenset()) -> tuple[dict | None, dict]:
+    rows = month_rows(con, root, m)
+    if not rows:
+        return None, {"rows": 0, "unknown_units": []}
+    days = month_days(m)
+    regions, info = add_up(rows, fuel_of, days, storage)
+    doc = {"month": m, "days": days, "time": "NEM time (AEST, no daylight saving)", "groups": list(GROUPS), "labels": LABELS,
+           "regions": regions, "words": WORDS, "method": METHOD, "source": SOURCE, "credit": build.credit(int(m[:4])),
+           "licence": "Calculations: CC BY 4.0", "built_at": built_at}
+    return doc, info
+
+
+def stored_months(listing: dict[str, int]) -> list[str]:
+    out = set()
+    for k in listing:
+        parts = k.split("/")
+        if len(parts) == 5 and parts[1] == TABLE and parts[3].startswith("month=") and k.endswith(".parquet"):
+            out.add(parts[3].removeprefix("month="))
+    return sorted(out)
+
+
+def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str] | None, now: datetime | None = None) -> dict:
+    """Who set the price for the months asked for (None: every month stored), then the index and series
+    from every month on hand. Each month's raw files are downloaded, read and removed in turn."""
+    import duckdb
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    listing = read_bucket.list(f"parquet/{TABLE}/")
+    stored = stored_months(listing)
+    todo = stored if months is None else [m for m in months if m in stored]
+    for t in ("DUALLOC", "GENUNITS", "DUDETAILSUMMARY"):   # the registration's newest snapshot
+        keys = [k for k in read_bucket.list(f"parquet/{t}/") if len(k.split("/")) == 5 and k.split("/")[3].startswith("snapshot=")]
+        if not keys:
+            raise SystemExit(f"no {t} snapshot in the bucket")
+        newest = max(k.split("/")[3] for k in keys)
+        for k in keys:
+            if k.split("/")[3] == newest:
+                read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+    con = duckdb.connect()
+    fuel_of, storage = fuels(con, store_dir)
+    rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of),
+           "units_at_storage_stations": len(storage), "units_without_fuel": {}, "bytes_written": 0}
+    for m in todo:
+        for k in (k for k in listing if f"/month={m}/" in k):
+            read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+        doc, info = build_month(con, store_dir, m, fuel_of, built_at, storage)
+        shutil.rmtree(os.path.join(store_dir, "parquet", TABLE), ignore_errors=True)
+        if not doc:
+            continue
+        blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+        site_bucket.put_bytes(f"setters/{m}.json", blob)
+        rec["months"].append(m)
+        rec["bytes_written"] += len(blob)
+        if info["unknown_units"]:
+            rec["units_without_fuel"][m] = len(info["unknown_units"])
+        a = doc["regions"]["all"]
+        print(f"  {m}: {a['intervals']} region-intervals counted, {a['no_offer']} with no energy offer recorded as setting "
+              f"the price, {a['missing']} missing; {len(info['unknown_units'])} units without a registered fuel", flush=True)
+    on_hand = sorted(k[len("setters/"):-5] for k in site_bucket.list("setters/") if build.MONTH.match(k[len("setters/"):-5]))
+    series = {}
+    for m in on_hand:
+        d = json.loads(site_bucket.get_bytes(f"setters/{m}.json"))
+        series[m] = {reg: v["share"] for reg, v in d["regions"].items()}
+    site_bucket.put_bytes("setters/series.json", (json.dumps({"months": on_hand, "groups": list(GROUPS), "labels": LABELS, "series": series,
+                                                              "words": WORDS, "built_at": built_at}, separators=(",", ":")) + "\n").encode())
+    site_bucket.put_bytes("setters/index.json", (json.dumps({"months": on_hand, "newest": on_hand[-1] if on_hand else None,
+                                                             "built_at": built_at}, separators=(",", ":")) + "\n").encode())
+    rec["on_hand"] = len(on_hand)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "setters-record.json"), "w") as fh:
+        json.dump(rec, fh, indent=1)
+    return rec

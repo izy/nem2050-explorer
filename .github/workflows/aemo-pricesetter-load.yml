@@ -5,7 +5,9 @@ name: aemo-pricesetter-load
 # (scripts/aemo/pricesetter.py); this job checks every file against the manifest, reads and checks each
 # month, writes parquet/PRICESETTER/version=1/month=<M>/ and coverage/PRICESETTER/<M>.json, and copies
 # the store up behind the 60 GB guard. It never contacts AEMO. By hand: months "ready" loads every
-# complete month not yet stored. Details in scripts/aemo_pricesetter_load.py.
+# complete month not yet stored. Details in scripts/aemo_pricesetter_load.py. Then the data site's
+# "who set the price" files for the months now stored (display-bids.yml with setters, which reads this
+# bucket with its read-only key and writes only the public bucket).
 
 on:
   workflow_dispatch:
@@ -27,6 +29,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: aemo-data   # the R2 keys: an Environment only main can use
     timeout-minutes: 150
+    outputs:
+      months: ${{ steps.stored.outputs.months }}
     env:
       MONTHS: ${{ inputs.months }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
@@ -53,6 +57,16 @@ jobs:
           echo "rc=$?" >> "$GITHUB_OUTPUT"
       - name: Copy the new files up (60 GB guard)
         run: python3 -I scripts/aemo_r2.py push --store "$STORE" --reserve-gb 2 --out record/push.json
+      - name: The months loaded and copied up
+        id: stored
+        run: |
+          python3 -I -c '
+          import glob, json, os
+          rec = json.load(open("record/run-record.json"))
+          ok = [m for m, v in sorted(rec["months"].items()) if not v.get("error")
+                and glob.glob(os.path.join(os.environ["STORE"], "parquet", "PRICESETTER", "version=*", f"month={m}", "*.parquet"))]
+          print("months=" + ",".join(ok))' >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -65,3 +79,13 @@ jobs:
         run: |
           echo "load exit ${{ steps.load.outputs.rc }} (2: a check or a format surprise to review; clean months were still loaded)"
           exit 1
+
+  setters:
+    # Who set the price, for the data site, for the months just loaded (one job at a time with the bid builds).
+    needs: load
+    if: ${{ !cancelled() && needs.load.outputs.months != '' }}
+    uses: ./.github/workflows/display-bids.yml
+    with:
+      months: ${{ needs.load.outputs.months }}
+      setters: "true"
+    secrets: inherit

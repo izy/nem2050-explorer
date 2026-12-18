@@ -438,6 +438,7 @@ def main(argv=None) -> int:
     p.add_argument("--check", type=int, default=0, help="check this many random unit-days against the raw tables instead of building")
     p.add_argument("--seed", type=int, default=0, help="the check's random seed (0: from the clock)")
     p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
+    p.add_argument("--setters", action="store_true", help="add up who set the price (scripts/display/setters.py) instead")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -454,6 +455,20 @@ def main(argv=None) -> int:
         with open(os.path.join(a.out, "check.json"), "w") as fh:
             json.dump(res, fh, indent=1)
         return 0 if res["checked"] and res["matched"] == res["checked"] else 2
+    if a.setters:
+        from display import setters
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        site = r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET)
+        # "all", a month, a range, or a comma list of them (the price-setter load passes the months it loaded).
+        months = None if a.months in ("", "all") else sorted({m for part in a.months.split(",") if part.strip()
+                                                               for m in build.months_for(part.strip(), build.market_today())})
+        rec = setters.run(read, site, a.store, a.out, months)
+        print(f"who set the price: {len(rec['months'])} months built ({rec['bytes_written'] / 1e6:.2f} MB), {rec['on_hand']} on hand; "
+              f"fuels for {rec['units_with_fuel']} registered units; months with units of no registered fuel: {len(rec['units_without_fuel'])}")
+        return 0
     if a.stats:
         from display import stats
 
