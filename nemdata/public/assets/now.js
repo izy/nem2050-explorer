@@ -79,11 +79,17 @@
     } catch (e) { d = null; }
     let upTo = -1, first = -1;
     if (d) for (let i = 0; i < d.price.length; i += 1) if (d.price[i] != null) { upTo = i; if (first < 0) first = i; }
-    const wait = upTo < 0 ? "Today's readings start with the next 5-minute update."
-      : first > 0 ? `No readings before ${window.DayChart.clock(first)} on this day.` : "";
+    // Until the day's file reaches back to midnight or holds 2 hours of readings, a message stands in for
+    // the chart, so it never shows a sliver.
+    const count = d ? d.price.filter((v) => v != null).length : 0;
+    const filling = upTo < 0 || (first > 1 && count < 24);
+    const wait = filling ? "Filling in today's figures from midnight, back in a few minutes."
+      : first > 1 ? `No readings before ${window.DayChart.clock(first)} on this day.` : "";
     $("today-wait").textContent = wait;
     $("today-wait").hidden = !wait;
-    if (upTo < 0) return;
+    $("today-figure").hidden = filling;
+    $("today-summary").hidden = filling;
+    if (filling) { shown = ""; return; }
     const sameDay = shown.split("/").slice(0, 2).join("/") === `${region}/${date}`;
     if (today && sameDay) today.update(d, upTo); else today.show(d, { open: "latest", upTo });
     shown = key;
