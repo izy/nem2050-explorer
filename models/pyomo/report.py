@@ -89,8 +89,9 @@ def compute(scen: str, levels: dict[str, float], pd_: dict, sv: dict) -> dict[st
         "OandMCost": (sum(g("ElecConvVariableOM", t) * prod[(t, r)] for t in gens for r in regions)
                       + sum(g("ElecConvFixedOM", t) * cap[(t, r)] for t in gens for r in regions)
                       + sum(foak.get((t, r), 0.0) * g("ElecConvFixedOM", t) for t in gens for r in regions)),
-        "IBRCost": sum(cap[(t, r)] * g("IBRRemediationCost", t) * g("ElecConvCapCostConversion", t)
-                       for t in sem.VREGenTech_list for r in regions),
+        "IBRCost": (sum(cap[(t, r)] * g("IBRRemediationCost", t) * g("ElecConvCapCostConversion", t)
+                        for t in sem.VREGenTech_list for r in regions)
+                    + sum(x.get("InertiaBuyCost", {}).values())),  # C07: inertia bought (change T2, min_inertia)
         "ConnectCost": sum(cap[(t, r)] * g("ElecConnectCost", (t, r)) * g("ElecConvCapCostConversion", t)
                            for t in gens for r in regions),
         "FuelCost": (sum(prod[(t, r)] * g("FuelPrice", t) / g("FuelEfficiency", t) * gj

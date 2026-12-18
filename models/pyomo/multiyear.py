@@ -22,7 +22,7 @@ one weather year builds exactly the LP it built before. Options that add an annu
 from __future__ import annotations
 
 STACKED = ("ElecDemand", "VREprofile", "HydroChar")
-NOT_WITH = ("carbon_price", "gas_generation_cap_mwh", "unserved_energy")
+NOT_WITH = ("carbon_price", "gas_generation_cap_mwh", "unserved_energy", "min_inertia")
 
 
 def count(sv: dict) -> int:

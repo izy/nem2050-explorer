@@ -8371,21 +8371,85 @@
      ],
      "requires": []
     },
-    "constraint": {
-     "label": "A minimum synchronous or grid-forming capacity per region",
+    "inertia_secure_new": {
+     "label": "A minimum of inertia in each state at AEMO's secure levels; any shortfall met by new synchronous condensers with flywheels ($7,600 per MWs a year)",
      "intent": {
-      "label": "A minimum of synchronous or grid-forming capacity in each region.",
+      "label": "Each state must have AEMO's secure level of inertia every period (as if it could be cut off from the rest of the grid), from the synchronous plant running there or from new synchronous condensers with flywheels at $7,600 per MWs a year.",
       "expected_cost": "up",
       "rule": "adds or tightens a limit: so cost cannot be lower",
       "kinds": [
        "changing a limit"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "A new constraint and its regional minimums"
-     ]
+     "requires": [],
+     "model": {
+      "min_inertia": {
+       "mws": {
+        "NSW": 12500,
+        "QLD": 13700,
+        "SA": 5600,
+        "TAS": 3800,
+        "VIC": 15400
+       },
+       "h": {
+        "USCBlack": 3.7,
+        "USCBlackCCS": 3.7,
+        "CCGTgas": 5.05,
+        "CCGTgasCCS": 5.05,
+        "OCGTgas": 6.75,
+        "RecipGas": 1.6,
+        "RecipH2": 1.6,
+        "NucLarge": 4.07,
+        "NucSMR": 4.07,
+        "hydro": 2.5,
+        "pumped_hydro": 2.5
+       },
+       "price": 7600
+      }
+     },
+     "note": "The dearer end. Minimums: AEMO's secure inertia levels (NSW 12,500, Queensland 13,700, SA 5,600, Tasmania 3,800, Victoria 15,400 MWs), which apply when a region may be cut off; all five at once is the strictest reading. Inertia bought: a new synchronous condenser with a flywheel, built for inertia alone. AEMO, 2024 Inertia Report (2 December 2024), Table 1, for each region from December 2024 to December 2034. Inertia per MW of synchronous plant (H, seconds): the middle of each range in ERCOT's fleet survey (Inertia: Basic Concepts and Impacts on the ERCOT Grid, 2018, Table 1): coal 2.9-4.5, combined cycle 1.1-9, combustion turbine 1-12.5, reciprocating engine 1.1-2.1, nuclear 3.8-4.34, hydro 2-3 (also used for pumped hydro); we found no Australian table by technology. Coal, combined-cycle gas and nuclear run every period in CSIRO's model, so all their capacity counts; open-cycle gas, engines, hydro and pumped hydro count by what they produce or pump; batteries, wind and solar count nothing. Inertia cost per MWs a year: HoustonKemp for the AEMC, Evaluating market designs for inertia services (December 2024), Table 3.1 (money year not stated). CSIRO's 60.5 $/kW system strength cost on wind and solar stays. CSIRO's setting: no minimum; system strength priced only by that cost."
+    },
+    "inertia_allocation_flywheel": {
+     "label": "A minimum of inertia in each state at AEMO's shares for a connected grid; any shortfall met by flywheels on condensers built for system strength ($170 per MWs a year)",
+     "intent": {
+      "label": "Each state must have its share of AEMO's inertia level for the connected grid every period (Tasmania its satisfactory level), from the synchronous plant running there or from flywheels added to synchronous condensers built for system strength, at $170 per MWs a year.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "model": {
+      "min_inertia": {
+       "mws": {
+        "NSW": 9600,
+        "QLD": 10500,
+        "SA": 4300,
+        "TAS": 3200,
+        "VIC": 11800
+       },
+       "h": {
+        "USCBlack": 3.7,
+        "USCBlackCCS": 3.7,
+        "CCGTgas": 5.05,
+        "CCGTgasCCS": 5.05,
+        "OCGTgas": 6.75,
+        "RecipGas": 1.6,
+        "RecipH2": 1.6,
+        "NucLarge": 4.07,
+        "NucSMR": 4.07,
+        "hydro": 2.5,
+        "pumped_hydro": 2.5
+       },
+       "price": 170
+      }
+     },
+     "note": "The cheaper end. Minimums: AEMO's inertia sub-network allocations for the connected grid (NSW 9,600, Queensland 10,500, SA 4,300, Victoria 11,800 MWs; Tasmania has none, so its satisfactory level, 3,200). Inertia bought: a flywheel added while a synchronous condenser is built for system strength, the condensers CSIRO's 60.5 $/kW cost already pays for. AEMO, 2024 Inertia Report (2 December 2024), Table 1, for each region from December 2024 to December 2034. Inertia per MW of synchronous plant (H, seconds): the middle of each range in ERCOT's fleet survey (Inertia: Basic Concepts and Impacts on the ERCOT Grid, 2018, Table 1): coal 2.9-4.5, combined cycle 1.1-9, combustion turbine 1-12.5, reciprocating engine 1.1-2.1, nuclear 3.8-4.34, hydro 2-3 (also used for pumped hydro); we found no Australian table by technology. Coal, combined-cycle gas and nuclear run every period in CSIRO's model, so all their capacity counts; open-cycle gas, engines, hydro and pumped hydro count by what they produce or pump; batteries, wind and solar count nothing. Inertia cost per MWs a year: HoustonKemp for the AEMC, Evaluating market designs for inertia services (December 2024), Table 3.1 (money year not stated). CSIRO's 60.5 $/kW system strength cost on wind and solar stays. CSIRO's setting: no minimum; system strength priced only by that cost."
     }
    }
   },

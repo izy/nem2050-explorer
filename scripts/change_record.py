@@ -122,6 +122,9 @@ MODEL_OPTIONS = {  # extensions.py option: (kind, text from its value)
     "max_new_capacity_mw": ("limit:tightened", lambda v: f"new {', '.join(TECH.get(t, t) for t in v['techs'])} "
                                                          f"capped at {v['mw'] / 1000:g} GW in total"),
     "copperplate_within_states": ("limit:relaxed", lambda v: "links within each state unlimited and lossless"),
+    "min_inertia": ("limit:tightened", lambda v: "a minimum of inertia in each state every period ("
+                    + ", ".join(f"{s} {x:,.0f}" for s, x in v["mws"].items()) + " MWs), met by synchronous plant "
+                    f"or by inertia bought at {float(v['price']):,.0f} $ per MWs a year"),
 }
 REL = 1e-9  # a value counts as changed when it moves by more than this, relatively
 

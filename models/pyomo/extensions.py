@@ -27,6 +27,17 @@ Options:
                                      new capacity of the listed technologies, summed over regions,
                                      at most x MW (ConMaxNewBuild): a cumulative build-rate cap on
                                      the 2050 snapshot (C19)
+    "min_inertia": {"mws": {state: MWs}, "h": {tech: seconds, "hydro": s, "pumped_hydro": s},
+                    "price": $ per MWs a year}
+                                     in each NEM region (state) and each period, the inertia of the
+                                     synchronous plant running there plus inertia bought for that
+                                     state (InertiaBought, MWs, paid each year through InertiaBuyCost)
+                                     is at least mws (ConMinInertia, C07). A fuel technology with a
+                                     minimum stable output (coal, combined-cycle gas, nuclear, CCS)
+                                     runs every period in CSIRO's model, so all its capacity counts;
+                                     open-cycle gas, engines, hydro and pumped hydro count by what
+                                     they produce (or pump) in the period. Batteries, wind and solar
+                                     count nothing. The cost report adds InertiaBuyCost to IBRCost
     "copperplate_within_states": true
                                      links between two sub-regions of the same NEM region (state)
                                      have no flow limit (their ConMaxElecTx rows are off) and no
@@ -43,7 +54,23 @@ from __future__ import annotations
 
 GAS_GEN_TECH = ("CCGTgas", "OCGTgas", "CCGTgasCCS", "RecipGas")
 OPTIONS = ("fossil_share", "carbon_price", "intensity_limit", "gas_generation_cap_mwh", "unserved_energy", "deactivate",
-           "copperplate_within_states", "max_new_capacity_mw")
+           "copperplate_within_states", "max_new_capacity_mw", "min_inertia")
+INERTIA_KEYS = ("hydro", "pumped_hydro")
+
+
+def inertia_spec(spec: dict, states: list, fuel_techs: list) -> tuple[dict, dict, float]:
+    """min_inertia's parts, checked: the minimum per state, H per technology, the price."""
+    req = {s: float(v) for s, v in spec["mws"].items()}
+    if sorted(req) != sorted(states):
+        raise ValueError(f"min_inertia: mws needs exactly the states {sorted(states)}, not {sorted(req)}")
+    hc = {k: float(v) for k, v in spec["h"].items()}
+    bad = [k for k in hc if k not in fuel_techs and k not in INERTIA_KEYS]
+    if bad:
+        raise ValueError(f"min_inertia: h has keys that are neither fuel technologies nor {INERTIA_KEYS}: {bad}")
+    price = float(spec["price"])
+    if price <= 0 or any(v < 0 for v in list(req.values()) + list(hc.values())):
+        raise ValueError("min_inertia: price must be above 0, and minimums and H at least 0")
+    return req, hc, price
 
 
 def intra_state_pairs(rmap) -> set:
@@ -127,6 +154,29 @@ def apply(instance, options: dict) -> list:
         m.MaxNewCapacity = Param(mutable=True, initialize=float(b["mw"]))
         m.ConMaxNewBuild = Constraint(expr=sum(m.ElecConvCap[t, r] for t in techs for r in m.Region) <= m.MaxNewCapacity)
         log.append({"max_new_capacity_mw": float(b["mw"]), "technologies": techs})
+
+    if "min_inertia" in options:
+        req, hc, price = inertia_spec(options["min_inertia"], list(m.Region5), list(m.FuelGenTech))
+        m.InertiaPrice = Param(mutable=True, initialize=price)
+        m.InertiaBought = Var(m.Region5, domain=NonNegativeReals)
+        m.InertiaBuyCost = Var(m.Region5, domain=NonNegativeReals)
+        always = [t for t in m.FuelGenTech if t in hc and value(get_val(m.MinStableGen, t)) > 0]
+        flex = [t for t in m.FuelGenTech if t in hc and t not in always]
+        phes = [s for s in m.ElecStoTech if s not in m.BattElecStoTech]
+        in_state = {s: [r for (r, s2) in m.RMap if s2 == s] for s in m.Region5}
+
+        def inertia(mm, s, h):
+            rs = in_state[s]
+            return (sum(hc[t] * (mm.ElecConvCap[t, r] + mm.ElecConvCapExisting[t, r]) for t in always for r in rs)
+                    + sum(hc[t] * mm.ElecEnergyProd[t, r, h] for t in flex for r in rs)
+                    + hc.get("hydro", 0.0) * sum(mm.HydroDischar[r, h] for r in rs)
+                    + hc.get("pumped_hydro", 0.0) * sum(mm.ElecDischar[p, r, h] + mm.ElecChar[p, r, h] for p in phes for r in rs)
+                    + mm.InertiaBought[s] >= req[s])
+        m.ConMinInertia = Constraint(m.Region5, m.h, rule=inertia)
+        m.ConInertiaBuyCost = Constraint(m.Region5, rule=lambda mm, s: mm.InertiaBuyCost[s] - mm.InertiaPrice * mm.InertiaBought[s] == 0)
+        extra_cost += sum(m.InertiaBuyCost[s] for s in m.Region5)
+        log.append({"min_inertia": {"mws": req, "price": price, "by_capacity": always, "by_output": flex
+                                    + [k for k in INERTIA_KEYS if hc.get(k)]}})
 
     if options.get("copperplate_within_states"):
         if "unserved_energy" in options:
