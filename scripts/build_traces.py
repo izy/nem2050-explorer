@@ -54,17 +54,17 @@ def _stream(gdx: Path, symbol: str):
             raise SystemExit(f"gdxdump failed on {gdx} {symbol}")
 
 
-def read_sources(data: Path, workbook: Path, w: str) -> dict:
+def read_sources(data: Path, workbook: Path, w: str, year: str = "2050") -> dict:
     import openpyxl
     t0 = time.time()
     dd = {}
     for row in _stream(data / "DdAll.gdx", "DdProfAll"):
-        if row[0] == w and row[2] == "2050":
+        if row[0] == w and row[2] == year:
             dd[(row[1], int(row[3]))] = inputs._num(row[4])
     print(f"demand: {len(dd):,} values ({time.time() - t0:.0f} s)", flush=True)
     vre = {}
     for t, r, y, hhr, v in _stream(data / f"allvre_{w}.gdx", f"REZProf{w}"):
-        if y == "2050":
+        if y == year:
             vre[(t, r, int(hhr))] = inputs._num(v)
     print(f"wind and solar: {len(vre):,} values ({time.time() - t0:.0f} s)", flush=True)
     wb = openpyxl.load_workbook(data / "HydroData.xlsx", read_only=True, data_only=True)
@@ -112,6 +112,8 @@ def main() -> int:
     ap.add_argument("--step", type=float, nargs="+", default=[1.0, 0.5])
     ap.add_argument("--method", nargs="+", default=["sample"], choices=traces.METHODS)
     ap.add_argument("--check", type=Path, help="DataUpLoad2050.gdx: the 2-hour sample build must reproduce it")
+    ap.add_argument("--year", type=int, default=traces.YEAR,
+                    help="data year (default 2050, SEM's; test C19's 2035 step uses 2035). --check always rebuilds 2050")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     w = str(args.weather_year)
@@ -119,7 +121,8 @@ def main() -> int:
     workbook = args.workbook or args.data / "ParameterData2050.xlsx"
     files = [args.data / "DdAll.gdx", args.data / f"allvre_{w}.gdx", args.data / "HydroData.xlsx", workbook]
     sources = {f.name: inputs.sha256_of(f) for f in files}
-    cache = out / f"source-{w}.pkl.gz"
+    year = str(args.year)
+    cache = out / (f"source-{w}.pkl.gz" if args.year == traces.YEAR else f"source-{w}-y{year}.pkl.gz")
     src = None
     if cache.exists():
         with gzip.open(cache, "rb") as f:
@@ -128,14 +131,16 @@ def main() -> int:
             src = got["data"]
             print(f"half-hourly sources from {cache}")
     if src is None:
-        src = read_sources(args.data, workbook, w)
+        src = read_sources(args.data, workbook, w, year)
         out.mkdir(parents=True, exist_ok=True)
         with gzip.open(cache, "wb") as f:
             pickle.dump({"sources": sources, "data": src}, f)
     builder = {"script": "scripts/build_traces.py", "module": "models/pyomo/traces.py",
                "module_sha256": traces.sha256(Path(traces.__file__))}
     if args.check:
-        built = traces.build(src["dd"], src["vre"], src["hydro"], src["cfa"], w, 2.0, "sample")
+        # The check rebuilds SEM's own year, 2050, whatever --year is: the same reading, checked.
+        ref = src if args.year == traces.YEAR else read_sources(args.data, workbook, w, str(traces.YEAR))
+        built = traces.build(ref["dd"], ref["vre"], ref["hydro"], ref["cfa"], w, 2.0, "sample")
         bad = check(built, args.check, w)
         if bad:
             print(f"FAIL: the 2-hour build does not reproduce {bad} in {args.check.name}")
@@ -145,8 +150,8 @@ def main() -> int:
         for method in args.method:
             t0 = time.time()
             built = traces.build(src["dd"], src["vre"], src["hydro"], src["cfa"], w, step, method)
-            path = out / traces.file_name(w, step, method)
-            meta = traces.write(path, built, {"weather_year": w, "step_hours": step, "method": method,
+            path = out / traces.file_name(w, step, method, args.year)
+            meta = traces.write(path, built, {"weather_year": w, "year": args.year, "step_hours": step, "method": method,
                                               "periods": len(traces.periods(step)), "sources": sources,
                                               "builder": builder})
             print(f"{path}: {meta['records']} sha256 {meta['sha256'][:12]} ({time.time() - t0:.0f} s)")
