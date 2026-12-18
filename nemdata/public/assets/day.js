@@ -12,14 +12,15 @@
   const CHARGE = ["charging", "Charging and pumping", "#c9bff7"];
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
-  let index = null, region = "nsw", day = null, data = null;
+  let index = null, region = "nsw", day = null, data = null, dateNote = "";
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
   const fmtDay = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
   const hhmm = (i) => { const m = (i + 1) * 5; return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
-  const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
+  const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
+  const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -62,13 +63,28 @@
     return r.json();
   }
 
+  // The intervals AEMO's own records have no output figures for (a known gap): left blank, never zero.
+  const gapsOf = (d) => new Set(d.output_missing || []);
+
   function series(d) {
-    const s = {};
+    const s = {}, gap = gapsOf(d);
     for (const [k] of STACK) s[k] = (d.output[k] || []).map((v) => v || 0);
     const roof = d.rooftop_solar ? d.rooftop_solar.mw : null;
-    s.rooftop = d.price.map((_, i) => (roof ? roof[Math.floor(i / 6)] || 0 : 0));
+    s.rooftop = d.price.map((_, i) => (roof && !gap.has(i) ? roof[Math.floor(i / 6)] || 0 : 0));
     s.charging = d.charging.map((v) => v || 0);
     return s;
+  }
+
+  // Runs of consecutive intervals, as [first, last] pairs: those with output figures (keep = true) or
+  // those without.
+  function runs(n, gap, keep) {
+    const out = [];
+    for (let i = 0; i < n; i += 1) {
+      if (gap.has(i) === keep) continue;
+      if (out.length && out[out.length - 1][1] === i - 1) out[out.length - 1][1] = i;
+      else out.push([i, i]);
+    }
+    return out;
   }
 
   function shares(s, hasRoof) {
@@ -97,7 +113,8 @@
     const small = W < 600, H = small ? 470 : 520;
     const L = small ? 52 : 64, R = 12, P0 = 30, P1 = small ? 100 : 120, M0 = P1 + 50, M1 = H - 36;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const d = data, s = series(d), n = d.price.length;
+    const d = data, s = series(d), n = d.price.length, gap = gapsOf(d);
+    const have = runs(n, gap, true);
     const x = (i) => L + (i * (W - L - R)) / (n - 1);
     // Price panel
     const pmin = Math.min(0, ...d.price), pmax = Math.max(...d.price, 1);
@@ -121,19 +138,26 @@
       el("text", { x: L - 6, y: my(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
     }
     el("text", { x: 0, y: M0 - 16, class: "axis" }, svg).textContent = "Power, MW";
+    // A known gap in AEMO's records: shaded across the output panel, with nothing drawn under it.
+    for (const [a, b] of runs(n, gap, false)) {
+      const x0 = x(Math.max(0, a - 1)), x1 = x(Math.min(n - 1, b + 1));
+      el("rect", { x: x0.toFixed(1), y: M0, width: Math.max(2, x1 - x0).toFixed(1), height: M1 - M0, class: "gapband" }, svg);
+    }
     const base = new Array(n).fill(0);
+    const span = (vals, a, b) => vals.slice(a, b + 1).map((v, j) => `${x(a + j).toFixed(1)},${my(v).toFixed(1)}`);
     for (const [k, , colour] of STACK) {
       const upper = base.map((b, i) => b + s[k][i]);
       if (s[k].some((v) => v > 0)) {
-        const pts = upper.map((v, i) => `${x(i).toFixed(1)},${my(v).toFixed(1)}`);
-        const back = base.map((v, i) => `${x(i).toFixed(1)},${my(v).toFixed(1)}`).reverse();
-        el("path", { d: `M${pts.join("L")}L${back.join("L")}Z`, fill: colour, class: "area" }, svg);
+        for (const [a, b] of have) {
+          el("path", { d: `M${span(upper, a, b).join("L")}L${span(base, a, b).reverse().join("L")}Z`, fill: colour, class: "area" }, svg);
+        }
       }
       upper.forEach((v, i) => { base[i] = v; });
     }
     if (s.charging.some((v) => v < 0)) {
-      const pts = s.charging.map((v, i) => `${x(i).toFixed(1)},${my(v).toFixed(1)}`);
-      el("path", { d: `M${x(0)},${my(0)}L${pts.join("L")}L${x(n - 1)},${my(0)}Z`, fill: CHARGE[2], class: "area charge" }, svg);
+      for (const [a, b] of have) {
+        el("path", { d: `M${x(a)},${my(0)}L${span(s.charging, a, b).join("L")}L${x(b)},${my(0)}Z`, fill: CHARGE[2], class: "area charge" }, svg);
+      }
     }
     const line = (vals, cls) => el("path", { d: vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${my(v || 0).toFixed(1)}`).join(""), class: cls }, svg);
     line(d.net_imports, "imports");
@@ -151,8 +175,9 @@
       guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("visibility", "visible");
       const parts = STACK.filter(([k]) => s[k][i] > 0.5).map(([k, label]) => `${label} ${num(s[k][i])}`);
       if (s.charging[i] < -0.5) parts.push(`charging and pumping ${num(-s.charging[i])}`);
-      $("readout").textContent = `${hhmm(i)}: price $${num(d.price[i], 2)}/MWh; demand ${num(d.demand[i])} MW; `
-        + `net imports ${num(d.net_imports[i])} MW. Output (MW): ${parts.join(", ") || "none"}.`;
+      $("readout").textContent = `${hhmm(i)}: price ${money(d.price[i])}/MWh; demand ${num(d.demand[i])} MW; `
+        + `net imports ${num(d.net_imports[i])} MW. `
+        + (gap.has(i) ? "Output by fuel: AEMO's records have no figures for this interval." : `Output (MW): ${parts.join(", ") || "none"}.`);
     };
     svg.onpointermove = pick;
     svg.onclick = pick;
@@ -179,9 +204,15 @@
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
-    $("chart-summary").textContent = `${name}, ${when}. Average price $${num(avg, 2)}/MWh (lowest $${num(Math.min(...d.price), 2)}, `
-      + `highest $${num(Math.max(...d.price), 2)}). Demand peaked at ${num(d.demand[peak])} MW at ${hhmm(peak)}. `
-      + `Shares of the power generated in the region: ${mix.join(", ")}.`;
+    const gaps = gapsOf(d).size;
+    $("chart-summary").textContent = `${name}, ${when}. Average price ${money(avg)}/MWh (lowest ${money(Math.min(...d.price))}, `
+      + `highest ${money(Math.max(...d.price))}). Demand peaked at ${num(d.demand[peak])} MW at ${hhmm(peak)}. `
+      + `Shares of the power generated in the region: ${mix.join(", ")}.`
+      + (gaps ? ` Output by fuel is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "");
+    const words = [dateNote, gaps ? d.output_missing_note || "" : ""].filter(Boolean).join(" ");
+    $("datenote").textContent = words;
+    $("datenote").hidden = !words;
+    $("legend-gap").hidden = !gaps;
     $("download").href = `/data/day/${region}/${d.date}.json`;
     $("day").textContent = fmtDay(d.date);
     $("pick").value = d.date;
@@ -211,6 +242,7 @@
     region = r;
     const [d, note] = choose(region, dayIso);
     day = d;
+    dateNote = note;
     $("datenote").textContent = note;
     $("datenote").hidden = !note;
     $("pick").min = span(region).first || ""; $("pick").max = span(region).last || "";
@@ -237,6 +269,12 @@
       li.append(sw, label);
       legend.appendChild(li);
     }
+    const gapItem = document.createElement("li"), gapSw = document.createElement("span");
+    gapSw.className = "sw sw-gap";
+    gapItem.id = "legend-gap";
+    gapItem.hidden = true;
+    gapItem.append(gapSw, "No figures in AEMO's records");
+    legend.appendChild(gapItem);
     for (const [k, name] of Object.entries(REGIONS)) {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.dataset.region = k; b.textContent = k.toUpperCase(); b.title = name;

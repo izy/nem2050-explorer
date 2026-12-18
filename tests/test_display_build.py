@@ -131,6 +131,7 @@ class Build(unittest.TestCase):
         why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind", "day") == "day"}
         self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
         self.assertEqual((self.rec["days_written"], self.rec["written"]), (5, {"day": 5, "price": 5, "link": 1}))
+        self.assertNotIn("output_missing", self.nsw, "a complete day has no blank intervals")
 
     def test_price_demand_and_imports(self):
         n = self.nsw
@@ -276,6 +277,41 @@ class ThinIntervals(unittest.TestCase):
             index = json.loads(site.get_bytes("index.json"))
             self.assertIn("2024-09-05", index["gaps"])
             self.assertTrue(index["gaps"]["2025-03-04"].startswith("AEMO's own records have no output figures"))
+
+class KnownGapDay(unittest.TestCase):
+    """A day in AEMO's own known gaps (known-gaps.csv) is written in every region, with output by fuel and
+    charging left blank in the thin intervals, never zero, and a note naming them."""
+
+    def test_written_with_the_gap_left_blank(self):
+        import duckdb
+        from unittest import mock
+
+        note = "AEMO's own records have no output figures for the power stations for the 5-minute interval ending 13:30 on this day, in every region."
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            path = os.path.join(raw.root, "parquet", "DISPATCH_UNIT_SCADA", "version=1", "month=2026-11", "month__t.parquet")
+            con = duckdb.connect()
+            con.execute(f"""COPY (SELECT * FROM read_parquet('{path}') WHERE NOT (SETTLEMENTDATE = TIMESTAMP '{DAY} 13:30:00'
+                            AND DUID <> 'COAL1')) TO '{path}.new' (FORMAT parquet)""")
+            con.close()
+            os.replace(path + ".new", path)
+            with mock.patch.object(build, "unit_output_gaps", return_value={DAY: note}):
+                rec = build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            self.assertFalse([s for s in rec["skipped"] if s.get("kind", "day") == "day" and s["day"] == DAY])
+            i = (13 * 60 + 30) // 5 - 1
+            for region in ("nsw", "vic"):
+                d = json.loads(site.get_bytes(f"day/{region}/{DAY}.json"))
+                self.assertEqual(d["output_missing"], [i], region)
+                self.assertEqual(d["output_missing_note"], note)
+                self.assertIn(note, d["notes"])
+                for g, vals in d["output"].items():
+                    self.assertIsNone(vals[i], f"{region} {g}: blank, not zero")
+                    self.assertEqual(sum(v is None for v in vals), 1, f"{region} {g}: only the gap is blank")
+                self.assertIsNone(d["charging"][i])
+                self.assertEqual(len(d["price"]), 288)
+                self.assertTrue(all(v is not None for v in d["price"] + d["demand"]), "price and demand stay complete")
+
 
 class EarlyDay(unittest.TestCase):
     """A day whose price still comes from the early (provisional) files is marked and noted."""
