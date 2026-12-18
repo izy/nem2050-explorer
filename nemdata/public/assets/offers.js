@@ -18,6 +18,13 @@
   const num = (v, dp = 0) => (v == null || !Number.isFinite(v) ? "–"
     : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
   const fmtMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+  // "In December 2026", or for the month still in progress "So far in December 2026 (to 18 December)".
+  const inMonth = (m) => {
+    const last = series && series.latest_day;
+    if (!last || last.slice(0, 7) !== m) return `In ${fmtMonth(m)}`;
+    const d = new Date(`${last}T00:00:00Z`);
+    return `So far in ${fmtMonth(m)} (to ${d.getUTCDate()} ${new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d)})`;
+  };
   const shortMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
   const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
   const sum = (a) => a.reduce((x, v) => x + (v || 0), 0);
@@ -218,7 +225,7 @@
     const who = { all: "units", coal: "coal units", gas: "gas units", hydro: "hydro units", other: "units of other fuels", battery: "batteries",
       wind: "wind farms", solar: "solar farms" }[fuel];
     $("headline").textContent = total < 0.5 ? `No ${who} in ${REGIONS[region]} had megawatts on offer to generate in ${fmtMonth(month)}.`
-      : `In ${fmtMonth(month)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${num((100 * (mw[0] + mw[1])) / total)}% `
+      : `${inMonth(month)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${num((100 * (mw[0] + mw[1])) / total)}% `
         + `of it at under $50 per MWh (5 cents a kWh) and ${num((100 * (mw[4] + mw[5] + mw[6])) / total)}% at $300 or more.`;
   }
 

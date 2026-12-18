@@ -25,6 +25,13 @@
     return `${v < 0 && c > 0 ? "−" : ""}${c.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   const fmtMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+  // "In December 2026", or for the month still in progress "So far in December 2026 (to 18 December)".
+  const inMonth = (m) => {
+    const last = index && index.latest_day;
+    if (!last || last.slice(0, 7) !== m) return `In ${fmtMonth(m)}`;
+    const d = new Date(`${last}T00:00:00Z`);
+    return `So far in ${fmtMonth(m)} (to ${d.getUTCDate()} ${new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d)})`;
+  };
   const sum = (a) => a.reduce((x, v) => x + (v || 0), 0);
   const gwh = (mwh) => `${num(mwh / 1000, mwh < 10000 ? 1 : 0)} GWh`;
   const group = (mw) => GROUPS.map(([, ks]) => Math.round(sum(ks.map((k) => mw[k])) * 10) / 10);
@@ -187,7 +194,7 @@
     const rev = sum(c.rows.map((r) => (r.price || 0) * r.e)), avg = c.total >= 1 ? rev / c.total : null;
     const top = [...c.rows].sort((a, b) => b.e - a.e).slice(0, 2);
     $("headline").textContent = !c.total ? `No energy dispatched to units with bids ${where} in ${fmtMonth(month)}.`
-      : `In ${fmtMonth(month)}, AEMO dispatched ${gwh(c.total)} from units with bids ${where}, `
+      : `${inMonth(month)}, AEMO dispatched ${gwh(c.total)} from units with bids ${where}, `
         + `most from ${top.map((r) => `${r.label.toLowerCase()} (${num((100 * r.e) / c.total)}%)`).join(" and ")}; `
         + `they received on average ${money(avg)} per MWh (${cents(avg)} cents a kWh).`;
   }
