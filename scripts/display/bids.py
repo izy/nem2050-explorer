@@ -439,6 +439,7 @@ def main(argv=None) -> int:
     p.add_argument("--seed", type=int, default=0, help="the check's random seed (0: from the clock)")
     p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
     p.add_argument("--setters", action="store_true", help="add up who set the price (scripts/display/setters.py) instead")
+    p.add_argument("--record", action="store_true", help="build the record for the reality check (scripts/display/record.py) instead")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -455,6 +456,18 @@ def main(argv=None) -> int:
         with open(os.path.join(a.out, "check.json"), "w") as fh:
             json.dump(res, fh, indent=1)
         return 0 if res["checked"] and res["matched"] == res["checked"] else 2
+    if a.record:
+        from display import record
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        site = r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET)
+        rec = record.run(read, site, a.store, a.out)
+        print(f"the record: {rec['months']} months of unit output ({rec['complete_months']} complete), {rec['counts']['units']} generating units, "
+              f"{rec['counts']['built']} first generating since December 2010 ({rec['counts']['took_over']} taking over from another), "
+              f"{rec['counts']['stopped']} stopped; {rec['bytes_written'] / 1e3:.0f} KB written")
+        return 0
     if a.setters:
         from display import setters
 

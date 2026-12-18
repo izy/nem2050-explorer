@@ -1,0 +1,130 @@
+"""The record for the reality check (view 8): what was built each year, how often each kind of plant runs,
+and which units have stopped, from AEMO's registration and each unit's measured output."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from aemo import r2  # noqa: E402
+from display import build, record  # noqa: E402
+
+
+def make_record_raw(root: str) -> None:
+    """November 2010 to August 2012 of unit output, and the registration."""
+    import duckdb
+
+    con = duckdb.connect()
+
+    def write(sql: str, table: str, part: str, name: str = "data.parquet") -> None:
+        path = os.path.join(root, "parquet", table, "version=1", part, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+    # Every 5 minutes from 00:05 on 1 Nov 2010 to midnight at the end of 31 Aug 2012.
+    n = (30 + 31 + 365 + 244) * 288  # November 2010 to August 2012
+    t = f"SELECT TIMESTAMP '2010-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range({n}) r(i)"
+    h = "hour(t - INTERVAL 5 MINUTE)"
+    rows = f"""
+-- Black coal, 500 MW, 300 MW all along; brown coal, 400 MW, flat out until it stops on 15 Mar 2012
+SELECT t, 'COAL1' AS d, 300.0 AS v FROM ({t})
+UNION ALL SELECT t, 'COAL2', CASE WHEN t <= TIMESTAMP '2012-03-15 12:00:00' THEN 400.0 ELSE 0.0 END FROM ({t})
+-- Wind, 100 MW, first sends power on 10 May 2011: 25 MW from 6 am to midnight
+UNION ALL SELECT t, 'WIND1', CASE WHEN t > TIMESTAMP '2011-05-10 00:00:00' AND {h} >= 6 THEN 25.0 ELSE 0.0 END FROM ({t})
+-- A battery's generating unit from 1 Feb 2012 to 15 Jun 2012, then a two-way unit at the same station from 20 Jun
+UNION ALL SELECT t, 'BATG1', CASE WHEN t > TIMESTAMP '2012-02-01 00:00:00' AND t <= TIMESTAMP '2012-06-15 00:00:00' AND {h} BETWEEN 17 AND 19 THEN 10.0 ELSE 0.0 END FROM ({t})
+UNION ALL SELECT t, 'BAT1', CASE WHEN t > TIMESTAMP '2012-06-20 00:00:00' AND {h} BETWEEN 17 AND 19 THEN 20.0
+                                 WHEN t > TIMESTAMP '2012-06-20 00:00:00' AND {h} BETWEEN 10 AND 13 THEN -20.0 ELSE 0.0 END FROM ({t})
+-- A load and a demand response unit, never counted
+UNION ALL SELECT t, 'LOAD1', -50.0 FROM ({t}) WHERE t > TIMESTAMP '2012-01-01 00:00:00'
+UNION ALL SELECT t, 'WDR1', 5.0 FROM ({t}) WHERE t > TIMESTAMP '2011-03-01 00:00:00'"""
+    new = "TIMESTAMP '2012-09-05 00:00:00'"
+    write(f"""SELECT t AS SETTLEMENTDATE, d AS DUID, v AS SCADAVALUE, {new} AS LASTCHANGED, strftime(t - INTERVAL 1 MINUTE, '%Y-%m') AS m FROM ({rows})""",
+          "STAGE", "all")
+    stage = os.path.join(root, "parquet", "STAGE", "version=1", "all", "data.parquet")
+    for (m,) in con.execute(f"SELECT DISTINCT m FROM read_parquet('{stage}') ORDER BY 1").fetchall():
+        write(f"SELECT SETTLEMENTDATE, DUID, SCADAVALUE, LASTCHANGED FROM read_parquet('{stage}') WHERE m = '{m}'",
+              "DISPATCH_UNIT_SCADA", f"month={m}", "month__a.parquet")
+    import shutil
+    shutil.rmtree(os.path.join(root, "parquet", "STAGE"))
+    # An older copy of one reading, which must not count.
+    write("SELECT TIMESTAMP '2011-01-15 12:00:00' AS SETTLEMENTDATE, 'COAL1' AS DUID, 999.0 AS SCADAVALUE, TIMESTAMP '2011-01-16 00:00:00' AS LASTCHANGED",
+          "DISPATCH_UNIT_SCADA", "month=2011-01", "day-2011-01-15__b.parquet")
+    write("""SELECT * FROM (VALUES ('COAL1', 'G1'), ('COAL2', 'G2'), ('WIND1', 'G3'), ('WIND1', 'G3B'), ('BATG1', 'G4'), ('BAT1', 'G5'),
+                                  ('LOAD1', 'L1'), ('WDR1', 'W1')) v(DUID, GENSETID), (SELECT TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO)""",
+          "DUALLOC", "snapshot=2012-09")
+    write("""SELECT * FROM (VALUES ('G1', 'Black coal', 500.0), ('G2', 'Brown coal', 400.0), ('G3', 'Wind', 60.0), ('G3B', 'Wind', 40.0),
+                                  ('G4', 'Battery Storage', 50.0), ('G5', 'Battery Storage', 60.0), ('L1', '', 50.0), ('W1', '', 5.0))
+             v(GENSETID, CO2E_ENERGY_SOURCE, REGISTEREDCAPACITY)""", "GENUNITS", "snapshot=2012-09")
+    write("""SELECT DUID, 'NSW1' AS REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, TIMESTAMP '2000-01-01' AS START_DATE,
+                    TIMESTAMP '2999-12-31' AS END_DATE
+             FROM (VALUES ('COAL1', 'BLACK', 'GENERATOR', NULL), ('COAL2', 'BROWN', 'GENERATOR', NULL), ('WIND1', 'WINDY', 'GENERATOR', NULL),
+                          ('BATG1', 'BAT', 'GENERATOR', NULL), ('BAT1', 'BAT', 'BIDIRECTIONAL', NULL), ('LOAD1', 'SMELT', 'LOAD', NULL),
+                          ('WDR1', 'DR', 'GENERATOR', 'WDR')) v(DUID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE)""", "DUDETAILSUMMARY", "snapshot=2012-09")
+    write("""SELECT * FROM (VALUES ('BLACK', 'BLACK COAL POWER STATION'), ('BROWN', 'Brown Station'), ('WINDY', 'Windy Hill Wind Farm'),
+                                  ('BAT', 'Big Battery'), ('SMELT', 'Smelter'), ('DR', 'Demand Response')) v(STATIONID, STATIONNAME)""",
+          "STATION", "snapshot=2012-09")
+
+
+class Record(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        raw = os.path.join(cls.tmp.name, "raw")
+        make_record_raw(raw)
+        cls.site = r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
+        cls.rec = record.run(r2.LocalBucket(raw), cls.site, os.path.join(cls.tmp.name, "store"), os.path.join(cls.tmp.name, "out"))
+        cls.files = {k: json.loads(cls.site.get_bytes(k)) for k in cls.site.list("")}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_the_files(self):
+        self.assertEqual(sorted(self.files), ["record/built.json", "record/running.json", "record/stopped.json"])
+        self.assertTrue(all(build.SITE_KEYS.match(k) for k in self.files))
+        self.assertEqual(self.rec["months"], 22)
+        self.assertEqual(self.files["record/running.json"]["newest_reading"], "2012-09-01T00:00")
+
+    def test_built_each_year(self):
+        b = self.files["record/built.json"]
+        self.assertEqual(b["by_year"], {"2011": {"wind": 100.0}, "2012": {"battery": 60.0}},
+                         "the coal units were already running; the two-way battery adds 10 MW to the 50 MW unit it takes over")
+        units = {u["duid"]: u for u in b["units"]}
+        self.assertEqual(units["WIND1"]["first_generated"], "2011-05-10")
+        self.assertEqual(units["WIND1"]["capacity_mw"], 100.0, "summed over the unit's generating sets")
+        self.assertEqual((units["BAT1"]["added_mw"], units["BAT1"]["takes_over_from"]), (10.0, ["BATG1"]))
+        self.assertNotIn("LOAD1", units)
+        self.assertNotIn("WDR1", units, "demand response isn't a plant")
+
+    def test_how_often_each_kind_runs(self):
+        r = self.files["record/running.json"]
+        y = r["by_year"]["2011"]
+        self.assertEqual((y["black_coal"]["capacity_factor_pct"], y["black_coal"]["share_of_time_generating_pct"]), (60.0, 100.0),
+                         "the older copy of one reading (999 MW) doesn't count")
+        self.assertEqual(y["black_coal"]["energy_gwh"], 2628.0)
+        self.assertEqual(y["brown_coal"]["capacity_factor_pct"], 100.0)
+        self.assertEqual(y["wind"]["capacity_factor_pct"], round(100 * 25 * 0.75 / 100, 1), "full months only: June to December")
+        self.assertEqual(y["wind"]["share_of_time_generating_pct"], 75.0)
+        self.assertEqual(r["by_year"]["2010"]["black_coal"]["capacity_factor_pct"], 60.0, "December 2010, the first full month")
+        self.assertNotIn("wind", r["by_year"]["2010"])
+        fy = r["by_financial_year"]["2011-12"]
+        self.assertEqual(fy["brown_coal"]["capacity_factor_pct"], 100.0, "to February 2012, the month before it stopped")
+        self.assertEqual(r["by_year"]["2012"]["black_coal"]["capacity_factor_pct"], 60.0, "to August 2012, the last complete month")
+
+    def test_units_that_stopped(self):
+        s = self.files["record/stopped.json"]["units"]
+        self.assertEqual([(u["duid"], u["last_generated"]) for u in s], [("COAL2", "2012-03-15")],
+                         "the battery unit taken over isn't counted as stopped")
+        self.assertNotIn("first_generated", s[0], "already running when the records begin")
+        self.assertIn("lives can't be worked out", self.files["record/stopped.json"]["method"])
+
+    def test_months_are_read_and_removed(self):
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "store", "parquet", "DISPATCH_UNIT_SCADA")))
+
+
+if __name__ == "__main__":
+    unittest.main()
