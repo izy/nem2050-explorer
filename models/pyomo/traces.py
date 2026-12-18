@@ -45,6 +45,7 @@ METHODS = ("sample", "mean")
 HALF_HOURS = 17520  # 365 days: HourMapSet maps half-hours 1 to 17520 (the sources have 17568)
 HYDRO_FACTOR = 2.0  # MWh per half-hour to MW
 FORMAT = 1
+YEAR, FIRST_YEAR, LAST_YEAR = 2050, 2022, 2055
 
 
 class TraceError(ValueError):
@@ -52,8 +53,9 @@ class TraceError(ValueError):
 
 
 def check_spec(spec: dict) -> tuple[float, str]:
-    if not isinstance(spec, dict) or set(spec) - {"step_hours", "method"}:
-        raise TraceError(f"traces: expected {{'step_hours': ..., 'method': ...}}, got {spec!r}")
+    if not isinstance(spec, dict) or set(spec) - {"step_hours", "method", "year"}:
+        raise TraceError(f"traces: expected {{'step_hours': ..., 'method': ..., optional 'year'}}, got {spec!r}")
+    spec_year(spec)
     step = float(spec.get("step_hours", 2.0))
     method = spec.get("method", "sample")
     if step not in STEPS:
@@ -61,6 +63,15 @@ def check_spec(spec: dict) -> tuple[float, str]:
     if method not in METHODS:
         raise TraceError(f"traces: method must be one of {METHODS}, got {method!r}")
     return step, method
+
+
+def spec_year(spec: dict) -> int:
+    """The data year the traces come from: 2050, SEM's own, unless the spec names another (test
+    C19's 2035 step). CSIRO's demand and wind and solar files hold 2022 to 2055."""
+    y = int(spec.get("year", YEAR))
+    if not FIRST_YEAR <= y <= LAST_YEAR:
+        raise TraceError(f"traces: year must be {FIRST_YEAR} to {LAST_YEAR}, got {y}")
+    return y
 
 
 def periods(step: float) -> list[int]:
@@ -125,8 +136,9 @@ def tag(step: float) -> str:
     return {4.0: "4h", 2.0: "2h", 1.0: "1h", 0.5: "30min"}[float(step)]
 
 
-def file_name(weather_year: str, step: float, method: str) -> str:
-    return f"traces-{weather_year}-{tag(step)}-{method}.csv.gz"
+def file_name(weather_year: str, step: float, method: str, year: int = YEAR) -> str:
+    """The 2050 files keep their names; another year's carry it (traces-2011-2h-sample-y2035)."""
+    return f"traces-{weather_year}-{tag(step)}-{method}" + (f"-y{year}" if int(year) != YEAR else "") + ".csv.gz"
 
 
 def default_dir() -> Path:
@@ -179,19 +191,21 @@ def load(spec: dict, weather_year: str, directory: Path | str | None = None) -> 
     """{"data": the four weather-indexed parameters, "periods": h, "meta": what the run record
     keeps}. Refuses a file whose manifest or checksum doesn't match."""
     step, method = check_spec(spec)
+    year = spec_year(spec)
     d = Path(directory) if directory else default_dir()
-    path = d / file_name(str(weather_year), step, method)
+    path = d / file_name(str(weather_year), step, method, year)
     man = path.with_suffix("").with_suffix(".json")
     if not path.exists() or not man.exists():
         raise TraceError(f"{path} not found: build it with scripts/build_traces.py --weather-year {weather_year} "
-                         f"--step {step:g} --method {method} (set NEM_TRACES to use another folder)")
+                         f"--step {step:g} --method {method}" + (f" --year {year}" if year != YEAR else "")
+                         + " (set NEM_TRACES to use another folder)")
     meta = json.loads(man.read_text())
     if meta.get("format") != FORMAT or float(meta.get("step_hours")) != step or meta.get("method") != method \
-            or str(meta.get("weather_year")) != str(weather_year):
-        raise TraceError(f"{man}: manifest does not describe {weather_year}, {step:g} h, {method}")
+            or str(meta.get("weather_year")) != str(weather_year) or int(meta.get("year", YEAR)) != year:
+        raise TraceError(f"{man}: manifest does not describe {weather_year}, {step:g} h, {method}, year {year}")
     got = sha256(path)
     if got != meta.get("sha256"):
         raise TraceError(f"{path}: checksum {got[:12]} does not match its manifest ({str(meta.get('sha256'))[:12]})")
     return {"data": read(path, weather_year), "periods": periods(step),
-            "meta": {k: meta[k] for k in ("file", "sha256", "weather_year", "step_hours", "method", "records",
+            "meta": {k: meta[k] for k in ("file", "sha256", "weather_year", "year", "step_hours", "method", "records",
                                            "sources", "builder") if k in meta}}

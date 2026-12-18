@@ -106,3 +106,26 @@ class Overrides(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DataYear(unittest.TestCase):
+    """Test C19's 2035 step reads another year of the same files; 2050's files keep their names."""
+
+    def test_year_in_spec_and_file_name(self):
+        self.assertEqual(traces.spec_year({"step_hours": 2, "method": "sample"}), 2050)
+        self.assertEqual(traces.spec_year({"step_hours": 2, "method": "sample", "year": 2035}), 2035)
+        self.assertEqual(traces.file_name("2011", 2.0, "sample"), "traces-2011-2h-sample.csv.gz")
+        self.assertEqual(traces.file_name("2011", 2.0, "sample", 2035), "traces-2011-2h-sample-y2035.csv.gz")
+        for bad in (2021, 2056):
+            with self.assertRaises(traces.TraceError):
+                traces.check_spec({"step_hours": 2, "method": "sample", "year": bad})
+
+    def test_load_checks_the_year(self):
+        built = traces.build(*made_up(), "2011", 2.0, "sample")
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / traces.file_name("2011", 2.0, "sample", 2035)
+            traces.write(path, built, {"weather_year": "2011", "year": 2035, "step_hours": 2.0, "method": "sample"})
+            got = traces.load({"step_hours": 2, "method": "sample", "year": 2035}, "2011", d)
+            self.assertEqual(got["meta"]["year"], 2035)
+            with self.assertRaises(traces.TraceError):
+                traces.load({"step_hours": 2, "method": "sample", "year": 2040}, "2011", d)
