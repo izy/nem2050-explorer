@@ -93,6 +93,8 @@
     $("datenote").hidden = !words;
     $("legend-gap").hidden = !gaps;
     $("download").href = `/data/day/${region}/${d.date}.json`;
+    const [head, rows] = window.DayChart.csvOf(d);
+    window.DayChart.offerCsv("day-csv", `nem-${region}-${d.date}.csv`, head, rows);
     $("day").textContent = fmtDay(d.date);
     $("pick").value = d.date;
     $("prev").disabled = !stepDay(region, d.date, -1);

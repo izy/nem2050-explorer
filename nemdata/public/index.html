@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The grid right now · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/daychart.js" defer></script>
 <script src="/assets/now.js" defer></script>
@@ -14,7 +16,7 @@
 <div class="viz-root">
 <header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
     <div class="nav-block">
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
@@ -84,6 +86,7 @@
       </figcaption>
     </figure>
     <p class="muted" id="today-summary"></p>
+    <p class="download"><a id="today-csv" href="#today-figure">Download today so far (CSV)</a></p>
     <p class="muted">Updates every 5 minutes from AEMO's current figures. A missed update shows as a gap, never as zero. Tomorrow morning this day moves to "A day on the grid".</p>
     <details>
       <summary>About these figures</summary>
@@ -139,6 +142,7 @@
       </figcaption>
     </figure>
     <p class="muted" id="chart-summary"></p>
+    <p class="download"><a id="day-csv" href="#day-view">Download this day (CSV)</a></p>
     <details>
       <summary>What this shows</summary>
       <p>The top panel is the region's wholesale price for each 5-minute interval. The main panel stacks the power each kind of power station was producing, measured at each unit, with rooftop solar (AEMO's half-hourly estimate) on top. Batteries charging and hydro pumping show below zero. The white line is AEMO's operational demand for the region; the dashed line is net imports from neighbouring regions (below zero when the region is exporting).</p>

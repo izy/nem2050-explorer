@@ -54,6 +54,19 @@
     return e;
   }
 
+  // A CSV file from a header row and rows of values (a missing value stays empty), offered as a download
+  // from the link with the given id. Made in the page from the figures already loaded.
+  let csvUrl = null;
+  function offerCsv(id, name, head, rows) {
+    const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const text = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    if (csvUrl) URL.revokeObjectURL(csvUrl);
+    csvUrl = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    const a = document.getElementById(id);
+    a.href = csvUrl;
+    a.download = name;
+  }
+
   async function getJSON(path) {
     const r = await fetch(path, { cache: "no-cache" });
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
@@ -191,6 +204,14 @@
       + `to ${num(Math.abs(Math.max(...d.flow)))} MW towards ${Math.max(...d.flow) < 0 ? from : to}. Average price ${money(d.price_from.reduce((a, v) => a + v, 0) / n)}/MWh `
       + `in ${from} and ${money(d.price_to.reduce((a, v) => a + v, 0) / n)}/MWh in ${to}.`;
     $("download").href = `/data/link/${link}/${d.date}.json`;
+    const next = addDays(d.date, 1), endOf = (i) => {
+      const m = (i + 1) * 5;
+      return m >= 1440 ? `${next} 00:00` : `${d.date} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    };
+    offerCsv("link-csv", `nem-flow-${link}-${d.date}.csv`,
+      ["interval end (NEM time)", `flow MW (above zero: towards ${to})`, ...(d.export_limit ? [`most it could carry towards ${to} MW`, `most it could carry towards ${from} MW`] : []),
+        `price in ${from} $/MWh`, `price in ${to} $/MWh`],
+      d.flow.map((f, i) => [endOf(i), f, ...(d.export_limit ? [d.export_limit[i], d.import_limit[i] == null ? null : -d.import_limit[i]] : []), d.price_from[i], d.price_to[i]]));
     $("day").textContent = fmtDay(d.date);
     $("pick").value = d.date;
     $("prev").disabled = !stepDay(link, d.date, -1);

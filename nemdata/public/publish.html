@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What we publish · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
 <header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
     <div class="nav-block">
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
@@ -49,7 +51,14 @@
     <p>Regions are <code>nsw</code>, <code>qld</code>, <code>sa</code>, <code>tas</code> and <code>vic</code>. Interconnectors use AEMO's names in lower case, such as <code>vic1-nsw1</code>. Dates are market days (midnight to midnight, NEM time, AEST with no daylight saving), written as YYYY-MM-DD; months as YYYY-MM. A day is published only when all of its 5-minute figures are present; the index lists the days that aren't.</p>
 
     <h2>When they change</h2>
-    <p>The files are rebuilt every morning, soon after AEMO's figures are copied at about 6:45 am Brisbane time, so the newest day is usually two days old. Recent days are first built from AEMO's daily files and are rebuilt when AEMO's monthly archive replaces them, about two weeks after each month ends; rooftop solar for recent days arrives then too. Every page shows a banner if the newest day is more than 3 days old.</p>
+    <p>The files are rebuilt every morning, after AEMO's figures are copied at about 6:45 am Brisbane time.</p>
+    <ul>
+      <li>Yesterday appears by about 7 am as early figures from AEMO's next-morning report, marked as early figures. AEMO's full records replace them about two days later.</li>
+      <li>Each month is replaced again from AEMO's monthly archive, 11 to 28 days after the month ends. That is when rooftop solar arrives.</li>
+      <li>Interconnector flows run about two days behind, as AEMO publishes no early figures for them.</li>
+      <li>The grid right now updates every 5 minutes, and the mix of fuels every 10 minutes.</li>
+      <li>Every page shows a banner if the newest day is more than 3 days old.</li>
+    </ul>
 
     <h2>What we don't publish</h2>
     <ul>
