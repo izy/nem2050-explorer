@@ -1,4 +1,4 @@
-// "The latest day on the grid": reads the build's status, index and region-day files from /data/ and
+// "A day on the grid": reads the build's status, index and region-day files from /data/ and
 // shows one region's day with the shared day chart (daychart.js): price on top, output by fuel stacked
 // below with rooftop solar on top, charging and pumping below zero, demand and net imports as lines, and
 // a "Time of day" slider with a table of one interval's figures, opening on the peak-demand interval.
@@ -64,21 +64,22 @@
   // One sentence: the day's largest source by name, then wind and solar together, so neither is
   // reported without the other. Works whichever source leads, in any region.
   const LEAD = { coal: "Coal", gas: "Gas", hydro: "Hydro", wind: "Wind", solar: "Solar farms", battery: "Batteries", other: "Other sources", rooftop: "Rooftop solar" };
-  function headline(pct, ws, hasRoof, name, when, early) {
+  // The finding only; notes about AEMO's records go in the note box under it.
+  function headline(pct, ws, hasRoof, name, when) {
     const keys = STACK.map(([k]) => k).filter((k) => hasRoof || k !== "rooftop");
     const top = keys.reduce((a, k) => (pct[k] > pct[a] ? k : a), keys[0]);
     const wsName = hasRoof ? "wind and solar (rooftops included)" : "wind and solar farms";
     const together = ["wind", "solar", "rooftop"].includes(top) ? " together" : "";
-    const tail = hasRoof ? "." : early ? "; AEMO's rooftop solar estimates begin in August 2016."
-      : "; AEMO's rooftop solar estimate for the day isn't out yet.";
-    return `${LEAD[top]} made ${num(pct[top])}% and ${wsName}${together} ${num(ws)}% of the power generated in ${name} on ${when}${tail}`;
+    return `${LEAD[top]} made ${num(pct[top])}% and ${wsName}${together} ${num(ws)}% of the power generated in ${name} on ${when}.`;
   }
 
   function describe() {
     const d = data, hasRoof = !!d.rooftop_solar, { pct, ws } = shares(d);
     const name = REGIONS[region], when = fmtDate(d.date);
-    $("headline").textContent = headline(pct, ws, hasRoof, name, when, d.date < "2016-08-01")
-      + (d.provisional ? " These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "");
+    $("headline").textContent = headline(pct, ws, hasRoof, name, when);
+    const early = d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
+    const roof = hasRoof ? "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."
+      : "AEMO's rooftop solar estimate for this day isn't out yet, so rooftop solar isn't included.";
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
@@ -87,7 +88,7 @@
       + `highest ${money(Math.max(...d.price))}). Demand peaked at ${num(d.demand[peak])} MW at ${window.DayChart.clock(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`
       + (gaps ? ` Output by fuel is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "");
-    const words = [dateNote, gaps ? d.output_missing_note || "" : ""].filter(Boolean).join(" ");
+    const words = [dateNote, early, roof, gaps ? d.output_missing_note || "" : ""].filter(Boolean).join(" ");
     $("datenote").textContent = words;
     $("datenote").hidden = !words;
     $("legend-gap").hidden = !gaps;

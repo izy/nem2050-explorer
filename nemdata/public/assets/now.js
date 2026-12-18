@@ -13,6 +13,12 @@
 
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
+  // Cents a kWh from the $/MWh figure as shown (to the cent), so the two never round apart.
+  const cents = (v) => {
+    if (v == null) return "–";
+    const c = Math.round(Math.round(Math.abs(v) * 100) / 10) / 100;
+    return `${v < 0 && c > 0 ? "−" : ""}${c.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
   const clock = (iso) => {
     if (!iso) return "–";
     const h = Number(iso.slice(11, 13)), m = iso.slice(14, 16);
@@ -48,7 +54,7 @@
     if (pd) {
       const ps = Object.entries(pd.regions).filter(([, r]) => r.price != null).sort((a, b) => a[1].price - b[1].price);
       $("now-headline").textContent = ps.length
-        ? `For the 5 minutes to ${clock(pd.interval)} (NEM time), prices ran from ${money(ps[0][1].price)} per MWh in ${REGIONS[ps[0][0]]} to ${money(ps[ps.length - 1][1].price)} in ${REGIONS[ps[ps.length - 1][0]]}.`
+        ? `For the 5 minutes to ${clock(pd.interval)} (NEM time), prices ran from ${money(ps[0][1].price)} per MWh (${cents(ps[0][1].price)} cents a kWh) in ${REGIONS[ps[0][0]]} to ${money(ps[ps.length - 1][1].price)} in ${REGIONS[ps[ps.length - 1][0]]}.`
         : delayed("price_demand");
       $("now-pd-when").textContent = `AEMO's dispatch figures for the 5 minutes to ${clock(pd.interval)} on ${day(pd.interval)}, NEM time (AEST, no daylight saving). Net imports above zero: the region is importing.`;
     } else {
@@ -124,7 +130,8 @@
     today = window.DayChart.create({ chart: "today-chart", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
       rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note", fuelkey: "today-fuelkey" },
     { step: 2, back: 3, notYet: true });
-    $("today-back").onclick = () => { location.hash = `${region}/`; $("headline").scrollIntoView(); };
+    // "Earlier days, below": the day view for the same region.
+    $("today-back").onclick = (e) => { e.preventDefault(); location.hash = `${region}/`; $("day-view").scrollIntoView(); };
     load();
     setInterval(load, 60000);
   }

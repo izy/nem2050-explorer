@@ -21,7 +21,7 @@
         <ul>
           <li><a href="/" aria-current="page">Right now</a></li>
           <li><a href="/prices">Prices</a></li>
-          <li><a href="/links">Interconnectors</a></li>
+          <li><a href="/links">Power flows</a></li>
           <li><a href="/publish">What we publish</a></li>
           <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
         </ul>
@@ -45,9 +45,8 @@
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Region" id="now-regions"></div>
       <div class="daynav">
-        <button type="button" id="today-back" aria-label="The latest full day, below">‹</button>
         <span id="today-label"></span>
-        <button type="button" aria-label="Day after" disabled>›</button>
+        <a href="#day-view" id="today-back">Earlier days, below</a>
       </div>
     </div>
     <p class="datenote" id="today-wait" role="status" hidden></p>
@@ -85,7 +84,7 @@
       </figcaption>
     </figure>
     <p class="muted" id="today-summary"></p>
-    <p class="muted">Updates every 5 minutes from AEMO's current figures. A missed update shows as a gap, never as zero. Tomorrow morning this day moves to "The latest day on the grid".</p>
+    <p class="muted">Updates every 5 minutes from AEMO's current figures. A missed update shows as a gap, never as zero. Tomorrow morning this day moves to "A day on the grid".</p>
     <details>
       <summary>About these figures</summary>
       <p>These are AEMO's own figures from its current dispatch and unit output files, read every 5 minutes (the mix every 10). Price and demand are for the 5-minute dispatch interval; generation by fuel is each unit's measured output, grouped by fuel from AEMO's registration records. "Today so far" keeps each reading from midnight, NEM time; between two readings of the mix, the table gives the one 5 minutes before. They leave out rooftop solar, which AEMO estimates separately and later, so shares here are of grid-scale generation only, not of all the electricity used. The figures aren't revised: AEMO's final figures for each day appear in the latest day view below once they're published. If AEMO's figures stop arriving, the numbers are replaced with "AEMO data delayed".</p>
@@ -93,7 +92,7 @@
   </section>
   <p class="banner" id="stale" hidden></p>
   <section>
-    <h2 class="big">The latest day on the grid</h2>
+    <h2 class="big" id="day-view">A day on the grid</h2>
     <p class="lead" id="headline">Loading the newest day…</p>
     <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/status.json">/data/</a>.</p></noscript>
     <div class="controls">
