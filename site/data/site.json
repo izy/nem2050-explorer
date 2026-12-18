@@ -3924,6 +3924,272 @@
    "being_checked": 0,
    "cases": [
     {
+     "annual_change_m": -605.0,
+     "annual_change_pct": -1.882,
+     "average_cost_from_published": 125.11,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "step_final",
+     "change_pct": -1.799,
+     "change_per_mwh": -2.293,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Step Change forecast (final traces, POE50, 2049-50, 252.0 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 32,223 up and 33,477 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.29,
+     "emissions_mt": 55.43,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Step Change demand from the final 2026 ISP traces instead of the draft's, which CSIRO used: the point C14's low and high are compared with."
+     },
+     "label": "AEMO's final 2026 forecast for the same central scenario (CSIRO's model has the draft's figures)",
+     "mix_moves": [
+      [
+       "Gas",
+       0.2
+      ],
+      [
+       "Coal",
+       -0.1
+      ],
+      [
+       "Solar",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.3e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/step_final",
+     "short": "AEMO's final central forecast",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/step_final"
+     }
+    },
+    {
+     "annual_change_m": -5174.0,
+     "annual_change_pct": -16.094,
+     "average_cost_from_published": 120.24,
+     "base_emissions_mt": 55.43,
+     "base_mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "case": "low",
+     "change_pct": -3.823,
+     "change_per_mwh": -4.873,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Slower Growth (formerly Progressive Change) forecast (final traces, POE50, 2049-50, 219.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 36,948 up and 28,752 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -4.87,
+     "emissions_mt": 47.85,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Slower Growth demand (formerly Progressive Change) instead of Step Change, both from AEMO's final 2026 ISP traces."
+     },
+     "label": "AEMO's lower forecast, Slower Growth (formerly Progressive Change): 219 TWh used in 2050, 13% less",
+     "mix_moves": [
+      [
+       "Wind",
+       -3.6
+      ],
+      [
+       "Solar",
+       2.6
+      ],
+      [
+       "Hydro",
+       1.0
+      ],
+      [
+       "Coal",
+       0.6
+      ],
+      [
+       "Gas",
+       -0.6
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.09,
+      "Gas": 9.39,
+      "Hydro": 7.34,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 18.18,
+      "Wind": 47.0
+     },
+     "on_top_of": {
+      "average_cost_from_published": 125.11,
+      "change_pct": -1.799,
+      "label": "AEMO's final forecast for the same central scenario",
+      "test_id": "C14/step_final"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 2.1e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/low",
+     "short": "Lower use (219 TWh)",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/low"
+     }
+    },
+    {
+     "annual_change_m": 8395.0,
+     "annual_change_pct": 26.111,
+     "average_cost_from_published": 128.26,
+     "base_emissions_mt": 55.43,
+     "base_mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "case": "high",
+     "change_pct": 2.474,
+     "change_per_mwh": 3.154,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Accelerated Transition (formerly Green Energy) forecast (final traces, POE50, 2049-50, 311.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 14,190 up and 51,510 down, fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 2 up and 3 down"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 3.152,
+     "emissions_mt": 68.2,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Accelerated Transition demand (formerly Green Energy) instead of Step Change, both from AEMO's final 2026 ISP traces."
+     },
+     "label": "AEMO's higher forecast, Accelerated Transition (formerly Green Energy): 311 TWh used in 2050, 23% more",
+     "mix_moves": [
+      [
+       "Hydro",
+       -1.2
+      ],
+      [
+       "Solar",
+       1.1
+      ],
+      [
+       "Coal",
+       -0.7
+      ],
+      [
+       "Gas",
+       0.6
+      ],
+      [
+       "Wind",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.8,
+      "Gas": 10.63,
+      "Hydro": 5.1,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.71,
+      "Wind": 50.75
+     },
+     "on_top_of": {
+      "average_cost_from_published": 125.11,
+      "change_pct": -1.799,
+      "label": "AEMO's final forecast for the same central scenario",
+      "test_id": "C14/step_final"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.4e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/high",
+     "short": "Higher use (311 TWh)",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/high"
+     }
+    }
+   ],
+   "csiro": "AEMO's central forecast.",
+   "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
+   "id": "C14",
+   "range_pct": [
+    -3.823,
+    2.474
+   ],
+   "short_title": "Electricity use",
+   "tested": 3,
+   "title": "How much electricity we use",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
      "annual_change_m": -1047.0,
      "annual_change_pct": -3.257,
      "average_cost_from_published": 123.25,
@@ -6240,29 +6506,6 @@
    "tested": 4,
    "title": "Backup for the last few per cent",
    "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "AEMO's lower-growth forecast"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "AEMO's higher-growth forecast"
-    }
-   ],
-   "csiro": "AEMO's central forecast.",
-   "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
-   "id": "C14",
-   "range_pct": null,
-   "short_title": "Electricity use",
-   "tested": 0,
-   "title": "How much electricity we use",
-   "why_it_matters": null
   }
  ],
  "base": {
@@ -6779,6 +7022,15 @@
    "Wind": 0.021
   },
   "data/results/batch-r-2026-12-16/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/c14-demand/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
