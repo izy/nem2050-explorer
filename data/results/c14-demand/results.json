@@ -1,0 +1,574 @@
+{
+ "trial": "c14-demand.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50187852432), stored in data/results/c14-demand/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "Ren70",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C14",
+   "name": "How much electricity we use",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 26371.169,
+      "average_cost_per_mwh": 120.3082,
+      "generation_share_pct": {
+       "Coal": 18.085,
+       "Gas": 9.393,
+       "Hydrogen": 0.0,
+       "Hydro": 7.338,
+       "Solar": 18.184,
+       "Wind": 47.0,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 7.694,
+       "Gas": 12.632,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.785,
+       "Wind": 33.647,
+       "Nuclear": 0.0,
+       "Batteries": 13.047,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 47.851
+     },
+     "total_cost_musd": 26634.166,
+     "change_vs_base": {
+      "annual_cost_musd": -5779.239,
+      "annual_cost_pct": -17.976,
+      "average_cost_per_mwh": -7.166,
+      "generation_share_pp": {
+       "Coal": 0.507,
+       "Gas": -0.394,
+       "Hydrogen": 0.0,
+       "Hydro": 1.039,
+       "Solar": 2.519,
+       "Wind": -3.671,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -1.004,
+       "Gas": -3.809,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.177,
+       "Wind": -8.824,
+       "Nuclear": 0.0,
+       "Batteries": -9.426,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -5813.553,
+      "total_cost_pct": -17.9167
+     },
+     "checks": {
+      "run_id": "50188087680",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 2.1e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "AEMO's Slower Growth demand (formerly Progressive Change) instead of Step Change, both from AEMO's final 2026 ISP traces.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "demand from AEMO's 2026 ISP Slower Growth (formerly Progressive Change) forecast (final traces, POE50, 2049-50, 219.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 36,948 up and 28,752 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "cd86e673e53636b7ed4e08d27e7a907f948db941"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C14/low",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "run_test_file_sha256": "09b3914e09ca931910856eb99c9c5fa045a1ef2ff9cbaecb8a5aafd37057c19f",
+      "nuc_run": "50188087680"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.51,
+       "Gas": -0.39,
+       "Hydro": 1.04,
+       "Solar": 2.52,
+       "Wind": -3.67
+      },
+      "text": "generation share: wind −3.7 points, solar +2.5 points, hydro +1.0 points, coal +0.5 points, gas −0.4 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (swapping data)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "change_vs_compare_with": {
+      "case": "step_final",
+      "annual_cost_musd": -5174.13,
+      "annual_cost_pct": -16.402,
+      "average_cost_per_mwh": -4.8728,
+      "generation_share_pp": {
+       "Coal": 0.602,
+       "Gas": -0.598,
+       "Hydrogen": 0.0,
+       "Hydro": 1.009,
+       "Solar": 2.612,
+       "Wind": -3.625,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.915,
+       "Gas": -4.358,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.092,
+       "Wind": -8.383,
+       "Nuclear": 0.0,
+       "Batteries": -0.881,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -5205.407,
+      "total_cost_pct": -16.3489
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "high",
+     "case": "high",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 39940.019,
+      "average_cost_per_mwh": 128.335,
+      "generation_share_pct": {
+       "Coal": 16.805,
+       "Gas": 10.634,
+       "Hydrogen": 0.0,
+       "Hydro": 5.101,
+       "Solar": 16.713,
+       "Wind": 50.747,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 10.233,
+       "Gas": 21.381,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.542,
+       "Wind": 52.002,
+       "Nuclear": 0.0,
+       "Batteries": 17.959,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 68.201
+     },
+     "total_cost_musd": 40289.806,
+     "change_vs_base": {
+      "annual_cost_musd": 7789.611,
+      "annual_cost_pct": 24.229,
+      "average_cost_per_mwh": 0.8608,
+      "generation_share_pp": {
+       "Coal": -0.773,
+       "Gas": 0.847,
+       "Hydrogen": 0.0,
+       "Hydro": -1.198,
+       "Solar": 1.048,
+       "Wind": 0.076,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 1.535,
+       "Gas": 4.94,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.58,
+       "Wind": 9.531,
+       "Nuclear": 0.0,
+       "Batteries": -4.514,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 7842.088,
+      "total_cost_pct": 24.1684
+     },
+     "checks": {
+      "run_id": "50188087680",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.4e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "AEMO's Accelerated Transition demand (formerly Green Energy) instead of Step Change, both from AEMO's final 2026 ISP traces.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "demand from AEMO's 2026 ISP Accelerated Transition (formerly Green Energy) forecast (final traces, POE50, 2049-50, 311.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 14,190 up and 51,510 down, fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 2 up and 3 down"
+      ],
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "cd86e673e53636b7ed4e08d27e7a907f948db941"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C14/high",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "run_test_file_sha256": "09b3914e09ca931910856eb99c9c5fa045a1ef2ff9cbaecb8a5aafd37057c19f",
+      "nuc_run": "50188087680"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.77,
+       "Gas": 0.85,
+       "Hydro": -1.2,
+       "Solar": 1.05,
+       "Wind": 0.08
+      },
+      "text": "generation share: hydro −1.2 points, solar +1.1 points, gas +0.8 points, coal −0.8 points, wind +0.08 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "change_vs_compare_with": {
+      "case": "step_final",
+      "annual_cost_musd": 8394.72,
+      "annual_cost_pct": 26.612,
+      "average_cost_per_mwh": 3.154,
+      "generation_share_pp": {
+       "Coal": -0.678,
+       "Gas": 0.643,
+       "Hydrogen": 0.0,
+       "Hydro": -1.228,
+       "Solar": 1.141,
+       "Wind": 0.122,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 1.624,
+       "Gas": 4.391,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.849,
+       "Wind": 9.972,
+       "Nuclear": 0.0,
+       "Batteries": 4.031,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 8450.234,
+      "total_cost_pct": 26.54
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "step_final",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31545.299,
+      "average_cost_per_mwh": 125.181,
+      "generation_share_pct": {
+       "Coal": 17.483,
+       "Gas": 9.991,
+       "Hydrogen": 0.0,
+       "Hydro": 6.329,
+       "Solar": 15.572,
+       "Wind": 50.625,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.609,
+       "Gas": 16.99,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.693,
+       "Wind": 42.03,
+       "Nuclear": 0.0,
+       "Batteries": 13.928,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.427
+     },
+     "total_cost_musd": 31839.573,
+     "change_vs_base": {
+      "annual_cost_musd": -605.109,
+      "annual_cost_pct": -1.882,
+      "average_cost_per_mwh": -2.2932,
+      "generation_share_pp": {
+       "Coal": -0.095,
+       "Gas": 0.204,
+       "Hydrogen": 0.0,
+       "Hydro": 0.03,
+       "Solar": -0.093,
+       "Wind": -0.046,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.089,
+       "Gas": 0.549,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.269,
+       "Wind": -0.441,
+       "Nuclear": 0.0,
+       "Batteries": -8.545,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -608.146,
+      "total_cost_pct": -1.8742
+     },
+     "checks": {
+      "run_id": "50188087680",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.3e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "AEMO's Step Change demand from the final 2026 ISP traces instead of the draft's, which CSIRO used: the point C14's low and high are compared with.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "demand from AEMO's 2026 ISP Step Change forecast (final traces, POE50, 2049-50, 252.0 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 32,223 up and 33,477 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "model_commit": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "cd86e673e53636b7ed4e08d27e7a907f948db941"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C14/step_final",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "run_test_file_sha256": "09b3914e09ca931910856eb99c9c5fa045a1ef2ff9cbaecb8a5aafd37057c19f",
+      "nuc_run": "50188087680"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.1,
+       "Gas": 0.2,
+       "Solar": -0.09,
+       "Wind": -0.05
+      },
+      "text": "generation share: gas +0.2 points, coal −0.1 points, solar −0.09 points, wind −0.05 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50187852432",
+  "date": "18 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C14:step_final",
+   "C14:low",
+   "C14:high"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C14 low": {
+   "why": [
+    "covers its kind (swapping data)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C14 high": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C14 step_final": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C14 high",
+    "total_cost_pct": 24.1684
+   },
+   {
+    "case": "C14 low",
+    "total_cost_pct": -17.9167
+   },
+   {
+    "case": "C14 step_final",
+    "total_cost_pct": -1.8742
+   }
+  ]
+ }
+}
