@@ -15,8 +15,9 @@ methods, "Price setter by fuel type"):
 
 Two differences from the AER, both shown in the page's method note: loads are shown as their own groups
 ("Charging and pumping" for batteries and pumped hydro taking power, "Other loads" for the rest), as AEMO's
-Quarterly Energy Dynamics shows battery charging; and Basslink, the Victoria-Tasmania link, which makes
-energy offers like a generator, is its own group where the AER leaves interconnectors out. The whole NEM
+Quarterly Energy Dynamics shows battery charging; and Basslink, the Victoria-Tasmania link, which made
+energy offers like a generator until it became a regulated link on 1 July 2026 (AEMO's records name no
+Basslink offer after June 2026), is its own group where the AER leaves interconnectors out. The whole NEM
 is the five regions' shares averaged, each region weighing the same, as AEMO's quarterly figures do.
 
 Where AEMO re-ran a region's interval because its constraints couldn't all be met (an over-constrained
@@ -70,7 +71,8 @@ METHOD = ("From AEMO's records of the offers that set each region's energy price
           "engine's tie-break helpers and network constraints are left out); each fuel among an interval's "
           "price-setting offers counts once; each fuel's share is its count over all the counts. Unlike the AER, "
           "batteries charging and pumped hydro pumping are shown as their own group, as are other loads, and "
-          "Basslink, the Victoria-Tasmania link, which makes offers like a generator. The whole NEM is the five "
+          "Basslink, the Victoria-Tasmania link, which made offers like a generator until it became a regulated "
+          "link on 1 July 2026. The whole NEM is the five "
           "regions' shares averaged. Where AEMO re-ran a region's interval because its constraints couldn't all "
           "be met, the re-run's price setters are used. Intervals whose price AEMO changed after dispatch "
           "(administered pricing, the market price cap or floor) or in which the market was suspended are left "
