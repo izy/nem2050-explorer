@@ -50,7 +50,8 @@ UNION ALL SELECT 'BATT1', 'GEN', t, 100.0, 0.0, 50.0,
 UNION ALL SELECT 'BATT1', 'LOAD', t, 100.0, 100.0, 0.0, 0.0 FROM ({ivals})
 UNION ALL SELECT 'PUMP1', 'LOAD', t, 200.0, 200.0, 0.0, 0.0 FROM ({ivals})
 UNION ALL SELECT 'W/HOE#1', 'GEN', t, 250.0, 250.0, 0.0, 0.0 FROM ({ivals})
-UNION ALL SELECT 'NOWHERE1', 'GEN', t, 10.0, 10.0, 0.0, 0.0 FROM ({ivals})"""
+UNION ALL SELECT 'NOWHERE1', 'GEN', t, 10.0, 10.0, 0.0, 0.0 FROM ({ivals})
+UNION ALL SELECT 'DRX1', 'GEN', t, 5.0, 5.0, 0.0, 0.0 FROM ({ivals})"""
     per = f"""SELECT {tday} AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE, DIRECTION, t AS INTERVAL_DATETIME,
                      1 AS PERIODID, MAXAVAIL, b1 AS BANDAVAIL1, b2 AS BANDAVAIL2, b3 AS BANDAVAIL3, 0.0 AS BANDAVAIL4,
                      0.0 AS BANDAVAIL5, 0.0 AS BANDAVAIL6, 0.0 AS BANDAVAIL7, 0.0 AS BANDAVAIL8, 0.0 AS BANDAVAIL9,
@@ -67,11 +68,11 @@ UNION ALL SELECT 'NOWHERE1', 'GEN', t, 10.0, 10.0, 0.0, 0.0 FROM ({ivals})"""
     write(f"""SELECT CAST(SETTLEMENTDATE AS TIMESTAMP) AS SETTLEMENTDATE, u.DUID, 'ENERGY' AS BIDTYPE, u.DIRECTION,
                      {", ".join(f"(day(SETTLEMENTDATE) * 100 + {k}) * (CASE WHEN u.DIRECTION = 'LOAD' THEN -1 ELSE 1 END) AS PRICEBAND{k}" for k in range(1, 11))},
                      {lc} AS LASTCHANGED
-              FROM ({days}), (VALUES ('COAL1', 'GEN'), ('BATT1', 'GEN'), ('BATT1', 'LOAD'), ('PUMP1', 'LOAD'), ('W/HOE#1', 'GEN'), ('NOWHERE1', 'GEN')) u(DUID, DIRECTION)""",
+              FROM ({days}), (VALUES ('COAL1', 'GEN'), ('BATT1', 'GEN'), ('BATT1', 'LOAD'), ('PUMP1', 'LOAD'), ('W/HOE#1', 'GEN'), ('NOWHERE1', 'GEN'), ('DRX1', 'GEN')) u(DUID, DIRECTION)""",
           "BIDDAYOFFER_D", "month=2026-11")
     month = "SELECT TIMESTAMP '2026-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
     write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, DUID, 0 AS INTERVENTION, mw AS TOTALCLEARED, {lc} AS LASTCHANGED FROM ({month}),
-              (VALUES ('COAL1', 500.0), ('PUMP1', 120.0), ('W/HOE#1', 0.0), ('OTHER9', 77.0)) u(DUID, mw)
+              (VALUES ('COAL1', 500.0), ('PUMP1', 120.0), ('W/HOE#1', 0.0), ('OTHER9', 77.0), ('DRX1', 5.0)) u(DUID, mw)
               UNION ALL SELECT t, 1, 'BATT1', 0, CASE WHEN t <= TIMESTAMP '2026-11-01 08:00:00' THEN -40.0 ELSE 80.0 END, {lc} FROM ({month})
               UNION ALL SELECT TIMESTAMP '2026-11-01 00:05:00', 1, 'COAL1', 1, 999.0, {lc}""", "DISPATCHLOAD", "month=2026-11")
     write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, r AS REGIONID, 0 AS INTERVENTION, p AS RRP, {lc} AS LASTCHANGED FROM ({month}),
@@ -80,10 +81,11 @@ UNION ALL SELECT 'NOWHERE1', 'GEN', t, 10.0, 10.0, 0.0, 0.0 FROM ({ivals})"""
     write("""SELECT * FROM (VALUES ('COAL1', 'NSW1', 'GENERATOR', 'BAYS', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
                                   ('BATT1', 'SA1', 'BIDIRECTIONAL', 'BIGB', 'P2', TIMESTAMP '2024-06-03', TIMESTAMP '2999-12-31'),
                                   ('PUMP1', 'QLD1', 'LOAD', 'WIVP', 'P3', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
-                                  ('W/HOE#1', 'QLD1', 'GENERATOR', 'WIVH', 'P3', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
+                                  ('W/HOE#1', 'QLD1', 'GENERATOR', 'WIVH', 'P3', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('DRX1', 'NSW1', 'LOAD', 'DRS', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
               v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-12")
     write(f"""SELECT * FROM (VALUES ('BAYS', 'Coal Station', {lc}), ('BIGB', 'Big Battery', {lc}), ('WIVP', 'Pumps', {lc}),
-                                   ('WIVH', 'Hydro Station', {lc})) v(STATIONID, STATIONNAME, LASTCHANGED)""", "STATION", "snapshot=2026-12")
+                                   ('WIVH', 'Hydro Station', {lc}), ('DRS', 'DR Site', {lc})) v(STATIONID, STATIONNAME, LASTCHANGED)""", "STATION", "snapshot=2026-12")
     write(f"""SELECT * FROM (VALUES ('P1', 'First Energy Pty Ltd', {lc}), ('P2', 'Second Storage Pty Ltd', {lc}),
                                    ('P3', 'Third Water Pty Ltd', {lc})) v(PARTICIPANTID, NAME, LASTCHANGED)""", "PARTICIPANT", "snapshot=2026-12")
     write("""SELECT * FROM (VALUES ('COAL1', 'G1', TIMESTAMP '2000-01-01', 1), ('BATT1', 'G2', TIMESTAMP '2000-01-01', 1),
@@ -132,7 +134,7 @@ class Month(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         make_bid_raw(cls.tmp.name)
-        cls.files, cls.units, cls.skipped = bids.build_month(cls.tmp.name, "2026-11", "now", build.credit)
+        cls.files, cls.units, cls.skipped, cls.latest = bids.build_month(cls.tmp.name, "2026-11", "now", build.credit)
 
     @classmethod
     def tearDownClass(cls):
@@ -140,7 +142,7 @@ class Month(unittest.TestCase):
 
     def test_one_file_per_unit_and_per_region(self):
         self.assertEqual(sorted(self.files), ["bids/price/nsw/2026-11.json", "bids/price/qld/2026-11.json", "bids/price/sa/2026-11.json",
-                                              "bids/unit/batt1/2026-11.json", "bids/unit/coal1/2026-11.json",
+                                              "bids/unit/batt1/2026-11.json", "bids/unit/coal1/2026-11.json", "bids/unit/drx1/2026-11.json",
                                               "bids/unit/pump1/2026-11.json", "bids/unit/w-hoe-1/2026-11.json"])
         self.assertEqual(self.skipped, [{"kind": "bids", "unit": "NOWHERE1", "month": "2026-11", "why": "no region in AEMO's registration records"}])
         for k in self.files:
@@ -175,6 +177,11 @@ class Month(unittest.TestCase):
         p = self.files["bids/unit/pump1/2026-11.json"]
         self.assertEqual((p["target"][0], sorted(p["bids"])), (-120, ["LOAD"]), "a load's consumption turned round")
         self.assertEqual(self.files["bids/unit/w-hoe-1/2026-11.json"]["target"][0], 0)
+        d = self.files["bids/unit/drx1/2026-11.json"]
+        self.assertEqual((d["target"][0], sorted(d["bids"]), d["type"], d["demand_response"]), (5, ["GEN"], "LOAD", True),
+                         "a demand response unit's cut stays above zero")
+        self.assertEqual([self.files[f"bids/unit/{k}/2026-11.json"]["demand_response"] for k in ("coal1", "batt1", "pump1")],
+                         [False, False, False])
 
     def test_prices_by_region(self):
         n = self.files["bids/price/nsw/2026-11.json"]
@@ -191,7 +198,7 @@ class OldMonth(unittest.TestCase):
     def test_before_five_minute_settlement_and_a_load_without_direction(self):
         with tempfile.TemporaryDirectory() as t:
             make_old_month(t)
-            files, units, _ = bids.build_month(t, "2019-11", "now", build.credit)
+            files, units, _, _ = bids.build_month(t, "2019-11", "now", build.credit)
             v = files["bids/price/vic/2019-11.json"]
             self.assertEqual((len(v["trading_price"]), v["trading_price"][0], v["price"][0]), (1440, 42, 40))
             self.assertEqual(sorted(files["bids/unit/oldl1/2019-11.json"]["bids"]), ["LOAD"])
@@ -207,11 +214,12 @@ class Run(unittest.TestCase):
             make_bid_raw(raw.root)
             self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {})
             rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-06", "2026-11"], now=NOW)
-            self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 4, "price": 3}))
+            self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 5, "price": 3}))
             idx = json.loads(site.get_bytes("bids/units.json"))
-            self.assertEqual(sorted(idx["units"]), ["batt1", "coal1", "pump1", "w-hoe-1"])
+            self.assertEqual(sorted(idx["units"]), ["batt1", "coal1", "drx1", "pump1", "w-hoe-1"])
             self.assertEqual(idx["units"]["coal1"]["first"], "2026-11")
             self.assertEqual(idx["gap"], ["2021-03", "2024-07"])
+            self.assertEqual(idx["latest_day"], "2026-11-30", "the newest day with a dispatch target")
             self.assertIn("no final bids for March 2021 to July 2024", idx["gap_note"])
             self.assertTrue(all(build.SITE_KEYS.match(k) for k in site.list("")))
 
@@ -229,7 +237,7 @@ class Wording(unittest.TestCase):
     def test_no_motive_words_in_what_the_bid_files_say(self):
         with tempfile.TemporaryDirectory() as t:
             make_bid_raw(t)
-            files, _, _ = bids.build_month(t, "2026-11", "now", build.credit)
+            files, _, _, _ = bids.build_month(t, "2026-11", "now", build.credit)
         texts = [v for f in files.values() for k, v in f.items() if isinstance(v, str)]
         texts += [bids.GAP_NOTE, bids.WORDS]
         for text in texts:

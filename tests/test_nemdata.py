@@ -109,12 +109,16 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "index.html", "links.html", "prices.html", "publish.html"])
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "prices.html", "publish.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            self.assertNotIn('name="robots"', html, p.name)
+            if p.name == "bids.html":  # unlinked and kept out of search engines until it goes public with the corrections address
+                self.assertIn('<meta name="robots" content="noindex">', html)
+            else:
+                self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
-            own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"]}.get(p.name, [])
+            own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
+                   "bids.html": ["bids.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in own], p.name)
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
@@ -278,6 +282,21 @@ console.log(JSON.stringify({
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn(".now-table thead th.num { white-space: normal; }", css, "the column headings may wrap")
         self.assertIn("@media (max-width: 360px)", css)
+
+    def test_bid_page_says_what_not_why(self):
+        motive = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
+                            r"profiteer\w*|suspicious|deliberately|in order to|to drive up prices)\b", re.I)
+        html = (PUBLIC / "bids.html").read_text(encoding="utf-8")
+        js = (PUBLIC / "assets" / "bids.js").read_text(encoding="utf-8")
+        for name, text in (("bids.html", html), ("bids.js", js)):
+            self.assertIsNone(motive.search(text), name)
+        self.assertIn("This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", html)
+        self.assertIn("no final bids for March 2021 to July 2024", html)
+        self.assertIn("It is not the company's income.", html)
+        headline = js[js.index("  function describe(s) {"):js.index("  function info() {")]
+        self.assertNotIn("company", headline, "headlines and sentences never name a company")
+        for word in ("pointermove", "mousemove", "mouseover", "onpointer"):
+            self.assertNotIn(word, js, "no hover")
 
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
