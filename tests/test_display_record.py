@@ -113,6 +113,9 @@ class Record(unittest.TestCase):
         self.assertEqual((y["black_coal"]["capacity_factor_pct"], y["black_coal"]["share_of_time_generating_pct"]), (60.0, 100.0),
                          "the older copy of one reading (999 MW) doesn't count")
         self.assertEqual(y["black_coal"]["energy_gwh"], 2628.0)
+        self.assertEqual((y["black_coal"]["average_capacity_mw"], y["black_coal"]["units"], y["_months"]), (500.0, 1, 12),
+                         "the fleet's capacity over the year")
+        self.assertEqual(y["wind"]["average_capacity_mw"], round(100 * 214 / 365, 1), "running June to December: 214 of the year's 365 days")
         self.assertEqual(y["brown_coal"]["capacity_factor_pct"], 100.0)
         self.assertEqual(y["wind"]["capacity_factor_pct"], round(100 * 25 * 0.75 / 100, 1), "full months only: June to December")
         self.assertEqual(y["wind"]["share_of_time_generating_pct"], 75.0)
