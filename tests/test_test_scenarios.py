@@ -30,6 +30,12 @@ def traces_built(case) -> bool:
     return (traces.default_dir() / traces.file_name(str(case.get("weather_year") or "2011"), step, method)).exists()
 
 
+
+def demand_built(case) -> bool:
+    import demand
+    return (demand.default_dir() / demand.file_name(case["demand"], str(case.get("weather_year") or "2011"))).exists()
+
+
 class Definitions(unittest.TestCase):
     def setUp(self):
         self.tests = ov.load()
@@ -48,8 +54,14 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces"),
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("regions") or c.get("demand"),
                                     f"{tid} {name} changes nothing")
+                if c.get("demand"):
+                    import demand
+                    demand.check_spec(c["demand"])
+                if c.get("compare_with"):
+                    self.assertIn(c["compare_with"], t["cases"], f"{tid} {name}: compare_with names no case")
+                    self.assertTrue(ov.run_ready(t["cases"][c["compare_with"]]), f"{tid} {name}: compare_with is not run-ready")
                 for ch in c["changes"]:
                     kinds = [k for k in ov.CHANGE_KINDS if k in ch]
                     self.assertTrue(len(kinds) == 1 or "scalar" in ch or "rate_by_tech" in ch, f"{tid} {name}: {ch}")
@@ -137,7 +149,7 @@ class AgainstData(unittest.TestCase):
         for tid, t in tests["tests"].items():
             for name in t["cases"]:
                 c = ov.get_case(tests, tid, name)
-                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)):
+                if not ov.run_ready(c) or (c.get("traces") and not traces_built(c)) or (c.get("demand") and not demand_built(c)):
                     continue
                 sv = ov.apply_scalars(c, self.sv)
                 sem.scenario_param_data(self.raw, "Ren70", case=c, sv=sv)
@@ -266,6 +278,32 @@ class NuclearStartDate(unittest.TestCase):
             self.assertTrue(ov.run_ready(c), name)
             self.assertEqual(c["changes"], low["changes"], name)
             self.assertEqual(c["model"], dict(low.get("model") or {}, max_new_capacity_mw={"techs": ["NucLarge", "NucSMR"], "mw": mw}), name)
-            self.assertEqual(c["intent"]["expected_cost"], "up", name)
+            # Against the base (not against C02 low), as the input gate judges: nuclear allowed, the first
+            # plants forced, cheaper and a new limit, so either direction.
+            self.assertEqual(c["intent"]["expected_cost"], "either", name)
+            self.assertEqual(set(c["intent"]["kinds"]), set(low["intent"]["kinds"]) | {"changing a limit"}, name)
             self.assertIn("changing a limit", c["intent"]["kinds"], name)
             self.assertIn("CSIRO's setting: no limit", c["note"], name)
+
+
+class NuclearWaste(unittest.TestCase):
+    """Nuclear waste and decommissioning, one way: two published fees on nuclear's running cost."""
+
+    def test_fees_and_cases(self):
+        us = 1.0 * 1.556  # US$1/MWh (1.0 mill/kWh) at the Reserve Bank's 16 Dec 2026 rate
+        se = 125.0 * 125.94 / 123.41 * 1.672 / 11.3685  # 12.5 ore/kWh, CPI Sep 2024 -> Sep 2026, SEK -> EUR -> AUD
+        self.assertAlmostEqual(us, 1.556, places=3)
+        self.assertAlmostEqual(se, 18.76, places=2)
+        T = ov.load()["tests"]
+        for test, base in (("C01", "csiro"), ("C02", "low")):
+            b = T[test]["cases"][base]
+            for key, fee in (("us", us), ("sweden", se)):
+                c = T[test]["cases"][f"{base}_waste_{key}"]
+                self.assertTrue(ov.run_ready(c))
+                self.assertEqual(c["changes"][:-1], b["changes"])
+                last = c["changes"][-1]
+                self.assertEqual((last["param"], last["index"]), ("ElecConvVariableOM", {"keys": ["NucLarge", "NucSMR"]}))
+                self.assertAlmostEqual(last["value"], 5.33 + fee, places=2)
+                self.assertEqual(c.get("model"), b.get("model"))
+                self.assertIn("can only raise the cost", c["label"])
+                self.assertEqual(c["intent"]["expected_cost"], "either")

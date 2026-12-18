@@ -20,6 +20,8 @@
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  // A date typed into the address: kept only if it reads as one, and then written the usual way.
+  const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z")) ? addDays(s, 0) : null);
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
   const quarterStart = (iso) => `${iso.slice(0, 4)}-${String(Math.floor((Number(iso.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
@@ -190,7 +192,16 @@
       while (li >= 0 && f.weighted[li] == null) li -= 1;
       lastKnown.set(r, li >= 0 ? addDays(f.first_day, li) : `${span.last}-01`);
     }
-    end = stop && stop <= lastDay(r) ? stop : lastDay(r);
+    // A year asked for that ends before the prices begin shows the first year instead, with a note.
+    const first = `${span.first}-01`;
+    let asked = asDay(stop), note = "";
+    if (asked && asked < first) {
+      asked = addDays(first, 364);
+      note = `Prices for ${REGIONS[region]} here begin on ${fmtDate(first)}.`;
+    }
+    $("datenote").textContent = note;
+    $("datenote").hidden = !note;
+    end = asked && asked <= lastDay(r) ? asked : lastDay(r);
     const start = addDays(end, -364);
     history.replaceState(null, "", `#${region}/${end}`);
     const from = quarterStart(addDays(start, -6));
@@ -227,7 +238,7 @@
     $("earlier").onclick = () => show(region, addDays(end, -365));
     $("later").onclick = () => show(region, addDays(end, 365));
     const [r, dd] = (location.hash.slice(1) || "").split("/");
-    await show(REGIONS[r] ? r : "nsw", /^\d{4}-\d{2}-\d{2}$/.test(dd || "") ? dd : null);
+    await show(REGIONS[r] ? r : "nsw", dd);
     let t = 0;
     window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => rows && draw(), 150); });
   }

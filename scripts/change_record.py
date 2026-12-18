@@ -87,6 +87,7 @@ PARAMS = {
     "FuelPrice": ("cost", "fuel price"),
     "FOAKProjCapCost": ("cost", "first-of-a-kind project cost"),
     "IBRRemediationCost": ("cost", "system strength cost"),
+    "ElecConvVariableOM": ("cost", "variable running cost"),
     "ElecConvCapCostConversion": ("cost", "annual capital charge"),
     "ElecStoCapCostConversion": ("cost", "storage annual capital charge"),
     "ElecConvEconomicLife_Yrs": ("life", "economic life"),
@@ -122,6 +123,9 @@ MODEL_OPTIONS = {  # extensions.py option: (kind, text from its value)
     "max_new_capacity_mw": ("limit:tightened", lambda v: f"new {', '.join(TECH.get(t, t) for t in v['techs'])} "
                                                          f"capped at {v['mw'] / 1000:g} GW in total"),
     "copperplate_within_states": ("limit:relaxed", lambda v: "links within each state unlimited and lossless"),
+    "min_inertia": ("limit:tightened", lambda v: "a minimum of inertia in each state every period ("
+                    + ", ".join(f"{s} {x:,.0f}" for s, x in v["mws"].items()) + " MWs), met by synchronous plant "
+                    f"or by inertia bought at {float(v['price']):,.0f} $ per MWs a year"),
 }
 REL = 1e-9  # a value counts as changed when it moves by more than this, relatively
 
@@ -189,6 +193,17 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         items.append({"kind": kind, "text": text, "count": count, "inputs": sorted(set(inputs))})
         used.update(inputs)
 
+    # Each state as one region (C10 aggregated): structural, one item for every input it moves.
+    if case.get("regions"):
+        if case.get("changes") or case.get("model") or case.get("weather_year"):
+            add("unknown", "regions pooled together with other changes (not built: check)", 1, list(diff))
+            return items
+        n = sum(len(d) for d in diff.values())
+        add("data:swapped", "each state run as one region in place of 15 sub-regions: demand, wind and solar "
+            "traces and limits, hydro, storage and the links between states pooled by state "
+            f"(structural: {n:,} values in {len(diff)} inputs)", 1, list(diff))
+        return items
+
     # Weather year and time steps: structural, not listed number by number.
     weather = [p for p in diff if PARAMS.get(p, ("",))[0] == "weather"]
     years = case.get("weather_years")
@@ -213,6 +228,18 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         add("data:swapped", f"traces at the same {case['traces'].get('step_hours'):g} h steps, made by "
             f"{case['traces'].get('method')} of each step's half-hours (structural: "
             f"{sum(len(diff[p]) for p in weather):,} values)", 1, weather)
+    if case.get("demand"):
+        # C14: AEMO's demand for another scenario in place of CSIRO's (change T6). A data swap.
+        dw = [p for p in ("ElecDemand", "PeakDemand") if p in diff and p not in used]
+        log = case.get("demand_log") or {}
+        name = log.get("scenario_name") or case["demand"].get("scenario")
+        former = f" (formerly {log['former_name']})" if log.get("former_name") else ""
+        if dw:
+            add("data:swapped", f"demand from AEMO's 2026 ISP {name}{former} forecast (final traces, "
+                f"POE{log.get('poe', case['demand'].get('poe', 50))}, {log.get('financial_year', '2049-50')}"
+                + (f", {log['nem_twh']:.1f} TWh" if log.get("nem_twh") else "")
+                + ") in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped "
+                f"(structural: {sum(len(diff[p]) for p in dw):,} values)", 1, dw)
 
     # Forced builds: existing capacity placed where a first-of-a-kind project is sized, and paid for.
     foak = {k for k, v in pd1.get("FOAKProjCap", {}).items() if float(v) > 0}

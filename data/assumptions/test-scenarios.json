@@ -3657,6 +3657,122 @@
       "fossil_share": "off",
       "carbon_price": 85.0
      }
+    },
+    "csiro_waste_us": {
+     "label": "Nuclear allowed at CSIRO's costs, plus the US Nuclear Waste Fund fee on nuclear's running cost ($1.56 per MWh, from CSIRO's $5.33 to $6.89): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by the US Nuclear Waste Fund fee, $1.56 per MWh, for nuclear waste, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 6.886
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C01 csiro, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+    },
+    "csiro_waste_sweden": {
+     "label": "Nuclear allowed at CSIRO's costs, plus Sweden's fee for a new nuclear programme on nuclear's running cost ($18.76 per MWh, from CSIRO's $5.33 to $24.09): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 24.09
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C01 csiro, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
     }
    }
   },
@@ -5750,8 +5866,8 @@
      "label": "C02 low (large-scale nuclear at 6,700 $/kW), with no nuclear beyond CSIRO's first plants by 2050: first deployment from 2040 (GenCost 2023-24)",
      "intent": {
       "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), but no new nuclear beyond CSIRO's first plants (2.6 GW) by 2050: GenCost 2023-24 found the earliest deployment would be from 2040, with 4 to 6 years of construction before full operation, and CSIRO builds its first projects one after the other, so only the first plants run by 2050.",
-      "expected_cost": "up",
-      "rule": "adds a limit: so up (or no change if it doesn't bind)",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
       "kinds": [
        "adding an option",
        "changing a limit",
@@ -5822,8 +5938,8 @@
      "label": "C02 low (large-scale nuclear at 6,700 $/kW), with nuclear by 2050 at most 13.3 GW: the Coalition's programme as modelled by Frontier Economics (Dec 2024)",
      "intent": {
       "label": "Nuclear allowed at 6,700 $/kW (the C02 low case), with new nuclear beyond CSIRO's first plants limited to 10.7 GW, so at most 13.3 GW by 2050: the programme Frontier Economics modelled for the Coalition (December 2024), from about 1 GW in 2035-36 to 13.3 GW by 2048-49.",
-      "expected_cost": "up",
-      "rule": "adds a limit: so up (or no change if it doesn't bind)",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and adds a limit: so either direction",
       "kinds": [
        "adding an option",
        "changing a limit",
@@ -5889,6 +6005,150 @@
       }
      },
      "note": "No nuclear before about 2040, the other direction: the fastest published Australian programme. Frontier Economics, 'Economic analysis of including nuclear power in the NEM' (13 Dec 2024), about 1 GW in FY2036 rising to 13.3 GW by FY2049 (as reported by RenewEconomy). Expected not to bind: no run so far builds more than 4.9 GW of nuclear. CSIRO's setting: no limit."
+    },
+    "low_waste_us": {
+     "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus the US Nuclear Waste Fund fee on nuclear's running cost ($1.56 per MWh, from CSIRO's $5.33 to $6.89): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), and nuclear's running cost raised by the US Nuclear Waste Fund fee, $1.56 per MWh, for nuclear waste, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 6.886
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+    },
+    "low_waste_sweden": {
+     "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus Sweden's fee for a new nuclear programme on nuclear's running cost ($18.76 per MWh, from CSIRO's $5.33 to $24.09): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 24.09
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
     }
    }
   },
@@ -8371,21 +8631,85 @@
      ],
      "requires": []
     },
-    "constraint": {
-     "label": "A minimum synchronous or grid-forming capacity per region",
+    "inertia_secure_new": {
+     "label": "A minimum of inertia in each state at AEMO's secure levels; any shortfall met by new synchronous condensers with flywheels ($7,600 per MWs a year)",
      "intent": {
-      "label": "A minimum of synchronous or grid-forming capacity in each region.",
+      "label": "Each state must have AEMO's secure level of inertia every period (as if it could be cut off from the rest of the grid), from the synchronous plant running there or from new synchronous condensers with flywheels at $7,600 per MWs a year.",
       "expected_cost": "up",
       "rule": "adds or tightens a limit: so cost cannot be lower",
       "kinds": [
        "changing a limit"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "A new constraint and its regional minimums"
-     ]
+     "requires": [],
+     "model": {
+      "min_inertia": {
+       "mws": {
+        "NSW": 12500,
+        "QLD": 13700,
+        "SA": 5600,
+        "TAS": 3800,
+        "VIC": 15400
+       },
+       "h": {
+        "USCBlack": 3.7,
+        "USCBlackCCS": 3.7,
+        "CCGTgas": 5.05,
+        "CCGTgasCCS": 5.05,
+        "OCGTgas": 6.75,
+        "RecipGas": 1.6,
+        "RecipH2": 1.6,
+        "NucLarge": 4.07,
+        "NucSMR": 4.07,
+        "hydro": 2.5,
+        "pumped_hydro": 2.5
+       },
+       "price": 7600
+      }
+     },
+     "note": "The dearer end. Minimums: AEMO's secure inertia levels (NSW 12,500, Queensland 13,700, SA 5,600, Tasmania 3,800, Victoria 15,400 MWs), which apply when a region may be cut off; all five at once is the strictest reading. Inertia bought: a new synchronous condenser with a flywheel, built for inertia alone. AEMO, 2024 Inertia Report (2 December 2024), Table 1, for each region from December 2024 to December 2034. Inertia per MW of synchronous plant (H, seconds): the middle of each range in ERCOT's fleet survey (Inertia: Basic Concepts and Impacts on the ERCOT Grid, 2018, Table 1): coal 2.9-4.5, combined cycle 1.1-9, combustion turbine 1-12.5, reciprocating engine 1.1-2.1, nuclear 3.8-4.34, hydro 2-3 (also used for pumped hydro); we found no Australian table by technology. Coal, combined-cycle gas and nuclear run every period in CSIRO's model, so all their capacity counts; open-cycle gas, engines, hydro and pumped hydro count by what they produce or pump; batteries, wind and solar count nothing. Inertia cost per MWs a year: HoustonKemp for the AEMC, Evaluating market designs for inertia services (December 2024), Table 3.1 (money year not stated). CSIRO's 60.5 $/kW system strength cost on wind and solar stays. CSIRO's setting: no minimum; system strength priced only by that cost."
+    },
+    "inertia_allocation_flywheel": {
+     "label": "A minimum of inertia in each state at AEMO's shares for a connected grid; any shortfall met by flywheels on condensers built for system strength ($170 per MWs a year)",
+     "intent": {
+      "label": "Each state must have its share of AEMO's inertia level for the connected grid every period (Tasmania its satisfactory level), from the synchronous plant running there or from flywheels added to synchronous condensers built for system strength, at $170 per MWs a year.",
+      "expected_cost": "up",
+      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "model": {
+      "min_inertia": {
+       "mws": {
+        "NSW": 9600,
+        "QLD": 10500,
+        "SA": 4300,
+        "TAS": 3200,
+        "VIC": 11800
+       },
+       "h": {
+        "USCBlack": 3.7,
+        "USCBlackCCS": 3.7,
+        "CCGTgas": 5.05,
+        "CCGTgasCCS": 5.05,
+        "OCGTgas": 6.75,
+        "RecipGas": 1.6,
+        "RecipH2": 1.6,
+        "NucLarge": 4.07,
+        "NucSMR": 4.07,
+        "hydro": 2.5,
+        "pumped_hydro": 2.5
+       },
+       "price": 170
+      }
+     },
+     "note": "The cheaper end. Minimums: AEMO's inertia sub-network allocations for the connected grid (NSW 9,600, Queensland 10,500, SA 4,300, Victoria 11,800 MWs; Tasmania has none, so its satisfactory level, 3,200). Inertia bought: a flywheel added while a synchronous condenser is built for system strength, the condensers CSIRO's 60.5 $/kW cost already pays for. AEMO, 2024 Inertia Report (2 December 2024), Table 1, for each region from December 2024 to December 2034. Inertia per MW of synchronous plant (H, seconds): the middle of each range in ERCOT's fleet survey (Inertia: Basic Concepts and Impacts on the ERCOT Grid, 2018, Table 1): coal 2.9-4.5, combined cycle 1.1-9, combustion turbine 1-12.5, reciprocating engine 1.1-2.1, nuclear 3.8-4.34, hydro 2-3 (also used for pumped hydro); we found no Australian table by technology. Coal, combined-cycle gas and nuclear run every period in CSIRO's model, so all their capacity counts; open-cycle gas, engines, hydro and pumped hydro count by what they produce or pump; batteries, wind and solar count nothing. Inertia cost per MWs a year: HoustonKemp for the AEMC, Evaluating market designs for inertia services (December 2024), Table 3.1 (money year not stated). CSIRO's 60.5 $/kW system strength cost on wind and solar stays. CSIRO's setting: no minimum; system strength priced only by that cost."
     }
    }
   },
@@ -8802,9 +9126,9 @@
      }
     },
     "aggregated": {
-     "label": "5 regions, with demand, traces and resources aggregated",
+     "label": "5 regions: each state's demand, wind and solar, hydro, storage and links pooled into one region",
      "intent": {
-      "label": "5 regions instead of 15, with demand and resources added together.",
+      "label": "5 regions instead of 15: each state run as one region, with its demand, wind and solar traces and limits, hydro, storage and links between states pooled.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
@@ -8813,9 +9137,11 @@
       "written": "2026-12-14"
      },
      "changes": [],
-     "requires": [
-      "Demand, traces, resource limits and transmission aggregated from 15 regions to 5"
-     ]
+     "requires": [],
+     "regions": {
+      "aggregate": "states"
+     },
+     "note": "CSIRO's 15 sub-regions pooled into its 5 states (models/pyomo/regions.py). CSIRO's earlier 5-region model gave a system cost 16-20% lower (Graham et al. 2025, section 3.2), but its aggregated data are not published with SEM v5, so this pooling is ours: demand, resource limits, hydro and storage summed; wind and solar traces, costs and peak contributions weighted by each sub-region's resource limit; other costs averaged where the technology may be built; links between states summed, at the cheapest link's cost. Each state's results sit under its sub-region with the most demand (SNW, SQ, CSA, TAS, MEL). CSIRO's setting: 15 sub-regions. C10 low keeps the 15 sub-regions' traces and limits and removes only the network inside each state."
     }
    }
   },
@@ -12044,36 +12370,63 @@
    "assumption": "Demand and electrification",
    "cases": {
     "low": {
-     "label": "AEMO Progressive Change demand",
+     "label": "AEMO Slower Growth demand (formerly Progressive Change), final 2026 ISP",
      "intent": {
-      "label": "AEMO's Progressive Change demand instead of Step Change.",
+      "label": "AEMO's Slower Growth demand (formerly Progressive Change) instead of Step Change, both from AEMO's final 2026 ISP traces.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
        "swapping data"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "AEMO's demand traces for this scenario, loaded and checked"
-     ]
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "slower_growth"
+     },
+     "compare_with": "step_final"
     },
     "high": {
-     "label": "AEMO Green Energy demand",
+     "label": "AEMO Accelerated Transition demand (formerly Green Energy), final 2026 ISP",
      "intent": {
-      "label": "AEMO's Green Energy demand instead of Step Change.",
+      "label": "AEMO's Accelerated Transition demand (formerly Green Energy) instead of Step Change, both from AEMO's final 2026 ISP traces.",
       "expected_cost": "either",
       "rule": "swaps data: so either direction",
       "kinds": [
        "swapping data"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-18"
      },
      "changes": [],
-     "requires": [
-      "AEMO's demand traces for this scenario, loaded and checked"
-     ]
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "accelerated_transition"
+     },
+     "compare_with": "step_final"
+    },
+    "step_final": {
+     "label": "AEMO Step Change demand from the final 2026 ISP (CSIRO used the draft's)",
+     "intent": {
+      "label": "AEMO's Step Change demand from the final 2026 ISP traces instead of the draft's, which CSIRO used: the point C14's low and high are compared with.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "Demand built by scripts/build_demand.py from AEMO's 2026 ISP sub-regional traces: operational demand (OPSO_MODELLING), POE50, financial year 2049-50, reference year = weather year, each 2-hour period the last of its four half-hours as SEM samples. CSIRO's own demand is the Draft 2026 ISP's Step Change; the final traces move demand between sub-regions, so low and high are compared with step_final, the final Step Change built the same way, and the difference is the scenario alone. AEMO renamed two scenarios for the 2026 ISP: Progressive Change is now Slower Growth, Green Energy is now Accelerated Transition.",
+     "demand": {
+      "source": "aemo-isp2026",
+      "scenario": "step_change"
+     }
     }
    }
   },

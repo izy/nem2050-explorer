@@ -398,6 +398,7 @@ class EarlyFiguresTests(unittest.TestCase):
         self.assertTrue(all(not c["problems"] for c in r["compared"]), r["compared"])
         self.assertEqual(compared["DISPATCHPRICE"]["rows_matched"], 240 * 5)  # the archive here has no intervention run
         self.assertEqual(compared["DISPATCH_UNIT_SCADA"]["missing_output_share"], 0)
+        self.assertEqual(compared["DISPATCH_UNIT_SCADA"]["extra_output_share"], 0)
         self.assertIsNone(r["held"])
         files = early_files(self.store)
         self.assertEqual({f.split("day-")[1][:10] for f in files}, {y, TODAY.isoformat()})

@@ -218,12 +218,12 @@ jobs:
               for d, ts in sorted(e["kept"].items()):
                   for tb, v in ts.items():
                       print(f"| {d} | {tb} | {v['intervals']} | {v['complete']} |")
-              print("\n| Compared day | Table | Matched | Over tolerance or missing | Missing output share | Unit difference |")
-              print("|---|---|---|---|---|---|")
+              print("\n| Compared day | Table | Matched | Over tolerance or missing | Missing output share | Extra output share | Unit difference |")
+              print("|---|---|---|---|---|---|---|")
               for c in e["compared"]:
                   print(f"| {c['day']} | {c['table']} | {c.get('rows_matched', c.get('unit_rows_matched'))} | "
                         f"{c.get('rows_over_tolerance', '')} {c.get('archive_only_rows', '')} | {c.get('missing_output_share', '')} | "
-                        f"{c.get('matched_abs_diff_share', '')} |")
+                        f"{c.get('extra_output_share', '')} | {c.get('matched_abs_diff_share', '')} |")
               for p in e["problems"]:
                   print(f"- {p}")
           PY

@@ -343,6 +343,37 @@ def apply_model_options(m: linopy.Model, d: "Data", sv: dict, options: dict, obj
         m.add_constraints(m.variables["ElecConvCap"].sel(GenTech=techs).sum() <= float(b["mw"]), name="ConMaxNewBuild")
         log.append({"max_new_capacity_mw": float(b["mw"]), "technologies": techs})
 
+    if "min_inertia" in options:
+        req, hc, price = extensions.inertia_spec(options["min_inertia"], list(R5), sem.FuelGenTech_list)
+        msg = {t: float(d.pd_.get("MinStableGen", {}).get(t, 0.0)) for t in sem.FuelGenTech_list}
+        always = [t for t in sem.FuelGenTech_list if t in hc and msg[t] > 0]
+        flex = [t for t in sem.FuelGenTech_list if t in hc and t not in always]
+        phes = [s for s in sem.ElecStoTech_list if s not in sem.BattElecStoTech_list]
+        ecc, dis, cha, hdis = (m.variables[n] for n in ("ElecConvCap", "ElecDischar", "ElecChar", "HydroDischar"))
+        h_of = lambda ts: xr.DataArray([hc[t] for t in ts], coords=[ts], dims="GenTech")  # noqa: E731
+        per_r = hc.get("hydro", 0.0) * hdis
+        if phes and hc.get("pumped_hydro"):
+            per_r = per_r + hc["pumped_hydro"] * (dis.sel(ElecStoTech=phes) + cha.sel(ElecStoTech=phes)).sum("ElecStoTech")
+        if flex:
+            per_r = per_r + (h_of(flex) * eep.sel(GenTech=flex)).sum("GenTech")
+        const_r = xr.zeros_like(d.par("HydroCap", R))
+        if always:
+            per_r = per_r + (h_of(always) * ecc.sel(GenTech=always)).sum("GenTech")
+            const_r = (h_of(always) * d.par("ElecConvCapExisting", G, R).sel(GenTech=always)).sum("GenTech")
+        rmap = dict(sem.generate_sets.generate_RMap())
+        group = xr.DataArray([rmap[r] for r in R], coords=[R], name="Region5")
+        lhs = per_r.groupby(group).sum().reindex(Region5=list(R5))
+        need = xr.DataArray([req[s] for s in R5], coords=[R5])
+        rhs = need - const_r.groupby(group).sum().reindex(Region5=list(R5))
+        bought = m.add_variables(lower=0, coords=[R5], name="InertiaBought")
+        buy_cost = m.add_variables(lower=0, coords=[R5], name="InertiaBuyCost")
+        m.add_constraints(lhs + bought >= rhs, name="ConMinInertia")
+        m.add_constraints(buy_cost - price * bought == 0, name="ConInertiaBuyCost")
+        term = buy_cost.sum()
+        extra = term if extra is None else extra + term
+        log.append({"min_inertia": {"mws": req, "price": price, "by_capacity": always, "by_output": flex
+                                    + [k for k in extensions.INERTIA_KEYS if hc.get(k)]}})
+
     if options.get("copperplate_within_states"):
         if "unserved_energy" in options:
             raise ValueError("copperplate_within_states and unserved_energy both replace the demand balance")

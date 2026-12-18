@@ -17,6 +17,8 @@ the download; the script does not try to get round a refusal. AEMO refuses scrip
 Each zip holds half-hourly CSVs for reference years 2011-2025 at POE10, POE50 and POE90
 (OPSO_MODELLING, OPSO_MODELLING_PVLITE, PV_TOT).
 
+`scripts/build_demand.py` turns them into SEM's 2050 demand for test C14 (`models/pyomo/demand.py` says how).
+
 Source: Australian Energy Market Operator (AEMO), 2026 Integrated System Plan,
 [2026 ISP Traces](https://www.aemo.com.au/energy-systems/major-publications/integrated-system-plan-isp/2026-integrated-system-plan-isp).
 © AEMO. Used under [AEMO's copyright permission](https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions),

@@ -250,6 +250,33 @@ class DailyRefusal(unittest.TestCase):
             self.assertEqual(build.daily_refusal(raw), {"record": "runs/daily/2026-12/1001.json", "code": 429, "url": "v"})
 
 
+class ThinIntervals(unittest.TestCase):
+    """An interval where only a few units report (as in AEMO's own records on three days in 2024 and 2025)
+    leaves every region's day out, and index.json carries the known gaps' notes for the page."""
+
+    def test_a_day_with_a_thin_interval_is_left_out_everywhere(self):
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            path = os.path.join(raw.root, "parquet", "DISPATCH_UNIT_SCADA", "version=1", "month=2026-11", "month__t.parquet")
+            con = duckdb.connect()
+            con.execute(f"""COPY (SELECT * FROM read_parquet('{path}') WHERE NOT (SETTLEMENTDATE = TIMESTAMP '{DAY} 13:30:00'
+                            AND DUID <> 'COAL1')) TO '{path}.new' (FORMAT parquet)""")
+            con.close()
+            os.replace(path + ".new", path)
+            rec = build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            self.assertEqual(rec["written"]["day"], 0)
+            why = {s["region"]: s["why"] for s in rec["skipped"] if s.get("kind", "day") == "day" and s["day"] == DAY}
+            self.assertEqual(set(why), {"nsw", "qld", "sa", "tas", "vic"})
+            # NSW still has one unit there, so only the thin-interval rule leaves it out; the others have none.
+            self.assertEqual(why["nsw"], "unit output from only a few units in 1 intervals")
+            self.assertEqual(why["vic"], "unit output missing in 1 intervals")
+            index = json.loads(site.get_bytes("index.json"))
+            self.assertIn("2024-09-05", index["gaps"])
+            self.assertTrue(index["gaps"]["2025-03-04"].startswith("AEMO's own records have no output figures"))
+
 class EarlyDay(unittest.TestCase):
     """A day whose price still comes from the early (provisional) files is marked and noted."""
 

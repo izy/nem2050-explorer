@@ -1032,8 +1032,8 @@
     "summary": "Between -1.1% and +1.1%."
    },
    "gap": {
-    "case": "C07/constraint (needs a model change)",
-    "why": "A limit per region would test the need directly; turning project costs into $/kW needs the amount of wind and solar each plan supports."
+    "case": "C07/inertia_secure_new and C07/inertia_allocation_flywheel (built, not yet run)",
+    "why": "A minimum of inertia in each state tests the need directly, at AEMO's published levels; turning project costs into $/kW needs the amount of wind and solar each plan supports."
    },
    "confidence": "weak: no like-for-like record",
    "card": {
