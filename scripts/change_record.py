@@ -260,10 +260,10 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
                 "values; brown coal's fuel price in its slot, below)", 1, cost_p)
         carried = pl.get("carried")
         if carried:
-            add("option:added", f"what the 2035 step ({carried['after']}) built stands as existing plant: "
-                f"{carried['gen_mw']:,.0f} MW of plant, {carried['storage_mwh']:,.0f} MWh of storage and "
-                f"{carried['transmission_mw']:,.0f} MW of lines; their yearly charges at 2035 prices "
-                f"(${pl.get('carried_cost_dollars', 0) / 1e6:,.0f}m) are added to the total", 1,
+            add("option:added", f"what the earlier step ({carried['after']}) and those before it built, still within "
+                f"its life, stands as existing plant: {carried['gen_mw']:,.0f} MW of plant, {carried['storage_mwh']:,.0f} MWh "
+                f"of storage and {carried['transmission_mw']:,.0f} MW of lines; their yearly charges at their own steps' "
+                f"prices (${pl.get('carried_cost_dollars', 0) / 1e6:,.0f}m) are added to the total", 1,
                 [p for p in ("ElecConvCapExisting", "ElecStoCapExisting", "TxCapExisting") if p in diff])
         if "ElecConvCapExisting" in diff or "ElecStoCapExisting" in diff:
             fl = pm.get("fleet_mw") or {}
