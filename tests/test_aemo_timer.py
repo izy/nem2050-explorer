@@ -21,6 +21,7 @@ const logs = [];
 console.log = (s) => logs.push(s);
 const withToken = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "41 20 * * *", scheduledTime: 0 }, fakeFetch);
 const store = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: { get: async () => "tok2" } }, { cron: "17 23 * * *" }, fakeFetch);
+const live = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "47 */2 * * *" }, fakeFetch);
 const unknown = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "x" }, fakeFetch);
 const none = await startWorkflow({}, { cron: "41 20 * * *" }, fakeFetch);
 const passed = [];
@@ -35,7 +36,9 @@ class TimerTests(unittest.TestCase):
         out = subprocess.run(["node", "--input-type=module", "-e", HARNESS % (ROOT / "worker" / "index.js").as_uri()],
                              capture_output=True, text=True, timeout=60, check=True)
         r = json.loads(out.stdout)
-        self.assertEqual(len(r["calls"]), 2, "no call without a token")
+        self.assertEqual(len(r["calls"]), 3, "no call without a token")
+        self.assertEqual(r["calls"][2]["url"], "https://api.github.com/repos/izy/nem2050-explorer/actions/workflows/aemo-watchdog.yml/dispatches")
+        self.assertEqual(json.loads(r["calls"][2]["body"]), {"ref": "main", "inputs": {"live_only": "true"}}, "every 2 hours: the live panel alone")
         c = r["calls"][0]
         self.assertEqual(c["url"], "https://api.github.com/repos/izy/nem2050-explorer/actions/workflows/aemo-daily.yml/dispatches")
         self.assertEqual((c["method"], c["auth"], json.loads(c["body"])), ("POST", "Bearer tok", {"ref": "main"}))
@@ -44,11 +47,12 @@ class TimerTests(unittest.TestCase):
         self.assertEqual(r["unknown"]["answer"], "no workflow for this timer")
         self.assertEqual((r["withToken"]["status"], r["withToken"]["answer"]), (204, "started"))
         self.assertEqual(r["none"]["answer"], "GH_AEMO_DISPATCH_TOKEN is not set")
-        self.assertEqual(len(r["logs"]), 4)
+        self.assertEqual(len(r["logs"]), 5)
         crons = json.loads("\n".join(l for l in (ROOT / "wrangler.jsonc").read_text().splitlines()
                                       if not l.lstrip().startswith("//")))["triggers"]["crons"]
         self.assertEqual(sorted(r["workflows"]), sorted(crons), "every timer in wrangler.jsonc has a workflow")
         for wf in r["workflows"].values():
+            wf = wf[0] if isinstance(wf, list) else wf
             self.assertTrue((ROOT / ".github" / "workflows" / wf).exists(), wf)
         self.assertEqual((r["passed"], r["status"]), (["https://x/missing.json"], 404))
 
