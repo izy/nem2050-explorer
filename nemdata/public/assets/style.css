@@ -83,6 +83,14 @@ section > p { max-width: 72ch; }
 .sw.sw-charge { background: repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px); }
 /* Other loads, on "who set the price": the Other colour with the same stripes */
 .sw.sw-loads { background: repeating-linear-gradient(45deg, #8a8f93 0 4px, #0d0f10 4px 6px); }
+/* "What's built and how it runs": brown coal's line is the coal colour dashed; the unit tables scroll on a phone */
+.legend .ln.ln-dashed { border-top-style: dashed; }
+.record-h3 { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; }
+.record-table { min-width: 640px; font-size: .9rem; }
+.record-table td, .record-table tbody th { padding-right: 14px; }
+.record-table tbody th { font-weight: 400; }
+.runtable { max-width: 560px; }
+.runtable thead th.num { white-space: normal; }
 .daychart .pline { fill: none; stroke-width: 1.4; }
 .daychart .pline-avg { stroke-width: 1; opacity: .85; }
 .daychart .pline-week { stroke-width: 2.2; }

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's built and how it runs · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/names.js" defer></script>
+<script src="/assets/record.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="/">Right now</a></li>
+          <li><a href="/prices">Prices</a></li>
+          <li><a href="/links">Power flows</a></li>
+          <li><a href="/bids">Bids</a></li>
+          <li><a href="/publish">What we publish</a></li>
+          <li><a href="https://gencost2050.au/">The explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h1>What's built and how it runs</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <p class="muted">The record from AEMO's registration and each unit's measured output, for the explorer's <a href="https://gencost2050.au/reality-check">reality check</a> of CSIRO's assumptions. Across the whole NEM.</p>
+    <p class="muted">Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <noscript><p>This page needs JavaScript to draw its charts. The data files are under <a href="/data/record/built.json">/data/record/</a>.</p></noscript>
+
+    <h2 class="now-h2" id="built">Built each year</h2>
+    <p class="muted">Used in the reality check for <a href="https://gencost2050.au/reality-check#rc-C19">how fast we can build</a>.</p>
+    <ul class="legend" id="built-key"></ul>
+    <figure class="daychart">
+      <svg id="built-chart" viewBox="0 0 960 300" role="img" aria-labelledby="built-summary"></svg>
+      <figcaption>
+        <div class="timepick">
+          <label for="year-t">Year</label>
+          <input type="range" id="year-t" min="0" max="0" step="1" value="0">
+        </div>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="year-caption"></caption>
+            <thead><tr><th scope="col">Kind of plant</th><th scope="col" class="num">MW</th></tr></thead>
+            <tbody id="year-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Capacity that first sent power to the grid each year, at its registered capacity. A farm that starts one year and reaches full output the next counts in the first.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="built-summary"></p>
+    <h3 class="record-h3" id="units-title">The units</h3>
+    <div class="tablewrap">
+      <table class="now-table record-table" id="units-table">
+        <caption class="visually-hidden" id="units-caption"></caption>
+        <thead><tr><th scope="col">Station</th><th scope="col">Unit</th><th scope="col">Region</th><th scope="col">Kind</th><th scope="col" class="num">MW</th><th scope="col">First sent power</th></tr></thead>
+        <tbody id="units-body"></tbody>
+      </table>
+    </div>
+    <p class="download"><a id="built-csv" href="#built">Download every unit built since 2011 (CSV)</a></p>
+
+    <h2 class="now-h2" id="running">How often each kind runs</h2>
+    <p class="muted">Used in the reality check for <a href="https://gencost2050.au/reality-check#rc-C09">the limits on coal and gas</a>.</p>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Years" id="periods">
+        <button type="button" role="tab" data-period="fy" aria-selected="true">Financial years</button>
+        <button type="button" role="tab" data-period="year" aria-selected="false">Calendar years</button>
+      </div>
+    </div>
+    <ul class="legend" id="run-key"></ul>
+    <figure class="daychart">
+      <svg id="run-chart" viewBox="0 0 960 300" role="img" aria-labelledby="run-summary"></svg>
+      <figcaption>
+        <div class="timepick">
+          <label for="run-t">Year</label>
+          <input type="range" id="run-t" min="0" max="0" step="1" value="0">
+        </div>
+        <div class="pointbox">
+          <table class="pointtable runtable">
+            <caption id="run-caption"></caption>
+            <thead><tr><th scope="col">Kind of plant</th><th scope="col" class="num">Capacity factor</th><th scope="col" class="num">Time generating</th><th scope="col" class="num">Capacity, MW</th></tr></thead>
+            <tbody id="run-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Capacity: the kind's registered capacity, averaged over the year. Full years only; gas is every gas technology together.</p>
+      </figcaption>
+    </figure>
+    <p class="visually-hidden" id="run-summary"></p>
+
+    <h2 class="now-h2" id="stopped">Units that have stopped</h2>
+    <div class="tablewrap">
+      <table class="now-table record-table" id="stopped-table">
+        <caption class="visually-hidden">Units that have stopped sending power to the grid since 2010, newest first</caption>
+        <thead><tr><th scope="col">Last sent power</th><th scope="col">Station</th><th scope="col">Unit</th><th scope="col">Region</th><th scope="col">Kind</th><th scope="col" class="num">MW</th></tr></thead>
+        <tbody id="stopped-body"></tbody>
+      </table>
+    </div>
+    <p class="muted">Units that last sent power more than three months before the newest reading, and weren't taken over by another unit at the same station. Some may be stored away rather than closed. AEMO's records don't say when a plant was built if that was before November 2010, so how long these plants ran can't be worked out from them alone.</p>
+
+    <details>
+      <summary>What this shows</summary>
+      <p>Three things the explorer's reality check compares with CSIRO's assumptions: how much of each kind of plant has been built each year, how hard each kind runs, and which plants have stopped. Each comes from AEMO's own records: the registration of every unit (its kind, station and registered capacity) and the output it measures every 5 minutes, which begins in November 2010.</p>
+      <p>Counts by others can differ: some count a project in the year it is finished rather than the year it first sends power, or count its capacity differently.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p id="method-built"></p>
+      <p id="method-running"></p>
+      <p id="method-stopped"></p>
+      <p class="muted">Download the figures: <a href="/data/record/built.json">built</a>, <a href="/data/record/running.json">how often each kind runs</a> and <a href="/data/record/stopped.json">stopped</a> (JSON).</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

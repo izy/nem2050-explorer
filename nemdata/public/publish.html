@@ -51,6 +51,9 @@
         <tr><td><code>/data/bids/stats/series.json</code></td><td>Every month's megawatts on offer in each price range and energy dispatched, by region and fuel, for "how power is offered".</td><td>July 2009, except March 2021 to July 2024</td><td>about 410 KB</td></tr>
         <tr><td><code>/data/setters/&lt;month&gt;.json</code></td><td>One month of who set the price, for each region and the NEM: how often each fuel's offers set the price, the same for each hour of the day, the average offer when setting it, and how many 5-minute intervals were counted or left out.</td><td>July 2009</td><td>about 10 KB</td></tr>
         <tr><td><code>/data/setters/series.json</code></td><td>Every month's shares by fuel, for each region and the NEM, for "who set the price" month by month.</td><td>July 2009</td><td>about 140 KB</td></tr>
+        <tr><td><code>/data/record/built.json</code></td><td>The capacity that first sent power to the grid each year since 2011, by kind of plant, with each unit, for "what's built and how it runs".</td><td>2011</td><td>about 60 KB</td></tr>
+        <tr><td><code>/data/record/running.json</code></td><td>How hard each kind of plant has run: capacity factor, share of the time generating, energy and capacity, for each calendar and financial year.</td><td>November 2010</td><td>about 30 KB</td></tr>
+        <tr><td><code>/data/record/stopped.json</code></td><td>Units that have stopped sending power to the grid since 2010, with the last day each did.</td><td>November 2010</td><td>about 10 KB</td></tr>
         <tr><td><code>/data/index.json</code></td><td>Which days and months are on hand: the first, the last and any missing.</td><td></td><td>small</td></tr>
         <tr><td><code>/data/status.json</code></td><td>When the files were last built, the newest complete day, and how many files of each kind there are.</td><td></td><td>small</td></tr>
       </tbody>
@@ -66,6 +69,7 @@
       <li>Interconnector flows run about two days behind, as AEMO publishes no early figures for them.</li>
       <li>Bids and their figures for this month and last month are rebuilt every morning too, from AEMO's final bids, which run to 4 am on the day before (the end of AEMO's trading day).</li>
       <li>Who set the price is added a month at a time, after AEMO publishes its price-setter records, 2 to 6 weeks after each month ends.</li>
+      <li>What's built and how it runs is rebuilt once a month, from every unit's output since November 2010.</li>
       <li>The grid right now updates every 5 minutes, and the mix of fuels about every 10 minutes.</li>
       <li>Every page shows a banner if the newest day is more than 3 days old.</li>
       <li>Your browser may keep a file from a finished month (one that ended more than 35 days ago) for up to a week, and any other file for up to 5 minutes; the grid right now is never kept.</li>
