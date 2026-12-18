@@ -2251,6 +2251,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/batch-def-2/results.json#C10/low",
+     "short": "No limits inside states",
      "trace": {
       "model_version": "7fbedaac81ec6e9b505dc84d48c97dbdbd20cf71",
       "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
@@ -2327,6 +2328,7 @@
       "Solar": 12.17,
       "Wind": 52.87
      },
+     "note": "Pooling each state also drops the limits and losses on the power lines inside it, so any wind farm, solar farm or gas peaker in a state can serve the whole state. That is most of why the cost falls: the savings are in wind and solar (about $0.7 billion a year) and peaking plants (about $0.6 billion), much as when only the lines inside each state are freed (−6.4%). So this is a simpler picture of the grid, not a better estimate of its cost.",
      "record": {
       "answer": "nuc",
       "hourly_balance_worst_mw": 0.0,
