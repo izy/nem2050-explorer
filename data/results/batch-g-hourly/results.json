@@ -1,0 +1,248 @@
+{
+ "trial": "batch-g-hourly.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50213451933), stored in data/results/batch-c06-mean-2h/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "50213446361",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "f186c79d0a08f4bbc783d9e4a53809044021419b",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C06",
+   "name": "How finely the model looks at time",
+   "cases": [
+    {
+     "end": "low",
+     "case": "low",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32312.602,
+      "average_cost_per_mwh": 128.1606,
+      "generation_share_pct": {
+       "Coal": 17.849,
+       "Gas": 9.511,
+       "Hydrogen": 0.0,
+       "Hydro": 6.299,
+       "Solar": 15.999,
+       "Wind": 50.341,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.831,
+       "Gas": 16.251,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 21.424,
+       "Wind": 42.123,
+       "Nuclear": 0.0,
+       "Batteries": 26.781,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.68
+     },
+     "total_cost_musd": 32614.451,
+     "change_vs_base": {
+      "annual_cost_musd": 162.194,
+      "annual_cost_pct": 0.504,
+      "average_cost_per_mwh": 0.6864,
+      "generation_share_pp": {
+       "Coal": 0.271,
+       "Gas": -0.276,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.334,
+       "Wind": -0.33,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.133,
+       "Gas": -0.19,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 0.462,
+       "Wind": -0.348,
+       "Nuclear": 0.0,
+       "Batteries": 4.308,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 166.733,
+      "total_cost_pct": 0.5139
+     },
+     "checks": {
+      "run_id": "50226159724",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "f186c79d0a08f4bbc783d9e4a53809044021419b",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Hourly time steps instead of 2-hour steps.",
+      "expected_cost": "either",
+      "rule": "changes the time steps: so either direction",
+      "kinds": [
+       "changing time steps"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "time_steps:changed",
+        "kind_name": "changing time steps",
+        "text": "time steps of 1 h (8,760 a year) in place of 2 h (4,380), traces by sample (structural)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "time periods 4,380 → 8,760 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 9,986,828 and 6,701,910",
+       "columns added: hourly flows between regions 985,500, hourly generation 854,100, storage discharge 459,900, storage charging 459,900, storage levels 459,900, hydro output 65,700, hydro storage levels 65,700",
+       "rows added: transmission flow limits 985,500, hourly output limits 591,300, hourly minimum output rows 591,300, storage balances 459,900, ConMaxElecStateOfCharge 459,900, ConMaxElecDischarSoC 459,900, ConMaxElecDischarPower 459,900, ConMaxElecCharPower 459,900, wind and solar output rows 262,800, hourly demand balances 65,700, hydro storage balances 65,700, ConMaxHydroDischarSoC 65,700, hydro output limits 65,700",
+       "costs changed: hourly generation 591,300 down",
+       "right-hand sides changed: hourly demand balances 32,293 up and 33,407 down, hydro starting level 4 down, hydro storage balances 2,568 up and 14,952 down, fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 4 down",
+       "3,633,068 coefficients changed, in ConMaxElecDischarSoC (459,900 rows), storage balances (459,795 rows), wind and solar output rows (122,660 rows), hydro storage balances (65,700 rows), ConMaxHydroDischarSoC (65,700 rows), annual capacity factor limits (135 rows), ConStoNetSOC (105 rows), fossil share ceiling (1 rows), fossil share floor (1 rows)"
+      ],
+      "model_commit": "694b91ad6f5e61add2b7e378b9c3c63be03b9d80",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C06/low",
+      "test_file_version": "3504b3c70bb70c986cd77ef8834b0eb181cc4064",
+      "model_version": "f186c79d0a08f4bbc783d9e4a53809044021419b",
+      "run_test_file_sha256": "2b93b7787519660718d5f748deafe8075d397e2f9d3d8380ab75579f29ad23e1",
+      "nuc_run": "50226159724"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.27,
+       "Gas": -0.28,
+       "Solar": 0.33,
+       "Wind": -0.33
+      },
+      "text": "generation share: solar +0.3 points, wind −0.3 points, gas −0.3 points, coal +0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing time steps)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50233454110",
+  "date": "18 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0); the model code is unchanged since f186c79 apart from a new module this case does not use",
+  "matched": [
+   "C06:low"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C06 low": {
+   "why": [
+    "covers its kind (changing time steps)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C06 low",
+    "total_cost_pct": 0.5139
+   }
+  ]
+ }
+}
