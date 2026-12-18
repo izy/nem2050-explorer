@@ -1,0 +1,73 @@
+# Fills gaps in the data site's live "today so far" files (live/day/<region>/<date>.json) from AEMO's
+# current 5-minute dispatch and unit output files, for example after the live panel starts mid-day or
+# after an outage. Started by hand; safe to run again: it fills only empty slots and never changes a
+# reading. It asks only nemweb.com.au, one file at a time with a pause between requests and the live
+# panel's own user-agent, stops at once on any refusal, and does nothing while the panel is switched off
+# or held after a refusal. It writes only to the public bucket nemdata-site, with the site key from the
+# aemo-data environment (main only). The log gives counts and times, never AEMO's figures.
+name: live-backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "NEM day to fill (YYYY-MM-DD); empty for today. AEMO keeps about two days of current files."
+        required: false
+        default: ""
+      pace:
+        description: "Seconds between requests to AEMO (at least 1)"
+        required: false
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-backfill
+  cancel-in-progress: false
+
+jobs:
+  fill:
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: What to fill
+        env:
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          DATE: ${{ inputs.date }}
+        run: python3 -I scripts/live_backfill.py prepare work "$DATE"
+
+      - name: Read AEMO's current files
+        env:
+          PACE: ${{ inputs.pace }}
+        run: node scripts/live_backfill.mjs work "${PACE:-2}"
+
+      - name: Fill, then check after the panel's next run
+        env:
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+        run: python3 -I scripts/live_backfill.py merge work
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-backfill-record
+          path: work/record.json
+          retention-days: 14
+          if-no-files-found: ignore
