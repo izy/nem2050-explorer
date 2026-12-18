@@ -15,6 +15,10 @@ on:
         description: "Test only: check as if this many hours later (any issue it opens is titled Test: and closed at once)"
         required: false
         default: "0"
+      live_only:
+        description: "Check the data site's live panel alone (the explorer Worker's 2-hourly timer)"
+        required: false
+        default: "false"
 
 permissions:
   contents: read   # the checkout
@@ -35,13 +39,16 @@ jobs:
           sparse-checkout: scripts
           persist-credentials: false
 
-      - name: Check the daily update
+      - name: Check the daily update and the live panel
         env:
           GH_TOKEN: ${{ github.token }}
           LATER_HOURS: ${{ inputs.later_hours || '0' }}
+          LIVE_ONLY: ${{ inputs.live_only || 'false' }}
         run: |
+          only=""
+          if [ "$LIVE_ONLY" = "true" ]; then only="--live-only"; fi
           python3 -I scripts/aemo_watchdog.py --repo "$GITHUB_REPOSITORY" --issue \
-            --later-hours "$LATER_HOURS" --record record/run-record.json
+            --later-hours "$LATER_HOURS" --record record/run-record.json $only
 
       - uses: actions/upload-artifact@v4
         if: always()
