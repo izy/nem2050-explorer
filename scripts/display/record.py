@@ -4,7 +4,10 @@ plant runs, and which units have stopped, from AEMO's registration and each unit
 
   - Built: a unit counts in the calendar year it first sent power to the grid (its first 5-minute
     reading of 1 MW or more), at its registered capacity (GENUNITS' REGISTEREDCAPACITY, summed over the
-    unit's generating sets through DUALLOC). Units already running in November 2010 aren't counted. A
+    unit's generating sets through DUALLOC). Only units AEMO first registered from November 2010 count
+    (the earliest START_DATE in DUDETAILSUMMARY): an older unit that first ran later, such as a peaker
+    idle that month, was already there. (Every unit registered from mid-2009 to October 2010 had sent
+    power by November 2010, so none is lost at the edge.) A
     unit that takes over from another at the same station (a battery re-registered as one two-way unit
     in 2024, say: the old unit stops within 45 days of the new one starting) counts only for any
     capacity it adds. Generators and two-way units only; loads and demand response aren't counted.
@@ -62,14 +65,16 @@ WITH gens AS (SELECT DUID, GENSETID FROM {p('DUALLOC')}
               QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
 gu AS (SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS src, max(REGISTEREDCAPACITY) AS cap FROM {p('GENUNITS')} GROUP BY GENSETID),
 units AS (SELECT DUID, mode(nullif(trim(gu.src), '')) AS src, sum(gu.cap) AS cap FROM gens JOIN gu USING (GENSETID) GROUP BY DUID),
-dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE FROM {p('DUDETAILSUMMARY')}
+dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, min(START_DATE) OVER (PARTITION BY DUID) AS first_reg
+        FROM {p('DUDETAILSUMMARY')}
         QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
 st AS (SELECT STATIONID, STATIONNAME FROM {p('STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {st_order}) = 1)
 SELECT dds.DUID, dds.REGIONID, dds.STATIONID, st.STATIONNAME, upper(coalesce(dds.DISPATCHTYPE, 'GENERATOR')),
-       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap
+       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap, dds.first_reg
 FROM dds LEFT JOIN units USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
     return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src),
-                "capacity_mw": float(cap) if cap is not None else None} for d, r, sid, name, dt, sub, src, cap in rows}
+                "capacity_mw": float(cap) if cap is not None else None, "first_registered": first_reg}
+            for d, r, sid, name, dt, sub, src, cap, first_reg in rows}
 
 
 def month_sql(root: str, m: str) -> str:
@@ -119,12 +124,13 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
             took_over[d] = sorted(before)
     replaced = {p for ps in took_over.values() for p in ps}
 
-    # Built each year.
-    start = datetime.fromisoformat(f"{FIRST_MONTH}-01") + timedelta(days=30)  # running in November 2010: already there
+    # Built each year: units first registered from November 2010.
+    start = datetime.fromisoformat(f"{FIRST_MONTH}-01")
+    is_new = lambda d: units[d].get("first_registered") is not None and units[d]["first_registered"] >= start  # noqa: E731
     built: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     built_units = []
     for d in sorted(gens, key=lambda x: first_on[x]):
-        if first_on[d] < start:
+        if not is_new(d):
             continue
         u = units[d]
         cap = u["capacity_mw"] or 0.0
@@ -178,7 +184,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
         u = units[d]
         stopped.append({"duid": d, "station": u["station"], "region": u["region"], "kind": u["kind"], "capacity_mw": u["capacity_mw"],
                         "last_generated": last_on[d].date().isoformat(),
-                        **({"first_generated": first_on[d].date().isoformat()} if first_on[d] >= start else {})})
+                        **({"first_generated": first_on[d].date().isoformat()} if is_new(d) else {})})
     return {"built": {y: {k: round(v, 1) for k, v in sorted(by.items(), key=lambda kv: KINDS.index(kv[0])) if v > 0}
                       for y, by in sorted(built.items())},
             "built_units": built_units, "running": running, "stopped": stopped,
@@ -227,9 +233,9 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
               "newest_reading": newest.isoformat(timespec="minutes") if newest else None}
     files = {
         "record/built.json": {**common, "method": (
-            "A unit counts in the calendar year it first sent 1 MW or more to the grid, at its registered capacity. Units already "
-            "running in November 2010, when AEMO's records of each unit's output begin, aren't counted. A unit that takes over "
-            "from another at the same station counts only for any capacity it adds. Generators and two-way units only."),
+            "A unit counts in the calendar year it first sent 1 MW or more to the grid, at its registered capacity. Only units "
+            "AEMO first registered from November 2010, when its records of each unit's output begin, are counted. A unit that "
+            "takes over from another at the same station counts only for any capacity it adds. Generators and two-way units only."),
             "first_year": 2011, "by_year": out["built"], "units": out["built_units"]},
         "record/running.json": {**common, "method": (
             "Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Share of the "
