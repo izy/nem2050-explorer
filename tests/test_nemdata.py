@@ -193,6 +193,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(got[9], ["2025-03-03", "Tuesday 4 March 2025 isn't shown: AEMO's own records have no output "
                                                 "figures for one interval. This is the nearest complete day."])
 
+    def test_live_table_fits_a_phone(self):
+        css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
+        self.assertIn(".now-table thead th.num { white-space: normal; }", css, "the column headings may wrap")
+        self.assertIn("@media (max-width: 360px)", css)
+
     def test_no_static_file_at_a_code_route(self):
         files = [p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*") if p.is_file()]
         self.assertEqual([f for f in files if f.startswith(("data/", "health"))], [])

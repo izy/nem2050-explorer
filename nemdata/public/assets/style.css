@@ -103,6 +103,9 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 .now-table thead th { color: var(--text-secondary); font-weight: 600; font-size: .85rem; }
 .now-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .now-table tbody th { font-weight: 400; }
+.now-table thead th.num { white-space: normal; }
+@media (max-width: 600px) { .now-table { font-size: .9rem; } .now-table th, .now-table td { padding-right: 8px; } }
+@media (max-width: 360px) { .now-table { font-size: .82rem; } .now-table thead th { font-size: .78rem; } .now-table th, .now-table td { padding-right: 5px; } }
 .now-mix { display: flex; height: 28px; max-width: 720px; margin: 14px 0 8px; background: #1e2529; }
 .now-seg { display: block; height: 100%; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
