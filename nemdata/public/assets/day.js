@@ -23,6 +23,8 @@
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  // A date typed into the address: kept only if it reads as one, and then written the usual way.
+  const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z")) ? addDays(s, 0) : null);
 
   // The days on hand for a region (index.json): first, last and the missing ones. An older index
   // listed every day; read that too.
@@ -188,9 +190,27 @@
     $("readout").textContent = "Tap or point at the chart to see the figures for a 5-minute interval.";
   }
 
+  // The day to show for a date asked for (in the address, the date picker or a region tab): that date
+  // when it's on hand, otherwise the nearest day that is, with a note saying why.
+  function choose(r, asked) {
+    const s = span(r), d = asDay(asked);
+    if (!s.first) return [null, ""];
+    if (!d || d > s.last) return [s.last, ""];
+    if (d < s.first) {
+      return [s.first, `This view begins on ${fmtDate(s.first)}, when AEMO's 5-minute records of each power station's output start.`];
+    }
+    if (has(r, d)) return [d, ""];
+    const back = stepDay(r, d, -1), fwd = stepDay(r, d, 1);
+    const near = back && (!fwd || daysBetween(back, d) <= daysBetween(d, fwd)) ? back : fwd;
+    return [near, `The figures for ${REGIONS[r]} on ${fmtDate(d)} are incomplete, so that day isn't shown. This is the nearest complete day.`];
+  }
+
   async function show(r, dayIso) {
     region = r;
-    day = has(region, dayIso) ? dayIso : span(region).last;
+    const [d, note] = choose(region, dayIso);
+    day = d;
+    $("datenote").textContent = note;
+    $("datenote").hidden = !note;
     $("pick").min = span(region).first || ""; $("pick").max = span(region).last || "";
     for (const b of $("regions").children) b.setAttribute("aria-selected", String(b.dataset.region === region));
     if (!day) { $("headline").textContent = `No days for ${REGIONS[region]} yet.`; return; }
@@ -234,7 +254,7 @@
     const [r, dd] = (location.hash.slice(1) || "").split("/");
     $("prev").onclick = () => { const d = stepDay(region, day, -1); if (d) show(region, d); };
     $("next").onclick = () => { const d = stepDay(region, day, 1); if (d) show(region, d); };
-    $("pick").onchange = () => { const v = $("pick").value; if (v) show(region, has(region, v) ? v : stepDay(region, v, -1) || stepDay(region, v, 1)); };
+    $("pick").onchange = () => { const v = $("pick").value; if (v) show(region, v); };
     await show(REGIONS[r] ? r : "nsw", dd || status.latest_day);
     window.addEventListener("hashchange", () => {
       const [r2, d2] = location.hash.slice(1).split("/");
