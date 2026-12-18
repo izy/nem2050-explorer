@@ -30,8 +30,8 @@ settings other than costs. Today's black coal and gas plants run with CSIRO's fi
 their kind, since SEM has one set of figures per technology.
 
 The built file is small and kept in data/pathway (read from NEM_PATHWAY instead if set); its
-SHA-256 is checked against its manifest when it loads, and scripts/build_pathway.py rebuilds it byte
-for byte. Sources: CSIRO's ParameterData2050.xlsx (SEM v5,
+SHA-256 is checked against its manifest when it loads, and scripts/build_pathway.py rebuilds the same
+data. Sources: CSIRO's ParameterData2050.xlsx (SEM v5,
 CC BY 4.0) and AEMO's 2025 IASR workbook (used under AEMO's copyright permission, AEMO as the author;
 not stored in this repository: data/aemo/iasr2025-workbook.csv lists it with its SHA-256).
 """
@@ -244,7 +244,7 @@ def _sha(path: Path) -> str:
 
 
 def write(path: Path, data: dict, meta: dict) -> dict:
-    """The data, gzipped with a fixed time stamp (the same bytes on every build), and its manifest."""
+    """The data, gzipped with a fixed time stamp (the same bytes on every build with the same zlib), and its manifest."""
     raw = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:

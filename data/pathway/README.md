@@ -2,8 +2,8 @@
 
 `pathway-2035.json.gz` holds what the pathway's first step changes in CSIRO's model
 (models/pyomo/pathway.py says how each part is used), and `pathway-2035.json` is its manifest with
-its SHA-256, which the model checks when it loads the file. `scripts/build_pathway.py` rebuilds it
-byte for byte from the two sources below.
+its SHA-256, which the model checks when it loads the file. `scripts/build_pathway.py` rebuilds the
+same data from the two sources below (the compressed bytes can differ between zlib versions).
 
 What it holds:
 
