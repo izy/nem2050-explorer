@@ -57,12 +57,13 @@
     return out;
   }
 
-  // The figures at slot i for the table. The live chart reads output by fuel every 10 minutes (step 2),
-  // so where slot i has no reading it gives the newest one up to 10 minutes before, and says so.
-  function point(d, i, step = 1) {
+  // The figures at slot i for the table. The live chart reads output by fuel every 10 minutes, a little
+  // after price and demand, so where slot i has no reading it gives the newest one up to `back` slots
+  // before (15 minutes for the live chart), and says when it was measured.
+  function point(d, i, back = 0) {
     const gaps = gapsOf(d);
     let m = mixAt(d, i, gaps), note = "";
-    for (let k = 1; !m && k < step + 1 && i - k >= 0 && !gaps.has(i); k += 1) {
+    for (let k = 1; !m && k <= back && i - k >= 0 && !gaps.has(i); k += 1) {
       if ((m = mixAt(d, i - k, gaps))) note = `Output by fuel as measured at ${clock(i - k)}.`;
     }
     if (!m) note = gaps.has(i) ? "AEMO's records have no output figures for this interval." : "No reading of output by fuel for this time.";
@@ -200,13 +201,13 @@
 
   // One chart and its controls, from the ids of the page's elements: chart, slider, peak, latest, time,
   // rows, price, demand, imports, charging and note.
-  function create(ids, { step = 1, notYet = false } = {}) {
+  function create(ids, { step = 1, back = 0, notYet = false } = {}) {
     const $ = (k) => document.getElementById(ids[k]);
     let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {};
     const slider = $("slider");
 
     function table() {
-      const p = point(data, sel, step);
+      const p = point(data, sel, back);
       $("time").textContent = p.time;
       const body = $("rows");
       body.textContent = "";

@@ -220,7 +220,7 @@ class Pages(unittest.TestCase):
         self.assertIn('chart.show(data, { open: "peak" })', day, "the latest day opens on peak demand")
         now = (PUBLIC / "assets" / "now.js").read_text(encoding="utf-8")
         self.assertIn('today.show(d, { open: "latest", upTo })', now, "the live chart opens on the latest")
-        self.assertIn("{ step: 2, notYet: true }", now)
+        self.assertIn("{ step: 2, back: 3, notYet: true }", now)
         self.assertIn('fetch(`/data/live/day/${region}/${date}.json`', now)
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
@@ -241,8 +241,8 @@ const g = { ...d, output_missing: [4], output: Object.fromEntries(Object.entries
 console.log(JSON.stringify({
   groups: [C.groups([0, 2, 4, 8], 2), C.groups([0, 1, 2, 4], 1)],
   clock: [0, 11, 143, 155, 287].map(C.clock),
-  at2: C.point(d, 2, 2), at3: C.point(d, 3, 2), at5: C.point(d, 5, 2), gap4: C.point(g, 4, 1),
-  back2: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 8, 2),
+  at2: C.point(d, 2, 3), at3: C.point(d, 3, 3), at5: C.point(d, 5, 3), gap4: C.point(g, 4, 3), day3: C.point(d, 3, 0),
+  back2: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 3),
   back3: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 2),
   peak: C.peakOf(d, 9), peakTo6: C.peakOf(d, 6),
   money: [C.money(-46.77), C.money(3)], signed: [C.signed(-40), C.signed(30), C.signed(0)],
@@ -260,8 +260,9 @@ console.log(JSON.stringify({
         self.assertEqual(out["at3"]["note"], "Output by fuel as measured at 12:15 am.", "between readings, the one 5 minutes before")
         self.assertEqual(out["at3"]["imports"], -40)
         self.assertEqual((out["at5"]["price"], out["at5"]["rows"][0]["mw"]), (None, 600), "a missed run: no price, never zero")
-        self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:35 am.", "up to 10 minutes back")
-        self.assertEqual(out["back3"]["note"], "No reading of output by fuel for this time.", "never further back")
+        self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:35 am.", "the live chart looks up to 15 minutes back")
+        self.assertEqual(out["back3"]["note"], "No reading of output by fuel for this time.", "never further back than asked")
+        self.assertEqual(out["day3"]["note"], "No reading of output by fuel for this time.", "the latest day never looks back")
         gap = out["gap4"]
         self.assertEqual(gap["note"], "AEMO's records have no output figures for this interval.")
         self.assertTrue(all(r["mw"] is None for r in gap["rows"]))
