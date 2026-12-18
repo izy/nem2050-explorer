@@ -106,6 +106,17 @@ FossilEnergyShare = {
     'Ren95': 0.05, 'Ren97': 0.03,
 }
 FOSSIL_SHARE_BAND = 0.001  # FossilEnergyShare1/2 = share +/- 0.001 (GAMS lines 422-423)
+
+
+def fossil_share_target(scen, case=None):
+    """The fossil share the scenario's band sits around: the scenario's own, or a case's model option
+    "fossil_share" given as a number from 0 to 1 (test C19's 2035 step; nem2050 change T2)."""
+    v = ((case or {}).get("model") or {}).get("fossil_share")
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return FossilEnergyShare[scen]
+    if not 0.0 <= float(v) <= 1.0:
+        raise ValueError(f"fossil_share must be from 0 to 1, got {v}")
+    return float(v)
 SF_COAL_PRICE = 4.4  # FuelPriceS(SF,'USCBlack')=4.4 (GAMS line 261); the user guide says $4/GJ. nem2050 change D2
 FLEET_CAP = {'USCBlack': 0.64, 'CCGTgas': 0.47}  # MaxAvailability overrides (GAMS lines 218-219). nem2050 change D1
 WEATHER_YEAR = '2011'  # GAMS lines 402-405 assign weather year 2011
@@ -340,6 +351,12 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
         dm = demand.load(case["demand"], weather_year)
         param_data = {**param_data, **dm["data"]}
         case["demand_log"] = dm["meta"]
+    pw = None
+    if case and case.get("pathway"):  # nem2050 change T7: the pathway's 2035 step (test C19)
+        import pathway
+        pw = pathway.load(case["pathway"])
+        param_data = {**param_data, **pathway.costs_for(pw["data"])}
+        case["pathway_meta"] = pw["meta"]
     if scen not in S_list:
         raise ValueError(f"unknown scenario {scen!r}; expected one of {S_list}")
     pd_ = {k: v for k, v in param_data.items() if k not in WEATHER_INDEXED}
@@ -374,6 +391,9 @@ def scenario_param_data(param_data, scen, weather_year=WEATHER_YEAR, case=None, 
     pd_['FuelPrice'] = dict(param_data['FuelPrice'])
     if scen in SF_list:
         pd_['FuelPrice']['USCBlack'] = SF_COAL_PRICE
+    if pw:  # today's fleet, brown coal's slot, customer batteries and zone limits for the year (T7)
+        case["pathway_log"] = pathway.apply(pw["data"], pd_, param_data, CustBattElecStoTech_list,
+                                            param_data['Duration_Hrs'])
 
     # Assigning weather year (GAMS lines 402-405)
     pd_['ElecDemand'] = {(r, int(h)): v for (w, r, h), v in param_data['DdProf2050'].items() if w == weather_year}
@@ -406,8 +426,9 @@ def create_scenario_instance(model, param_data, scen, weather_year=WEATHER_YEAR,
     data['StoAllowedSet'] = [(r, t) for (r, t), v in pd_['RegStoCostFactor'].items() if v != 0.0]
     instance = model.create_instance(data)
     # FossilEnergyShare1=FossilEnergyShare(S)+0.001; FossilEnergyShare2=FossilEnergyShare(S)-0.001;
-    instance.FossilEnergyShare1 = FossilEnergyShare[scen] + FOSSIL_SHARE_BAND
-    instance.FossilEnergyShare2 = FossilEnergyShare[scen] - FOSSIL_SHARE_BAND
+    share = fossil_share_target(scen, case)
+    instance.FossilEnergyShare1 = share + FOSSIL_SHARE_BAND
+    instance.FossilEnergyShare2 = share - FOSSIL_SHARE_BAND
     if case and case.get("model"):  # nem2050 change T2: model changes a test case asks for; none otherwise
         import extensions
         case["model_log"] = extensions.apply(instance, case["model"])

@@ -237,8 +237,9 @@ def build(scalar_values: dict, param_data: dict, scen: str, obj_scale: float = 1
     # ConMaxFossil.. Sum((FossilGenTech,Region,h),ElecEnergyProd) =l= FossilEnergyShare1 * ( sum((Region,h),ElecDemand/(1-HomeElecTxLossFactor))
     #   + Sum((Region,Region_al,h),ElecRegionExport) - (sum((Region_al2,Region,h),ElecRegionExport) * (1-HomeElecTxLossFactor)) );
     # ConMinFossil.. the same sum =g= FossilEnergyShare2 * ( the same base );  (nem2050 change M3)
-    share1 = sem.FossilEnergyShare[scen] + sem.FOSSIL_SHARE_BAND
-    share2 = sem.FossilEnergyShare[scen] - sem.FOSSIL_SHARE_BAND
+    share = sem.fossil_share_target(scen, case)  # the scenario's, or a case's numeric fossil_share (C19)
+    share1 = share + sem.FOSSIL_SHARE_BAND
+    share2 = share - sem.FOSSIL_SHARE_BAND
     fossil = eep.sel(GenTech=sem.FossilGenTech_list).sum()
     base_vars = exp_.sum() - exp_.sum() * (1 - home_loss)
     base_const = float((demand / (1 - home_loss)).sum())
@@ -298,7 +299,11 @@ def apply_model_options(m: linopy.Model, d: "Data", sv: dict, options: dict, obj
             m.remove_constraints(n)
         log.append({"fossil_share": "off", "deactivated": names})
     elif "fossil_share" in options:
-        raise ValueError("fossil_share takes only \"off\"")
+        # A number sets the band's centre; the build has already used it (fossil_share_target).
+        v = options["fossil_share"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.0 <= float(v) <= 1.0:
+            raise ValueError("fossil_share takes \"off\" or a share from 0 to 1")
+        log.append({"fossil_share": float(v)})
 
     if "carbon_price" in options:
         p = float(options["carbon_price"])

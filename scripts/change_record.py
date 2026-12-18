@@ -113,7 +113,8 @@ SCALARS = {
     "WeatherYearCount": ("time", "weather years in one run"),
 }
 MODEL_OPTIONS = {  # extensions.py option: (kind, text from its value)
-    "fossil_share": ("limit:relaxed", lambda v: "fossil share target removed" if v == "off" else f"fossil share target {v}"),
+    "fossil_share": ("limit:relaxed", lambda v: "fossil share target removed" if v == "off"
+                     else f"fossil share target set to {v * 100:.4g}% (a {100 - v * 100:.4g}% renewable share)"),
     "carbon_price": ("cost:dearer", lambda v: f"carbon price of {v:g} $/tCO2e on every tonne emitted"),
     "intensity_limit": ("limit:tightened", lambda v: "emissions intensity limit added (the data's 2025-26 limit)"),
     "gas_generation_cap_mwh": ("limit:tightened", lambda v: f"gas-fired generation capped at {v / 1e6:g} TWh a year"),
@@ -223,6 +224,11 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         method = (case.get("traces") or {}).get("method")
         add("time_steps:changed", f"time steps of {b:g} h ({steps(b):,} a year) in place of {a:g} h ({steps(a):,})"
             + (f", traces by {method}" if method else "") + " (structural)", 1, ["dt"] + tw)
+    elif (case.get("traces") or {}).get("year") and weather and not case.get("weather_year"):
+        # C19's 2035 step: CSIRO's own traces for another year, the same weather year and steps (T7).
+        add("data:swapped", f"CSIRO's own {case['traces']['year']} demand, wind and solar traces in place of "
+            f"2050's (weather year 2011, the same {case['traces'].get('step_hours'):g} h steps; structural: "
+            f"{sum(len(diff[p]) for p in weather):,} values)", 1, weather)
     elif case.get("traces") and weather and not case.get("weather_year"):
         # Same time step, the traces made another way (C06 mean_2h): a data swap, not new time steps.
         add("data:swapped", f"traces at the same {case['traces'].get('step_hours'):g} h steps, made by "
@@ -240,6 +246,44 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
                 + (f", {log['nem_twh']:.1f} TWh" if log.get("nem_twh") else "")
                 + ") in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped "
                 f"(structural: {sum(len(diff[p]) for p in dw):,} values)", 1, dw)
+
+    if case.get("pathway"):
+        # C19's 2035 step (change T7): one item for each part, named from the step's log.
+        pl, pm = case.get("pathway_log") or {}, case.get("pathway_meta") or {}
+        year = case["pathway"]["year"]
+        fy = pm.get("financial_year") or f"{year - 1}-{str(year)[2:]}"
+        cost_p = [p for p in ("ElecConvCapCost", "ElecStoCapCost", "TxCapCost", "FuelPrice", "IBRRemediationCost")
+                  if p in diff]
+        if cost_p:
+            add("data:swapped", f"CSIRO's own {year} costs in place of its 2050 ones: build costs of plant, "
+                f"storage and transmission, fuel prices and inverter remediation ({sum(len(diff[p]) for p in cost_p):,} "
+                "values; brown coal's fuel price in its slot, below)", 1, cost_p)
+        if "ElecConvCapExisting" in diff or "ElecStoCapExisting" in diff:
+            fl = pm.get("fleet_mw") or {}
+            names = {"USCBlack": "black coal", "BrownCoal": "brown coal", "CCGTgas": "combined-cycle gas",
+                     "OCGTgas": "open-cycle gas", "RecipGas": "gas engines", "WindOn": "wind", "SolLargePV": "solar"}
+            parts = ", ".join(f"{names.get(t, t)} {mw:,.0f} MW" for t, mw in fl.items() if mw)
+            mwh = sum((pm.get("fleet_storage_mwh") or {}).values())
+            add("option:added", f"today's power stations still open in {fy} (AEMO 2025 IASR, closure years "
+                f"applied) as existing plant with no build cost: {parts}; batteries {mwh:,.0f} MWh", 1,
+                [p for p in ("ElecConvCapExisting", "ElecStoCapExisting") if p in diff])
+        cb = pl.get("customer_batteries_mwh") or {}
+        if cb and cb.get(str(year), 0) < cb.get("2050", 0):
+            add("option:removed", f"customer batteries (virtual power plants) scaled to {fy} by AEMO's forecast "
+                f"growth: {cb[str(year)]:,.0f} MWh in place of CSIRO's 2050 {cb['2050']:,.0f} MWh", 1,
+                [p for p in ("ExistingCustBatt", "ElecStoCapExisting") if p in diff])
+        if "RenCapMax" in diff:
+            add("limit:tightened", f"renewable zone limits less the wind and solar already standing "
+                f"({pl.get('zone_limits_used_mw', 0):,.0f} MW used in {_places(len(diff['RenCapMax']))})",
+                len(diff["RenCapMax"]), ["RenCapMax"])
+        slot_p = [p for p in ("FuelEfficiency", "ElecConvVariableOM", "CarbStoCost", "CaptureRate",
+                              "FuelEmissionFactor", "MaxAvailability") if p in diff]
+        if slot_p:
+            sl = pm.get("brown_coal_slot") or {}
+            add("data:swapped", f"brown coal ({sl.get('mw', 0):,.0f} MW, {', '.join(sl.get('stations', []))}) in the "
+                "coal-with-carbon-capture slot, which Renewable 70% may not build: AEMO's fuel cost, heat rate "
+                f"({sl.get('heat_rate_gj_per_mwh', 0):.2f} GJ/MWh), running cost and emissions, no capture or carbon "
+                "storage, and black coal's yearly output cap", 1, slot_p)
 
     # Forced builds: existing capacity placed where a first-of-a-kind project is sized, and paid for.
     foak = {k for k, v in pd1.get("FOAKProjCap", {}).items() if float(v) > 0}
@@ -264,6 +308,8 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
         if "FOAKProjCap" in diff:
             used.add("FOAKProjCap")
     for p in ("ElecConvCapExisting", "ElecStoCapExisting"):
+        if case.get("pathway"):  # said above, from the step's log
+            continue
         d = {k: v for k, v in diff.get(p, {}).items() if not (p == "ElecConvCapExisting" and k in forced)}
         if not d:
             continue

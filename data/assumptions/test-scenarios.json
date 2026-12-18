@@ -12862,6 +12862,62 @@
       }
      },
      "batch_r": true
+    },
+    "pathway_2035_target": {
+     "label": "2035 step at the 82% national target (78% from large-scale plants once rooftop solar is counted)",
+     "intent": {
+      "label": "The pathway's 2035 step at the national target: 82% renewable with rooftop solar counted, which is 78.0% from large-scale plants (fossil share 22%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "The pathway's first step (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2035 instead of 2050. CSIRO's own 2035 costs (ParameterData2050.xlsx holds every year; LoadData2050.gms keeps only 2050) and its own 2035 demand, wind and solar traces (weather year 2011, 2-hour steps, as CSIRO samples them). Today's power stations still open in 2034-35 from AEMO's 2025 IASR workbook (closure years applied) are existing plant with no build cost, as CSIRO's model treats existing hydro, pumped hydro and transmission. Brown coal (Loy Yang B, 1,160 MW) goes in the coal-with-carbon-capture slot, which no Renewable 70% run may build, with its own heat rate, running cost, AEMO's Step Change coal price and its emissions, no capture, and black coal's yearly output cap. Customer batteries are scaled from CSIRO's 2050 figure by AEMO's forecast growth to 2034-35; renewable zone limits are less the wind and solar already standing. Hydro, committed pumped hydro, existing transmission, reserves, lives and technology settings other than costs stay as CSIRO's. Today's black coal and gas plants run with CSIRO's figures for plants of their kind. The second step, 2050 built on what this step builds, follows once this one is stored. The 82% target counts rooftop solar; SEM's share counts only large-scale generation. AEMO's Step Change rooftop solar for 2034-35 is 49.12 TWh and SEM's 2035 large-scale generation 221.04 TWh, so 82% of the whole is (0.82 × (221.04 + 49.12) − 49.12) / 221.04 = 78.0% large-scale. The target is set for 2030 and held at 82% in 2035.",
+     "pathway": {
+      "year": 2035
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2035
+     },
+     "model": {
+      "fossil_share": 0.22
+     }
+    },
+    "pathway_2035_line": {
+     "label": "2035 step on a straight line from 2025 to Renewable 70% (48% from large-scale plants)",
+     "intent": {
+      "label": "The pathway's 2035 step at a straight line from 2025's large-scale renewable share (33.1%, AEMO's metered output for 2024-25) to Renewable 70%'s 70% in 2050: 47.9% in 2035 (fossil share 52.1%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "The pathway's first step (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2035 instead of 2050. CSIRO's own 2035 costs (ParameterData2050.xlsx holds every year; LoadData2050.gms keeps only 2050) and its own 2035 demand, wind and solar traces (weather year 2011, 2-hour steps, as CSIRO samples them). Today's power stations still open in 2034-35 from AEMO's 2025 IASR workbook (closure years applied) are existing plant with no build cost, as CSIRO's model treats existing hydro, pumped hydro and transmission. Brown coal (Loy Yang B, 1,160 MW) goes in the coal-with-carbon-capture slot, which no Renewable 70% run may build, with its own heat rate, running cost, AEMO's Step Change coal price and its emissions, no capture, and black coal's yearly output cap. Customer batteries are scaled from CSIRO's 2050 figure by AEMO's forecast growth to 2034-35; renewable zone limits are less the wind and solar already standing. Hydro, committed pumped hydro, existing transmission, reserves, lives and technology settings other than costs stay as CSIRO's. Today's black coal and gas plants run with CSIRO's figures for plants of their kind. The second step, 2050 built on what this step builds, follows once this one is stored. 2025's large-scale renewable share is from AEMO's 5-minute output of every NEM generating unit, July 2024 to June 2025 (data/aemo/queries/output_by_fuel_2024_25.sql on the stored AEMO data): 63.05 TWh from wind, solar, hydro and bioenergy against 127.32 TWh from coal, gas and oil, so 33.1% (32.9% to 33.5% whichever way the 1.17 TWh from units the registration list does not match is counted). Batteries are left out, as in SEM's share. A straight line to 70% in 2050 gives 33.1 + (70 − 33.1) × 10 / 25 = 47.9% in 2035.",
+     "pathway": {
+      "year": 2035
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2035
+     },
+     "model": {
+      "fossil_share": 0.5213
+     }
     }
    }
   },
