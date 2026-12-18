@@ -198,4 +198,6 @@ def summary(case: dict, log: list) -> dict:
     return {"test": case["test"], "case": case["case"], "label": case.get("label"),
             "file": case.get("file"), "weather_year": case.get("weather_year"),
             "traces": case.get("traces_log") or case.get("traces"), "regions": case.get("regions_log"),
-            "demand": case.get("demand_log") or case.get("demand"), "changes": log}
+            "demand": case.get("demand_log") or case.get("demand"),
+            "pathway": ({"meta": case.get("pathway_meta"), "log": case.get("pathway_log")}
+                        if case.get("pathway") else None), "changes": log}

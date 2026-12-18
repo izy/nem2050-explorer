@@ -9,6 +9,8 @@ Options:
 
     "fossil_share": "off"            ConMaxFossil and ConMinFossil (or the split_fossil rows) are
                                      deactivated: no fossil share target (C20)
+    "fossil_share": 0.18             the fossil share band's centre (CSIRO's +/- 0.001 kept) in place of the
+                                     scenario's: test C19's 2035 step (applied at build, fossil_share_target)
     "carbon_price": p                p $/tCO2e on every tonne the model emits, added to the objective.
                                      Emissions as in ConMaxEmisIntensity and the report: generation
                                      x dt x (1 - CaptureRate) x FuelEmissionFactor x GJperMWh /
@@ -107,7 +109,11 @@ def apply(instance, options: dict) -> list:
             getattr(m, n).deactivate()
         log.append({"fossil_share": "off", "deactivated": names})
     elif "fossil_share" in options:
-        raise ValueError("fossil_share takes only \"off\"")
+        # A number sets the band's centre; the build has already used it (fossil_share_target).
+        v = options["fossil_share"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.0 <= float(v) <= 1.0:
+            raise ValueError("fossil_share takes \"off\" or a share from 0 to 1")
+        log.append({"fossil_share": float(v)})
 
     if "carbon_price" in options:
         m.CarbonPrice = Param(mutable=True, initialize=float(options["carbon_price"]))
