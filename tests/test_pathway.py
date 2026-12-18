@@ -49,8 +49,9 @@ class Spec(unittest.TestCase):
         self.assertEqual(pathway.check_spec({"year": 2035}), {"year": 2035})
         self.assertEqual(pathway.check_spec({"year": 2050, "after": "pathway_2035_line"}),
                          {"year": 2050, "after": "pathway_2035_line"})
-        for bad in ({"year": 2040}, {"year": True}, {}, {"year": 2035, "carry": "x"}, None, {"year": 2050},
-                    {"year": 2035, "after": "pathway_2035_line"}, {"year": 2050, "after": "../x"}):
+        self.assertEqual(pathway.check_spec({"year": 2035, "after": "pathway5_2030"}), {"year": 2035, "after": "pathway5_2030"})
+        for bad in ({"year": 2042}, {"year": True}, {}, {"year": 2035, "carry": "x"}, None, {"year": 2050},
+                    {"year": 2050, "after": "../x"}, {"year": 2040, "after": "build_cap"}):
             with self.assertRaises(pathway.PathwayError):
                 pathway.check_spec(bad)
         self.assertEqual(pathway.file_name({"year": 2050, "after": "pathway_2035_line"}), "pathway-2050.json.gz")
@@ -150,6 +151,34 @@ class Apply(unittest.TestCase):
         self.assertAlmostEqual(out["StorageCost"], 40 * ((300000 + 4000 / 4) * 0.15 + 8000 / 4))
         self.assertAlmostEqual(out["OtherTranCost"], 2 * 1e6 * 0.05)
         self.assertAlmostEqual(out["total"], sum(out[k] for k in pathway.CARRIED_LINES))
+
+    def test_chain_keeps_what_still_stands(self):
+        carry = {"after": "pathway5_2045", "from_run": "5", "items": [
+            {"kind": "gen", "key": "WindOn|NQ", "amount": 100.0, "built": 2030, "life": 25.0, "charge": 10.0},
+            {"kind": "sto", "key": "BattStor04|SQ", "amount": 400.0, "built": 2030, "life": 20.0, "charge": 4.0},
+            {"kind": "sto", "key": "BattStor04|SQ", "amount": 200.0, "built": 2040, "life": 20.0, "charge": 3.0},
+            {"kind": "tx", "key": "NQ|CQ", "amount": 50.0, "built": 2035, "life": 50.0, "charge": 2.0}]}
+        got = pathway.standing(carry, 2050)
+        self.assertEqual(got["new_gen_mw"], {"WindOn|NQ": 100.0})
+        self.assertEqual(got["new_storage_mwh"], {"BattStor04|SQ": 200.0})   # the 2030 batteries are 20 years old
+        self.assertEqual(got["new_tx_mw"], {"NQ|CQ": 50.0})
+        self.assertEqual(got["carried_cost"], {"total": 15.0, "retired_charges": 4.0})
+        self.assertEqual(pathway.standing(carry, 2045)["carried_cost"]["total"], 19.0)
+        with self.assertRaises(pathway.PathwayError):
+            pathway.standing(carry, 2040)
+
+    def test_items_add_up(self):
+        pd1 = {"ElecConvCapCost": {"WindOn": 2.0e6}, "RegGenCostFactor": {("NQ", "WindOn"): 1.0},
+               "ElecConvCapCostConversion": {"WindOn": 0.1}, "ElecConvFixedOM": {"WindOn": 1000.0},
+               "ElecConvEconomicLife_Yrs": {"WindOn": 25}, "ElecStoEconomicLife_Yrs": {"BattStor04": 20},
+               "Duration_Hrs": {"BattStor04": 4.0}, "ElecStoCapCost": {"BattStor04": 1e5},
+               "ElecStoCapCostConversion": {"BattStor04": 0.1}, "TxCapCost": {("NQ", "CQ"): 1e6}}
+        sv1 = {"TxCapCostConversion": 0.05, "TxEconomicLife_Yrs": 50}
+        gen, sto, tx = {("WindOn", "NQ"): 10.0}, {("BattStor04", "SQ"): 40.0}, {("NQ", "CQ"): 2.0}
+        items = pathway.carried_items(pd1, sv1, gen, sto, tx, 2030)
+        self.assertEqual([(i["kind"], i["key"], i["life"], i["built"]) for i in items],
+                         [("gen", "WindOn|NQ", 25.0, 2030), ("sto", "BattStor04|SQ", 20.0, 2030), ("tx", "NQ|CQ", 50.0, 2030)])
+        self.assertAlmostEqual(sum(i["charge"] for i in items), pathway.carried_cost(pd1, sv1, gen, sto, tx)["total"])
 
     def test_share_with_rooftop(self):
         self.assertAlmostEqual(pathway.large_scale_share(0.82, 221.04, 49.12), 0.78, places=4)

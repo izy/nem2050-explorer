@@ -79,6 +79,8 @@
     {"name": "C19-2035", "about": "The pathway's 2035 step (C19, 18 December 2026): CSIRO's model solved for 2035 with CSIRO's own 2035 costs and traces and today's power stations still open in 2034-35 (AEMO's 2025 IASR), at two renewable shares: the 82% national target (78% large-scale once rooftop solar is counted) and a straight line from 2025's share to Renewable 70% (47.9%). Base size, two runs; each one's 2050 step follows once it is stored",
      "cases": ["C19 pathway_2035_target", "C19 pathway_2035_line"]},
     {"name": "C19-2050", "about": "The pathway's 2050 step (C19, 18 December 2026): CSIRO's 2050 model with today's power stations still open in 2049-50 and everything each 2035 run of batch P1 built standing, and those builds' yearly charges at 2035 prices added to the total (data/pathway/carry-*.json). Base size, two runs",
-     "cases": ["C19 pathway_2050_after_target", "C19 pathway_2050_after_line"]}
+     "cases": ["C19 pathway_2050_after_target", "C19 pathway_2050_after_line"]},
+    {"name": "C19-5y-2030", "about": "The five-year pathway's first step (C19 high, 19 December 2026): 2030 at 40.5% renewable on the straight line, new wind and solar at most 16,100 MW (the 2021-25 build rate). Each later step follows once the one before is stored",
+     "cases": ["C19 pathway5_2030"]}
   ]
 }

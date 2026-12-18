@@ -12774,20 +12774,35 @@
    "assumption": "Snapshot versus pathway",
    "cases": {
     "high": {
-     "label": "A pathway to 2050 with build-rate caps",
+     "label": "A path to 2050 in five-year steps, wind and solar built no faster than in 2021 to 2025",
      "intent": {
-      "label": "A pathway to 2050 with build-rate caps.",
-      "expected_cost": "up",
-      "rule": "adds or tightens a limit: so cost cannot be lower",
+      "label": "The five-year pathway's 2050 step: CSIRO's model for 2050 with today's plants still open then and what the earlier steps built, at 70.0% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
       "kinds": [
+       "adding an option",
        "changing a limit"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-19"
      },
      "changes": [],
      "requires": [
-      "A multi-year pathway model"
-     ]
+      "the 2045 step's results (data/pathway/carry-pathway5_2045.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 16,100 MW, five years at 3.22 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 5.9 GW; Australia-wide, so generous for the NEM).",
+     "pathway": {
+      "year": 2050,
+      "after": "pathway5_2045"
+     },
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn",
+        "SolLargePV"
+       ],
+       "mw": 16100
+      }
+     }
     },
     "build_cap": {
      "label": "2050 snapshot with new utility-scale wind and solar capped at 144 GW (6 GW a year for 24 years)",
@@ -12957,6 +12972,155 @@
      "pathway": {
       "year": 2050,
       "after": "pathway_2035_line"
+     }
+    },
+    "pathway5_2030": {
+     "label": "Five-year step 2030: renewable share 40.5%, new wind and solar at most 16,100 MW",
+     "intent": {
+      "label": "The five-year pathway's 2030 step: CSIRO's model for 2030 with today's plants still open then, at 40.5% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 16,100 MW, five years at 3.22 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 5.9 GW; Australia-wide, so generous for the NEM).",
+     "pathway": {
+      "year": 2030
+     },
+     "model": {
+      "fossil_share": 0.595,
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn",
+        "SolLargePV"
+       ],
+       "mw": 16100
+      }
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2030
+     }
+    },
+    "pathway5_2035": {
+     "label": "Five-year step 2035: renewable share 47.9%, new wind and solar at most 16,100 MW",
+     "intent": {
+      "label": "The five-year pathway's 2035 step: CSIRO's model for 2035 with today's plants still open then and what the earlier steps built, at 47.9% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [
+      "the 2030 step's results (data/pathway/carry-pathway5_2030.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 16,100 MW, five years at 3.22 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 5.9 GW; Australia-wide, so generous for the NEM).",
+     "pathway": {
+      "year": 2035,
+      "after": "pathway5_2030"
+     },
+     "model": {
+      "fossil_share": 0.5213,
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn",
+        "SolLargePV"
+       ],
+       "mw": 16100
+      }
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2035
+     }
+    },
+    "pathway5_2040": {
+     "label": "Five-year step 2040: renewable share 55.2%, new wind and solar at most 16,100 MW",
+     "intent": {
+      "label": "The five-year pathway's 2040 step: CSIRO's model for 2040 with today's plants still open then and what the earlier steps built, at 55.2% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [
+      "the 2035 step's results (data/pathway/carry-pathway5_2035.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 16,100 MW, five years at 3.22 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 5.9 GW; Australia-wide, so generous for the NEM).",
+     "pathway": {
+      "year": 2040,
+      "after": "pathway5_2035"
+     },
+     "model": {
+      "fossil_share": 0.4475,
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn",
+        "SolLargePV"
+       ],
+       "mw": 16100
+      }
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2040
+     }
+    },
+    "pathway5_2045": {
+     "label": "Five-year step 2045: renewable share 62.6%, new wind and solar at most 16,100 MW",
+     "intent": {
+      "label": "The five-year pathway's 2045 step: CSIRO's model for 2045 with today's plants still open then and what the earlier steps built, at 62.6% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [
+      "the 2040 step's results (data/pathway/carry-pathway5_2040.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 16,100 MW, five years at 3.22 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 5.9 GW; Australia-wide, so generous for the NEM).",
+     "pathway": {
+      "year": 2045,
+      "after": "pathway5_2040"
+     },
+     "model": {
+      "fossil_share": 0.3738,
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn",
+        "SolLargePV"
+       ],
+       "mw": 16100
+      }
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2045
      }
     }
    }
