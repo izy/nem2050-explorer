@@ -25,12 +25,21 @@
     return `${v < 0 && c > 0 ? "−" : ""}${c.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   const fmtMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
-  // "In December 2026", or for the month still in progress "So far in December 2026 (to 18 December)".
-  const inMonth = (m) => {
-    const last = index && index.latest_day;
-    if (!last || last.slice(0, 7) !== m) return `In ${fmtMonth(m)}`;
-    const d = new Date(`${last}T00:00:00Z`);
-    return `So far in ${fmtMonth(m)} (to ${d.getUTCDate()} ${new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d)})`;
+  // "In November 2026", or for the month still in progress exactly what its figures cover: "So far in
+  // December 2026 (1 December to 4 am on 19 December)". `to` is when the month's last interval on hand
+  // ends (NEM time), as the month's file gives it; a file without it is a finished month.
+  const inMonth = (m, to) => {
+    const start = new Date(`${m}-01T00:00:00Z`), end = to ? new Date(`${to}:00Z`) : null, next = new Date(start);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    if (!end || isNaN(end) || end >= next) return `In ${fmtMonth(m)}`;
+    const mon = (d) => new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d);
+    const h = end.getUTCHours(), mi = end.getUTCMinutes();
+    if (!h && !mi) {
+      const last = new Date(end - 864e5);
+      return `So far in ${fmtMonth(m)} (1 to ${last.getUTCDate()} ${mon(last)})`;
+    }
+    const clock = `${h % 12 || 12}${mi ? `:${String(mi).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
+    return `So far in ${fmtMonth(m)} (1 ${mon(start)} to ${clock} on ${end.getUTCDate()} ${mon(end)})`;
   };
   const sum = (a) => a.reduce((x, v) => x + (v || 0), 0);
   const gwh = (mwh) => `${num(mwh / 1000, mwh < 10000 ? 1 : 0)} GWh`;
@@ -68,7 +77,7 @@
 
   const COLUMNS = {
     units: [
-      ["station", "Unit", (u) => u.station || u.duid, "text"], ["region", "Region", (u) => u.region.replace(/1$/, ""), "text"],
+      ["station", "Unit", (u) => NameCase.station(u.station) || u.duid, "text"], ["region", "Region", (u) => u.region.replace(/1$/, ""), "text"],
       ["fuel", "Fuel", (u) => FUEL[u.fuel] || "Other", "text"], ["company", "Company", (u) => u.company || "–", "text"],
       ["energy_mwh", "Energy dispatched, MWh", (u) => u.energy_mwh, "num"], ["ran_pct", "Ran, % of the time", (u) => u.ran_pct, "pct"],
       ["capacity_factor_pct", "Capacity factor, %", (u) => u.capacity_factor_pct, "pct"],
@@ -194,7 +203,7 @@
     const rev = sum(c.rows.map((r) => (r.price || 0) * r.e)), avg = c.total >= 1 ? rev / c.total : null;
     const top = [...c.rows].sort((a, b) => b.e - a.e).slice(0, 2);
     $("headline").textContent = !c.total ? `No energy dispatched to units with bids ${where} in ${fmtMonth(month)}.`
-      : `${inMonth(month)}, AEMO dispatched ${gwh(c.total)} from units with bids ${where}, `
+      : `${inMonth(month, data && data.dispatch_to)}, AEMO dispatched ${gwh(c.total)} from units with bids ${where}, `
         + `most from ${top.map((r) => `${r.label.toLowerCase()} (${num((100 * r.e) / c.total)}%)`).join(" and ")}; `
         + `they received on average ${money(avg)} per MWh (${cents(avg)} cents a kWh).`;
   }

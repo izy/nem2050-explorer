@@ -18,12 +18,21 @@
   const num = (v, dp = 0) => (v == null || !Number.isFinite(v) ? "–"
     : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
   const fmtMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
-  // "In December 2026", or for the month still in progress "So far in December 2026 (to 18 December)".
-  const inMonth = (m) => {
-    const last = series && series.latest_day;
-    if (!last || last.slice(0, 7) !== m) return `In ${fmtMonth(m)}`;
-    const d = new Date(`${last}T00:00:00Z`);
-    return `So far in ${fmtMonth(m)} (to ${d.getUTCDate()} ${new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d)})`;
+  // "In November 2026", or for the month still in progress exactly what its figures cover: "So far in
+  // December 2026 (1 December to 4 am on 19 December)". `to` is when the month's last interval on hand
+  // ends (NEM time), as the month's file gives it; a file without it is a finished month.
+  const inMonth = (m, to) => {
+    const start = new Date(`${m}-01T00:00:00Z`), end = to ? new Date(`${to}:00Z`) : null, next = new Date(start);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    if (!end || isNaN(end) || end >= next) return `In ${fmtMonth(m)}`;
+    const mon = (d) => new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" }).format(d);
+    const h = end.getUTCHours(), mi = end.getUTCMinutes();
+    if (!h && !mi) {
+      const last = new Date(end - 864e5);
+      return `So far in ${fmtMonth(m)} (1 to ${last.getUTCDate()} ${mon(last)})`;
+    }
+    const clock = `${h % 12 || 12}${mi ? `:${String(mi).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
+    return `So far in ${fmtMonth(m)} (1 ${mon(start)} to ${clock} on ${end.getUTCDate()} ${mon(end)})`;
   };
   const shortMonth = (m) => new Intl.DateTimeFormat("en-AU", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
   const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
@@ -225,7 +234,7 @@
     const who = { all: "units", coal: "coal units", gas: "gas units", hydro: "hydro units", other: "units of other fuels", battery: "batteries",
       wind: "wind farms", solar: "solar farms" }[fuel];
     $("headline").textContent = total < 0.5 ? `No ${who} in ${REGIONS[region]} had megawatts on offer to generate in ${fmtMonth(month)}.`
-      : `${inMonth(month)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${num((100 * (mw[0] + mw[1])) / total)}% `
+      : `${inMonth(month, doc && doc.offers_to)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${num((100 * (mw[0] + mw[1])) / total)}% `
         + `of it at under $50 per MWh (5 cents a kWh) and ${num((100 * (mw[4] + mw[5] + mw[6])) / total)}% at $300 or more.`;
   }
 

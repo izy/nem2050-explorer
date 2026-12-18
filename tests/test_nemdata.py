@@ -112,13 +112,10 @@ class Pages(unittest.TestCase):
         self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html", "publish.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            if p.name in ("bids.html", "stats.html", "offers.html"):  # unlinked and kept out of search engines until they go public with the corrections address
-                self.assertIn('<meta name="robots" content="noindex">', html)
-            else:
-                self.assertNotIn('name="robots"', html, p.name)
+            self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
-                   "bids.html": ["bids.js"], "stats.html": ["stats.js"], "offers.html": ["offers.js"]}.get(p.name, [])
+                   "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
@@ -147,8 +144,8 @@ class Pages(unittest.TestCase):
             self.assertNotIn('id="credit"', html, p.name)
 
     def test_every_page_has_the_same_menu(self):
-        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/publish"', 'href="https://gencost2050.au/"']
-        labels = ["Right now", "Prices", "Power flows", "What we publish", "Back to the explorer"]
+        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/bids"', 'href="/publish"', 'href="https://gencost2050.au/"']
+        labels = ["Right now", "Prices", "Power flows", "Bids", "What we publish", "The explorer"]
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
@@ -156,9 +153,55 @@ class Pages(unittest.TestCase):
             self.assertEqual(re.findall(r'>([^<>]+)</a>', nav), labels, p.name)
             self.assertLessEqual(nav.count('aria-current="page"'), 1, p.name)
 
+    def test_the_bid_pages_share_one_menu_item_and_their_own_tabs(self):
+        """Eight menu items don't fit on one line at 1280 px: "Bids" leads to all three, which have tabs."""
+        for page in ("bids", "stats", "offers"):
+            html = (PUBLIC / f"{page}.html").read_text(encoding="utf-8")
+            nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
+            self.assertIn('<a href="/bids" aria-current="page">Bids</a>', nav, page)
+            sub = html[html.index('<nav class="subnav" aria-label="Bids">'):]
+            sub = sub[:sub.index("</nav>")]
+            self.assertEqual(re.findall(r'href="([^"]+)"', sub), ["/bids", "/stats", "/offers"], page)
+            self.assertEqual(re.findall(r'aria-current="page">([^<]+)<', sub), [{"bids": "A unit's bids", "stats": "Units and companies",
+                                                                                  "offers": "How power is offered"}[page]], page)
+            self.assertLess(html.index('class="subnav"'), html.index("<h1>"), page)
+
+    def test_the_bid_pages_carry_the_corrections_address_and_their_plain_lines(self):
+        for page in ("bids.html", "stats.html", "offers.html", "publish.html"):
+            self.assertIn('<a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>', (PUBLIC / page).read_text(encoding="utf-8"), page)
+        offers = (PUBLIC / "offers.html").read_text(encoding="utf-8")
+        key = offers.index('<ul class="legend" id="key"></ul>')
+        self.assertIn("Below $0: most large units offer much of their output at or near the market floor to make sure they keep running; "
+                      "they are paid the market price, not their offer.", offers[key:key + 400], "right where Below $0 first appears")
+        self.assertIn("Band prices are as AEMO records them, adjusted for the unit's loss factor, which is why the market floor shows as, "
+                      "for example, −$965.60 rather than −$1,000.", (PUBLIC / "bids.html").read_text(encoding="utf-8"))
+
+    def test_station_names_in_normal_case_and_the_month_so_far(self):
+        js = (PUBLIC / "assets" / "names.js").read_text(encoding="utf-8")
+        stats_js = (PUBLIC / "assets" / "stats.js").read_text(encoding="utf-8")
+        months = stats_js[stats_js.index("  const fmtMonth"):stats_js.index("\n", stats_js.index("  const fmtMonth"))]
+        months += stats_js[stats_js.index("  const inMonth = (m, to) => {"):stats_js.index("\n  };", stats_js.index("  const inMonth = (m, to) => {")) + 5]
+        probe = js + "\n" + months + """
+const N = window.NameCase.station;
+process.stdout.write(JSON.stringify({
+  names: ["LOY YANG A POWER STATION", "AGL KEMPS CREEK", "DR ENELX N1", "MCKAY POWER STATION", "Hornsdale Power Reserve",
+          "MILLMERRAN PS", "YALLOURN 'W' POWER STATION", "AGL HALLET, SA", "PORT OF BRISBANE", "MURRAY1", ""].map(N),
+  months: [["2026-12", "2026-12-19T04:00"], ["2026-12", "2026-12-19T00:00"], ["2026-11", "2026-12-01T00:00"], ["2026-11", undefined]].map(([m, t]) => inMonth(m, t)),
+}));"""
+        out = json.loads(subprocess.run(["node", "-e", "global.window = {};\n" + probe], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out["names"], ["Loy Yang A Power Station", "AGL Kemps Creek", "DR ENELX N1", "McKay Power Station", "Hornsdale Power Reserve",
+                                        "Millmerran PS", "Yallourn 'W' Power Station", "AGL Hallet, SA", "Port of Brisbane", "MURRAY1", ""])
+        self.assertEqual(out["months"], ["So far in December 2026 (1 December to 4 am on 19 December)", "So far in December 2026 (1 to 18 December)",
+                                         "In November 2026", "In November 2026"])
+        for page in ("bids.js", "stats.js"):
+            self.assertIn("NameCase.station(u.station)", (PUBLIC / "assets" / page).read_text(encoding="utf-8"), page)
+        self.assertIn("inMonth(month, data && data.dispatch_to)", stats_js)
+        self.assertIn("inMonth(month, doc && doc.offers_to)", (PUBLIC / "assets" / "offers.js").read_text(encoding="utf-8"))
+
     def test_what_we_publish_lists_every_kind_of_file(self):
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
-        for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json"):
+        for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
+                     "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json"):
             self.assertIn(name, html)
         for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)
