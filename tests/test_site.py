@@ -379,7 +379,7 @@ class Page(unittest.TestCase):
             self.assertIn('class="menu-button"', text, path.name)
             self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
         self.assertEqual(len(labels), 7)
-        self.assertEqual(labels[-1], "The grid now")
+        self.assertEqual(labels[-1], "The grid right now", "the live view's name, as on its page")
 
     def test_rows_and_reality_cards_link_both_ways(self):
         app = (SITE / "assets/app.js").read_text()

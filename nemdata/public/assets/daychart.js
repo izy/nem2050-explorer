@@ -65,6 +65,40 @@
     return out;
   }
 
+  // A CSV file from a header row and rows of values (a missing value stays empty), offered as a download
+  // from the link with the given id. Made in the page from the figures already loaded.
+  const csvUrls = new Map();
+  function offerCsv(id, name, head, rows) {
+    const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const text = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    const a = document.getElementById(id);
+    if (!a) return;
+    if (csvUrls.has(id)) URL.revokeObjectURL(csvUrls.get(id));
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    csvUrls.set(id, url);
+    a.href = url;
+    a.download = name;
+  }
+
+  // Day d as CSV rows, interval end in NEM time, up to slot `last`: price, demand, net imports, output by
+  // fuel (bottom of the stack first), charging and pumping, and rooftop solar where the day has it.
+  function csvOf(d, last = SLOTS - 1, date = d.date) {
+    const gaps = gapsOf(d), roof = hasRoof(d), fuels = STACK.filter(([k]) => k !== "rooftop");
+    const head = ["interval end (NEM time)", "price $/MWh", "demand MW", "net imports MW",
+      ...fuels.map(([, label]) => `${label.toLowerCase()} MW`), "charging and pumping MW (power used)",
+      ...(roof ? ["rooftop solar MW (AEMO's half-hourly estimate)"] : [])];
+    const next = new Date(Date.parse(date + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+    const rows = [];
+    for (let i = 0; i <= last; i += 1) {
+      const m = (i + 1) * 5, end = m >= 1440 ? `${next} 00:00` : `${date} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      const out = (k) => (gaps.has(i) ? null : ((d.output || {})[k] || [])[i] ?? null);
+      const ch = gaps.has(i) ? null : (d.charging || [])[i];
+      rows.push([end, d.price[i], d.demand[i], d.net_imports[i], ...fuels.map(([k]) => out(k)),
+        ch == null ? null : Math.round(-Math.min(0, ch) * 10) / 10, ...(roof ? [d.rooftop_solar.mw[Math.floor(i / 6)] ?? null] : [])]);
+    }
+    return [head, rows];
+  }
+
   // Slots (in order) split wherever two in a row are more than `step` slots apart.
   function groups(slots, step) {
     const out = [];
@@ -348,5 +382,5 @@
     };
   }
 
-  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, draw, create };
+  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, csvOf, offerCsv, draw, create };
 })();

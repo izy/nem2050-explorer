@@ -317,6 +317,27 @@ console.log(JSON.stringify({
         self.assertIn("sel = latest();", (PUBLIC / "assets" / "prices.js").read_text(encoding="utf-8"), "prices open on the latest day")
         self.assertIn("sel = largest();", (PUBLIC / "assets" / "links.js").read_text(encoding="utf-8"), "a link's day opens on its largest flow")
 
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_day_csv(self):
+        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        script = "globalThis.window = globalThis;\n" + js + r"""
+const C = window.DayChart, n = 288, nul = () => new Array(n).fill(null);
+const d = { date: "2026-12-17", price: nul(), demand: nul(), net_imports: nul(), charging: nul(), output: {}, output_missing: [1] };
+for (const [k] of C.STACK) if (k !== "rooftop") d.output[k] = nul();
+for (let i = 0; i < n; i += 1) { d.price[i] = 50; d.demand[i] = 1000; d.net_imports[i] = -5; for (const k in d.output) d.output[k][i] = k === "coal" ? 700 : 0; d.charging[i] = -20; }
+const [head, rows] = C.csvOf(d);
+console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1], last: rows[287][0], live: C.csvOf(d, 9, "2026-12-18")[1].length }));
+"""
+        out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out["head"][:5], ["interval end (NEM time)", "price $/MWh", "demand MW", "net imports MW", "coal MW"])
+        self.assertEqual(out["head"][-1], "charging and pumping MW (power used)", "no rooftop column without AEMO's estimate")
+        self.assertEqual(out["n"], 288)
+        self.assertEqual(out["first"][:5], ["2026-12-17 00:05", 50, 1000, -5, 700])
+        self.assertEqual(out["first"][-1], 20, "charging as the power used")
+        self.assertEqual(out["gap"][4:], [None] * 8, "a gap in AEMO's records stays empty, never zero")
+        self.assertEqual(out["last"], "2026-12-18 00:00")
+        self.assertEqual(out["live"], 10, "today so far: up to the latest reading")
+
     def test_fuel_colours_and_lines(self):
         js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
@@ -364,8 +385,37 @@ console.log(JSON.stringify({
         self.assertEqual([f for f in files if f.startswith(("data/", "health"))], [])
 
     def test_only_page_files(self):
-        kinds = {p.suffix for p in PUBLIC.rglob("*") if p.is_file() and p.name != "_headers"}
+        icons = {"favicon.svg", "favicon-32.png"}
+        kinds = {p.suffix for p in PUBLIC.rglob("*") if p.is_file() and p.name != "_headers" and p.name not in icons}
         self.assertLessEqual(kinds, {".html", ".css", ".js", ".txt", ".woff2"})
+        self.assertEqual({p.name for p in PUBLIC.glob("*.svg")} | {p.name for p in PUBLIC.glob("*.png")}, icons, "the tab icon only")
+
+    def test_tab_icon_csv_links_and_update_times(self):
+        for site in (PUBLIC, ROOT / "site"):
+            self.assertEqual((site / "favicon.svg").read_bytes(), (PUBLIC / "favicon.svg").read_bytes(), "the same icon on both sites")
+            self.assertEqual((site / "favicon-32.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            for p in site.glob("*.html"):
+                html = p.read_text(encoding="utf-8")
+                self.assertIn('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', html, p.name)
+                self.assertIn('<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">', html, p.name)
+        for p in PUBLIC.glob("*.html"):
+            self.assertIn('<a class="brand" href="/">', p.read_text(encoding="utf-8"), f"{p.name}: the site name leads to this site's front page")
+        pages = {"index.html": ["day-csv", "today-csv"], "prices.html": ["price-csv"], "links.html": ["link-csv"]}
+        for page, ids in pages.items():
+            html = (PUBLIC / page).read_text(encoding="utf-8")
+            for i in ids:
+                self.assertRegex(html, rf'<p class="download"><a id="{i}" href="#[a-z-]+">Download (this day|this year|today so far) \(CSV\)</a></p>', page)
+        publish = (PUBLIC / "publish.html").read_text(encoding="utf-8")
+        self.assertNotIn("usually two days old", publish)
+        for words in ("Yesterday appears by about 7 am as early figures", "11 to 28 days after the month ends",
+                      "Interconnector flows run about two days behind", "every 5 minutes, and the mix of fuels every 10 minutes",
+                      "more than 3 days old"):
+            self.assertIn(words, publish)
+        css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
+        self.assertIn("--control: #56626a;", css, "control borders 3.1:1 against the page")
+        for sel in (".tabs button, .daynav button {", ".timepick button {", ".pick input {", ".menu-button {", ".unitpick input {"):
+            rule = css[css.index(sel):css.index("}", css.index(sel))]
+            self.assertIn("border: 1.5px solid var(--control)", rule, sel)
 
 
 HARNESS = r"""

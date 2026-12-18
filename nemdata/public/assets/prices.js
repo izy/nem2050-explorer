@@ -52,6 +52,19 @@
     return e;
   }
 
+  // A CSV file from a header row and rows of values (a missing value stays empty), offered as a download
+  // from the link with the given id. Made in the page from the figures already loaded.
+  let csvUrl = null;
+  function offerCsv(id, name, head, rows) {
+    const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const text = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    if (csvUrl) URL.revokeObjectURL(csvUrl);
+    csvUrl = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    const a = document.getElementById(id);
+    a.href = csvUrl;
+    a.download = name;
+  }
+
   async function getJSON(path) {
     if (cache.has(path)) return cache.get(path);
     const r = await fetch(path, { cache: "no-cache" });
@@ -219,6 +232,11 @@
     const months = monthsBetween(rows[0].d, rows[rows.length - 1].d);
     $("download").href = `/data/price/${region}/${months[months.length - 1]}.json`;
     $("download").textContent = `the month file for ${months[months.length - 1]}`;
+    const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+    offerCsv("price-csv", `nem-prices-${region}-${rows[0].d}-to-${rows[rows.length - 1].d}.csv`,
+      ["day", "plain average of the day's 5-minute prices $/MWh", "highest 5-minute price $/MWh", "lowest 5-minute price $/MWh",
+        "weighted by demand, 7 days to this day $/MWh", "weighted by demand, quarter so far $/MWh"],
+      rows.map((r) => [r.d, r2(r.avg), r2(r.hi), r2(r.lo), r2(r.week), r2(r.quarter)]));
   }
 
   const lastKnown = new Map();

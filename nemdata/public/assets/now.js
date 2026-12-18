@@ -95,6 +95,7 @@
     $("today-wait").hidden = !wait;
     $("today-figure").hidden = filling;
     $("today-summary").hidden = filling;
+    $("today-csv").parentElement.hidden = filling;
     if (filling) { shown = ""; return; }
     const sameDay = shown.split("/").slice(0, 2).join("/") === `${region}/${date}`;
     if (today && sameDay) today.update(d, upTo); else today.show(d, { open: "latest", upTo });
@@ -103,6 +104,8 @@
     $("today-label").textContent = `${date === marketToday() ? "Today" : weekday(date)}, to ${clockAt}`;
     $("today-summary").textContent = `${REGIONS[region]}, ${date === marketToday() ? "today" : weekday(date)} from midnight to ${clockAt}, NEM time: `
       + "each 5-minute price, demand and net imports, and output by fuel every 10 minutes, as AEMO's current figures gave them. A missed reading is left as a gap.";
+    const [head, rows] = window.DayChart.csvOf(d, upTo, date);
+    window.DayChart.offerCsv("today-csv", `nem-${region}-${date}-so-far.csv`, head, rows);
   }
 
   async function load() {

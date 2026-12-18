@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Power flows between states · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/links.js" defer></script>
 </head>
@@ -12,7 +14,7 @@
 <div class="viz-root">
 <header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
     <div class="nav-block">
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
@@ -69,6 +71,7 @@
       </figcaption>
     </figure>
     <p class="muted" id="chart-summary"></p>
+    <p class="download"><a id="link-csv" href="#chart">Download this day (CSV)</a></p>
     <details>
       <summary>What this shows</summary>
       <p>Interconnectors are the high-voltage links between the states' grids (AEMO's regions). The top panel is the wholesale price at each end. Below it, the white line is the power AEMO dispatched across the link in each 5-minute interval: above zero it runs towards the second region named, below zero towards the first. The shaded band runs between the link's import and export limits for that interval; when the line touches the band's edge, the link was carrying all it could in that direction, and prices at the two ends can then move apart.</p>
