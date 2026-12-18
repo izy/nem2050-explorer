@@ -45,7 +45,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-YEARS = (2035,)
+YEARS = (2030, 2035, 2040, 2045)   # steps before 2050 (the two-step pathway uses 2035)
 STEP2_YEAR = 2050
 SLOT = "USCBlackCCS"
 SCENARIO = "Step Change"
@@ -62,18 +62,18 @@ class PathwayError(ValueError):
 
 
 def check_spec(spec: dict) -> dict:
-    """{"year": 2035} for the first step, or {"year": 2050, "after": "<a 2035 case of C19>"} for the
-    second, which builds on what that case built."""
+    """{"year": Y} for a first step (Y one of YEARS), or {"year": Y, "after": "<an earlier step's
+    case of C19>"} for a step that builds on what that case built; 2050 always builds on one."""
     if not isinstance(spec, dict) or "year" not in spec or set(spec) - {"year", "after"}:
-        raise PathwayError(f"pathway takes {{\"year\": 2035}} or {{\"year\": 2050, \"after\": <2035 case>}}, got {spec!r}")
+        raise PathwayError(f"pathway takes {{\"year\": <year>}} or {{\"year\": <year>, \"after\": <earlier case>}}, got {spec!r}")
     y = spec["year"]
     if isinstance(y, bool) or y not in YEARS + (STEP2_YEAR,):
         raise PathwayError(f"pathway year must be one of {list(YEARS) + [STEP2_YEAR]}, got {y!r}")
     after = spec.get("after")
-    if (y == STEP2_YEAR) != (after is not None):
-        raise PathwayError("the 2050 step needs \"after\" (the 2035 case it builds on); the 2035 step takes none")
-    if after is not None and not (isinstance(after, str) and re.fullmatch(r"pathway_2035_[a-z0-9_]+", after)):
-        raise PathwayError(f"after must name a 2035 case such as pathway_2035_target, got {after!r}")
+    if y == STEP2_YEAR and after is None:
+        raise PathwayError("the 2050 step needs \"after\" (the earlier case it builds on)")
+    if after is not None and not (isinstance(after, str) and re.fullmatch(r"pathway[0-9]*_20[0-9]{2}_?[a-z0-9_]*", after)):
+        raise PathwayError(f"after must name an earlier pathway case such as pathway_2035_target, got {after!r}")
     return {"year": int(y)} | ({"after": after} if after else {})
 
 
@@ -139,6 +139,12 @@ def rooftop_gwh(wb, year: int, scenario: str = SCENARIO) -> dict:
     return _table(ws, head, rows, year, scenario)
 
 
+def _station(name) -> str:
+    """A station's name as the price sheet and the generator list both give it: without
+    "Power Station" (the generator list has "Loy Yang A Power Station", the price sheet "Loy Yang A")."""
+    return re.sub(r"\s+power station$", "", str(name or "").strip(), flags=re.I).lower()
+
+
 def coal_price(wb, station: str, year: int, scenario: str = SCENARIO) -> float:
     """AEMO's coal price for a station ($/GJ), sheet "Coal and Biomass price"."""
     ws = wb[COAL_SHEET]
@@ -150,7 +156,7 @@ def coal_price(wb, station: str, year: int, scenario: str = SCENARIO) -> float:
                 head = r
             continue
         g, sc = r[head.index("Generator")], r[head.index("Scenario")]
-        if g == station and sc == scenario:
+        if _station(g) == _station(station) and sc == scenario:
             v = r[head.index(fy(year))]
             if not isinstance(v, (int, float)):
                 break
@@ -296,6 +302,8 @@ def load(spec: dict, directory: Path | str | None = None) -> dict:
         carry = json.loads(cp.read_text())
         if carry.get("after") != s["after"]:
             raise PathwayError(f"{cp.name} is for {carry.get('after')}")
+        if "items" in carry:  # a chain of steps: what stands in this step's year
+            carry = standing(carry, s["year"])
         raw = dict(raw, carry=carry)
         meta = dict(meta, carry={k: carry[k] for k in ("after", "from_run", "quantities_sha256", "model_commit") if k in carry},
                     carried_cost_musd=round(carry["carried_cost"]["total"] / 1e6, 3))
@@ -309,6 +317,26 @@ def load(spec: dict, directory: Path | str | None = None) -> dict:
                              new_storage_mwh={_unkey(k): v for k, v in c["new_storage_mwh"].items()},
                              new_tx_mw={_unkey(k): v for k, v in c["new_tx_mw"].items()})
     return {"data": data, "meta": {k: v for k, v in meta.items() if k != "sources"} | {"sources": len(meta.get("sources", []))}}
+
+
+def standing(carry: dict, year: int) -> dict:
+    """From a chain's carry file (items, each with the year it was built and its economic life),
+    what still stands in year (built + life > year) and its yearly charges, in the two-step form."""
+    out = {"new_gen_mw": {}, "new_storage_mwh": {}, "new_tx_mw": {}}
+    field = {"gen": "new_gen_mw", "sto": "new_storage_mwh", "tx": "new_tx_mw"}
+    total, retired = 0.0, 0.0
+    for it in carry["items"]:
+        if it["built"] >= year:
+            raise PathwayError(f"a carried build from {it['built']} cannot come before {year}")
+        if it["built"] + it["life"] > year:
+            d = out[field[it["kind"]]]
+            d[it["key"]] = d.get(it["key"], 0.0) + it["amount"]
+            total += it["charge"]
+        else:
+            retired += it["charge"]
+    return {k: v for k, v in carry.items() if k != "items"} | out | {
+        "carried_cost": {"total": total, "retired_charges": retired},
+        "steps": sorted({it["built"] for it in carry["items"]})}
 
 
 def costs_for(data: dict) -> dict:
@@ -417,6 +445,24 @@ def carried_cost(pd1: dict, sv1: dict, new_gen: dict, new_sto: dict, new_tx: dic
         out["OtherTranCost"] += mw * g("TxCapCost", k) * float(sv1["TxCapCostConversion"])
     out["total"] = sum(out[k] for k in CARRIED_LINES)
     return out
+
+
+def carried_items(pd1: dict, sv1: dict, new_gen: dict, new_sto: dict, new_tx: dict, built: int) -> list[dict]:
+    """Each build as an item of a chain's carry file: what it is, the year it was built, its
+    economic life (CSIRO's) and its yearly charge (carried_cost on that build alone)."""
+    life = lambda name, t: float(pd1.get(name, {}).get(t) or 0)  # noqa: E731
+    items = []
+    for kind, src, name in (("gen", new_gen, "ElecConvEconomicLife_Yrs"), ("sto", new_sto, "ElecStoEconomicLife_Yrs"),
+                            ("tx", new_tx, None)):
+        for k, v in sorted(src.items()):
+            one = {"gen": {}, "sto": {}, "tx": {}}
+            one[kind] = {k: v}
+            charge = carried_cost(pd1, sv1, one["gen"], one["sto"], one["tx"])["total"]
+            lf = float(sv1["TxEconomicLife_Yrs"]) if kind == "tx" else life(name, k[0])
+            if lf <= 0:
+                raise PathwayError(f"no economic life for {kind} {k}")
+            items.append({"kind": kind, "key": "|".join(k), "amount": v, "built": built, "life": lf, "charge": charge})
+    return items
 
 
 def large_scale_share(target_incl_rooftop: float, base_twh: float, rooftop_twh: float) -> float:

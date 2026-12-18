@@ -24,7 +24,7 @@ CASES = {
     "C06:low": (0.05, "time_steps:changed", True),
     "C14:high": (0.03, "data:swapped", True),
     "C14:low": (0.005, "data:swapped", True),             # publishes
-    "C19:high": (0.004, "limit:tightened", True),         # publishes
+    "C19:wind_cap_1_5": (0.004, "limit:tightened", True), # publishes
     "C08:multi_year": (0.001, "data:swapped", False),     # no builders match
     "C06:mean_2h": (-0.002, "data:swapped", True),        # has a hand-written note
     "C05:rate_5": (0.20, "data:swapped", True),           # slider data, not a card: listed, and not a mover
@@ -97,8 +97,8 @@ class BatchFinish(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def test_only_passing_cases_off_the_people_lists_publish(self):
-        self.assertEqual(sorted(self.summary["published"]), ["C05:tx_5", "C14:low", "C19:high"])
-        for k in ("C14:low", "C19:high"):
+        self.assertEqual(sorted(self.summary["published"]), ["C05:tx_5", "C14:low", "C19:wind_cap_1_5"])
+        for k in ("C14:low", "C19:wind_cap_1_5"):
             t, c = k.split(":")
             self.assertEqual(site_case(self.site, t, c)["confidence"], "checked")
 

@@ -122,7 +122,10 @@ jobs:
           path: |
             trace-src
             traces/source-2011.pkl.gz
+            traces/source-2011-y2030.pkl.gz
             traces/source-2011-y2035.pkl.gz
+            traces/source-2011-y2040.pkl.gz
+            traces/source-2011-y2045.pkl.gz
           key: sem-v5-trace-sources-2011-${{ hashFiles('scripts/build_traces.py') }}
           restore-keys: sem-v5-trace-sources-2011-
 
@@ -144,10 +147,13 @@ jobs:
         run: |
           python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
             --step 2 1 0.5 --method sample mean --check "sem/$SEM_GDX" --out traces
-          # C19's 2035 step: CSIRO's own 2035 traces, at the 2-hour sample as CSIRO takes 2050's.
+          # C19's pathway steps: CSIRO's own traces for each step's year, at the 2-hour sample as CSIRO
+          # takes 2050's.
           if [[ "$C19" == true ]]; then
-            python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
-              --year 2035 --step 2 --method sample --out traces
+            for y in 2030 2035 2040 2045; do
+              python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
+                --year "$y" --step 2 --method sample --out traces
+            done
           fi
           ls -la traces
 

@@ -116,16 +116,28 @@ def main(argv=None) -> int:
     if not ((rec.get("result") or {}).get("hourly_balance") or {}).get("within_1mw"):
         print("FAIL: the run did not pass the 1 MW check")
         return 1
-    k = lambda t: "|".join(t)  # noqa: E731
+    # Every build of this step, with the year it was built, its life and its yearly charge; and,
+    # for a step that itself built on an earlier one, that step's items too (a chain).
+    year = case["pathway"]["year"]
+    items = pathway.carried_items(pd1, sv, gen, sto, tx, year)
+    if abs(sum(i["charge"] for i in items) - cost["total"]) > max(REL * cost["total"], ABS):
+        print("FAIL: the builds' own charges do not add up to the step's carried cost")
+        return 1
+    earlier, runs = [], {str(year): a.run_id}
+    if case["pathway"].get("after"):
+        prev = json.loads((a.out / pathway.carry_name(case["pathway"]["after"])).read_text())
+        if "items" not in prev:
+            print("FAIL: the earlier step's carry file has no items (a two-step file)")
+            return 1
+        earlier, runs = prev["items"], dict(prev.get("from_runs") or {}, **runs)
     carry = {
-        "after": a.case, "test": a.test, "scenario": a.scenario,
-        "from_run": a.run_id, "model_commit": rec.get("model_commit"),
+        "after": a.case, "test": a.test, "scenario": a.scenario, "year": year,
+        "from_run": a.run_id, "from_runs": runs, "model_commit": rec.get("model_commit"),
         "quantities_sha256": hashlib.sha256(q.read_bytes()).hexdigest(),
-        "new_gen_mw": {k(t): v for t, v in sorted(gen.items())},
-        "new_storage_mwh": {k(t): v for t, v in sorted(sto.items())},
-        "new_tx_mw": {k(t): v for t, v in sorted(tx.items())},
-        "carried_cost": {kk: round(v, 2) for kk, v in cost.items()},
-        "about": "What the 2035 step built, carried into its 2050 step, and its yearly charges at the 2035 step's prices "
+        "items": earlier + [dict(i, charge=round(i["charge"], 2)) for i in items],
+        "this_step_cost": {kk: round(v, 2) for kk, v in cost.items()},
+        "about": "What this pathway step and the steps before it built, each with the year it was built, its economic life "
+                 "and its yearly charge at its own step's prices; a later step counts what still stands "
                  "(scripts/build_carry.py; the solve's own capital lines rebuilt within 1e-6).",
     }
     out = a.out / pathway.carry_name(a.case)

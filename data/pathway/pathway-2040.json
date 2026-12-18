@@ -1,0 +1,56 @@
+{
+ "brown_coal_slot": {
+  "FuelEfficiency": 0.26403999993619076,
+  "FuelEmissionFactor": 0.08342826565333443,
+  "emissions_kg_per_mwh": 1137.48582193829,
+  "fuel_cost_per_gj": 0.875738,
+  "heat_rate_gj_per_mwh": 13.6342978369565,
+  "mw": 1160.0,
+  "stations": [
+   "Loy Yang B"
+  ],
+  "units": 2,
+  "vom_per_mwh": 8.0
+ },
+ "file": "pathway-2040.json.gz",
+ "financial_year": "2039-40",
+ "fleet_mw": {
+  "BrownCoal": 1160.0,
+  "CCGTgas": 1676.5,
+  "OCGTgas": 6190.8,
+  "RecipGas": 332.9,
+  "SolLargePV": 16371.0,
+  "USCBlack": 3900.0,
+  "WindOn": 14515.8
+ },
+ "fleet_storage_mwh": {
+  "BattStor02": 20965.1,
+  "BattStor04": 5960.0,
+  "BattStor08": 4200.0
+ },
+ "left_out_mw": {
+  "Biomass": 32.0,
+  "Hydro": 7702.1,
+  "Pumped Hydro (10hrs storage)": 250.0,
+  "Pumped Hydro (1wk storage)": 2200.0,
+  "Pumped Hydro (24hrs storage)": 1998.0
+ },
+ "rooftop_scenario": "Step Change",
+ "rooftop_twh": 60.76,
+ "sha256": "8924df6e7828e90dae3fb7276b05f8a238b377cf6638b43981ec1f8e0a1bd5ec",
+ "sources": [
+  {
+   "file": "ParameterData2050.xlsx",
+   "sha256": "765e2803d4d62758ec62a1f431c3a4e6b481252a3606be84134f8e5cfdc6ff2c"
+  },
+  {
+   "file": "2025-inputs-and-assumptions-workbook.xlsm",
+   "sha256": "1d8bc62fb889383ffbd6962f93cffc7b0cb1bfe3150f6b10edf29eb5a437ceaf"
+  }
+ ],
+ "vpp_mw": {
+  "2050": 14303.7,
+  "year": 5722.0
+ },
+ "year": 2040
+}
