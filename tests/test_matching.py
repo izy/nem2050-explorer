@@ -83,3 +83,27 @@ class MatchingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtraCostItem(unittest.TestCase):
+    """C19's 2050 step adds CarriedCost to the report's stacks: sem_results.py keeps it as its own
+    line and counts it in the total."""
+
+    def test_carried_cost_kept_and_totalled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            fixture(t)
+            with open(t / "ObjStack.csv", "a", newline="") as f:
+                csv.writer(f, quoting=csv.QUOTE_NONNUMERIC).writerow([S, "CarriedCost", 1000e6])
+            with open(t / "CostStack.csv", "a", newline="") as f:
+                csv.writer(f, quoting=csv.QUOTE_NONNUMERIC).writerow([S, "CarriedCost", 1000e6 / DEMAND])
+            avg = 150.5 + DELTA / DEMAND + 1000e6 / DEMAND
+            (t / "AverageCost.csv").write_text(f'"S","Val"\n"{S}",{avg}\n')
+            r = subprocess.run([sys.executable, "-I", "scripts/sem_results.py", str(t), str(t / "results.csv")],
+                               cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            rows = list(csv.DictReader(open(t / "results.csv", newline="")))
+            solved = {(x["table"], x["item"]): float(x["value"]) for x in rows if x["view"] in ("solved", "both")}
+            self.assertAlmostEqual(solved[("annual_cost", "CarriedCost")], 1000.0, places=3)
+            parts = sum(v for (tb, it), v in solved.items() if tb == "annual_cost" and it != "Total")
+            self.assertAlmostEqual(solved[("annual_cost", "Total")], parts, places=3)

@@ -102,6 +102,9 @@ def finish(args, record, tmp, out, levels, pd_, sv, param_data, status_ok: bool)
     import report
     t = time.time()
     rep = report.compute(args.scenario, levels, pd_, sv)
+    carried = ((record.get("test") or {}).get("pathway_log") or {}).get("carried_cost_dollars")
+    if carried and rep.get("AverageCost"):  # C19's 2050 step (change T7): the 2035 step's builds still being paid for
+        report.add_cost_item(rep, args.scenario, "CarriedCost", float(carried))
     report.write_dumps(tmp / "report", rep, param_data, sv)
     # slcoe: average cost as SEM reports it (the csiro_reporting view: annual cost at the reported fuel
     # prices, coal $4/GJ, over demand), from results.csv; None without an optimal solve.

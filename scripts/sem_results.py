@@ -142,8 +142,10 @@ def convert(folder: Path) -> list[dict]:
         add("emissions", "Total", "MtCO2e", s, ghg.get((s,), 0.0) / 1e6)
 
         # Costs. Annual in 2026 $m, average in 2026 $/MWh of demand.
-        annual = {c: obj.get((s, c), 0.0) for c in COST_ITEMS}
-        average = {c: cost.get((s, c), 0.0) for c in COST_ITEMS}
+        # CSIRO's items, then any a case adds (C19's 2050 step: CarriedCost, the 2035 step's builds).
+        items = COST_ITEMS + sorted({c for (sc, c) in obj if sc == s and c not in COST_ITEMS})
+        annual = {c: obj.get((s, c), 0.0) for c in items}
+        average = {c: cost.get((s, c), 0.0) for c in items}
         total_annual = sum(annual.values())
         demand_mwh = total_annual / avg[(s,)] if avg.get((s,)) else 0.0
         solve_price = SF_COAL_PRICE if s in SF else price["USCBlack"]
@@ -152,7 +154,7 @@ def convert(folder: Path) -> list[dict]:
             if view == "csiro_reporting" and delta == 0.0:
                 continue
             v = "both" if fuel_delta == 0.0 else view
-            for c in COST_ITEMS:
+            for c in items:
                 extra = delta if c == "FuelCost" else 0.0
                 add("annual_cost", c, "2026 $m", s, (annual[c] + extra) / 1e6, v)
                 add("average_cost", c, "2026 $/MWh", s,

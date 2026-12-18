@@ -45,11 +45,15 @@ def tiny_pd():
 
 
 class Spec(unittest.TestCase):
-    def test_year_only(self):
+    def test_two_steps(self):
         self.assertEqual(pathway.check_spec({"year": 2035}), {"year": 2035})
-        for bad in ({"year": 2040}, {"year": True}, {}, {"year": 2035, "carry": "x"}, None):
+        self.assertEqual(pathway.check_spec({"year": 2050, "after": "pathway_2035_line"}),
+                         {"year": 2050, "after": "pathway_2035_line"})
+        for bad in ({"year": 2040}, {"year": True}, {}, {"year": 2035, "carry": "x"}, None, {"year": 2050},
+                    {"year": 2035, "after": "pathway_2035_line"}, {"year": 2050, "after": "../x"}):
             with self.assertRaises(pathway.PathwayError):
                 pathway.check_spec(bad)
+        self.assertEqual(pathway.file_name({"year": 2050, "after": "pathway_2035_line"}), "pathway-2050.json.gz")
 
     def test_financial_year(self):
         self.assertEqual(pathway.fy(2035), "2034-35")
@@ -107,6 +111,46 @@ class Apply(unittest.TestCase):
         self.assertEqual(pd_["FuelEmissionFactor"][("USCBlack", "MEL")], 0.09)
         self.assertEqual(raw, tiny_pd(), "the input data must not change")
 
+    def test_carried_builds_stand(self):
+        pd_ = tiny_pd()
+        pd_["TxCapExisting"] = {("NQ", "CQ"): 1440.0, ("CQ", "NQ"): 1200.0}
+        raw = copy.deepcopy(pd_)
+        data = dict(tiny_data(), year=2050, brown_coal_slot=None, customer_battery_scale={r: 1.0 for r in pathway.REGIONS},
+                    carry={"after": "pathway_2035_target", "from_run": "1", "carried_cost": {"total": 5e9},
+                           "new_gen_mw": {("WindOn", "NQ"): 100.0, ("OCGTgas", "SQ"): 50.0},
+                           "new_storage_mwh": {("BattStor04", "SQ"): 400.0},
+                           "new_tx_mw": {("NQ", "CQ"): 60.0, ("CQ", "NQ"): 60.0}})
+        log = pathway.apply(data, pd_, raw, ["BattStor02", "BattStor04"], {"BattStor02": 2.0})
+        self.assertEqual(pd_["ElecConvCapExisting"][("OCGTgas", "SQ")], 50.0)
+        self.assertEqual(pd_["RenCapMax"][("WindOn", "NQ")], 1000.0 - 300.0 - 100.0)
+        self.assertEqual(pd_["ElecStoCapExisting"][("BattStor04", "SQ")], 400.0)
+        self.assertEqual(pd_["TxCapExisting"], {("NQ", "CQ"): 1500.0, ("CQ", "NQ"): 1260.0})
+        self.assertEqual(log["carried_cost_dollars"], 5e9)
+        self.assertEqual(log["carried"]["transmission_mw"], 120.0)
+        self.assertNotIn("brown_coal_mw", log)
+        self.assertEqual(raw["TxCapExisting"], {("NQ", "CQ"): 1440.0, ("CQ", "NQ"): 1200.0})
+
+    def test_carried_cost_terms(self):
+        pd1 = {"ElecConvCapCost": {"WindOn": 2.0e6, "OCGTgas": 1.0e6}, "RegGenCostFactor": {("NQ", "WindOn"): 1.1, ("SQ", "OCGTgas"): 1.0},
+               "ElecConvCapCostConversion": {"WindOn": 0.1, "OCGTgas": 0.2}, "ElecConvFixedOM": {"WindOn": 29000.0, "OCGTgas": 26000.0},
+               "ElecConnectCost": {("WindOn", "NQ"): 100.0}, "IBRRemediationCost": {"WindOn": 1000.0}, "REZTxCost": {"NQ": 50000.0},
+               "FuelConnectCost": {"OCGTgas": 400000.0}, "ElecStoCapCost": {"BattStor04": 300000.0},
+               "RegStoCostFactor": {("SQ", "BattStor04"): 1.0}, "ElecStoConnectCost": {("BattStor04", "SQ"): 4000.0},
+               "Duration_Hrs": {"BattStor04": 4.0}, "ElecStoCapCostConversion": {"BattStor04": 0.15},
+               "ElecStoFixedOM": {"BattStor04": 8000.0}, "TxCapCost": {("NQ", "CQ"): 1.0e6}}
+        out = pathway.carried_cost(pd1, {"TxCapCostConversion": 0.05}, {("WindOn", "NQ"): 10.0, ("OCGTgas", "SQ"): 5.0},
+                                   {("BattStor04", "SQ"): 40.0}, {("NQ", "CQ"): 2.0, ("CQ", "NQ"): 2.0})
+        self.assertAlmostEqual(out["VRECapitalCost"], 10 * 2e6 * 1.1 * 0.1)
+        self.assertAlmostEqual(out["PeakingCapitalCost"], 5 * 1e6 * 0.2)
+        self.assertAlmostEqual(out["FixedOandM"], 10 * 29000 + 5 * 26000)
+        self.assertAlmostEqual(out["ConnectCost"], 10 * 100 * 0.1)
+        self.assertAlmostEqual(out["IBRCost"], 10 * 1000 * 0.1)
+        self.assertAlmostEqual(out["REZTranCost"], 10 * 50000 * 0.05)
+        self.assertAlmostEqual(out["FuelConnectCost"], 5 * 400000 * 0.2)
+        self.assertAlmostEqual(out["StorageCost"], 40 * ((300000 + 4000 / 4) * 0.15 + 8000 / 4))
+        self.assertAlmostEqual(out["OtherTranCost"], 2 * 1e6 * 0.05)
+        self.assertAlmostEqual(out["total"], sum(out[k] for k in pathway.CARRIED_LINES))
+
     def test_share_with_rooftop(self):
         self.assertAlmostEqual(pathway.large_scale_share(0.82, 221.04, 49.12), 0.78, places=4)
         self.assertAlmostEqual(pathway.large_scale_share(0.5, 100.0, 0.0), 0.5)
@@ -127,6 +171,18 @@ class FossilShare(unittest.TestCase):
         kind, text = cr.MODEL_OPTIONS["fossil_share"]
         self.assertEqual(text(0.22), "fossil share target set to 22% (a 78% renewable share)")
         self.assertEqual(text("off"), "fossil share target removed")
+
+
+class Report(unittest.TestCase):
+    def test_carried_cost_line(self):
+        import report
+        rep = {"ObjStack": {("Ren70", "FuelCost"): 60.0, ("Ren70", "VRECapitalCost"): 40.0},
+               "CostStack": {("Ren70", "FuelCost"): 0.6, ("Ren70", "VRECapitalCost"): 0.4},
+               "AverageCost": {("Ren70",): 1.0}}
+        report.add_cost_item(rep, "Ren70", "CarriedCost", 50.0)
+        self.assertEqual(rep["ObjStack"][("Ren70", "CarriedCost")], 50.0)
+        self.assertAlmostEqual(rep["CostStack"][("Ren70", "CarriedCost")], 0.5)
+        self.assertAlmostEqual(rep["AverageCost"][("Ren70",)], 1.5)
 
 
 class Cases(unittest.TestCase):

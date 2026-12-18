@@ -1,4 +1,4 @@
-# The pathway's 2035 step (test C19)
+# The pathway's steps (test C19)
 
 `pathway-2035.json.gz` holds what the pathway's first step changes in CSIRO's model
 (models/pyomo/pathway.py says how each part is used), and `pathway-2035.json` is its manifest with
@@ -34,6 +34,16 @@ The two renewable shares the step runs at:
   33.1% (batteries left out; 32.9% to 33.5% whichever way the 1.17 TWh from units the registration
   list does not match is counted). A straight line to 70% in 2050 gives
   33.1 + (70 − 33.1) × 10 / 25 = 47.9% in 2035.
+
+The 2050 step:
+
+- `pathway-2050.json.gz`: today's power stations still open in 2049-50, the same way (no brown coal
+  is still open then; costs are CSIRO's own 2050 figures, so none are stored).
+- `carry-<2035 case>.json`: what that 2035 run built (plant by technology and sub-region, storage,
+  new lines) and what those builds cost each year at the 2035 step's prices, written by
+  `scripts/build_carry.py` from the run's quantities, which fails unless the 2035 solve's own capital
+  lines are rebuilt to within 1e-6. Every life in CSIRO's data is 20 years or more, so all of it
+  still stands in 2050.
 
 Sources:
 

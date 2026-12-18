@@ -12918,6 +12918,50 @@
      "model": {
       "fossil_share": 0.5213
      }
+    },
+    "pathway_2050_after_target": {
+     "label": "2050 built on the 2035 step at the 82% national target",
+     "intent": {
+      "label": "The pathway's 2050 step after the 2035 step at the 82% national target: CSIRO's 2050 model with what that step built, and today's plants still open in 2050, standing as existing plant, and the 2035 builds' yearly charges added to the total.",
+      "expected_cost": "either",
+      "rule": "adds existing plant and tightens zone limits: so either direction",
+      "kinds": [
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [
+      "the 2035 step's results (data/pathway/carry-pathway_2035_target.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway's second step (models/pyomo/pathway.py, change T7): CSIRO's Renewable 70% model for 2050 as published (its own 2050 costs, demand, traces and 70% renewable share), except that today's power stations still open in 2049-50 (AEMO's 2025 IASR) and everything the 2035 step built (plant, storage and lines: every life in CSIRO's data is 20 years or more) stand as existing plant. The model charges no build cost for standing plant, as it treats existing hydro and transmission, so the 2035 step's own builds are still paid for outside the solve: their yearly charges at the 2035 step's prices (capital at CSIRO's annuities, connection, remediation, zone and network lines, and fixed running costs) are added to the total, which keeps the 2050 figure comparable with CSIRO's. Today's plants still open in 2050 carry no charge, as in CSIRO's model. Renewable zone limits are less the wind and solar standing. The carried builds and their charges are in data/pathway/carry-<2035 case>.json, built by scripts/build_carry.py from the 2035 run's quantities, with the 2035 solve's own capital lines rebuilt to within 1e-6.",
+     "pathway": {
+      "year": 2050,
+      "after": "pathway_2035_target"
+     }
+    },
+    "pathway_2050_after_line": {
+     "label": "2050 built on the 2035 step at a straight line from 2025 to Renewable 70% (47.9%)",
+     "intent": {
+      "label": "The pathway's 2050 step after the 2035 step at a straight line from 2025 to Renewable 70% (47.9%): CSIRO's 2050 model with what that step built, and today's plants still open in 2050, standing as existing plant, and the 2035 builds' yearly charges added to the total.",
+      "expected_cost": "either",
+      "rule": "adds existing plant and tightens zone limits: so either direction",
+      "kinds": [
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [
+      "the 2035 step's results (data/pathway/carry-pathway_2035_line.json, scripts/build_carry.py)"
+     ],
+     "note": "The pathway's second step (models/pyomo/pathway.py, change T7): CSIRO's Renewable 70% model for 2050 as published (its own 2050 costs, demand, traces and 70% renewable share), except that today's power stations still open in 2049-50 (AEMO's 2025 IASR) and everything the 2035 step built (plant, storage and lines: every life in CSIRO's data is 20 years or more) stand as existing plant. The model charges no build cost for standing plant, as it treats existing hydro and transmission, so the 2035 step's own builds are still paid for outside the solve: their yearly charges at the 2035 step's prices (capital at CSIRO's annuities, connection, remediation, zone and network lines, and fixed running costs) are added to the total, which keeps the 2050 figure comparable with CSIRO's. Today's plants still open in 2050 carry no charge, as in CSIRO's model. Renewable zone limits are less the wind and solar standing. The carried builds and their charges are in data/pathway/carry-<2035 case>.json, built by scripts/build_carry.py from the 2035 run's quantities, with the 2035 solve's own capital lines rebuilt to within 1e-6.",
+     "pathway": {
+      "year": 2050,
+      "after": "pathway_2035_line"
+     }
     }
    }
   },
