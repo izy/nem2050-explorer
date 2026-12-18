@@ -8958,6 +8958,29 @@
       "2017",
       "2019"
      ]
+    },
+    "check_2y_4h": {
+     "label": "Builders check only: weather years 2011 and 2011 at 4-hour steps (the multi-year model at the 2-hourly model's size)",
+     "intent": {
+      "label": "A check of the multi-year model's two builders at a size the check can build.",
+      "expected_cost": "either",
+      "rule": "check only",
+      "kinds": [
+       "swapping data",
+       "changing time steps"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [],
+     "requires": [],
+     "weather_years": [
+      "2011",
+      "2011"
+     ],
+     "traces": {
+      "step_hours": 4,
+      "method": "sample"
+     }
     }
    }
   },

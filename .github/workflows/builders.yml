@@ -95,7 +95,7 @@ jobs:
             for c in "${cases[@]}"; do
               c=$(echo "$c" | xargs)
               [[ "$c" =~ ^(C[0-9]{2}):([A-Za-z0-9_]+)$ ]] || { echo "case '$c': want TEST:CASE such as C05:low"; exit 1; }
-              [[ "${BASH_REMATCH[1]}" == C06 ]] && c06=true
+              [[ "${BASH_REMATCH[1]}" == C06 || "${BASH_REMATCH[1]}" == C08 ]] && c06=true
               [[ "${BASH_REMATCH[1]}" == C19 ]] && c19=true
               items+=("{\"scenario\":\"$s1\",\"test\":\"${BASH_REMATCH[1]}\",\"case\":\"${BASH_REMATCH[2]}\"}")
             done
@@ -169,7 +169,7 @@ jobs:
           C19: ${{ needs.plan.outputs.c19 }}
         run: |
           python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
-            --step 2 1 0.5 --method sample mean --check "sem/$SEM_GDX" --out traces
+            --step 2 1 0.5 4 --method sample mean --check "sem/$SEM_GDX" --out traces
           # C19's 2035 step: CSIRO's own 2035 traces, at the 2-hour sample as CSIRO takes 2050's.
           if [[ "$C19" == true ]]; then
             python3 -I scripts/build_traces.py --data "trace-src/$SEM_TRACE_DATA" --weather-year 2011 \
@@ -228,7 +228,7 @@ jobs:
           [[ "$got" == "$SEM_GDX_SHA256" ]] || { echo "DataUpLoad2050.gdx checksum $got, want $SEM_GDX_SHA256"; exit 1; }
 
       - uses: actions/download-artifact@v4
-        if: matrix.item.test == 'C06' || matrix.item.test == 'C19'
+        if: matrix.item.test == 'C06' || matrix.item.test == 'C19' || matrix.item.test == 'C08'
         with:
           name: traces-${{ github.run_id }}
           path: traces
@@ -241,7 +241,7 @@ jobs:
         run: |
           extra=()
           # run_sem.py checks each trace file's SHA-256 against its manifest when it loads it.
-          [[ "$TEST" == C06 || "$TEST" == C19 ]] && export NEM_TRACES="$PWD/traces"
+          [[ "$TEST" == C06 || "$TEST" == C19 || "$TEST" == C08 ]] && export NEM_TRACES="$PWD/traces"
           [[ -n "$TEST" ]] && extra+=(--test "$TEST")
           [[ -n "$CASE" ]] && extra+=(--case "$CASE")
           set +e
