@@ -1,0 +1,403 @@
+"""Ready-made files for the data site's bid view, "a unit's day of bids" (display plan, phase 2, view 4).
+
+For each month asked for and each unit that offered energy in it, one file, bids/unit/<slug>/<YYYY-MM>.json:
+  - its final daily bids as AEMO records them (BIDDAYOFFER_D, BIDPEROFFER_D): the ten price bands of each
+    trading day (AEMO's trading day starts at 4 am, so a calendar day spans two), and the MW offered in
+    each band and the maximum availability for each 5-minute interval, kept as change points (a new
+    entry only where something changes, or after an interval with no bid);
+  - its dispatch target for each 5-minute interval (DISPATCHLOAD TOTALCLEARED, intervention runs left
+    out), with consumption below zero: two-way units as AEMO signs them, loads turned round;
+  - two-way units (batteries since 2024) and loads have their bids to consume under LOAD.
+For each region and month, bids/price/<region>/<YYYY-MM>.json: the 5-minute regional price, and before
+five-minute settlement the half-hourly trading price that estimated market revenue uses. And
+bids/units.json lists the units on hand with their station, region, fuel, type, months and company.
+
+Days run midnight to midnight in NEM time. Months with no final bids in AEMO's archive (March 2021 to
+July 2024) get no files; the page says why. Slugs are the DUID in lower case with any other characters
+as "-" (no two of AEMO's units share one; a test keeps it so). Company names appear only in these data
+files and the unit's details table, never in a headline or sentence (display plan, wording rules).
+"""
+from __future__ import annotations
+
+import os
+import re
+from datetime import date, datetime, timedelta
+
+BID_TABLES = ("BIDPEROFFER_D", "BIDDAYOFFER_D")  # partitioned by trading day: the month and the one before
+DISPATCH_TABLES = ("DISPATCHLOAD", "DISPATCHPRICE", "TRADINGPRICE")
+STANDING_TABLES = ("DUDETAILSUMMARY", "STATION", "PARTICIPANT", "DUALLOC", "GENUNITS")
+GAP = ("2021-03", "2024-07")  # no final bids in AEMO's monthly archive
+GAP_NOTE = ("AEMO's monthly archive has no final bids for March 2021 to July 2024, so those months aren't shown. "
+            "They can be rebuilt later from AEMO's records of every bid revision.")
+FIVE_MINUTE_SETTLEMENT = "2021-10"
+REGIONS = {"NSW1": "nsw", "QLD1": "qld", "SA1": "sa", "TAS1": "tas", "VIC1": "vic"}
+SOURCE = "AEMO NEMWEB: BIDDAYOFFER_D, BIDPEROFFER_D, DISPATCHLOAD, DISPATCHPRICE, TRADINGPRICE; registration: DUDETAILSUMMARY, STATION, PARTICIPANT"
+WORDS = "This shows what was offered and dispatched, as AEMO records it. It says nothing about why."
+TIME_NOTE = "NEM time (AEST, no daylight saving)"
+LICENCE = ("Bids, dispatch targets and prices are AEMO's figures as published, under AEMO's copyright permission; "
+           "the grouping into files is ours, under CC BY 4.0.")
+UNIT_KEY = re.compile(r"^bids/unit/([a-z0-9][a-z0-9-]{0,40})/(\d{4}-\d{2})\.json$")
+
+
+def slug(duid: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", duid.lower()).strip("-")
+
+
+def in_gap(month: str) -> bool:
+    return GAP[0] <= month <= GAP[1]
+
+
+def prev_month(m: str) -> str:
+    y, mo = map(int, m.split("-"))
+    return f"{y - 1}-12" if mo == 1 else f"{y:04d}-{mo - 1:02d}"
+
+
+def bounds(m: str) -> tuple[datetime, datetime]:
+    start = datetime.fromisoformat(m + "-01T00:00:00")
+    nxt = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return start, nxt
+
+
+def raw_keys(listing: dict[str, int], months: list[str]) -> dict[str, int]:
+    """The raw files a bid build needs: bids for each month and the one before (its first morning belongs
+    to the trading day before), dispatch and prices for each month, the standing tables' newest snapshot."""
+    months = [m for m in months if not in_gap(m)]
+    bid_months = set(months) | {prev_month(m) for m in months}
+    want, snaps = {}, {}
+    for key, size in listing.items():
+        parts = key.split("/")
+        if len(parts) != 5 or parts[0] != "parquet" or not key.endswith(".parquet") or not size:
+            continue
+        month = parts[3].removeprefix("month=")
+        if parts[1] in BID_TABLES and month in bid_months:
+            want[key] = size
+        elif parts[1] in DISPATCH_TABLES and month in months:
+            if parts[1] == "TRADINGPRICE" and month >= FIVE_MINUTE_SETTLEMENT:
+                continue
+            want[key] = size
+        elif parts[1] in STANDING_TABLES and parts[3].startswith("snapshot="):
+            snaps[parts[1]] = max(snaps.get(parts[1], ""), parts[3])
+    for key, size in listing.items():
+        parts = key.split("/")
+        if len(parts) == 5 and parts[1] in STANDING_TABLES and parts[3] == snaps.get(parts[1]) and size:
+            want[key] = size
+    return want
+
+
+def _p(root: str, table: str) -> str:
+    return f"read_parquet('{root}/parquet/{table}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"
+
+
+def _bands(prefix: str) -> str:
+    return ", ".join(f"{prefix}{k}" for k in range(1, 11))
+
+
+def bids_sql(root: str, m: str, has_dir: bool, newest: str) -> str:
+    """Change points of each unit's offer over the month's 5-minute intervals: (DUID, dir, i, mx, b1..b10),
+    with a row of nulls where a run of intervals has no bid at all."""
+    s, e = bounds(m)
+    d = "coalesce(DIRECTION, 'GEN')" if has_dir else "'GEN'"
+    cols = ", ".join(f"BANDAVAIL{k} AS b{k}" for k in range(1, 11))
+    vals = "list_value(mx, " + _bands("b") + ")"
+    return f"""
+WITH per AS (
+  SELECT DUID, {d} AS dir, INTERVAL_DATETIME AS t, MAXAVAIL AS mx, {cols}
+  FROM {_p(root, 'BIDPEROFFER_D')}
+  WHERE BIDTYPE = 'ENERGY' AND INTERVAL_DATETIME > TIMESTAMP '{s}' AND INTERVAL_DATETIME <= TIMESTAMP '{e}'
+  QUALIFY row_number() OVER (PARTITION BY DUID, {d}, INTERVAL_DATETIME {newest}) = 1),
+ch AS (
+  SELECT *, lag({vals}) OVER w AS pv, lag(t) OVER w AS pt FROM per WINDOW w AS (PARTITION BY DUID, dir ORDER BY t))
+SELECT DUID, dir, CAST(epoch(pt) - epoch(TIMESTAMP '{s}') AS BIGINT) // 300 AS i, NULL AS mx, {", ".join("NULL" for _ in range(10))}
+  FROM ch WHERE pt IS NOT NULL AND t - pt > INTERVAL 5 MINUTE
+UNION ALL
+SELECT DUID, dir, CAST(epoch(t) - epoch(TIMESTAMP '{s}') AS BIGINT) // 300 - 1 AS i, mx, {_bands("b")}
+  FROM ch WHERE pv IS NULL OR pv IS DISTINCT FROM {vals} OR t - pt > INTERVAL 5 MINUTE
+ORDER BY 1, 2, 3
+"""
+
+
+def band_prices_sql(root: str, m: str, has_dir: bool, newest: str) -> str:
+    s, e = bounds(m)
+    d = "coalesce(DIRECTION, 'GEN')" if has_dir else "'GEN'"
+    cols = ", ".join(f"PRICEBAND{k}" for k in range(1, 11))
+    return f"""
+SELECT DUID, {d} AS dir, strftime(SETTLEMENTDATE, '%Y-%m-%d') AS day, {cols}
+FROM {_p(root, 'BIDDAYOFFER_D')}
+WHERE BIDTYPE = 'ENERGY' AND SETTLEMENTDATE >= TIMESTAMP '{s}' - INTERVAL 1 DAY AND SETTLEMENTDATE < TIMESTAMP '{e}'
+QUALIFY row_number() OVER (PARTITION BY DUID, {d}, SETTLEMENTDATE {newest}) = 1
+ORDER BY 1, 2, 3
+"""
+
+
+def targets_sql(root: str, m: str, newest: str) -> str:
+    s, e = bounds(m)
+    return f"""
+WITH dl AS (
+  SELECT DUID, CAST(epoch(SETTLEMENTDATE) - epoch(TIMESTAMP '{s}') AS BIGINT) // 300 - 1 AS i, TOTALCLEARED AS mw
+  FROM {_p(root, 'DISPATCHLOAD')}
+  WHERE INTERVENTION = 0 AND SETTLEMENTDATE > TIMESTAMP '{s}' AND SETTLEMENTDATE <= TIMESTAMP '{e}'
+    AND DUID IN (SELECT DISTINCT DUID FROM bidders)
+  QUALIFY row_number() OVER (PARTITION BY DUID, SETTLEMENTDATE {newest}) = 1)
+SELECT DUID, list(i ORDER BY i), list(mw ORDER BY i) FROM dl GROUP BY DUID ORDER BY DUID
+"""
+
+
+def prices_sql(root: str, m: str, trading: bool, newest_dp: str, newest_tp: str) -> str:
+    s, e = bounds(m)
+    tp = f"""
+, tp AS (
+  SELECT REGIONID, CAST(epoch(SETTLEMENTDATE) - epoch(TIMESTAMP '{s}') AS BIGINT) // 1800 - 1 AS h, RRP
+  FROM {_p(root, 'TRADINGPRICE')} WHERE SETTLEMENTDATE > TIMESTAMP '{s}' AND SETTLEMENTDATE <= TIMESTAMP '{e}'
+  QUALIFY row_number() OVER (PARTITION BY REGIONID, SETTLEMENTDATE {newest_tp}) = 1)
+SELECT 'tp', REGIONID, list(h ORDER BY h), list(RRP ORDER BY h) FROM tp GROUP BY REGIONID""" if trading else ""
+    return f"""
+WITH dp AS (
+  SELECT REGIONID, CAST(epoch(SETTLEMENTDATE) - epoch(TIMESTAMP '{s}') AS BIGINT) // 300 - 1 AS i, RRP
+  FROM {_p(root, 'DISPATCHPRICE')}
+  WHERE INTERVENTION = 0 AND SETTLEMENTDATE > TIMESTAMP '{s}' AND SETTLEMENTDATE <= TIMESTAMP '{e}'
+  QUALIFY row_number() OVER (PARTITION BY REGIONID, SETTLEMENTDATE {newest_dp}) = 1){tp}
+{"UNION ALL" if trading else ""} SELECT 'dp', REGIONID, list(i ORDER BY i), list(RRP ORDER BY i) FROM dp GROUP BY REGIONID
+"""
+
+
+def units_sql(root: str, m: str, newest_st: str, newest_pa: str, fuel_expr: str) -> str:
+    """Each unit's registration as it stood at the end of the month."""
+    _, e = bounds(m)
+    return f"""
+WITH dds AS (
+  SELECT DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID FROM {_p(root, 'DUDETAILSUMMARY')}
+  WHERE START_DATE < TIMESTAMP '{e}'
+  QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
+st AS (SELECT STATIONID, STATIONNAME FROM {_p(root, 'STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {newest_st}) = 1),
+pa AS (SELECT PARTICIPANTID, NAME FROM {_p(root, 'PARTICIPANT')} QUALIFY row_number() OVER (PARTITION BY PARTICIPANTID {newest_pa}) = 1),
+gens AS (
+  SELECT DUID, GENSETID FROM {_p(root, 'DUALLOC')}
+  QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
+fuel AS (
+  SELECT DUID, {fuel_expr} AS grp
+  FROM gens JOIN (SELECT DISTINCT GENSETID, CO2E_ENERGY_SOURCE FROM {_p(root, 'GENUNITS')}) g USING (GENSETID)
+  GROUP BY DUID)
+SELECT b.DUID, dds.REGIONID, dds.DISPATCHTYPE, st.STATIONNAME, dds.PARTICIPANTID, pa.NAME, coalesce(fuel.grp, 'other')
+FROM (SELECT DISTINCT DUID FROM bidders) b
+LEFT JOIN dds USING (DUID) LEFT JOIN st USING (STATIONID) LEFT JOIN pa USING (PARTICIPANTID) LEFT JOIN fuel USING (DUID)
+ORDER BY 1
+"""
+
+
+def _num(v, nd=2):
+    if v is None:
+        return None
+    v = round(float(v), nd)
+    return int(v) if v == int(v) else v
+
+
+def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
+    """{key: file} for one month, the units' registration {slug: info}, and what was left out and why."""
+    import duckdb
+
+    from display import build  # the day build's helpers: columns, newest, fuel grouping, has_table
+
+    root = os.path.abspath(store_dir)
+    if in_gap(m) or not all(build.has_table(root, t) for t in ("BIDPEROFFER_D", "BIDDAYOFFER_D", "DISPATCHLOAD", "DISPATCHPRICE")):
+        return {}, {}, []
+    s, e = bounds(m)
+    n = int((e - s).total_seconds() // 300)
+    has_dir = "DIRECTION" in build.columns(root, "BIDPEROFFER_D")
+    con = duckdb.connect()
+    con.execute(f"""CREATE TEMP TABLE bidders AS SELECT DISTINCT DUID FROM {_p(root, 'BIDPEROFFER_D')}
+                    WHERE BIDTYPE = 'ENERGY' AND INTERVAL_DATETIME > TIMESTAMP '{s}' AND INTERVAL_DATETIME <= TIMESTAMP '{e}'""")
+    runs = con.execute(bids_sql(root, m, has_dir, build.newest(root, "BIDPEROFFER_D"))).fetchall()
+    bprices = con.execute(band_prices_sql(root, m, has_dir, build.newest(root, "BIDDAYOFFER_D"))).fetchall()
+    targets = {duid: (idx, mw) for duid, idx, mw in con.execute(targets_sql(root, m, build.newest(root, "DISPATCHLOAD"))).fetchall()}
+    trading = m < FIVE_MINUTE_SETTLEMENT and build.has_table(root, "TRADINGPRICE")
+    prices = con.execute(prices_sql(root, m, trading, build.newest(root, "DISPATCHPRICE"),
+                                    build.newest(root, "TRADINGPRICE") if trading else "")).fetchall()
+    info = {}
+    if all(build.has_table(root, t) for t in ("DUDETAILSUMMARY", "STATION", "PARTICIPANT", "DUALLOC", "GENUNITS")):
+        fuel_expr = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
+        for duid, reg, dtype, station, pid, pname, grp in con.execute(units_sql(
+                root, m, build.newest(root, "STATION"), build.newest(root, "PARTICIPANT"), fuel_expr)).fetchall():
+            info[duid] = {"region": reg, "type": (dtype or "GENERATOR").upper(), "station": station, "participant": pid,
+                          "company": pname, "fuel": grp}
+
+    files, skipped = {}, []
+    first_day = s.date().isoformat()
+    days = n // 288
+    # Regional prices, once per region.
+    reg_prices = {}
+    for kind, reg, idx, vals in prices:
+        if reg not in REGIONS:
+            continue
+        r = reg_prices.setdefault(reg, {"price": [None] * n, "trading_price": [None] * (n // 6) if trading else None})
+        arr = r["price"] if kind == "dp" else r["trading_price"]
+        for i, v in zip(idx, vals):
+            if 0 <= i < len(arr):
+                arr[i] = _num(v)
+    for reg, r in reg_prices.items():
+        files[f"bids/price/{REGIONS[reg]}/{m}.json"] = {
+            "region": reg, "month": m, "first_day": first_day, "days": days, "time": TIME_NOTE, "interval_minutes": 5,
+            "first_interval_end": f"{first_day}T00:05", "price": r["price"],
+            "trading_price": r["trading_price"], "units": "$/MWh",
+            "method": ("price: AEMO's 5-minute regional price, intervention runs left out. trading_price (before 1 October "
+                       "2021): AEMO's half-hourly settlement price, which estimated market revenue uses before five-minute settlement."),
+            "source": "AEMO NEMWEB: DISPATCHPRICE" + ("; TRADINGPRICE" if trading else ""), "credit": credit(s.year),
+            "licence": LICENCE, "built_at": built_at}
+    # Each unit.
+    by_unit: dict[str, dict] = {}
+    for duid, dr, i, mx, *bands in runs:
+        u = by_unit.setdefault(duid, {})
+        u.setdefault(dr, {"prices": {}, "runs": []})["runs"].append([int(i), _num(mx, 1)] + [_num(b, 1) for b in bands])
+    for duid, dr, day, *pb in bprices:
+        if duid in by_unit:
+            by_unit[duid].setdefault(dr, {"prices": {}, "runs": []})["prices"][day] = [_num(p) for p in pb]
+    slugs = {}
+    for duid, bids in sorted(by_unit.items()):
+        meta = info.get(duid, {})
+        reg = meta.get("region")
+        if reg not in REGIONS:
+            skipped.append({"kind": "bids", "unit": duid, "month": m, "why": "no region in AEMO's registration records"})
+            continue
+        sl = slug(duid)
+        if sl in slugs and slugs[sl] != duid:
+            raise SystemExit(f"two units share the slug {sl}: {slugs[sl]} and {duid}")
+        slugs[sl] = duid
+        if not has_dir and meta.get("type") == "LOAD" and "GEN" in bids:  # older loads: bids to consume
+            bids = {"LOAD": bids["GEN"]}
+        sign = -1 if meta.get("type") == "LOAD" else 1  # loads' consumption below zero, like two-way units'
+        target = [None] * n
+        idx, mw = targets.get(duid, ([], []))
+        for i, v in zip(idx, mw):
+            if 0 <= i < n and v is not None:
+                target[i] = _num(sign * v, 1) if v else 0
+        files[f"bids/unit/{sl}/{m}.json"] = {
+            "duid": duid, "slug": sl, "month": m, "first_day": first_day, "days": days, "time": TIME_NOTE,
+            "interval_minutes": 5, "first_interval_end": f"{first_day}T00:05",
+            "region": reg, "type": meta.get("type"), "fuel": meta.get("fuel"), "station": meta.get("station"),
+            "company": meta.get("company"), "participant": meta.get("participant"),
+            "bids": bids, "target": target,
+            "price_file": f"/data/bids/price/{REGIONS[reg]}/{m}.json",
+            "method": ("bids: for each direction (GEN offers to generate; LOAD bids to consume), prices maps each trading day "
+                       "(AEMO's trading day runs from 4 am, so a calendar day uses two) to its ten band prices in $/MWh, and runs "
+                       "lists change points [interval, maximum availability, MW in bands 1 to 10]: each holds from its interval "
+                       "until the next, and a run of nulls marks intervals with no bid. Intervals count from 0, the 5 minutes "
+                       "ending 00:05 on the first day. target: the dispatch target in MW for each interval (intervention runs left "
+                       "out), consumption below zero. company: the participant AEMO lists for the unit at the end of the month, "
+                       "which may trade the unit for its owners."),
+            "words": WORDS, "units": "MW, except prices in $/MWh", "source": SOURCE, "credit": credit(s.year),
+            "licence": LICENCE, "built_at": built_at}
+    units = {slug(d): {"duid": d, **{k: v for k, v in i.items() if k != "participant"}} for d, i in info.items() if d in by_unit}
+    return files, units, skipped
+
+
+def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None, built_at: str) -> dict:
+    """bids/units.json: each unit on hand with its months (first, last, and any missing in between, the
+    archive's gap aside) and its newest registration."""
+    months: dict[str, list[str]] = {}
+    for k in listing:
+        mt = UNIT_KEY.match(k)
+        if mt:
+            months.setdefault(mt.group(1), []).append(mt.group(2))
+    known = {**((previous or {}).get("units") or {}), **units}
+    out = {}
+    for sl, ms in sorted(months.items()):
+        ms.sort()
+        y, mo = map(int, ms[0].split("-"))
+        expect = []
+        while f"{y:04d}-{mo:02d}" <= ms[-1]:
+            cur = f"{y:04d}-{mo:02d}"
+            if not in_gap(cur):
+                expect.append(cur)
+            y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+        meta = known.get(sl, {})
+        out[sl] = {**{k: meta.get(k) for k in ("duid", "station", "region", "fuel", "type", "company")},
+                   "first": ms[0], "last": ms[-1], "missing": [x for x in expect if x not in set(ms)]}
+    return {"built_at": built_at, "units": out, "gap": list(GAP), "gap_note": GAP_NOTE, "words": WORDS,
+            "note": "Each unit with bids on hand: its months, and its station, region, fuel, type and company from AEMO's "
+                    "registration records as at its newest month.", "source": SOURCE}
+
+
+def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str], now: datetime | None = None) -> dict:
+    """Builds the bid files for the months asked for, one month at a time, and rewrites bids/units.json."""
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import timezone
+
+    from display import build
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    months = [m for m in months if not in_gap(m)]
+    listing = {}
+    for t in BID_TABLES + DISPATCH_TABLES + STANDING_TABLES:
+        listing.update(read_bucket.list(f"parquet/{t}/"))
+    keys = raw_keys(listing, months)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
+    rec = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
+           "written": {"unit": 0, "price": 0}, "bytes_written": 0, "skipped": []}
+    units: dict[str, dict] = {}
+    site_before = site_bucket.list("")
+    total_before = sum(site_before.values())
+    held = build.withheld()
+    for m in months:
+        files, u, skipped = build_month(store_dir, m, built_at, build.credit)
+        files = {k: v for k, v in files.items() if k not in held}
+        units.update(u)
+        rec["skipped"] += skipped
+        blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
+        new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
+        if total_before + new_bytes > build.SITE_GUARD_BYTES:
+            raise SystemExit(f"{m}: the public bucket would pass its 5 GB guard; nothing more written")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
+        total_before += new_bytes
+        rec["written"]["unit"] += sum(1 for k in blobs if k.startswith("bids/unit/"))
+        rec["written"]["price"] += sum(1 for k in blobs if k.startswith("bids/price/"))
+        rec["bytes_written"] += sum(len(b) for b in blobs.values())
+        rec.setdefault("by_month", {})[m] = {"units": sum(1 for k in blobs if k.startswith("bids/unit/")),
+                                              "bytes": sum(len(b) for b in blobs.values())}
+    listing = site_bucket.list("bids/")
+    try:
+        previous = json.loads(site_bucket.get_bytes("bids/units.json"))
+    except Exception:  # noqa: BLE001 - none yet
+        previous = None
+    idx = index(listing, units, previous, built_at)
+    site_bucket.put_bytes("bids/units.json", (json.dumps(idx, separators=(",", ":")) + "\n").encode())
+    rec["units_on_hand"] = len(idx["units"])
+    rec["unit_files_on_hand"] = sum(1 for k in listing if UNIT_KEY.match(k))
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "record.json"), "w") as fh:
+        json.dump(rec, fh, indent=1, default=str)
+    extra = sorted(k for k in site_bucket.list("") if not build.SITE_KEYS.match(k))
+    if extra:
+        raise SystemExit(f"the public bucket holds {len(extra)} file(s) the builds don't make: {extra[:10]}")
+    return rec
+
+
+def main(argv=None) -> int:
+    import argparse
+
+    from aemo import r2
+    from display import build
+
+    p = argparse.ArgumentParser(description="Build the data site's bid files (scripts/display/bids.py).")
+    p.add_argument("--months", default="recent", help="recent, last13, YYYY-MM or YYYY-MM..YYYY-MM")
+    p.add_argument("--store", required=True)
+    p.add_argument("--out", required=True)
+    a = p.parse_args(argv)
+    months = build.months_for(a.months, build.market_today())
+    read = r2.R2Bucket.from_env()
+    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+    if not key or not secret:
+        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    site = r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET)
+    rec = run(read, site, a.store, a.out, months)
+    print(f"months {', '.join(rec['months']) or '(none outside the archive gap)'}: read {rec['raw_files']} files "
+          f"({rec['raw_bytes'] / 1e6:.0f} MB); wrote {rec['written']['unit']} unit-months and {rec['written']['price']} "
+          f"region-months of prices ({rec['bytes_written'] / 1e6:.1f} MB); skipped {len(rec['skipped'])}; "
+          f"on hand: {rec['units_on_hand']} units, {rec['unit_files_on_hand']} unit-months")
+    for m, v in sorted(rec.get("by_month", {}).items()):
+        print(f"  {m}: {v['units']} units, {v['bytes'] / 1e6:.1f} MB")
+    for s in rec["skipped"][:20]:
+        print(f"  skipped {s['unit']} {s['month']}: {s['why']}")
+    return 0
