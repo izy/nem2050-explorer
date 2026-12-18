@@ -6,6 +6,12 @@
 //   2. that file, if it's new: each region's price and demand, and every interconnector's flow;
 //   3. taking turns: the unit output (SCADA) folder's listing, then, next run, the newest unit output
 //      file that listing named: the mix by fuel, every 10 minutes.
+// A missed run (during a deploy, say) leaves an empty slot in the day's figures. A later run fills it: its
+// third request fetches that interval's file, named in a listing it already has, in place of the unit
+// output step, which waits one run. So a fill adds no request; it may only happen while the mix is on
+// time, which keeps the mix's readings at most 15 minutes apart. Price and demand gaps go first, newest
+// first, once 10 minutes old; mix gaps (no reading within 5 minutes) once 15 minutes old; both from the
+// last 24 hours. A long outage's gaps are for the live-backfill job.
 // It sends its own user-agent. Any refusal (401, 403 or 429) stops it for at least 30 minutes; after
 // the first it carries on with the dispatch file alone, and each further refusal doubles the wait, up to
 // 12 hours. A timeout or a server error skips that 5 minutes only. It does nothing at all while the
@@ -162,6 +168,7 @@ const isoNow = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 // now.json already gets, so keeping them asks AEMO for nothing more. A region's file from KEEP_DAYS
 // before is removed when its new day starts.
 export const SLOTS = 288, KEEP_DAYS = 31;
+export const FILL_AFTER = { price: 10, mix: 15 }, FILL_WITHIN = 24 * 60;  // minutes since a slot's interval ended
 const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
 const SOURCE_NOTE = "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)";
 const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
@@ -214,6 +221,59 @@ export async function keepReadings(S, readings, now) {
     }
   }
   return files.size;
+}
+
+// Intervals ("YYYY-MM-DDTHH:MM", NEM time, by their end) as minutes, and back.
+const minutesOf = (iv) => Date.parse(iv + ":00Z") / 60000;
+const intervalOf = (m) => new Date(m * 60000).toISOString().slice(0, 16);
+// The interval whose end the 12-digit time in a NEMWEB file's name gives.
+const nameInterval = (name) => { const m = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})_/.exec(name || ""); return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}` : null; };
+// The file in a listing for the interval ending at `interval`, or null.
+export function fileFor(listing, prefix, interval) {
+  const m = String(listing).match(new RegExp(`${prefix}_${interval.replace(/[-T:]/g, "")}_\\d+\\.zip`, "i"));
+  return m ? m[0].toUpperCase().replace(/\.ZIP$/, ".zip") : null;
+}
+
+// Empty slots from the last FILL_WITHIN minutes, newest first, by New South Wales' files (every reading
+// covers every region): price and demand with no reading, FILL_AFTER.price minutes after the interval
+// ended, and the mix with no reading in the slot or the one either side, FILL_AFTER.mix minutes after.
+// A day with no file yet is skipped.
+export async function emptySlots(S, now) {
+  const files = new Map(), out = { price: [], mix: [] };
+  const at = async (m) => {
+    const [day, i] = slotOf(intervalOf(m));
+    if (!files.has(day)) {
+      const o = await S.get(`live/day/nsw/${day}.json`);
+      files.set(day, o ? JSON.parse(await o.text()) : null);
+    }
+    return [files.get(day), i];
+  };
+  const hasMix = async (m) => {
+    const [f, i] = await at(m);
+    return !!f && (GROUPS.some((g) => ((f.output || {})[g] || [])[i] != null) || (f.charging || [])[i] != null);
+  };
+  const nowM = Math.floor((now / 60000 + 600) / 5) * 5;  // NEM time, to the 5 minutes
+  for (let m = nowM - FILL_AFTER.price; m > nowM - FILL_WITHIN; m -= 5) {
+    const [f, i] = await at(m);
+    if (!f) continue;
+    if (f.price[i] == null || f.demand[i] == null) out.price.push(intervalOf(m));
+    if (m <= nowM - FILL_AFTER.mix && !(await hasMix(m)) && !(await hasMix(m - 5)) && !(await hasMix(m + 5))) out.mix.push(intervalOf(m));
+  }
+  return out;
+}
+
+// Whether this run's third request may fill a gap without the mix's readings growing more than 15 minutes
+// apart. A fill puts the unit output step off by one run: on a listing turn the next reading comes 5
+// minutes later than it would; on a file turn the reading after next does. E is the newest interval due by
+// now, L the last mix reading, N the unit output file the last listing named. On a file turn with
+// nothing to fetch, the request is spare.
+export function mayFill(st, now) {
+  const E = Math.floor((now / 60000 + 600 - 1) / 5) * 5, L = st.scada.interval && minutesOf(st.scada.interval);
+  if (st.mode !== "full" || !L) return { ok: false };
+  if (st.turn % 2 === 0) return { ok: E - L <= 10 };
+  if (!st.scada.next) return { ok: true, spare: true };
+  const N = minutesOf(nameInterval(st.scada.next));
+  return { ok: N - L <= 15 && E - N <= 5 };
 }
 
 export function freshStatus() {
@@ -278,7 +338,8 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
 
   const list = await ask(DISPATCH_DIR, "dispatch listing");
   if (list.stop) return save();
-  const latest = newest(new TextDecoder().decode(list.body), "PUBLIC_DISPATCHIS");
+  const dlist = new TextDecoder().decode(list.body);
+  const latest = newest(dlist, "PUBLIC_DISPATCHIS");
   if (latest && latest.name !== st.dispatch.file) {
     const f = await ask(DISPATCH_DIR + latest.name, "dispatch file");
     if (f.stop) return save();
@@ -289,12 +350,49 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
       st.dispatch = { file: latest.name, interval: d.interval, at: isoNow(now) };
     }
   }
-  if (st.mode === "full") {
+  // A missed run's empty slot, if the mix is on time: price and demand first (the file is in the listing
+  // just read), else the mix (in the last unit output listing). The unit output step then waits a run.
+  // An interval whose file turned out not to hold it is left alone (for the live-backfill job).
+  const skip = new Set(st.unfillable || []);
+  const found = st.mode === "full" ? await emptySlots(S, now) : { price: [], mix: [] };
+  const gaps = { price: found.price.filter((iv) => !skip.has("p" + iv)), mix: found.mix.filter((iv) => !skip.has("m" + iv)) };
+  st.empty = { price: found.price.length, mix: found.mix.length };
+  st.filled = null;
+  const wanted = new Set(gaps.mix);
+  st.scada.fill = (st.scada.fill || []).filter((x) => wanted.has(x.interval));
+  const may = mayFill(st, now);
+  let filled = false;
+  const price = may.ok && gaps.price.map((iv) => [iv, fileFor(dlist, "PUBLIC_DISPATCHIS", iv)]).find(([, n]) => n);
+  if (price) {
+    const f = await ask(DISPATCH_DIR + price[1], "dispatch file, to fill a gap");
+    if (f.stop) return save();
+    const d = readDispatch(await unzipFirst(f.body));
+    if (d.interval === price[0]) readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions });
+    st.filled = { kind: "price_demand", interval: price[0], ok: d.interval === price[0] };
+    if (!st.filled.ok) st.unfillable = [...skip, "p" + price[0]].slice(-20);
+    filled = true;
+  } else if (may.ok && st.scada.fill.length) {
+    const { interval, name } = st.scada.fill.shift();
+    const f = await ask(SCADA_DIR + name, "unit output file, to fill a gap");
+    if (f.stop) return save();
+    const units = ((await read("live/units.json")) || {}).units || {};
+    const m = readScada(await unzipFirst(f.body), units);
+    if (m.interval === interval) readings.push({ kind: "mix", interval: m.interval, regions: m.regions });
+    st.filled = { kind: "mix", interval, ok: m.interval === interval };
+    if (!st.filled.ok) st.unfillable = [...skip, "m" + interval].slice(-20);
+    filled = true;
+  }
+  if (filled && may.spare) st.turn += 1;
+  if (st.mode === "full" && !filled) {
     if (st.turn % 2 === 0) {
       const l = await ask(SCADA_DIR, "unit output listing");
       if (l.stop) return save();
-      const n = newest(new TextDecoder().decode(l.body), "PUBLIC_DISPATCHSCADA");
+      const slist = new TextDecoder().decode(l.body);
+      const n = newest(slist, "PUBLIC_DISPATCHSCADA");
       st.scada.next = n && n.name !== st.scada.file ? n.name : null;
+      // The mix's empty slots, newest first, with their files, to fill on later runs; checked again each
+      // run, since one reading covers the slot either side too.
+      st.scada.fill = gaps.mix.map((iv) => ({ interval: iv, name: fileFor(slist, "PUBLIC_DISPATCHSCADA", iv) })).filter((x) => x.name).slice(0, 6);
     } else if (st.scada.next) {
       const f = await ask(SCADA_DIR + st.scada.next, "unit output file");
       if (f.stop) return save();
@@ -303,7 +401,7 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
       if (m.interval) {
         nowFile.mix = { interval: m.interval, fetched_at: isoNow(now), regions: m.regions, units_left_out: m.left_out.length };
         readings.push({ kind: "mix", interval: m.interval, regions: m.regions });
-        st.scada = { next: null, file: st.scada.next, interval: m.interval, at: isoNow(now) };
+        st.scada = { ...st.scada, next: null, file: st.scada.next, interval: m.interval, at: isoNow(now) };
         st.left_out = m.left_out.slice(0, 50);
       }
     }

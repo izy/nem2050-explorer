@@ -236,7 +236,7 @@ class Pages(unittest.TestCase):
         self.assertIn('chart.show(data, { open: "peak" })', day, "the latest day opens on peak demand")
         now = (PUBLIC / "assets" / "now.js").read_text(encoding="utf-8")
         self.assertIn('today.show(d, { open: "latest", upTo })', now, "the live chart opens on the latest")
-        self.assertIn("{ step: 2, back: 3, notYet: true }", now)
+        self.assertIn("{ step: 3, back: 3, notYet: true }", now, "mix readings up to 15 minutes apart are joined: a gap filled later can leave one such step")
         self.assertIn('fetch(`/data/live/day/${region}/${date}.json`', now)
         self.assertIn("Filling in today's figures from midnight, back in a few minutes.", now)
         self.assertIn("count < 24", now, "no chart until 2 hours of readings, unless they reach back to midnight")
@@ -353,11 +353,15 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
             self.assertNotIn(old, js + css + explorer, old)
         self.assertIn('fill: `url(#${stripes})`', js, "charging and pumping striped")
         self.assertIn("repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px)", css)
-        self.assertIn('line(d.demand, my, "demand", "halo-demand")', js, "a dark outline under each line")
-        self.assertIn(".daychart .halo-demand { fill: none; stroke: var(--surface-0); stroke-width: 4.6;", css)
-        self.assertIn("stroke-width: 3.2; stroke-opacity: .75;", css)
-        self.assertIn("paint-order: stroke", css, "band labels outlined, by class")
-        self.assertIn("if (W >= 700)", js, "band labels only on a wide chart")
+        self.assertIn('line(d.demand, my, "demand", "halo-demand")', js, "a dark edge under each line")
+        self.assertIn('line(d.net_imports, my, "imports", "halo-imports")', js)
+        self.assertIn(".daychart .demand { fill: none; stroke: #efefef; stroke-width: 1.5; }", css, "1.5 px lines")
+        self.assertIn(".daychart .imports { fill: none; stroke: #a7b0b6; stroke-width: 1.5; stroke-dasharray: 5 4; }", css)
+        for halo in ("halo-demand", "halo-imports", "casing"):
+            self.assertRegex(css, rf"\.daychart \.{halo} {{ fill: none; stroke: var\(--surface-0\); stroke-width: 3\.5; stroke-opacity: \.5;",
+                             f"{halo}: at most 1 px of dark edge each side, at half strength")
+        self.assertNotIn("bandlabel", js + css, "nothing written on the chart: the key below names the fuels")
+        self.assertNotIn("W >= 700", js)
         self.assertNotIn("tr.zero { opacity", css, "zero rows in grey text, not faded")
 
     def test_live_table_fits_a_phone(self):
@@ -421,7 +425,7 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         publish = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertNotIn("usually two days old", publish)
         for words in ("Yesterday appears by about 7 am as early figures", "11 to 28 days after the month ends",
-                      "Interconnector flows run about two days behind", "every 5 minutes, and the mix of fuels every 10 minutes",
+                      "Interconnector flows run about two days behind", "every 5 minutes, and the mix of fuels about every 10 minutes",
                       "more than 3 days old"):
             self.assertIn(words, publish)
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")

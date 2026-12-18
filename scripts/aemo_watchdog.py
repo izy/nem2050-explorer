@@ -18,8 +18,13 @@ It also checks the data site's live panel (nemdata.gencost2050.au, "the grid rig
 public status file: it has run in the last 30 minutes, isn't paused after a refusal from AEMO, and has
 AEMO figures from the last 30 minutes. If not, it opens an issue titled "The live panel has stopped
 updating", once (no repeated comments), and closes it when the panel updates again. A panel switched off
-on purpose (live/off.json) counts as fine. --live-only checks the live panel alone: the explorer Worker
-starts it so every 2 hours, with the full check at 9:17 am.
+on purpose (live/off.json) counts as fine. It also reads the panel's files for today (one per region) and
+looks for empty 5-minute slots that ended more than 15 minutes ago: price and demand before the newest
+reading, and output by fuel with no reading within 5 minutes, between two readings. The panel fills a
+missed reading itself on a later run, normally within about 15 minutes, so any found mean that hasn't
+happened: it opens an issue titled "The live charts have gaps", once, and closes it when they're filled.
+--live-only checks the live panel alone: the explorer Worker starts it so every 2 hours, with the full
+check at 9:17 am.
 
 --later-hours N is a test: it checks as if N hours had passed, opens an issue titled "Test: AEMO data is
 out of date" if that makes the data out of date, and closes it straight away.
@@ -46,6 +51,10 @@ TITLE = "AEMO data is out of date"
 LIVE_URL = "https://nemdata.gencost2050.au/data/live/status.json"
 LIVE_TITLE = "The live panel has stopped updating"
 LIVE_MAX_MINUTES = 30
+DAY_URL = "https://nemdata.gencost2050.au/data/live/day/{region}/{date}.json"
+GAPS_TITLE = "The live charts have gaps"
+GAP_MINUTES = 15
+REGION_NAMES = {"nsw": "New South Wales", "qld": "Queensland", "sa": "South Australia", "tas": "Tasmania", "vic": "Victoria"}
 
 
 def gh(path: str, token: str | None = None, method: str = "GET", body: dict | None = None):
@@ -115,6 +124,52 @@ def get_live(url: str = LIVE_URL) -> dict | None:
         return None
 
 
+def get_days(now: datetime, url: str = DAY_URL) -> dict:
+    """Today's (NEM time) live day file for each region, or None for one that can't be read."""
+    date = now.astimezone(MARKET).strftime("%Y-%m-%d")
+    return {r: get_live(url.format(region=r, date=date)) for r in REGION_NAMES}
+
+
+def clock(minutes: int) -> str:
+    h, m = divmod(minutes % 1440, 60)
+    return f"{h % 12 or 12}:{m:02d} {'am' if h < 12 else 'pm'}"
+
+
+def gaps_check(days: dict | None, now: datetime) -> dict:
+    """No empty 5-minute slot in today's live charts that ended more than GAP_MINUTES ago."""
+    out = {"check": "live charts complete", "ok": False}
+    if days is None:
+        return {**out, "ok": True, "detail": "not checked"}
+    nem = now.astimezone(MARKET)
+    since = nem.hour * 60 + nem.minute
+    limit = (since - GAP_MINUTES) // 5 - 1  # the last slot that ended more than GAP_MINUTES ago
+    if limit < 3:
+        return {**out, "ok": True, "detail": "too early in the day to check"}
+    unread = [REGION_NAMES[r] for r, d in days.items() if not d]
+    if unread:
+        return {**out, "detail": "today's file could not be read for " + ", ".join(unread)}
+    price, mix, where = set(), set(), set()
+    for r, d in days.items():
+        has_price = [i for i in range(288) if d["price"][i] is not None and d["demand"][i] is not None]
+        newest = has_price[-1] if has_price else -1
+        p = {i for i in range(min(limit, newest - 1) + 1) if d["price"][i] is None or d["demand"][i] is None}
+        read = [i for i in range(288) if any((d["output"].get(g) or [None] * 288)[i] is not None for g in d["output"])
+                or (d.get("charging") or [None] * 288)[i] is not None]
+        got = set(read)
+        m = {i for i in range(read[0] + 1, min(limit, read[-1] - 1) + 1) if not got & {i - 1, i, i + 1}} if read else set()
+        if p or m:
+            where.add(REGION_NAMES[r])
+        price |= p
+        mix |= m
+    if not price and not mix:
+        return {**out, "ok": True, "detail": f"no empty 5-minute slots older than {GAP_MINUTES} minutes today"}
+    oldest, n = min(price | mix), len(price | mix)
+    places = "all five regions" if len(where) == 5 else " and ".join(sorted(where))
+    return {**out, "price": len(price), "mix": len(mix),
+            "detail": f"{n} empty 5-minute slot{'s' if n != 1 else ''} older than {GAP_MINUTES} minutes today ({len(price)} of price "
+                      f"and demand, {len(mix)} of output by fuel), the oldest ending at {clock((oldest + 1) * 5)}, in {places}"}
+
+
 def live_check(st: dict | None, now: datetime) -> dict:
     """The live panel ran in the last 30 minutes, isn't paused, and has AEMO figures from the last 30."""
     out = {"check": "live panel updating", "ok": False}
@@ -158,39 +213,60 @@ def open_issues(api, repo: str, token, title: str) -> list[dict]:
     return [i for i in got if "pull_request" not in i and i.get("title") == title]
 
 
-def live_issue(api, repo: str, token, check: dict) -> str | None:
-    """Opens the live panel's issue once when it fails, and closes it when it's fine again."""
-    found = open_issues(api, repo, token, LIVE_TITLE)
+def gaps_issue_text(check: dict) -> str:
+    return (f"The data site's live charts have gaps: {check['detail']}. The live panel normally fills a missed reading itself "
+            "within about 15 minutes; until these are filled, the charts show a gap there.")
+
+
+def issue_once(api, repo: str, token, check: dict, title: str, text: str, back: str) -> str | None:
+    """Opens an issue once when a check fails, and closes it when the check is fine again."""
+    found = open_issues(api, repo, token, title)
     if not check["ok"] and not found:
-        n = api(f"repos/{repo}/issues", token, "POST", {"title": LIVE_TITLE, "body": live_issue_text(check)})["number"]
+        n = api(f"repos/{repo}/issues", token, "POST", {"title": title, "body": text})["number"]
         return f"opened issue #{n}"
     if check["ok"] and found:
         for i in found:
-            api(f"repos/{repo}/issues/{i['number']}/comments", token, "POST",
-                {"body": f"The live panel is updating again: {check['detail']}."})
+            api(f"repos/{repo}/issues/{i['number']}/comments", token, "POST", {"body": back})
             api(f"repos/{repo}/issues/{i['number']}", token, "PATCH", {"state": "closed"})
         return "closed issue " + ", ".join(f"#{i['number']}" for i in found)
     return None
 
 
-def run(args, api=gh, now: datetime | None = None, live=None) -> int:
+def live_issue(api, repo: str, token, check: dict) -> str | None:
+    """Opens the live panel's issue once when it fails, and closes it when it's fine again."""
+    return issue_once(api, repo, token, check, LIVE_TITLE, live_issue_text(check),
+                      f"The live panel is updating again: {check['detail']}.")
+
+
+def gaps_issue(api, repo: str, token, check: dict) -> str | None:
+    """Opens the live charts' gaps issue once, and closes it when the gaps are filled."""
+    return issue_once(api, repo, token, check, GAPS_TITLE, gaps_issue_text(check),
+                      f"The live charts' gaps are filled: {check['detail']}.")
+
+
+def run(args, api=gh, now: datetime | None = None, live=None, days=None) -> int:
     real_now = now or datetime.now(timezone.utc)
     test = bool(args.later_hours)
     now = real_now + timedelta(hours=args.later_hours)
     token = os.environ.get("GH_TOKEN")
     lv = None if test else live_check((live or get_live)(), real_now)
+    gp = None if test else gaps_check((days or get_days)(real_now), real_now)
     if getattr(args, "live_only", False):
-        rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": [lv],
-               "summary": "live panel updating" if lv["ok"] else live_issue_text(lv)}
+        bad = [c for c in (lv, gp) if not c["ok"]]
+        rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": [lv, gp],
+               "summary": "live panel updating, charts complete" if not bad else " ".join(
+                   live_issue_text(c) if c is lv else gaps_issue_text(c) for c in bad)}
         if args.issue:
             rec["live_issue"] = live_issue(api, args.repo, token, lv)
-        return finish(args, rec, [lv], test=False, failed=[] if lv["ok"] else [lv])
+            rec["gaps_issue"] = gaps_issue(api, args.repo, token, gp)
+        return finish(args, rec, [lv, gp], test=False, failed=bad)
     results, done = checks(api, args.repo, token, now)
     failed = [c for c in results if not c["ok"]]
-    rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": results + ([lv] if lv else []),
+    rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": results + [c for c in (lv, gp) if c],
            "summary": "AEMO data current" if not failed else issue_text(failed, done)}
     if lv and args.issue:
         rec["live_issue"] = live_issue(api, args.repo, token, lv)
+        rec["gaps_issue"] = gaps_issue(api, args.repo, token, gp)
     if test:
         rec["test"] = f"checked as if {args.later_hours:g} hours later"
     if args.issue:
@@ -215,7 +291,7 @@ def run(args, api=gh, now: datetime | None = None, live=None) -> int:
                     {"body": f"The daily AEMO data update completed on {brisbane(done)}, so the data is current again."})
                 api(f"repos/{args.repo}/issues/{i['number']}", token, "PATCH", {"state": "closed"})
             rec["issue"] = "closed issue " + ", ".join(f"#{i['number']}" for i in found)
-    return finish(args, rec, rec["checks"], test, failed + ([lv] if lv and not lv["ok"] else []))
+    return finish(args, rec, rec["checks"], test, failed + [c for c in (lv, gp) if c and not c["ok"]])
 
 
 def finish(args, rec: dict, results: list[dict], test: bool, failed: list[dict]) -> int:
@@ -226,7 +302,7 @@ def finish(args, rec: dict, results: list[dict], test: bool, failed: list[dict])
     print(rec["summary"] + (f" ({rec['test']})" if test else ""))
     for c in results:
         print(("ok    " if c["ok"] else "FAIL  ") + c["check"] + ": " + c["detail"])
-    for k in ("issue", "live_issue"):
+    for k in ("issue", "live_issue", "gaps_issue"):
         if rec.get(k):
             print(rec[k])
     return 1 if failed and not test else 0

@@ -41,8 +41,8 @@
         <tr><td><code>/data/day/&lt;region&gt;/&lt;date&gt;.json</code></td><td>One region's market day, for "the latest day on the grid": the 5-minute price, demand and net imports; output by fuel, summed from each unit's measured output; charging and pumping; AEMO's half-hourly rooftop solar estimate.</td><td>1 November 2010</td><td>about 20 KB</td></tr>
         <tr><td><code>/data/price/&lt;region&gt;/&lt;month&gt;.json</code></td><td>One region's month of daily price figures: the plain average, highest and lowest 5-minute price, and the price weighted by demand with the energy it weights by.</td><td>July 2009</td><td>about 2 KB</td></tr>
         <tr><td><code>/data/link/&lt;interconnector&gt;/&lt;date&gt;.json</code></td><td>One interconnector's market day: AEMO's 5-minute flow, its export and import limits, and the price at each end.</td><td>July 2009</td><td>about 10 KB</td></tr>
-        <tr><td><code>/data/live/now.json</code></td><td>The grid right now: AEMO's latest 5-minute price, demand and net imports for each region, and output by fuel every 10 minutes. Shown as "AEMO data delayed", without figures, once they are too old.</td><td>18 December 2026</td><td>small</td></tr>
-        <tr><td><code>/data/live/day/&lt;region&gt;/&lt;date&gt;.json</code></td><td>Today so far: each reading the live panel takes for one region, from midnight NEM time. A missed reading stays empty, never zero. Kept for 31 days; "the latest day on the grid" has the full day from AEMO's records.</td><td>18 December 2026</td><td>about 15 KB</td></tr>
+        <tr><td><code>/data/live/now.json</code></td><td>The grid right now: AEMO's latest 5-minute price, demand and net imports for each region, and output by fuel about every 10 minutes. Shown as "AEMO data delayed", without figures, once they are too old.</td><td>18 December 2026</td><td>small</td></tr>
+        <tr><td><code>/data/live/day/&lt;region&gt;/&lt;date&gt;.json</code></td><td>Today so far: each reading the live panel takes for one region, from midnight NEM time. A reading missed at the time is filled in from AEMO's files a few minutes later; anything AEMO's files lack stays empty, never zero. Kept for 31 days; "the latest day on the grid" has the full day from AEMO's records.</td><td>18 December 2026</td><td>about 15 KB</td></tr>
         <tr><td><code>/data/index.json</code></td><td>Which days and months are on hand: the first, the last and any missing.</td><td></td><td>small</td></tr>
         <tr><td><code>/data/status.json</code></td><td>When the files were last built, the newest complete day, and how many files of each kind there are.</td><td></td><td>small</td></tr>
       </tbody>
@@ -56,7 +56,7 @@
       <li>Yesterday appears by about 7 am as early figures from AEMO's next-morning report, marked as early figures. AEMO's full records replace them about two days later.</li>
       <li>Each month is replaced again from AEMO's monthly archive, 11 to 28 days after the month ends. That is when rooftop solar arrives.</li>
       <li>Interconnector flows run about two days behind, as AEMO publishes no early figures for them.</li>
-      <li>The grid right now updates every 5 minutes, and the mix of fuels every 10 minutes.</li>
+      <li>The grid right now updates every 5 minutes, and the mix of fuels about every 10 minutes.</li>
       <li>Every page shows a banner if the newest day is more than 3 days old.</li>
     </ul>
 

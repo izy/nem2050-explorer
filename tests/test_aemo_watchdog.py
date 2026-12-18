@@ -18,6 +18,22 @@ LIVE_OK = {"off": False, "paused": None, "checked_at": "2026-12-17T23:12:45Z", "
 wd.get_live = lambda url=wd.LIVE_URL: LIVE_OK  # no network in tests
 
 
+def day(upto=108, price_gaps=(), mix_gaps=(), mix_every=2):
+    """A live day file read up to slot `upto` (9:05 am): price every 5 minutes, the mix every 10."""
+    blank = lambda: [None] * 288  # noqa: E731
+    d = {"price": blank(), "demand": blank(), "net_imports": blank(), "output": {"coal": blank(), "wind": blank()}, "charging": blank()}
+    for i in range(upto + 1):
+        if i not in price_gaps:
+            d["price"][i], d["demand"][i] = 50.0, 7000.0
+        if i % mix_every == 0 and i not in mix_gaps:
+            d["output"]["coal"][i], d["charging"][i] = 5000.0, 0.0
+    return d
+
+
+FULL_DAYS = {r: day() for r in wd.REGION_NAMES}
+wd.get_days = lambda now, url=wd.DAY_URL: FULL_DAYS  # no network in tests
+
+
 def iso(hours_ago):
     return (NOW - timedelta(hours=hours_ago)).isoformat().replace("+00:00", "Z")
 
@@ -178,6 +194,39 @@ class LivePanel(unittest.TestCase):
         api = FakeGitHub([(3, "schedule", 30, "success")])
         self.assertEqual(wd.run(args(live_only=True), api, NOW, live=lambda: LIVE_OK), 0)
         self.assertFalse([p for m, p, b in api.calls if "aemo-daily" in p], "the daily update isn't looked at")
+
+    def test_gaps_older_than_15_minutes(self):
+        ok = wd.gaps_check(FULL_DAYS, NOW)
+        self.assertTrue(ok["ok"], ok["detail"])
+        self.assertEqual(ok["detail"], "no empty 5-minute slots older than 15 minutes today")
+        holes = wd.gaps_check({r: day(price_gaps=(101, 102, 108)) for r in wd.REGION_NAMES}, NOW)
+        self.assertFalse(holes["ok"])
+        self.assertEqual(holes["detail"], "2 empty 5-minute slots older than 15 minutes today (2 of price and demand, 0 of output by fuel), "
+                                          "the oldest ending at 8:30 am, in all five regions",
+                         "9:05 am ended 12 minutes before the check: not yet")
+        trailing = wd.gaps_check({r: day(upto=100) for r in wd.REGION_NAMES}, NOW)
+        self.assertTrue(trailing["ok"], "after the newest reading is the live check's business, not a gap")
+        mix = wd.gaps_check({**FULL_DAYS, "sa": day(mix_gaps=(92, 94))}, NOW)
+        self.assertEqual(mix["detail"], "3 empty 5-minute slots older than 15 minutes today (0 of price and demand, 3 of output by fuel), "
+                                        "the oldest ending at 7:45 am, in South Australia", "readings at 7:35 and 8:05 am")
+        self.assertTrue(wd.gaps_check({**FULL_DAYS, "sa": day(mix_every=3)}, NOW)["ok"], "readings 15 minutes apart are joined")
+        self.assertIn("could not be read for Tasmania", wd.gaps_check({**FULL_DAYS, "tas": None}, NOW)["detail"])
+        early = datetime(2026, 12, 17, 14, 20, tzinfo=timezone.utc)  # 12:20 am
+        self.assertTrue(wd.gaps_check({r: None for r in wd.REGION_NAMES}, early)["ok"], "too early in the day")
+
+    def test_gaps_issue_opened_once_then_closed(self):
+        holes = {r: day(price_gaps=(101,)) for r in wd.REGION_NAMES}
+        api = FakeGitHub([(3, "workflow_dispatch", 2, "success")])
+        self.assertEqual(wd.run(args(live_only=True), api, NOW, live=lambda: LIVE_OK, days=lambda now: holes), 1)
+        self.assertEqual([i["title"] for i in api.issues], [wd.GAPS_TITLE])
+        self.assertIn("1 empty 5-minute slot older than 15 minutes today", api.issues[0]["body"])
+        self.assertNotIn("$", api.issues[0]["body"], "counts and times, never AEMO's figures")
+        again = FakeGitHub([(3, "workflow_dispatch", 2, "success")], issues=[{"number": 61, "title": wd.GAPS_TITLE}])
+        wd.run(args(live_only=True), again, NOW, live=lambda: LIVE_OK, days=lambda now: holes)
+        self.assertEqual(again.posts(), [], "no repeated comments")
+        back = FakeGitHub([(3, "workflow_dispatch", 2, "success")], issues=[{"number": 61, "title": wd.GAPS_TITLE}])
+        self.assertEqual(wd.run(args(), back, NOW, live=lambda: LIVE_OK), 0, "the full check closes it too")
+        self.assertEqual(back.issues[0]["state"], "closed")
 
     def test_the_full_check_raises_each_issue_on_its_own(self):
         stopped = {**LIVE_OK, "checked_at": "2026-12-17T21:00:00Z"}
