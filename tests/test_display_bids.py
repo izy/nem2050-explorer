@@ -207,6 +207,52 @@ class OldMonth(unittest.TestCase):
             self.assertEqual(files["bids/unit/oldg1/2019-11.json"]["bids"]["GEN"]["prices"]["2019-11-01"][0], 10)
 
 
+class NamesAsAtTheMonth(unittest.TestCase):
+    """Company names as at each date: who was registered from AEMO's dated rows, and the name from the
+    month's own snapshot, so a sale or a renaming shows each company only for its own months."""
+
+    def test_snapshot_choice(self):
+        self.assertEqual(bids.pick_snapshot(["2026-09", "2026-11", "2026-12"], "2026-11"), "2026-11", "the month's own")
+        self.assertEqual(bids.pick_snapshot(["2026-09", "2026-11", "2026-12"], "2026-10"), "2026-11", "else the first after it")
+        self.assertEqual(bids.pick_snapshot(["2026-09"], "2026-10"), "2026-09", "else the newest")
+        self.assertIsNone(bids.pick_snapshot([], "2026-10"))
+        listing = {f"parquet/{t}/version=1/snapshot={s}/data.parquet": 1 for t in ("PARTICIPANT", "DUDETAILSUMMARY")
+                   for s in ("2026-09", "2026-11", "2026-12")}
+        keys = bids.raw_keys(listing, ["2026-10", "2026-11"])
+        self.assertEqual(sorted(k.split("/")[3] for k in keys if "/PARTICIPANT/" in k), ["snapshot=2026-11", "snapshot=2026-12"])
+        self.assertEqual(sorted(k.split("/")[3] for k in keys if "/DUDETAILSUMMARY/" in k), ["snapshot=2026-12"], "dated rows: newest only")
+
+    def test_a_sale_and_a_renaming(self):
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            make_bid_raw(t)
+            con = duckdb.connect()
+
+            def write(sql, table, part):
+                path = os.path.join(t, "parquet", table, "version=1", part, "data.parquet")
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+            # COAL1's company went by another name in November's snapshot.
+            write("""SELECT * FROM (VALUES ('P1', 'First Energy (then) Pty Ltd', TIMESTAMP '2026-01-01'), ('P2', 'Second Storage Pty Ltd', TIMESTAMP '2026-01-01'),
+                                       ('P3', 'Third Water Pty Ltd', TIMESTAMP '2026-01-01')) v(PARTICIPANTID, NAME, LASTCHANGED)""",
+                  "PARTICIPANT", "snapshot=2026-11")
+            files, *_ = bids.build_month(t, "2026-11", "now", build.credit)
+            self.assertEqual(files["bids/unit/coal1/2026-11.json"]["company"], "First Energy (then) Pty Ltd", "the name as at the month")
+            # SOLD1 passed from P1 to P3 on 10 November: October shows P1, November (registration at month end) P3.
+            write("""SELECT * FROM (VALUES ('SOLD1', 'NSW1', 'GENERATOR', 'BAYS', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2026-11-10'),
+                                       ('SOLD1', 'NSW1', 'GENERATOR', 'BAYS', 'P3', TIMESTAMP '2026-11-10', TIMESTAMP '2999-12-31'))
+                     v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-11")
+            con.execute("CREATE TEMP TABLE bidders AS SELECT 'SOLD1' AS DUID")
+            fuel = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
+            got = {}
+            for m in ("2026-10", "2026-11"):
+                row = con.execute(bids.units_sql(os.path.abspath(t), m, "", "", fuel, None, "2026-11")).fetchall()
+                got[m] = (row[0][4], row[0][5])
+            self.assertEqual(got, {"2026-10": ("P1", "First Energy (then) Pty Ltd"), "2026-11": ("P3", "Third Water Pty Ltd")})
+
+
 class Run(unittest.TestCase):
     def test_gap_months_skipped_index_and_bucket(self):
         with tempfile.TemporaryDirectory() as t:
