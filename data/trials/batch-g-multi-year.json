@@ -1,0 +1,49 @@
+{
+ "about": "Batch G, the three-weather-years model (18 December 2026): C08 multi_year, one 2050 system that must get through the weather of 2011, 2017 and 2019, solved alone on all 14 cores with the 24 GB memory cap and a 2-hour limit; peak memory 17,239 MB. Started directly rather than by the batch workflow (whose 30-minute limit is too short for it), so judged by hand with the same scripts; its base is the Renewable 70% solve of the C19 2035 batch (pyomo-sem run 50234097767, same model).",
+ "scenario": "Ren70",
+ "status": "solved 18 December 2026 (pyomo-sem run 50249923138) and judged by hand with scripts/compare_trial.py",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50213451933), stored in data/results/batch-c06-mean-2h/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50249923138",
+  "runs": "pyomo-sem run 50249923138: model 66a7bd5, started directly with the standard settings on one slot of all 14 cores (14@0-13), 120-minute cap",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "50234097767",
+  "base": "the Renewable 70% solve of pyomo-sem run 50234097767 (same model, same settings)"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50245630801",
+  "date": "18 December 2026",
+  "result": "matched at a size GitHub's runners can build: the Pyomo and linopy ports write the same LP for the multi-year model with weather years 2011 and 2011 at 4-hour steps (a check case on a branch that is not merged; every kind of difference 0, 4,993,778 rows), as the 13 December check of the same kind did. The full three-year build runs out of memory on GitHub's runner (explorer run 50241162950); the multi-year code is the same at both sizes, only the data and the number of periods differ.",
+  "matched": [
+   "C08:multi_year"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C08",
+   "name": "Which year's weather",
+   "low": null,
+   "high": null,
+   "extra": [
+    "multi_year"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}

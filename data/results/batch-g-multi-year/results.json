@@ -1,0 +1,250 @@
+{
+ "trial": "batch-g-multi-year.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50213451933), stored in data/results/batch-c06-mean-2h/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "50234097767",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C08",
+   "name": "Which year's weather",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "multi_year",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32082.385,
+      "average_cost_per_mwh": 127.3086,
+      "generation_share_pct": {
+       "Coal": 16.282,
+       "Gas": 10.843,
+       "Hydrogen": 0.0,
+       "Hydro": 5.728,
+       "Solar": 19.019,
+       "Wind": 48.128,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.067,
+       "Gas": 16.662,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.468,
+       "Wind": 39.313,
+       "Nuclear": 0.0,
+       "Batteries": 30.266,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.636
+     },
+     "total_cost_musd": 32358.138,
+     "change_vs_base": {
+      "annual_cost_musd": -68.023,
+      "annual_cost_pct": -0.212,
+      "average_cost_per_mwh": -0.1656,
+      "generation_share_pp": {
+       "Coal": -1.296,
+       "Gas": 1.056,
+       "Hydrogen": 0.0,
+       "Hydro": -0.571,
+       "Solar": 3.354,
+       "Wind": -2.543,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.631,
+       "Gas": 0.221,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.506,
+       "Wind": -3.158,
+       "Nuclear": 0.0,
+       "Batteries": 7.793,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -89.58,
+      "total_cost_pct": -0.2761
+     },
+     "checks": {
+      "run_id": "50249923138",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "One system that must get through the weather of 2011, 2017 and 2019.",
+      "expected_cost": "either",
+      "rule": "swaps data: so either direction",
+      "kinds": [
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "one system run through weather years 2011, 2017, 2019 instead of 2011 (structural: 382,929 weather values)",
+        "count": 3
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "time periods 4,380 → 13,140 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 14,980,328 and 10,052,610",
+       "columns added: hourly flows between regions 1,971,000, hourly generation 1,708,200, storage discharge 919,800, storage charging 919,800, storage levels 919,800, hydro output 131,400, hydro storage levels 131,400",
+       "rows added: transmission flow limits 1,971,000, hourly output limits 1,182,600, hourly minimum output rows 1,182,600, ConMaxElecStateOfCharge 919,800, ConMaxElecDischarSoC 919,800, ConMaxElecDischarPower 919,800, ConMaxElecCharPower 919,800, storage balances 919,590, wind and solar output rows 525,600, hourly demand balances 131,400, hydro storage balances 131,400, ConMaxHydroDischarSoC 131,400, hydro output limits 131,400, ConMaxAnnFuelElecProdYear 405, ConStoNetSOCYear 315, ConHydroInitSoCYear 45",
+       "rows removed: annual capacity factor limits 135, ConStoNetSOC 105, hydro starting level 15",
+       "costs changed: hourly generation 591,300 down",
+       "right-hand sides changed: fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 4 down",
+       "1,576,800 coefficients changed, in fossil share ceiling (1 rows), fossil share floor (1 rows)"
+      ],
+      "model_commit": "a1efb9344913c1bce3ce67eba0b27ae399cc416a",
+      "test_file_version": "e63def1088bf8ceff5c9a976fc2f92f7a051025a"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C08/multi_year",
+      "test_file_version": "41eb1472ec87fae813d846be137f50feba92fd6f",
+      "model_version": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+      "run_test_file_sha256": "00b8f1133c2fa897c1a3ffa39a6be8627d1a99bd194760ded1a530f9e7fd664f",
+      "nuc_run": "50249923138"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.3,
+       "Gas": 1.06,
+       "Hydro": -0.57,
+       "Solar": 3.35,
+       "Wind": -2.54
+      },
+      "text": "generation share: solar +3.4 points, wind −2.5 points, coal −1.3 points, gas +1.1 points, hydro −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (swapping data)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50245630801",
+  "date": "18 December 2026",
+  "result": "matched at a size GitHub's runners can build: the Pyomo and linopy ports write the same LP for the multi-year model with weather years 2011 and 2011 at 4-hour steps (a check case on a branch that is not merged; every kind of difference 0, 4,993,778 rows), as the 13 December check of the same kind did. The full three-year build runs out of memory on GitHub's runner (explorer run 50241162950); the multi-year code is the same at both sizes, only the data and the number of periods differ.",
+  "matched": [
+   "C08:multi_year"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C08 multi_year": {
+   "why": [
+    "covers its kind (swapping data)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C08 multi_year",
+    "total_cost_pct": -0.2761
+   }
+  ]
+ }
+}

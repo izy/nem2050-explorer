@@ -1,0 +1,146 @@
+{
+ "test": "C08",
+ "case": "multi_year",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "4062b1e9dcc143559077b153ba91a3af5bca7ecd6dde7bff489837e985ac1182"
+ },
+ "test_file_blob": "e63def1088bf8ceff5c9a976fc2f92f7a051025a",
+ "model_commit": "a1efb9344913c1bce3ce67eba0b27ae399cc416a",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "One system that must get through the weather of 2011, 2017 and 2019.",
+  "expected_cost": "either",
+  "rule": "swaps data: so either direction",
+  "kinds": [
+   "swapping data"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "one system run through weather years 2011, 2017, 2019 instead of 2011 (structural: 382,929 weather values)",
+   "count": 3,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile",
+    "WeatherYearCount"
+   ]
+  }
+ ],
+ "plain": [
+  "one system run through weather years 2011, 2017, 2019 instead of 2011 (structural: 382,929 weather values) [structural; swapping data]"
+ ],
+ "kinds": [
+  "data:swapped"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecDemand": 131400,
+  "HydroChar": 34668,
+  "PeakDemand": 10,
+  "VREprofile": 216851,
+  "WeatherYearCount": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 14980328,
+   "cols": 10052610,
+   "nnz": 42597115
+  },
+  "columns_added": {
+   "ElecEnergyProd": 1708200,
+   "ElecRegionExport": 1971000,
+   "HydroDischar": 131400,
+   "ElecDischar": 919800,
+   "ElecChar": 919800,
+   "ElecStateofCharge": 919800,
+   "HydroStateofCharge": 131400
+  },
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecEnergyProd": {
+    "up": 0,
+    "down": 591300
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {
+   "ConElecDemandSupplyBalance": 131400,
+   "ConVREGenDefinition": 525600,
+   "ConMaxFuelElecProd": 1182600,
+   "ConMinFuelElecProd": 1182600,
+   "ConMaxAnnFuelElecProdYear": 405,
+   "ConElecStateOfChargeBalance": 919590,
+   "ConStoNetSOCYear": 315,
+   "ConMaxElecStateOfCharge": 919800,
+   "ConMaxElecDischarSoC": 919800,
+   "ConMaxElecDischarPower": 919800,
+   "ConMaxElecCharPower": 919800,
+   "ConHydroInitSoCYear": 45,
+   "ConHydroStateOfChargeBalance": 131400,
+   "ConMaxHydroDischarSoC": 131400,
+   "ConMaxHydroDischarPower": 131400,
+   "ConMaxElecTx": 1971000
+  },
+  "rows_removed": {
+   "ConMaxAnnFuelElecProd": 135,
+   "ConStoNetSOC": 105,
+   "ConHydroInitSoC": 15
+  },
+  "rhs_changes": {
+   "ConReserveMargin": {
+    "up": 0,
+    "down": 4
+   },
+   "ConMaxFossil": {
+    "up": 1,
+    "down": 0
+   },
+   "ConMinFossil": {
+    "up": 0,
+    "down": 1
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxFossil": 1,
+    "ConMinFossil": 1
+   },
+   "entries": 1576800
+  },
+  "periods": {
+   "base": 4380,
+   "case": 13140
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "time periods 4,380 → 13,140 (structural)",
+  "size 4,993,628 rows and 3,351,210 columns → 14,980,328 and 10,052,610",
+  "columns added: hourly flows between regions 1,971,000, hourly generation 1,708,200, storage discharge 919,800, storage charging 919,800, storage levels 919,800, hydro output 131,400, hydro storage levels 131,400",
+  "rows added: transmission flow limits 1,971,000, hourly output limits 1,182,600, hourly minimum output rows 1,182,600, ConMaxElecStateOfCharge 919,800, ConMaxElecDischarSoC 919,800, ConMaxElecDischarPower 919,800, ConMaxElecCharPower 919,800, storage balances 919,590, wind and solar output rows 525,600, hourly demand balances 131,400, hydro storage balances 131,400, ConMaxHydroDischarSoC 131,400, hydro output limits 131,400, ConMaxAnnFuelElecProdYear 405, ConStoNetSOCYear 315, ConHydroInitSoCYear 45",
+  "rows removed: annual capacity factor limits 135, ConStoNetSOC 105, hydro starting level 15",
+  "costs changed: hourly generation 591,300 down",
+  "right-hand sides changed: fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 4 down",
+  "1,576,800 coefficients changed, in fossil share ceiling (1 rows), fossil share floor (1 rows)"
+ ]
+}
