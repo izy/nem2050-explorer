@@ -1,0 +1,295 @@
+{
+ "trial": "batch-c19-5y-2030.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50396741589), stored in data/results/batch-c19-5y-2030/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "50234097767",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C19",
+   "name": "How fast we can build",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "pathway5_2030",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 5649.263,
+      "average_cost_per_mwh": 29.303,
+      "generation_share_pct": {
+       "Coal": 43.013,
+       "Gas": 8.897,
+       "Hydrogen": 0.0,
+       "Hydro": 7.691,
+       "Solar": 14.658,
+       "Wind": 25.741,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 16.925,
+       "Gas": 12.869,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 16.547,
+       "Wind": 17.297,
+       "Nuclear": 0.0,
+       "Batteries": 13.637,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 91.348
+     },
+     "total_cost_musd": 6112.591,
+     "change_vs_base": {
+      "annual_cost_musd": -26501.145,
+      "annual_cost_pct": -82.429,
+      "average_cost_per_mwh": -98.1712,
+      "generation_share_pp": {
+       "Coal": 25.435,
+       "Gas": -0.89,
+       "Hydrogen": 0.0,
+       "Hydro": 1.392,
+       "Solar": -1.007,
+       "Wind": -24.93,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.227,
+       "Gas": -3.572,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -4.415,
+       "Wind": -25.174,
+       "Nuclear": 0.0,
+       "Batteries": -8.836,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -26335.127,
+      "total_cost_pct": -81.1617
+     },
+     "checks": {
+      "run_id": "50396730299",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "85f1d0f163da787797f118a1d775a5c442c2de19",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "The five-year pathway's 2030 step: CSIRO's model for 2030 with today's plants still open then, at 40.5% renewable, with new wind and solar capped at the 2021-25 build rate.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "kind_name": "adding an option",
+        "text": "today's power stations still open in 2029-30 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: brown coal 3,370 MW, combined-cycle gas 2,735 MW, open-cycle gas 8,150 MW, gas engines 354 MW, solar 16,548 MW, black coal 13,555 MW, wind 17,297 MW; batteries 31,692 MWh",
+        "count": 1
+       },
+       {
+        "kind": "option:removed",
+        "kind_name": "adding an option",
+        "text": "customer batteries (virtual power plants) scaled to 2029-30 by AEMO's forecast growth: 945 MWh in place of CSIRO's 2050 8,384 MWh",
+        "count": 1
+       },
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "renewable zone limits less the wind and solar already standing (33,393 MW used in 24 places)",
+        "count": 24
+       },
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind, large-scale solar capped at 16.1 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "limit:mixed",
+        "kind_name": "changing a limit",
+        "text": "fossil share target set to 59.5% (a 40.5% renewable share)",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "CSIRO's own 2030 demand, wind and solar traces in place of 2050's (weather year 2011, the same 2 h steps; structural: 91,800 values)",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "CSIRO's own 2030 costs in place of its 2050 ones: build costs of plant, storage and transmission, fuel prices and inverter remediation (63 values; brown coal's fuel price in its slot, below)",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "brown coal (3,370 MW, Loy Yang A Power Station, Loy Yang B) in the coal-with-carbon-capture slot, which Renewable 70% may not build: AEMO's fuel cost, heat rate (13.46 GJ/MWh), running cost and emissions, no capture or carbon storage, and black coal's yearly output cap",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "costs changed: generating capacity 180 up and 15 down, hourly generation 197,100 up and 328,500 down, storage capacity 45 up and 45 down, transmission capacity 32 down",
+       "right-hand sides changed: hourly demand balances 49,837 up and 15,863 down, annual capacity factor limits 25 up, ConMaxElecCharPower 78,840 up and 13,140 down, ConMaxElecDischarPower 78,840 up and 13,140 down, ConMaxElecStateOfCharge 78,840 up and 13,140 down, fossil share ceiling 1 up, hourly output limits 109,500 up, resource limits 24 down, fossil share floor 1 down, hourly minimum output rows 52,560 down, reserve margins 5 up, wind and solar output rows 78,605 down",
+       "26,359 coefficients changed, in wind and solar output rows (26,085 rows), annual capacity factor limits (15 rows)"
+      ],
+      "model_commit": "85f1d0f163da787797f118a1d775a5c442c2de19",
+      "test_file_version": "1779cb953f4d4a6ddbae39e72f532e4a41b63128"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/pathway5_2030",
+      "test_file_version": "1779cb953f4d4a6ddbae39e72f532e4a41b63128",
+      "model_version": "85f1d0f163da787797f118a1d775a5c442c2de19",
+      "run_test_file_sha256": "039869db39b698279c3f3e4f6aca864819aa6169523aca4eb18e6345f1e1a527",
+      "nuc_run": "50396730299"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 25.43,
+       "Gas": -0.89,
+       "Hydro": 1.39,
+       "Solar": -1.01,
+       "Wind": -24.93
+      },
+      "text": "generation share: coal +25.4 points, wind −24.9 points, hydro +1.4 points, solar −1.0 points, gas −0.9 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (adding an option)",
+       "covers its kind (changing a limit)",
+       "covers its kind (swapping data)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50396738902",
+  "date": "19 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C19:pathway5_2030"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C19 pathway5_2030": {
+   "why": [
+    "covers its kind (adding an option)",
+    "covers its kind (changing a limit)",
+    "covers its kind (swapping data)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C19 pathway5_2030",
+    "total_cost_pct": -81.1617
+   }
+  ]
+ }
+}
