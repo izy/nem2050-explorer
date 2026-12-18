@@ -554,7 +554,8 @@ for (const [name, path] of [["finished", "/data/bids/unit/bw01/2014-08.json"], [
   const head = await call(path, "HEAD");
   caching[name] = { first: [first.status, first.cache, first.etag, first.body], again: [again.status, again.body],
     fresh: [fresh.status, fresh.body, fresh.cache, fresh.etag], weak: weak.status, stale: [stale.status, stale.body], head: [head.status, head.body],
-    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path) };
+    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path + "?edge=2"),
+    edgeCache: (edgeStore.get("https://nemdata.test" + path + "?edge=2") || { headers: new Headers() }).headers.get("Cache-Control") };
 }
 process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
   origins, limited, otherAddress: other.status, askedWhileLimited, live, caching, thisMonth }));
@@ -604,6 +605,7 @@ class Routes(unittest.TestCase):
         self.assertEqual((f["weak"], f["stale"], f["head"]), (304, [200, '{"unit":1}'], [200, ""]))
         self.assertEqual(f["bucketReads"], 1, "read from the bucket once, then from the edge")
         self.assertTrue(f["kept"])
+        self.assertEqual(f["edgeCache"], "public, max-age=3600", "an hour at the edge, so a rewritten month shows within the hour")
         # This month's file and the indexes: 5 minutes, so the morning's rebuild shows quickly.
         for name in ("current", "index"):
             self.assertEqual(c[name]["first"][1], "public, max-age=300", name)
