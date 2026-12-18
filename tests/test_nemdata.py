@@ -143,7 +143,7 @@ class Pages(unittest.TestCase):
 
     def test_what_we_publish_lists_every_kind_of_file(self):
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
-        for name in ("/data/day/", "/data/price/", "/data/link/", "/data/index.json", "/data/status.json"):
+        for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json"):
             self.assertIn(name, html)
         for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)

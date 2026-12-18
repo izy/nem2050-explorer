@@ -70,6 +70,7 @@ SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/(?:now|status|units|off)\.json"
+                       r"|live/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|index\.json|status\.json)$")
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 WITHHELD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "withheld.txt")

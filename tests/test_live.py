@@ -65,7 +65,7 @@ def listing(folder: str, names: list[str]) -> str:
 
 
 HARNESS = r"""
-import { newest, unzipFirst, readDispatch, readScada, tick, serveNow, UA, DISPATCH_DIR, SCADA_DIR } from "%s";
+import { newest, unzipFirst, readDispatch, readScada, tick, serveNow, slotOf, UA, DISPATCH_DIR, SCADA_DIR } from "%s";
 const job = JSON.parse(await new Promise((ok) => { let s = ""; process.stdin.on("data", (d) => (s += d)); process.stdin.on("end", () => ok(s)); }));
 const bytes = (b64) => Uint8Array.from(Buffer.from(b64, "base64"));
 const out = {};
@@ -80,6 +80,7 @@ function bucket(files) {
     async get(k) { return m.has(k) ? { text: async () => m.get(k) } : null; },
     async head(k) { return m.has(k) ? {} : null; },
     async put(k, v) { m.set(k, String(v)); },
+    async delete(k) { m.delete(k); },
   };
 }
 // A fake NEMWEB: each URL answers as given; every call is recorded in order, with its user-agent.
@@ -104,10 +105,13 @@ const units = JSON.stringify({ units: job.units });
 // Normal running: run 1 lists and fetches the dispatch file and lists unit output; run 2 finds no new
 // dispatch file and fetches the unit output file the listing named.
 {
-  const B = bucket({ "live/units.json": units }), calls = [];
+  const B = bucket({ "live/units.json": units, "live/day/nsw/2026-11-17.json": "{}", "live/day/nsw/2026-11-18.json": "{}" }), calls = [];
   const s1 = await tick({ SITE: B }, T0, nemweb(ok, calls));
   const c1 = calls.length;
+  const days = (B2) => Object.fromEntries([...B2.m.keys()].filter((k) => k.startsWith("live/day/")).sort().map((k) => [k, JSON.parse(B2.m.get(k))]));
+  const after1 = days(B);
   const s2 = await tick({ SITE: B }, T0 + 300000, nemweb(ok, calls));
+  out.kept = { after1: Object.keys(after1), after2: days(B) };
   out.normal = { calls, c1, s1, s2, now: JSON.parse(B.m.get("live/now.json")),
     served: serveNow(JSON.parse(B.m.get("live/now.json")), JSON.parse(B.m.get("live/status.json")), T0 + 300000) };
 }
@@ -145,6 +149,7 @@ const units = JSON.stringify({ units: job.units });
   const at = (min) => serveNow(now, {}, Date.parse("2026-12-17T23:00:00Z") + min * 60000);
   out.delayed = { m9: at(9), m11: at(11), m24: at(24), m26: at(26) };
 }
+out.slots = ["2026-12-18T00:05", "2026-12-18T09:05", "2026-12-19T00:00"].map(slotOf);
 out.UA = UA;
 process.stdout.write(JSON.stringify(out));
 """
@@ -195,6 +200,23 @@ class Live(unittest.TestCase):
                          "no new dispatch file, so the second run makes two requests: the listing and the unit output file")
         self.assertEqual({c["ua"] for c in n["calls"]}, {self.r["UA"]})
         self.assertIn("live-panel", self.r["UA"])
+
+    def test_each_reading_kept_by_region_and_day(self):
+        k = self.r["kept"]
+        self.assertEqual(self.r["slots"], [["2026-12-18", 0], ["2026-12-18", 108], ["2026-12-18", 287]])
+        self.assertEqual(k["after1"], ["live/day/nsw/2026-11-18.json", "live/day/nsw/2026-12-18.json", "live/day/vic/2026-12-18.json"],
+                         "run 1 read price and demand for NSW and Victoria; the file from 31 days before is removed")
+        days = k["after2"]
+        self.assertEqual(sorted(days), ["live/day/nsw/2026-11-18.json"] + [f"live/day/{r}/2026-12-18.json" for r in ("nsw", "qld", "sa", "tas", "vic")])
+        nsw = days["live/day/nsw/2026-12-18.json"]
+        self.assertEqual((nsw["region"], nsw["date"], nsw["first_interval_end"], len(nsw["price"])), ("NSW1", "2026-12-18", "2026-12-18T00:05", 288))
+        self.assertEqual((nsw["price"][108], nsw["demand"][108], nsw["net_imports"][108]), (95.12, 8123.5, 512.3))
+        self.assertEqual(sum(v is not None for v in nsw["price"]), 1, "every other slot stays empty, never zero")
+        self.assertEqual((nsw["output"]["coal"][108], nsw["charging"][108]), (1000.0, -130.0))
+        self.assertEqual(sum(v is not None for v in nsw["output"]["coal"]), 1)
+        qld = days["live/day/qld/2026-12-18.json"]
+        self.assertEqual(sum(v is not None for v in qld["price"]), 0, "no price for Queensland in the made-up file")
+        self.assertIn("AEMO", nsw["credit"])
 
     def test_figures_written_and_served(self):
         n = self.r["normal"]
