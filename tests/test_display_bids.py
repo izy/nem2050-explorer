@@ -290,6 +290,44 @@ class Run(unittest.TestCase):
         self.assertEqual(idx["units"]["u1"]["missing"], ["2024-09"])
 
 
+class Check(unittest.TestCase):
+    """The independent check: a unit-day from the published files against the raw rows."""
+
+    def test_a_built_day_matches_its_raw_rows_and_a_changed_one_does_not(self):
+        import copy
+
+        import duckdb
+
+        from display import bids_check
+
+        with tempfile.TemporaryDirectory() as t:
+            make_bid_raw(t)
+            files, *_ = bids.build_month(t, "2026-11", "now", build.credit)
+            con = duckdb.connect()
+            for sl, region in (("coal1", "NSW1"), ("batt1", "SA1"), ("pump1", "QLD1")):
+                f, p = files[f"bids/unit/{sl}/2026-11.json"], files[f"bids/price/{bids.REGIONS[region]}/2026-11.json"]
+                for day_index, day in ((0, "2026-11-01"), (1, "2026-11-02")):
+                    raw = bids_check.from_raw(con, os.path.abspath(t), f["duid"], region, day, True, False)
+                    self.assertEqual(bids_check.compare(f, bids_check.from_file(f, p, day_index), raw),
+                                     dict.fromkeys(("bands", "band_prices", "max_availability", "target", "price", "revenue"), 0), (sl, day))
+            f, p = files["bids/unit/coal1/2026-11.json"], files["bids/price/nsw/2026-11.json"]
+            raw = bids_check.from_raw(con, os.path.abspath(t), "COAL1", "NSW1", "2026-11-01", True, False)
+            g = copy.deepcopy(f)
+            g["bids"]["GEN"]["runs"][0][2] += 5
+            g["target"][3] += 10
+            bad = bids_check.compare(g, bids_check.from_file(g, p, 0), raw)
+            self.assertGreater(bad["bands"], 0)
+            self.assertEqual(bad["target"], 1)
+            self.assertEqual(bad["revenue"], 1)
+
+    def test_unit_months_from_the_index(self):
+        from display import bids_check
+
+        idx = {"units": {"u1": {"first": "2021-01", "last": "2024-09", "missing": ["2024-09"]}, "u2": {"first": "2026-11", "last": "2026-11"}}}
+        self.assertEqual(bids_check.unit_months(idx, None), [("u1", "2021-01"), ("u1", "2021-02"), ("u1", "2024-08"), ("u2", "2026-11")])
+        self.assertEqual(bids_check.unit_months(idx, {"2026-11"}), [("u2", "2026-11")])
+
+
 class Wording(unittest.TestCase):
     """The plan's wording rules: say what the data records, never why."""
     MOTIVE = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
