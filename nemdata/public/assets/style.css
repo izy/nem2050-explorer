@@ -85,7 +85,7 @@ section > p { max-width: 72ch; }
 .daychart .pline-avg { stroke-width: 1; opacity: .85; }
 .daychart .pline-week { stroke-width: 2.2; }
 .daychart .pline-quarter { stroke-width: 1.8; }
-.daychart .flow { fill: none; stroke: #efefef; stroke-width: 1.6; }
+.daychart .flow { fill: none; stroke: #efefef; stroke-width: 1.5; }
 .daychart .band { fill: rgba(167, 176, 182, .14); stroke: none; }
 .daychart .limit { fill: none; stroke: #6e6e6e; stroke-width: 1; stroke-dasharray: 3 3; }
 .daychart .pfrom { fill: none; stroke: #f5b841; stroke-width: 1.4; }
