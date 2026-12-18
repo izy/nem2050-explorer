@@ -208,19 +208,18 @@ class OldMonth(unittest.TestCase):
 
 
 class NamesAsAtTheMonth(unittest.TestCase):
-    """Company names as at each date: who was registered from AEMO's dated rows, and the name from the
-    month's own snapshot, so a sale or a renaming shows each company only for its own months."""
+    """Company names as at each month's end: who was registered from AEMO's dated rows, and the name as it
+    stood when the month ended, from every snapshot, so a sale or a renaming shows each company only for
+    its own months, even where a month's snapshot was made after a later change."""
 
-    def test_snapshot_choice(self):
-        self.assertEqual(bids.pick_snapshot(["2026-09", "2026-11", "2026-12"], "2026-11"), "2026-11", "the month's own")
-        self.assertEqual(bids.pick_snapshot(["2026-09", "2026-11", "2026-12"], "2026-10"), "2026-11", "else the first after it")
-        self.assertEqual(bids.pick_snapshot(["2026-09"], "2026-10"), "2026-09", "else the newest")
-        self.assertIsNone(bids.pick_snapshot([], "2026-10"))
-        listing = {f"parquet/{t}/version=1/snapshot={s}/data.parquet": 1 for t in ("PARTICIPANT", "DUDETAILSUMMARY")
+    def test_every_snapshot_of_the_names(self):
+        listing = {f"parquet/{t}/version=1/snapshot={s}/data.parquet": 1 for t in ("PARTICIPANT", "STATION", "DUDETAILSUMMARY")
                    for s in ("2026-09", "2026-11", "2026-12")}
         keys = bids.raw_keys(listing, ["2026-10", "2026-11"])
-        self.assertEqual(sorted(k.split("/")[3] for k in keys if "/PARTICIPANT/" in k), ["snapshot=2026-11", "snapshot=2026-12"])
+        for t in ("PARTICIPANT", "STATION"):
+            self.assertEqual(sorted(k.split("/")[3] for k in keys if f"/{t}/" in k), ["snapshot=2026-09", "snapshot=2026-11", "snapshot=2026-12"])
         self.assertEqual(sorted(k.split("/")[3] for k in keys if "/DUDETAILSUMMARY/" in k), ["snapshot=2026-12"], "dated rows: newest only")
+        self.assertEqual(bids.as_at_order(False, "2026-12-01 00:00:00"), "ORDER BY snapshot DESC", "no LASTCHANGED: the newest snapshot")
 
     def test_a_sale_and_a_renaming(self):
         import duckdb
@@ -248,9 +247,21 @@ class NamesAsAtTheMonth(unittest.TestCase):
             fuel = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
             got = {}
             for m in ("2026-10", "2026-11"):
-                row = con.execute(bids.units_sql(os.path.abspath(t), m, "", "", fuel, None, "2026-11")).fetchall()
+                row = con.execute(bids.units_sql(os.path.abspath(t), m, True, True, fuel)).fetchall()
                 got[m] = (row[0][4], row[0][5])
             self.assertEqual(got, {"2026-10": ("P1", "First Energy (then) Pty Ltd"), "2026-11": ("P3", "Third Water Pty Ltd")})
+            # P4 was renamed on 3 December, after November ended, yet November's snapshot (made in
+            # December) already has the new name: November keeps the old one, December takes the new.
+            write("SELECT * FROM (VALUES ('P4', 'Fourth Power Pty Ltd', TIMESTAMP '2020-05-01')) v(PARTICIPANTID, NAME, LASTCHANGED)",
+                  "PARTICIPANT", "snapshot=2026-10")
+            write("""SELECT * FROM (VALUES ('P4', 'Fourth Power (renamed) Pty Ltd', TIMESTAMP '2026-12-03 11:32:49'),
+                                       ('P1', 'First Energy (then) Pty Ltd', TIMESTAMP '2026-01-01')) v(PARTICIPANTID, NAME, LASTCHANGED)""",
+                  "PARTICIPANT", "snapshot=2026-11")
+            write("""SELECT * FROM (VALUES ('MACQ1', 'NSW1', 'GENERATOR', 'BAYS', 'P4', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
+                     v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-10")
+            con.execute("CREATE OR REPLACE TEMP TABLE bidders AS SELECT 'MACQ1' AS DUID")
+            names = {m: con.execute(bids.units_sql(os.path.abspath(t), m, True, True, fuel)).fetchall()[0][5] for m in ("2026-11", "2026-12")}
+            self.assertEqual(names, {"2026-11": "Fourth Power Pty Ltd", "2026-12": "Fourth Power (renamed) Pty Ltd"})
 
 
 class Run(unittest.TestCase):
