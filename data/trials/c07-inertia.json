@@ -1,0 +1,51 @@
+{
+ "about": "C07's two minimum-inertia cases re-solved (19 December 2026) after a fix to the cost report, which had left out the inertia the solve buys (run_sem.py did not read InertiaBuyCost). Crossover on: the 18 December runs of inertia_secure_new ended Unknown (HiGHS's final check after postsolve); with crossover both end Optimal with the final check clean, and each report's total now equals the solve's objective. Started directly, so judged by hand with the same scripts; the base is the Renewable 70% solve of pyomo-sem run 50234097767 (the cost report's fix leaves the base unchanged: no inertia is bought there).",
+ "scenario": "Ren70",
+ "status": "solved 19 December 2026 (pyomo-sem run 50400735504) and judged by hand with scripts/compare_trial.py",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50201504381), stored in data/results/batch-n1-g1-s1-w1/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50400735504",
+  "runs": "pyomo-sem run 50400735504: model bc99081, started directly with the standard settings plus run_crossover=on, two cases at a time (6@0-5;8@6-13), 120-minute cap",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3); crossover on",
+  "base_run_id": "50234097767",
+  "base": "the Renewable 70% solve of pyomo-sem run 50234097767 (standard settings; the same LP at this model)"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50201505226",
+  "date": "18 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0); checked at model 2529705, and the fix since changes only which solution values the report reads, not the LP",
+  "matched": [
+   "C07:inertia_secure_new",
+   "C07:inertia_allocation_flywheel"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C07",
+   "name": "System strength and inertia",
+   "low": null,
+   "high": null,
+   "extra": [
+    "inertia_allocation_flywheel",
+    "inertia_secure_new"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}

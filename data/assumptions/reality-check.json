@@ -1027,14 +1027,21 @@
       "case": "C07/high",
       "change_pct": 1.069,
       "why": "double the cost"
+     },
+     {
+      "case": "C07/inertia_allocation_flywheel",
+      "change_pct": 0.009,
+      "why": "a minimum of inertia in each state, flywheels"
+     },
+     {
+      "case": "C07/inertia_secure_new",
+      "change_pct": 0.59,
+      "why": "AEMO's secure inertia levels, new condensers"
      }
     ],
     "summary": "Between -1.1% and +1.1%."
    },
-   "gap": {
-    "case": "C07/inertia_secure_new and C07/inertia_allocation_flywheel (built, not yet run)",
-    "why": "A minimum of inertia in each state tests the need directly, at AEMO's published levels; turning project costs into $/kW needs the amount of wind and solar each plan supports."
-   },
+   "gap": null,
    "confidence": "weak: no like-for-like record",
    "card": {
     "record_line": "South Australia's four grid-stabilising machines cost $166 million in 2019 (about $215 million in 2026 money), and NSW's plan for ten about $6.3 billion in 2025 ($6.6 billion). These are priced per project, not per kilowatt of wind and solar, so there is no figure to set against CSIRO's.",

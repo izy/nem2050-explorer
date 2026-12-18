@@ -559,15 +559,16 @@
           "case": "inertia_allocation_flywheel",
           "label": "Each state must keep a minimum of inertia (the spinning mass that steadies the grid), its share of AEMO's level for a connected grid, from its own coal, gas and hydro or from flywheels on condensers already paid for ($170 per MWs a year)",
           "confidence": "checked",
-          "result": "data/results/batch-n1-g1-s1-w1/results.json",
+          "result": "data/results/c07-inertia/results.json",
           "short": "Minimum inertia, flywheels"
         },
         {
           "case": "inertia_secure_new",
           "label": "Each state must keep AEMO's secure level of inertia, as if cut off from the rest of the grid, from its own plant or from new condensers with flywheels ($7,600 per MWs a year)",
-          "confidence": "being_checked",
+          "confidence": "checked",
           "short": "Secure inertia, new condensers",
-          "run_ref": "data/results/batch-n1-g1-s1-w1/results.json (ended Unknown, not counted; solved again)"
+          "note": "Almost all of the rise is the condensers bought to make up each state's inertia, about $160 million a year; the mix of plant barely changes.",
+          "result": "data/results/c07-inertia/results.json"
         }
       ],
       "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
