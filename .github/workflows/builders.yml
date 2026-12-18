@@ -72,6 +72,7 @@ jobs:
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
       c06: ${{ steps.m.outputs.c06 }}
+      c19: ${{ steps.m.outputs.c19 }}
     steps:
       - id: m
         env:
