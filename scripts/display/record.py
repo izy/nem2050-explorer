@@ -1,0 +1,253 @@
+"""The record, for the explorer's reality check: what has been built each year, how often each kind of
+plant runs, and which units have stopped, from AEMO's registration and each unit's measured output
+(DISPATCH_UNIT_SCADA, which begins in November 2010).
+
+  - Built: a unit counts in the calendar year it first sent power to the grid (its first 5-minute
+    reading of 1 MW or more), at its registered capacity (GENUNITS' REGISTEREDCAPACITY, summed over the
+    unit's generating sets through DUALLOC). Units already running in November 2010 aren't counted. A
+    unit that takes over from another at the same station (a battery re-registered as one two-way unit
+    in 2024, say: the old unit stops within 45 days of the new one starting) counts only for any
+    capacity it adds. Generators and two-way units only; loads and demand response aren't counted.
+  - How often it runs: for each kind of plant and year, the energy sent out over the registered
+    capacity times the hours (the capacity factor), and the share of 5-minute intervals in which it sent
+    out 1 MW or more. Only a unit's full months of operation count: from the month after it first
+    generated to the month before it last did (to the last complete month if it is still running), so
+    commissioning and closure months don't pull the figures down. By calendar year and by financial year.
+  - Stopped: units that last sent power more than 92 days before the newest reading and weren't taken
+    over by another unit: the station, the kind of plant, the capacity and the last reading.
+
+Kinds of plant follow AEMO's registered fuel (CO2E_ENERGY_SOURCE), with coal split into black and brown
+and every gas technology together (AEMO's registration tables don't say which units are combined-cycle).
+Each month's raw files are downloaded, read and removed in turn.
+
+    rec = run(read_bucket, site_bucket, store_dir, out_dir)
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+from . import build
+
+TABLE = "DISPATCH_UNIT_SCADA"
+STANDING = ("DUALLOC", "GENUNITS", "DUDETAILSUMMARY", "STATION")
+KINDS = ("black_coal", "brown_coal", "gas", "hydro", "wind", "solar", "battery", "other")
+LABELS = {"black_coal": "Black coal", "brown_coal": "Brown coal", "gas": "Gas", "hydro": "Hydro", "wind": "Wind",
+          "solar": "Solar farms", "battery": "Batteries", "other": "Other"}
+SOURCE_KIND = {"black coal": "black_coal", "brown coal": "brown_coal", "natural gas (pipeline)": "gas", "coal seam methane": "gas",
+               "coal mine waste gas": "gas", "ethane": "gas", "hydro": "hydro", "wind": "wind", "solar": "solar",
+               "battery storage": "battery"}
+ON_MW = 1.0          # a reading of at least this counts as sending power to the grid
+TAKEOVER_DAYS = 45   # a unit taking over from another at the same station starts within this of the old one stopping
+STOPPED_DAYS = 92    # a unit with no reading of ON_MW for this long before the newest reading has stopped
+FIRST_MONTH = "2010-11"
+SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
+WORDS = "From AEMO's records of each unit's registration and measured output. Not reviewed or endorsed by AEMO."
+
+
+def kind_of(source: str | None) -> str:
+    return SOURCE_KIND.get((source or "").strip().lower(), "other")
+
+
+def registration(con, root: str) -> dict[str, dict]:
+    """Each unit's station, region, dispatch type, kind of plant and registered capacity, from the
+    standing tables' newest snapshot."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    st_order = "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in build.columns(root, "STATION") else ""
+    rows = con.execute(f"""
+WITH gens AS (SELECT DUID, GENSETID FROM {p('DUALLOC')}
+              QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
+gu AS (SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS src, max(REGISTEREDCAPACITY) AS cap FROM {p('GENUNITS')} GROUP BY GENSETID),
+units AS (SELECT DUID, mode(nullif(trim(gu.src), '')) AS src, sum(gu.cap) AS cap FROM gens JOIN gu USING (GENSETID) GROUP BY DUID),
+dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE FROM {p('DUDETAILSUMMARY')}
+        QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
+st AS (SELECT STATIONID, STATIONNAME FROM {p('STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {st_order}) = 1)
+SELECT dds.DUID, dds.REGIONID, dds.STATIONID, st.STATIONNAME, upper(coalesce(dds.DISPATCHTYPE, 'GENERATOR')),
+       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap
+FROM dds LEFT JOIN units USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
+    return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src),
+                "capacity_mw": float(cap) if cap is not None else None} for d, r, sid, name, dt, sub, src, cap in rows}
+
+
+def month_sql(root: str, m: str) -> str:
+    """Each unit's month: energy out and in (MWh), its first and last reading of ON_MW or more, how many
+    intervals it sent out ON_MW or more, and how many it has readings for. One copy of each reading."""
+    src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    return f"""
+SELECT DUID, sum(greatest(v, 0)) / 12 AS mwh_out, -sum(least(v, 0)) / 12 AS mwh_in,
+       min(t) FILTER (WHERE v >= {ON_MW}) AS first_on, max(t) FILTER (WHERE v >= {ON_MW}) AS last_on,
+       count(*) FILTER (WHERE v >= {ON_MW}) AS n_on, count(*) AS n
+FROM (SELECT SETTLEMENTDATE AS t, DUID, CAST(SCADAVALUE AS DOUBLE) AS v FROM {src}
+      QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1)
+GROUP BY DUID"""
+
+
+def month_hours(m: str) -> float:
+    first = date.fromisoformat(f"{m}-01")
+    return ((first.replace(day=28) + timedelta(days=4)).replace(day=1) - first).days * 24.0
+
+
+def fy(m: str) -> str:
+    """The financial year a month falls in, as '2024-25'."""
+    y, mo = map(int, m.split("-"))
+    start = y if mo >= 7 else y - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: datetime, complete: set[str]) -> dict:
+    """The three tables from each unit's months: months[m][duid] = (mwh_out, mwh_in, first_on, last_on, n_on, n)."""
+    ms = sorted(months)
+    first_on, last_on = {}, {}
+    for m in ms:
+        for duid, (_o, _i, f, last, _non, _n) in months[m].items():
+            if f is not None and duid not in first_on:
+                first_on[duid] = f
+            if last is not None:
+                last_on[duid] = last
+    gens = {d for d in first_on if units.get(d, {}).get("type") in ("GENERATOR", "BIDIRECTIONAL") and units[d]["subtype"] != "WDR"}
+
+    # Take-overs: a unit starting within TAKEOVER_DAYS of another of the same kind at the same station stopping.
+    took_over: dict[str, list[str]] = {}
+    for d in gens:
+        u = units[d]
+        before = [p for p in gens if p != d and units[p]["station_id"] == u["station_id"] and units[p]["kind"] == u["kind"]
+                  and first_on[p] < first_on[d] and abs((last_on[p] - first_on[d]).days) <= TAKEOVER_DAYS]
+        if before:
+            took_over[d] = sorted(before)
+    replaced = {p for ps in took_over.values() for p in ps}
+
+    # Built each year.
+    start = datetime.fromisoformat(f"{FIRST_MONTH}-01") + timedelta(days=30)  # running in November 2010: already there
+    built: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    built_units = []
+    for d in sorted(gens, key=lambda x: first_on[x]):
+        if first_on[d] < start:
+            continue
+        u = units[d]
+        cap = u["capacity_mw"] or 0.0
+        added = max(0.0, cap - sum(units[p]["capacity_mw"] or 0.0 for p in took_over.get(d, [])))
+        y = str(first_on[d].year)
+        built[y][u["kind"]] += added
+        built_units.append({"duid": d, "station": u["station"], "region": u["region"], "kind": u["kind"], "capacity_mw": round(cap, 1),
+                            "added_mw": round(added, 1), "first_generated": first_on[d].date().isoformat(),
+                            **({"takes_over_from": took_over[d]} if d in took_over else {})})
+
+    # How often each kind runs: full months of operation only.
+    stopped_before = newest - timedelta(days=STOPPED_DAYS)
+    def full_months(d):
+        f, last = first_on[d], last_on[d]
+        still = last >= stopped_before and d not in replaced
+        lo = f"{f.year:04d}-{f.month:02d}"
+        hi = None if still else f"{last.year:04d}-{last.month:02d}"
+        return [m for m in ms if m > lo and (hi is None or m < hi) and m in complete]
+    acc = {per: defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0, 0, set()])) for per in ("year", "fy")}
+    for d in gens:
+        u = units[d]
+        cap = u["capacity_mw"] or 0.0
+        if cap <= 0:
+            continue
+        for m in full_months(d):
+            row = months[m].get(d)
+            mwh_out, n_on, n = (row[0], row[4], row[5]) if row else (0.0, 0, 0)
+            hours = month_hours(m)
+            for per, key in (("year", m[:4]), ("fy", fy(m))):
+                a = acc[per][key][u["kind"]]
+                a[0] += mwh_out
+                a[1] += cap * hours
+                a[2] += n_on
+                a[3] += int(hours * 12)
+                a[4].add(d)
+    running = {}
+    for per in ("year", "fy"):
+        running[per] = {}
+        for key in sorted(acc[per]):
+            running[per][key] = {k: {"capacity_factor_pct": round(100 * a[0] / a[1], 1) if a[1] else None,
+                                     "share_of_time_generating_pct": round(100 * a[2] / a[3], 1) if a[3] else None,
+                                     "energy_gwh": round(a[0] / 1000, 1), "average_capacity_mw": round(a[1] / (a[3] / 12), 1) if a[3] else None,
+                                     "units": len(a[4])}
+                                 for k, a in sorted(acc[per][key].items(), key=lambda kv: KINDS.index(kv[0]))}
+
+    # Units that have stopped.
+    stopped = []
+    for d in sorted(gens, key=lambda x: last_on[x]):
+        if last_on[d] >= stopped_before or d in replaced:
+            continue
+        u = units[d]
+        stopped.append({"duid": d, "station": u["station"], "region": u["region"], "kind": u["kind"], "capacity_mw": u["capacity_mw"],
+                        "last_generated": last_on[d].date().isoformat(),
+                        **({"first_generated": first_on[d].date().isoformat()} if first_on[d] >= start else {})})
+    return {"built": {y: {k: round(v, 1) for k, v in sorted(by.items(), key=lambda kv: KINDS.index(kv[0])) if v > 0}
+                      for y, by in sorted(built.items())},
+            "built_units": built_units, "running": running, "stopped": stopped,
+            "counts": {"units": len(gens), "took_over": len(took_over), "built": len(built_units), "stopped": len(stopped)}}
+
+
+def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | None = None) -> dict:
+    import duckdb
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    for t in STANDING:   # the registration's newest snapshot
+        keys = [k for k in read_bucket.list(f"parquet/{t}/") if len(k.split("/")) == 5 and k.split("/")[3].startswith("snapshot=")]
+        if not keys:
+            raise SystemExit(f"no {t} snapshot in the bucket")
+        newest_snap = max(k.split("/")[3] for k in keys)
+        for k in keys:
+            if k.split("/")[3] == newest_snap:
+                read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+    con = duckdb.connect()
+    units = registration(con, store_dir)
+    listing = read_bucket.list(f"parquet/{TABLE}/")
+    by_month: dict[str, list[str]] = defaultdict(list)
+    for k, size in listing.items():
+        parts = k.split("/")
+        if len(parts) == 5 and parts[3].startswith("month=") and k.endswith(".parquet") and size:
+            by_month[parts[3].removeprefix("month=")].append(k)
+    months: dict[str, dict[str, tuple]] = {}
+    newest = None
+    for m in sorted(x for x in by_month if x >= FIRST_MONTH):
+        for k in by_month[m]:
+            read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+        rows = con.execute(month_sql(store_dir, m)).fetchall()
+        months[m] = {d: (o or 0.0, i or 0.0, f, last, non, n) for d, o, i, f, last, non, n in rows}
+        top = con.execute(f"SELECT max(SETTLEMENTDATE) FROM read_parquet('{store_dir}/parquet/{TABLE}/*/month={m}/*.parquet', "
+                          "hive_partitioning=true, union_by_name=true)").fetchone()[0]
+        newest = max(newest, top) if newest and top else (top or newest)
+        shutil.rmtree(os.path.join(store_dir, "parquet", TABLE), ignore_errors=True)
+        print(f"  {m}: {len(rows)} units", flush=True)
+    # A month is complete when the newest reading is past its end.
+    complete = {m for m in months if newest and datetime.fromisoformat(f"{m}-01") + timedelta(hours=month_hours(m)) <= newest}
+    out = add_up(units, months, newest, complete)
+    first_full = min(complete) if complete else None
+    common = {"source": SOURCE, "words": WORDS, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0",
+              "time": "NEM time (AEST, no daylight saving)", "kinds": list(KINDS), "labels": LABELS, "built_at": built_at,
+              "newest_reading": newest.isoformat(timespec="minutes") if newest else None}
+    files = {
+        "record/built.json": {**common, "method": (
+            "A unit counts in the calendar year it first sent 1 MW or more to the grid, at its registered capacity. Units already "
+            "running in November 2010, when AEMO's records of each unit's output begin, aren't counted. A unit that takes over "
+            "from another at the same station counts only for any capacity it adds. Generators and two-way units only."),
+            "first_year": 2011, "by_year": out["built"], "units": out["built_units"]},
+        "record/running.json": {**common, "method": (
+            "Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Share of the "
+            "time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Only full months of operation "
+            "count, from the month after a unit first generated to the month before it last did. Gas is every gas technology "
+            "together."), "first_full_month": first_full, "by_year": out["running"]["year"], "by_financial_year": out["running"]["fy"]},
+        "record/stopped.json": {**common, "method": (
+            f"Units that last sent 1 MW or more to the grid more than {STOPPED_DAYS} days before the newest reading and weren't "
+            "taken over by another unit. A unit may be stored away rather than closed. AEMO's records don't say when a plant was "
+            "built if that was before November 2010, so lives can't be worked out from them alone."), "units": out["stopped"]},
+    }
+    rec = {"built_at": built_at, "months": len(months), "complete_months": len(complete), "units_registered": len(units),
+           "counts": out["counts"], "bytes_written": 0}
+    for key, doc in files.items():
+        blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+        site_bucket.put_bytes(key, blob)
+        rec["bytes_written"] += len(blob)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "record-record.json"), "w") as fh:
+        json.dump(rec, fh, indent=1)
+    return rec

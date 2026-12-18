@@ -6,8 +6,8 @@ name: aemo-pricesetter-load
 # month, writes parquet/PRICESETTER/version=1/month=<M>/ and coverage/PRICESETTER/<M>.json, and copies
 # the store up behind the 60 GB guard. It never contacts AEMO. By hand: months "ready" loads every
 # complete month not yet stored. Details in scripts/aemo_pricesetter_load.py. Then the data site's
-# "who set the price" files for the months now stored (display-bids.yml with setters, which reads this
-# bucket with its read-only key and writes only the public bucket).
+# "who set the price" files for the months now stored, then the record for the reality check (both
+# display-bids.yml, which reads this bucket with its read-only key and writes only the public bucket).
 
 on:
   workflow_dispatch:
@@ -88,4 +88,15 @@ jobs:
     with:
       months: ${{ needs.load.outputs.months }}
       setters: "true"
+    secrets: inherit
+
+  record:
+    # The record for the reality check (what was built each year, how often each kind of plant runs, what
+    # has stopped), rebuilt each month from every unit's output since November 2010.
+    needs: [load, setters]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/display-bids.yml
+    with:
+      months: all
+      record: "true"
     secrets: inherit
