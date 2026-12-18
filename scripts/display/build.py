@@ -153,17 +153,20 @@ def withheld(path: str = WITHHELD) -> set[str]:
         return set()
 
 
-_COLUMNS: dict[tuple[str, str], set[str]] = {}
+_COLUMNS: dict[tuple, set[str]] = {}
 
 
 def columns(root: str, table: str) -> set[str]:
-    """The columns of a stored table, across every version of its files."""
-    key = (root, table)
+    """The columns of a stored table, across every version of its files. Kept for each set of files, so a
+    build that swaps files in and out (the bid build's batches of months: the oldest bids have no
+    DIRECTION column, the newest do) reads each set's own columns."""
+    if not has_table(root, table):
+        return set()
+    files = sorted(glob.glob(os.path.join(root, "parquet", table, "*", "*", "*.parquet")))
+    key = (root, table, tuple((f, os.stat(f).st_mtime_ns, os.stat(f).st_size) for f in files))
     if key not in _COLUMNS:
         import duckdb
 
-        if not has_table(root, table):
-            return set()
         rows = duckdb.connect().execute(f"DESCRIBE SELECT * FROM read_parquet('{root}/parquet/{table}/*/*/*.parquet', "
                                         "hive_partitioning=true, union_by_name=true)").fetchall()
         _COLUMNS[key] = {r[0] for r in rows}

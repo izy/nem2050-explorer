@@ -98,18 +98,25 @@ FROM po LEFT JOIN pd ON pd.dir = po.dir AND pd.tday = po.tday""", [duid, duid]).
             WHERE REGIONID = ? AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
             QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {nw('TRADINGPRICE')}) = 1""", [region]).fetchall())
     f = lambda v: None if v is None else float(v)  # noqa: E731
-    return {"offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
+    return {"has_dir": has_dir,
+            "offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
             "target": {k: f(v) for k, v in target.items()}, "price": {k: f(v) for k, v in price.items()}, "tp": {k: f(v) for k, v in tp.items()}}
 
 
 def compare(f: dict, file_day: dict, raw: dict) -> dict[str, int]:
-    """Counts of intervals where each kind of figure differs."""
-    bad = {"bands": 0, "band_prices": 0, "max_availability": 0, "target": 0, "price": 0, "revenue": 0}
-    no_dir_load = f["type"] == "LOAD" and not f.get("demand_response")
-    sign = -1 if no_dir_load else 1
+    """Counts of intervals where each kind of figure differs ("direction": the day's whole classing as a
+    demand response unit, from the raw rows, not from the file's own flag)."""
+    bad = {"bands": 0, "band_prices": 0, "max_availability": 0, "target": 0, "price": 0, "revenue": 0, "direction": 0}
+    raw_d = {d for d, *_ in raw["offers"]}
+    # A load offering under GEN, where the bids have directions, is a demand response unit: it offers a cut.
+    demand_response = raw.get("has_dir", True) and f["type"] == "LOAD" and "GEN" in raw_d and "LOAD" not in raw_d
+    if raw_d and bool(f.get("demand_response")) != demand_response:
+        bad["direction"] += 1
+    sign = -1 if f["type"] == "LOAD" and not (demand_response if raw_d else f.get("demand_response")) else 1
     raw_dirs: dict[str, dict] = {}
     for d, t, mx, bands_, prices_ in raw["offers"]:
-        d = "LOAD" if d == "GEN" and "LOAD" in f["bids"] and "GEN" not in f["bids"] else d
+        # Before bids had directions, a load's bids to consume came as GEN rows.
+        d = "LOAD" if not raw.get("has_dir", True) and d == "GEN" and f["type"] == "LOAD" else d
         raw_dirs.setdefault(t, {})[d] = (mx, bands_, prices_)
     rev_file = rev_raw = 0.0
     for t, row in file_day.items():
