@@ -318,7 +318,6 @@ function drawCards(data) {
     a.cases.forEach((c) => {
       const li = el("li", {}, c.label + " ");
       li.append(badge(c.confidence));
-      if (c.confidence === "checked" && c.note) li.append(el("div", { class: "muted" }, c.note));
       ul.append(li);
     });
     more.append(ul);
@@ -362,6 +361,7 @@ function caseResult(c, groups, lead, base) {
       : `${signed(c.change_pct, 1)}% from CSIRO's $${fmt(base, 1)}`;
     p.append(document.createTextNode(` (${against}): ${c.label}${yr}.`));
     box.append(p);
+    if (c.note) box.append(el("p", { class: "case-note" }, c.note));
     return caseDetails(box, c, groups);
   }
   p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
@@ -373,6 +373,8 @@ function caseResult(c, groups, lead, base) {
     p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
   }
   box.append(p);
+  // A hand-written note on what the result does and doesn't mean sits right under it.
+  if (c.note) box.append(el("p", { class: "case-note" }, c.note));
   return caseDetails(box, c, groups);
 }
 // The rest of a case's result: the mix, what it was meant to do beside what it changed, and versions.

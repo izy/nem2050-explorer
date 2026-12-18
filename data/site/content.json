@@ -712,14 +712,16 @@
           "case": "low",
           "label": "One region per state",
           "confidence": "checked",
-          "result": "data/results/batch-def-2/results.json"
+          "result": "data/results/batch-def-2/results.json",
+          "short": "No limits inside states"
         },
         {
           "case": "aggregated",
           "label": "Each state as one region (5 in place of 15), with its demand, wind, solar, hydro, storage and links pooled; results shown under each state's busiest sub-region",
           "confidence": "checked",
           "result": "data/results/batch-n1-g1-s1-w1/results.json",
-          "short": "One region per state, pooled"
+          "short": "One region per state, pooled",
+          "note": "Pooling each state also drops the limits and losses on the power lines inside it, so any wind farm, solar farm or gas peaker in a state can serve the whole state. That is most of why the cost falls: the savings are in wind and solar (about $0.7 billion a year) and peaking plants (about $0.6 billion), much as when only the lines inside each state are freed (−6.4%). So this is a simpler picture of the grid, not a better estimate of its cost."
         }
       ],
       "detail": "15 regions, so limits on power flows inside each state are counted.",
