@@ -83,6 +83,8 @@
     {"name": "C19-5y-2030", "about": "The five-year pathway's first step (C19 high, 19 December 2026): 2030 at 40.5% renewable on the straight line, new wind and solar at most 16,100 MW (the 2021-25 build rate). Each later step follows once the one before is stored",
      "cases": ["C19 pathway5_2030"]},
     {"name": "C19-5y-2035", "about": "The five-year pathway's 2035 step (C19 high): 47.9% renewable, with what the 2030 step built standing",
-     "cases": ["C19 pathway5_2035"]}
+     "cases": ["C19 pathway5_2035"]},
+    {"name": "C19-5y-2040", "about": "The five-year pathway's 2040 step (C19 high): 55.2% renewable, with what the 2030 and 2035 steps built standing",
+     "cases": ["C19 pathway5_2040"]}
   ]
 }
