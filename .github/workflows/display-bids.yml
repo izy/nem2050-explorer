@@ -1,8 +1,9 @@
 # The data site's bid files (scripts/display/bids.py): one unit's month of final bids and dispatch
 # targets, and each region's month of prices, for the bid view; and the unit and company statistics added
-# up from them (scripts/display/stats.py). Called by aemo-daily each morning for this month and the last,
-# with the statistics after; started by hand with the months (recent, last13, YYYY-MM or
-# YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw files are about 100 MB),
+# up from them (scripts/display/stats.py); and who set the price, from AEMO's price-setter records
+# (scripts/display/setters.py). Called by aemo-daily each morning for this month and the last, with the
+# statistics after; by aemo-pricesetter-load for the price setters of the months it has just loaded;
+# started by hand with the months (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw files are about 100 MB),
 # so the whole history fits one run of a few hours. It reads the private bucket with the read-only key and writes only to the public bucket
 # nemdata-site; both keys are in the aemo-data environment, which only main may use. The log shows
 # counts, months and sizes, never AEMO's figures, because this repository is public.
@@ -23,12 +24,19 @@ on:
         description: "Instead of building, add up the unit and company statistics from the bid files (true or false)"
         required: false
         default: "false"
+      setters:
+        description: "Instead of building, add up who set the price for the months (all, a month, a range or a comma list)"
+        required: false
+        default: "false"
   workflow_call:
     inputs:
       months:
         type: string
         default: recent
       stats_after:
+        type: string
+        default: "false"
+      setters:
         type: string
         default: "false"
 
@@ -65,8 +73,12 @@ jobs:
           MONTHS: ${{ inputs.months }}
           CHECK: ${{ inputs.check }}
           STATS: ${{ inputs.stats }}
+          SETTERS: ${{ inputs.setters }}
         run: |
-          if [ "$STATS" = "true" ]; then
+          if [ "$SETTERS" = "true" ]; then
+            [[ "${MONTHS:-all}" =~ ^(all|recent|last13|20[0-9]{2}-[0-9]{2}(\.\.20[0-9]{2}-[0-9]{2})?(,20[0-9]{2}-[0-9]{2}(\.\.20[0-9]{2}-[0-9]{2})?)*)$ ]] || { echo "months: all, recent, last13, YYYY-MM, a range or a comma list"; exit 1; }
+            python3 -I scripts/display_bids.py --setters --months "${MONTHS:-all}" --store "$RUNNER_TEMP/store" --out bids-out
+          elif [ "$STATS" = "true" ]; then
             python3 -I scripts/display_bids.py --stats --months "${MONTHS:-all}" --store "$RUNNER_TEMP/store" --out bids-out
           else
             python3 -I scripts/display_bids.py --months "${MONTHS:-recent}" --check "${CHECK:-0}" --store "$RUNNER_TEMP/store" --out bids-out
