@@ -117,7 +117,7 @@
     }
     today = window.DayChart.create({ chart: "today-chart", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
       rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note" },
-    { step: 2, notYet: true });
+    { step: 2, back: 3, notYet: true });
     $("today-back").onclick = () => { location.hash = `${region}/`; $("headline").scrollIntoView(); };
     load();
     setInterval(load, 60000);
