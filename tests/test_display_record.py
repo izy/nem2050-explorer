@@ -40,7 +40,9 @@ UNION ALL SELECT t, 'BAT1', CASE WHEN t > TIMESTAMP '2012-06-20 00:00:00' AND {h
                                  WHEN t > TIMESTAMP '2012-06-20 00:00:00' AND {h} BETWEEN 10 AND 13 THEN -20.0 ELSE 0.0 END FROM ({t})
 -- A load and a demand response unit, never counted
 UNION ALL SELECT t, 'LOAD1', -50.0 FROM ({t}) WHERE t > TIMESTAMP '2012-01-01 00:00:00'
-UNION ALL SELECT t, 'WDR1', 5.0 FROM ({t}) WHERE t > TIMESTAMP '2011-03-01 00:00:00'"""
+UNION ALL SELECT t, 'WDR1', 5.0 FROM ({t}) WHERE t > TIMESTAMP '2011-03-01 00:00:00'
+-- A gas peaker registered long ago that first runs in February 2011: already there, not built
+UNION ALL SELECT t, 'PEAK1', CASE WHEN t > TIMESTAMP '2011-02-01 00:00:00' AND {h} = 18 THEN 100.0 ELSE 0.0 END FROM ({t})"""
     new = "TIMESTAMP '2012-09-05 00:00:00'"
     write(f"""SELECT t AS SETTLEMENTDATE, d AS DUID, v AS SCADAVALUE, {new} AS LASTCHANGED, strftime(t - INTERVAL 1 MINUTE, '%Y-%m') AS m FROM ({rows})""",
           "STAGE", "all")
@@ -54,16 +56,20 @@ UNION ALL SELECT t, 'WDR1', 5.0 FROM ({t}) WHERE t > TIMESTAMP '2011-03-01 00:00
     write("SELECT TIMESTAMP '2011-01-15 12:00:00' AS SETTLEMENTDATE, 'COAL1' AS DUID, 999.0 AS SCADAVALUE, TIMESTAMP '2011-01-16 00:00:00' AS LASTCHANGED",
           "DISPATCH_UNIT_SCADA", "month=2011-01", "day-2011-01-15__b.parquet")
     write("""SELECT * FROM (VALUES ('COAL1', 'G1'), ('COAL2', 'G2'), ('WIND1', 'G3'), ('WIND1', 'G3B'), ('BATG1', 'G4'), ('BAT1', 'G5'),
-                                  ('LOAD1', 'L1'), ('WDR1', 'W1')) v(DUID, GENSETID), (SELECT TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO)""",
+                                  ('LOAD1', 'L1'), ('WDR1', 'W1'), ('PEAK1', 'P1')) v(DUID, GENSETID), (SELECT TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO)""",
           "DUALLOC", "snapshot=2012-09")
     write("""SELECT * FROM (VALUES ('G1', 'Black coal', 500.0), ('G2', 'Brown coal', 400.0), ('G3', 'Wind', 60.0), ('G3B', 'Wind', 40.0),
-                                  ('G4', 'Battery Storage', 50.0), ('G5', 'Battery Storage', 60.0), ('L1', '', 50.0), ('W1', '', 5.0))
+                                  ('G4', 'Battery Storage', 50.0), ('G5', 'Battery Storage', 60.0), ('L1', '', 50.0), ('W1', '', 5.0),
+                                  ('P1', 'Natural Gas (Pipeline)', 120.0))
              v(GENSETID, CO2E_ENERGY_SOURCE, REGISTEREDCAPACITY)""", "GENUNITS", "snapshot=2012-09")
-    write("""SELECT DUID, 'NSW1' AS REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, TIMESTAMP '2000-01-01' AS START_DATE,
-                    TIMESTAMP '2999-12-31' AS END_DATE
-             FROM (VALUES ('COAL1', 'BLACK', 'GENERATOR', NULL), ('COAL2', 'BROWN', 'GENERATOR', NULL), ('WIND1', 'WINDY', 'GENERATOR', NULL),
-                          ('BATG1', 'BAT', 'GENERATOR', NULL), ('BAT1', 'BAT', 'BIDIRECTIONAL', NULL), ('LOAD1', 'SMELT', 'LOAD', NULL),
-                          ('WDR1', 'DR', 'GENERATOR', 'WDR')) v(DUID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE)""", "DUDETAILSUMMARY", "snapshot=2012-09")
+    # Registration: the old units from 1998 (COAL1 with a later row as well); the new ones shortly before they first run.
+    write("""SELECT DUID, 'NSW1' AS REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, START_DATE, TIMESTAMP '2999-12-31' AS END_DATE
+             FROM (VALUES ('COAL1', 'BLACK', 'GENERATOR', NULL, TIMESTAMP '1998-10-25'), ('COAL1', 'BLACK', 'GENERATOR', NULL, TIMESTAMP '2011-06-01'),
+                          ('COAL2', 'BROWN', 'GENERATOR', NULL, TIMESTAMP '1998-10-25'), ('WIND1', 'WINDY', 'GENERATOR', NULL, TIMESTAMP '2011-04-20'),
+                          ('BATG1', 'BAT', 'GENERATOR', NULL, TIMESTAMP '2012-01-10'), ('BAT1', 'BAT', 'BIDIRECTIONAL', NULL, TIMESTAMP '2012-06-01'),
+                          ('LOAD1', 'SMELT', 'LOAD', NULL, TIMESTAMP '2011-12-01'), ('WDR1', 'DR', 'GENERATOR', 'WDR', TIMESTAMP '2011-02-01'),
+                          ('PEAK1', 'PEAKS', 'GENERATOR', NULL, TIMESTAMP '1999-03-01'))
+             v(DUID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, START_DATE)""", "DUDETAILSUMMARY", "snapshot=2012-09")
     write("""SELECT * FROM (VALUES ('BLACK', 'BLACK COAL POWER STATION'), ('BROWN', 'Brown Station'), ('WINDY', 'Windy Hill Wind Farm'),
                                   ('BAT', 'Big Battery'), ('SMELT', 'Smelter'), ('DR', 'Demand Response')) v(STATIONID, STATIONNAME)""",
           "STATION", "snapshot=2012-09")
@@ -92,7 +98,8 @@ class Record(unittest.TestCase):
     def test_built_each_year(self):
         b = self.files["record/built.json"]
         self.assertEqual(b["by_year"], {"2011": {"wind": 100.0}, "2012": {"battery": 60.0}},
-                         "the coal units were already running; the two-way battery adds 10 MW to the 50 MW unit it takes over")
+                         "the coal units and the peaker were registered long before; the two-way battery adds 10 MW to the 50 MW unit it takes over")
+        self.assertNotIn("PEAK1", {u["duid"] for u in b["units"]}, "first ran in February 2011, but registered in 1999")
         units = {u["duid"]: u for u in b["units"]}
         self.assertEqual(units["WIND1"]["first_generated"], "2011-05-10")
         self.assertEqual(units["WIND1"]["capacity_mw"], 100.0, "summed over the unit's generating sets")
