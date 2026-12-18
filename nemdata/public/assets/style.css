@@ -66,11 +66,11 @@ section > p { max-width: 72ch; }
 .daychart .tick, .daychart .axis { fill: var(--text-secondary); font-size: 13px; }
 .daychart .price { fill: none; stroke: var(--brand); stroke-width: 1.5; }
 .daychart .area { stroke: var(--surface-0); stroke-width: .4; }
-.daychart .demand { fill: none; stroke: #efefef; stroke-width: 1.6; }
-.daychart .imports { fill: none; stroke: #a7b0b6; stroke-width: 1.4; stroke-dasharray: 5 4; }
-.daychart .halo-demand { fill: none; stroke: var(--surface-0); stroke-width: 4.6; stroke-linejoin: round; stroke-linecap: round; }
-.daychart .halo-imports { fill: none; stroke: var(--surface-0); stroke-width: 3.2; stroke-opacity: .75; stroke-linejoin: round; stroke-linecap: round; }
-.daychart .bandlabel { fill: var(--text-primary); font-size: 13px; font-weight: 600; stroke: var(--surface-0); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
+.daychart .demand { fill: none; stroke: #efefef; stroke-width: 1.5; }
+.daychart .imports { fill: none; stroke: #a7b0b6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* A line's edge: the same path under it, 1 px wider each side, in the page colour at half strength. */
+.daychart .halo-demand { fill: none; stroke: var(--surface-0); stroke-width: 3.5; stroke-opacity: .5; stroke-linejoin: round; stroke-linecap: round; }
+.daychart .halo-imports { fill: none; stroke: var(--surface-0); stroke-width: 3.5; stroke-opacity: .5; stroke-linejoin: round; stroke-dasharray: 5 4; }
 .legend.fuelkey { margin-bottom: 0; color: var(--text-primary); }
 .daychart .guide { stroke: var(--text-primary); stroke-width: 1; }
 .readout { min-height: 3.2em; font-size: .92rem; margin: 10px 0 6px; }
@@ -149,7 +149,7 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 @media (max-width: 600px) { .pointside { padding-top: 0; } .pointtable th, .pointtable td { padding-right: 10px; } }
 .daychart .maxavail { fill: none; stroke: #f1f3f4; stroke-width: 1.4; stroke-dasharray: 5 4; }
 .daychart .revenue { fill: none; stroke: #a7b0b6; stroke-width: 1.6; }
-.daychart .casing { fill: none; stroke: var(--surface-0); stroke-width: 4; stroke-linejoin: round; opacity: .85; }
+.daychart .casing { fill: none; stroke: var(--surface-0); stroke-width: 3.5; stroke-opacity: .5; stroke-linejoin: round; stroke-linecap: round; }
 .daychart .faded { opacity: .3; }
 /* The bid page's price ranges, cheapest (dark) to dearest (light): one blue, steps checked on this background */
 .r0 { fill: #1757ac; background: #1757ac; } .r1 { fill: #216dc9; background: #216dc9; } .r2 { fill: #2b84e6; background: #2b84e6; }

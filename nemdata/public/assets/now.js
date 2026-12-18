@@ -103,7 +103,7 @@
     const clockAt = window.DayChart.clock(upTo);
     $("today-label").textContent = `${date === marketToday() ? "Today" : weekday(date)}, to ${clockAt}`;
     $("today-summary").textContent = `${REGIONS[region]}, ${date === marketToday() ? "today" : weekday(date)} from midnight to ${clockAt}, NEM time: `
-      + "each 5-minute price, demand and net imports, and output by fuel every 10 minutes, as AEMO's current figures gave them. A missed reading is left as a gap.";
+      + "each 5-minute price, demand and net imports, and output by fuel about every 10 minutes, as AEMO's current figures gave them. A reading missed at the time is filled in from AEMO's files a few minutes later.";
     const [head, rows] = window.DayChart.csvOf(d, upTo, date);
     window.DayChart.offerCsv("today-csv", `nem-${region}-${date}-so-far.csv`, head, rows);
   }
@@ -132,7 +132,7 @@
     }
     today = window.DayChart.create({ chart: "today-chart", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
       rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note", fuelkey: "today-fuelkey" },
-    { step: 2, back: 3, notYet: true });
+    { step: 3, back: 3, notYet: true });
     // "Earlier days, below": the day view for the same region.
     $("today-back").onclick = (e) => { e.preventDefault(); location.hash = `${region}/`; $("day-view").scrollIntoView(); };
     load();

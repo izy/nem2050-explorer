@@ -1,8 +1,8 @@
 // The day chart shared by "a day on the grid" and the live "today so far": price on top; output by
 // fuel stacked below, with rooftop solar on top where the day has AEMO's estimate; charging and pumping
-// below zero; demand and net imports as lines, each over a thin dark outline so it shows over any fill.
-// A one-line key under the chart names the day's fuels in stacking order, and on a wide chart each band
-// carries its name where it is widest. Nothing happens on hover. A "Time of day" slider (drag it, or use
+// below zero; demand and net imports as 1.5 px lines, each with a 1 px dark edge at half strength so it
+// shows over any fill. A one-line key under the chart names the day's fuels in stacking order; nothing is
+// written on the chart itself. Nothing happens on hover. A "Time of day" slider (drag it, or use
 // the arrow keys) and two buttons move a dashed line, and a table under the chart gives that 5-minute
 // interval's figures in stacking order, top of the stack first, with sources at zero kept in grey. A
 // missing figure is a gap, never zero: a known gap in AEMO's records is shaded, and the live chart shades
@@ -231,35 +231,27 @@
       }
     }
 
-    // Output by fuel, stacked, over each run of readings; charging and pumping below zero. For each band,
-    // where it is widest on the chart, for its label.
-    const widest = new Map();
-    const keep = (k, label, i, yTop, yBot) => {
-      const w = widest.get(k);
-      if (!w || yBot - yTop > w.h) widest.set(k, { label, i, h: yBot - yTop, y: (yTop + yBot) / 2 });
-    };
+    // Output by fuel, stacked, over each run of readings; charging and pumping below zero.
     for (const g of groups([...mix.keys()], step)) {
       const base = g.map(() => 0);
-      for (const [k, label, colour] of STACK) {
+      for (const [k, , colour] of STACK) {
         if (k === "rooftop" && !roof) continue;
         const upper = g.map((i, j) => base[j] + mix.get(i)[k]);
         if (g.some((i) => mix.get(i)[k] > 0)) {
           const top = pts(g, (i, j) => my(upper[j]));
           const bot = pts(g, (i, j) => my(base[j])).reverse();
           el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: colour, class: "area" }, svg);
-          g.forEach((i, j) => keep(k, label, i, my(upper[j]), my(base[j])));
         }
         upper.forEach((v, j) => { base[j] = v; });
       }
       if (g.some((i) => mix.get(i).charging < 0)) {
         const top = pts(g, () => my(0)), bot = pts(g, (i) => my(mix.get(i).charging)).reverse();
         el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: `url(#${stripes})`, class: "area charge" }, svg);
-        g.forEach((i) => keep("charging", CHARGE.label, i, my(0), my(mix.get(i).charging)));
       }
     }
 
-    // Lines, broken wherever a reading is missing; `halo` draws the same path underneath in the page colour,
-    // so the line shows over pale or matching fills.
+    // Lines, broken wherever a reading is missing; `halo` draws the same path underneath, 1 px wider each
+    // side in the page colour at half strength, so the line shows over pale or matching fills.
     const line = (vals, y, cls, halo) => {
       const slots = [];
       for (let i = 0; i <= last; i += 1) if (vals[i] != null) slots.push(i);
@@ -272,16 +264,6 @@
     line(d.net_imports, my, "imports", "halo-imports");
     line(d.demand, my, "demand", "halo-demand");
     line(d.price, py, "price");
-    // On a wide chart, each band's name where it is widest, if it is at least 18 px tall there.
-    if (W >= 700) {
-      for (const w of widest.values()) {
-        if (w.h < 18) continue;
-        const t = el("text", { x: x(w.i).toFixed(1), y: (w.y + 4.5).toFixed(1), class: "bandlabel", "text-anchor": "middle" }, svg);
-        t.textContent = w.label;
-        const half = (typeof t.getComputedTextLength === "function" ? t.getComputedTextLength() : w.label.length * 8) / 2 + 3;
-        t.setAttribute("x", Math.max(L + half, Math.min(W - R - half, x(w.i))).toFixed(1));
-      }
-    }
     for (const h of small ? [6, 12, 18] : [3, 6, 9, 12, 15, 18, 21]) {
       const i = h * 12 - 1;
       el("line", { x1: x(i), x2: x(i), y1: M1, y2: M1 + 6, class: "grid" }, svg);
