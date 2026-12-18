@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Units and companies · NEM 2050 explorer</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/stats.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="/">Right now</a></li>
+          <li><a href="/prices">Prices</a></li>
+          <li><a href="/links">Power flows</a></li>
+          <li><a href="/publish">What we publish</a></li>
+          <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h1>Units and companies</h1>
+    <p class="lead" id="headline">Loading…</p>
+    <p class="muted bidwords">This shows what was offered and dispatched, as AEMO records it. It says nothing about why.</p>
+    <noscript><p>This page needs JavaScript to draw its table. The data files are under <a href="/data/bids/stats/index.json">/data/bids/stats/</a>.</p></noscript>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
+      <div class="daynav">
+        <button type="button" id="prev" aria-label="Month before">‹</button>
+        <span id="month"></span>
+        <button type="button" id="next" aria-label="Month after">›</button>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="tabs" role="tablist" aria-label="Show" id="views">
+        <button type="button" role="tab" data-view="units" aria-selected="true">Units</button>
+        <button type="button" role="tab" data-view="companies" aria-selected="false">Companies</button>
+      </div>
+      <label class="pick"><span>Fuel</span> <select id="fuel"></select></label>
+    </div>
+    <p class="datenote" id="datenote" role="status" hidden></p>
+    <figure class="daychart fuelbars">
+      <svg id="chart" viewBox="0 0 960 300" role="img" aria-labelledby="chart-summary"></svg>
+      <figcaption><p class="muted">Energy dispatched by fuel in the month, with the average price each fuel's units received. Units with bids only; rooftop solar and smaller stations without bids aren't included.</p></figcaption>
+    </figure>
+    <p class="visually-hidden" id="chart-summary"></p>
+    <h2 class="now-h2" id="table-title">Units</h2>
+    <p class="muted">Tap a column heading to sort by it; tap again to reverse.</p>
+    <div class="tablewrap">
+      <table class="now-table stats-table" id="table">
+        <caption class="visually-hidden" id="table-caption"></caption>
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <p class="download"><a id="table-csv" href="#table">Download this table (CSV)</a></p>
+    <p class="muted" id="company-note">The company is the participant AEMO lists for each unit at the end of the month. It may trade the unit for its owners, so this isn't a statement of who owns it.</p>
+    <details>
+      <summary>What this shows</summary>
+      <p>Each row is one unit (a generator, battery, pump or demand response unit that bids into the market) or one company for the month chosen: the energy AEMO dispatched, how often it ran, its capacity factor, the average price it received, its estimated market revenue, and the megawatts it had on offer in three price ranges on average across the month. Nothing is ranked unless you sort it.</p>
+    </details>
+    <details>
+      <summary>Data and method</summary>
+      <p id="method"></p>
+      <p>AEMO's monthly archive has no final bids for March 2021 to July 2024, so those months aren't shown. They can be rebuilt later from AEMO's records of every bid revision.</p>
+      <p class="muted">Download the month's figures: <a id="download" href="/data/bids/stats/index.json">the data file</a> (JSON). The data comes from the same files as each unit's bid page.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

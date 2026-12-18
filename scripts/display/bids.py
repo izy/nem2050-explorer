@@ -443,6 +443,7 @@ def main(argv=None) -> int:
     p.add_argument("--months", default="recent", help="recent, last13, YYYY-MM or YYYY-MM..YYYY-MM")
     p.add_argument("--check", type=int, default=0, help="check this many random unit-days against the raw tables instead of building")
     p.add_argument("--seed", type=int, default=0, help="the check's random seed (0: from the clock)")
+    p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -459,6 +460,18 @@ def main(argv=None) -> int:
         with open(os.path.join(a.out, "check.json"), "w") as fh:
             json.dump(res, fh, indent=1)
         return 0 if res["checked"] and res["matched"] == res["checked"] else 2
+    if a.stats:
+        from display import stats
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        site = r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET)
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = stats.run(read, site, a.store, a.out, months)
+        print(f"statistics for {len(rec['months'])} months ({rec['bytes_written'] / 1e6:.1f} MB); {rec['on_hand']} months on hand; "
+              f"registered capacity for {rec['units_with_capacity']} units")
+        return 0
     months = build.months_for(a.months, build.market_today())
     key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
     if not key or not secret:
