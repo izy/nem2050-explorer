@@ -271,6 +271,22 @@ def same_forced_builds(c: dict, rc: dict) -> tuple[bool, str]:
     return True, "same plants; first plants' cost scaled by the case's own build-cost change"
 
 
+DEMAND_SWAP = "demand from AEMO's 2026 ISP "
+
+
+def same_basis(c: dict, rc: dict) -> tuple[bool, str]:
+    """Whether case c can be measured from its reference rc: both swap only the demand (C14 low and
+    high from step_final, all built from AEMO's final traces), or the forced-builds rule below."""
+    items = lambda cc: (cc.get("change_record") or {}).get("items", [])  # noqa: E731
+    only_demand = lambda cc: bool(items(cc)) and all(  # noqa: E731
+        i["kind"] == "data:swapped" and i["text"].startswith(DEMAND_SWAP) for i in items(cc))
+    if only_demand(c) and only_demand(rc):
+        return True, "both swap only the demand, from the same traces"
+    if only_demand(c) or only_demand(rc):
+        return False, "one swaps only the demand and the other does not"
+    return same_forced_builds(c, rc)
+
+
 def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
            names: list[str]) -> dict:
     """Measure a published case against another published case of the same scenario instead of the
@@ -292,9 +308,9 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     # at the same first-of-a-kind costs as its reference; the change records must say exactly the same.
     # The one difference allowed (C02): the first plants' cost scaled by the
     # case's own build-cost change, the same factor as its "capital cost of ... × F" line.
-    same, why = same_forced_builds(c, rc)
+    same, why = same_basis(c, rc)
     if not same:
-        raise ValueError(f"{test} {case}: its forced builds differ from {ref['test']} {ref['case']}'s, "
+        raise ValueError(f"{test} {case}: it differs from {ref['test']} {ref['case']} in more than its own change, "
                          f"so it can't be measured from it: {why}")
     d_avg = res["average_cost_per_mwh"] - rres["average_cost_per_mwh"]
     pct_avg = d_avg / tb["average_cost_per_mwh"] * 100

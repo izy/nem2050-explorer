@@ -274,7 +274,7 @@ class OnTop(unittest.TestCase):
     SCALED = "3 plants forced to build (2,600 MW); their first-of-a-kind cost × 2.5 of the data's"
 
     def test_refused_where_the_first_plants_cost_more_with_no_build_cost_change(self):
-        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+        with self.assertRaisesRegex(ValueError, "more than its own change"):
             self.shown(self.results(self.SCALED))
 
     def test_accepted_where_the_first_plants_scale_with_the_cases_own_build_cost(self):
@@ -289,11 +289,57 @@ class OnTop(unittest.TestCase):
             self.shown(self.results(self.SCALED, [{"kind": "cost:dearer", "text": "annual capital charge of large-scale nuclear × 2.5", "count": 1}]))
 
     def test_refused_where_the_plants_or_places_differ(self):
-        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+        with self.assertRaisesRegex(ValueError, "more than its own change"):
             self.shown(self.results("3 plants forced to build (2,600 MW in CNSW, CSA, NQ)"))
-        with self.assertRaisesRegex(ValueError, "forced builds differ"):
+        with self.assertRaisesRegex(ValueError, "more than its own change"):
             self.shown(self.results("3 plants forced to build (2,600 MW in CNSW, CSA, NQ); their first-of-a-kind cost × 2.5 of the data's",
                                     [{"kind": "cost:dearer", "text": "capital cost of large-scale nuclear × 2.5", "count": 1}]))
+
+
+class OnTopDemand(OnTop):
+    """C14: low and high measured from step_final, all three swapping only the demand."""
+
+    def results(self, forced_case: str = "", extra_items=()):
+        tmp = Path(tempfile.mkdtemp(dir=ROOT / "data/results"))
+        self.addCleanup(shutil.rmtree, tmp)
+        nuc = tmp / "nuc"
+        write_run(nuc / "Ren70", 32.4e9)
+        write_run(nuc / "Ren70-C08-2012", 32.0e9, test={"weather_year": "2012"})   # the reference (step_final)
+        write_run(nuc / "Ren70-C08-2013", 30.0e9, scale=0.87, test={"changes": ["dearer"]})  # low, on top of it
+        texts = {"2012": "demand from AEMO's 2026 ISP Step Change forecast (final traces, POE50, 2049-50, 252.0 TWh) in place of CSIRO's",
+                 "2013": "demand from AEMO's 2026 ISP Slower Growth forecast (final traces, POE50, 2049-50, 219.2 TWh) in place of CSIRO's"}
+        for case in ("2012", "2013"):
+            (tmp / "records" / f"Ren70-C08-{case}").mkdir(parents=True)
+            rec = copy.deepcopy(RECORD)
+            rec["items"] = [{"kind": "data:swapped", "text": texts[case], "count": 1}] + [dict(i) for i in extra_items if case == "2013"]
+            (tmp / "records" / f"Ren70-C08-{case}" / "record.json").write_text(json.dumps(rec))
+        tests = copy.deepcopy(TESTS["tests"])
+        for k in ("2012", "2013"):
+            tests["C08"]["cases"][k]["intent"].update(expected_cost="either", kinds=["swapping data"])
+        if extra_items:
+            tests["C08"]["cases"]["2013"]["intent"]["kinds"].append("cost scaling")
+        trial = copy.deepcopy(TRIAL)
+        trial["_name"] = "t.json"
+        trial["builders"] = {"run": "1", "matched": ["C08:2012", "C08:2013"]}
+        out = ct.judge(trial, None, nuc, nuc / "Ren70", tmp / "records", tests, "blob", ct.fixed_mix_thresholds())
+        (tmp / "results.json").write_text(json.dumps(out))
+        return tmp / "results.json"
+
+    def test_measured_from_the_reference_as_a_share_of_the_base(self):
+        ref, c = self.shown(self.results())
+        # annual cost in write_run is 0.99 of the objective: (30.0 - 32.0) / 32.4 of the base
+        self.assertAlmostEqual(c["annual_change_pct"], (30.0 - 32.0) / 32.4 * 100, places=2)
+        self.assertEqual(c["on_top_of"]["test_id"], "C08/2012")
+
+    def test_refused_where_the_case_changes_more_than_the_demand(self):
+        with self.assertRaisesRegex(ValueError, "more than its own change"):
+            self.shown(self.results(extra_items=[{"kind": "cost:dearer", "text": "gas price × 1.5", "count": 4}]))
+
+    # the forced-build tests of OnTop do not apply here
+    test_refused_where_the_first_plants_cost_more_with_no_build_cost_change = None
+    test_accepted_where_the_first_plants_scale_with_the_cases_own_build_cost = None
+    test_refused_where_the_scaling_is_not_the_build_cost_change = None
+    test_refused_where_the_plants_or_places_differ = None
 
 
 class FinalCheck(unittest.TestCase):
