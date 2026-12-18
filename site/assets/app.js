@@ -403,8 +403,12 @@ function caseDetails(box, c, groups) {
   // model versions produced the result sit behind "Technical details", closed by default.
   if (c.intent) {
     const p2 = el("p", { class: "intent" });
+    // A card measured on top of another case says which way its own change can push the cost there.
+    const expected = c.on_top_of && c.expected_on_top
+      ? `Expected, on top of ${c.on_top_of.short || c.on_top_of.label}: ${EXPECT[c.expected_on_top]}.`
+      : `Expected: ${EXPECT[c.intent.expected_cost]}.`;
     p2.append(el("span", { class: "ir-h" }, "Meant to "), document.createTextNode(`${c.intent.label} `),
-      el("span", { class: "muted" }, `Expected: ${EXPECT[c.intent.expected_cost]}.`));
+      el("span", { class: "muted" }, expected));
     box.append(p2);
   }
   if (c.change_record || c.trace) {

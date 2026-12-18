@@ -368,3 +368,24 @@ class FinalCheck(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnDirection(unittest.TestCase):
+    """An on-top card's "Expected" line: the direction of the items the case has and its reference lacks."""
+
+    def rec(self, *items):
+        return {"change_record": {"items": [{"kind": k, "text": t} for k, t in items]}}
+
+    def test_directions(self):
+        import build_site as bs
+        ref = self.rec(("option:added", "nuclear allowed"), ("build:forced", "first plants forced"))
+        fee = self.rec(("option:added", "nuclear allowed"), ("build:forced", "first plants forced"),
+                       ("cost:dearer", "running cost + 1.56"))
+        self.assertEqual(bs.own_direction(fee, ref), "up")
+        relaxed = self.rec(("option:added", "nuclear allowed"), ("build:forced", "first plants forced"),
+                           ("limit:relaxed", "cap 0.9 -> 0.93"))
+        self.assertEqual(bs.own_direction(relaxed, ref), "down")
+        both = self.rec(("option:added", "nuclear allowed"), ("build:forced", "first plants forced x 0.5"),
+                        ("cost:cheaper", "capital x 0.5"))
+        self.assertEqual(bs.own_direction(both, ref), "either")
+        self.assertEqual(bs.own_direction(ref, ref), "either")

@@ -287,6 +287,23 @@ def same_basis(c: dict, rc: dict) -> tuple[bool, str]:
     return same_forced_builds(c, rc)
 
 
+UP_KINDS = {"cost:dearer", "option:removed", "limit:tightened", "build:forced"}  # can't lower total cost
+DOWN_KINDS = {"cost:cheaper", "option:added", "limit:relaxed"}  # can't raise it
+
+
+def own_direction(c: dict, rc: dict) -> str:
+    """The way a case's own change pushes the cost on top of its reference: the change-record items
+    the case has and the reference does not, by the input gate's rule (up, down or either)."""
+    items = lambda cc: (cc.get("change_record") or {}).get("items", [])  # noqa: E731
+    theirs = {(i["kind"], i["text"]) for i in items(rc)}
+    own = {i["kind"] for i in items(c) if (i["kind"], i["text"]) not in theirs and i["kind"] != "input"}
+    if own and own <= UP_KINDS:
+        return "up"
+    if own and own <= DOWN_KINDS:
+        return "down"
+    return "either"
+
+
 def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
            names: list[str], ref_short: str | None = None) -> dict:
     """Measure a published case against another published case of the same scenario instead of the
@@ -326,6 +343,9 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
                       "average_cost_from_published": ref["item"]["average_cost_from_published"],
                       "kind": kind, "short": ref_short or ("first plants" if kind == "first plants" else ref_label)},  # what the chart names
         "change_pct": rnd(pct_avg, 3),
+        # Which way the case's own change can push the cost on top of its reference (the card's
+        # "Expected" line; the intent's own direction is against CSIRO's base).
+        "expected_on_top": own_direction(c, rc),
         # The same change against the reference case itself (C14's cards state this one).
         "change_pct_vs_reference": rnd(d_avg / rres["average_cost_per_mwh"] * 100, 3),
         "change_per_mwh": rnd(d_avg, 3),
