@@ -114,7 +114,7 @@ class Pages(unittest.TestCase):
             html = p.read_text(encoding="utf-8")
             self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
-            own = {"index.html": ["now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"]}.get(p.name, [])
+            own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in own], p.name)
             self.assertNotIn("style=", html, p.name)
             self.assertIn('href="https://gencost2050.au/"', html, p.name)
@@ -152,7 +152,7 @@ class Pages(unittest.TestCase):
         for page, script in (("index.html", "day.js"), ("links.html", "links.js"), ("prices.html", "prices.js")):
             html = (PUBLIC / page).read_text(encoding="utf-8")
             self.assertIn('<p class="datenote" id="datenote" role="status" hidden></p>', html, page)
-            self.assertLess(html.index('id="datenote"'), html.index('<figure class="daychart">'), page)
+            self.assertIn('<figure class="daychart">', html[html.index('id="datenote"'):], f"{page}: the note sits above its chart")
             js = (PUBLIC / "assets" / script).read_text(encoding="utf-8")
             self.assertIn('$("datenote").hidden = !note;', js, script)
             self.assertIn("const asDay = ", js, script)
@@ -195,24 +195,79 @@ class Pages(unittest.TestCase):
                                                 "figures for one interval. This is the nearest complete day."])
 
     def test_a_known_gap_is_left_blank_and_shaded(self):
-        js = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
+        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
         self.assertIn("d.output_missing", js)
         self.assertIn('class: "gapband"', js)
-        self.assertIn("for (const [a, b] of have)", js, "output is drawn only over the runs with figures")
-        self.assertIn("AEMO's records have no figures for this interval.", js)
-        self.assertIn("No figures in AEMO's records", js)
+        self.assertIn("AEMO's records have no output figures for this interval.", js)
+        self.assertIn("No figures in AEMO's records", (PUBLIC / "index.html").read_text(encoding="utf-8"))
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn(".daychart .gapband {", css)
 
+    def test_no_hover_a_time_slider_and_a_table(self):
+        html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="readout"', html, "the one-sentence readout is gone")
+        for prefix, last in (("day", "Latest"), ("today", "Now")):
+            for part in ("t", "peak", "latest", "time", "rows", "price", "demand", "imports", "charging", "note"):
+                self.assertIn(f'id="{prefix}-{part}"', html, prefix)
+            self.assertIn(f'<label for="{prefix}-t">Time of day</label>', html)
+            self.assertIn(f'<button type="button" id="{prefix}-latest">{last}</button>', html)
+        self.assertEqual(html.count('class="legend linekey"'), 2, "a one-line key for the lines on both charts")
+        for name in ("daychart.js", "day.js", "now.js"):
+            js = (PUBLIC / "assets" / name).read_text(encoding="utf-8")
+            for word in ("pointermove", "mousemove", "mouseover", "onpointer", "svg.onclick"):
+                self.assertNotIn(word, js, f"{name}: no hover")
+        day = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
+        self.assertIn('chart.show(data, { open: "peak" })', day, "the latest day opens on peak demand")
+        now = (PUBLIC / "assets" / "now.js").read_text(encoding="utf-8")
+        self.assertIn('today.show(d, { open: "latest", upTo })', now, "the live chart opens on the latest")
+        self.assertIn("{ step: 2, notYet: true }", now)
+        self.assertIn('fetch(`/data/live/day/${region}/${date}.json`', now)
+
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
-    def test_runs_of_intervals(self):
-        js = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
-        i = js.index("  function runs(")
-        code = js[i:js.index("\n  }\n", i) + 4]
-        script = code + ('\nconst g = new Set([3, 4, 5, 9]);\nconsole.log(JSON.stringify([runs(12, g, true), runs(12, g, false), '
-                         'runs(4, new Set(), true), runs(3, new Set([0, 1, 2]), true)]));')
+    def test_day_chart_figures(self):
+        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        script = "globalThis.window = globalThis;\n" + js + r"""
+const C = window.DayChart;
+const n = 288, nul = () => new Array(n).fill(null);
+// A live day: price at slots 0 to 9, output by fuel every other slot, nothing at slot 5 (a missed run).
+const d = { price: nul(), demand: nul(), net_imports: nul(), charging: nul(), output: {} };
+for (const [k] of C.STACK) if (k !== "rooftop") d.output[k] = nul();
+for (let i = 0; i < 10; i += 1) {
+  if (i === 5) continue;
+  d.price[i] = 50 - i; d.demand[i] = 1000 + (i === 7 ? 500 : i); d.net_imports[i] = i === 3 ? -40 : 30;
+  if (i % 2 === 0) { for (const k in d.output) d.output[k][i] = 0; d.output.coal[i] = 600; d.output.wind[i] = 300; d.output.solar[i] = 100; d.charging[i] = -20; }
+}
+const g = { ...d, output_missing: [4], output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((x, i) => (i === 4 ? null : x))])) };
+console.log(JSON.stringify({
+  groups: [C.groups([0, 2, 4, 8], 2), C.groups([0, 1, 2, 4], 1)],
+  clock: [0, 11, 143, 155, 287].map(C.clock),
+  at2: C.point(d, 2, 2), at3: C.point(d, 3, 2), at5: C.point(d, 5, 2), gap4: C.point(g, 4, 1),
+  back2: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 8, 2),
+  back3: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 2),
+  peak: C.peakOf(d, 9), peakTo6: C.peakOf(d, 6),
+  money: [C.money(-46.77), C.money(3)], signed: [C.signed(-40), C.signed(30), C.signed(0)],
+}));
+"""
         out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(out, [[[0, 2], [6, 8], [10, 11]], [[3, 5], [9, 9]], [[0, 3]], []])
+        self.assertEqual(out["groups"], [[[0, 2, 4], [8]], [[0, 1, 2], [4]]])
+        self.assertEqual(out["clock"], ["12:05 am", "1:00 am", "12:00 pm", "1:00 pm", "midnight"])
+        a = out["at2"]
+        self.assertEqual([r["label"] for r in a["rows"]][:3], ["Coal", "Wind", "Solar farms"], "largest first")
+        self.assertEqual([(r["mw"], round(r["share"])) for r in a["rows"][:3]], [(600, 60), (300, 30), (100, 10)])
+        self.assertEqual([r["mw"] for r in a["rows"][3:]], [0, 0, 0, 0], "sources at zero are kept")
+        self.assertNotIn("Rooftop solar", [r["label"] for r in a["rows"]], "no rooftop row without AEMO's estimate")
+        self.assertEqual((a["price"], a["demand"], a["imports"], a["charging"], a["note"]), (48, 1002, 30, 20, ""))
+        self.assertEqual(out["at3"]["note"], "Output by fuel as measured at 12:15 am.", "between readings, the one 5 minutes before")
+        self.assertEqual(out["at3"]["imports"], -40)
+        self.assertEqual((out["at5"]["price"], out["at5"]["rows"][0]["mw"]), (None, 600), "a missed run: no price, never zero")
+        self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:35 am.", "up to 10 minutes back")
+        self.assertEqual(out["back3"]["note"], "No reading of output by fuel for this time.", "never further back")
+        gap = out["gap4"]
+        self.assertEqual(gap["note"], "AEMO's records have no output figures for this interval.")
+        self.assertTrue(all(r["mw"] is None for r in gap["rows"]))
+        self.assertEqual((out["peak"], out["peakTo6"]), (7, 6))
+        self.assertEqual(out["money"], ["−$46.77", "$3.00"])
+        self.assertEqual(out["signed"], ["−40", "+30", "0"])
 
     def test_live_table_fits_a_phone(self):
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
