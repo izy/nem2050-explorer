@@ -222,6 +222,9 @@ class Pages(unittest.TestCase):
         self.assertIn('today.show(d, { open: "latest", upTo })', now, "the live chart opens on the latest")
         self.assertIn("{ step: 2, back: 3, notYet: true }", now)
         self.assertIn('fetch(`/data/live/day/${region}/${date}.json`', now)
+        self.assertIn("Filling in today's figures from midnight, back in a few minutes.", now)
+        self.assertIn("count < 24", now, "no chart until 2 hours of readings, unless they reach back to midnight")
+        self.assertIn('$("today-figure").hidden = filling;', now)
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_day_chart_figures(self):
