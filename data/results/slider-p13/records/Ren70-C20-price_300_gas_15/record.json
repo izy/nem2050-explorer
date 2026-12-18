@@ -1,0 +1,120 @@
+{
+ "test": "C20",
+ "case": "price_300_gas_15",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "3fcf59617f68f929538f0ad31c4ef7fa375209798c0afc86c4bd2dd79fcb8e6e"
+ },
+ "test_file_blob": "60316bf99a8878035a4ccfa88640bac9d3213284",
+ "model_commit": "6caf6aab493024a268e1b028977e86fb824f0521",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+  "expected_cost": "either",
+  "rule": "removes a limit (can lower cost) and adds a charge (can raise it), and changes other costs: so either direction",
+  "kinds": [
+   "changing a limit",
+   "cost scaling"
+  ],
+  "written": "2026-12-18"
+ },
+ "items": [
+  {
+   "kind": "input",
+   "text": "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect)",
+   "count": 1,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.12",
+   "count": 3,
+   "inputs": [
+    "FuelPrice"
+   ]
+  },
+  {
+   "kind": "limit:relaxed",
+   "text": "fossil share target removed",
+   "count": 1,
+   "inputs": [
+    "model.fossil_share"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "carbon price of 300 $/tCO2e on every tonne emitted",
+   "count": 1,
+   "inputs": [
+    "model.carbon_price"
+   ]
+  }
+ ],
+ "plain": [
+  "fuel price of combined-cycle gas, gas engines and open-cycle gas × 1.12 [making something dearer]",
+  "carbon price of 300 $/tCO2e on every tonne emitted [making something dearer]",
+  "fossil share target removed [relaxing a limit]",
+  "fuel price of combined-cycle gas with CCS changed, but it is not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:dearer",
+  "limit:relaxed"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "FuelPrice": 4
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993626,
+   "cols": 3351210,
+   "nnz": 13411094
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecEnergyProd": {
+    "up": 525600,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {
+   "ConMaxFossil": 1,
+   "ConMinFossil": 1
+  },
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,626 and 3,351,210",
+  "rows removed: fossil share ceiling 1, fossil share floor 1",
+  "costs changed: hourly generation 525,600 up"
+ ]
+}

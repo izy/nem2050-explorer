@@ -1,0 +1,86 @@
+{
+ "about": "Sweep 1, batch P13: Slider batch P13 (18 December 2026, standard tolerance): six check-only runs on a carbon price in place of the target, spread across carbon prices and the other sliders, both ways; all held back, so they test the estimate without changing it",
+ "scenario": "Ren70",
+ "status": "solved and judged 18 December 2026 (pyomo-sem run 50187742368), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50187754279), stored in data/results/slider-p13/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50187742368",
+  "runs": "pyomo-sem run 50187742368: model eadfce5, dispatched by the ops batch workflow (run 50187714222) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "",
+  "base": "this run's own Renewable 70% solve"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50187755349",
+  "date": "18 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C20:price_60_r4",
+   "C20:price_130_gas_12_r8",
+   "C12:renewables_p0_75_price_90",
+   "C11:tx_1_75_price_120_gas_16",
+   "C04:plus_5_price_70_gas_14_5",
+   "C20:price_300_gas_15"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C20",
+   "name": "A fixed mix, or the cheapest mix",
+   "low": null,
+   "high": null,
+   "extra": [
+    "price_60_r4",
+    "price_130_gas_12_r8",
+    "price_300_gas_15"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C12",
+   "name": "How fast technology costs fall",
+   "low": null,
+   "high": null,
+   "extra": [
+    "renewables_p0_75_price_90"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C11",
+   "name": "The cost of transmission lines",
+   "low": null,
+   "high": null,
+   "extra": [
+    "tx_1_75_price_120_gas_16"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C04",
+   "name": "How long power plants are paid off over",
+   "low": null,
+   "high": null,
+   "extra": [
+    "plus_5_price_70_gas_14_5"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
