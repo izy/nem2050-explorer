@@ -7,10 +7,10 @@ plant runs, and which units have stopped, from AEMO's registration and each unit
     unit's generating sets through DUALLOC). Only units AEMO first registered from November 2010 count
     (the earliest START_DATE in DUDETAILSUMMARY): an older unit that first ran later, such as a peaker
     idle that month, was already there. (Every unit registered from mid-2009 to October 2010 had sent
-    power by November 2010, so none is lost at the edge.) A
-    unit that takes over from another at the same station (a battery re-registered as one two-way unit
-    in 2024, say: the old unit stops within 45 days of the new one starting) counts only for any
-    capacity it adds. Generators and two-way units only; loads and demand response aren't counted.
+    power by November 2010, so none is lost at the edge.) A unit that takes over from another at the
+    same station (a battery re-registered as one two-way unit in 2024, or Laverton North's gas units
+    re-registered in 2015: the old unit stopped within 120 days of the new one starting) counts only for
+    any capacity it adds. Generators and two-way units only; loads and demand response aren't counted.
   - How often it runs: for each kind of plant and year, the energy sent out over the registered
     capacity times the hours (the capacity factor), and the share of 5-minute intervals in which it sent
     out 1 MW or more. Only a unit's full months of operation count: from the month after it first
@@ -44,7 +44,7 @@ SOURCE_KIND = {"black coal": "black_coal", "brown coal": "brown_coal", "natural 
                "coal mine waste gas": "gas", "ethane": "gas", "hydro": "hydro", "wind": "wind", "solar": "solar",
                "battery storage": "battery"}
 ON_MW = 1.0          # a reading of at least this counts as sending power to the grid
-TAKEOVER_DAYS = 45   # a unit taking over from another at the same station starts within this of the old one stopping
+TAKEOVER_DAYS = 120  # a unit taking over from another at the same station starts within this of the old one stopping
 STOPPED_DAYS = 92    # a unit with no reading of ON_MW for this long before the newest reading has stopped
 FIRST_MONTH = "2010-11"
 SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
@@ -114,7 +114,9 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                 last_on[duid] = last
     gens = {d for d in first_on if units.get(d, {}).get("type") in ("GENERATOR", "BIDIRECTIONAL") and units[d]["subtype"] != "WDR"}
 
-    # Take-overs: a unit starting within TAKEOVER_DAYS of another of the same kind at the same station stopping.
+    # Take-overs: a unit starting within TAKEOVER_DAYS of another of the same kind at the same station stopping
+    # (the same window either side). With every unit to December 2026, the longest such gap is 118 days
+    # (Laverton North, 2015); the next, 307 days, is a second stage at a station whose first unit still runs.
     took_over: dict[str, list[str]] = {}
     for d in gens:
         u = units[d]
