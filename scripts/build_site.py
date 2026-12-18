@@ -253,10 +253,10 @@ def same_forced_builds(c: dict, rc: dict) -> tuple[bool, str]:
     mine, theirs = forced(c), forced(rc)
     if not theirs:
         return False, "the reference forces no plants"
+    if mine == theirs:  # the same plants at the same costs, the data's or scaled the same (C02 low's cases)
+        return True, "same plants, same costs"
     if any(FOAK_SCALED.match(t) for t in theirs):
         return False, "the reference's first plants are not at the data's costs"
-    if mine == theirs:
-        return True, "same plants, same costs"
     factors = {m["f"] for i in items(c) if i["kind"].startswith("cost:") and (m := BUILD_COST.match(i["text"]))}
     stripped = []
     for t in mine:
@@ -324,7 +324,7 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     return item | {
         "on_top_of": {"test_id": f"{ref['test']}/{ref['case']}", "label": ref_label, "change_pct": ref_pct,
                       "average_cost_from_published": ref["item"]["average_cost_from_published"],
-                      "kind": kind, "short": ref_short or ("first plants" if kind == "first plants" else ref_label)},
+                      "kind": kind, "short": ref_short or ("first plants" if kind == "first plants" else ref_label)},  # what the chart names
         "change_pct": rnd(pct_avg, 3),
         # The same change against the reference case itself (C14's cards state this one).
         "change_pct_vs_reference": rnd(d_avg / rres["average_cost_per_mwh"] * 100, 3),
