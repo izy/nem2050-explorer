@@ -2,13 +2,13 @@
 // the data site's Worker from AEMO's current dispatch and unit output files) and shows each region's
 // price, demand and net imports, and one region's grid-scale generation by fuel. Asks again every minute.
 // Numbers are blanked, with "AEMO data delayed", whenever the Worker says so, a fetch fails, or the
-// figures grow older than 10 minutes (price and demand) or 20 (the mix) while the page is open. The
+// figures grow older than 10 minutes (price and demand) or 25 (the mix) while the page is open. The
 // section stays hidden until the panel has figures. No other site is contacted.
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
   const FUELS = [["coal", "Coal", "#e76624"], ["gas", "Gas", "#00a888"], ["hydro", "Hydro", "#0aac23"], ["other", "Other", "#8a8f93"],
     ["battery", "Batteries", "#9887ef"], ["wind", "Wind", "#338ced"], ["solar", "Solar farms", "#d28e05"]];
-  const LIMITS = { price_demand: 10, mix: 20 };
+  const LIMITS = { price_demand: 10, mix: 25 };
   const $ = (id) => document.getElementById(id);
   let data = null, region = "nsw", got = 0;
 

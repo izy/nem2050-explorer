@@ -19,7 +19,8 @@ export const DISPATCH_DIR = "https://nemweb.com.au/Reports/Current/DispatchIS_Re
 export const SCADA_DIR = "https://nemweb.com.au/Reports/Current/Dispatch_SCADA/";
 export const REGIONS = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1: "vic" };
 export const GROUPS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
-export const LIMITS = { price_demand: 10, mix: 20 };  // minutes behind before "AEMO data delayed"
+export const LIMITS = { price_demand: 10, mix: 25 };  // minutes behind before "AEMO data delayed"; the mix
+// is read every 10 minutes from a file chosen at the run before, so it is normally up to about 23 minutes behind
 const REFUSED = new Set([401, 403, 429]);
 const FIRST_PAUSE = 30, LONGEST_PAUSE = 12 * 60;  // minutes
 const TIMEOUT_MS = 15000;
