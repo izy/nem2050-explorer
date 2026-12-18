@@ -1,0 +1,173 @@
+{
+ "test": "C10",
+ "case": "aggregated",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "2b93b7787519660718d5f748deafe8075d397e2f9d3d8380ab75579f29ad23e1"
+ },
+ "test_file_blob": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+ "model_commit": "2529705de2a952dc4d7659dbfa4703cdade2b244",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "5 regions instead of 15: each state run as one region, with its demand, wind and solar traces and limits, hydro, storage and links between states pooled.",
+  "expected_cost": "either",
+  "rule": "swaps data: so either direction",
+  "kinds": [
+   "swapping data"
+  ],
+  "written": "2026-12-14"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "each state run as one region in place of 15 sub-regions: demand, wind and solar traces and limits, hydro, storage and the links between states pooled by state (structural: 199,284 values in 17 inputs)",
+   "count": 1,
+   "inputs": [
+    "ElecConnectCost",
+    "ElecDemand",
+    "ElecStoCapExisting",
+    "ExistingCustBatt",
+    "FOAKProjCapCost",
+    "FuelAllowed_int",
+    "HydroCap",
+    "HydroChar",
+    "PHESProjCap",
+    "PeakDemand",
+    "REZTxCost",
+    "RegGenCostFactor",
+    "RegStoCostFactor",
+    "RenCapMax",
+    "TxCapCost",
+    "TxCapExisting",
+    "VREprofile"
+   ]
+  }
+ ],
+ "plain": [
+  "each state run as one region in place of 15 sub-regions: demand, wind and solar traces and limits, hydro, storage and the links between states pooled by state (structural: 199,284 values in 17 inputs) [structural; swapping data]"
+ ],
+ "kinds": [
+  "data:swapped"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecConnectCost": 55,
+  "ElecDemand": 61320,
+  "ElecStoCapExisting": 21,
+  "ExistingCustBatt": 28,
+  "FOAKProjCapCost": 10,
+  "FuelAllowed_int": 45,
+  "HydroCap": 6,
+  "HydroChar": 26280,
+  "PHESProjCap": 7,
+  "PeakDemand": 14,
+  "REZTxCost": 14,
+  "RegGenCostFactor": 61,
+  "RegStoCostFactor": 82,
+  "RenCapMax": 26,
+  "TxCapCost": 42,
+  "TxCapExisting": 42,
+  "VREprofile": 111231
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 13059482
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 51,
+    "down": 38
+   },
+   "ElecStoCap": {
+    "up": 18,
+    "down": 63
+   },
+   "TxCap": {
+    "up": 10,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 41712,
+    "down": 19608
+   },
+   "ConMaxElecStateOfCharge": {
+    "up": 30660,
+    "down": 61320
+   },
+   "ConMaxElecDischarPower": {
+    "up": 30660,
+    "down": 61320
+   },
+   "ConMaxElecCharPower": {
+    "up": 30660,
+    "down": 61320
+   },
+   "ConHydroInitSoC": {
+    "up": 3,
+    "down": 3
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 13140,
+    "down": 13140
+   },
+   "ConMaxHydroDischarPower": {
+    "up": 13140,
+    "down": 13140
+   },
+   "ConMaxElecTx": {
+    "up": 43800,
+    "down": 140160
+   },
+   "ConMaxRen": {
+    "up": 8,
+    "down": 18
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 111231,
+    "ConMaxFuelElecProd": 197100,
+    "ConMaxElecStateOfCharge": 267180,
+    "ConMaxElecDischarPower": 267180,
+    "ConMaxElecCharPower": 267180,
+    "ConMaxElecTx": 183960,
+    "ConReserveMargin": 4
+   },
+   "entries": 1392059
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 51 up and 38 down, storage capacity 18 up and 63 down, transmission capacity 10 up and 32 down",
+  "right-hand sides changed: hourly demand balances 41,712 up and 19,608 down, hydro starting level 3 up and 3 down, hydro storage balances 13,140 up and 13,140 down, ConMaxElecCharPower 30,660 up and 61,320 down, ConMaxElecDischarPower 30,660 up and 61,320 down, ConMaxElecStateOfCharge 30,660 up and 61,320 down, transmission flow limits 43,800 up and 140,160 down, hydro output limits 13,140 up and 13,140 down, resource limits 8 up and 18 down",
+  "1,392,059 coefficients changed, in ConMaxElecStateOfCharge (267,180 rows), ConMaxElecDischarPower (267,180 rows), ConMaxElecCharPower (267,180 rows), hourly output limits (197,100 rows), transmission flow limits (183,960 rows), wind and solar output rows (111,231 rows), reserve margins (4 rows)"
+ ]
+}
