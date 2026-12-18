@@ -207,6 +207,27 @@ class OldMonth(unittest.TestCase):
             self.assertEqual(files["bids/unit/oldg1/2019-11.json"]["bids"]["GEN"]["prices"]["2019-11-01"][0], 10)
 
 
+class ColumnsPerSetOfFiles(unittest.TestCase):
+    def test_a_batch_with_new_files_reads_their_columns(self):
+        """The bid build swaps each batch's files in and out of one folder: the oldest bids have no
+        DIRECTION column, the newest do, and each batch must see its own (a cached answer from the first
+        batch once merged two-way units' offers to generate and to consume)."""
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            def put(month, cols):
+                path = os.path.join(t, "parquet", "BIDPEROFFER_D", "version=1", f"month={month}", "a.parquet")
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                duckdb.connect().execute(f"COPY (SELECT {cols}) TO '{path}' (FORMAT parquet)")
+                return path
+
+            old = put("2010-01", "'X' AS DUID")
+            self.assertNotIn("DIRECTION", build.columns(t, "BIDPEROFFER_D"))
+            os.remove(old)
+            put("2025-12", "'X' AS DUID, 'LOAD' AS DIRECTION")
+            self.assertIn("DIRECTION", build.columns(t, "BIDPEROFFER_D"), "the next batch's files, not the first batch's answer")
+
+
 class NamesAsAtTheMonth(unittest.TestCase):
     """Company names as at each month's end: who was registered from AEMO's dated rows, and the name as it
     stood when the month ended, from every snapshot, so a sale or a renaming shows each company only for
@@ -315,12 +336,12 @@ class Check(unittest.TestCase):
             make_bid_raw(t)
             files, *_ = bids.build_month(t, "2026-11", "now", build.credit)
             con = duckdb.connect()
-            for sl, region in (("coal1", "NSW1"), ("batt1", "SA1"), ("pump1", "QLD1")):
+            for sl, region in (("coal1", "NSW1"), ("batt1", "SA1"), ("pump1", "QLD1"), ("drx1", "NSW1")):
                 f, p = files[f"bids/unit/{sl}/2026-11.json"], files[f"bids/price/{bids.REGIONS[region]}/2026-11.json"]
                 for day_index, day in ((0, "2026-11-01"), (1, "2026-11-02")):
                     raw = bids_check.from_raw(con, os.path.abspath(t), f["duid"], region, day, True, False)
                     self.assertEqual(bids_check.compare(f, bids_check.from_file(f, p, day_index), raw),
-                                     dict.fromkeys(("bands", "band_prices", "max_availability", "target", "price", "revenue"), 0), (sl, day))
+                                     dict.fromkeys(("bands", "band_prices", "max_availability", "target", "price", "revenue", "direction"), 0), (sl, day))
             f, p = files["bids/unit/coal1/2026-11.json"], files["bids/price/nsw/2026-11.json"]
             raw = bids_check.from_raw(con, os.path.abspath(t), "COAL1", "NSW1", "2026-11-01", True, False)
             g = copy.deepcopy(f)
@@ -330,6 +351,17 @@ class Check(unittest.TestCase):
             self.assertGreater(bad["bands"], 0)
             self.assertEqual(bad["target"], 1)
             self.assertEqual(bad["revenue"], 1)
+            # A demand response unit's offers wrongly filed as bids to consume, its cut as consumption, as a
+            # build that missed the bids' directions would file them: caught from the raw rows.
+            f, p = files["bids/unit/drx1/2026-11.json"], files["bids/price/nsw/2026-11.json"]
+            g = copy.deepcopy(f)
+            g["bids"] = {"LOAD": g["bids"].pop("GEN")}
+            g["demand_response"] = False
+            g["target"] = [None if v is None else -v for v in g["target"]]
+            raw = bids_check.from_raw(con, os.path.abspath(t), "DRX1", "NSW1", "2026-11-01", True, False)
+            bad = bids_check.compare(g, bids_check.from_file(g, p, 0), raw)
+            self.assertEqual(bad["direction"], 1)
+            self.assertGreater(bad["bands"], 0)
 
     def test_unit_months_from_the_index(self):
         from display import bids_check
