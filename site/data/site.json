@@ -6186,18 +6186,18 @@
       "Solar": 16.36,
       "Wind": 49.96
      },
-     "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
+     "note": "Averaging smooths out the ups and downs, so the grid needs about a fifth less battery capacity (about 18 GW instead of 22 GW). Pumped hydro stays the same.",
      "record": {
       "answer": "nuc",
       "hourly_balance_worst_mw": 1.2e-05,
-      "nuc_run_id": "49758027888",
+      "nuc_run_id": "50213446361",
       "summary": "NUC answer: Optimal"
      },
-     "run": "data/results/slider-p2/results.json#C06/mean_2h",
+     "run": "data/results/batch-c06-mean-2h/results.json#C06/mean_2h",
      "short": "Average over each 2 hours",
      "trace": {
-      "model_version": "bee8a3b2ac61994af3ebacd98960dfded784f4c5",
-      "test_file_version": "7b4392d3bce384f00c882ffc30fda76ca509e569",
+      "model_version": "f186c79d0a08f4bbc783d9e4a53809044021419b",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
       "test_id": "C06/mean_2h"
      }
     },
@@ -7527,6 +7527,15 @@
    "Solar": 0.008,
    "Wind": 0.021
   },
+  "data/results/batch-c06-mean-2h/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
   "data/results/batch-def-2/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
@@ -7564,15 +7573,6 @@
    "Wind": 0.021
   },
   "data/results/c14-demand/results.json": {
-   "Coal": 0.007,
-   "Gas": 0.008,
-   "Hydro": 0.03,
-   "Hydrogen": 0.0,
-   "Nuclear": 0.001,
-   "Solar": 0.008,
-   "Wind": 0.021
-  },
-  "data/results/slider-p2/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,

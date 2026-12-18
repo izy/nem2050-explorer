@@ -126,8 +126,8 @@
           "label": "Use the average over each 2 hours instead of a snapshot",
           "confidence": "checked",
           "short": "Average over each 2 hours",
-          "note": "Averaging smooths out the ups and downs, so the grid needs about a sixth less battery and pumped hydro storage.",
-          "result": "data/results/slider-p2/results.json"
+          "note": "Averaging smooths out the ups and downs, so the grid needs about a fifth less battery capacity (about 18 GW instead of 22 GW). Pumped hydro stays the same.",
+          "result": "data/results/batch-c06-mean-2h/results.json"
         },
         {
           "case": "low",
