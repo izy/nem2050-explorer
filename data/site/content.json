@@ -219,6 +219,22 @@
           "confidence": "not_tested"
         },
         {
+          "case": "pathway_2050_after_target",
+          "label": "Built in two steps: 82% renewable by 2035 (the national target), then 2050",
+          "short": "Two steps, 82% by 2035",
+          "confidence": "checked",
+          "note": "The model first builds a 2035 grid at CSIRO's 2035 prices, starting from today's power stations and AEMO's closure dates, then builds 2050 on top of it, still paying for what was built for 2035. The 82% target counts rooftop solar: with AEMO's forecast of 49 TWh of rooftop solar in 2035, it means 78% of the 221 TWh from large power stations. Most of the fall comes from today's plants still open in 2050 (wind, solar, coal and gas), which this run charges nothing for, as CSIRO's model does for existing hydro and transmission. Built new at CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 4% above CSIRO's figure. Brown coal still open in 2035 (Loy Yang B) takes the model's place for coal with carbon capture, which no 70% run builds.",
+          "result": "data/results/batch-c19-2050/results.json"
+        },
+        {
+          "case": "pathway_2050_after_line",
+          "label": "Built in two steps: 48% renewable by 2035 (a straight line to 70% in 2050), then 2050",
+          "short": "Two steps, 48% by 2035",
+          "confidence": "checked",
+          "note": "The same two steps, with 2035 on a straight line from 2025's 33% renewable (AEMO's metered output of every large power station, July 2024 to June 2025) to CSIRO's 70% in 2050. Most of the fall again comes from today's plants still open in 2050, which this run charges nothing for. At CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 1% above CSIRO's figure. This path builds about 5 GW of new coal for 2035, which is still standing in 2050.",
+          "result": "data/results/batch-c19-2050/results.json"
+        },
+        {
           "case": "wind_cap_1_3",
           "label": "New wind farms held to 1.3 GW a year, about their average over 2021 to 2025 (31 GW by 2050)",
           "short": "Wind at its five-year average",
