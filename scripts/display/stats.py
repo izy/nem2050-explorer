@@ -41,6 +41,27 @@ def range_of(price: float) -> int:
     return len(RANGES) - 1
 
 
+def covered(files: list[dict]) -> tuple[int, int]:
+    """How many of the month's 5-minute intervals the files cover, from its first: up to the last dispatch
+    target in any unit's file, and up to the end of the last trading day with band prices (4 am the next
+    day). A finished month covers all of them; the month in progress, up to its newest figures."""
+    n = len(files[0]["target"]) if files else 0
+    disp = max((max((i for i, t in enumerate(f["target"]) if t is not None), default=-1) + 1 for f in files), default=0)
+    first = datetime.fromisoformat(files[0]["first_day"]) if files else None
+    offers = 0
+    for f in files:
+        for b in (f.get("bids") or {}).values():
+            if b.get("prices"):
+                last = datetime.fromisoformat(max(b["prices"]))
+                offers = max(offers, ((last - first).days + 1) * 288 + 48)
+    return min(n, disp), min(n, offers)
+
+
+def interval_end(first_day: str, i: int) -> str:
+    """When the month's i-th interval counted from its first ends, as YYYY-MM-DDTHH:MM (NEM time)."""
+    return (datetime.fromisoformat(first_day) + timedelta(minutes=5 * i)).strftime("%Y-%m-%dT%H:%M")
+
+
 def offered(f: dict, n: int) -> list[list[float]]:
     """MW-intervals offered to generate in each price range, for each hour of the day (hour 0 is the
     intervals ending 12:05 to 1:00 am), cheapest first up to the maximum availability. Runs hold until the
@@ -73,13 +94,17 @@ def offered(f: dict, n: int) -> list[list[float]]:
     return total
 
 
-def on_offer(f: dict, n: int) -> list[float]:
-    """Average MW offered to generate in each price range over the month's n intervals (none counts as zero)."""
+def on_offer(f: dict, n: int, offer_n: int | None = None) -> list[float]:
+    """Average MW offered to generate in each price range over the intervals on hand (offer_n of the month's
+    n; none offered counts as zero)."""
     by_hour = offered(f, n)
-    return [round(sum(h[k] for h in by_hour) / n, 1) for k in range(len(RANGES))]
+    k_n = offer_n or n
+    return [round(sum(h[k] for h in by_hour) / k_n, 1) if k_n else 0.0 for k in range(len(RANGES))]
 
 
-def unit_stats(f: dict, p: dict, capacity: float | None) -> dict:
+def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = None, offer_n: int | None = None) -> dict:
+    """One unit's month. Averages and capacity factors are over the intervals on hand (disp_n for dispatch,
+    offer_n for offers; a finished month: all of them)."""
     n = len(f["target"])
     tp = p.get("trading_price")
     gen = con = rev = rev_gen = cost_con = 0.0
@@ -100,7 +125,7 @@ def unit_stats(f: dict, p: dict, capacity: float | None) -> dict:
         rev_gen += max(t, 0) * settle / 12
         cost_con += max(-t, 0) * settle / 12
         rev += t * settle / 12
-    hours = n / 12
+    hours = (disp_n or n) / 12
     cf = round(100 * gen / (capacity * hours), 1) if capacity and f.get("type") != "LOAD" and hours else None
     return {
         "slug": f["slug"], "duid": f["duid"], "station": f.get("station"), "region": f["region"], "fuel": f.get("fuel"),
@@ -112,7 +137,7 @@ def unit_stats(f: dict, p: dict, capacity: float | None) -> dict:
         "avg_price_received": round(rev_gen / gen, 2) if gen >= 1 else None,
         "avg_price_paid": round(cost_con / con, 2) if con >= 1 else None,
         "revenue": round(rev), "_rev_gen": rev_gen, "_cost_con": cost_con, "_gen": gen, "_con": con,
-        "offered_mw": on_offer(f, n),
+        "offered_mw": on_offer(f, n, offer_n),
         "_by_hour": offered(f, n), "_n": n,
     }
 
@@ -183,11 +208,14 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
         pf = f["price_file"].removeprefix("/data/")
         if pf not in prices:
             prices[pf] = json.loads(site_bucket.get_bytes(pf))
-    units = [unit_stats(f, prices[f["price_file"].removeprefix("/data/")], caps.get(f["duid"])) for f in files]
+    disp_n, offer_n = covered(files)
+    units = [unit_stats(f, prices[f["price_file"].removeprefix("/data/")], caps.get(f["duid"]), disp_n, offer_n) for f in files]
     companies = company_stats(units)
-    # MW offered in each price range by hour of the day, averaged over the month's days, for each region
-    # and fuel and for all regions together.
-    days = files[0]["days"]
+    # MW offered in each price range by hour of the day, averaged over that hour's intervals on hand, for
+    # each region and fuel and for all regions together.
+    per_hour = [0] * 24
+    for i in range(offer_n):
+        per_hour[(i % 288) // 12] += 1
     by_hour: dict[str, dict[str, list]] = {}
     for u in units:
         for reg in (u["region"], "all"):
@@ -197,12 +225,14 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
                     cell[h][k] += u["_by_hour"][h][k]
     for reg in by_hour.values():
         for fuel, cell in reg.items():
-            reg[fuel] = [[round(v / (12 * days), 1) for v in row] for row in cell]
+            reg[fuel] = [[round(v / per_hour[h], 1) if per_hour[h] else 0.0 for v in row] for h, row in enumerate(cell)]
     for u in units:
         for k in ("_rev_gen", "_cost_con", "_gen", "_con", "participant", "_by_hour", "_n"):
             u.pop(k, None)
     first = files[0]
     return {"month": m, "first_day": first["first_day"], "days": first["days"], "time": first["time"],
+            # The figures run to the end of these intervals: the month's end once it's over.
+            "dispatch_to": interval_end(first["first_day"], disp_n), "offers_to": interval_end(first["first_day"], offer_n),
             "ranges": [r[2] for r in RANGES], "units": sorted(units, key=lambda u: (u["station"] or u["duid"], u["duid"])),
             "companies": companies, "offered_by_hour": by_hour, "method": METHOD, "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
             "credit": first.get("credit"), "licence": first.get("licence"), "built_at": built_at}
@@ -244,17 +274,15 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             for c in reg.values():
                 c["offered_mw"] = [round(v, 1) for v in c["offered_mw"]]
         series[m] = cell
-    # The newest day with bids on hand, so the pages can say a month in progress is "so far".
-    try:
-        latest_day = json.loads(site_bucket.get_bytes("bids/units.json")).get("latest_day")
-    except Exception:  # noqa: BLE001 - no bid index yet
-        latest_day = None
+    # What the newest month covers, so the pages can say it is "so far", and to when.
+    newest = json.loads(site_bucket.get_bytes(f"bids/stats/{on_hand[-1]}.json")) if on_hand else {}
+    covers = {k: newest.get(k) for k in ("dispatch_to", "offers_to")}
     site_bucket.put_bytes("bids/stats/series.json", (json.dumps({"months": on_hand, "ranges": [r[2] for r in RANGES], "built_at": built_at,
-                                                                "latest_day": latest_day,
+                                                                "newest_covers": covers,
                                                                 "gap": list(bids.GAP), "gap_note": bids.GAP_NOTE, "series": series},
                                                                separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("bids/stats/index.json", (json.dumps({"months": on_hand, "built_at": built_at, "ranges": [r[2] for r in RANGES],
-                                                                "latest_day": latest_day},
+                                                                "newest_covers": covers},
                                                                separators=(",", ":")) + "\n").encode())
     rec["on_hand"] = len(on_hand)
     os.makedirs(out_dir, exist_ok=True)
