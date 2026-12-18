@@ -7,7 +7,8 @@ For each month asked for and each unit that offered energy in it, one file, bids
     entry only where something changes, or after an interval with no bid);
   - its dispatch target for each 5-minute interval (DISPATCHLOAD TOTALCLEARED, intervention runs left
     out), with consumption below zero: two-way units as AEMO signs them, loads turned round;
-  - two-way units (batteries since 2024) and loads have their bids to consume under LOAD.
+  - two-way units (batteries since 2024) and loads have their bids to consume under LOAD; a unit registered
+    as a load that offers under GEN is a demand response unit, whose dispatch (the cut in use) stays above zero.
 For each region and month, bids/price/<region>/<YYYY-MM>.json: the 5-minute regional price, and before
 five-minute settlement the half-hourly trading price that estimated market revenue uses. And
 bids/units.json lists the units on hand with their station, region, fuel, type, months and company.
@@ -191,15 +192,16 @@ def _num(v, nd=2):
     return int(v) if v == int(v) else v
 
 
-def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
-    """{key: file} for one month, the units' registration {slug: info}, and what was left out and why."""
+def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str, dict], dict[str, dict], list[dict], str | None]:
+    """{key: file} for one month, the units' registration {slug: info}, what was left out and why, and
+    the newest day with a dispatch target."""
     import duckdb
 
     from display import build  # the day build's helpers: columns, newest, fuel grouping, has_table
 
     root = os.path.abspath(store_dir)
     if in_gap(m) or not all(build.has_table(root, t) for t in ("BIDPEROFFER_D", "BIDDAYOFFER_D", "DISPATCHLOAD", "DISPATCHPRICE")):
-        return {}, {}, []
+        return {}, {}, [], None
     s, e = bounds(m)
     n = int((e - s).total_seconds() // 300)
     has_dir = "DIRECTION" in build.columns(root, "BIDPEROFFER_D")
@@ -261,9 +263,12 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
         if sl in slugs and slugs[sl] != duid:
             raise SystemExit(f"two units share the slug {sl}: {slugs[sl]} and {duid}")
         slugs[sl] = duid
+        # A unit registered as a load that offers under GEN is a demand response unit: it offers to cut a site's
+        # use, like a generator offers output, so its dispatch target (the cut) stays above zero.
+        demand_response = has_dir and meta.get("type") == "LOAD" and "GEN" in bids and "LOAD" not in bids
         if not has_dir and meta.get("type") == "LOAD" and "GEN" in bids:  # older loads: bids to consume
             bids = {"LOAD": bids["GEN"]}
-        sign = -1 if meta.get("type") == "LOAD" else 1  # loads' consumption below zero, like two-way units'
+        sign = -1 if meta.get("type") == "LOAD" and not demand_response else 1  # consumption below zero, like two-way units'
         target = [None] * n
         idx, mw = targets.get(duid, ([], []))
         for i, v in zip(idx, mw):
@@ -273,7 +278,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
             "duid": duid, "slug": sl, "month": m, "first_day": first_day, "days": days, "time": TIME_NOTE,
             "interval_minutes": 5, "first_interval_end": f"{first_day}T00:05",
             "region": reg, "type": meta.get("type"), "fuel": meta.get("fuel"), "station": meta.get("station"),
-            "company": meta.get("company"), "participant": meta.get("participant"),
+            "company": meta.get("company"), "participant": meta.get("participant"), "demand_response": demand_response,
             "bids": bids, "target": target,
             "price_file": f"/data/bids/price/{REGIONS[reg]}/{m}.json",
             "method": ("bids: for each direction (GEN offers to generate; LOAD bids to consume), prices maps each trading day "
@@ -281,15 +286,19 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                        "lists change points [interval, maximum availability, MW in bands 1 to 10]: each holds from its interval "
                        "until the next, and a run of nulls marks intervals with no bid. Intervals count from 0, the 5 minutes "
                        "ending 00:05 on the first day. target: the dispatch target in MW for each interval (intervention runs left "
-                       "out), consumption below zero. company: the participant AEMO lists for the unit at the end of the month, "
+                       "out), consumption below zero. demand_response: true for a unit AEMO registers as a load that offers "
+                       "under GEN, which is how a demand response unit offers to cut a site's use; its dispatch target, the "
+                       "cut, stays above zero. company: the participant AEMO lists for the unit at the end of the month, "
                        "which may trade the unit for its owners."),
             "words": WORDS, "units": "MW, except prices in $/MWh", "source": SOURCE, "credit": credit(s.year),
             "licence": LICENCE, "built_at": built_at}
     units = {slug(d): {"duid": d, **{k: v for k, v in i.items() if k != "participant"}} for d, i in info.items() if d in by_unit}
-    return files, units, skipped
+    last = max((max(idx) for idx, _ in targets.values() if idx), default=None)
+    latest = (s + timedelta(minutes=5 * last)).date().isoformat() if last is not None else None
+    return files, units, skipped, latest
 
 
-def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None, built_at: str) -> dict:
+def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None, built_at: str, latest: str | None = None) -> dict:
     """bids/units.json: each unit on hand with its months (first, last, and any missing in between, the
     archive's gap aside) and its newest registration."""
     months: dict[str, list[str]] = {}
@@ -311,7 +320,8 @@ def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None
         meta = known.get(sl, {})
         out[sl] = {**{k: meta.get(k) for k in ("duid", "station", "region", "fuel", "type", "company")},
                    "first": ms[0], "last": ms[-1], "missing": [x for x in expect if x not in set(ms)]}
-    return {"built_at": built_at, "units": out, "gap": list(GAP), "gap_note": GAP_NOTE, "words": WORDS,
+    latest = max(x for x in (latest, (previous or {}).get("latest_day")) if x) if (latest or (previous or {}).get("latest_day")) else None
+    return {"built_at": built_at, "latest_day": latest, "units": out, "gap": list(GAP), "gap_note": GAP_NOTE, "words": WORDS,
             "note": "Each unit with bids on hand: its months, and its station, region, fuel, type and company from AEMO's "
                     "registration records as at its newest month.", "source": SOURCE}
 
@@ -336,11 +346,13 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     rec = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
            "written": {"unit": 0, "price": 0}, "bytes_written": 0, "skipped": []}
     units: dict[str, dict] = {}
+    latest = None
     site_before = site_bucket.list("")
     total_before = sum(site_before.values())
     held = build.withheld()
     for m in months:
-        files, u, skipped = build_month(store_dir, m, built_at, build.credit)
+        files, u, skipped, newest_day = build_month(store_dir, m, built_at, build.credit)
+        latest = max(x for x in (latest, newest_day) if x) if (latest or newest_day) else None
         files = {k: v for k, v in files.items() if k not in held}
         units.update(u)
         rec["skipped"] += skipped
@@ -361,7 +373,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         previous = json.loads(site_bucket.get_bytes("bids/units.json"))
     except Exception:  # noqa: BLE001 - none yet
         previous = None
-    idx = index(listing, units, previous, built_at)
+    idx = index(listing, units, previous, built_at, latest)
     site_bucket.put_bytes("bids/units.json", (json.dumps(idx, separators=(",", ":")) + "\n").encode())
     rec["units_on_hand"] = len(idx["units"])
     rec["unit_files_on_hand"] = sum(1 for k in listing if UNIT_KEY.match(k))

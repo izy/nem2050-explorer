@@ -121,6 +121,25 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 .pointside dd { margin: 0; font-weight: 600; text-align: right; }
 .pointnote { margin: 8px 0 0; }
 @media (max-width: 600px) { .pointside { padding-top: 0; } .pointtable th, .pointtable td { padding-right: 10px; } }
+.daychart .maxavail { fill: none; stroke: #f1f3f4; stroke-width: 1.4; stroke-dasharray: 5 4; }
+.daychart .revenue { fill: none; stroke: #a7b0b6; stroke-width: 1.6; }
+.daychart .casing { fill: none; stroke: var(--surface-0); stroke-width: 4; stroke-linejoin: round; opacity: .85; }
+.daychart .faded { opacity: .3; }
+/* The bid page's price ranges, cheapest (dark) to dearest (light): one blue, steps checked on this background */
+.r0 { fill: #1757ac; background: #1757ac; } .r1 { fill: #216dc9; background: #216dc9; } .r2 { fill: #2b84e6; background: #2b84e6; }
+.r3 { fill: #519ced; background: #519ced; } .r4 { fill: #7bb4f2; background: #7bb4f2; } .r5 { fill: #a2cbf7; background: #a2cbf7; }
+.r6 { fill: #c8e1fc; background: #c8e1fc; }
+.sw.faded { opacity: .3; }
+.legend .ln-maxavail { border-top: 2px dashed #f1f3f4; }
+.legend .ln-revenue { border-top-color: #a7b0b6; }
+.unitpick { display: flex; flex-direction: column; gap: 6px; margin: 18px 0 4px; max-width: 520px; }
+.unitpick label { font-size: .85rem; color: var(--text-secondary); }
+.unitpick input { background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); font: inherit; font-size: .95rem; padding: 9px 10px; min-height: 44px; }
+.unitpick input:focus-visible { border-color: var(--brand); outline: none; }
+.bidwords { margin-top: 0; }
+.bidtables { display: flex; flex-wrap: wrap; gap: 16px 40px; flex: 1 1 320px; max-width: 980px; }
+.bidtables .pointtable { flex: 1 1 300px; }
+.unitinfo th { font-weight: 400; color: var(--text-secondary); white-space: nowrap; }
 .daychart .gapband { fill: rgba(241, 243, 244, .14); }
 .sw.sw-gap { background: rgba(241, 243, 244, .28); }
 .now-h2 { font-size: 1.2rem; font-weight: 600; margin: 32px 0 12px; }
