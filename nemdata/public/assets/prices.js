@@ -1,8 +1,9 @@
 // "Prices weighted by demand": reads the build's status, index and region-month price files from /data/
 // and draws a year of one region's daily prices: the plain average of the day's 5-minute prices, the
 // price weighted by demand over the 7 days to each day, and the price weighted by demand for the quarter
-// so far. Tap or point for one day's figures. A banner shows when the newest day is more than 3 days old.
-// No other site is contacted.
+// so far. Nothing happens on hover: a "Day" slider and two buttons move a dashed line, and a table under
+// the chart gives that day's figures in $/MWh and cents a kWh. A banner shows when the newest day is more
+// than 3 days old. No other site is contacted.
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
   const LINES = [["avg", "Plain average of the day's 5-minute prices", "#a7b0b6", "avg"],
@@ -11,7 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
   const cache = new Map();
-  let index = null, region = "nsw", end = null, rows = null;
+  let index = null, region = "nsw", end = null, rows = null, sel = 0, moveLine = () => {};
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
@@ -19,6 +20,12 @@
     .format(new Date(iso + "T00:00:00Z"));
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
+  // Cents a kWh from the $/MWh figure as shown (to the cent), so the two never round apart.
+  const cents = (v) => {
+    if (v == null) return "–";
+    const c = Math.round(Math.abs(v) * 100) / 10;
+    return `${v < 0 && c >= 0.005 ? "−" : ""}${num(Math.round(c) / 100, 2)}`;
+  };
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   // A date typed into the address: kept only if it reads as one, and then written the usual way.
   const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z")) ? addDays(s, 0) : null);
@@ -140,21 +147,45 @@
       });
       el("path", { d, class: `pline pline-${k}`, stroke: colour }, svg);
     }
-    const guide = el("line", { x1: 0, x2: 0, y1: T, y2: B, class: "guide", visibility: "hidden" }, svg);
-    const pick = (ev) => {
-      const r = svg.getBoundingClientRect();
-      const fx = ((ev.clientX - r.left) / r.width) * W;
-      const i = Math.max(0, Math.min(n - 1, Math.round(((fx - L) * (n - 1)) / (W - L - R))));
-      guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("visibility", "visible");
-      const v = rows[i];
-      $("readout").textContent = v.avg == null ? `${fmtDate(v.d)}: no complete figures for this day.`
-        : `${fmtDate(v.d)}: 5-minute prices averaged ${money(v.avg)}/MWh (from ${money(v.lo)} to ${money(v.hi)}). `
-          + `Weighted by demand: ${v.week == null ? "–" : money(v.week)} over the 7 days to this day; `
-          + `${money(v.quarter)} for the quarter so far${v.quarterN < v.quarterAll ? ` (${v.quarterN} of ${v.quarterAll} days complete)` : ""}.`;
-    };
-    svg.onpointermove = pick;
-    svg.onclick = pick;
+    const pick = el("line", { x1: 0, x2: 0, y1: T - 6, y2: B, class: "pickline" }, svg);
+    moveLine = (i) => { pick.setAttribute("x1", x(i).toFixed(1)); pick.setAttribute("x2", x(i).toFixed(1)); };
+    moveLine(sel);
   }
+
+  // The chosen day's figures: a row each, in $/MWh and cents a kWh.
+  function table() {
+    const v = rows[sel];
+    $("price-day").textContent = fmtDate(v.d);
+    $("price-region").textContent = REGIONS[region];
+    const body = $("price-rows");
+    body.textContent = "";
+    for (const [label, val] of [["Plain average of the day's 5-minute prices", v.avg], ["Highest 5-minute price", v.hi],
+      ["Lowest 5-minute price", v.lo], ["Weighted by demand, 7 days to this day", v.week], ["Weighted by demand, quarter so far", v.quarter]]) {
+      const tr = document.createElement("tr"), th = document.createElement("th"), a = document.createElement("td"), b = document.createElement("td");
+      th.scope = "row"; th.textContent = label;
+      a.className = "num mw"; a.textContent = money(val);
+      b.className = "num"; b.textContent = cents(val);
+      tr.append(th, a, b);
+      body.appendChild(tr);
+    }
+    const notes = [];
+    if (v.avg == null) notes.push("This day's figures aren't complete.");
+    else if (v.week == null) notes.push("The 7-day figure needs all 7 days to be complete.");
+    if (v.quarter != null && v.quarterN < v.quarterAll) notes.push(`The quarter's figure uses the ${v.quarterN} of its ${v.quarterAll} days so far with complete figures.`);
+    $("price-note").textContent = notes.join(" ");
+    $("price-note").hidden = !notes.length;
+  }
+
+  function select(i) {
+    sel = Math.max(0, Math.min(rows.length - 1, Math.round(i)));
+    $("price-t").value = String(sel);
+    $("price-t").setAttribute("aria-valuetext", fmtDate(rows[sel].d));
+    moveLine(sel);
+    table();
+  }
+  // The day with the highest plain average, and the newest day with figures.
+  const highest = () => rows.reduce((b, r, i) => (r.avg != null && (b < 0 || r.avg > rows[b].avg) ? i : b), -1);
+  const latest = () => { let i = rows.length - 1; while (i > 0 && rows[i].avg == null) i -= 1; return i; };
 
   function describe() {
     const last = [...rows].reverse().find((r) => r.week != null || r.quarter != null);
@@ -175,7 +206,6 @@
     const months = monthsBetween(rows[0].d, rows[rows.length - 1].d);
     $("download").href = `/data/price/${region}/${months[months.length - 1]}.json`;
     $("download").textContent = `the month file for ${months[months.length - 1]}`;
-    $("readout").textContent = "Tap or point at the chart to see one day's figures.";
   }
 
   const lastKnown = new Map();
@@ -207,8 +237,11 @@
     const from = quarterStart(addDays(start, -6));
     const by = await load(region, from, end);
     rows = compute(by, from, start, end);
+    $("price-t").max = String(rows.length - 1);
     describe();
+    sel = latest();
     draw();
+    select(sel);
   }
 
   async function start() {
@@ -235,6 +268,9 @@
         ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
         : "No complete day is available yet.";
     }
+    $("price-t").addEventListener("input", () => select(Number($("price-t").value)));
+    $("price-high").addEventListener("click", () => { const i = highest(); if (i >= 0) select(i); });
+    $("price-latest").addEventListener("click", () => select(latest()));
     $("earlier").onclick = () => show(region, addDays(end, -365));
     $("later").onclick = () => show(region, addDays(end, 365));
     const [r, dd] = (location.hash.slice(1) || "").split("/");

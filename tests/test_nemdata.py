@@ -293,6 +293,23 @@ console.log(JSON.stringify({
         self.assertEqual(out["money"], ["−$46.77", "$3.00"])
         self.assertEqual(out["signed"], ["−40", "+30", "0"])
 
+    def test_prices_and_interconnectors_read_by_slider_not_hover(self):
+        for page, script, ids in (("prices.html", "prices.js", ["price-t", "price-high", "price-latest", "price-day", "price-rows"]),
+                                  ("links.html", "links.js", ["link-t", "link-largest", "link-latest", "link-time", "link-rows"])):
+            html = (PUBLIC / page).read_text(encoding="utf-8")
+            js = (PUBLIC / "assets" / script).read_text(encoding="utf-8")
+            for word in ("pointermove", "mousemove", "mouseover", "onclick = pick", "readout"):
+                self.assertNotIn(word, js, f"{script}: no hover")
+                self.assertNotIn(word, html, page)
+            for i in ids:
+                self.assertIn(f'id="{i}"', html, page)
+            self.assertIn('<div class="timepick">', html, page)
+            self.assertIn('class: "pickline"', js, f"{script}: a dashed line at the chosen point")
+        prices = (PUBLIC / "prices.html").read_text(encoding="utf-8")
+        self.assertIn('<th scope="col" class="num">Cents a kWh</th>', prices)
+        self.assertIn("sel = latest();", (PUBLIC / "assets" / "prices.js").read_text(encoding="utf-8"), "prices open on the latest day")
+        self.assertIn("sel = largest();", (PUBLIC / "assets" / "links.js").read_text(encoding="utf-8"), "a link's day opens on its largest flow")
+
     def test_fuel_colours_and_lines(self):
         js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
