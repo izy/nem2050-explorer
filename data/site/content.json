@@ -132,7 +132,10 @@
         {
           "case": "low",
           "label": "Hourly steps",
-          "confidence": "not_tested"
+          "confidence": "checked",
+          "short": "Hourly steps",
+          "note": "Hourly steps catch short peaks and dips that a 2-hour snapshot misses, so the grid needs about a fifth more battery capacity (about 27 GW instead of 22 GW).",
+          "result": "data/results/batch-g-hourly/results.json"
         },
         {
           "case": "high",

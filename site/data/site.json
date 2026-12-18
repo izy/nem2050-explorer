@@ -6468,9 +6468,89 @@
      }
     },
     {
+     "annual_change_m": 162.0,
+     "annual_change_pct": 0.504,
+     "average_cost_from_published": 128.09,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "low",
-     "confidence": "not_tested",
-     "label": "Hourly steps"
+     "change_pct": 0.538,
+     "change_per_mwh": 0.686,
+     "change_record": {
+      "items": [
+       {
+        "kind": "time_steps:changed",
+        "text": "time steps of 1 h (8,760 a year) in place of 2 h (4,380), traces by sample (structural)"
+       }
+      ],
+      "model_plain": [
+       "time periods 4,380 → 8,760 (structural)",
+       "size 4,993,628 rows and 3,351,210 columns → 9,986,828 and 6,701,910",
+       "columns added: hourly flows between regions 985,500, hourly generation 854,100, storage discharge 459,900, storage charging 459,900, storage levels 459,900, hydro output 65,700, hydro storage levels 65,700",
+       "rows added: transmission flow limits 985,500, hourly output limits 591,300, hourly minimum output rows 591,300, storage balances 459,900, ConMaxElecStateOfCharge 459,900, ConMaxElecDischarSoC 459,900, ConMaxElecDischarPower 459,900, ConMaxElecCharPower 459,900, wind and solar output rows 262,800, hourly demand balances 65,700, hydro storage balances 65,700, ConMaxHydroDischarSoC 65,700, hydro output limits 65,700",
+       "costs changed: hourly generation 591,300 down",
+       "right-hand sides changed: hourly demand balances 32,293 up and 33,407 down, hydro starting level 4 down, hydro storage balances 2,568 up and 14,952 down, fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 4 down",
+       "3,633,068 coefficients changed, in ConMaxElecDischarSoC (459,900 rows), storage balances (459,795 rows), wind and solar output rows (122,660 rows), hydro storage balances (65,700 rows), ConMaxHydroDischarSoC (65,700 rows), annual capacity factor limits (135 rows), ConStoNetSOC (105 rows), fossil share ceiling (1 rows), fossil share floor (1 rows)"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.69,
+     "emissions_mt": 55.68,
+     "intent": {
+      "expected_cost": "either",
+      "label": "Hourly time steps instead of 2-hour steps."
+     },
+     "label": "Hourly steps",
+     "mix_moves": [
+      [
+       "Coal",
+       0.3
+      ],
+      [
+       "Gas",
+       -0.3
+      ],
+      [
+       "Wind",
+       -0.3
+      ],
+      [
+       "Solar",
+       0.3
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.85,
+      "Gas": 9.51,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.0,
+      "Wind": 50.34
+     },
+     "note": "Hourly steps catch short peaks and dips that a 2-hour snapshot misses, so the grid needs about a fifth more battery capacity (about 27 GW instead of 22 GW).",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "50226159724",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-g-hourly/results.json#C06/low",
+     "short": "Hourly steps",
+     "trace": {
+      "model_version": "f186c79d0a08f4bbc783d9e4a53809044021419b",
+      "test_file_version": "3504b3c70bb70c986cd77ef8834b0eb181cc4064",
+      "test_id": "C06/low"
+     }
     },
     {
      "case": "high",
@@ -6484,10 +6564,10 @@
    "lead": null,
    "range_pct": [
     -1.082,
-    -1.082
+    0.538
    ],
    "short_title": "Time steps",
-   "tested": 1,
+   "tested": 2,
    "title": "How finely the model looks at time",
    "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
   },
@@ -7812,6 +7892,15 @@
    "Wind": 0.021
   },
   "data/results/batch-def/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/batch-g-hourly/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
