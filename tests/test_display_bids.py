@@ -271,6 +271,19 @@ class Run(unittest.TestCase):
             self.assertIn("no final bids for March 2021 to July 2024", idx["gap_note"])
             self.assertTrue(all(build.SITE_KEYS.match(k) for k in site.list("")))
 
+    def test_batches_fetch_build_and_clear(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_bid_raw(raw.root)
+            old, bids.BATCH = bids.BATCH, 1
+            try:
+                rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-10", "2026-11"], now=NOW)
+            finally:
+                bids.BATCH = old
+            self.assertEqual(rec["written"]["unit"], 5, "2026-10 has no dispatch files in the fixture, so only November's units")
+            left = [p for p in Path(t, "store").rglob("*.parquet") if p.parts[-4] not in bids.STANDING_TABLES]
+            self.assertEqual(left, [], "each batch's bid and dispatch files are deleted once built")
+
     def test_index_lists_missing_months_but_not_the_gap(self):
         listing = {f"bids/unit/u1/{m}.json": 1 for m in ("2021-01", "2021-02", "2024-08", "2024-10")}
         idx = bids.index(listing, {"u1": {"duid": "U1"}}, None, "now")

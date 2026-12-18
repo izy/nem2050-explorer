@@ -60,6 +60,9 @@ def bounds(m: str) -> tuple[datetime, datetime]:
     return start, nxt
 
 
+# Months built per batch of raw files (see run).
+BATCH = 12
+
 # Registration tables whose names are taken as they stood in each month (a station or a company can be
 # renamed, and a participant's name can change hands with it); the rest come from the newest snapshot,
 # whose dated rows already say who was registered when.
@@ -369,34 +372,47 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     listing = {}
     for t in BID_TABLES + DISPATCH_TABLES + STANDING_TABLES:
         listing.update(read_bucket.list(f"parquet/{t}/"))
-    keys = raw_keys(listing, months)
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
-    rec = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
+    rec = {"built_at": built_at, "months": months, "raw_files": 0, "raw_bytes": 0,
            "written": {"unit": 0, "price": 0}, "bytes_written": 0, "skipped": []}
     units: dict[str, dict] = {}
     latest = None
     site_before = site_bucket.list("")
     total_before = sum(site_before.values())
     held = build.withheld()
-    for m in months:
-        files, u, skipped, newest_day = build_month(store_dir, m, built_at, build.credit)
-        latest = max(x for x in (latest, newest_day) if x) if (latest or newest_day) else None
-        files = {k: v for k, v in files.items() if k not in held}
-        units.update(u)
-        rec["skipped"] += skipped
-        blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
-        new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
-        if total_before + new_bytes > build.SITE_GUARD_BYTES:
-            raise SystemExit(f"{m}: the public bucket would pass its 5 GB guard; nothing more written")
+    # A long history is built a batch of months at a time: each batch's raw files are fetched, its months
+    # built, and its bid and dispatch files deleted, so the disk holds one batch and each month's queries
+    # read only its own batch.
+    for c in range(0, len(months), BATCH):
+        part = months[c:c + BATCH]
+        keys = {k: v for k, v in raw_keys(listing, part).items() if not os.path.exists(os.path.join(store_dir, *k.split("/")))}
         with ThreadPoolExecutor(max_workers=8) as pool:
-            list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
-        total_before += new_bytes
-        rec["written"]["unit"] += sum(1 for k in blobs if k.startswith("bids/unit/"))
-        rec["written"]["price"] += sum(1 for k in blobs if k.startswith("bids/price/"))
-        rec["bytes_written"] += sum(len(b) for b in blobs.values())
-        rec.setdefault("by_month", {})[m] = {"units": sum(1 for k in blobs if k.startswith("bids/unit/")),
-                                              "bytes": sum(len(b) for b in blobs.values())}
+            list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
+        rec["raw_files"] += len(keys)
+        rec["raw_bytes"] += sum(keys.values())
+        for m in part:
+            files, u, skipped, newest_day = build_month(store_dir, m, built_at, build.credit)
+            latest = max(x for x in (latest, newest_day) if x) if (latest or newest_day) else None
+            files = {k: v for k, v in files.items() if k not in held}
+            units.update(u)
+            rec["skipped"] += skipped
+            blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
+            new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
+            if total_before + new_bytes > build.SITE_GUARD_BYTES:
+                raise SystemExit(f"{m}: the public bucket would pass its 5 GB guard; nothing more written")
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
+            total_before += new_bytes
+            rec["written"]["unit"] += sum(1 for k in blobs if k.startswith("bids/unit/"))
+            rec["written"]["price"] += sum(1 for k in blobs if k.startswith("bids/price/"))
+            rec["bytes_written"] += sum(len(b) for b in blobs.values())
+            rec.setdefault("by_month", {})[m] = {"units": sum(1 for k in blobs if k.startswith("bids/unit/")),
+                                                  "bytes": sum(len(b) for b in blobs.values())}
+            print(f"  {m}: {rec['by_month'][m]['units']} units, {rec['by_month'][m]['bytes'] / 1e6:.1f} MB", flush=True)
+        for k in raw_keys(listing, part):
+            if k.split("/")[1] not in STANDING_TABLES:
+                path = os.path.join(store_dir, *k.split("/"))
+                if os.path.exists(path):
+                    os.remove(path)
     listing = site_bucket.list("bids/")
     try:
         previous = json.loads(site_bucket.get_bytes("bids/units.json"))
@@ -439,8 +455,6 @@ def main(argv=None) -> int:
           f"region-months of prices ({rec['bytes_written'] / 1e6:.1f} MB); skipped {len(rec['skipped'])}; "
           f"on hand: {rec['units_on_hand']} units, {rec['unit_files_on_hand']} unit-months; public bucket "
           f"{rec['bucket_bytes'] / 1e9:.2f} GB of its {build.SITE_GUARD_BYTES / 1e9:.0f} GB guard")
-    for m, v in sorted(rec.get("by_month", {}).items()):
-        print(f"  {m}: {v['units']} units, {v['bytes'] / 1e6:.1f} MB")
     for s in rec["skipped"][:20]:
         print(f"  skipped {s['unit']} {s['month']}: {s['why']}")
     return 0

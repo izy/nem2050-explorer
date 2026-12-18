@@ -1,7 +1,7 @@
 # The data site's bid files (scripts/display/bids.py): one unit's month of final bids and dispatch
 # targets, and each region's month of prices, for the bid view. Started by hand with the months
-# (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM; about a year per run, as each month's raw files are about
-# 100 MB). It reads the private bucket with the read-only key and writes only to the public bucket
+# (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw
+# files are about 100 MB), so the whole history fits one run of a few hours. It reads the private bucket with the read-only key and writes only to the public bucket
 # nemdata-site; both keys are in the aemo-data environment, which only main may use. The log shows
 # counts, months and sizes, never AEMO's figures, because this repository is public.
 name: display-bids
@@ -26,7 +26,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     environment: aemo-data
-    timeout-minutes: 60
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
         with:
