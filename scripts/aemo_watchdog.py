@@ -14,6 +14,13 @@ repository's watchers. Once an update completes again, it closes that issue. Che
 two and a half hours after aemo-daily's 6:41 am start, so a morning when aemo-daily failed or never
 started is caught that morning, while AEMO's short-lived reports are still on NEMWEB.
 
+It also checks the data site's live panel (nemdata.gencost2050.au, "the grid right now"), from its
+public status file: it has run in the last 30 minutes, isn't paused after a refusal from AEMO, and has
+AEMO figures from the last 30 minutes. If not, it opens an issue titled "The live panel has stopped
+updating", once (no repeated comments), and closes it when the panel updates again. A panel switched off
+on purpose (live/off.json) counts as fine. --live-only checks the live panel alone: the explorer Worker
+starts it so every 2 hours, with the full check at 9:17 am.
+
 --later-hours N is a test: it checks as if N hours had passed, opens an issue titled "Test: AEMO data is
 out of date" if that makes the data out of date, and closes it straight away.
 
@@ -36,6 +43,9 @@ MARKET = timezone(timedelta(hours=10))  # Brisbane: no daylight saving
 WORKFLOW = "aemo-daily.yml"
 MAX_AGE_HOURS = 24
 TITLE = "AEMO data is out of date"
+LIVE_URL = "https://nemdata.gencost2050.au/data/live/status.json"
+LIVE_TITLE = "The live panel has stopped updating"
+LIVE_MAX_MINUTES = 30
 
 
 def gh(path: str, token: str | None = None, method: str = "GET", body: dict | None = None):
@@ -95,6 +105,41 @@ def checks(api, repo: str, token, now: datetime) -> tuple[list[dict], datetime |
     return out, done
 
 
+def get_live(url: str = LIVE_URL) -> dict | None:
+    """The live panel's public status file, or None if it can't be read."""
+    req = urllib.request.Request(url, headers={"User-Agent": "nem2050-explorer/aemo-watchdog", "Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read())
+    except Exception:  # noqa: BLE001 - any failure to read it is reported as such
+        return None
+
+
+def live_check(st: dict | None, now: datetime) -> dict:
+    """The live panel ran in the last 30 minutes, isn't paused, and has AEMO figures from the last 30."""
+    out = {"check": "live panel updating", "ok": False}
+    limit = timedelta(minutes=LIVE_MAX_MINUTES)
+    if st is None:
+        return {**out, "detail": "its status could not be read"}
+    if st.get("off"):
+        return {**out, "ok": True, "detail": "switched off on purpose"}
+    ran = parse_time(st["checked_at"]) if st.get("checked_at") else None
+    interval = (st.get("dispatch") or {}).get("interval")
+    got = datetime.fromisoformat(interval + ":00+10:00") if interval else None
+    if not ran or now - ran > limit:
+        return {**out, "detail": f"its last run was on {brisbane(ran)}" if ran else "it has never run"}
+    if st.get("paused"):
+        return {**out, "detail": f"it is paused ({st['paused']})"}
+    if not got or now - got > limit:
+        return {**out, "detail": f"its newest AEMO figures are for {brisbane(got)}" if got else "it has no AEMO figures"}
+    return {**out, "ok": True, "detail": f"last run {brisbane(ran)}, figures for {brisbane(got)}"}
+
+
+def live_issue_text(check: dict) -> str:
+    return (f"The data site's live panel has stopped updating: {check['detail']}. Until it updates again, its figures show as "
+            "\"AEMO data delayed\".")
+
+
 def issue_text(failed: list[dict], done: datetime | None) -> str:
     """Says only that the data is out of date, and since when."""
     names = {c["check"] for c in failed}
@@ -113,15 +158,39 @@ def open_issues(api, repo: str, token, title: str) -> list[dict]:
     return [i for i in got if "pull_request" not in i and i.get("title") == title]
 
 
-def run(args, api=gh, now: datetime | None = None) -> int:
+def live_issue(api, repo: str, token, check: dict) -> str | None:
+    """Opens the live panel's issue once when it fails, and closes it when it's fine again."""
+    found = open_issues(api, repo, token, LIVE_TITLE)
+    if not check["ok"] and not found:
+        n = api(f"repos/{repo}/issues", token, "POST", {"title": LIVE_TITLE, "body": live_issue_text(check)})["number"]
+        return f"opened issue #{n}"
+    if check["ok"] and found:
+        for i in found:
+            api(f"repos/{repo}/issues/{i['number']}/comments", token, "POST",
+                {"body": f"The live panel is updating again: {check['detail']}."})
+            api(f"repos/{repo}/issues/{i['number']}", token, "PATCH", {"state": "closed"})
+        return "closed issue " + ", ".join(f"#{i['number']}" for i in found)
+    return None
+
+
+def run(args, api=gh, now: datetime | None = None, live=None) -> int:
     real_now = now or datetime.now(timezone.utc)
     test = bool(args.later_hours)
     now = real_now + timedelta(hours=args.later_hours)
     token = os.environ.get("GH_TOKEN")
+    lv = None if test else live_check((live or get_live)(), real_now)
+    if getattr(args, "live_only", False):
+        rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": [lv],
+               "summary": "live panel updating" if lv["ok"] else live_issue_text(lv)}
+        if args.issue:
+            rec["live_issue"] = live_issue(api, args.repo, token, lv)
+        return finish(args, rec, [lv], test=False, failed=[] if lv["ok"] else [lv])
     results, done = checks(api, args.repo, token, now)
     failed = [c for c in results if not c["ok"]]
-    rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": results,
+    rec = {"checked_at": real_now.isoformat(timespec="minutes"), "checks": results + ([lv] if lv else []),
            "summary": "AEMO data current" if not failed else issue_text(failed, done)}
+    if lv and args.issue:
+        rec["live_issue"] = live_issue(api, args.repo, token, lv)
     if test:
         rec["test"] = f"checked as if {args.later_hours:g} hours later"
     if args.issue:
@@ -146,6 +215,10 @@ def run(args, api=gh, now: datetime | None = None) -> int:
                     {"body": f"The daily AEMO data update completed on {brisbane(done)}, so the data is current again."})
                 api(f"repos/{args.repo}/issues/{i['number']}", token, "PATCH", {"state": "closed"})
             rec["issue"] = "closed issue " + ", ".join(f"#{i['number']}" for i in found)
+    return finish(args, rec, rec["checks"], test, failed + ([lv] if lv and not lv["ok"] else []))
+
+
+def finish(args, rec: dict, results: list[dict], test: bool, failed: list[dict]) -> int:
     if args.record:
         os.makedirs(os.path.dirname(os.path.abspath(args.record)), exist_ok=True)
         with open(args.record, "w") as fh:
@@ -153,8 +226,9 @@ def run(args, api=gh, now: datetime | None = None) -> int:
     print(rec["summary"] + (f" ({rec['test']})" if test else ""))
     for c in results:
         print(("ok    " if c["ok"] else "FAIL  ") + c["check"] + ": " + c["detail"])
-    if rec.get("issue"):
-        print(rec["issue"])
+    for k in ("issue", "live_issue"):
+        if rec.get(k):
+            print(rec[k])
     return 1 if failed and not test else 0
 
 
@@ -163,6 +237,7 @@ def main(argv=None) -> int:
     p.add_argument("--repo", required=True, help="owner/name of this repository")
     p.add_argument("--issue", action="store_true", help="open, comment on or close the public issue")
     p.add_argument("--later-hours", type=float, default=0, help="test: check as if this many hours later")
+    p.add_argument("--live-only", action="store_true", help="check the data site's live panel alone")
     p.add_argument("--record", default="")
     return run(p.parse_args(argv))
 

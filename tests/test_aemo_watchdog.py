@@ -14,6 +14,8 @@ import aemo_watchdog as wd  # noqa: E402
 
 NOW = datetime(2026, 12, 17, 23, 17, tzinfo=timezone.utc)  # 9:17 am on 18 Dec, Brisbane
 REPO = "izy/nem2050-explorer"
+LIVE_OK = {"off": False, "paused": None, "checked_at": "2026-12-17T23:12:45Z", "dispatch": {"interval": "2026-12-18T09:15"}}
+wd.get_live = lambda url=wd.LIVE_URL: LIVE_OK  # no network in tests
 
 
 def iso(hours_ago):
@@ -140,6 +142,48 @@ class Watchdog(unittest.TestCase):
         self.assertEqual(test_issue["title"], "Test: " + wd.TITLE)
         self.assertEqual(test_issue["state"], "closed")
         self.assertNotIn("state", api.issues[0], "a real open issue is left alone by a test")
+
+
+
+class LivePanel(unittest.TestCase):
+    def check(self, **st):
+        return wd.live_check({**LIVE_OK, **st}, NOW)
+
+    def test_fine_off_and_stopped(self):
+        self.assertTrue(self.check()["ok"])
+        self.assertTrue(self.check(off=True, checked_at="2026-12-16T00:00:00Z")["ok"], "switched off on purpose")
+        stale = self.check(checked_at="2026-12-17T22:40:00Z")
+        self.assertFalse(stale["ok"])
+        self.assertEqual(stale["detail"], "its last run was on Fri 18 Dec 2026, 8:40 am Brisbane time")
+        self.assertIn("paused", self.check(paused="waiting after a refusal from AEMO")["detail"])
+        self.assertEqual(self.check(dispatch={"interval": "2026-12-18T08:30"})["detail"],
+                         "its newest AEMO figures are for Fri 18 Dec 2026, 8:30 am Brisbane time")
+        self.assertEqual(wd.live_check(None, NOW)["detail"], "its status could not be read")
+
+    def test_issue_opened_once_then_closed(self):
+        stopped = {**LIVE_OK, "checked_at": "2026-12-17T21:00:00Z"}
+        api = FakeGitHub([(3, "workflow_dispatch", 2, "success")])
+        self.assertEqual(wd.run(args(live_only=True), api, NOW, live=lambda: stopped), 1)
+        self.assertEqual([(i["title"], i["body"]) for i in api.issues],
+                         [(wd.LIVE_TITLE, "The data site's live panel has stopped updating: its last run was on Fri 18 Dec 2026, "
+                                          "7:00 am Brisbane time. Until it updates again, its figures show as \"AEMO data delayed\".")])
+        again = FakeGitHub([(3, "workflow_dispatch", 2, "success")], issues=[{"number": 60, "title": wd.LIVE_TITLE}])
+        wd.run(args(live_only=True), again, NOW, live=lambda: stopped)
+        self.assertEqual(again.posts(), [], "no repeated comments while it stays stopped")
+        back = FakeGitHub([(3, "workflow_dispatch", 2, "success")], issues=[{"number": 60, "title": wd.LIVE_TITLE}])
+        self.assertEqual(wd.run(args(live_only=True), back, NOW, live=lambda: LIVE_OK), 0)
+        self.assertEqual(back.issues[0]["state"], "closed")
+
+    def test_live_only_leaves_the_daily_check_alone(self):
+        api = FakeGitHub([(3, "schedule", 30, "success")])
+        self.assertEqual(wd.run(args(live_only=True), api, NOW, live=lambda: LIVE_OK), 0)
+        self.assertFalse([p for m, p, b in api.calls if "aemo-daily" in p], "the daily update isn't looked at")
+
+    def test_the_full_check_raises_each_issue_on_its_own(self):
+        stopped = {**LIVE_OK, "checked_at": "2026-12-17T21:00:00Z"}
+        api = FakeGitHub([(3, "workflow_dispatch", 2, "success")])
+        self.assertEqual(wd.run(args(), api, NOW, live=lambda: stopped), 1)
+        self.assertEqual([i["title"] for i in api.issues], [wd.LIVE_TITLE], "fresh daily data: no out-of-date issue")
 
 
 if __name__ == "__main__":
