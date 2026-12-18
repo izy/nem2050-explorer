@@ -288,7 +288,7 @@ def same_basis(c: dict, rc: dict) -> tuple[bool, str]:
 
 
 def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: str, base: dict,
-           names: list[str]) -> dict:
+           names: list[str], ref_short: str | None = None) -> dict:
     """Measure a published case against another published case of the same scenario instead of the
     base (each nuclear assumption is shown on top of the first plants being built, C01 csiro, not
     against Renewable 70%). Both answers must come from the same base solve.
@@ -309,6 +309,7 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     # The one difference allowed (C02): the first plants' cost scaled by the
     # case's own build-cost change, the same factor as its "capital cost of ... × F" line.
     same, why = same_basis(c, rc)
+    kind = "demand" if why.startswith("both swap only the demand") else "first plants"
     if not same:
         raise ValueError(f"{test} {case}: it differs from {ref['test']} {ref['case']} in more than its own change, "
                          f"so it can't be measured from it: {why}")
@@ -322,8 +323,11 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
     ref_pct = ref["item"]["change_pct"]
     return item | {
         "on_top_of": {"test_id": f"{ref['test']}/{ref['case']}", "label": ref_label, "change_pct": ref_pct,
-                      "average_cost_from_published": ref["item"]["average_cost_from_published"]},
+                      "average_cost_from_published": ref["item"]["average_cost_from_published"],
+                      "kind": kind, "short": ref_short or ("first plants" if kind == "first plants" else ref_label)},
         "change_pct": rnd(pct_avg, 3),
+        # The same change against the reference case itself (C14's cards state this one).
+        "change_pct_vs_reference": rnd(d_avg / rres["average_cost_per_mwh"] * 100, 3),
         "change_per_mwh": rnd(d_avg, 3),
         "annual_change_pct": rnd(d_ann / tb["annual_cost_musd"] * 100, 3),
         "annual_change_m": rnd(d_ann, 0),
@@ -437,7 +441,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
                         ritem["average_cost_from_published"] = rnd(base["average_cost"] * (1 + ritem["change_pct"] / 100), 2)
                         item.update(on_top(item, root / c["result"], a["id"], c["case"],
                                            {"path": root / rcontent["result"], "test": rt, "case": rk, "item": ritem},
-                                           mf["label"], base, names))
+                                           mf["label"], base, names, mf.get("short")))
                 except NotPublishable:
                     item["confidence"] = "being_checked"
             elif conf in SHOWN:
@@ -471,6 +475,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             "csiro": a["csiro"],
             "detail": a.get("detail"),
             "why_it_matters": a.get("why_it_matters"),
+            "lead": a.get("lead"),
             "cases": cases,
             "tested": len(tested),
             "being_checked": sum(c["confidence"] == "being_checked" for c in cases),

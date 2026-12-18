@@ -460,6 +460,7 @@
    "csiro": "7% a year, after inflation.",
    "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
    "id": "C05",
+   "lead": null,
    "range_pct": [
     -29.671,
     23.905
@@ -1005,6 +1006,7 @@
    "csiro": "A fixed fossil share (30% here); no carbon price.",
    "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
    "id": "C20",
+   "lead": null,
    "range_pct": [
     -0.117,
     22.143
@@ -1033,6 +1035,7 @@
      },
      "case": "low",
      "change_pct": -4.371,
+     "change_pct_vs_reference": -3.922,
      "change_per_mwh": -5.572,
      "change_record": {
       "items": [
@@ -1099,7 +1102,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1132,6 +1137,7 @@
      },
      "case": "cost_9060",
      "change_pct": -0.771,
+     "change_pct_vs_reference": -0.692,
      "change_per_mwh": -0.982,
      "change_record": {
       "items": [
@@ -1177,7 +1183,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1210,6 +1218,7 @@
      },
      "case": "high",
      "change_pct": 20.329,
+     "change_pct_vs_reference": 18.242,
      "change_per_mwh": 25.915,
      "change_record": {
       "items": [
@@ -1255,7 +1264,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1276,6 +1287,7 @@
    "csiro": "About $9,600 per kilowatt.",
    "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
    "id": "C02",
+   "lead": null,
    "range_pct": [
     -4.371,
     20.329
@@ -1566,6 +1578,7 @@
    "csiro": "No nuclear. If built, the first plant costs 120% extra.",
    "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
    "id": "C01",
+   "lead": null,
    "range_pct": [
     3.04,
     14.241
@@ -1828,6 +1841,7 @@
    "csiro": "Mid-range price, unlimited gas.",
    "detail": "A mid-range gas price, with as much gas as the model wants.",
    "id": "C13",
+   "lead": null,
    "range_pct": [
     -6.448,
     2.435
@@ -1928,6 +1942,7 @@
    "csiro": "15 regions.",
    "detail": "15 regions, so limits on power flows inside each state are counted.",
    "id": "C10",
+   "lead": null,
    "range_pct": [
     -6.361,
     -6.361
@@ -2049,6 +2064,7 @@
      },
      "case": "high",
      "change_pct": -2.255,
+     "change_pct_vs_reference": -2.023,
      "change_per_mwh": -2.874,
      "change_record": {
       "items": [
@@ -2098,7 +2114,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -2131,6 +2149,7 @@
      },
      "case": "nuclear_60",
      "change_pct": -2.054,
+     "change_pct_vs_reference": -1.843,
      "change_per_mwh": -2.618,
      "change_record": {
       "items": [
@@ -2180,7 +2199,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -2389,6 +2410,7 @@
    "csiro": "25 to 30 years.",
    "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
    "id": "C04",
+   "lead": null,
    "range_pct": [
     -6.327,
     1.46
@@ -2731,6 +2753,7 @@
    "csiro": "AEMO's published costs.",
    "detail": "AEMO's published transmission costs.",
    "id": "C11",
+   "lead": null,
    "range_pct": [
     -1.64,
     5.642
@@ -3911,6 +3934,7 @@
    "csiro": "2011, a costly year for the grid.",
    "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
    "id": "C08",
+   "lead": null,
    "range_pct": [
     -5.402,
     -0.702
@@ -3918,6 +3942,279 @@
    "short_title": "Weather year",
    "tested": 14,
    "title": "Which year's weather",
+   "why_it_matters": null
+  },
+  {
+   "being_checked": 0,
+   "cases": [
+    {
+     "annual_change_m": -605.0,
+     "annual_change_pct": -1.882,
+     "average_cost_from_published": 125.11,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "step_final",
+     "change_pct": -1.799,
+     "change_per_mwh": -2.293,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Step Change forecast (final traces, POE50, 2049-50, 252.0 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 32,223 up and 33,477 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -2.29,
+     "emissions_mt": 55.43,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Step Change demand from the final 2026 ISP traces instead of the draft's, which CSIRO used: the point C14's low and high are compared with."
+     },
+     "label": "AEMO's final 2026 forecast for the same central scenario (CSIRO's model has the draft's figures)",
+     "mix_moves": [
+      [
+       "Gas",
+       0.2
+      ],
+      [
+       "Coal",
+       -0.1
+      ],
+      [
+       "Solar",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.3e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/step_final",
+     "short": "AEMO's final central forecast",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/step_final"
+     }
+    },
+    {
+     "annual_change_m": -5174.0,
+     "annual_change_pct": -16.094,
+     "average_cost_from_published": 120.24,
+     "base_emissions_mt": 55.43,
+     "base_mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "case": "low",
+     "change_pct": -3.823,
+     "change_pct_vs_reference": -3.893,
+     "change_per_mwh": -4.873,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Slower Growth (formerly Progressive Change) forecast (final traces, POE50, 2049-50, 219.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 36,948 up and 28,752 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 up"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -4.87,
+     "emissions_mt": 47.85,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Slower Growth demand (formerly Progressive Change) instead of Step Change, both from AEMO's final 2026 ISP traces."
+     },
+     "label": "AEMO's lower forecast, Slower Growth (formerly Progressive Change): 219 TWh used in 2050, 13% less",
+     "mix_moves": [
+      [
+       "Wind",
+       -3.6
+      ],
+      [
+       "Solar",
+       2.6
+      ],
+      [
+       "Hydro",
+       1.0
+      ],
+      [
+       "Coal",
+       0.6
+      ],
+      [
+       "Gas",
+       -0.6
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 18.09,
+      "Gas": 9.39,
+      "Hydro": 7.34,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 18.18,
+      "Wind": 47.0
+     },
+     "on_top_of": {
+      "average_cost_from_published": 125.11,
+      "change_pct": -1.799,
+      "kind": "demand",
+      "label": "AEMO's final forecast for the same central scenario",
+      "short": "AEMO's final forecast",
+      "test_id": "C14/step_final"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 2.1e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/low",
+     "short": "Lower use (219 TWh)",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/low"
+     }
+    },
+    {
+     "annual_change_m": 8395.0,
+     "annual_change_pct": 26.111,
+     "average_cost_from_published": 128.26,
+     "base_emissions_mt": 55.43,
+     "base_mix_share_pct": {
+      "Coal": 17.48,
+      "Gas": 9.99,
+      "Hydro": 6.33,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.57,
+      "Wind": 50.62
+     },
+     "case": "high",
+     "change_pct": 2.474,
+     "change_pct_vs_reference": 2.52,
+     "change_per_mwh": 3.154,
+     "change_record": {
+      "items": [
+       {
+        "kind": "data:swapped",
+        "text": "demand from AEMO's 2026 ISP Accelerated Transition (formerly Green Energy) forecast (final traces, POE50, 2049-50, 311.2 TWh) in place of CSIRO's Step Change demand (Draft 2026 ISP): demand and peak demand swapped (structural: 65,715 values)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: hourly demand balances 14,190 up and 51,510 down, fossil share ceiling 1 up, fossil share floor 1 down, reserve margins 2 up and 3 down"
+      ],
+      "structural": true
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 3.152,
+     "emissions_mt": 68.2,
+     "intent": {
+      "expected_cost": "either",
+      "label": "AEMO's Accelerated Transition demand (formerly Green Energy) instead of Step Change, both from AEMO's final 2026 ISP traces."
+     },
+     "label": "AEMO's higher forecast, Accelerated Transition (formerly Green Energy): 311 TWh used in 2050, 23% more",
+     "mix_moves": [
+      [
+       "Hydro",
+       -1.2
+      ],
+      [
+       "Solar",
+       1.1
+      ],
+      [
+       "Coal",
+       -0.7
+      ],
+      [
+       "Gas",
+       0.6
+      ],
+      [
+       "Wind",
+       0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 16.8,
+      "Gas": 10.63,
+      "Hydro": 5.1,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.71,
+      "Wind": 50.75
+     },
+     "on_top_of": {
+      "average_cost_from_published": 125.11,
+      "change_pct": -1.799,
+      "kind": "demand",
+      "label": "AEMO's final forecast for the same central scenario",
+      "short": "AEMO's final forecast",
+      "test_id": "C14/step_final"
+     },
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.4e-05,
+      "nuc_run_id": "50188087680",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c14-demand/results.json#C14/high",
+     "short": "Higher use (311 TWh)",
+     "trace": {
+      "model_version": "4cb20db6faff85b9389f84b2378b6c10f2c33115",
+      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "test_id": "C14/high"
+     }
+    }
+   ],
+   "csiro": "AEMO's central forecast.",
+   "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
+   "id": "C14",
+   "lead": "per_mwh",
+   "range_pct": [
+    -3.823,
+    2.474
+   ],
+   "short_title": "Electricity use",
+   "tested": 3,
+   "title": "How much electricity we use",
    "why_it_matters": null
   },
   {
@@ -4101,6 +4398,7 @@
    "csiro": "CSIRO's central projection.",
    "detail": "A central projection of how technology costs fall to 2050.",
    "id": "C12",
+   "lead": null,
    "range_pct": [
     -3.257,
     3.52
@@ -4450,6 +4748,7 @@
    "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
    "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
    "id": "C09",
+   "lead": null,
    "range_pct": [
     -3.449,
     2.627
@@ -4674,6 +4973,7 @@
    "csiro": "Outside the model; their cost isn't counted.",
    "detail": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
    "id": "C15",
+   "lead": null,
    "range_pct": [
     -2.415,
     1.135
@@ -4702,6 +5002,7 @@
      },
      "case": "low",
      "change_pct": 1.872,
+     "change_pct_vs_reference": 1.68,
      "change_per_mwh": 2.386,
      "change_record": {
       "items": [
@@ -4763,7 +5064,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -4796,6 +5099,7 @@
      },
      "case": "high",
      "change_pct": -0.083,
+     "change_pct_vs_reference": -0.074,
      "change_per_mwh": -0.106,
      "change_record": {
       "items": [
@@ -4861,7 +5165,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -4894,6 +5200,7 @@
      },
      "case": "world_average",
      "change_pct": 0.297,
+     "change_pct_vs_reference": 0.266,
      "change_per_mwh": 0.378,
      "change_record": {
       "items": [
@@ -4955,7 +5262,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -4976,6 +5285,7 @@
    "csiro": "Up to 90% of the time.",
    "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
    "id": "C03",
+   "lead": null,
    "range_pct": [
     -0.083,
     1.872
@@ -5150,6 +5460,7 @@
    "csiro": "CSIRO's central projection.",
    "detail": "A central projection of battery and pumped hydro costs.",
    "id": "C16",
+   "lead": null,
    "range_pct": [
     -1.642,
     0.609
@@ -5392,6 +5703,7 @@
    "csiro": "No limit on how fast wind and solar go up.",
    "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
    "id": "C19",
+   "lead": null,
    "range_pct": [
     0.0,
     1.521
@@ -5498,6 +5810,7 @@
    "csiro": "2-hour steps, a snapshot at the end of each.",
    "detail": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
    "id": "C06",
+   "lead": null,
    "range_pct": [
     -1.082,
     -1.082
@@ -5758,6 +6071,7 @@
    "csiro": "An extra cost on wind and solar farms.",
    "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
    "id": "C07",
+   "lead": null,
    "range_pct": [
     -1.071,
     1.069
@@ -5968,6 +6282,7 @@
    "csiro": "All demand met, plus a reserve.",
    "detail": "Every bit of demand is met at every moment, with a reserve on top.",
    "id": "C18",
+   "lead": null,
    "range_pct": [
     -0.2,
     0.402
@@ -6232,6 +6547,7 @@
    "csiro": "Hydrogen engines fill the gaps.",
    "detail": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
    "id": "C17",
+   "lead": null,
    "range_pct": [
     0.0,
     0.0
@@ -6239,29 +6555,6 @@
    "short_title": "Hydrogen and long-term storage",
    "tested": 4,
    "title": "Backup for the last few per cent",
-   "why_it_matters": null
-  },
-  {
-   "being_checked": 0,
-   "cases": [
-    {
-     "case": "low",
-     "confidence": "not_tested",
-     "label": "AEMO's lower-growth forecast"
-    },
-    {
-     "case": "high",
-     "confidence": "not_tested",
-     "label": "AEMO's higher-growth forecast"
-    }
-   ],
-   "csiro": "AEMO's central forecast.",
-   "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
-   "id": "C14",
-   "range_pct": null,
-   "short_title": "Electricity use",
-   "tested": 0,
-   "title": "How much electricity we use",
    "why_it_matters": null
   }
  ],
@@ -6779,6 +7072,15 @@
    "Wind": 0.021
   },
   "data/results/batch-r-2026-12-16/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/c14-demand/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,

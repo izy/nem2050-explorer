@@ -58,7 +58,8 @@ class BatchFinish(unittest.TestCase):
                 k = f"{x['id']}:{c['case']}"
                 if k in CASES:
                     c["confidence"] = "being_checked" if k == "C06:mean_2h" else "not_tested"
-                    for f in ("result", "run", "base_run", "run_ref"):
+                    # made-up answers can't be measured from a real reference case (C14's forecasts are)
+                    for f in ("result", "run", "base_run", "run_ref", "measured_from"):
                         c.pop(f, None)
                     if k == "C06:mean_2h":
                         c["note"] = c.get("note") or "A note written about an earlier answer."

@@ -730,18 +730,40 @@
       "csiro": "AEMO's central forecast.",
       "cases": [
         {
+          "case": "step_final",
+          "label": "AEMO's final 2026 forecast for the same central scenario (CSIRO's model has the draft's figures)",
+          "confidence": "checked",
+          "result": "data/results/c14-demand/results.json",
+          "short": "AEMO's final central forecast"
+        },
+        {
           "case": "low",
-          "label": "AEMO's lower-growth forecast",
-          "confidence": "not_tested"
+          "label": "AEMO's lower forecast, Slower Growth (formerly Progressive Change): 219 TWh used in 2050, 13% less",
+          "confidence": "checked",
+          "result": "data/results/c14-demand/results.json",
+          "measured_from": {
+            "case": "C14:step_final",
+            "label": "AEMO's final forecast for the same central scenario",
+            "short": "AEMO's final forecast"
+          },
+          "short": "Lower use (219 TWh)"
         },
         {
           "case": "high",
-          "label": "AEMO's higher-growth forecast",
-          "confidence": "not_tested"
+          "label": "AEMO's higher forecast, Accelerated Transition (formerly Green Energy): 311 TWh used in 2050, 23% more",
+          "confidence": "checked",
+          "result": "data/results/c14-demand/results.json",
+          "measured_from": {
+            "case": "C14:step_final",
+            "label": "AEMO's final forecast for the same central scenario",
+            "short": "AEMO's final forecast"
+          },
+          "short": "Higher use (311 TWh)"
         }
       ],
       "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
-      "short_title": "Electricity use"
+      "short_title": "Electricity use",
+      "lead": "per_mwh"
     },
     {
       "id": "C15",
