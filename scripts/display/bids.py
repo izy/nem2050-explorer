@@ -434,17 +434,32 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
 
 def main(argv=None) -> int:
     import argparse
+    import json
 
     from aemo import r2
     from display import build
 
     p = argparse.ArgumentParser(description="Build the data site's bid files (scripts/display/bids.py).")
     p.add_argument("--months", default="recent", help="recent, last13, YYYY-MM or YYYY-MM..YYYY-MM")
+    p.add_argument("--check", type=int, default=0, help="check this many random unit-days against the raw tables instead of building")
+    p.add_argument("--seed", type=int, default=0, help="the check's random seed (0: from the clock)")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
-    months = build.months_for(a.months, build.market_today())
     read = r2.R2Bucket.from_env()
+    if a.check:
+        from display import bids_check
+
+        seed = a.seed or int(datetime.now().timestamp())
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        res = bids_check.check(read, a.store, months, a.check, seed)
+        print(f"checked {res['checked']} random unit-days against AEMO's raw tables (seed {seed}): {res['matched']} match in every "
+              f"figure" + (f"; differing: {', '.join(f'{k} in {v}' for k, v in sorted(res['differing'].items()))}" if res["differing"] else ""))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "check.json"), "w") as fh:
+            json.dump(res, fh, indent=1)
+        return 0 if res["checked"] and res["matched"] == res["checked"] else 2
+    months = build.months_for(a.months, build.market_today())
     key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
     if not key or not secret:
         raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
