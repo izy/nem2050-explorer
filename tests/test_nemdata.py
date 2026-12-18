@@ -202,6 +202,7 @@ class Pages(unittest.TestCase):
         self.assertIn("No figures in AEMO's records", (PUBLIC / "index.html").read_text(encoding="utf-8"))
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn(".daychart .gapband {", css)
+        self.assertIn("ptop = pmax + 0.15 * (pmax - pmin)", js, "headroom above the highest price")
 
     def test_no_hover_a_time_slider_and_a_table(self):
         html = (PUBLIC / "index.html").read_text(encoding="utf-8")
