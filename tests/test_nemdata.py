@@ -194,6 +194,7 @@ class Pages(unittest.TestCase):
         for word in ("pointermove", "mousemove", "mouseover", "onpointer"):
             self.assertNotIn(word, js, "no hover")
         self.assertIn("Basslink", html)
+        self.assertIn('basslink: "the Basslink cable"', js, "the headline names the link as a cable, not by a name it shares with a company")
         self.assertIn("within one percentage point", html, "the cross-check with AEMO's own figures is stated")
 
     def test_the_bid_pages_carry_the_corrections_address_and_their_plain_lines(self):

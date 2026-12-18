@@ -15,7 +15,7 @@
   const LABEL = Object.fromEntries(GROUPS.map(([k, l]) => [k, l]));
   // How the headline names each group.
   const WHO = { coal: "coal units", gas: "gas units", hydro: "hydro units", other: "units of other fuels", battery: "batteries", wind: "wind farms",
-    solar: "solar farms", basslink: "Basslink", charging: "charging batteries and pumps", loads: "other loads" };
+    solar: "solar farms", basslink: "the Basslink cable", charging: "charging batteries and pumps", loads: "other loads" };
   const GROUND = "#0d0f10";
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
