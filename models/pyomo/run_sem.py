@@ -220,7 +220,9 @@ def case_inputs_for_gams(case: dict, pd_: dict, sv: dict) -> dict:
     return out
 
 
-WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDischar(")
+# InertiaBuyCost: C07's bought inertia, which report.py adds to IBRCost (without it here the report
+# left that cost out of the total, though the solve paid it).
+WANTED = ("ElecConvCap(", "ElecStoCap(", "TxCap(", "ElecEnergyProd(", "HydroDischar(", "InertiaBuyCost(")
 WANTED_FAMILIES = {w[:-1] for w in WANTED}
 
 
