@@ -413,7 +413,7 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
                 self.assertIn('<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">', html, p.name)
         for p in PUBLIC.glob("*.html"):
             self.assertIn('<a class="brand" href="/">', p.read_text(encoding="utf-8"), f"{p.name}: the site name leads to this site's front page")
-        pages = {"index.html": ["day-csv", "today-csv"], "prices.html": ["price-csv"], "links.html": ["link-csv"]}
+        pages = {"index.html": ["day-csv", "today-csv"], "prices.html": ["price-csv"], "links.html": ["link-csv"], "bids.html": ["bid-csv"]}
         for page, ids in pages.items():
             html = (PUBLIC / page).read_text(encoding="utf-8")
             for i in ids:
