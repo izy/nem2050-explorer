@@ -152,6 +152,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
         hi = None if still else f"{last.year:04d}-{last.month:02d}"
         return [m for m in ms if m > lo and (hi is None or m < hi) and m in complete]
     acc = {per: defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0, 0, set()])) for per in ("year", "fy")}
+    months_in = {per: defaultdict(set) for per in ("year", "fy")}  # the complete months each period covers
     for d in gens:
         u = units[d]
         cap = u["capacity_mw"] or 0.0
@@ -162,6 +163,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
             mwh_out, n_on, n = (row[0], row[4], row[5]) if row else (0.0, 0, 0)
             hours = month_hours(m)
             for per, key in (("year", m[:4]), ("fy", fy(m))):
+                months_in[per][key].add(m)
                 a = acc[per][key][u["kind"]]
                 a[0] += mwh_out
                 a[1] += cap * hours
@@ -172,11 +174,14 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
     for per in ("year", "fy"):
         running[per] = {}
         for key in sorted(acc[per]):
+            hours = sum(month_hours(m) for m in months_in[per][key])
             running[per][key] = {k: {"capacity_factor_pct": round(100 * a[0] / a[1], 1) if a[1] else None,
                                      "share_of_time_generating_pct": round(100 * a[2] / a[3], 1) if a[3] else None,
-                                     "energy_gwh": round(a[0] / 1000, 1), "average_capacity_mw": round(a[1] / (a[3] / 12), 1) if a[3] else None,
+                                     "energy_gwh": round(a[0] / 1000, 1),
+                                     "average_capacity_mw": round(a[1] / hours, 1) if hours else None,  # the fleet's, over the period
                                      "units": len(a[4])}
                                  for k, a in sorted(acc[per][key].items(), key=lambda kv: KINDS.index(kv[0]))}
+            running[per][key]["_months"] = len(months_in[per][key])
 
     # Units that have stopped.
     stopped = []
