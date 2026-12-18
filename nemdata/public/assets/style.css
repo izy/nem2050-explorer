@@ -130,6 +130,16 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 .pointtable tr.zero th, .pointtable tr.zero td { color: var(--text-secondary); }
 .linktable td.num { white-space: normal; }
 .download { margin: 6px 0 0; font-size: .95rem; }
+/* Units and companies: a wide table that scrolls inside its box, never the page, with the first column kept in view */
+.tablewrap { overflow-x: auto; max-width: 100%; margin-top: 6px; }
+.stats-table { min-width: 980px; font-size: .9rem; }
+.stats-table thead th { vertical-align: bottom; padding-right: 10px; }
+.stats-table .sortbtn { background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0; min-height: 44px; text-align: inherit; }
+.stats-table .sortbtn:hover, .stats-table .sortbtn:focus-visible { color: var(--brand); }
+.stats-table thead th:first-child, .stats-table tbody th { position: sticky; left: 0; background: var(--surface-0); z-index: 1; min-width: 160px; }
+.stats-table td, .stats-table tbody th { padding-right: 14px; }
+.pick select { background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: .9rem; padding: 7px 8px; min-height: 44px; }
+.fuelbars svg { max-height: 280px; }
 .pricetable, .linktable { max-width: 560px; }
 .pointtable .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 .pointside { display: grid; grid-template-columns: auto auto; gap: 8px 18px; font-size: .95rem; padding-top: 30px; margin: 0; }

@@ -109,16 +109,16 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "prices.html", "publish.html"])
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "prices.html", "publish.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            if p.name == "bids.html":  # unlinked and kept out of search engines until it goes public with the corrections address
+            if p.name in ("bids.html", "stats.html"):  # unlinked and kept out of search engines until they go public with the corrections address
                 self.assertIn('<meta name="robots" content="noindex">', html)
             else:
                 self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
-                   "bids.html": ["bids.js"]}.get(p.name, [])
+                   "bids.html": ["bids.js"], "stats.html": ["stats.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
@@ -370,8 +370,15 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
                             r"profiteer\w*|suspicious|deliberately|in order to|to drive up prices)\b", re.I)
         html = (PUBLIC / "bids.html").read_text(encoding="utf-8")
         js = (PUBLIC / "assets" / "bids.js").read_text(encoding="utf-8")
-        for name, text in (("bids.html", html), ("bids.js", js)):
+        shtml = (PUBLIC / "stats.html").read_text(encoding="utf-8")
+        sjs = (PUBLIC / "assets" / "stats.js").read_text(encoding="utf-8")
+        for name, text in (("bids.html", html), ("bids.js", js), ("stats.html", shtml), ("stats.js", sjs)):
             self.assertIsNone(motive.search(text), name)
+        self.assertIn("This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", shtml)
+        self.assertIn("no final bids for March 2021 to July 2024", shtml)
+        shead = sjs[sjs.index("  function describe(c) {"):sjs.index("  async function load(m) {")]
+        self.assertNotIn("company", shead, "the statistics headline never names a company")
+        self.assertIn("sortKey = cols[0][0]; sortDir = 1;", sjs, "no ranking until the visitor sorts: first column, A to Z")
         self.assertIn("This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", html)
         self.assertIn("no final bids for March 2021 to July 2024", html)
         self.assertIn("It is not the company's income.", html)

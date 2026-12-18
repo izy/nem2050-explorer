@@ -17,6 +17,10 @@ on:
         description: "Instead of building, check this many random unit-days against AEMO's raw tables (0 builds)"
         required: false
         default: "0"
+      stats:
+        description: "Instead of building, add up the unit and company statistics from the bid files (true or false)"
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -50,7 +54,13 @@ jobs:
           R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
           MONTHS: ${{ inputs.months }}
           CHECK: ${{ inputs.check }}
-        run: python3 -I scripts/display_bids.py --months "${MONTHS:-recent}" --check "${CHECK:-0}" --store "$RUNNER_TEMP/store" --out bids-out
+          STATS: ${{ inputs.stats }}
+        run: |
+          if [ "$STATS" = "true" ]; then
+            python3 -I scripts/display_bids.py --stats --months "${MONTHS:-all}" --store "$RUNNER_TEMP/store" --out bids-out
+          else
+            python3 -I scripts/display_bids.py --months "${MONTHS:-recent}" --check "${CHECK:-0}" --store "$RUNNER_TEMP/store" --out bids-out
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
