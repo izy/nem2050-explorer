@@ -173,8 +173,13 @@ function drawMix(fig, data) {
 function effect(c, base) {
   return c.effect_per_mwh != null ? c.effect_per_mwh : c.average_cost_from_published - base;
 }
+// How a case measured from another names its reference: nuclear cases sit on top of the first plants;
+// C14's forecasts are measured from AEMO's final central forecast.
+function refWords(c) {
+  return c.on_top_of.kind === "demand" ? `, from ${c.on_top_of.short}` : ", on top of first plants";
+}
 function caseName(c) {
-  return c.on_top_of ? `${c.short || c.label}, on top of first plants` : (c.short || c.label);
+  return c.on_top_of ? `${c.short || c.label}${refWords(c)}` : (c.short || c.label);
 }
 // 2. All assumptions in one chart. A double-checked result is a bar from the starting cost; the rest say why
 // there is no bar yet. Each row jumps to its card.
@@ -276,7 +281,7 @@ function drawCards(data) {
         track.append(bar);
         const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` });
         const nm = el("span", { class: "nm" }, ` ${c.short || c.label}`);
-        if (c.on_top_of) nm.append(el("span", { class: "ot" }, ", on top of first plants"));
+        if (c.on_top_of) nm.append(el("span", { class: "ot" }, refWords(c)));
         lab.append(el("strong", {}, money(v, 1)), nm);
         lab.style.top = `${top - 3}px`;
         lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
@@ -304,7 +309,7 @@ function drawCards(data) {
     body.append(el("p", { class: "card-head" }, a.title));
     body.append(el("p", {}, `CSIRO: ${a.csiro}`));
     if (rw) body.append(bodyVerdict(rw, a.id));
-    r.checked.forEach((c) => body.append(caseResult(c, groups)));
+    r.checked.forEach((c) => body.append(caseResult(c, groups, a.lead, data.base.average_cost)));
     const more = el("details", { class: "more" });
     more.append(el("summary", {}, "More"));
     if (a.detail) more.append(el("p", {}, a.detail));
@@ -342,13 +347,24 @@ function fitLabels(box) {
 // One tested case: its result, how the mix moves, what it was meant to do beside what it changed,
 // and which test and model versions produced it.
 const EXPECT = { up: "cost goes up", down: "cost goes down", either: "cost could go either way" };
-function caseResult(c, groups) {
+function caseResult(c, groups, lead, base) {
   const box = el("div", { class: "case" });
   const p = el("p", { class: "result" });
-  p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
   const m = c.annual_change_m != null ? Math.abs(c.annual_change_m) : null;
   const yr = m != null
     ? `, about $${m < 950 ? `${fmt(m, 0)} million` : `${fmt(m / 1000, 1)} billion`} a year ${c.annual_change_m < 0 ? "less" : "more"}` : "";
+  if (lead === "per_mwh") {
+    // Cost per MWh first, and the change against what the case is measured from (C14).
+    p.append(el("strong", {}, `$${fmt(c.average_cost_from_published, 1)} per MWh`));
+    const t = c.on_top_of;
+    const against = t
+      ? `${signed(c.change_pct_vs_reference, 1)}% from ${t.label}, $${fmt(t.average_cost_from_published, 1)}`
+      : `${signed(c.change_pct, 1)}% from CSIRO's $${fmt(base, 1)}`;
+    p.append(document.createTextNode(` (${against}): ${c.label}${yr}.`));
+    box.append(p);
+    return caseDetails(box, c, groups);
+  }
+  p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
   if (c.on_top_of) {
     const t = c.on_top_of;
     p.append(document.createTextNode(` ${c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
@@ -357,6 +373,10 @@ function caseResult(c, groups) {
     p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
   }
   box.append(p);
+  return caseDetails(box, c, groups);
+}
+// The rest of a case's result: the mix, what it was meant to do beside what it changed, and versions.
+function caseDetails(box, c, groups) {
   // Mix: only shifts bigger than the gap two solvers can show on the same case are stated.
   const moves = c.mix_moves || [];
   if (moves.length) {
@@ -579,7 +599,9 @@ function drawMatters(fig, data) {
   const base = data.base.average_cost;
   const top = effectRows(data).filter((r) => r.status === "checked").slice(0, 8).map((r) => {
     const v = r.checked.map((c) => effect(c, base));
-    return { a: r.a, lo: Math.min(0, ...v), hi: Math.max(0, ...v), onTop: r.checked.some((c) => c.on_top_of) };
+    return { a: r.a, lo: Math.min(0, ...v), hi: Math.max(0, ...v),
+      onTop: r.checked.some((c) => c.on_top_of && c.on_top_of.kind !== "demand"),
+      fromRef: r.checked.some((c) => c.on_top_of && c.on_top_of.kind === "demand") };
   });
   if (!top.length) return;
   const narrow = window.innerWidth < 600;
@@ -595,7 +617,7 @@ function drawMatters(fig, data) {
   box.append(head);
   top.forEach((t) => {
     const row = el("a", { class: "mrow", href: `#a-${t.a.id}` });
-    row.append(el("span", { class: "mname" }, t.a.short_title + (t.onTop ? " *" : "")));
+    row.append(el("span", { class: "mname" }, t.a.short_title + (t.onTop ? " *" : "") + (t.fromRef ? " \u2020" : "")));
     const tr = el("span", { class: "mtrack" });
     if (t.lo < 0) {
       const b = el("span", { class: "tbar down" });
@@ -619,9 +641,10 @@ function drawMatters(fig, data) {
   fig.append(box);
   const notes = ["Each bar runs from the cheapest to the dearest double-checked result for that assumption, in dollars per MWh."];
   if (top.some((t) => t.onTop)) notes.push("* Its nuclear results are measured on top of building the first nuclear plants.");
+  if (top.some((t) => t.fromRef)) notes.push("\u2020 Its higher and lower forecasts are measured from AEMO's final central forecast.");
   fig.append(el("figcaption", {}, notes.join(" ")));
   fig.append(tableView("Show as a table", ["Assumption", "Cheapest, $ per MWh", "Dearest, $ per MWh"],
-    top.map((t) => [t.a.short_title + (t.onTop ? " *" : ""), money(t.lo, 1), money(t.hi, 1)])));
+    top.map((t) => [t.a.short_title + (t.onTop ? " *" : "") + (t.fromRef ? " \u2020" : ""), money(t.lo, 1), money(t.hi, 1)])));
 }
 
 // Open the assumption a link points at.

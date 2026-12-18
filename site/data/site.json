@@ -460,6 +460,7 @@
    "csiro": "7% a year, after inflation.",
    "detail": "Money to build every kind of plant costs 7% a year, after inflation.",
    "id": "C05",
+   "lead": null,
    "range_pct": [
     -29.671,
     23.905
@@ -1005,6 +1006,7 @@
    "csiro": "A fixed fossil share (30% here); no carbon price.",
    "detail": "Each scenario fixes the share of fossil-fuelled generation (30% in the 70% renewable mix). There is no carbon price.",
    "id": "C20",
+   "lead": null,
    "range_pct": [
     -0.117,
     22.143
@@ -1033,6 +1035,7 @@
      },
      "case": "low",
      "change_pct": -4.371,
+     "change_pct_vs_reference": -3.922,
      "change_per_mwh": -5.572,
      "change_record": {
       "items": [
@@ -1099,7 +1102,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1132,6 +1137,7 @@
      },
      "case": "cost_9060",
      "change_pct": -0.771,
+     "change_pct_vs_reference": -0.692,
      "change_per_mwh": -0.982,
      "change_record": {
       "items": [
@@ -1177,7 +1183,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1210,6 +1218,7 @@
      },
      "case": "high",
      "change_pct": 20.329,
+     "change_pct_vs_reference": 18.242,
      "change_per_mwh": 25.915,
      "change_record": {
       "items": [
@@ -1255,7 +1264,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants at CSIRO's costs",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -1276,6 +1287,7 @@
    "csiro": "About $9,600 per kilowatt.",
    "detail": "About $9,600 per kilowatt for a large plant in 2050, based on Korean build costs.",
    "id": "C02",
+   "lead": null,
    "range_pct": [
     -4.371,
     20.329
@@ -1566,6 +1578,7 @@
    "csiro": "No nuclear. If built, the first plant costs 120% extra.",
    "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
    "id": "C01",
+   "lead": null,
    "range_pct": [
     3.04,
     14.241
@@ -1828,6 +1841,7 @@
    "csiro": "Mid-range price, unlimited gas.",
    "detail": "A mid-range gas price, with as much gas as the model wants.",
    "id": "C13",
+   "lead": null,
    "range_pct": [
     -6.448,
     2.435
@@ -1928,6 +1942,7 @@
    "csiro": "15 regions.",
    "detail": "15 regions, so limits on power flows inside each state are counted.",
    "id": "C10",
+   "lead": null,
    "range_pct": [
     -6.361,
     -6.361
@@ -2049,6 +2064,7 @@
      },
      "case": "high",
      "change_pct": -2.255,
+     "change_pct_vs_reference": -2.023,
      "change_per_mwh": -2.874,
      "change_record": {
       "items": [
@@ -2098,7 +2114,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -2131,6 +2149,7 @@
      },
      "case": "nuclear_60",
      "change_pct": -2.054,
+     "change_pct_vs_reference": -1.843,
      "change_per_mwh": -2.618,
      "change_record": {
       "items": [
@@ -2180,7 +2199,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -2389,6 +2410,7 @@
    "csiro": "25 to 30 years.",
    "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
    "id": "C04",
+   "lead": null,
    "range_pct": [
     -6.327,
     1.46
@@ -2731,6 +2753,7 @@
    "csiro": "AEMO's published costs.",
    "detail": "AEMO's published transmission costs.",
    "id": "C11",
+   "lead": null,
    "range_pct": [
     -1.64,
     5.642
@@ -3911,6 +3934,7 @@
    "csiro": "2011, a costly year for the grid.",
    "detail": "The weather of 2011, the costliest year for the grid of 2011 to 2023 in an earlier CSIRO study.",
    "id": "C08",
+   "lead": null,
    "range_pct": [
     -5.402,
     -0.702
@@ -4013,6 +4037,7 @@
      },
      "case": "low",
      "change_pct": -3.823,
+     "change_pct_vs_reference": -3.893,
      "change_per_mwh": -4.873,
      "change_record": {
       "items": [
@@ -4068,7 +4093,9 @@
      "on_top_of": {
       "average_cost_from_published": 125.11,
       "change_pct": -1.799,
+      "kind": "demand",
       "label": "AEMO's final forecast for the same central scenario",
+      "short": "AEMO's final forecast",
       "test_id": "C14/step_final"
      },
      "record": {
@@ -4101,6 +4128,7 @@
      },
      "case": "high",
      "change_pct": 2.474,
+     "change_pct_vs_reference": 2.52,
      "change_per_mwh": 3.154,
      "change_record": {
       "items": [
@@ -4156,7 +4184,9 @@
      "on_top_of": {
       "average_cost_from_published": 125.11,
       "change_pct": -1.799,
+      "kind": "demand",
       "label": "AEMO's final forecast for the same central scenario",
+      "short": "AEMO's final forecast",
       "test_id": "C14/step_final"
      },
      "record": {
@@ -4177,6 +4207,7 @@
    "csiro": "AEMO's central forecast.",
    "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
    "id": "C14",
+   "lead": "per_mwh",
    "range_pct": [
     -3.823,
     2.474
@@ -4367,6 +4398,7 @@
    "csiro": "CSIRO's central projection.",
    "detail": "A central projection of how technology costs fall to 2050.",
    "id": "C12",
+   "lead": null,
    "range_pct": [
     -3.257,
     3.52
@@ -4716,6 +4748,7 @@
    "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
    "detail": "Coal plants can run at most 64% of the time and efficient gas plants 47%, and coal is priced at the top of CSIRO's range.",
    "id": "C09",
+   "lead": null,
    "range_pct": [
     -3.449,
     2.627
@@ -4940,6 +4973,7 @@
    "csiro": "Outside the model; their cost isn't counted.",
    "detail": "Rooftop solar and home batteries sit outside the model and their cost is not counted; 30% of home batteries help the grid for free.",
    "id": "C15",
+   "lead": null,
    "range_pct": [
     -2.415,
     1.135
@@ -4968,6 +5002,7 @@
      },
      "case": "low",
      "change_pct": 1.872,
+     "change_pct_vs_reference": 1.68,
      "change_per_mwh": 2.386,
      "change_record": {
       "items": [
@@ -5029,7 +5064,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -5062,6 +5099,7 @@
      },
      "case": "high",
      "change_pct": -0.083,
+     "change_pct_vs_reference": -0.074,
      "change_per_mwh": -0.106,
      "change_record": {
       "items": [
@@ -5127,7 +5165,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -5160,6 +5200,7 @@
      },
      "case": "world_average",
      "change_pct": 0.297,
+     "change_pct_vs_reference": 0.266,
      "change_per_mwh": 0.378,
      "change_record": {
       "items": [
@@ -5221,7 +5262,9 @@
      "on_top_of": {
       "average_cost_from_published": 141.98,
       "change_pct": 11.441,
+      "kind": "first plants",
       "label": "building the first plants",
+      "short": "first plants",
       "test_id": "C01/csiro"
      },
      "record": {
@@ -5242,6 +5285,7 @@
    "csiro": "Up to 90% of the time.",
    "detail": "Nuclear plants can run up to 90% of the time; the model decides how much.",
    "id": "C03",
+   "lead": null,
    "range_pct": [
     -0.083,
     1.872
@@ -5416,6 +5460,7 @@
    "csiro": "CSIRO's central projection.",
    "detail": "A central projection of battery and pumped hydro costs.",
    "id": "C16",
+   "lead": null,
    "range_pct": [
     -1.642,
     0.609
@@ -5658,6 +5703,7 @@
    "csiro": "No limit on how fast wind and solar go up.",
    "detail": "The model builds the whole 2050 grid at once, with no limit on how fast new wind and solar farms go up.",
    "id": "C19",
+   "lead": null,
    "range_pct": [
     0.0,
     1.521
@@ -5764,6 +5810,7 @@
    "csiro": "2-hour steps, a snapshot at the end of each.",
    "detail": "The model looks at the year in 2-hour steps, taking a snapshot of demand, wind and sunshine at the end of each step.",
    "id": "C06",
+   "lead": null,
    "range_pct": [
     -1.082,
     -1.082
@@ -6024,6 +6071,7 @@
    "csiro": "An extra cost on wind and solar farms.",
    "detail": "Wind and solar farms carry an extra cost to keep the grid stable.",
    "id": "C07",
+   "lead": null,
    "range_pct": [
     -1.071,
     1.069
@@ -6234,6 +6282,7 @@
    "csiro": "All demand met, plus a reserve.",
    "detail": "Every bit of demand is met at every moment, with a reserve on top.",
    "id": "C18",
+   "lead": null,
    "range_pct": [
     -0.2,
     0.402
@@ -6498,6 +6547,7 @@
    "csiro": "Hydrogen engines fill the gaps.",
    "detail": "Hydrogen engines fill the gaps in the most renewable mixes; new very long pumped hydro is not allowed.",
    "id": "C17",
+   "lead": null,
    "range_pct": [
     0.0,
     0.0

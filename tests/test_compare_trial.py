@@ -330,6 +330,9 @@ class OnTopDemand(OnTop):
         # annual cost in write_run is 0.99 of the objective: (30.0 - 32.0) / 32.4 of the base
         self.assertAlmostEqual(c["annual_change_pct"], (30.0 - 32.0) / 32.4 * 100, places=2)
         self.assertEqual(c["on_top_of"]["test_id"], "C08/2012")
+        self.assertEqual(c["on_top_of"]["kind"], "demand")
+        # against the reference itself: average cost is objective / 2.5e8 in write_run
+        self.assertAlmostEqual(c["change_pct_vs_reference"], (30.0 - 32.0) / 32.0 * 100, places=2)
 
     def test_refused_where_the_case_changes_more_than_the_demand(self):
         with self.assertRaisesRegex(ValueError, "more than its own change"):

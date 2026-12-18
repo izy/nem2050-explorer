@@ -743,7 +743,8 @@
           "result": "data/results/c14-demand/results.json",
           "measured_from": {
             "case": "C14:step_final",
-            "label": "AEMO's final forecast for the same central scenario"
+            "label": "AEMO's final forecast for the same central scenario",
+            "short": "AEMO's final forecast"
           },
           "short": "Lower use (219 TWh)"
         },
@@ -754,13 +755,15 @@
           "result": "data/results/c14-demand/results.json",
           "measured_from": {
             "case": "C14:step_final",
-            "label": "AEMO's final forecast for the same central scenario"
+            "label": "AEMO's final forecast for the same central scenario",
+            "short": "AEMO's final forecast"
           },
           "short": "Higher use (311 TWh)"
         }
       ],
       "detail": "AEMO's central forecast of how much electricity we'll use in 2050.",
-      "short_title": "Electricity use"
+      "short_title": "Electricity use",
+      "lead": "per_mwh"
     },
     {
       "id": "C15",
