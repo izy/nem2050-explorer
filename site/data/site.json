@@ -1941,7 +1941,7 @@
       "Solar": 17.85,
       "Wind": 48.75
      },
-     "note": "The same two steps, with 2035 on a straight line from 2025's 33% renewable (AEMO's metered output of every large power station, July 2024 to June 2025) to CSIRO's 70% in 2050. Most of the fall again comes from today's plants still open in 2050, which this run charges nothing for. At CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 1% above CSIRO's figure. This path builds about 5 GW of new ultra-supercritical black coal for 2035 (4.4 GW around Sydney, Newcastle and Wollongong and 0.8 GW in north and central Queensland), which is still standing in 2050.",
+     "note": "The same two steps, with 2035 on a straight line from 2025's 33% renewable (AEMO's metered output of every large power station, July 2024 to June 2025) to CSIRO's 70% in 2050. Most of the fall again comes from today's plants still open in 2050, which this run charges nothing for. At CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 1% above CSIRO's figure. The line fixes 2035's share from coal and gas at 52%, as CSIRO's scenarios fix their share both ways, and today's coal and gas plants still open then can supply at most about 82 of the 115 TWh that needs. So this path builds about 5 GW of new ultra-supercritical black coal for 2035 (4.4 GW around Sydney, Newcastle and Wollongong and 0.8 GW in north and central Queensland) and 3.3 GW of gas, which are still standing in 2050.",
      "record": {
       "answer": "nuc",
       "hourly_balance_worst_mw": 6e-06,
