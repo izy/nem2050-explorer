@@ -6831,7 +6831,7 @@
    "why_it_matters": "Short spikes in demand, and how batteries fill and empty over a few hours, can be missed or overstated by long steps."
   },
   {
-   "being_checked": 1,
+   "being_checked": 0,
    "cases": [
     {
      "annual_change_m": -344.0,
@@ -7078,9 +7078,9 @@
      }
     },
     {
-     "annual_change_m": -0.0,
-     "annual_change_pct": -0.0,
-     "average_cost_from_published": 127.4,
+     "annual_change_m": 3.0,
+     "annual_change_pct": 0.009,
+     "average_cost_from_published": 127.41,
      "base_emissions_mt": 55.55,
      "base_mix_share_pct": {
       "Coal": 17.58,
@@ -7092,8 +7092,8 @@
       "Wind": 50.67
      },
      "case": "inertia_allocation_flywheel",
-     "change_pct": -0.0,
-     "change_per_mwh": -0.0,
+     "change_pct": 0.009,
+     "change_per_mwh": 0.011,
      "change_record": {
       "items": [
        {
@@ -7109,7 +7109,7 @@
       "structural": false
      },
      "confidence": "checked",
-     "effect_per_mwh": 0.0,
+     "effect_per_mwh": 0.01,
      "emissions_mt": 55.55,
      "intent": {
       "expected_cost": "up",
@@ -7118,33 +7118,112 @@
      "label": "Each state must keep a minimum of inertia (the spinning mass that steadies the grid), its share of AEMO's level for a connected grid, from its own coal, gas and hydro or from flywheels on condensers already paid for ($170 per MWs a year)",
      "mix_moves": [],
      "mix_share_pct": {
-      "Coal": 17.58,
-      "Gas": 9.78,
-      "Hydro": 6.29,
+      "Coal": 17.59,
+      "Gas": 9.79,
+      "Hydro": 6.27,
       "Hydrogen": 0.0,
       "Nuclear": 0.0,
       "Solar": 15.67,
-      "Wind": 50.67
+      "Wind": 50.69
      },
      "record": {
       "answer": "nuc",
       "hourly_balance_worst_mw": 0.0,
-      "nuc_run_id": "50201496814",
+      "nuc_run_id": "50400735504",
       "summary": "NUC answer: Optimal"
      },
-     "run": "data/results/batch-n1-g1-s1-w1/results.json#C07/inertia_allocation_flywheel",
+     "run": "data/results/c07-inertia/results.json#C07/inertia_allocation_flywheel",
      "short": "Minimum inertia, flywheels",
      "trace": {
-      "model_version": "2529705de2a952dc4d7659dbfa4703cdade2b244",
-      "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
+      "model_version": "bc990813b348bddf600ba917d9a938394d15e870",
+      "test_file_version": "7cb8174d7caffc7608d75875acab2cde2d814c03",
       "test_id": "C07/inertia_allocation_flywheel"
      }
     },
     {
+     "annual_change_m": 190.0,
+     "annual_change_pct": 0.59,
+     "average_cost_from_published": 128.15,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "inertia_secure_new",
-     "confidence": "being_checked",
+     "change_pct": 0.59,
+     "change_per_mwh": 0.752,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "a minimum of inertia in each state every period (NSW 12,500, QLD 13,700, SA 5,600, TAS 3,800, VIC 15,400 MWs), met by synchronous plant or by inertia bought at 7,600 $ per MWs a year"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 5,015,533 and 3,351,220",
+       "columns added: InertiaBuyCost 5, InertiaBought 5",
+       "rows added: ConMinInertia 21,900, ConInertiaBuyCost 5"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.75,
+     "emissions_mt": 54.72,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Each state must have AEMO's secure level of inertia every period (as if it could be cut off from the rest of the grid), from the synchronous plant running there or from new synchronous condensers with flywheels at $7,600 per MWs a year."
+     },
      "label": "Each state must keep AEMO's secure level of inertia, as if cut off from the rest of the grid, from its own plant or from new condensers with flywheels ($7,600 per MWs a year)",
-     "short": "Secure inertia, new condensers"
+     "mix_moves": [
+      [
+       "Solar",
+       0.4
+      ],
+      [
+       "Coal",
+       -0.3
+      ],
+      [
+       "Gas",
+       0.3
+      ],
+      [
+       "Wind",
+       -0.2
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.23,
+      "Gas": 10.06,
+      "Hydro": 6.23,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 16.02,
+      "Wind": 50.46
+     },
+     "note": "Almost all of the rise is the condensers bought to make up each state's inertia, about $160 million a year; the mix of plant barely changes.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "50400735504",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/c07-inertia/results.json#C07/inertia_secure_new",
+     "short": "Secure inertia, new condensers",
+     "trace": {
+      "model_version": "bc990813b348bddf600ba917d9a938394d15e870",
+      "test_file_version": "7cb8174d7caffc7608d75875acab2cde2d814c03",
+      "test_id": "C07/inertia_secure_new"
+     }
     }
    ],
    "csiro": "An extra cost on wind and solar farms.",
@@ -7156,7 +7235,7 @@
     1.069
    ],
    "short_title": "Grid stability cost",
-   "tested": 4,
+   "tested": 5,
    "title": "Keeping the grid stable",
    "why_it_matters": null
   },
@@ -8196,6 +8275,15 @@
    "Wind": 0.021
   },
   "data/results/batch-r-2026-12-16/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/c07-inertia/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
