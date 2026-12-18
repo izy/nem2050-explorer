@@ -81,6 +81,7 @@ class Stats(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             raw = r2.LocalBucket(os.path.join(t, "raw"))
             make_bid_raw(raw.root)
+            self.site.put_bytes("bids/units.json", json.dumps({"latest_day": "2026-11-18", "units": {}}).encode())
             rec = stats.run(raw, self.site, os.path.join(t, "store"), os.path.join(t, "out"), None)
             self.assertEqual(rec["months"], ["2026-11"])
             idx = json.loads(self.site.get_bytes("bids/stats/index.json"))
@@ -90,6 +91,8 @@ class Stats(unittest.TestCase):
             self.assertEqual(series["series"]["2026-11"]["NSW1"]["coal"]["offered_mw"], self.units["COAL1"]["offered_mw"])
             self.assertEqual(series["gap"], ["2021-03", "2024-07"])
             self.assertTrue(build.SITE_KEYS.match("bids/stats/series.json"))
+            self.assertEqual((idx["latest_day"], series["latest_day"]), ("2026-11-18", "2026-11-18"),
+                             "the newest day with bids, so a month in progress can be called 'so far'")
 
 
 if __name__ == "__main__":

@@ -244,10 +244,17 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             for c in reg.values():
                 c["offered_mw"] = [round(v, 1) for v in c["offered_mw"]]
         series[m] = cell
+    # The newest day with bids on hand, so the pages can say a month in progress is "so far".
+    try:
+        latest_day = json.loads(site_bucket.get_bytes("bids/units.json")).get("latest_day")
+    except Exception:  # noqa: BLE001 - no bid index yet
+        latest_day = None
     site_bucket.put_bytes("bids/stats/series.json", (json.dumps({"months": on_hand, "ranges": [r[2] for r in RANGES], "built_at": built_at,
+                                                                "latest_day": latest_day,
                                                                 "gap": list(bids.GAP), "gap_note": bids.GAP_NOTE, "series": series},
                                                                separators=(",", ":")) + "\n").encode())
-    site_bucket.put_bytes("bids/stats/index.json", (json.dumps({"months": on_hand, "built_at": built_at, "ranges": [r[2] for r in RANGES]},
+    site_bucket.put_bytes("bids/stats/index.json", (json.dumps({"months": on_hand, "built_at": built_at, "ranges": [r[2] for r in RANGES],
+                                                                "latest_day": latest_day},
                                                                separators=(",", ":")) + "\n").encode())
     rec["on_hand"] = len(on_hand)
     os.makedirs(out_dir, exist_ok=True)
