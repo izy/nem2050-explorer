@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How power is offered · NEM 2050 explorer</title>
-<meta name="robots" content="noindex">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -23,8 +22,9 @@
           <li><a href="/">Right now</a></li>
           <li><a href="/prices">Prices</a></li>
           <li><a href="/links">Power flows</a></li>
+          <li><a href="/bids" aria-current="page">Bids</a></li>
           <li><a href="/publish">What we publish</a></li>
-          <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
+          <li><a href="https://gencost2050.au/">The explorer</a></li>
         </ul>
       </nav>
     </div>
@@ -32,9 +32,17 @@
 </header>
 <main class="wrap">
   <section>
+    <nav class="subnav" aria-label="Bids">
+      <ul>
+        <li><a href="/bids">A unit's bids</a></li>
+        <li><a href="/stats">Units and companies</a></li>
+        <li><a href="/offers" aria-current="page">How power is offered</a></li>
+      </ul>
+    </nav>
     <h1>How power is offered</h1>
     <p class="lead" id="headline">Loading…</p>
     <p class="muted bidwords">This shows what was offered and dispatched, as AEMO records it. It says nothing about why.</p>
+    <p class="muted">Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
     <noscript><p>This page needs JavaScript to draw its charts. The data files are under <a href="/data/bids/stats/series.json">/data/bids/stats/</a>.</p></noscript>
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Region" id="regions"></div>
@@ -48,6 +56,7 @@
       <label class="pick"><span>Fuel</span> <select id="fuel"></select></label>
     </div>
     <ul class="legend" id="key"></ul>
+    <p class="muted keynote">Below $0: most large units offer much of their output at or near the market floor to make sure they keep running; they are paid the market price, not their offer.</p>
 
     <h2 class="now-h2">Through the day</h2>
     <figure class="daychart">

@@ -296,7 +296,7 @@
   // The automatic sentences: the unit, its fuel and region, what it had on offer and how AEMO dispatched it.
   function describe(s) {
     const u = units.units[unit];
-    const name = u.station ? `${u.station} (${u.duid})` : u.duid;
+    const name = u.station ? `${NameCase.station(u.station)} (${u.duid})` : u.duid;
     const what = FUEL[u.fuel] ? `a ${FUEL[u.fuel]} unit` : "a unit";
     const where = REGIONS[u.region] || u.region, when = fmtDate(day);
     const gen = s.filter((r) => r.GEN), load = s.filter((r) => r.LOAD);
@@ -330,7 +330,7 @@
   function info() {
     const u = units.units[unit], body = $("unit-info");
     body.textContent = "";
-    const rows = [["Station", u.station || "–"], ["AEMO's unit code", u.duid], ["Region", REGIONS[u.region] || u.region],
+    const rows = [["Station", NameCase.station(u.station) || "–"], ["AEMO's unit code", u.duid], ["Region", REGIONS[u.region] || u.region],
       ["Fuel", (FUEL[u.fuel] || "other").replace(/^./, (c) => c.toUpperCase())],
       ["Type", file.demand_response ? "Demand response (registered as a load)" : TYPE[u.type] || u.type || "–"],
       ["Company", file.company || u.company || "–"]];
@@ -395,7 +395,7 @@
   async function show(sl, asked, random) {
     const ticket = ++showing;
     const u = units.units[sl];
-    $("unit").value = `${u.station || u.duid} — ${u.duid}`;
+    $("unit").value = `${NameCase.station(u.station) || u.duid} — ${u.duid}`;
     $("randomnote").hidden = !random;
     const [d, note] = choose(sl, asked);
     $("datenote").textContent = note;
@@ -482,7 +482,7 @@
   async function start() {
     key();
     units = await getJSON("/data/bids/units.json");
-    list = Object.entries(units.units).map(([sl, u]) => ({ sl, duid: u.duid.toLowerCase(), label: `${u.station || u.duid} — ${u.duid}` }))
+    list = Object.entries(units.units).map(([sl, u]) => ({ sl, duid: u.duid.toLowerCase(), label: `${NameCase.station(u.station) || u.duid} — ${u.duid}` }))
       .sort((a, b) => a.label.localeCompare(b.label));
     const dl = $("units");
     for (const { label } of list) { const o = document.createElement("option"); o.value = label; dl.appendChild(o); }
