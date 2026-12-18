@@ -1,0 +1,277 @@
+// The day chart shared by "the latest day on the grid" and the live "today so far": price on top; output by
+// fuel stacked below, with rooftop solar on top where the day has AEMO's estimate; charging and pumping
+// below zero; demand and net imports as lines. Nothing happens on hover. A "Time of day" slider (drag it,
+// or use the arrow keys) and two buttons move a dashed line, and a table under the chart gives that
+// 5-minute interval's figures, largest source first, with sources at zero greyed but kept. A missing
+// figure is a gap, never zero: a known gap in AEMO's records is shaded, and the live chart shades the
+// rest of the day as "not yet". Used as window.DayChart; no other site is contacted.
+(() => {
+  const STACK = [
+    ["coal", "Coal", "#e76624"], ["gas", "Gas", "#00a888"], ["hydro", "Hydro", "#0aac23"],
+    ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#9887ef"], ["wind", "Wind", "#338ced"],
+    ["solar", "Solar farms", "#d28e05"], ["rooftop", "Rooftop solar", "#f3cf6b"],
+  ];
+  const CHARGE = "#c9bff7";
+  const SLOTS = 288;
+  const NS = "http://www.w3.org/2000/svg";
+
+  const num = (v, dp = 0) => (v == null ? "–"
+    : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
+  const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
+  const signed = (v) => (v == null ? "–" : `${v >= 0.5 ? "+" : v <= -0.5 ? "−" : ""}${num(Math.abs(v))}`);
+
+  // The end of slot i (0 to 287, each 5 minutes from midnight) as a clock time: 12:05 am to midnight.
+  function clock(i) {
+    const m = (i + 1) * 5;
+    if (m >= 1440) return "midnight";
+    const h = Math.floor(m / 60);
+    return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  }
+
+  const hasRoof = (d) => !!(d.rooftop_solar && Array.isArray(d.rooftop_solar.mw));
+  const gapsOf = (d) => new Set(d.output_missing || []);
+
+  // Output by fuel, and charging, at slot i; null where there is no reading or AEMO's records lack it.
+  function mixAt(d, i, gaps) {
+    if (gaps.has(i)) return null;
+    const o = {};
+    for (const [k] of STACK) {
+      if (k === "rooftop") continue;
+      const v = ((d.output || {})[k] || [])[i];
+      if (v == null) return null;
+      o[k] = Math.max(0, v);
+    }
+    o.rooftop = hasRoof(d) ? Math.max(0, d.rooftop_solar.mw[Math.floor(i / 6)] || 0) : 0;
+    o.charging = Math.min(0, (d.charging || [])[i] || 0);
+    return o;
+  }
+
+  // Slots (in order) split wherever two in a row are more than `step` slots apart.
+  function groups(slots, step) {
+    const out = [];
+    for (const i of slots) {
+      const g = out[out.length - 1];
+      if (g && i - g[g.length - 1] <= step) g.push(i);
+      else out.push([i]);
+    }
+    return out;
+  }
+
+  // The figures at slot i for the table. The live chart reads output by fuel every 10 minutes (step 2),
+  // so where slot i has no reading it gives the newest one up to 10 minutes before, and says so.
+  function point(d, i, step = 1) {
+    const gaps = gapsOf(d);
+    let m = mixAt(d, i, gaps), note = "";
+    for (let k = 1; !m && k < step + 1 && i - k >= 0 && !gaps.has(i); k += 1) {
+      if ((m = mixAt(d, i - k, gaps))) note = `Output by fuel as measured at ${clock(i - k)}.`;
+    }
+    if (!m) note = gaps.has(i) ? "AEMO's records have no output figures for this interval." : "No reading of output by fuel for this time.";
+    const keys = STACK.filter(([k]) => k !== "rooftop" || hasRoof(d));
+    const total = m ? keys.reduce((a, [k]) => a + m[k], 0) : 0;
+    const rows = keys.map(([key, label, colour], order) => ({
+      key, label, colour, order, mw: m ? m[key] : null, share: m && total > 0 ? (100 * m[key]) / total : null,
+    })).sort((a, b) => (b.mw ?? -1) - (a.mw ?? -1) || a.order - b.order);
+    return {
+      time: clock(i), rows, note, price: d.price[i] ?? null, demand: d.demand[i] ?? null,
+      imports: d.net_imports[i] ?? null, charging: m ? -m.charging : null,
+    };
+  }
+
+  // The slot with the highest demand, up to `last`.
+  function peakOf(d, last) {
+    let best = -1;
+    for (let i = 0; i <= last; i += 1) if (d.demand[i] != null && (best < 0 || d.demand[i] > d.demand[best])) best = i;
+    return Math.max(0, best);
+  }
+
+  function nice(max) {
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
+    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
+    return 10 * p;
+  }
+
+  function el(name, attrs, parent) {
+    const e = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent.appendChild(e);
+    return e;
+  }
+
+  // Draws day d up to slot `last`; `step` is how many slots apart readings of output by fuel may be and
+  // still be joined; `notYet` shades the rest of the day. Returns a function that moves the dashed line.
+  function draw(svg, d, { last = SLOTS - 1, step = 1, notYet = false } = {}) {
+    svg.textContent = "";
+    // Drawn at the width it's shown at, so text stays readable on a phone.
+    const W = Math.max(320, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
+    const small = W < 600, H = small ? 470 : 520;
+    const L = small ? 52 : 64, R = 12, P0 = 30, P1 = small ? 100 : 120, M0 = P1 + 50, M1 = H - 36;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const x = (i) => L + (i * (W - L - R)) / (SLOTS - 1);
+    const gaps = gapsOf(d), roof = hasRoof(d);
+    const pSlots = [], mix = new Map();
+    for (let i = 0; i <= last; i += 1) {
+      if (d.price[i] != null) pSlots.push(i);
+      const m = mixAt(d, i, gaps);
+      if (m) mix.set(i, m);
+    }
+    // Points along a run of slots; y gets the slot and its place in the run. A run of one reading is
+    // drawn 3 px wide so it can be seen.
+    const pts = (slots, y) => (slots.length > 1 ? slots.map((i, j) => `${x(i).toFixed(1)},${y(i, j).toFixed(1)}`)
+      : [-1.5, 1.5].map((dx) => `${(x(slots[0]) + dx).toFixed(1)},${y(slots[0], 0).toFixed(1)}`));
+
+    // Price panel
+    const prices = pSlots.map((i) => d.price[i]);
+    const pmin = Math.min(0, ...prices), pmax = Math.max(1, ...prices);
+    const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (pmax - pmin || 1);
+    el("text", { x: 0, y: P0 - 14, class: "axis" }, svg).textContent = "Price, $/MWh";
+    for (const v of [pmin, pmax]) {
+      el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: "grid" }, svg);
+      el("text", { x: L - 6, y: py(v) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(v);
+    }
+    if (pmin < 0) el("line", { x1: L, x2: W - R, y1: py(0), y2: py(0), class: "zero" }, svg);
+
+    // Main panel
+    const ms = [...mix.values()];
+    const lineVals = [];
+    for (let i = 0; i <= last; i += 1) for (const v of [d.demand[i], d.net_imports[i]]) if (v != null) lineVals.push(v);
+    const top = Math.max(1, ...ms.map((m) => STACK.reduce((a, [k]) => a + m[k], 0)), ...lineVals);
+    const bottom = Math.min(0, ...ms.map((m) => m.charging), ...lineVals);
+    const tick = nice((top - bottom) / 5);
+    const hi = Math.ceil(top / tick) * tick, lo = Math.floor(bottom / tick) * tick;
+    const my = (v) => M1 - ((v - lo) * (M1 - M0)) / (hi - lo || 1);
+    for (let t = lo; t <= hi + 1e-9; t += tick) {
+      el("line", { x1: L, x2: W - R, y1: my(t), y2: my(t), class: t === 0 ? "zero" : "grid" }, svg);
+      el("text", { x: L - 6, y: my(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
+    }
+    el("text", { x: 0, y: M0 - 16, class: "axis" }, svg).textContent = "Power, MW";
+
+    // A known gap in AEMO's records: shaded across the output panel, with nothing drawn under it.
+    for (const g of groups([...gaps].sort((a, b) => a - b), 1)) {
+      const x0 = x(Math.max(0, g[0] - 1)), x1 = x(Math.min(SLOTS - 1, g[g.length - 1] + 1));
+      el("rect", { x: x0.toFixed(1), y: M0, width: Math.max(2, x1 - x0).toFixed(1), height: M1 - M0, class: "gapband" }, svg);
+    }
+    // The live chart: the rest of the day, not yet.
+    if (notYet && last < SLOTS - 1) {
+      const x0 = x(last);
+      el("rect", { x: x0.toFixed(1), y: M0, width: (W - R - x0).toFixed(1), height: M1 - M0, class: "notyet" }, svg);
+      const room = W - R - x0;
+      if (room > 60) {
+        el("text", { x: ((x0 + W - R) / 2).toFixed(1), y: ((M0 + M1) / 2).toFixed(1), class: "notyet-label", "text-anchor": "middle" }, svg)
+          .textContent = room > 160 ? "Rest of today: not yet" : "Not yet";
+      }
+    }
+
+    // Output by fuel, stacked, over each run of readings; charging and pumping below zero.
+    for (const g of groups([...mix.keys()], step)) {
+      const base = g.map(() => 0);
+      for (const [k, , colour] of STACK) {
+        if (k === "rooftop" && !roof) continue;
+        const upper = g.map((i, j) => base[j] + mix.get(i)[k]);
+        if (g.some((i) => mix.get(i)[k] > 0)) {
+          const top = pts(g, (i, j) => my(upper[j]));
+          const bot = pts(g, (i, j) => my(base[j])).reverse();
+          el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: colour, class: "area" }, svg);
+        }
+        upper.forEach((v, j) => { base[j] = v; });
+      }
+      if (g.some((i) => mix.get(i).charging < 0)) {
+        const top = pts(g, () => my(0)), bot = pts(g, (i) => my(mix.get(i).charging)).reverse();
+        el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: CHARGE, class: "area charge" }, svg);
+      }
+    }
+
+    // Lines, broken wherever a reading is missing.
+    const line = (vals, y, cls) => {
+      const slots = [];
+      for (let i = 0; i <= last; i += 1) if (vals[i] != null) slots.push(i);
+      for (const g of groups(slots, 1)) el("path", { d: `M${pts(g, (i) => y(vals[i])).join("L")}`, class: cls }, svg);
+    };
+    line(d.net_imports, my, "imports");
+    line(d.demand, my, "demand");
+    line(d.price, py, "price");
+    for (const h of small ? [6, 12, 18] : [3, 6, 9, 12, 15, 18, 21]) {
+      const i = h * 12 - 1;
+      el("line", { x1: x(i), x2: x(i), y1: M1, y2: M1 + 6, class: "grid" }, svg);
+      el("text", { x: x(i), y: M1 + 22, class: "tick", "text-anchor": "middle" }, svg).textContent = `${String(h).padStart(2, "0")}:00`;
+    }
+    const pick = el("line", { x1: 0, x2: 0, y1: P0 - 6, y2: M1, class: "pickline" }, svg);
+    return (i) => { pick.setAttribute("x1", x(i).toFixed(1)); pick.setAttribute("x2", x(i).toFixed(1)); };
+  }
+
+  // One chart and its controls, from the ids of the page's elements: chart, slider, peak, latest, time,
+  // rows, price, demand, imports, charging and note.
+  function create(ids, { step = 1, notYet = false } = {}) {
+    const $ = (k) => document.getElementById(ids[k]);
+    let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {};
+    const slider = $("slider");
+
+    function table() {
+      const p = point(data, sel, step);
+      $("time").textContent = p.time;
+      const body = $("rows");
+      body.textContent = "";
+      for (const r of p.rows) {
+        const tr = document.createElement("tr");
+        if (r.mw == null || r.mw < 0.5) tr.className = "zero";
+        const th = document.createElement("th"), sw = document.createElement("span");
+        th.scope = "row";
+        sw.className = "sw";
+        sw.style.background = r.colour;
+        th.append(sw, r.label);
+        const mw = document.createElement("td"), share = document.createElement("td");
+        mw.className = "num mw"; share.className = "num";
+        mw.textContent = num(r.mw);
+        share.textContent = r.share == null ? "–" : `${num(r.share)}%`;
+        tr.append(th, mw, share);
+        body.appendChild(tr);
+      }
+      $("price").textContent = p.price == null ? "–" : `${money(p.price)}/MWh`;
+      $("demand").textContent = p.demand == null ? "–" : `${num(p.demand)} MW`;
+      $("imports").textContent = p.imports == null ? "–" : `${signed(p.imports)} MW`;
+      $("charging").textContent = p.charging == null ? "–" : `${num(p.charging)} MW`;
+      $("note").textContent = p.note;
+      $("note").hidden = !p.note;
+    }
+
+    function select(i) {
+      sel = Math.max(0, Math.min(last, Math.round(i)));
+      slider.value = String(sel);
+      slider.setAttribute("aria-valuetext", clock(sel));
+      moveLine(sel);
+      table();
+    }
+
+    function redraw() {
+      if (!data) return;
+      moveLine = draw($("chart"), data, { last, step, notYet });
+      moveLine(sel);
+    }
+
+    slider.addEventListener("input", () => select(Number(slider.value)));
+    $("peak").addEventListener("click", () => data && select(peakOf(data, last)));
+    $("latest").addEventListener("click", () => data && select(last));
+    let t = 0;
+    window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(redraw, 150); });
+
+    return {
+      // A new day: opens on the peak-demand interval, or the latest.
+      show(d, { open = "peak", upTo = SLOTS - 1 } = {}) {
+        data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo));
+        slider.max = String(last);
+        redraw();
+        select(open === "latest" ? last : peakOf(d, last));
+      },
+      // The same day with more readings: stays on the latest if it was there, else where it was.
+      update(d, upTo) {
+        const atLatest = sel === last;
+        data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo));
+        slider.max = String(last);
+        redraw();
+        select(atLatest ? last : sel);
+      },
+      get selected() { return sel; },
+    };
+  }
+
+  window.DayChart = { STACK, SLOTS, clock, num, money, signed, groups, mixAt, gapsOf, point, peakOf, draw, create };
+})();

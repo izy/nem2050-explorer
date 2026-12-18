@@ -96,6 +96,31 @@ table.files th { color: var(--text-secondary); font-weight: 600; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; color: var(--text-primary); }
 h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height: 1.15; margin: 0 0 20px; }
 .now { padding-bottom: 32px; border-bottom: 1px solid var(--rule); }
+.daychart .pickline { stroke: #f1f3f4; stroke-width: 1.2; stroke-dasharray: 3 3; }
+.daychart .notyet { fill: #141a1e; }
+.daychart .notyet-label { fill: var(--text-secondary); font-size: 13px; }
+.sw.sw-notyet { background: #141a1e; outline: 1px solid var(--rule); }
+.linekey { margin-top: 10px; }
+.timepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 4px; }
+.timepick label { font-size: .82rem; color: var(--text-secondary); white-space: nowrap; }
+.timepick input[type=range] { flex: 1 1 160px; min-width: 140px; min-height: 44px; margin: 0; accent-color: var(--brand); }
+.timepick button { background: transparent; color: var(--text-primary); border: 1.5px solid var(--rule); font: inherit; font-size: .82rem; padding: 6px 10px; min-height: 44px; cursor: pointer; }
+.timepick button:hover, .timepick button:focus-visible { border-color: var(--brand); }
+.pointbox { display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: flex-start; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.pointtable { border-collapse: collapse; font-size: .95rem; width: 100%; max-width: 460px; }
+.pointtable caption { text-align: left; font-weight: 600; color: var(--brand); padding-bottom: 6px; }
+.pointtable th, .pointtable td { padding: 5px 16px 5px 0; border-bottom: 1px solid #1e2529; text-align: left; font-weight: 400; }
+.pointtable thead th { color: var(--text-secondary); border-bottom-color: var(--rule); padding-top: 4px; padding-bottom: 4px; }
+.pointtable .num { text-align: right; white-space: nowrap; }
+.pointtable td:last-child, .pointtable th:last-child { padding-right: 0; }
+.pointtable .mw { font-weight: 600; }
+.pointtable tr.zero { opacity: .4; }
+.pointtable .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+.pointside { display: grid; grid-template-columns: auto auto; gap: 8px 18px; font-size: .95rem; padding-top: 30px; margin: 0; }
+.pointside dt { color: var(--text-secondary); }
+.pointside dd { margin: 0; font-weight: 600; text-align: right; }
+.pointnote { margin: 8px 0 0; }
+@media (max-width: 600px) { .pointside { padding-top: 0; } .pointtable th, .pointtable td { padding-right: 10px; } }
 .daychart .gapband { fill: rgba(241, 243, 244, .14); }
 .sw.sw-gap { background: rgba(241, 243, 244, .28); }
 .now-h2 { font-size: 1.2rem; font-weight: 600; margin: 32px 0 12px; }
