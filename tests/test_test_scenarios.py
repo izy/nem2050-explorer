@@ -284,3 +284,26 @@ class NuclearStartDate(unittest.TestCase):
             self.assertEqual(set(c["intent"]["kinds"]), set(low["intent"]["kinds"]) | {"changing a limit"}, name)
             self.assertIn("changing a limit", c["intent"]["kinds"], name)
             self.assertIn("CSIRO's setting: no limit", c["note"], name)
+
+
+class NuclearWaste(unittest.TestCase):
+    """Nuclear waste and decommissioning, one way: two published fees on nuclear's running cost."""
+
+    def test_fees_and_cases(self):
+        us = 1.0 * 1.556  # US$1/MWh (1.0 mill/kWh) at the Reserve Bank's 16 Dec 2026 rate
+        se = 125.0 * 125.94 / 123.41 * 1.672 / 11.3685  # 12.5 ore/kWh, CPI Sep 2024 -> Sep 2026, SEK -> EUR -> AUD
+        self.assertAlmostEqual(us, 1.556, places=3)
+        self.assertAlmostEqual(se, 18.76, places=2)
+        T = ov.load()["tests"]
+        for test, base in (("C01", "csiro"), ("C02", "low")):
+            b = T[test]["cases"][base]
+            for key, fee in (("us", us), ("sweden", se)):
+                c = T[test]["cases"][f"{base}_waste_{key}"]
+                self.assertTrue(ov.run_ready(c))
+                self.assertEqual(c["changes"][:-1], b["changes"])
+                last = c["changes"][-1]
+                self.assertEqual((last["param"], last["index"]), ("ElecConvVariableOM", {"keys": ["NucLarge", "NucSMR"]}))
+                self.assertAlmostEqual(last["value"], 5.33 + fee, places=2)
+                self.assertEqual(c.get("model"), b.get("model"))
+                self.assertIn("can only raise the cost", c["label"])
+                self.assertEqual(c["intent"]["expected_cost"], "either")

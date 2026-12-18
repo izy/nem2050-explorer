@@ -87,6 +87,7 @@ PARAMS = {
     "FuelPrice": ("cost", "fuel price"),
     "FOAKProjCapCost": ("cost", "first-of-a-kind project cost"),
     "IBRRemediationCost": ("cost", "system strength cost"),
+    "ElecConvVariableOM": ("cost", "variable running cost"),
     "ElecConvCapCostConversion": ("cost", "annual capital charge"),
     "ElecStoCapCostConversion": ("cost", "storage annual capital charge"),
     "ElecConvEconomicLife_Yrs": ("life", "economic life"),

@@ -3657,6 +3657,122 @@
       "fossil_share": "off",
       "carbon_price": 85.0
      }
+    },
+    "csiro_waste_us": {
+     "label": "Nuclear allowed at CSIRO's costs, plus the US Nuclear Waste Fund fee on nuclear's running cost ($1.56 per MWh, from CSIRO's $5.33 to $6.89): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by the US Nuclear Waste Fund fee, $1.56 per MWh, for nuclear waste, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 6.886
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C01 csiro, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+    },
+    "csiro_waste_sweden": {
+     "label": "Nuclear allowed at CSIRO's costs, plus Sweden's fee for a new nuclear programme on nuclear's running cost ($18.76 per MWh, from CSIRO's $5.33 to $24.09): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed at CSIRO's costs, and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 24.09
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C01 csiro, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
     }
    }
   },
@@ -5889,6 +6005,150 @@
       }
      },
      "note": "No nuclear before about 2040, the other direction: the fastest published Australian programme. Frontier Economics, 'Economic analysis of including nuclear power in the NEM' (13 Dec 2024), about 1 GW in FY2036 rising to 13.3 GW by FY2049 (as reported by RenewEconomy). Expected not to bind: no run so far builds more than 4.9 GW of nuclear. CSIRO's setting: no limit."
+    },
+    "low_waste_us": {
+     "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus the US Nuclear Waste Fund fee on nuclear's running cost ($1.56 per MWh, from CSIRO's $5.33 to $6.89): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), and nuclear's running cost raised by the US Nuclear Waste Fund fee, $1.56 per MWh, for nuclear waste, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 6.886
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+    },
+    "low_waste_sweden": {
+     "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus Sweden's fee for a new nuclear programme on nuclear's running cost ($18.76 per MWh, from CSIRO's $5.33 to $24.09): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
+     "intent": {
+      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), and nuclear's running cost raised by Sweden's fee for a new nuclear programme, $18.76 per MWh, for nuclear waste and decommissioning, which CSIRO counts nothing for.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build and makes something cheaper and something dearer: so either direction",
+      "kinds": [
+       "adding an option",
+       "cost scaling",
+       "forcing a build"
+      ],
+      "written": "2026-12-18"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "NucLarge",
+       "value": 6700000.0
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "first": [
+         "NucLarge"
+        ]
+       },
+       "scale": 0.6974807412034145
+      },
+      {
+       "param": "ElecConvVariableOM",
+       "index": {
+        "keys": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "value": 24.09
+      }
+     ],
+     "requires": [],
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
     }
    }
   },
