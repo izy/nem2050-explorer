@@ -321,6 +321,14 @@
    "error_reported": -2.7745622557849457e-12
   },
   {
+   "system": "C05:r5_gas_high",
+   "solved": 28106353861.090897,
+   "repriced": 28106353859.499428,
+   "error_total": -5.662309735729579e-11,
+   "error_sums_vs_rows": -5.428946471953285e-16,
+   "error_reported": -4.7309525770635134e-11
+  },
+  {
    "system": "C02:low_r10",
    "solved": 43880014458.39806,
    "repriced": 43880014454.89406,
@@ -949,12 +957,12 @@
   {
    "system": "C05:r4_gas_15_5",
    "solved": 25478839680.825943,
-   "estimate": 25484236341.67158,
-   "from": "C05:r3_life_plus_10",
-   "error": 0.0002118095216753345,
+   "estimate": 25482909043.73724,
+   "from": "C05:r5_gas_high",
+   "error": 0.00015971539372568983,
    "reported": 25091667104.0,
-   "estimate_reported": 25097445313.11799,
-   "error_reported": 0.00023028398607549878
+   "estimate_reported": 25091886648.926613,
+   "error_reported": 8.749714624496e-06
   },
   {
    "system": "C05:r8_5_gas_11_5_life_5",
@@ -1673,7 +1681,7 @@
  "summary": {
   "self_worst": 1.505965612606885e-10,
   "held_back_worst": 0.008337791100941263,
-  "held_back_mean": 0.0016318780290527613,
+  "held_back_mean": 0.0016308088079565522,
   "held_back_count": 66,
   "lowest_total_error": -2.478910272030022e-06,
   "lowest_reported_error": -0.008337791100941263,
