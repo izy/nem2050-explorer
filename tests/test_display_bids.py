@@ -1,0 +1,241 @@
+"""The data site's bid files (scripts/display/bids.py), built from a made-up raw store: offers kept as change
+points over the calendar month's 5-minute intervals (the first morning from the trading day before), a run
+of nulls where no bid was made, band prices by trading day, dispatch targets with consumption below
+zero, two-way units' and loads' bids to consume under LOAD, prices by region, the archive's gap, slugs,
+the units index, and only listed kinds of file in the public bucket.
+"""
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from aemo import r2  # noqa: E402
+from display import bids, build  # noqa: E402
+
+NOW = datetime(2026, 12, 18, 3, 0, tzinfo=timezone.utc)
+BANDS = ", ".join(f"BANDAVAIL{k}" for k in range(1, 11))
+PRICES = ", ".join(f"PRICEBAND{k}" for k in range(1, 11))
+
+
+def make_bid_raw(root: str) -> None:
+    import duckdb
+
+    con = duckdb.connect()
+
+    def write(sql: str, table: str, part: str) -> None:
+        path = os.path.join(root, "parquet", table, "version=1", part, "data.parquet")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+    # 5-minute intervals from 31 Oct 04:05 (the trading day before 1 Nov) to 1 Dec 04:00.
+    ivals = ("SELECT TIMESTAMP '2026-10-31 04:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 31) r(i)")
+    tday = "CAST(t - INTERVAL 245 MINUTE AS DATE)"
+    lc = "TIMESTAMP '2026-12-02 00:00:00'"
+    # COAL1: 600 MW available; band 1 rises from 300 to 350 MW at the interval ending 08:25 on 1 Nov; no
+    # bid for the six intervals ending 16:45 to 17:10 on 2 Nov. BATT1 offers to generate (band 3 rising
+    # each of its first ten intervals of the month) and bids to charge. PUMP1 is a load.
+    rows = f"""
+SELECT 'COAL1' AS DUID, 'GEN' AS DIRECTION, t, 600.0 AS MAXAVAIL,
+       CASE WHEN t >= TIMESTAMP '2026-11-01 08:25:00' THEN 350.0 ELSE 300.0 END AS b1, 200.0 AS b2, 100.0 AS b3
+FROM ({ivals}) WHERE NOT (t > TIMESTAMP '2026-11-02 16:40:00' AND t <= TIMESTAMP '2026-11-02 17:10:00')
+UNION ALL SELECT 'BATT1', 'GEN', t, 100.0, 0.0, 50.0,
+       CASE WHEN t > TIMESTAMP '2026-11-01 00:00:00' AND t <= TIMESTAMP '2026-11-01 00:50:00'
+            THEN CAST(epoch(t - TIMESTAMP '2026-11-01 00:00:00') / 300 AS DOUBLE) ELSE 50.0 END FROM ({ivals})
+UNION ALL SELECT 'BATT1', 'LOAD', t, 100.0, 100.0, 0.0, 0.0 FROM ({ivals})
+UNION ALL SELECT 'PUMP1', 'LOAD', t, 200.0, 200.0, 0.0, 0.0 FROM ({ivals})
+UNION ALL SELECT 'W/HOE#1', 'GEN', t, 250.0, 250.0, 0.0, 0.0 FROM ({ivals})
+UNION ALL SELECT 'NOWHERE1', 'GEN', t, 10.0, 10.0, 0.0, 0.0 FROM ({ivals})"""
+    per = f"""SELECT {tday} AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE, DIRECTION, t AS INTERVAL_DATETIME,
+                     1 AS PERIODID, MAXAVAIL, b1 AS BANDAVAIL1, b2 AS BANDAVAIL2, b3 AS BANDAVAIL3, 0.0 AS BANDAVAIL4,
+                     0.0 AS BANDAVAIL5, 0.0 AS BANDAVAIL6, 0.0 AS BANDAVAIL7, 0.0 AS BANDAVAIL8, 0.0 AS BANDAVAIL9,
+                     0.0 AS BANDAVAIL10, {lc} AS LASTCHANGED FROM ({rows})"""
+    write(f"SELECT * FROM ({per}) WHERE SETTLEMENTDATE < DATE '2026-11-01'", "BIDPEROFFER_D", "month=2026-10")
+    write(f"SELECT * FROM ({per}) WHERE SETTLEMENTDATE >= DATE '2026-11-01'", "BIDPEROFFER_D", "month=2026-11")
+    # FCAS rows are left out
+    write(f"""SELECT DATE '2026-11-01' AS SETTLEMENTDATE, 'COAL1' AS DUID, 'RAISEREG' AS BIDTYPE, 'GEN' AS DIRECTION,
+              TIMESTAMP '2026-11-01 05:00:00' AS INTERVAL_DATETIME, 1 AS PERIODID, 9.0 AS MAXAVAIL,
+              {", ".join(f"9.0 AS BANDAVAIL{k}" for k in range(1, 11))}, {lc} AS LASTCHANGED""",
+          "BIDPEROFFER_D", "month=2026-11b")
+    # Band prices: the trading day's date in hundreds, so each day's set can be told apart.
+    days = "SELECT DATE '2026-10-31' + INTERVAL (d) DAY AS SETTLEMENTDATE FROM range(31) r(d)"
+    write(f"""SELECT CAST(SETTLEMENTDATE AS TIMESTAMP) AS SETTLEMENTDATE, u.DUID, 'ENERGY' AS BIDTYPE, u.DIRECTION,
+                     {", ".join(f"(day(SETTLEMENTDATE) * 100 + {k}) * (CASE WHEN u.DIRECTION = 'LOAD' THEN -1 ELSE 1 END) AS PRICEBAND{k}" for k in range(1, 11))},
+                     {lc} AS LASTCHANGED
+              FROM ({days}), (VALUES ('COAL1', 'GEN'), ('BATT1', 'GEN'), ('BATT1', 'LOAD'), ('PUMP1', 'LOAD'), ('W/HOE#1', 'GEN'), ('NOWHERE1', 'GEN')) u(DUID, DIRECTION)""",
+          "BIDDAYOFFER_D", "month=2026-11")
+    month = "SELECT TIMESTAMP '2026-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
+    write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, DUID, 0 AS INTERVENTION, mw AS TOTALCLEARED, {lc} AS LASTCHANGED FROM ({month}),
+              (VALUES ('COAL1', 500.0), ('PUMP1', 120.0), ('W/HOE#1', 0.0), ('OTHER9', 77.0)) u(DUID, mw)
+              UNION ALL SELECT t, 1, 'BATT1', 0, CASE WHEN t <= TIMESTAMP '2026-11-01 08:00:00' THEN -40.0 ELSE 80.0 END, {lc} FROM ({month})
+              UNION ALL SELECT TIMESTAMP '2026-11-01 00:05:00', 1, 'COAL1', 1, 999.0, {lc}""", "DISPATCHLOAD", "month=2026-11")
+    write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, r AS REGIONID, 0 AS INTERVENTION, p AS RRP, {lc} AS LASTCHANGED FROM ({month}),
+              (VALUES ('NSW1', 90.0), ('SA1', -20.5), ('QLD1', 60.0)) v(r, p)
+              UNION ALL SELECT TIMESTAMP '2026-11-01 00:05:00', 1, 'NSW1', 1, 9999.0, {lc}""", "DISPATCHPRICE", "month=2026-11")
+    write("""SELECT * FROM (VALUES ('COAL1', 'NSW1', 'GENERATOR', 'BAYS', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('BATT1', 'SA1', 'BIDIRECTIONAL', 'BIGB', 'P2', TIMESTAMP '2024-06-03', TIMESTAMP '2999-12-31'),
+                                  ('PUMP1', 'QLD1', 'LOAD', 'WIVP', 'P3', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('W/HOE#1', 'QLD1', 'GENERATOR', 'WIVH', 'P3', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
+              v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-12")
+    write(f"""SELECT * FROM (VALUES ('BAYS', 'Coal Station', {lc}), ('BIGB', 'Big Battery', {lc}), ('WIVP', 'Pumps', {lc}),
+                                   ('WIVH', 'Hydro Station', {lc})) v(STATIONID, STATIONNAME, LASTCHANGED)""", "STATION", "snapshot=2026-12")
+    write(f"""SELECT * FROM (VALUES ('P1', 'First Energy Pty Ltd', {lc}), ('P2', 'Second Storage Pty Ltd', {lc}),
+                                   ('P3', 'Third Water Pty Ltd', {lc})) v(PARTICIPANTID, NAME, LASTCHANGED)""", "PARTICIPANT", "snapshot=2026-12")
+    write("""SELECT * FROM (VALUES ('COAL1', 'G1', TIMESTAMP '2000-01-01', 1), ('BATT1', 'G2', TIMESTAMP '2000-01-01', 1),
+                                  ('W/HOE#1', 'G3', TIMESTAMP '2000-01-01', 1)) v(DUID, GENSETID, EFFECTIVEDATE, VERSIONNO)""",
+          "DUALLOC", "snapshot=2026-12")
+    write("""SELECT * FROM (VALUES ('G1', 'Black coal'), ('G2', 'Battery Storage'), ('G3', 'Hydro')) v(GENSETID, CO2E_ENERGY_SOURCE)""",
+          "GENUNITS", "snapshot=2026-12")
+
+
+def make_old_month(root: str) -> None:
+    """November 2019: no DIRECTION column, half-hourly trading prices, a load under its own DUID."""
+    import duckdb
+
+    con = duckdb.connect()
+
+    def write(sql: str, table: str, part: str) -> None:
+        path = os.path.join(root, "parquet", table, "version=1", part, "data.parquet")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+    ivals = "SELECT TIMESTAMP '2019-10-31 04:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 31) r(i)"
+    write(f"""SELECT CAST(t - INTERVAL 245 MINUTE AS DATE) AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE, t AS INTERVAL_DATETIME,
+                     1 AS PERIODID, 100.0 AS MAXAVAIL, 100.0 AS BANDAVAIL1, {", ".join(f"0.0 AS BANDAVAIL{k}" for k in range(2, 11))}
+              FROM ({ivals}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""", "BIDPEROFFER_D", "month=2019-11")
+    days = "SELECT DATE '2019-10-31' + INTERVAL (d) DAY AS SETTLEMENTDATE FROM range(31) r(d)"
+    write(f"""SELECT CAST(SETTLEMENTDATE AS TIMESTAMP) AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE,
+                     {", ".join(f"{k * 10}.0 AS PRICEBAND{k}" for k in range(1, 11))}
+              FROM ({days}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""", "BIDDAYOFFER_D", "month=2019-11")
+    month = "SELECT TIMESTAMP '2019-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
+    write(f"""SELECT t AS SETTLEMENTDATE, DUID, 0 AS INTERVENTION, 30.0 AS TOTALCLEARED FROM ({month}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""",
+          "DISPATCHLOAD", "month=2019-11")
+    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 0 AS INTERVENTION, 40.0 AS RRP FROM ({month})", "DISPATCHPRICE", "month=2019-11")
+    halves = "SELECT TIMESTAMP '2019-11-01 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48 * 30) r(i)"
+    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 42.0 AS RRP FROM ({halves})", "TRADINGPRICE", "month=2019-11")
+    write("""SELECT * FROM (VALUES ('OLDG1', 'VIC1', 'GENERATOR', 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('OLDL1', 'VIC1', 'LOAD', 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
+              v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-12")
+    write("SELECT 'S1' AS STATIONID, 'Old Station' AS STATIONNAME", "STATION", "snapshot=2026-12")
+    write("SELECT 'P1' AS PARTICIPANTID, 'Old Company' AS NAME", "PARTICIPANT", "snapshot=2026-12")
+    write("SELECT 'OLDG1' AS DUID, 'G9' AS GENSETID, TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO", "DUALLOC", "snapshot=2026-12")
+    write("SELECT 'G9' AS GENSETID, 'Brown coal' AS CO2E_ENERGY_SOURCE", "GENUNITS", "snapshot=2026-12")
+
+
+class Month(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        make_bid_raw(cls.tmp.name)
+        cls.files, cls.units, cls.skipped = bids.build_month(cls.tmp.name, "2026-11", "now", build.credit)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_one_file_per_unit_and_per_region(self):
+        self.assertEqual(sorted(self.files), ["bids/price/nsw/2026-11.json", "bids/price/qld/2026-11.json", "bids/price/sa/2026-11.json",
+                                              "bids/unit/batt1/2026-11.json", "bids/unit/coal1/2026-11.json",
+                                              "bids/unit/pump1/2026-11.json", "bids/unit/w-hoe-1/2026-11.json"])
+        self.assertEqual(self.skipped, [{"kind": "bids", "unit": "NOWHERE1", "month": "2026-11", "why": "no region in AEMO's registration records"}])
+        for k in self.files:
+            self.assertTrue(build.SITE_KEYS.match(k), k)
+
+    def test_offers_as_change_points_with_a_gap(self):
+        c = self.files["bids/unit/coal1/2026-11.json"]
+        runs = c["bids"]["GEN"]["runs"]
+        i_0825 = (8 * 60 + 25) // 5 - 1
+        gap = 288 + (16 * 60 + 45) // 5 - 1
+        self.assertEqual(runs[0], [0, 600, 300, 200, 100, 0, 0, 0, 0, 0, 0, 0], "the first morning, from the trading day before")
+        self.assertEqual(runs[1][:3], [i_0825, 600, 350])
+        self.assertEqual(runs[2], [gap] + [None] * 11, "six intervals with no bid")
+        self.assertEqual(runs[3][:3], [gap + 6, 600, 350])
+        self.assertEqual(len(runs), 4)
+        self.assertEqual((c["days"], c["first_day"], c["first_interval_end"]), (30, "2026-11-01", "2026-11-01T00:05"))
+        self.assertEqual((c["station"], c["fuel"], c["type"], c["company"], c["region"]), ("Coal Station", "coal", "GENERATOR", "First Energy Pty Ltd", "NSW1"))
+
+    def test_band_prices_by_trading_day(self):
+        p = self.files["bids/unit/coal1/2026-11.json"]["bids"]["GEN"]["prices"]
+        self.assertEqual(sorted(p)[0], "2026-10-31", "the first morning uses the trading day before")
+        self.assertEqual(p["2026-10-31"][:2], [3101, 3102])
+        self.assertEqual(p["2026-11-30"][9], 3010)
+
+    def test_targets_with_consumption_below_zero(self):
+        c = self.files["bids/unit/coal1/2026-11.json"]["target"]
+        self.assertEqual((len(c), c[0], c[-1]), (8640, 500, 500), "intervention run left out")
+        b = self.files["bids/unit/batt1/2026-11.json"]
+        self.assertEqual((b["target"][0], b["target"][95], b["target"][96]), (-40, -40, 80), "two-way units as AEMO signs them")
+        self.assertEqual(sorted(b["bids"]), ["GEN", "LOAD"])
+        self.assertEqual([r[0] for r in b["bids"]["GEN"]["runs"]][:11], list(range(11)), "band 3 rises each of the first ten intervals")
+        p = self.files["bids/unit/pump1/2026-11.json"]
+        self.assertEqual((p["target"][0], sorted(p["bids"])), (-120, ["LOAD"]), "a load's consumption turned round")
+        self.assertEqual(self.files["bids/unit/w-hoe-1/2026-11.json"]["target"][0], 0)
+
+    def test_prices_by_region(self):
+        n = self.files["bids/price/nsw/2026-11.json"]
+        self.assertEqual((len(n["price"]), n["price"][0], n["trading_price"]), (8640, 90, None))
+        self.assertEqual(self.files["bids/price/sa/2026-11.json"]["price"][5], -20.5)
+
+    def test_slugs(self):
+        self.assertEqual((bids.slug("W/HOE#1"), bids.slug("TARONG#2"), bids.slug("CALL_B_1"), bids.slug("BW01")),
+                         ("w-hoe-1", "tarong-2", "call-b-1", "bw01"))
+        self.assertEqual(self.units["w-hoe-1"]["duid"], "W/HOE#1")
+
+
+class OldMonth(unittest.TestCase):
+    def test_before_five_minute_settlement_and_a_load_without_direction(self):
+        with tempfile.TemporaryDirectory() as t:
+            make_old_month(t)
+            files, units, _ = bids.build_month(t, "2019-11", "now", build.credit)
+            v = files["bids/price/vic/2019-11.json"]
+            self.assertEqual((len(v["trading_price"]), v["trading_price"][0], v["price"][0]), (1440, 42, 40))
+            self.assertEqual(sorted(files["bids/unit/oldl1/2019-11.json"]["bids"]), ["LOAD"])
+            self.assertEqual(files["bids/unit/oldl1/2019-11.json"]["target"][0], -30)
+            self.assertEqual(sorted(files["bids/unit/oldg1/2019-11.json"]["bids"]), ["GEN"])
+            self.assertEqual(files["bids/unit/oldg1/2019-11.json"]["bids"]["GEN"]["prices"]["2019-11-01"][0], 10)
+
+
+class Run(unittest.TestCase):
+    def test_gap_months_skipped_index_and_bucket(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_bid_raw(raw.root)
+            self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {})
+            rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-06", "2026-11"], now=NOW)
+            self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 4, "price": 3}))
+            idx = json.loads(site.get_bytes("bids/units.json"))
+            self.assertEqual(sorted(idx["units"]), ["batt1", "coal1", "pump1", "w-hoe-1"])
+            self.assertEqual(idx["units"]["coal1"]["first"], "2026-11")
+            self.assertEqual(idx["gap"], ["2021-03", "2024-07"])
+            self.assertIn("no final bids for March 2021 to July 2024", idx["gap_note"])
+            self.assertTrue(all(build.SITE_KEYS.match(k) for k in site.list("")))
+
+    def test_index_lists_missing_months_but_not_the_gap(self):
+        listing = {f"bids/unit/u1/{m}.json": 1 for m in ("2021-01", "2021-02", "2024-08", "2024-10")}
+        idx = bids.index(listing, {"u1": {"duid": "U1"}}, None, "now")
+        self.assertEqual(idx["units"]["u1"]["missing"], ["2024-09"])
+
+
+class Wording(unittest.TestCase):
+    """The plan's wording rules: say what the data records, never why."""
+    MOTIVE = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
+                        r"profiteer\w*|suspicious|deliberately|in order to|to drive up prices)\b", re.I)
+
+    def test_no_motive_words_in_what_the_bid_files_say(self):
+        with tempfile.TemporaryDirectory() as t:
+            make_bid_raw(t)
+            files, _, _ = bids.build_month(t, "2026-11", "now", build.credit)
+        texts = [v for f in files.values() for k, v in f.items() if isinstance(v, str)]
+        texts += [bids.GAP_NOTE, bids.WORDS]
+        for text in texts:
+            self.assertIsNone(self.MOTIVE.search(text), text)
+        self.assertEqual(bids.WORDS, "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.")
+
+
+if __name__ == "__main__":
+    unittest.main()

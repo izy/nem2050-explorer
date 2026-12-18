@@ -1,0 +1,51 @@
+# The data site's bid files (scripts/display/bids.py): one unit's month of final bids and dispatch
+# targets, and each region's month of prices, for the bid view. Started by hand with the months
+# (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM; about a year per run, as each month's raw files are about
+# 100 MB). It reads the private bucket with the read-only key and writes only to the public bucket
+# nemdata-site; both keys are in the aemo-data environment, which only main may use. The log shows
+# counts, months and sizes, never AEMO's figures, because this repository is public.
+name: display-bids
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "Months: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM"
+        required: false
+        default: recent
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Build
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          MONTHS: ${{ inputs.months }}
+        run: python3 -I scripts/display_bids.py --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store" --out bids-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: display-bids-record
+          path: bids-out/
+          retention-days: 14
+          if-no-files-found: ignore
