@@ -67,7 +67,7 @@
 
   async function getJSON(path) {
     if (cache.has(path)) return cache.get(path);
-    const r = await fetch(path, { cache: "no-cache" });
+    const r = await fetch(path);
     if (r.status === 404) { cache.set(path, null); return null; }
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
     const j = await r.json();

@@ -12,6 +12,14 @@
 // encoded characters) fail the match and never reach the bucket. Without the bucket bound (tests),
 // every data address answers 404.
 //
+// Caching. Each file carries R2's ETag; a request whose If-None-Match names it gets 304 with no body.
+// Files are kept at Cloudflare's edge with the Cache API, keyed by the path alone (a query string can't
+// make a fresh copy), so repeat requests skip the bucket. How long a copy may be kept (cachePolicy): a
+// finished day or month (one that ended over 35 days ago, after AEMO's monthly archive has replaced
+// the daily files and the bid build has moved on) for a week in browsers and a day at the edge;
+// anything else, such as yesterday's early figures, the month in progress and the indexes, for 5
+// minutes, so the morning's rebuild shows within minutes. The live panel's files (live/) are never kept.
+//
 // Two protections for the data route: each visitor's address may make at most RATE_LIMIT requests a
 // minute (Cloudflare's rate-limit binding, SCRAPE; approximate, counted per Cloudflare location; the
 // address is used only as the counter's key and never kept), so a scrape is slowed while a person
@@ -59,7 +67,38 @@ function crossSite(request) {
   return origin && ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
 }
 
-export async function serveData(request, env, pathname) {
+// Today's date in NEM time (AEST, no daylight saving), as YYYY-MM-DD.
+const nemDate = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
+
+// The month a file's name dates it to (YYYY-MM), or null for files that aren't dated.
+export function fileMonth(key) {
+  const m = /(?:^|\/)(\d{4}-\d{2})(?:-\d{2})?\.(?:json|csv)$/.exec(key);
+  return m ? m[1] : null;
+}
+
+// Cache-Control for browsers and for the edge copy. A dated file is finished once its month ended more
+// than 35 days ago; until then it can still be rebuilt (early figures, the monthly archive, the bid
+// build's last two months).
+export function cachePolicy(key, now = Date.now()) {
+  if (key.startsWith("live/")) return null;
+  const month = fileMonth(key);
+  if (month) {
+    const end = new Date(`${month}-01T00:00:00Z`);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    const finished = Date.parse(`${nemDate(now)}T00:00:00Z`) - end.getTime() > 35 * 864e5;
+    if (finished) return { browser: "public, max-age=604800", edge: "public, max-age=86400" };
+  }
+  return { browser: "public, max-age=300", edge: "public, max-age=300" };
+}
+
+// Whether an If-None-Match header names this ETag (weak or strong, or "*").
+export function etagMatches(header, etag) {
+  if (!header || !etag) return false;
+  const bare = (t) => t.trim().replace(/^W\//, "");
+  return header.split(",").some((t) => t.trim() === "*" || bare(t) === bare(etag));
+}
+
+export async function serveData(request, env, pathname, ctx = null, now = Date.now()) {
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
   if (env.SCRAPE) {
     const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
@@ -69,19 +108,42 @@ export async function serveData(request, env, pathname) {
   if (!key || !env.SITE) return plain(404, "Not found\n", crossSite(request));
   const head = request.method === "HEAD";
   if (key === "live/now.json") return serveLive(request, env, head);
-  const object = head ? await env.SITE.head(key) : await env.SITE.get(key);
-  if (!object) return plain(404, "Not found\n", crossSite(request));
-  const headers = {
+  const policy = cachePolicy(key, now);
+  const fixed = {
     ...COMMON,
-    ...crossSite(request),
     "Content-Type": TYPES[key.slice(key.lastIndexOf(".") + 1)],
     "Content-Security-Policy": "default-src 'none'; sandbox",
-    // Day, interconnector and price files change rarely (when AEMO's monthly archive replaces the
-    // daily files); status and index files change with every build.
-    "Cache-Control": /^(day|link|price)\//.test(key) ? "public, max-age=3600" : key.startsWith("live/") ? "no-store" : "public, max-age=300",
   };
-  if (object.httpEtag) headers.ETag = object.httpEtag;
-  return new Response(head ? null : object.body, { status: 200, headers });
+  if (!policy) {  // live/: straight from the bucket, never kept
+    const object = head ? await env.SITE.head(key) : await env.SITE.get(key);
+    if (!object) return plain(404, "Not found\n", crossSite(request));
+    const headers = { ...fixed, ...crossSite(request), "Cache-Control": "no-store" };
+    if (object.httpEtag) headers.ETag = object.httpEtag;
+    return new Response(head ? null : object.body, { status: 200, headers });
+  }
+  // The edge copy, keyed by the path alone; else the bucket, kept at the edge for next time.
+  const edge = typeof caches !== "undefined" ? caches.default : null;
+  const cacheKey = new Request(`${new URL(request.url).origin}/data/${key}`, { method: "GET" });
+  let found = edge ? await edge.match(cacheKey) : null;
+  if (!found) {
+    const object = await env.SITE.get(key);
+    if (!object) return plain(404, "Not found\n", crossSite(request));
+    const kept = { ...fixed, "Cache-Control": policy.edge };
+    if (object.httpEtag) kept.ETag = object.httpEtag;
+    found = new Response(object.body, { status: 200, headers: kept });
+    if (edge) {
+      const copy = found.clone();
+      const put = edge.put(cacheKey, copy);
+      if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
+    }
+  }
+  const etag = found.headers.get("ETag");
+  const headers = { ...fixed, ...crossSite(request), "Cache-Control": policy.browser };
+  if (etag) headers.ETag = etag;
+  if (etagMatches(request.headers.get("If-None-Match"), etag)) {
+    return new Response(null, { status: 304, headers: { ...crossSite(request), "Cache-Control": policy.browser, ETag: etag, ...COMMON } });
+  }
+  return new Response(head ? null : found.body, { status: 200, headers });
 }
 
 // The live panel's figures: never cached, and any part that has grown too old served as "AEMO data
@@ -109,10 +171,10 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(tick(env, event.scheduledTime));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return health(request);
-    if (pathname === "/data" || pathname.startsWith("/data/")) return serveData(request, env, pathname);
+    if (pathname === "/data" || pathname.startsWith("/data/")) return serveData(request, env, pathname, ctx);
     return env.ASSETS.fetch(request);
   },
 };
