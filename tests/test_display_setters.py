@@ -19,8 +19,8 @@ def make_setter_raw(root: str) -> None:
 
     con = duckdb.connect()
 
-    def write(sql: str, table: str, part: str) -> None:
-        path = os.path.join(root, "parquet", table, "version=1", part, "data.parquet")
+    def write(sql: str, table: str, part: str, name: str = "data.parquet") -> None:
+        path = os.path.join(root, "parquet", table, "version=1", part, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
 
@@ -67,6 +67,24 @@ UNION ALL SELECT TIMESTAMP '2026-11-07 12:00:00', 'VIC1', 'GAS1', 'R6SE', 1.0, '
     write("""SELECT DUID, STATIONID, 'GENERATOR' AS DISPATCHTYPE, TIMESTAMP '2000-01-01' AS START_DATE, TIMESTAMP '2999-12-31' AS END_DATE
              FROM (VALUES ('HPRG1', 'HPR'), ('HPRL1', 'HPR'), ('W/HOE#1', 'WIVH'), ('PUMPL', 'WIVH'), ('SMELT1', 'SMELT'),
                           ('COAL1', 'BAYS'), ('BATT1', 'BIGB')) v(DUID, STATIONID)""", "DUDETAILSUMMARY", "snapshot=2026-12")
+    # The price flags. SA's price was changed after dispatch from 3 to 5 pm on 20 Nov (24 intervals); the
+    # market was suspended in Tasmania from 1 to 2 am on 1 Dec (12 intervals, in December's files: the
+    # trading month's last hours). NSW's flag at noon on 15 Nov is in an older copy and an intervention run
+    # only, so it doesn't count.
+    nov = "SELECT TIMESTAMP '2026-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
+    dec = "SELECT TIMESTAMP '2026-12-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(48) r(i)"
+    regions = "(VALUES ('NSW1'), ('QLD1'), ('SA1'), ('TAS1'), ('VIC1')) v(r)"
+    new = "TIMESTAMP '2026-12-05 00:00:00'"
+    write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, r AS REGIONID, 0 AS INTERVENTION, 50.0 AS RRP,
+                     CASE WHEN r = 'SA1' AND t > TIMESTAMP '2026-11-20 15:00:00' AND t <= TIMESTAMP '2026-11-20 17:00:00' THEN 1 ELSE 0 END AS APCFLAG,
+                     0 AS MARKETSUSPENDEDFLAG, {new} AS LASTCHANGED FROM ({nov}), {regions}
+              UNION ALL SELECT TIMESTAMP '2026-11-15 12:00:00', 1, 'NSW1', 1, 50.0, 1, 0, {new}""", "DISPATCHPRICE", "month=2026-11", "month__a.parquet")
+    write("""SELECT TIMESTAMP '2026-11-15 12:00:00' AS SETTLEMENTDATE, 1 AS RUNNO, 'NSW1' AS REGIONID, 0 AS INTERVENTION, 50.0 AS RRP,
+                    1 AS APCFLAG, 0 AS MARKETSUSPENDEDFLAG, TIMESTAMP '2026-11-16 00:00:00' AS LASTCHANGED""",
+          "DISPATCHPRICE", "month=2026-11", "day-2026-11-15__b.parquet")
+    write(f"""SELECT t AS SETTLEMENTDATE, 1 AS RUNNO, r AS REGIONID, 0 AS INTERVENTION, 50.0 AS RRP, 0 AS APCFLAG,
+                     CASE WHEN r = 'TAS1' AND t > TIMESTAMP '2026-12-01 01:00:00' AND t <= TIMESTAMP '2026-12-01 02:00:00' THEN 1 ELSE 0 END
+                     AS MARKETSUSPENDEDFLAG, {new} AS LASTCHANGED FROM ({dec}), {regions}""", "DISPATCHPRICE", "month=2026-12", "day-2026-12-01__c.parquet")
     # An older snapshot, which the build must not read.
     write("""SELECT 'COAL1' AS DUID, 'GX' AS GENSETID, TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO""", "DUALLOC", "snapshot=2026-10")
 
@@ -127,14 +145,22 @@ class Month(unittest.TestCase):
         self.assertEqual((q["by_hour"]["charging"][12], q["by_hour"]["charging"][13]), (100.0, 100.0), "the battery charging, then the pump")
         self.assertEqual(q["avg_offer"]["charging"], 45.0)
         s = self.reg["SA1"]
-        self.assertEqual(s["share"], {"wind": 91.67, "charging": 4.17, "loads": 4.17})
+        self.assertEqual(s["share"], {"wind": 91.64, "charging": 4.18, "loads": 4.18}, "24 adjusted intervals are left out")
 
     def test_basslink_is_its_own_group(self):
-        self.assertEqual(self.reg["TAS1"]["share"], {"hydro": 75.0, "basslink": 25.0})
+        self.assertEqual(self.reg["TAS1"]["share"], {"hydro": 75.1, "basslink": 24.9}, "12 suspended intervals left out")
+
+    def test_adjusted_and_suspended_prices_are_left_out(self):
+        self.assertEqual((self.reg["SA1"]["intervals"], self.reg["SA1"]["adjusted"]), (8616, 24), "the price changed after dispatch")
+        self.assertEqual((self.reg["TAS1"]["intervals"], self.reg["TAS1"]["adjusted"]), (8628, 12),
+                         "the market suspended in the trading month's last hours, from the next month's files")
+        self.assertEqual((self.reg["NSW1"]["intervals"], self.reg["NSW1"]["adjusted"]), (8640, 0),
+                         "a flag in an older copy or an intervention run only doesn't count")
+        self.assertEqual(self.reg["SA1"]["by_hour"]["wind"][15], 100.0)
 
     def test_gaps_reruns_and_unregistered_units(self):
         v = self.reg["VIC1"]
-        self.assertEqual((v["intervals"], v["no_offer"], v["missing"]), (8638, 1, 1))
+        self.assertEqual((v["intervals"], v["no_offer"], v["adjusted"], v["missing"]), (8638, 1, 0, 1))
         self.assertEqual(v["share"], {"coal": 99.98, "gas": 0.01, "other": 0.01}, "the re-run's gas replaces the first run's coal")
         self.assertEqual(self.info["unknown_units"], ["MYSTERY1"])
         self.assertEqual(self.reg["NSW1"]["by_hour"]["coal"][12], 100.0, "a re-run in one region leaves the others alone")
@@ -145,7 +171,7 @@ class Month(unittest.TestCase):
             mean = sum(self.reg[r]["share"].get(g, 0) for r in setters.REGIONS) / 5
             self.assertAlmostEqual(a["share"].get(g, 0), round(mean, 2), places=6, msg=g)
         self.assertAlmostEqual(sum(a["share"].values()), 100, delta=0.05)
-        self.assertEqual((a["intervals"], a["no_offer"], a["missing"]), (8640 * 5 - 2, 1, 1))
+        self.assertEqual((a["intervals"], a["no_offer"], a["adjusted"], a["missing"]), (8640 * 5 - 2 - 36, 1, 36, 1))
         self.assertEqual(a["avg_offer"]["coal"], 50.11, "pooled over every region-interval coal set the price")
         self.assertAlmostEqual(sum(v[18] for v in a["by_hour"].values()), 100, delta=0.3)
 
@@ -177,6 +203,9 @@ class Run(unittest.TestCase):
             self.assertEqual(ser["series"]["2026-11"]["TAS1"], doc["regions"]["TAS1"]["share"])
             self.assertEqual(ser["labels"]["charging"], "Charging and pumping")
             self.assertFalse(os.path.exists(os.path.join(tmp, "store", "parquet", "PRICESETTER")), "each month's raw files are removed")
+            self.assertFalse(os.path.exists(os.path.join(tmp, "store", "parquet", "DISPATCHPRICE", "version=1", "month=2026-11")))
+            self.assertEqual((doc["regions"]["TAS1"]["adjusted"], rec["months_without_price_flags"]), (12, []),
+                             "the next month's flags are read for the trading month's last hours")
             self.assertTrue(os.path.exists(os.path.join(tmp, "out", "setters-record.json")))
             # The registration read is the newest snapshot only (the older one maps COAL1 to nothing).
             self.assertEqual(doc["regions"]["NSW1"]["share"]["coal"], 96.0)

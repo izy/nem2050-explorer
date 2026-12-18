@@ -20,7 +20,10 @@ energy offers like a generator, is its own group where the AER leaves interconne
 is the five regions' shares averaged, each region weighing the same, as AEMO's quarterly figures do.
 
 Where AEMO re-ran a region's interval because its constraints couldn't all be met (an over-constrained
-re-run, OCD), the re-run's price setters are used for that region. A unit's fuel comes from AEMO's
+re-run, OCD), the re-run's price setters are used for that region. As the AER does, region-intervals whose
+price wasn't the one the offers set are left out and counted: where AEMO's DISPATCHPRICE flags the price as
+changed after dispatch (APCFLAG: administered pricing, the market price cap or floor, or a price set by
+hand) or the market as suspended (MARKETSUSPENDEDFLAG), in its pricing run (INTERVENTION 0). A unit's fuel comes from AEMO's
 registration (GENUNITS' CO2E_ENERGY_SOURCE through DUALLOC, the newest snapshot), grouped as on the rest
 of the site; a unit with no registered fuel counts as "Other". Loads are registered with no fuel, so a load
 counts as charging or pumping when it or a unit at its station (DUDETAILSUMMARY's STATIONID) is a battery
@@ -32,12 +35,14 @@ For each month (trading days, 4:05 am on the 1st to 4 am on the next month's 1st
 and region, and the whole NEM: the shares; the shares in each hour of the day (hour 0 is the intervals
 ending 12:05 to 1:00 am, NEM time); the average price of the offers that set the price, for each group
 (the offer as AEMO refers it to the region, RRNBANDPRICE, as the AER and AEMO report it); and how many
-region-intervals were counted, had no energy offer recorded as setting the price, or are missing.
+region-intervals were counted, had no energy offer recorded as setting the price, were left out as
+adjusted or suspended, or are missing.
 
     rec = run(read_bucket, site_bucket, store_dir, out_dir, months)   # months None: every month stored
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import shutil
@@ -67,9 +72,12 @@ METHOD = ("From AEMO's records of the offers that set each region's energy price
           "batteries charging and pumped hydro pumping are shown as their own group, as are other loads, and "
           "Basslink, the Victoria-Tasmania link, which makes offers like a generator. The whole NEM is the five "
           "regions' shares averaged. Where AEMO re-ran a region's interval because its constraints couldn't all "
-          "be met, the re-run's price setters are used. A unit's fuel is from AEMO's registration. The average "
+          "be met, the re-run's price setters are used. Intervals whose price AEMO changed after dispatch "
+          "(administered pricing, the market price cap or floor) or in which the market was suspended are left "
+          "out, as the AER leaves them out. A unit's fuel is from AEMO's registration. The average "
           "offer is the price of the offers that set the price, as AEMO refers them to the region.")
-SOURCE = "AEMO NEMWEB, NEMDE archive (NemPriceSetter files); registration: DUALLOC, GENUNITS, DUDETAILSUMMARY"
+SOURCE = ("AEMO NEMWEB, NEMDE archive (NemPriceSetter files); price flags: DISPATCHPRICE; "
+          "registration: DUALLOC, GENUNITS, DUDETAILSUMMARY")
 
 
 def is_basslink(duid: str) -> bool:
@@ -120,15 +128,26 @@ WHERE f.grp IN ('battery', 'hydro')""").fetchall()}
 
 def month_rows(con, root: str, m: str) -> list[tuple]:
     """The month's energy-market price-setting rows: (interval end, region, unit, dispatched market,
-    offer price at the region), with a region's over-constrained re-run in place of its first run."""
+    offer price at the region, adjusted), with a region's over-constrained re-run in place of its first run;
+    `adjusted` is true where DISPATCHPRICE flags the region-interval's price as changed after dispatch or
+    the market as suspended (False where the store has no DISPATCHPRICE for it)."""
     src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    if build.has_table(root, "DISPATCHPRICE"):
+        dp = f"""SELECT SETTLEMENTDATE AS t, REGIONID AS region,
+                        coalesce(CAST(APCFLAG AS INTEGER), 0) <> 0 OR coalesce(CAST(MARKETSUSPENDEDFLAG AS INTEGER), 0) <> 0 AS adjusted
+                 FROM read_parquet('{root}/parquet/DISPATCHPRICE/*/*/*.parquet', hive_partitioning=true, union_by_name=true)
+                 WHERE INTERVENTION = 0
+                 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {build.newest(root, 'DISPATCHPRICE')}) = 1"""
+    else:
+        dp = "SELECT NULL::TIMESTAMP AS t, NULL::VARCHAR AS region, false AS adjusted WHERE false"
     return con.execute(f"""
 WITH ps AS (SELECT PERIODID AS t, REGIONID AS region, UNIT AS unit, DISPATCHEDMARKET AS dm, CAST(RRNBANDPRICE AS DOUBLE) AS offer,
                    RUNTYPE AS rt
             FROM {src} WHERE MARKET = 'Energy'),
-ocd AS (SELECT DISTINCT t, region FROM ps WHERE rt = 'OCD')
-SELECT ps.t, ps.region, ps.unit, ps.dm, ps.offer
-FROM ps LEFT JOIN ocd o ON o.t = ps.t AND o.region = ps.region
+ocd AS (SELECT DISTINCT t, region FROM ps WHERE rt = 'OCD'),
+dp AS ({dp})
+SELECT ps.t, ps.region, ps.unit, ps.dm, ps.offer, coalesce(dp.adjusted, false)
+FROM ps LEFT JOIN ocd o ON o.t = ps.t AND o.region = ps.region LEFT JOIN dp ON dp.t = ps.t AND dp.region = ps.region
 WHERE (o.t IS NULL AND ps.rt = 'DISPATCH') OR (o.t IS NOT NULL AND ps.rt = 'OCD')""").fetchall()
 
 
@@ -137,12 +156,16 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     whole NEM's (the regions averaged). Returns (regions, info)."""
     setters: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     seen: set = set()
+    adjusted: set = set()
     unknown: set = set()
-    for t, region, unit, dm, offer in rows:
+    for t, region, unit, dm, offer, *flag in rows:
         if region not in REGIONS:
             continue
         key = (t, region)
         seen.add(key)
+        if flag and flag[0]:
+            adjusted.add(key)
+            continue
         duid = duid_of(unit)
         g = group_of(dm, duid, fuel_of, storage)
         if g is None:
@@ -155,7 +178,8 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     out = {}
     for reg in REGIONS:
         keys = [k for k in seen if k[1] == reg]
-        counted = [k for k in keys if setters.get(k)]
+        left_out = sum(1 for k in keys if k in adjusted)
+        counted = [k for k in keys if k not in adjusted and setters.get(k)]
         occ, price_sum, price_n = defaultdict(int), defaultdict(float), defaultdict(int)
         by_hour, hour_total = defaultdict(lambda: [0] * 24), [0] * 24
         for k in counted:
@@ -169,7 +193,8 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
                     price_n[g] += 1
         total = sum(occ.values())
         out[reg] = {
-            "intervals": len(counted), "no_offer": len(keys) - len(counted), "missing": max(0, days * INTERVALS_PER_DAY - len(keys)),
+            "intervals": len(counted), "no_offer": len(keys) - len(counted) - left_out, "adjusted": left_out,
+            "missing": max(0, days * INTERVALS_PER_DAY - len(keys)),
             "share": {g: round(100 * occ[g] / total, 2) for g in GROUPS if occ[g]},
             "by_hour": {g: [round(100 * by_hour[g][h] / hour_total[h], 1) if hour_total[h] else 0.0 for h in range(24)]
                         for g in GROUPS if occ[g]},
@@ -184,7 +209,7 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     pn = {g: sum(r["_n"].get(g, 0) for r in regs) for g in GROUPS}
     out["all"] = {
         "intervals": sum(out[r]["intervals"] for r in REGIONS), "no_offer": sum(out[r]["no_offer"] for r in REGIONS),
-        "missing": sum(out[r]["missing"] for r in REGIONS),
+        "adjusted": sum(out[r]["adjusted"] for r in REGIONS), "missing": sum(out[r]["missing"] for r in REGIONS),
         "share": {g: v for g, v in share.items() if v > 0},
         "by_hour": {g: v for g, v in by_hour.items() if share[g] > 0},
         "avg_offer": {g: round(psum[g] / pn[g], 2) for g in GROUPS if pn[g]},
@@ -192,6 +217,11 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     for r in REGIONS:
         out[r].pop("_sum"), out[r].pop("_n")
     return out, {"unknown_units": sorted(unknown), "rows": len(rows)}
+
+
+def next_month(m: str) -> str:
+    y, mo = map(int, m.split("-"))
+    return f"{y + (mo == 12):04d}-{mo % 12 + 1:02d}"
 
 
 def month_days(m: str) -> int:
@@ -238,15 +268,32 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         for k in keys:
             if k.split("/")[3] == newest:
                 read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+    dp_listing = read_bucket.list("parquet/DISPATCHPRICE/")
+    dp_by_month: dict[str, list[str]] = defaultdict(list)
+    for k, size in dp_listing.items():
+        parts = k.split("/")
+        if len(parts) == 5 and parts[3].startswith("month=") and k.endswith(".parquet") and size:
+            dp_by_month[parts[3].removeprefix("month=")].append(k)
     con = duckdb.connect()
     fuel_of, storage = fuels(con, store_dir)
     rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of),
-           "units_at_storage_stations": len(storage), "units_without_fuel": {}, "bytes_written": 0}
+           "units_at_storage_stations": len(storage), "units_without_fuel": {}, "months_without_price_flags": [], "bytes_written": 0}
     for m in todo:
         for k in (k for k in listing if f"/month={m}/" in k):
             read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
+        # The price flags for the month's trading days: the month and the next one's first 4 hours.
+        dp_dir = os.path.join(store_dir, "parquet", "DISPATCHPRICE")
+        for dm in (m, next_month(m)):
+            for k in dp_by_month.get(dm, []):
+                dest = os.path.join(store_dir, *k.split("/"))
+                if not os.path.exists(dest):
+                    read_bucket.download(k, dest)
         doc, info = build_month(con, store_dir, m, fuel_of, built_at, storage)
         shutil.rmtree(os.path.join(store_dir, "parquet", TABLE), ignore_errors=True)
+        for folder in glob.glob(os.path.join(dp_dir, "*", f"month={m}")):
+            shutil.rmtree(folder, ignore_errors=True)
+        if not dp_by_month.get(m):
+            rec["months_without_price_flags"].append(m)
         if not doc:
             continue
         blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
@@ -257,7 +304,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             rec["units_without_fuel"][m] = len(info["unknown_units"])
         a = doc["regions"]["all"]
         print(f"  {m}: {a['intervals']} region-intervals counted, {a['no_offer']} with no energy offer recorded as setting "
-              f"the price, {a['missing']} missing; {len(info['unknown_units'])} units without a registered fuel", flush=True)
+              f"the price, {a['adjusted']} left out as adjusted or suspended, {a['missing']} missing; "
+              f"{len(info['unknown_units'])} units without a registered fuel", flush=True)
     on_hand = sorted(k[len("setters/"):-5] for k in site_bucket.list("setters/") if build.MONTH.match(k[len("setters/"):-5]))
     series = {}
     for m in on_hand:
