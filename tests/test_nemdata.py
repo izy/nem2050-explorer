@@ -480,8 +480,11 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
 
 HARNESS = r"""
 import worker, { dataKey } from "%s";
+// A file dated this month (NEM time), still being rebuilt, and one from a finished month.
+const thisMonth = new Date(Date.now() + 36e6).toISOString().slice(0, 7);
 const objects = {
   "status.json": "{\"ok\":true}", "day/nsw/2026-11-30.json": "{}", "img/a.png": "PNG",
+  [`day/nsw/${thisMonth}-01.json`]: "{\"day\":1}", "bids/unit/bw01/2014-08.json": "{\"unit\":1}", "live/day/nsw/2026-12-19.json": "{}",
   "evil.html": "<script>alert(1)</script>", "x.svg": "<svg/>", "Status.json": "{}", "a.b.json": "{}",
   "live/now.json": JSON.stringify({ price_demand: { interval: "2020-01-01T00:05", regions: { nsw: { price: 50 } } } }),
 };
@@ -492,8 +495,18 @@ const SITE = {
 };
 const passed = [];
 const ASSETS = { fetch: async (r) => { passed.push(new URL(r.url).pathname); return new Response("the 404 page", { status: 404 }); } };
-async function call(path, method = "GET", env = { SITE, ASSETS }) {
-  const res = await worker.fetch(new Request("https://nemdata.test" + path, { method }), env);
+// Cloudflare's edge cache, as a map from address to response; a context that waits for its writes.
+const edgeStore = new Map();
+let lookups = 0;
+globalThis.caches = { default: {
+  async match(req) { lookups += 1; const r = edgeStore.get(typeof req === "string" ? req : req.url); return r ? r.clone() : undefined; },
+  async put(req, res) { edgeStore.set(typeof req === "string" ? req : req.url, res.clone()); },
+} };
+const waits = [];
+const ctx = { waitUntil: (p) => waits.push(p) };
+async function call(path, method = "GET", env = { SITE, ASSETS }, headers = {}) {
+  const res = await worker.fetch(new Request("https://nemdata.test" + path, { method, headers }), env, ctx);
+  await Promise.all(waits);
   const h = (k) => res.headers.get(k);
   return { path, method, status: res.status, body: await res.text(), type: h("content-type"),
            nosniff: h("x-content-type-options"), csp: h("content-security-policy"), robots: h("x-robots-tag"),
@@ -515,21 +528,36 @@ const origins = { explorer: await from("https://gencost2050.au"), itself: await 
 // Rate limit: a counter that refuses after two requests from one address, before the bucket is asked.
 const counts = {};
 const SCRAPE = { async limit({ key }) { counts[key] = (counts[key] || 0) + 1; return { success: counts[key] <= 2 }; } };
-const before = asked.length;
+const before = asked.length + lookups;
 const limited = [];
 for (let i = 0; i < 3; i++) {
   const res = await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: { "CF-Connecting-IP": "203.0.113.9" } }), { SITE, ASSETS, SCRAPE });
   limited.push({ status: res.status, retry: res.headers.get("retry-after") });
 }
 const other = await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: { "CF-Connecting-IP": "203.0.113.10" } }), { SITE, ASSETS, SCRAPE });
-const askedWhileLimited = asked.length - before;
+const askedWhileLimited = asked.length + lookups - before;
 results.push(await call("/data/status.json", "POST"));
 results.push(await call("/data/status.json", "HEAD"));
 results.push(await call("/health", "POST"));
 const unbound = await call("/data/status.json", "GET", { ASSETS });
 const live = await call("/data/live/now.json");
+// Caching: a second read comes from the edge, not the bucket; If-None-Match with the ETag gets 304; the
+// live panel's files are read from the bucket every time and never kept.
+const caching = {};
+for (const [name, path] of [["finished", "/data/bids/unit/bw01/2014-08.json"], ["current", `/data/day/nsw/${thisMonth}-01.json`],
+                            ["index", "/data/status.json"], ["live", "/data/live/day/nsw/2026-12-19.json"]]) {
+  const key = path.slice("/data/".length), n0 = asked.filter((k) => k === key).length;
+  const first = await call(path), again = await call(path + "?bust=1");
+  const fresh = await call(path, "GET", { SITE, ASSETS }, { "If-None-Match": first.etag });
+  const weak = await call(path, "GET", { SITE, ASSETS }, { "If-None-Match": `"zz", W/${first.etag}` });
+  const stale = await call(path, "GET", { SITE, ASSETS }, { "If-None-Match": '"old"' });
+  const head = await call(path, "HEAD");
+  caching[name] = { first: [first.status, first.cache, first.etag, first.body], again: [again.status, again.body],
+    fresh: [fresh.status, fresh.body, fresh.cache, fresh.etag], weak: weak.status, stale: [stale.status, stale.body], head: [head.status, head.body],
+    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path) };
+}
 process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
-  origins, limited, otherAddress: other.status, askedWhileLimited, live }));
+  origins, limited, otherAddress: other.status, askedWhileLimited, live, caching, thisMonth }));
 """
 
 SERVED = {"/data/status.json": "application/json; charset=utf-8",
@@ -563,13 +591,43 @@ class Routes(unittest.TestCase):
             self.assertEqual(x["csp"], "default-src 'none'; sandbox", path)
             self.assertTrue(x["robots"].startswith("noindex"), path)
             self.assertEqual(x["etag"], '"e1"', path)
-            self.assertEqual(x["cache"], "public, max-age=3600" if path.startswith(("/data/day/", "/data/link/", "/data/price/")) else "public, max-age=300", path)
+            self.assertEqual(x["cache"], "public, max-age=300", path)
+
+    def test_caching(self):
+        c = self.r["caching"]
+        # A finished month's file: a week in browsers; the edge answers the second read and any query
+        # string; a matching ETag (strong, weak or in a list) gets 304 with no body.
+        f = c["finished"]
+        self.assertEqual(f["first"], [200, "public, max-age=604800", '"e1"', '{"unit":1}'])
+        self.assertEqual(f["again"], [200, '{"unit":1}'])
+        self.assertEqual(f["fresh"], [304, "", "public, max-age=604800", '"e1"'])
+        self.assertEqual((f["weak"], f["stale"], f["head"]), (304, [200, '{"unit":1}'], [200, ""]))
+        self.assertEqual(f["bucketReads"], 1, "read from the bucket once, then from the edge")
+        self.assertTrue(f["kept"])
+        # This month's file and the indexes: 5 minutes, so the morning's rebuild shows quickly.
+        for name in ("current", "index"):
+            self.assertEqual(c[name]["first"][1], "public, max-age=300", name)
+            self.assertEqual(c[name]["fresh"][0], 304, name)
+            self.assertLessEqual(c[name]["bucketReads"], 1, name)  # the index was already at the edge from earlier reads
+        # The live panel's files: never kept, read from the bucket every time.
+        live = c["live"]
+        self.assertEqual(live["first"][1], "no-store")
+        self.assertFalse(live["kept"])
+        self.assertEqual(live["bucketReads"], 6)
+
+    def test_page_scripts_use_the_browser_cache(self):
+        for js in sorted((PUBLIC / "assets").glob("*.js")):
+            text = js.read_text(encoding="utf-8")
+            self.assertNotIn('cache: "no-cache"', text, js.name)
+            if js.name == "now.js":
+                self.assertEqual(text.count('{ cache: "no-store" }'), 2, "the live panel's files are fetched fresh every time")
 
     def test_anything_else_refused_without_asking_the_bucket(self):
         for path in REFUSED:
             x = self.by[(path, "GET")]
             self.assertEqual((x["status"], x["type"]), (404, "text/plain; charset=utf-8"), path)
-        self.assertEqual(sorted(set(self.r["asked"])), ["day/nsw/2026-11-30.json", "img/a.png", "live/now.json", "live/status.json", "status.json"])
+        self.assertEqual(sorted(set(self.r["asked"])), sorted(["bids/unit/bw01/2014-08.json", "day/nsw/2026-11-30.json", f"day/nsw/{self.r['thisMonth']}-01.json",
+                                                              "img/a.png", "live/day/nsw/2026-12-19.json", "live/now.json", "live/status.json", "status.json"]))
         self.assertIsNone(self.r["deep"], "no more than six folders deep")
 
     def test_dot_segments_leave_the_data_route(self):
