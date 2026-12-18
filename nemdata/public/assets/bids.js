@@ -419,8 +419,40 @@
     $("next").disabled = day >= lastDayOf(ms);
     $("download").href = `/data/bids/unit/${sl}/${m}.json`;
     $("download-price").href = file.price_file;
+    offerCsv();
     moveLine = draw(current);
     select(highest());
+  }
+
+  // This day as a CSV made in the page from the files already loaded: each 5-minute interval's price,
+  // dispatch target, revenue so far, and for each direction the maximum availability and each band's
+  // price and megawatts, as AEMO records them.
+  let csvUrl = null;
+  function offerCsv() {
+    const dirs = Object.keys(DIRS).filter((d) => file.bids[d]);
+    const word = (d) => (d === "LOAD" ? "to consume" : file.demand_response ? "to reduce demand" : "to generate");
+    const head = ["interval end (NEM time)", "price $/MWh", "dispatch target MW", "estimated market revenue so far $"];
+    for (const d of dirs) {
+      head.push(`maximum availability ${word(d)} MW`);
+      for (let k = 1; k <= 10; k += 1) head.push(`band ${k} price ${word(d)} $/MWh`, `band ${k} ${word(d)} MW`);
+    }
+    const base = dayStart(), next = addDays(day, 1), rows = [];
+    for (let j = 0; j < SLOTS; j += 1) {
+      const m = (j + 1) * 5, end = m >= 1440 ? `${next} 00:00` : `${day} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      const r = current[j], row = [end, r.price, r.target, r.revenue == null ? null : Math.round(r.revenue)];
+      for (const d of dirs) {
+        const o = offer(d, base + j);
+        row.push(o ? o.max : null);
+        for (let k = 0; k < 10; k += 1) row.push(o ? o.bands[k][0] : null, o ? o.bands[k][1] : null);
+      }
+      rows.push(row);
+    }
+    const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const text = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    if (csvUrl) URL.revokeObjectURL(csvUrl);
+    csvUrl = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    $("bid-csv").href = csvUrl;
+    $("bid-csv").download = `nem-bids-${unit}-${day}.csv`;
   }
 
   function key() {
