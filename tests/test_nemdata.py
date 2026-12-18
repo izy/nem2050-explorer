@@ -109,13 +109,15 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html", "publish.html", "stats.html"])
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html", "publish.html",
+                                                   "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
             self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
-                   "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"]}.get(p.name, [])
+                   "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
+                   "setters.html": ["setters.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
@@ -166,6 +168,34 @@ class Pages(unittest.TestCase):
                                                                                   "offers": "How power is offered"}[page]], page)
             self.assertLess(html.index('class="subnav"'), html.index("<h1>"), page)
 
+    def test_the_price_pages_share_one_menu_item_and_their_own_tabs(self):
+        for page, current in (("prices", "Wholesale prices"), ("setters", "Who set the price")):
+            html = (PUBLIC / f"{page}.html").read_text(encoding="utf-8")
+            nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
+            self.assertIn('<a href="/prices" aria-current="page">Prices</a>', nav, page)
+            sub = html[html.index('<nav class="subnav" aria-label="Prices">'):]
+            sub = sub[:sub.index("</nav>")]
+            self.assertEqual(re.findall(r'href="([^"]+)"', sub), ["/prices", "/setters"], page)
+            self.assertEqual(re.findall(r'aria-current="page">([^<]+)<', sub), [current], page)
+            self.assertLess(html.index('class="subnav"'), html.index("<h1>"), page)
+
+    def test_who_set_the_price_says_what_not_why_and_names_no_company(self):
+        motive = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
+                            r"profiteer\w*|suspicious|deliberately|in order to|to drive up prices)\b", re.I)
+        html = (PUBLIC / "setters.html").read_text(encoding="utf-8")
+        js = (PUBLIC / "assets" / "setters.js").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts" / "display" / "setters.py").read_text(encoding="utf-8")
+        for name, text in (("setters.html", html), ("setters.js", js), ("setters.py", builder)):
+            self.assertIsNone(motive.search(text), name)
+        self.assertIn('<p class="muted bidwords">This shows which offers set the price, as AEMO records them. It says nothing about why.</p>', html)
+        self.assertIn('<a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>', html)
+        for word in ("company", "participant", "duid", "station", ".unit"):
+            self.assertNotIn(word, js.lower(), "fuels and regions only: no company, station or unit")
+        for word in ("pointermove", "mousemove", "mouseover", "onpointer"):
+            self.assertNotIn(word, js, "no hover")
+        self.assertIn("Basslink", html)
+        self.assertIn("within one percentage point", html, "the cross-check with AEMO's own figures is stated")
+
     def test_the_bid_pages_carry_the_corrections_address_and_their_plain_lines(self):
         for page in ("bids.html", "stats.html", "offers.html", "publish.html"):
             self.assertIn('<a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>', (PUBLIC / page).read_text(encoding="utf-8"), page)
@@ -201,7 +231,8 @@ process.stdout.write(JSON.stringify({
     def test_what_we_publish_lists_every_kind_of_file(self):
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
-                     "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json"):
+                     "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json",
+                     "/data/setters/&lt;month&gt;.json", "/data/setters/series.json"):
             self.assertIn(name, html)
         for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)

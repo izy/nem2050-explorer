@@ -81,6 +81,8 @@ section > p { max-width: 72ch; }
 .legend .ln-price { border-top-color: var(--brand); }
 /* Charging and pumping: the batteries colour with stripes, as on the chart */
 .sw.sw-charge { background: repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px); }
+/* Other loads, on "who set the price": the Other colour with the same stripes */
+.sw.sw-loads { background: repeating-linear-gradient(45deg, #8a8f93 0 4px, #0d0f10 4px 6px); }
 .daychart .pline { fill: none; stroke-width: 1.4; }
 .daychart .pline-avg { stroke-width: 1; opacity: .85; }
 .daychart .pline-week { stroke-width: 2.2; }

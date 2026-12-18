@@ -49,6 +49,8 @@
         <tr><td><code>/data/bids/price/&lt;region&gt;/&lt;month&gt;.json</code></td><td>One region's 5-minute price for the bid pages, and before October 2021 the half-hourly trading price units were paid.</td><td>July 2009, except March 2021 to July 2024</td><td>about 60 KB</td></tr>
         <tr><td><code>/data/bids/stats/&lt;month&gt;.json</code></td><td>One month's figures for every unit and company, for "units and companies": energy dispatched, average price received, estimated market revenue, megawatts offered in each price range, and the megawatts on offer by hour of the day. A month in progress says what it covers.</td><td>July 2009, except March 2021 to July 2024</td><td>130 to 320 KB</td></tr>
         <tr><td><code>/data/bids/stats/series.json</code></td><td>Every month's megawatts on offer in each price range and energy dispatched, by region and fuel, for "how power is offered".</td><td>July 2009, except March 2021 to July 2024</td><td>about 410 KB</td></tr>
+        <tr><td><code>/data/setters/&lt;month&gt;.json</code></td><td>One month of who set the price, for each region and the NEM: how often each fuel's offers set the price, the same for each hour of the day, the average offer when setting it, and how many 5-minute intervals were counted or left out.</td><td>July 2009</td><td>about 10 KB</td></tr>
+        <tr><td><code>/data/setters/series.json</code></td><td>Every month's shares by fuel, for each region and the NEM, for "who set the price" month by month.</td><td>July 2009</td><td>about 140 KB</td></tr>
         <tr><td><code>/data/index.json</code></td><td>Which days and months are on hand: the first, the last and any missing.</td><td></td><td>small</td></tr>
         <tr><td><code>/data/status.json</code></td><td>When the files were last built, the newest complete day, and how many files of each kind there are.</td><td></td><td>small</td></tr>
       </tbody>
@@ -63,6 +65,7 @@
       <li>Each month is replaced again from AEMO's monthly archive, 11 to 28 days after the month ends. That is when rooftop solar arrives.</li>
       <li>Interconnector flows run about two days behind, as AEMO publishes no early figures for them.</li>
       <li>Bids and their figures for this month and last month are rebuilt every morning too, from AEMO's final bids, which run to 4 am on the day before (the end of AEMO's trading day).</li>
+      <li>Who set the price is added a month at a time, after AEMO publishes its price-setter records, 2 to 6 weeks after each month ends.</li>
       <li>The grid right now updates every 5 minutes, and the mix of fuels about every 10 minutes.</li>
       <li>Every page shows a banner if the newest day is more than 3 days old.</li>
       <li>Your browser may keep a file from a finished month (one that ended more than 35 days ago) for up to a week, and any other file for up to 5 minutes; the grid right now is never kept.</li>
@@ -73,6 +76,7 @@
       <li>AEMO's raw tables, whole or in part: they stay in a private store. AEMO publishes them itself on NEMWEB.</li>
       <li>Bids in bulk: the bid files hold one unit's month each. For AEMO's bids in bulk, NEMWEB is the place.</li>
       <li>Anything about why a unit bid as it did. The bid pages show what was offered and dispatched, as AEMO records it.</li>
+      <li>Who set the price by company or by unit: those files count fuels and regions only.</li>
       <li>Anything about visitors. There are no cookies and no visitor counts. Each visitor's address is used only to count requests for the rate limit below, and isn't kept.</li>
     </ul>
 
