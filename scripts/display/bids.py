@@ -20,6 +20,7 @@ files and the unit's details table, never in a headline or sentence (display pla
 """
 from __future__ import annotations
 
+import glob
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -59,9 +60,27 @@ def bounds(m: str) -> tuple[datetime, datetime]:
     return start, nxt
 
 
+# Registration tables whose names are taken as they stood in each month (a station or a company can be
+# renamed, and a participant's name can change hands with it); the rest come from the newest snapshot,
+# whose dated rows already say who was registered when.
+NAMED_AS_AT = ("STATION", "PARTICIPANT")
+
+
+def pick_snapshot(snaps, m: str) -> str | None:
+    """The month's own snapshot of a registration table, else the first after it, else the newest."""
+    snaps = sorted(snaps)
+    if not snaps:
+        return None
+    if m in snaps:
+        return m
+    later = [x for x in snaps if x > m]
+    return later[0] if later else snaps[-1]
+
+
 def raw_keys(listing: dict[str, int], months: list[str]) -> dict[str, int]:
     """The raw files a bid build needs: bids for each month and the one before (its first morning belongs
-    to the trading day before), dispatch and prices for each month, the standing tables' newest snapshot."""
+    to the trading day before), dispatch and prices for each month, the standing tables' newest snapshot,
+    and for station and company names the snapshot for each month (see pick_snapshot)."""
     months = [m for m in months if not in_gap(m)]
     bid_months = set(months) | {prev_month(m) for m in months}
     want, snaps = {}, {}
@@ -77,10 +96,13 @@ def raw_keys(listing: dict[str, int], months: list[str]) -> dict[str, int]:
                 continue
             want[key] = size
         elif parts[1] in STANDING_TABLES and parts[3].startswith("snapshot="):
-            snaps[parts[1]] = max(snaps.get(parts[1], ""), parts[3])
+            snaps.setdefault(parts[1], set()).add(parts[3].removeprefix("snapshot="))
+    keep = {t: {max(v)} for t, v in snaps.items()}
+    for t in NAMED_AS_AT:
+        keep.setdefault(t, set()).update(x for x in (pick_snapshot(snaps.get(t, ()), m) for m in months) if x)
     for key, size in listing.items():
         parts = key.split("/")
-        if len(parts) == 5 and parts[1] in STANDING_TABLES and parts[3] == snaps.get(parts[1]) and size:
+        if len(parts) == 5 and parts[1] in STANDING_TABLES and parts[3].removeprefix("snapshot=") in keep.get(parts[1], ()) and size:
             want[key] = size
     return want
 
@@ -161,16 +183,20 @@ WITH dp AS (
 """
 
 
-def units_sql(root: str, m: str, newest_st: str, newest_pa: str, fuel_expr: str) -> str:
-    """Each unit's registration as it stood at the end of the month."""
+def units_sql(root: str, m: str, newest_st: str, newest_pa: str, fuel_expr: str, st_snap: str | None = None,
+              pa_snap: str | None = None) -> str:
+    """Each unit's registration as it stood at the end of the month: who was registered from AEMO's dated
+    rows, and the station's and company's names from the month's own snapshot where there is one."""
     _, e = bounds(m)
+    st_where = f"WHERE CAST(snapshot AS VARCHAR) = '{st_snap}'" if st_snap else ""
+    pa_where = f"WHERE CAST(snapshot AS VARCHAR) = '{pa_snap}'" if pa_snap else ""
     return f"""
 WITH dds AS (
   SELECT DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID FROM {_p(root, 'DUDETAILSUMMARY')}
   WHERE START_DATE < TIMESTAMP '{e}'
   QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
-st AS (SELECT STATIONID, STATIONNAME FROM {_p(root, 'STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {newest_st}) = 1),
-pa AS (SELECT PARTICIPANTID, NAME FROM {_p(root, 'PARTICIPANT')} QUALIFY row_number() OVER (PARTITION BY PARTICIPANTID {newest_pa}) = 1),
+st AS (SELECT STATIONID, STATIONNAME FROM {_p(root, 'STATION')} {st_where} QUALIFY row_number() OVER (PARTITION BY STATIONID {newest_st}) = 1),
+pa AS (SELECT PARTICIPANTID, NAME FROM {_p(root, 'PARTICIPANT')} {pa_where} QUALIFY row_number() OVER (PARTITION BY PARTICIPANTID {newest_pa}) = 1),
 gens AS (
   SELECT DUID, GENSETID FROM {_p(root, 'DUALLOC')}
   QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
@@ -217,8 +243,11 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
     info = {}
     if all(build.has_table(root, t) for t in ("DUDETAILSUMMARY", "STATION", "PARTICIPANT", "DUALLOC", "GENUNITS")):
         fuel_expr = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
+        snap = {t: pick_snapshot({os.path.basename(x).removeprefix("snapshot=") for x in glob.glob(os.path.join(root, "parquet", t, "version=*", "snapshot=*"))}, m)
+                for t in NAMED_AS_AT}
         for duid, reg, dtype, station, pid, pname, grp in con.execute(units_sql(
-                root, m, build.newest(root, "STATION"), build.newest(root, "PARTICIPANT"), fuel_expr)).fetchall():
+                root, m, build.newest(root, "STATION"), build.newest(root, "PARTICIPANT"), fuel_expr,
+                snap["STATION"], snap["PARTICIPANT"])).fetchall():
             info[duid] = {"region": reg, "type": (dtype or "GENERATOR").upper(), "station": station, "participant": pid,
                           "company": pname, "fuel": grp}
 
