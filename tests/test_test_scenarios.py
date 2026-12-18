@@ -54,7 +54,7 @@ class Definitions(unittest.TestCase):
                 self.assertIsInstance(c["requires"], list)
                 if ov.run_ready(c):
                     ready += 1
-                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("regions") or c.get("demand"),
+                    self.assertTrue(c["changes"] or c.get("weather_year") or c.get("weather_years") or c.get("model") or c.get("traces") or c.get("regions") or c.get("demand") or c.get("pathway"),
                                     f"{tid} {name} changes nothing")
                 if c.get("demand"):
                     import demand
