@@ -252,7 +252,7 @@ console.log(JSON.stringify({
   at2: C.point(d, 2, 3), at3: C.point(d, 3, 3), at5: C.point(d, 5, 3), gap4: C.point(g, 4, 3), day3: C.point(d, 3, 0),
   back2: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 3),
   back3: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 2),
-  peak: C.peakOf(d, 9), peakTo6: C.peakOf(d, 6),
+  peak: C.peakOf(d, 9), peakTo6: C.peakOf(d, 6), fuels: C.fuelsOf(d, 9).map((f) => f.key), fuelsTo1: C.fuelsOf(d, 1).length,
   money: [C.money(-46.77), C.money(3)], signed: [C.signed(-40), C.signed(30), C.signed(0)],
 }));
 """
@@ -260,14 +260,18 @@ console.log(JSON.stringify({
         self.assertEqual(out["groups"], [[[0, 2, 4], [8]], [[0, 1, 2], [4]]])
         self.assertEqual(out["clock"], ["12:05 am", "1:00 am", "12:00 pm", "1:00 pm", "midnight"])
         a = out["at2"]
-        self.assertEqual([r["label"] for r in a["rows"]][:3], ["Coal", "Wind", "Solar farms"], "largest first")
-        self.assertEqual([(r["mw"], round(r["share"])) for r in a["rows"][:3]], [(600, 60), (300, 30), (100, 10)])
-        self.assertEqual([r["mw"] for r in a["rows"][3:]], [0, 0, 0, 0], "sources at zero are kept")
+        self.assertEqual([r["label"] for r in a["rows"]], ["Solar farms", "Wind", "Batteries", "Other", "Hydro", "Gas", "Coal"],
+                         "stacking order, top of the stack first")
+        by = {r["label"]: r for r in a["rows"]}
+        self.assertEqual([(by[k]["mw"], round(by[k]["share"])) for k in ("Coal", "Wind", "Solar farms")], [(600, 60), (300, 30), (100, 10)])
+        self.assertEqual([by[k]["mw"] for k in ("Batteries", "Other", "Hydro", "Gas")], [0, 0, 0, 0], "sources at zero are kept")
+        self.assertEqual(out["fuels"], ["solar", "wind", "coal", "charging"], "the key: the day's fuels, top of the stack first")
+        self.assertEqual(out["fuelsTo1"], 4, "up to the slot asked for")
         self.assertNotIn("Rooftop solar", [r["label"] for r in a["rows"]], "no rooftop row without AEMO's estimate")
         self.assertEqual((a["price"], a["demand"], a["imports"], a["charging"], a["note"]), (48, 1002, 30, 20, ""))
         self.assertEqual(out["at3"]["note"], "Output by fuel as measured at 12:15 am.", "between readings, the one 5 minutes before")
         self.assertEqual(out["at3"]["imports"], -40)
-        self.assertEqual((out["at5"]["price"], out["at5"]["rows"][0]["mw"]), (None, 600), "a missed run: no price, never zero")
+        self.assertEqual((out["at5"]["price"], out["at5"]["rows"][-1]["mw"]), (None, 600), "a missed run: no price, never zero")
         self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:35 am.", "the live chart looks up to 15 minutes back")
         self.assertEqual(out["back3"]["note"], "No reading of output by fuel for this time.", "never further back than asked")
         self.assertEqual(out["day3"]["note"], "No reading of output by fuel for this time.", "the latest day never looks back")
@@ -277,6 +281,28 @@ console.log(JSON.stringify({
         self.assertEqual((out["peak"], out["peakTo6"]), (7, 6))
         self.assertEqual(out["money"], ["−$46.77", "$3.00"])
         self.assertEqual(out["signed"], ["−40", "+30", "0"])
+
+    def test_fuel_colours_and_lines(self):
+        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
+        explorer = (ROOT / "site" / "assets" / "style.css").read_text(encoding="utf-8")
+        fuels = {"coal": "#a6561c", "gas": "#6dd3bd", "hydro": "#178a4c", "other": "#8a8f93", "battery": "#5a64c8",
+                 "wind": "#7fa6e3", "solar": "#eea23a", "rooftop": "#fff59e"}
+        for k, colour in fuels.items():
+            self.assertRegex(js, rf'\["{k}", "[^"]+", "{colour}"\]', k)
+        for k in ("coal", "gas", "hydro", "wind", "solar"):
+            self.assertIn(f"--mix-{k}: {fuels['battery' if k == 'battery' else k]};", explorer, "the same colours on both sites")
+        self.assertIn("--mix-hydrogen: #ffc2f0;", explorer)
+        for old in ("#e76624", "#00a888", "#0aac23", "#c9bff7", "#d28e05", "#f3cf6b"):
+            self.assertNotIn(old, js + css + explorer, old)
+        self.assertIn('fill: `url(#${stripes})`', js, "charging and pumping striped")
+        self.assertIn("repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px)", css)
+        self.assertIn('line(d.demand, my, "demand", "halo-demand")', js, "a dark outline under each line")
+        self.assertIn(".daychart .halo-demand { fill: none; stroke: var(--surface-0); stroke-width: 4.6;", css)
+        self.assertIn("stroke-width: 3.2; stroke-opacity: .75;", css)
+        self.assertIn("paint-order: stroke", css, "band labels outlined, by class")
+        self.assertIn("if (W >= 700)", js, "band labels only on a wide chart")
+        self.assertNotIn("tr.zero { opacity", css, "zero rows in grey text, not faded")
 
     def test_live_table_fits_a_phone(self):
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")

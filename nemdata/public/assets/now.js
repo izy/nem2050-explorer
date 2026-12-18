@@ -122,7 +122,7 @@
       $("now-regions").appendChild(b);
     }
     today = window.DayChart.create({ chart: "today-chart", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
-      rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note" },
+      rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note", fuelkey: "today-fuelkey" },
     { step: 2, back: 3, notYet: true });
     $("today-back").onclick = () => { location.hash = `${region}/`; $("headline").scrollIntoView(); };
     load();

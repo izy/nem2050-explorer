@@ -1,17 +1,21 @@
 // The day chart shared by "the latest day on the grid" and the live "today so far": price on top; output by
 // fuel stacked below, with rooftop solar on top where the day has AEMO's estimate; charging and pumping
-// below zero; demand and net imports as lines. Nothing happens on hover. A "Time of day" slider (drag it,
-// or use the arrow keys) and two buttons move a dashed line, and a table under the chart gives that
-// 5-minute interval's figures, largest source first, with sources at zero greyed but kept. A missing
-// figure is a gap, never zero: a known gap in AEMO's records is shaded, and the live chart shades the
-// rest of the day as "not yet". Used as window.DayChart; no other site is contacted.
+// below zero; demand and net imports as lines, each over a thin dark outline so it shows over any fill.
+// A one-line key under the chart names the day's fuels in stacking order, and on a wide chart each band
+// carries its name where it is widest. Nothing happens on hover. A "Time of day" slider (drag it, or use
+// the arrow keys) and two buttons move a dashed line, and a table under the chart gives that 5-minute
+// interval's figures in stacking order, top of the stack first, with sources at zero kept in grey. A
+// missing figure is a gap, never zero: a known gap in AEMO's records is shaded, and the live chart shades
+// the rest of the day as "not yet". Used as window.DayChart; no other site is contacted.
 (() => {
+  // Fuel colours, bottom of the stack first. Every pair of neighbours stays clearly apart for normal vision
+  // and for red-, green- and blue-blind readers. Charging and pumping is the batteries colour with stripes.
   const STACK = [
-    ["coal", "Coal", "#e76624"], ["gas", "Gas", "#00a888"], ["hydro", "Hydro", "#0aac23"],
-    ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#9887ef"], ["wind", "Wind", "#338ced"],
-    ["solar", "Solar farms", "#d28e05"], ["rooftop", "Rooftop solar", "#f3cf6b"],
+    ["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"],
+    ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"],
+    ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"],
   ];
-  const CHARGE = "#c9bff7";
+  const CHARGE = { label: "Charging and pumping", colour: "#5a64c8", ground: "#0d0f10" };
   const SLOTS = 288;
   const NS = "http://www.w3.org/2000/svg";
 
@@ -46,6 +50,21 @@
     return o;
   }
 
+  // The fuels day d has up to slot `last` (any reading of 0.5 MW or more), top of the stack first, then
+  // charging and pumping if there was any.
+  function fuelsOf(d, last = SLOTS - 1) {
+    const gaps = gapsOf(d), seen = new Set();
+    for (let i = 0; i <= last; i += 1) {
+      const m = mixAt(d, i, gaps);
+      if (!m) continue;
+      for (const [k] of STACK) if (m[k] >= 0.5) seen.add(k);
+      if (m.charging <= -0.5) seen.add("charging");
+    }
+    const out = STACK.filter(([k]) => seen.has(k)).reverse().map(([key, label, colour]) => ({ key, label, colour }));
+    if (seen.has("charging")) out.push({ key: "charging", label: CHARGE.label, colour: null });
+    return out;
+  }
+
   // Slots (in order) split wherever two in a row are more than `step` slots apart.
   function groups(slots, step) {
     const out = [];
@@ -69,9 +88,10 @@
     if (!m) note = gaps.has(i) ? "AEMO's records have no output figures for this interval." : "No reading of output by fuel for this time.";
     const keys = STACK.filter(([k]) => k !== "rooftop" || hasRoof(d));
     const total = m ? keys.reduce((a, [k]) => a + m[k], 0) : 0;
-    const rows = keys.map(([key, label, colour], order) => ({
-      key, label, colour, order, mw: m ? m[key] : null, share: m && total > 0 ? (100 * m[key]) / total : null,
-    })).sort((a, b) => (b.mw ?? -1) - (a.mw ?? -1) || a.order - b.order);
+    // In stacking order, top of the stack first, so each row sits where its band does.
+    const rows = keys.map(([key, label, colour]) => ({
+      key, label, colour, mw: m ? m[key] : null, share: m && total > 0 ? (100 * m[key]) / total : null,
+    })).reverse();
     return {
       time: clock(i), rows, note, price: d.price[i] ?? null, demand: d.demand[i] ?? null,
       imports: d.net_imports[i] ?? null, charging: m ? -m.charging : null,
@@ -109,6 +129,11 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const x = (i) => L + (i * (W - L - R)) / (SLOTS - 1);
     const gaps = gapsOf(d), roof = hasRoof(d);
+    // Charging and pumping's stripes: a 6 px tile at 45 degrees with a 2 px stripe in the page colour.
+    const stripes = `${svg.id || "chart"}-stripes`;
+    const pat = el("pattern", { id: stripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, el("defs", {}, svg));
+    el("rect", { width: 6, height: 6, fill: CHARGE.colour }, pat);
+    el("rect", { width: 2, height: 6, fill: CHARGE.ground }, pat);
     const pSlots = [], mix = new Map();
     for (let i = 0; i <= last; i += 1) {
       if (d.price[i] != null) pSlots.push(i);
@@ -164,34 +189,57 @@
       }
     }
 
-    // Output by fuel, stacked, over each run of readings; charging and pumping below zero.
+    // Output by fuel, stacked, over each run of readings; charging and pumping below zero. For each band,
+    // where it is widest on the chart, for its label.
+    const widest = new Map();
+    const keep = (k, label, i, yTop, yBot) => {
+      const w = widest.get(k);
+      if (!w || yBot - yTop > w.h) widest.set(k, { label, i, h: yBot - yTop, y: (yTop + yBot) / 2 });
+    };
     for (const g of groups([...mix.keys()], step)) {
       const base = g.map(() => 0);
-      for (const [k, , colour] of STACK) {
+      for (const [k, label, colour] of STACK) {
         if (k === "rooftop" && !roof) continue;
         const upper = g.map((i, j) => base[j] + mix.get(i)[k]);
         if (g.some((i) => mix.get(i)[k] > 0)) {
           const top = pts(g, (i, j) => my(upper[j]));
           const bot = pts(g, (i, j) => my(base[j])).reverse();
           el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: colour, class: "area" }, svg);
+          g.forEach((i, j) => keep(k, label, i, my(upper[j]), my(base[j])));
         }
         upper.forEach((v, j) => { base[j] = v; });
       }
       if (g.some((i) => mix.get(i).charging < 0)) {
         const top = pts(g, () => my(0)), bot = pts(g, (i) => my(mix.get(i).charging)).reverse();
-        el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: CHARGE, class: "area charge" }, svg);
+        el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: `url(#${stripes})`, class: "area charge" }, svg);
+        g.forEach((i) => keep("charging", CHARGE.label, i, my(0), my(mix.get(i).charging)));
       }
     }
 
-    // Lines, broken wherever a reading is missing.
-    const line = (vals, y, cls) => {
+    // Lines, broken wherever a reading is missing; `halo` draws the same path underneath in the page colour,
+    // so the line shows over pale or matching fills.
+    const line = (vals, y, cls, halo) => {
       const slots = [];
       for (let i = 0; i <= last; i += 1) if (vals[i] != null) slots.push(i);
-      for (const g of groups(slots, 1)) el("path", { d: `M${pts(g, (i) => y(vals[i])).join("L")}`, class: cls }, svg);
+      for (const g of groups(slots, 1)) {
+        const dd = `M${pts(g, (i) => y(vals[i])).join("L")}`;
+        if (halo) el("path", { d: dd, class: halo }, svg);
+        el("path", { d: dd, class: cls }, svg);
+      }
     };
-    line(d.net_imports, my, "imports");
-    line(d.demand, my, "demand");
+    line(d.net_imports, my, "imports", "halo-imports");
+    line(d.demand, my, "demand", "halo-demand");
     line(d.price, py, "price");
+    // On a wide chart, each band's name where it is widest, if it is at least 18 px tall there.
+    if (W >= 700) {
+      for (const w of widest.values()) {
+        if (w.h < 18) continue;
+        const t = el("text", { x: x(w.i).toFixed(1), y: (w.y + 4.5).toFixed(1), class: "bandlabel", "text-anchor": "middle" }, svg);
+        t.textContent = w.label;
+        const half = (typeof t.getComputedTextLength === "function" ? t.getComputedTextLength() : w.label.length * 8) / 2 + 3;
+        t.setAttribute("x", Math.max(L + half, Math.min(W - R - half, x(w.i))).toFixed(1));
+      }
+    }
     for (const h of small ? [6, 12, 18] : [3, 6, 9, 12, 15, 18, 21]) {
       const i = h * 12 - 1;
       el("line", { x1: x(i), x2: x(i), y1: M1, y2: M1 + 6, class: "grid" }, svg);
@@ -202,7 +250,7 @@
   }
 
   // One chart and its controls, from the ids of the page's elements: chart, slider, peak, latest, time,
-  // rows, price, demand, imports, charging and note.
+  // rows, price, demand, imports, charging, note and (optional) fuelkey.
   function create(ids, { step = 1, back = 0, notYet = false } = {}) {
     const $ = (k) => document.getElementById(ids[k]);
     let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {};
@@ -244,6 +292,20 @@
       table();
     }
 
+    // The one-line key under the chart: the day's fuels in stacking order, top first.
+    function key() {
+      const ul = ids.fuelkey && $("fuelkey");
+      if (!ul) return;
+      ul.textContent = "";
+      for (const f of fuelsOf(data, last)) {
+        const li = document.createElement("li"), sw = document.createElement("span");
+        sw.className = f.colour ? "sw" : "sw sw-charge";
+        if (f.colour) sw.style.background = f.colour;
+        li.append(sw, f.label);
+        ul.appendChild(li);
+      }
+    }
+
     function redraw() {
       if (!data) return;
       moveLine = draw($("chart"), data, { last, step, notYet });
@@ -262,6 +324,7 @@
         data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo));
         slider.max = String(last);
         redraw();
+        key();
         select(open === "latest" ? last : peakOf(d, last));
       },
       // The same day with more readings: stays on the latest if it was there, else where it was.
@@ -270,11 +333,12 @@
         data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo));
         slider.max = String(last);
         redraw();
+        key();
         select(atLatest ? last : sel);
       },
       get selected() { return sel; },
     };
   }
 
-  window.DayChart = { STACK, SLOTS, clock, num, money, signed, groups, mixAt, gapsOf, point, peakOf, draw, create };
+  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, groups, mixAt, gapsOf, fuelsOf, point, peakOf, draw, create };
 })();
