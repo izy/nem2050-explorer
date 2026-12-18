@@ -170,6 +170,15 @@ def quantities(levels: dict[str, float], pd_: dict, sv: dict) -> list[dict]:
     return rows
 
 
+def add_cost_item(rep: dict, scen: str, item: str, dollars: float) -> None:
+    """Add a fixed annual cost the solve did not price (C19's 2050 step: the 2035 step's builds,
+    still being paid for) to the cost stack, and to the average cost over the same demand."""
+    demand = sum(rep["ObjStack"].values()) / rep["AverageCost"][(scen,)]
+    rep["ObjStack"][(scen, item)] = dollars
+    rep["CostStack"][(scen, item)] = dollars / demand
+    rep["AverageCost"][(scen,)] += dollars / demand
+
+
 def write_quantities(path: Path, rows: list[dict]) -> None:
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=QUANTITY_FIELDS)

@@ -62,7 +62,7 @@ def main(argv=None) -> int:
     for y in a.year:
         data, meta = pathway.build(xlsx, a.workbook, a.gdx, y, check_workbook=not a.no_workbook_check)
         meta = pathway.write(a.out / pathway.file_name({"year": y}), data, meta)
-        sl = meta["brown_coal_slot"] or {}
+        sl = meta["brown_coal_slot"] or {"mw": 0, "stations": ["none open"]}
         lines += [f"## {y} ({meta['financial_year']}): {meta['file']}, SHA-256 {meta['sha256'][:12]}", "",
                   "Today's power stations still open (MW): " + ", ".join(f"{k} {v:,.0f}" for k, v in meta["fleet_mw"].items()),
                   "", "Batteries (MWh): " + ", ".join(f"{k} {v:,.0f}" for k, v in meta["fleet_storage_mwh"].items()),

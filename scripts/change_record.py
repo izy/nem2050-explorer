@@ -258,6 +258,13 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
             add("data:swapped", f"CSIRO's own {year} costs in place of its 2050 ones: build costs of plant, "
                 f"storage and transmission, fuel prices and inverter remediation ({sum(len(diff[p]) for p in cost_p):,} "
                 "values; brown coal's fuel price in its slot, below)", 1, cost_p)
+        carried = pl.get("carried")
+        if carried:
+            add("option:added", f"what the 2035 step ({carried['after']}) built stands as existing plant: "
+                f"{carried['gen_mw']:,.0f} MW of plant, {carried['storage_mwh']:,.0f} MWh of storage and "
+                f"{carried['transmission_mw']:,.0f} MW of lines; their yearly charges at 2035 prices "
+                f"(${pl.get('carried_cost_dollars', 0) / 1e6:,.0f}m) are added to the total", 1,
+                [p for p in ("ElecConvCapExisting", "ElecStoCapExisting", "TxCapExisting") if p in diff])
         if "ElecConvCapExisting" in diff or "ElecStoCapExisting" in diff:
             fl = pm.get("fleet_mw") or {}
             names = {"USCBlack": "black coal", "BrownCoal": "brown coal", "CCGTgas": "combined-cycle gas",

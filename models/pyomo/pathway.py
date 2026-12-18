@@ -41,10 +41,12 @@ import gzip
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 YEARS = (2035,)
+STEP2_YEAR = 2050
 SLOT = "USCBlackCCS"
 SCENARIO = "Step Change"
 REGIONS = ("NQ", "CQ", "SQ", "GG", "NNSW", "CNSW", "SNSW", "SNW", "NSA", "CSA", "SESA", "WNV", "MEL", "SEV", "TAS")
@@ -60,16 +62,31 @@ class PathwayError(ValueError):
 
 
 def check_spec(spec: dict) -> dict:
-    if not isinstance(spec, dict) or set(spec) != {"year"}:
-        raise PathwayError(f"pathway takes {{\"year\": one of {list(YEARS)}}}, got {spec!r}")
+    """{"year": 2035} for the first step, or {"year": 2050, "after": "<a 2035 case of C19>"} for the
+    second, which builds on what that case built."""
+    if not isinstance(spec, dict) or "year" not in spec or set(spec) - {"year", "after"}:
+        raise PathwayError(f"pathway takes {{\"year\": 2035}} or {{\"year\": 2050, \"after\": <2035 case>}}, got {spec!r}")
     y = spec["year"]
-    if isinstance(y, bool) or y not in YEARS:
-        raise PathwayError(f"pathway year must be one of {list(YEARS)}, got {y!r}")
-    return {"year": int(y)}
+    if isinstance(y, bool) or y not in YEARS + (STEP2_YEAR,):
+        raise PathwayError(f"pathway year must be one of {list(YEARS) + [STEP2_YEAR]}, got {y!r}")
+    after = spec.get("after")
+    if (y == STEP2_YEAR) != (after is not None):
+        raise PathwayError("the 2050 step needs \"after\" (the 2035 case it builds on); the 2035 step takes none")
+    if after is not None and not (isinstance(after, str) and re.fullmatch(r"pathway_2035_[a-z0-9_]+", after)):
+        raise PathwayError(f"after must name a 2035 case such as pathway_2035_target, got {after!r}")
+    return {"year": int(y)} | ({"after": after} if after else {})
 
 
 def file_name(spec: dict) -> str:
-    return f"pathway-{check_spec(spec)['year']}.json.gz"
+    """The year's data file (both 2050 steps share the 2050 one); spec needs only its year."""
+    y = spec.get("year") if isinstance(spec, dict) else None
+    if y not in YEARS + (STEP2_YEAR,) or isinstance(y, bool):
+        raise PathwayError(f"no pathway data for {y!r}")
+    return f"pathway-{y}.json.gz"
+
+
+def carry_name(after: str) -> str:
+    return f"carry-{after}.json"
 
 
 def default_dir() -> Path:
@@ -192,10 +209,11 @@ def build(sem_xlsx: Path, workbook: Path, gdx: Path, year: int, check_workbook: 
     import openpyxl
     import fleet
     import year_costs
-    check_spec({"year": year})
+    if year not in YEARS + (STEP2_YEAR,):
+        raise PathwayError(f"no pathway data for {year}")
     wb_meta = fleet.check_file(workbook) if check_workbook else {"file": Path(workbook).name}
     techs = {n: list(inputs.read_symbol(Path(gdx), n)) for n in year_costs.NAMES}
-    costs = year_costs.costs(sem_xlsx, year, techs)
+    costs = year_costs.costs(sem_xlsx, year, techs) if year != STEP2_YEAR else {}  # 2050: CSIRO's own
     units = fleet.open_in(fleet.read(workbook), year)
     cap = fleet.capacity(units)
     wb = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
@@ -271,10 +289,25 @@ def load(spec: dict, directory: Path | str | None = None) -> dict:
         raw = json.loads(g.read())
     if raw.get("year") != s["year"]:
         raise PathwayError(f"{path.name} holds year {raw.get('year')}")
+    if s.get("after"):
+        cp = folder / carry_name(s["after"])
+        if not cp.exists():
+            raise PathwayError(f"{cp.name} is not in {folder}: run scripts/build_carry.py on the 2035 run")
+        carry = json.loads(cp.read_text())
+        if carry.get("after") != s["after"]:
+            raise PathwayError(f"{cp.name} is for {carry.get('after')}")
+        raw = dict(raw, carry=carry)
+        meta = dict(meta, carry={k: carry[k] for k in ("after", "from_run", "quantities_sha256", "model_commit") if k in carry},
+                    carried_cost_musd=round(carry["carried_cost"]["total"] / 1e6, 3))
     data = dict(raw)
     data["costs"] = {n: {_unkey(k): v for k, v in vals.items()} for n, vals in raw["costs"].items()}
     data["existing_gen_mw"] = {_unkey(k): v for k, v in raw["existing_gen_mw"].items()}
     data["existing_storage_mwh"] = {_unkey(k): v for k, v in raw["existing_storage_mwh"].items()}
+    if "carry" in raw:
+        c = raw["carry"]
+        data["carry"] = dict(c, new_gen_mw={_unkey(k): v for k, v in c["new_gen_mw"].items()},
+                             new_storage_mwh={_unkey(k): v for k, v in c["new_storage_mwh"].items()},
+                             new_tx_mw={_unkey(k): v for k, v in c["new_tx_mw"].items()})
     return {"data": data, "meta": {k: v for k, v in meta.items() if k != "sources"} | {"sources": len(meta.get("sources", []))}}
 
 
@@ -287,6 +320,23 @@ def apply(data: dict, pd_: dict, param_data: dict, cust_techs, duration: dict) -
     """Changes 2 to 5 above on the scenario's data (after its existing capacity, fuel prices and
     availability are assigned). Returns a log; pd_ is changed in place."""
     log = {"year": data["year"]}
+    carry = data.get("carry")
+    if carry:  # the 2050 step: what the 2035 step built stands too (every life is 20 years or more)
+        gen, sto_add = dict(data["existing_gen_mw"]), dict(data["existing_storage_mwh"])
+        for k, v in carry["new_gen_mw"].items():
+            gen[k] = gen.get(k, 0.0) + v
+        for k, v in carry["new_storage_mwh"].items():
+            sto_add[k] = sto_add.get(k, 0.0) + v
+        data = dict(data, existing_gen_mw=gen, existing_storage_mwh=sto_add)
+        tx = dict(pd_["TxCapExisting"])
+        for k, v in carry["new_tx_mw"].items():
+            tx[k] = tx.get(k, 0.0) + v
+        pd_["TxCapExisting"] = tx
+        log["carried"] = {"after": carry["after"], "from_run": carry.get("from_run"),
+                          "gen_mw": round(sum(carry["new_gen_mw"].values()), 1),
+                          "storage_mwh": round(sum(carry["new_storage_mwh"].values()), 1),
+                          "transmission_mw": round(sum(carry["new_tx_mw"].values()), 1)}
+        log["carried_cost_dollars"] = carry["carried_cost"]["total"]
     conv = dict(pd_["ElecConvCapExisting"])
     for k, mw in data["existing_gen_mw"].items():
         conv[k] = conv.get(k, 0.0) + mw
@@ -330,6 +380,43 @@ def apply(data: dict, pd_: dict, param_data: dict, cust_techs, duration: dict) -
     log["existing_gen_mw"] = round(sum(data["existing_gen_mw"].values()), 1)
     log["existing_storage_mwh"] = round(sum(data["existing_storage_mwh"].values()), 1)
     return log
+
+
+CARRIED_LINES = ("VRECapitalCost", "PeakingCapitalCost", "BLFossilCapitalCost", "NuclearCapitalCost", "StorageCost",
+                 "FixedOandM", "IBRCost", "ConnectCost", "FuelConnectCost", "REZTranCost", "OtherTranCost")
+
+
+def carried_cost(pd1: dict, sv1: dict, new_gen: dict, new_sto: dict, new_tx: dict) -> dict:
+    """What the 2035 step's own builds cost each year, at the 2035 step's prices: every term of the
+    objective that scales with what is built (report.py's capital, connection, remediation, zone and
+    network lines, and the fixed running costs), none that scales with what is generated. Each
+    build's charge is an annuity over its economic life, so it is the same in 2050 as in 2035.
+    pd1 and sv1 are the 2035 case's parameter and scalar data; returns {line: $ a year, "total"}."""
+    import SEModel2050GenCost_pyomo as sem
+    g = lambda name, key, d=0.0: float(pd1.get(name, {}).get(key, d) or 0.0)  # noqa: E731
+    conv = lambda t: g("ElecConvCapCostConversion", t)  # noqa: E731
+    out = {k: 0.0 for k in CARRIED_LINES}
+    groups = (("VRECapitalCost", sem.VREGenTech_list), ("PeakingCapitalCost", sem.PeakingGenTech_list),
+              ("BLFossilCapitalCost", sem.BLFossilGenTech_list), ("NuclearCapitalCost", sem.NuclearGenTech_list))
+    for (t, r), mw in new_gen.items():
+        for line, techs in groups:
+            if t in techs:
+                out[line] += mw * g("ElecConvCapCost", t) * g("RegGenCostFactor", (r, t)) * conv(t)
+        out["FixedOandM"] += mw * g("ElecConvFixedOM", t)
+        out["ConnectCost"] += mw * g("ElecConnectCost", (t, r)) * conv(t)
+        if t in sem.VREGenTech_list:
+            out["IBRCost"] += mw * g("IBRRemediationCost", t) * conv(t)
+            out["REZTranCost"] += mw * g("REZTxCost", r) * float(sv1["TxCapCostConversion"])
+        if t in sem.FuelGenTech_list:
+            out["FuelConnectCost"] += mw * g("FuelConnectCost", t) * conv(t)
+    for (t, r), mwh in new_sto.items():
+        h = g("Duration_Hrs", t)
+        out["StorageCost"] += mwh * ((g("ElecStoCapCost", t) * g("RegStoCostFactor", (r, t)) + g("ElecStoConnectCost", (t, r)) / h)
+                                     * g("ElecStoCapCostConversion", t) + g("ElecStoFixedOM", t) / h)
+    for k, mw in new_tx.items():
+        out["OtherTranCost"] += mw * g("TxCapCost", k) * float(sv1["TxCapCostConversion"])
+    out["total"] = sum(out[k] for k in CARRIED_LINES)
+    return out
 
 
 def large_scale_share(target_incl_rooftop: float, base_twh: float, rooftop_twh: float) -> float:
