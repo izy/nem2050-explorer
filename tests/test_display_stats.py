@@ -60,6 +60,14 @@ class Stats(unittest.TestCase):
         self.assertEqual(first["revenue"], self.units["COAL1"]["revenue"] + self.units["DRX1"]["revenue"])
         self.assertEqual(first["regions"], ["NSW1"])
 
+    def test_offered_by_hour_of_day(self):
+        coal = self.out["offered_by_hour"]["NSW1"]["coal"]
+        self.assertEqual((len(coal), len(coal[0])), (24, 7))
+        mean = sum(sum(h) for h in coal) / 24
+        self.assertAlmostEqual(mean, sum(self.units["COAL1"]["offered_mw"]), delta=0.2, msg="the hours average to the month's figure")
+        self.assertEqual(self.out["offered_by_hour"]["all"]["coal"], coal, "all regions includes NSW's coal")
+        self.assertLess(sum(coal[16]), sum(coal[3]), "the six intervals with no bid (2 Nov, 4:45 to 5:10 pm) lower that hour's average")
+
     def test_file_says_what_not_why_and_names_its_sources(self):
         self.assertEqual(self.out["words"], bids.WORDS)
         self.assertEqual(self.out["ranges"][0], "Below $0")
@@ -77,6 +85,11 @@ class Stats(unittest.TestCase):
             self.assertEqual(rec["months"], ["2026-11"])
             idx = json.loads(self.site.get_bytes("bids/stats/index.json"))
             self.assertEqual(idx["months"], ["2026-11"])
+            series = json.loads(self.site.get_bytes("bids/stats/series.json"))
+            self.assertEqual(series["months"], ["2026-11"])
+            self.assertEqual(series["series"]["2026-11"]["NSW1"]["coal"]["offered_mw"], self.units["COAL1"]["offered_mw"])
+            self.assertEqual(series["gap"], ["2021-03", "2024-07"])
+            self.assertTrue(build.SITE_KEYS.match("bids/stats/series.json"))
 
 
 if __name__ == "__main__":
