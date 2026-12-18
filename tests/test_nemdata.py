@@ -148,7 +148,7 @@ class Pages(unittest.TestCase):
 
     def test_every_page_has_the_same_menu(self):
         menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/publish"', 'href="https://gencost2050.au/"']
-        labels = ["Right now", "Prices", "Interconnectors", "What we publish", "Back to the explorer"]
+        labels = ["Right now", "Prices", "Power flows", "What we publish", "Back to the explorer"]
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
@@ -217,7 +217,7 @@ class Pages(unittest.TestCase):
         self.assertIn("No figures in AEMO's records", (PUBLIC / "index.html").read_text(encoding="utf-8"))
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn(".daychart .gapband {", css)
-        self.assertIn("ptop = pmax + 0.15 * (pmax - pmin)", js, "headroom above the highest price")
+        self.assertIn("ticks(Math.min(0, ...prices), Math.max(1, ...prices), 3)", js, "round ticks, the top a step above the highest price")
 
     def test_no_hover_a_time_slider_and_a_table(self):
         html = (PUBLIC / "index.html").read_text(encoding="utf-8")
@@ -265,6 +265,7 @@ console.log(JSON.stringify({
   back3: C.point({ ...d, output: Object.fromEntries(Object.entries(d.output).map(([k, v]) => [k, v.map((y, i) => (i === 8 ? null : y))])) }, 9, 2),
   peak: C.peakOf(d, 9), peakTo6: C.peakOf(d, 6), fuels: C.fuelsOf(d, 9).map((f) => f.key), fuelsTo1: C.fuelsOf(d, 1).length,
   money: [C.money(-46.77), C.money(3)], signed: [C.signed(-40), C.signed(30), C.signed(0)],
+  ticks: [C.ticks(-54, 196, 3), C.ticks(0, 138, 3), C.ticks(0, 647.49, 8), C.ticks(-1200, 9800, 6), C.ticks(0, 600, 8)],
 }));
 """
         out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
@@ -292,6 +293,12 @@ console.log(JSON.stringify({
         self.assertEqual((out["peak"], out["peakTo6"]), (7, 6))
         self.assertEqual(out["money"], ["−$46.77", "$3.00"])
         self.assertEqual(out["signed"], ["−40", "+30", "0"])
+        t = out["ticks"]
+        self.assertEqual(t[0], [-100, 0, 100, 200], "round steps that include zero, at most 3 on a price panel")
+        self.assertEqual(t[1], [0, 50, 100, 150])
+        self.assertEqual(t[2][-1], 700, "a year of prices to the next 100 above a peak of 647.49")
+        self.assertEqual(t[3], [-2000, 0, 2000, 4000, 6000, 8000, 10000], "at most 6 on a main panel")
+        self.assertEqual(t[4][-1], 700, "the step above the highest, even when the highest is on a step")
 
     def test_prices_and_interconnectors_read_by_slider_not_hover(self):
         for page, script, ids in (("prices.html", "prices.js", ["price-t", "price-high", "price-latest", "price-day", "price-rows"]),

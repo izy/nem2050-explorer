@@ -123,10 +123,20 @@
     parent.appendChild(e);
     return e;
   }
-  function nice(max) {
-    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
-    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
-    return 10 * p;
+  // Round tick marks that include zero: the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs
+  // no more than `most` intervals from the step at or below the lowest value to the step above the highest.
+  function ticks(lo, hi, most) {
+    lo = Math.min(0, lo); hi = Math.max(hi, lo + 1e-9);
+    for (let p = Math.pow(10, Math.floor(Math.log10(Math.max((hi - lo) / most, 1e-9)))); ; p *= 10) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p, bottom = Math.floor(lo / step + 1e-9) * step, top = (Math.floor(hi / step + 1e-9) + 1) * step;
+        if (Math.round((top - bottom) / step) <= most) {
+          const out = [];
+          for (let t = bottom; t <= top + step / 2; t += step) out.push(Math.abs(t) < step / 1e6 ? 0 : Math.round(t * 1e6) / 1e6);
+          return out;
+        }
+      }
+    }
   }
 
   function draw(s) {
@@ -160,21 +170,19 @@
     };
     // Price
     const ps = s.map((r) => r.price).filter((v) => v != null);
-    const pmin = Math.min(0, ...ps), pmax = Math.max(1, ...ps), ptop = pmax + 0.15 * (pmax - pmin);
+    const pt = ticks(Math.min(0, ...ps), Math.max(1, ...ps), 3), pmin = pt[0], ptop = pt[pt.length - 1];
     const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (ptop - pmin || 1);
     label("Price, $/MWh", P0 - 16);
-    tickAt(py(pmax), num(pmax));
-    tickAt(py(pmin), num(pmin), pmin === 0 ? "zero" : "grid");
-    if (pmin < 0) el("line", { x1: L, x2: W - R, y1: py(0), y2: py(0), class: "zero" }, svg);
+    for (const v of pt) tickAt(py(v), num(v), v === 0 ? "zero" : "grid");
     line(s.map((r) => r.price), py, "price");
     // Megawatts: offers to generate above zero, bids to consume below
     const total = (r, dir) => (r[dir] ? Math.max(r[dir].max || 0, sum(r[dir].all)) : 0);
     const top = Math.max(1, ...s.map((r) => total(r, "GEN")), ...s.map((r) => r.target || 0));
     const bottom = Math.min(0, ...s.map((r) => -total(r, "LOAD")), ...s.map((r) => r.target || 0));
-    const step = nice((top - bottom) / 5), hi = Math.ceil(top / step) * step, lo = Math.floor(bottom / step) * step;
+    const mt = ticks(bottom, top, 6), lo = mt[0], hi = mt[mt.length - 1];
     const my = (v) => M1 - ((v - lo) * (M1 - M0)) / (hi - lo || 1);
     label("MW", M0 - 18);
-    for (let t = lo; t <= hi + 1e-9; t += step) tickAt(my(t), num(Math.abs(t) < 1e-9 ? 0 : t), Math.abs(t) < 1e-9 ? "zero" : "grid");
+    for (const t of mt) tickAt(my(t), num(t), t === 0 ? "zero" : "grid");
     // Each direction stacks outward from zero in dispatch order, so what AEMO could dispatch sits next to zero.
     const stack = (dir, sign, part, faded) => {
       const base = s.map(() => 0);
@@ -212,10 +220,10 @@
     line(s.map((r) => r.target), my, "demand");
     // Estimated market revenue so far
     const rv = s.map((r) => r.revenue).filter((v) => v != null);
-    const rmin = Math.min(0, ...rv), rmax = Math.max(1, ...rv);
+    const rt = ticks(Math.min(0, ...rv), Math.max(1, ...rv), 3), rmin = rt[0], rmax = rt[rt.length - 1];
     const ry = (v) => V1 - ((v - rmin) * (V1 - V0)) / (rmax - rmin || 1);
     label("Estimated market revenue so far", V0 - 16);
-    for (const v of rmin < 0 ? [rmin, 0, rmax] : [0, rmax]) tickAt(ry(v), short(v), v === 0 ? "zero" : "grid");
+    for (const v of rt) tickAt(ry(v), short(v), v === 0 ? "zero" : "grid");
     line(s.map((r) => r.revenue), ry, "revenue");
     for (const h of small ? [6, 12, 18] : [3, 6, 9, 12, 15, 18, 21]) {
       const j = h * 12 - 1;
@@ -304,7 +312,7 @@
     if (gen.length) {
       const avg = all / gen.length;
       parts.push(avg < 0.5 ? `had no megawatts on offer ${to}`
-        : `had on average ${num(avg)} MW on offer ${to}, ${num((100 * cheap) / all)}% of it at under $50 per MWh`);
+        : `had on average ${num(avg)} MW on offer ${to}, ${num((100 * cheap) / all)}% of it at under $50 per MWh (5 cents a kWh)`);
     }
     if (load.length) {
       const avg = sum(loadOn) / load.length;

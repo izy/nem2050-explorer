@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interconnectors · NEM 2050 explorer</title>
+<title>Power flows between states · NEM 2050 explorer</title>
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/links.js" defer></script>
@@ -19,7 +19,7 @@
         <ul>
           <li><a href="/">Right now</a></li>
           <li><a href="/prices">Prices</a></li>
-          <li><a href="/links" aria-current="page">Interconnectors</a></li>
+          <li><a href="/links" aria-current="page">Power flows</a></li>
           <li><a href="/publish">What we publish</a></li>
           <li><a href="https://gencost2050.au/">Back to the explorer</a></li>
         </ul>
@@ -30,7 +30,7 @@
 <main class="wrap">
   <p class="banner" id="stale" hidden></p>
   <section>
-    <h1>Interconnectors</h1>
+    <h1>Power flows between states</h1>
     <p class="lead" id="headline">Loading…</p>
     <noscript><p>This page needs JavaScript to draw its chart. The data files are under <a href="/data/index.json">/data/</a>.</p></noscript>
     <div class="controls">
@@ -71,7 +71,7 @@
     <p class="muted" id="chart-summary"></p>
     <details>
       <summary>What this shows</summary>
-      <p>Interconnectors are the high-voltage links between regions. The top panel is the wholesale price at each end. Below it, the white line is the power AEMO dispatched across the link in each 5-minute interval: above zero it runs towards the second region named, below zero towards the first. The shaded band runs between the link's import and export limits for that interval; when the line touches the band's edge, the link was carrying all it could in that direction, and prices at the two ends can then move apart.</p>
+      <p>Interconnectors are the high-voltage links between the states' grids (AEMO's regions). The top panel is the wholesale price at each end. Below it, the white line is the power AEMO dispatched across the link in each 5-minute interval: above zero it runs towards the second region named, below zero towards the first. The shaded band runs between the link's import and export limits for that interval; when the line touches the band's edge, the link was carrying all it could in that direction, and prices at the two ends can then move apart.</p>
     </details>
     <details>
       <summary>Data and method</summary>

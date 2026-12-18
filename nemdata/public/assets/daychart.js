@@ -1,4 +1,4 @@
-// The day chart shared by "the latest day on the grid" and the live "today so far": price on top; output by
+// The day chart shared by "a day on the grid" and the live "today so far": price on top; output by
 // fuel stacked below, with rooftop solar on top where the day has AEMO's estimate; charging and pumping
 // below zero; demand and net imports as lines, each over a thin dark outline so it shows over any fill.
 // A one-line key under the chart names the day's fuels in stacking order, and on a wide chart each band
@@ -105,10 +105,20 @@
     return Math.max(0, best);
   }
 
-  function nice(max) {
-    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
-    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
-    return 10 * p;
+  // Round tick marks that include zero: the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs
+  // no more than `most` intervals from the step at or below the lowest value to the step above the highest.
+  function ticks(lo, hi, most) {
+    lo = Math.min(0, lo); hi = Math.max(hi, lo + 1e-9);
+    for (let p = Math.pow(10, Math.floor(Math.log10(Math.max((hi - lo) / most, 1e-9)))); ; p *= 10) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p, bottom = Math.floor(lo / step + 1e-9) * step, top = (Math.floor(hi / step + 1e-9) + 1) * step;
+        if (Math.round((top - bottom) / step) <= most) {
+          const out = [];
+          for (let t = bottom; t <= top + step / 2; t += step) out.push(Math.abs(t) < step / 1e6 ? 0 : Math.round(t * 1e6) / 1e6);
+          return out;
+        }
+      }
+    }
   }
 
   function el(name, attrs, parent) {
@@ -147,16 +157,15 @@
 
     // Price panel
     const prices = pSlots.map((i) => d.price[i]);
-    // The day's lowest (or zero) and highest prices are marked; the panel runs 15% higher than the highest,
-    // so the line never hugs the top.
-    const pmin = Math.min(0, ...prices), pmax = Math.max(1, ...prices), ptop = pmax + 0.15 * (pmax - pmin);
+    // Round ticks with zero marked, up to the step above the day's highest price, so the line never hugs
+    // the top; the day's own lowest and highest prices are in the written summary.
+    const pt = ticks(Math.min(0, ...prices), Math.max(1, ...prices), 3), pmin = pt[0], ptop = pt[pt.length - 1];
     const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (ptop - pmin || 1);
     el("text", { x: 0, y: P0 - 14, class: "axis" }, svg).textContent = "Price, $/MWh";
-    for (const v of [pmin, pmax]) {
-      el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: "grid" }, svg);
+    for (const v of pt) {
+      el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: v === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: py(v) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(v);
     }
-    if (pmin < 0) el("line", { x1: L, x2: W - R, y1: py(0), y2: py(0), class: "zero" }, svg);
 
     // Main panel
     const ms = [...mix.values()];
@@ -164,10 +173,9 @@
     for (let i = 0; i <= last; i += 1) for (const v of [d.demand[i], d.net_imports[i]]) if (v != null) lineVals.push(v);
     const top = Math.max(1, ...ms.map((m) => STACK.reduce((a, [k]) => a + m[k], 0)), ...lineVals);
     const bottom = Math.min(0, ...ms.map((m) => m.charging), ...lineVals);
-    const tick = nice((top - bottom) / 5);
-    const hi = Math.ceil(top / tick) * tick, lo = Math.floor(bottom / tick) * tick;
+    const mt = ticks(bottom, top, 6), lo = mt[0], hi = mt[mt.length - 1];
     const my = (v) => M1 - ((v - lo) * (M1 - M0)) / (hi - lo || 1);
-    for (let t = lo; t <= hi + 1e-9; t += tick) {
+    for (const t of mt) {
       el("line", { x1: L, x2: W - R, y1: my(t), y2: my(t), class: t === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: my(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
     }
@@ -340,5 +348,5 @@
     };
   }
 
-  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, groups, mixAt, gapsOf, fuelsOf, point, peakOf, draw, create };
+  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, draw, create };
 })();

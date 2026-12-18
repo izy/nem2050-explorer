@@ -1,4 +1,4 @@
-// "Interconnectors": reads the build's status, index and interconnector-day files from /data/ and draws
+// "Power flows between states": reads the build's status, index and interconnector-day files from /data/ and draws
 // one interconnector's day: the price at each end on top, and below it the flow, with the band between
 // its import and export limits. Positive flow runs from the first region named to the second. Nothing
 // happens on hover: a "Time of day" slider and two buttons move a dashed line, and a table under the chart
@@ -12,8 +12,9 @@
     "v-sa": "Heywood (Victoria–South Australia)", "v-s-mnsp1": "Murraylink (Victoria–South Australia)",
     "nsw1-sa1": "EnergyConnect (New South Wales–South Australia)", "t-v-mnsp1": "Basslink (Tasmania–Victoria)",
   };
-  const SHORT = { "nsw1-qld1": "Qld–NSW", "n-q-mnsp1": "Terranora", "vic1-nsw1": "Vic–NSW", "v-sa": "Heywood", "v-s-mnsp1": "Murraylink",
-    "nsw1-sa1": "EnergyConnect", "t-v-mnsp1": "Basslink" };
+  // Tabs name the states each link joins, with the link's common name where it has one.
+  const SHORT = { "nsw1-qld1": "Qld–NSW (QNI)", "n-q-mnsp1": "NSW–Qld (Terranora)", "vic1-nsw1": "Vic–NSW", "v-sa": "Vic–SA (Heywood)",
+    "v-s-mnsp1": "Vic–SA (Murraylink)", "nsw1-sa1": "NSW–SA (EnergyConnect)", "t-v-mnsp1": "Tas–Vic (Basslink)" };
   const ORDER = ["nsw1-qld1", "n-q-mnsp1", "vic1-nsw1", "v-sa", "v-s-mnsp1", "nsw1-sa1", "t-v-mnsp1"];
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
@@ -30,14 +31,21 @@
     const h = Math.floor(m / 60);
     return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
   };
-  const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
+  const num = (v, dp = 0) => (v == null ? "–"
+    : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   // A date typed into the address: kept only if it reads as one, and then written the usual way.
   const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(Date.parse(s + "T00:00:00Z")) ? addDays(s, 0) : null);
   const marketToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
   const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
-  const hours = (n) => { const h = (n * 5) / 60; return `${num(h, h % 1 ? 1 : 0)} hour${h === 1 ? "" : "s"}`; };
+  // A count of 5-minute intervals in hours and minutes, which add up exactly: "22 hours 15 minutes",
+  // "3 hours", "45 minutes".
+  const hours = (n) => {
+    const h = Math.floor((n * 5) / 60), m = (n * 5) % 60;
+    const hs = h ? `${h} hour${h === 1 ? "" : "s"}` : "", ms = m ? `${m} minute${m === 1 ? "" : "s"}` : "";
+    return [hs, ms].filter(Boolean).join(" ") || "0 minutes";
+  };
 
   function el(name, attrs, parent) {
     const e = document.createElementNS(NS, name);
@@ -52,10 +60,20 @@
     return r.json();
   }
 
-  function nice(max) {
-    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
-    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
-    return 10 * p;
+  // Round tick marks that include zero: the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs
+  // no more than `most` intervals from the step at or below the lowest value to the step above the highest.
+  function ticks(lo, hi, most) {
+    lo = Math.min(0, lo); hi = Math.max(hi, lo + 1e-9);
+    for (let p = Math.pow(10, Math.floor(Math.log10(Math.max((hi - lo) / most, 1e-9)))); ; p *= 10) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p, bottom = Math.floor(lo / step + 1e-9) * step, top = (Math.floor(hi / step + 1e-9) + 1) * step;
+        if (Math.round((top - bottom) / step) <= most) {
+          const out = [];
+          for (let t = bottom; t <= top + step / 2; t += step) out.push(Math.abs(t) < step / 1e6 ? 0 : Math.round(t * 1e6) / 1e6);
+          return out;
+        }
+      }
+    }
   }
 
   // The days on hand for an interconnector: first, last and the missing ones.
@@ -85,25 +103,23 @@
     const x = (i) => L + (i * (W - L - R)) / (n - 1);
     // Prices at each end
     const ps = [...d.price_from, ...d.price_to];
-    const pmin = Math.min(0, ...ps), pmax = Math.max(...ps, 1);
+    const pt = ticks(Math.min(0, ...ps), Math.max(...ps, 1), 3), pmin = pt[0], pmax = pt[pt.length - 1];
     const py = (v) => P1 - ((v - pmin) * (P1 - P0)) / (pmax - pmin || 1);
     el("text", { x: 0, y: P0 - 14, class: "axis" }, svg).textContent = "Price at each end, $/MWh";
-    for (const v of [pmin, pmax]) {
-      el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: "grid" }, svg);
+    for (const v of pt) {
+      el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: v === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: py(v) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(v);
     }
-    if (pmin < 0) el("line", { x1: L, x2: W - R, y1: py(0), y2: py(0), class: "zero" }, svg);
     for (const [vals, cls] of [[d.price_from, "pfrom"], [d.price_to, "pto"]]) {
       el("path", { d: vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${py(v).toFixed(1)}`).join(""), class: cls }, svg);
     }
     // Flow and limits
     const lims = d.export_limit ? [...d.export_limit, ...d.import_limit] : [];
     const top = Math.max(...d.flow, ...lims, 1), bottom = Math.min(...d.flow, ...lims, -1);
-    const step = nice((top - bottom) / 5);
-    const hi = Math.ceil(top / step) * step, lo = Math.floor(bottom / step) * step;
+    const ft = ticks(bottom, top, 6), lo = ft[0], hi = ft[ft.length - 1];
     const my = (v) => M1 - ((v - lo) * (M1 - M0)) / (hi - lo || 1);
-    for (let t = lo; t <= hi + 1e-9; t += step) {
-      el("line", { x1: L, x2: W - R, y1: my(t), y2: my(t), class: Math.abs(t) < 1e-9 ? "zero" : "grid" }, svg);
+    for (const t of ft) {
+      el("line", { x1: L, x2: W - R, y1: my(t), y2: my(t), class: t === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: my(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
     }
     el("text", { x: 0, y: M0 - 16, class: "axis" }, svg).textContent = `Flow, MW (above zero: towards ${REGION[d.to] || d.to})`;
@@ -134,7 +150,7 @@
     const d = data, i = sel, to = REGION[d.to] || d.to, from = REGION[d.from] || d.from, f = d.flow[i];
     $("link-time").textContent = clock(i);
     $("link-name").textContent = nameOf(link);
-    const mw = (v) => (v == null ? "–" : `${num(v).replace("-", "−")} MW`);
+    const mw = (v) => (v == null ? "–" : `${num(v)} MW`);
     const lim = atLimit(d, i);
     const rows = [["Flow", Math.abs(f) < 0.5 ? "No flow" : `${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`]];
     if (d.export_limit) {
@@ -168,8 +184,8 @@
     const fwd = d.flow.filter((v) => v > 0.5).length, back = d.flow.filter((v) => v < -0.5).length;
     const at = d.export_limit ? d.flow.filter((v, i) => atLimit(d, i)).length : null;
     const mean = d.flow.reduce((a, v) => a + v, 0) / n;
-    $("headline").textContent = `On ${fmtDate(d.date)}, the ${nameOf(link)} interconnector carried power from ${from} to ${to} `
-      + `for ${hours(fwd)} and the other way for ${hours(back)}.` + (at != null ? ` It was at one of its limits for ${hours(at)}.` : "");
+    $("headline").textContent = `On ${fmtDate(d.date)}, power flowed from ${from} to ${to} for ${hours(fwd)} and the other way for `
+      + `${hours(back)}.` + (at != null ? ` The link was at one of its limits for ${hours(at)}.` : "");
     $("chart-summary").textContent = `${nameOf(link)} (AEMO's name ${d.link}), ${fmtDate(d.date)}. The flow averaged `
       + `${num(Math.abs(mean))} MW towards ${mean >= 0 ? to : from}, from ${num(Math.abs(Math.min(...d.flow)))} MW towards ${Math.min(...d.flow) < 0 ? from : to} `
       + `to ${num(Math.abs(Math.max(...d.flow)))} MW towards ${Math.max(...d.flow) < 0 ? from : to}. Average price ${money(d.price_from.reduce((a, v) => a + v, 0) / n)}/MWh `

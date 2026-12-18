@@ -1,4 +1,4 @@
-// "Prices weighted by demand": reads the build's status, index and region-month price files from /data/
+// "Wholesale prices": reads the build's status, index and region-month price files from /data/
 // and draws a year of one region's daily prices: the plain average of the day's 5-minute prices, the
 // price weighted by demand over the 7 days to each day, and the price weighted by demand for the quarter
 // so far. Nothing happens on hover: a "Day" slider and two buttons move a dashed line, and a table under
@@ -18,13 +18,16 @@
     .format(new Date(iso + "T00:00:00Z"));
   const fmtShort = (iso) => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
-  const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
+  const num = (v, dp = 0) => (v == null ? "–"
+    : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
+  const fmtTiny = (iso) => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(iso + "T00:00:00Z"));
   const money = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}$${num(Math.abs(v), 2)}`);
   // Cents a kWh from the $/MWh figure as shown (to the cent), so the two never round apart.
   const cents = (v) => {
     if (v == null) return "–";
-    const c = Math.round(Math.abs(v) * 100) / 10;
-    return `${v < 0 && c >= 0.005 ? "−" : ""}${num(Math.round(c) / 100, 2)}`;
+    const c = Math.round(Math.round(Math.abs(v) * 100) / 10) / 100;
+    return `${v < 0 && c > 0 ? "−" : ""}${c.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
   const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   // A date typed into the address: kept only if it reads as one, and then written the usual way.
@@ -59,10 +62,20 @@
     return j;
   }
 
-  function nice(max) {
-    const p = Math.pow(10, Math.floor(Math.log10(Math.max(max, 1))));
-    for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= max) return m * p;
-    return 10 * p;
+  // Round tick marks that include zero: the smallest step of 1, 2, 2.5 or 5 times a power of ten that needs
+  // no more than `most` intervals from the step at or below the lowest value to the step above the highest.
+  function ticks(lo, hi, most) {
+    lo = Math.min(0, lo); hi = Math.max(hi, lo + 1e-9);
+    for (let p = Math.pow(10, Math.floor(Math.log10(Math.max((hi - lo) / most, 1e-9)))); ; p *= 10) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p, bottom = Math.floor(lo / step + 1e-9) * step, top = (Math.floor(hi / step + 1e-9) + 1) * step;
+        if (Math.round((top - bottom) / step) <= most) {
+          const out = [];
+          for (let t = bottom; t <= top + step / 2; t += step) out.push(Math.abs(t) < step / 1e6 ? 0 : Math.round(t * 1e6) / 1e6);
+          return out;
+        }
+      }
+    }
   }
 
   // Every day from a quarter before the window to its end, with the month files' figures.
@@ -119,12 +132,11 @@
     const x = (i) => L + (i * (W - L - R)) / Math.max(1, n - 1);
     const vals = rows.flatMap((r) => [r.avg, r.week, r.quarter]).filter((v) => v != null);
     if (!vals.length) { el("text", { x: L, y: T + 20, class: "tick" }, svg).textContent = "No complete days in this period."; return; }
-    const top = Math.max(...vals, 1), bottom = Math.min(0, ...vals);
-    const step = nice((top - bottom) / 5);
-    const hi = Math.ceil(top / step) * step, lo = Math.floor(bottom / step) * step;
+    // Round ticks with zero marked; the year runs to the round step above its highest figure.
+    const yt = ticks(Math.min(0, ...vals), Math.max(...vals, 1), 8), lo = yt[0], hi = yt[yt.length - 1];
     const y = (v) => B - ((v - lo) * (B - T)) / (hi - lo || 1);
-    for (let t = lo; t <= hi + 1e-9; t += step) {
-      el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: Math.abs(t) < 1e-9 ? "zero" : "grid" }, svg);
+    for (const t of yt) {
+      el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: t === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: y(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
     }
     el("text", { x: 0, y: T - 16, class: "axis" }, svg).textContent = "Price, $/MWh";
@@ -190,15 +202,16 @@
   function describe() {
     const last = [...rows].reverse().find((r) => r.week != null || r.quarter != null);
     const name = REGIONS[region];
-    $("window").textContent = `${fmtShort(rows[0].d)} to ${fmtShort(rows[rows.length - 1].d)}`;
+    $("window").textContent = `${fmtTiny(rows[0].d)} – ${fmtTiny(rows[rows.length - 1].d)}`;
     if (!last) { $("headline").textContent = `No complete days for ${name} in this period.`; return; }
     const part = last.quarterN < last.quarterAll ? `, from the ${last.quarterN} of its ${last.quarterAll} days with complete figures` : "";
-    $("headline").textContent = `In ${name}, the price weighted by demand was ${money(last.week)} per MWh over the 7 days to `
-      + `${fmtDate(last.d)}, and ${money(last.quarter)} for the quarter so far (from ${fmtShort(quarterStart(last.d))}${part}).`;
+    $("headline").textContent = `In ${name}, the wholesale price over the 7 days to ${fmtDate(last.d)} was ${money(last.week)} per MWh `
+      + `(${cents(last.week)} cents a kWh), counting busier times more; for the quarter so far (from ${fmtShort(quarterStart(last.d))}${part}) `
+      + `it was ${money(last.quarter)}.`;
     const done = rows.filter((r) => r.avg != null);
     const avg = done.reduce((a, r) => a + r.avg, 0) / (done.length || 1);
     const peak = done.reduce((b, r) => (r.avg > b.avg ? r : b), done[0] || {});
-    $("chart-summary").textContent = `${name}, ${$("window").textContent}. Across the ${num(done.length)} complete days, the day's plain average `
+    $("chart-summary").textContent = `${name}, ${fmtShort(rows[0].d)} to ${fmtShort(rows[rows.length - 1].d)}. Across the ${num(done.length)} complete days, the day's plain average `
       + `of 5-minute prices was ${money(avg)}/MWh on average; the highest day was ${peak.d ? fmtDate(peak.d) : "–"} at ${money(peak.avg)}/MWh.`;
     const span = index.prices[region];
     $("earlier").disabled = !span.first || addDays(rows[0].d, -1).slice(0, 7) < span.first;
