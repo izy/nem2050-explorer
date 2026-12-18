@@ -215,6 +215,8 @@ class Run(unittest.TestCase):
             self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {})
             rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-06", "2026-11"], now=NOW)
             self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 5, "price": 3}))
+            self.assertEqual(rec["bucket_bytes"], sum(site.list("").values()) - len(site.get_bytes("bids/units.json")),
+                             "the public bucket's size after the month's files, for the log")
             idx = json.loads(site.get_bytes("bids/units.json"))
             self.assertEqual(sorted(idx["units"]), ["batt1", "coal1", "drx1", "pump1", "w-hoe-1"])
             self.assertEqual(idx["units"]["coal1"]["first"], "2026-11")

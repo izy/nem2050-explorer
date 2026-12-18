@@ -376,6 +376,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     idx = index(listing, units, previous, built_at, latest)
     site_bucket.put_bytes("bids/units.json", (json.dumps(idx, separators=(",", ":")) + "\n").encode())
     rec["units_on_hand"] = len(idx["units"])
+    rec["bucket_bytes"] = total_before
     rec["unit_files_on_hand"] = sum(1 for k in listing if UNIT_KEY.match(k))
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "record.json"), "w") as fh:
@@ -407,7 +408,8 @@ def main(argv=None) -> int:
     print(f"months {', '.join(rec['months']) or '(none outside the archive gap)'}: read {rec['raw_files']} files "
           f"({rec['raw_bytes'] / 1e6:.0f} MB); wrote {rec['written']['unit']} unit-months and {rec['written']['price']} "
           f"region-months of prices ({rec['bytes_written'] / 1e6:.1f} MB); skipped {len(rec['skipped'])}; "
-          f"on hand: {rec['units_on_hand']} units, {rec['unit_files_on_hand']} unit-months")
+          f"on hand: {rec['units_on_hand']} units, {rec['unit_files_on_hand']} unit-months; public bucket "
+          f"{rec['bucket_bytes'] / 1e9:.2f} GB of its {build.SITE_GUARD_BYTES / 1e9:.0f} GB guard")
     for m, v in sorted(rec.get("by_month", {}).items()):
         print(f"  {m}: {v['units']} units, {v['bytes'] / 1e6:.1f} MB")
     for s in rec["skipped"][:20]:
