@@ -25,7 +25,7 @@ class Stats(unittest.TestCase):
         cls.site = r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
         for k, v in files.items():
             cls.site.put_bytes(k, json.dumps(v).encode())
-        keys = sorted(k for k in files if k.startswith("bids/unit/"))
+        keys = cls.keys = sorted(k for k in files if k.startswith("bids/unit/"))
         cls.out = stats.build_month(cls.site, "2026-11", keys, {"COAL1": 600.0}, "now")
         cls.units = {u["duid"]: u for u in cls.out["units"]}
 
@@ -81,7 +81,6 @@ class Stats(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             raw = r2.LocalBucket(os.path.join(t, "raw"))
             make_bid_raw(raw.root)
-            self.site.put_bytes("bids/units.json", json.dumps({"latest_day": "2026-11-18", "units": {}}).encode())
             rec = stats.run(raw, self.site, os.path.join(t, "store"), os.path.join(t, "out"), None)
             self.assertEqual(rec["months"], ["2026-11"])
             idx = json.loads(self.site.get_bytes("bids/stats/index.json"))
@@ -91,8 +90,27 @@ class Stats(unittest.TestCase):
             self.assertEqual(series["series"]["2026-11"]["NSW1"]["coal"]["offered_mw"], self.units["COAL1"]["offered_mw"])
             self.assertEqual(series["gap"], ["2021-03", "2024-07"])
             self.assertTrue(build.SITE_KEYS.match("bids/stats/series.json"))
-            self.assertEqual((idx["latest_day"], series["latest_day"]), ("2026-11-18", "2026-11-18"),
-                             "the newest day with bids, so a month in progress can be called 'so far'")
+            whole = {"dispatch_to": "2026-12-01T00:00", "offers_to": "2026-12-01T00:00"}
+            self.assertEqual((idx["newest_covers"], series["newest_covers"]), (whole, whole), "what the newest month covers")
+            self.assertEqual({k: json.loads(self.site.get_bytes("bids/stats/2026-11.json"))[k] for k in whole}, whole)
+
+    def test_a_month_in_progress_is_averaged_over_its_intervals_on_hand(self):
+        """The newest month has only some days: its figures say exactly what they cover, and its averages
+        are over those intervals, not the whole month (which would understate them)."""
+        import copy
+        fs = [copy.deepcopy(json.loads(self.site.get_bytes(k))) for k in self.keys]
+        upto = 10 * 288 + 48  # to 4 am on 11 November: the end of the 10 November trading day
+        for f in fs:
+            f["target"] = [t if i < upto else None for i, t in enumerate(f["target"])]
+            for b in f["bids"].values():
+                b["prices"] = {d: p for d, p in b["prices"].items() if d <= "2026-11-10"}
+        self.assertEqual(stats.covered(fs), (upto, upto))
+        self.assertEqual(stats.interval_end("2026-11-01", upto), "2026-11-11T04:00")
+        coal = next(f for f in fs if f["duid"] == "COAL1")
+        whole, part = stats.on_offer(coal, 8640), stats.on_offer(coal, 8640, upto)
+        self.assertGreater(sum(part), 0)
+        for w, p in zip(whole, part):
+            self.assertAlmostEqual(p, w * 8640 / upto, delta=0.2, msg="over the intervals on hand")
 
 
 if __name__ == "__main__":
