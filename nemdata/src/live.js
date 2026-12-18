@@ -155,6 +155,67 @@ export function readScada(text, units) {
 
 const isoNow = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
+// ------------------------------------------------------------------ today so far
+// Each reading the panel takes is also kept, in one small file per region and day, NEM time
+// (live/day/<region>/<YYYY-MM-DD>.json): price, demand and net imports every 5 minutes, output by fuel
+// and charging every 10. A slot with no reading stays null, a gap and never zero. These are the figures
+// now.json already gets, so keeping them asks AEMO for nothing more. A region's file from KEEP_DAYS
+// before is removed when its new day starts.
+export const SLOTS = 288, KEEP_DAYS = 31;
+const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
+const SOURCE_NOTE = "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)";
+const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+
+// The day (NEM time) and the slot (0 to 287) of a 5-minute interval, given by its end, "YYYY-MM-DDTHH:MM".
+// The interval ending at midnight is the previous day's last.
+export function slotOf(interval) {
+  const end = Date.parse(interval + ":00Z");
+  const day = new Date(end - 5 * 60000).toISOString().slice(0, 10);
+  return [day, Math.round((end - Date.parse(day + "T00:00:00Z")) / 300000) - 1];
+}
+
+function blankDay(region, day) {
+  const empty = () => new Array(SLOTS).fill(null);
+  return { region: REGION_ID[region], date: day, time: TIME_NOTE, interval_minutes: 5, first_interval_end: `${day}T00:05`,
+    price: empty(), demand: empty(), net_imports: empty(), output: Object.fromEntries(GROUPS.map((g) => [g, empty()])),
+    charging: empty(), label: LABEL, units: "MW, except price in $/MWh" };
+}
+
+// readings: [{ kind: "price_demand" or "mix", interval, regions }], as this run read them.
+export async function keepReadings(S, readings, now) {
+  const files = new Map(), fresh = new Set();
+  for (const { kind, interval, regions } of readings) {
+    const [day, i] = slotOf(interval);
+    if (!(i >= 0 && i < SLOTS)) continue;
+    for (const region of Object.values(REGIONS)) {
+      const r = regions[region];
+      if (!r) continue;
+      const key = `live/day/${region}/${day}.json`;
+      if (!files.has(key)) {
+        const o = await S.get(key);
+        if (!o) fresh.add(key);
+        files.set(key, o ? JSON.parse(await o.text()) : blankDay(region, day));
+      }
+      const f = files.get(key);
+      if (kind === "price_demand") {
+        f.price[i] = r.price ?? null; f.demand[i] = r.demand ?? null; f.net_imports[i] = r.net_imports ?? null;
+      } else {
+        for (const g of GROUPS) f.output[g][i] = r[g] ?? null;
+        f.charging[i] = r.charging ?? null;
+      }
+    }
+  }
+  for (const [key, f] of files) {
+    f.updated_at = isoNow(now); f.source = SOURCE_NOTE; f.credit = CREDIT;
+    await S.put(key, JSON.stringify(f) + "\n", { httpMetadata: { contentType: "application/json; charset=utf-8" } });
+    if (fresh.has(key)) {
+      const old = new Date(Date.parse(f.date + "T00:00:00Z") - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+      await S.delete(`live/day/${key.split("/")[2]}/${old}.json`);
+    }
+  }
+  return files.size;
+}
+
 export function freshStatus() {
   return { checked_at: null, off: false, paused: null, mode: "full", turn: 0, pause_until: null, refusals: 0,
     last_refusal: null, dispatch: { file: null, interval: null, at: null }, scada: { next: null, file: null, interval: null, at: null },
@@ -169,7 +230,12 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
   const nowFile = (await read("live/now.json")) || { time: TIME_NOTE, label: LABEL };
   st.checked_at = isoNow(now);
   st.requests = [];
+  const readings = [];
   const save = async () => {
+    if (readings.length) {
+      try { st.kept = await keepReadings(S, readings, now); st.keep_error = null; }
+      catch (e) { st.keep_error = String((e && e.message) || e); }
+    }
     nowFile.time = TIME_NOTE; nowFile.label = LABEL;
     nowFile.source = "AEMO NEMWEB current reports: DispatchIS (prices, demand, interconnectors), Dispatch SCADA (unit output)";
     nowFile.credit = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
@@ -219,6 +285,7 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
     const d = readDispatch(await unzipFirst(f.body));
     if (d.interval) {
       nowFile.price_demand = { interval: d.interval, fetched_at: isoNow(now), regions: d.regions, links: d.links };
+      readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions });
       st.dispatch = { file: latest.name, interval: d.interval, at: isoNow(now) };
     }
   }
@@ -235,6 +302,7 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
       const m = readScada(await unzipFirst(f.body), units);
       if (m.interval) {
         nowFile.mix = { interval: m.interval, fetched_at: isoNow(now), regions: m.regions, units_left_out: m.left_out.length };
+        readings.push({ kind: "mix", interval: m.interval, regions: m.regions });
         st.scada = { next: null, file: st.scada.next, interval: m.interval, at: isoNow(now) };
         st.left_out = m.left_out.slice(0, 50);
       }
