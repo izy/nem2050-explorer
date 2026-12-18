@@ -133,7 +133,7 @@
 
   async function start() {
     chart = window.DayChart.create({ chart: "chart", slider: "day-t", peak: "day-peak", latest: "day-latest", time: "day-time",
-      rows: "day-rows", price: "day-price", demand: "day-demand", imports: "day-imports", charging: "day-charging", note: "day-note" });
+      rows: "day-rows", price: "day-price", demand: "day-demand", imports: "day-imports", charging: "day-charging", note: "day-note", fuelkey: "day-fuelkey" });
     for (const [k, name] of Object.entries(REGIONS)) {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.dataset.region = k; b.textContent = k.toUpperCase(); b.title = name;

@@ -21,13 +21,15 @@
   --grid: #1e2529;
   --brand: #f5b841;
   --link: #f5b841;
-  --mix-coal: #e76624;
-  --mix-gas: #00a888;
-  --mix-hydrogen: #9887ef;
+  /* Fuel colours, shared with the data site: every pair stays clearly apart for normal vision and for
+     red-, green- and blue-blind readers. */
+  --mix-coal: #a6561c;
+  --mix-gas: #6dd3bd;
+  --mix-hydrogen: #ffc2f0;
   --mix-nuclear: #e24d8b;
-  --mix-hydro: #0aac23;
-  --mix-wind: #338ced;
-  --mix-solar: #d28e05;
+  --mix-hydro: #178a4c;
+  --mix-wind: #7fa6e3;
+  --mix-solar: #eea23a;
   --down: #338ced;
   --up: #eb6263;
   --neutral: #6e6e6e;
@@ -237,9 +239,9 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 .scene .cloud path { fill: #9aa5ad; }
 .scene .pole, .scene .blades path, .scene .hub { fill: #dfe4e7; }
 .scene .pv { fill: #1f3f6e; stroke: #6fa0e6; } .scene .pvline { stroke: #6fa0e6; stroke-width: .6; fill: none; } .scene .leg { stroke: var(--text-secondary); }
-.scene .coal .plant { fill: var(--mix-coal); } .scene .coal .stack { fill: #b9521d; } .scene .win { fill: #1b2228; }
+.scene .coal .plant { fill: var(--mix-coal); } .scene .coal .stack { fill: #854516; } .scene .win { fill: #1b2228; }
 .scene .puff { fill: #8f979c; opacity: .85; } .scene .puff.light { fill: #dfe4e7; }
-.scene .gas .plant { fill: var(--mix-gas); } .scene .gas .stack { fill: #00806a; } .scene .flame { fill: #f5b841; transform-origin: 50% 100%; }
+.scene .gas .plant { fill: var(--mix-gas); } .scene .gas .stack { fill: #54a292; } .scene .flame { fill: #f5b841; transform-origin: 50% 100%; }
 .scene .tower { fill: #c9d1d6; } .scene .band { stroke: var(--mix-nuclear); stroke-width: 3; }
 .scene .roof { fill: #8a5a44; } .scene .wall { fill: #3a4750; } .scene .lamp { fill: #f5d97a; }
 .scene .pylon { stroke: var(--text-secondary); stroke-width: 1.5; fill: none; }
