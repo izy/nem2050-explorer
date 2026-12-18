@@ -251,3 +251,14 @@ jobs:
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
     uses: ./.github/workflows/display-build.yml
     secrets: inherit
+
+  bids:
+    # The bid files for this month and the last (display-bids.yml), then their statistics, from the final
+    # bids and unit dispatch the update has just copied up. Same keys and environment as the display job.
+    needs: [gate, update]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    uses: ./.github/workflows/display-bids.yml
+    with:
+      months: recent
+      stats_after: "true"
+    secrets: inherit

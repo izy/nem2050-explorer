@@ -1,7 +1,9 @@
 # The data site's bid files (scripts/display/bids.py): one unit's month of final bids and dispatch
-# targets, and each region's month of prices, for the bid view. Started by hand with the months
-# (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw
-# files are about 100 MB), so the whole history fits one run of a few hours. It reads the private bucket with the read-only key and writes only to the public bucket
+# targets, and each region's month of prices, for the bid view; and the unit and company statistics added
+# up from them (scripts/display/stats.py). Called by aemo-daily each morning for this month and the last,
+# with the statistics after; started by hand with the months (recent, last13, YYYY-MM or
+# YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw files are about 100 MB),
+# so the whole history fits one run of a few hours. It reads the private bucket with the read-only key and writes only to the public bucket
 # nemdata-site; both keys are in the aemo-data environment, which only main may use. The log shows
 # counts, months and sizes, never AEMO's figures, because this repository is public.
 name: display-bids
@@ -21,18 +23,26 @@ on:
         description: "Instead of building, add up the unit and company statistics from the bid files (true or false)"
         required: false
         default: "false"
+  workflow_call:
+    inputs:
+      months:
+        type: string
+        default: recent
+      stats_after:
+        type: string
+        default: "false"
 
 permissions:
   contents: read
 
-# One build at a time, so two runs never rewrite bids/units.json from different listings.
-concurrency:
-  group: display-bids
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-24.04
+    # One build at a time, so two runs never rewrite bids/units.json from different listings (set on the
+    # job, as a called workflow's own top-level setting doesn't apply).
+    concurrency:
+      group: display-bids
+      cancel-in-progress: false
     environment: aemo-data
     timeout-minutes: 330
     steps:
@@ -61,6 +71,16 @@ jobs:
           else
             python3 -I scripts/display_bids.py --months "${MONTHS:-recent}" --check "${CHECK:-0}" --store "$RUNNER_TEMP/store" --out bids-out
           fi
+
+      - name: Statistics for the months just built
+        if: ${{ inputs.stats_after == 'true' }}
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          MONTHS: ${{ inputs.months }}
+        run: python3 -I scripts/display_bids.py --stats --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store" --out bids-out
 
       - uses: actions/upload-artifact@v4
         if: always()
