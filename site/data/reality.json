@@ -14,10 +14,10 @@
     "C05",
     "C04",
     "C19",
+    "C10",
     "C13",
     "C06",
-    "C16",
-    "C10"
+    "C16"
    ]
   },
   {
@@ -82,6 +82,7 @@
    "key": "small",
    "title": "Small effects (under 1%)",
    "ids": [
+    "C10",
     "C13",
     "C06",
     "C20",
@@ -94,9 +95,7 @@
   {
    "key": "unmeasured",
    "title": "Not yet compared with the real world",
-   "ids": [
-    "C10"
-   ],
+   "ids": [],
    "note": "Our tests have results for these, but they haven't yet been set against what has actually happened, so they aren't ranked."
   }
  ],
@@ -806,6 +805,43 @@
    "basis_text": "in line with what has happened, with the first nuclear plants built"
   },
   {
+   "id": "C10",
+   "title": "Number of regions",
+   "heading": "How many regions the model uses",
+   "csiro": "15 regions.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions; taking that output off its farms adds 0.8 to 0.9%.",
+   "sources": [
+    {
+     "name": "AEMO, 2025 Enhanced Locational Information Report",
+     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "network_record",
+     "label": "Limits inside regions, as recorded",
+     "full_label": "Wind and solar farms lose output to network limits inside regions, as recorded in 2024",
+     "status": "checked",
+     "change_pct": 0.859,
+     "annual_change_m": 276.0,
+     "average_cost": 128.49
+    }
+   ],
+   "nearest_note": "",
+   "size": {
+    "basis": "at_record",
+    "low_pct": 0.78,
+    "high_pct": 0.859,
+    "about_ends": []
+   },
+   "money": [],
+   "size_text": "+0.8% to +0.9%",
+   "basis_text": "going by what has happened"
+  },
+  {
    "id": "C13",
    "title": "Gas price and supply",
    "heading": "Gas price and supply",
@@ -1047,33 +1083,6 @@
    "money": [],
    "size_text": "no change",
    "basis_text": "in line with what has happened"
-  },
-  {
-   "id": "C10",
-   "title": "Number of regions",
-   "heading": "How many regions the model uses",
-   "csiro": "15 regions.",
-   "verdict": "looks_lower",
-   "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "",
-   "record": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions.",
-   "sources": [
-    {
-     "name": "AEMO, 2025 Enhanced Locational Information Report",
-     "link": "https://www.aemo.com.au/-/media/files/electricity/nem/planning_and_forecasting/enhanced-locational-information/2025/2025-enhanced-locational-information-report.pdf"
-    }
-   ],
-   "nearest": [],
-   "nearest_note": "",
-   "size": {
-    "basis": "not_measured",
-    "low_pct": null,
-    "high_pct": null,
-    "about_ends": []
-   },
-   "money": [],
-   "size_text": "not yet compared",
-   "basis_text": "not yet compared with the real world"
   }
  ]
 }

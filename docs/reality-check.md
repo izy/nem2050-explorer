@@ -40,7 +40,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C07 | Grid stability cost | No record in the same terms | $60.5 per kW; projects are priced per project, not per kW | -1.1% to +1.1% |
 | C08 | Weather year | In line, costly end | 2011, the costliest of 15 observed years | Other years -0.7% to -5.4%, median -2.8% |
 | C09 | Coal and gas limits | In line | Coal at most 64%; the fleet has averaged 60% to 62% | Nil |
-| C10 | Number of regions | Looks lower (small) | No network limits inside regions; real wind and solar lose 1% to 5% to them | Not measured |
+| C10 | Number of regions | Looks lower (small) | No network limits inside regions; real wind and solar lose 1% to 5% to them | +0.8% to +0.9% with 2024's network curtailment taken off the model's wind and solar farms (published); one region per state: -6.4% (published), away from the record |
 | C11 | Transmission costs | Looks lower | Zone lines about half the contracted record, like for like | See table above |
 | C12 | Technology costs in 2050 | No record (forecast) | — | -3.3% to +3.5% |
 | C13 | Gas price and supply | Price in line; supply looks lower | $13.39 per GJ against $12 to $15 contracts; unlimited supply against tight winters | +0.8% with gas power capped at the 2022 level |
