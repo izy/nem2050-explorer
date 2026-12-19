@@ -991,7 +991,8 @@
     "cases": [
      "C06/low"
     ],
-    "note": "Hourly steps, the finest we could run; the record's 5-minute steps would need far more memory."
+    "note": "Hourly steps, the finest we could run; the record's 5-minute steps would need far more memory.",
+    "basis_words": "with hourly steps, the finest we could run"
    }
   },
   {
