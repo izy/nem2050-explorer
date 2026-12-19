@@ -22,6 +22,8 @@
   const LABELS = { coverage: "Every day accounted for", balance: "Output, imports and charging balance with demand",
     limits: "Prices within the floor and the cap (flows past their limits are recorded)", nulls: "Missing figures only where AEMO's records have none",
     agreement: "The files agree with each other", recomputed: "Random days rebuilt from AEMO's raw files match",
+    independent: "Key prices recalculated from AEMO's raw files by separate code match",
+    qed: "Output by fuel against AEMO's quarterly report",
     change: "What AEMO's files did, recorded each day" };
   const RECORDED = new Set(["change"]);  // kept as a record, not passed or failed
   fetch(el.dataset.audit).then((r) => (r.ok ? r.json() : null)).then((a) => {

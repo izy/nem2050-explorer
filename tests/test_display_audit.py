@@ -138,3 +138,54 @@ class Change(unittest.TestCase):
             self.assertEqual(c["failed_runs"], [["2026-12-19", 3]])
             self.assertEqual(c["monthly"][0]["month"], "2026-11")
             self.assertTrue(c["pass"])
+
+
+class Independent(unittest.TestCase):
+    """The key prices recalculated by separate code match the published files; a wrong method is caught."""
+
+    def test_recalculated_prices_match_and_a_wrong_one_is_caught(self):
+        import random
+        import duckdb
+        from datetime import date as d_
+
+        with tempfile.TemporaryDirectory() as t:
+            raw = r2.LocalBucket(os.path.join(t, "raw"))
+            con = duckdb.connect()
+
+            def write(sql, table):
+                path = os.path.join(raw.root, "parquet", table, "version=1", "month=2026-11", "data.parquet")
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+
+            ivals = "SELECT TIMESTAMP '2026-11-15 00:05:00' + INTERVAL (i * 5) MINUTE AS t, i FROM range(288) r(i)"
+            regions = "(VALUES ('NSW1'), ('QLD1'), ('SA1'), ('TAS1'), ('VIC1')) v(reg)"
+            write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0 AS INTERVENTION, CASE WHEN i < 10 THEN -5.0 WHEN i < 144 THEN 50.0 ELSE 100.0 END AS RRP FROM ({ivals}), {regions}", "DISPATCHPRICE")
+            write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0 AS INTERVENTION, 500.0 AS TOTALDEMAND, CASE WHEN i < 144 THEN 2000.0 ELSE 1000.0 END AS INITIALSUPPLY, "
+                  f"100.0 AS TOTALINTERMITTENTGENERATION FROM ({ivals}), {regions}", "DISPATCHREGIONSUM")
+            site = r2.LocalBucket(os.path.join(t, "site"))
+            files, _ = build.build_prices(raw.root, [d_(2026, 11, 15)], "test")
+            for k, v in files.items():
+                site.put_bytes(k, json.dumps(v).encode())
+            rec = audit.independent(raw, site, os.path.join(t, "store"), random.Random(1), skip_newest=0)
+            self.assertEqual((rec["region_days"], rec["differ"], rec["pass"]), (5, [], True))
+            f = json.loads(site.get_bytes("price/nsw/2026-11.json"))
+            f["weighted"][14] = round(f["weighted"][14] * 1.05, 2)  # weighted the old way would differ like this
+            site.put_bytes("price/nsw/2026-11.json", json.dumps(f).encode())
+            rec = audit.independent(raw, site, os.path.join(t, "store"), random.Random(1), skip_newest=0)
+            self.assertEqual(rec["differ"], [["nsw 2026-11-15", ["weighted"]]])
+
+
+class Qed(unittest.TestCase):
+    def test_quarterly_figures_compared_fuel_by_fuel(self):
+        with tempfile.TemporaryDirectory() as t:
+            site = r2.LocalBucket(os.path.join(t, "site"))
+            days = [f"2026-07-{i:02d}" for i in range(1, 32)] + [f"2026-08-{i:02d}" for i in range(1, 32)] + [f"2026-09-{i:02d}" for i in range(1, 31)]
+            site.put_bytes("summary/sa/2026.json", json.dumps({"dates": days, "mwh": {"wind": [24 * 1000.0] * len(days)}}).encode())
+            path = os.path.join(t, "qed.csv")
+            with open(path, "w") as fh:
+                fh.write("quarter,region,fuel,average_mw,source\n2026-Q3,SA,wind,1003,QED Q3 2026\n2026-Q3,SA,wind,1100,made up\n")
+            rec = audit.qed_check(site, path)
+            self.assertEqual(rec["compared"], 2)
+            self.assertEqual(rec["outside"], [["2026-Q3", "SA", "wind", 1000.0, 1100.0]], "1,000 MW against 1,003 is within 0.5%")
+            self.assertFalse(rec["pass"])
+            self.assertTrue(audit.qed_check(site, os.path.join(t, "none.csv"))["pass"], "no figures yet: recorded only")
