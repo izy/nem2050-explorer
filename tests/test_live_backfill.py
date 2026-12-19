@@ -219,7 +219,7 @@ class ReadingAemo(unittest.TestCase):
                          "one dispatch file for the interval's prices and its links")
         reading = lk["rec"]["readings"][0]
         self.assertEqual(reading["slot"], 108)
-        self.assertEqual(reading["links"]["vic1-nsw1"]["flow"], 512.3)
+        self.assertEqual(reading["links"]["vic1-nsw1"]["flow"], 999, "flow from AEMO's physical (intervention) run when there is one")
         self.assertEqual(reading["links"]["vic1-nsw1"]["price_to"], 95.12, "the price at each end from the same file")
 
     def test_names_and_slots(self):

@@ -35,8 +35,9 @@ class Stats(unittest.TestCase):
 
     def test_a_coal_unit_month(self):
         c = self.units["COAL1"]
-        self.assertEqual(c["energy_mwh"], 360000, "500 MW for every 5 minutes of 30 days")
-        self.assertEqual((c["ran_pct"], c["avg_price_received"], c["revenue"]), (100.0, 90.0, 32400000))
+        self.assertEqual(c["energy_mwh"], round(360000 + (999 - 500) / 12),
+                         "500 MW for every 5 minutes of 30 days, the first interval's target from AEMO's physical (intervention) run")
+        self.assertEqual((c["ran_pct"], c["avg_price_received"], c["revenue"]), (100.0, 90.0, round(32400000 + (999 - 500) / 12 * 90)))
         self.assertEqual(c["capacity_factor_pct"], 83.3, "energy over 600 MW registered for 720 hours")
         self.assertAlmostEqual(sum(c["offered_mw"]), 600 * (8640 - 6) / 8640, delta=0.4, msg="on offer up to the maximum availability; no bid counts as zero")
         self.assertEqual(c["offered_mw"][:3], [0, 0, 0], "the fixture's band prices are all above $100")

@@ -201,7 +201,9 @@ class Build(unittest.TestCase):
     def test_interconnector_day(self):
         x = json.loads(self.site.get_bytes(f"link/vic1-nsw1/{DAY}.json"))
         self.assertEqual((x["link"], x["from"], x["to"], len(x["flow"])), ("VIC1-NSW1", "VIC1", "NSW1", 288))
-        self.assertEqual((set(x["flow"]), set(x["export_limit"]), set(x["import_limit"])), ({300.0}, {700.0}, {-400.0}))
+        # The first interval has an intervention: flow and limits come from AEMO's physical run (INTERVENTION 1).
+        self.assertEqual((x["flow"][0], x["export_limit"][0], x["import_limit"][0]), (9999.0, 1.0, -1.0))
+        self.assertEqual((set(x["flow"][1:]), set(x["export_limit"][1:]), set(x["import_limit"][1:])), ({300.0}, {700.0}, {-400.0}))
         self.assertEqual((set(x["price_from"]), set(x["price_to"])), ({104.0}, {100.0}), "price at each end: Victoria, then NSW")
         self.assertNotIn(f"link/v-sa/{DAY}.json", self.site.list(""))
         why = {(s["link"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind") == "link"}

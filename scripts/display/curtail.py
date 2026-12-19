@@ -4,7 +4,8 @@ For each semi-scheduled wind and solar farm and 5-minute interval, AEMO's dispat
 could have produced by AEMO's own unconstrained forecast (DISPATCHLOAD's UIGF) and the dispatch target AEMO set
 (TOTALCLEARED). The energy curtailed is the forecast less the target, when the target was lower. That is total
 curtailment: by network limits and by the farm's own offers (for example when the price is below zero) together,
-as AEMO's records don't separate them. Months whose stored dispatch records lack the forecast are left out, not estimated;
+as AEMO's records don't separate them. Dispatch targets come from AEMO's physical run where an
+intervention ran two (prices aren't used here). Months whose stored dispatch records lack the forecast are left out, not estimated;
 the file says which months it covers.
 
 Each farm's region and kind come from AEMO's registration (the record's reading of it). Intervention pricing runs
@@ -32,7 +33,7 @@ METHOD = ("Curtailed: what each semi-scheduled wind and solar farm could have pr
           "curtailment: by network limits and by the farms' own offers (for example when prices are below zero) together, "
           "as AEMO's records don't separate them. Available: the forecast added up. Figures begin with the first month whose "
           "stored copy of AEMO's dispatch records includes the forecast ({first}); earlier months are left out, not estimated. "
-          "Intervention pricing runs are left out.")
+          "Where AEMO ran an intervention, the dispatch targets are its physical run's.")
 
 
 def next_month(m: str) -> str:
@@ -46,8 +47,8 @@ def month_sql(root: str, m: str) -> str:
 SELECT DUID, sum(greatest(UIGF, 0)) / 12 AS avail, sum(greatest(UIGF - TOTALCLEARED, 0)) / 12 AS curtailed, count(*) AS n,
        max(SETTLEMENTDATE) AS last
 FROM (SELECT SETTLEMENTDATE, DUID, CAST(UIGF AS DOUBLE) AS UIGF, CAST(TOTALCLEARED AS DOUBLE) AS TOTALCLEARED FROM {src}
-      WHERE INTERVENTION = 0
-      QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1)
+      WHERE INTERVENTION IN (0, 1)
+      QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.physical(root, TABLE)}) = 1)
 WHERE UIGF IS NOT NULL
 GROUP BY DUID"""
 
