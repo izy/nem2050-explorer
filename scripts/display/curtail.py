@@ -1,8 +1,10 @@
 """How much wind and solar farm output was curtailed, for the record page and the explorer's reality check (C10).
 
 For each semi-scheduled wind and solar farm and 5-minute interval, AEMO's dispatch records give what the farm
-could have produced by AEMO's own unconstrained forecast (DISPATCHLOAD's UIGF) and the dispatch target AEMO set
-(TOTALCLEARED). The energy curtailed is the forecast less the target, when the target was lower. That is total
+could have produced: AEMO's own unconstrained forecast (DISPATCHLOAD's UIGF), or the availability the farm offered
+(AVAILABILITY) where that was lower, as when part of a farm is out of service. They also give the dispatch target AEMO
+set (TOTALCLEARED). The energy curtailed is what it could have produced less the target, when the target was lower.
+Output a farm didn't offer isn't counted as curtailed, as in AEMO's quarterly reports. That is total
 curtailment: by network limits and by the farm's own offers (for example when the price is below zero) together,
 as AEMO's records don't separate them. Dispatch targets come from AEMO's physical run where an
 intervention ran two (prices aren't used here). Months whose stored dispatch records lack the forecast are left out, not estimated;
@@ -27,11 +29,13 @@ from .ask import standing
 TABLE = "DISPATCHLOAD"
 FIRST_MONTH = "2021-10"   # AEMO's dispatch records gained the forecast column here; months without it are skipped
 KINDS = ("wind", "solar")
-SOURCE = "AEMO NEMWEB: DISPATCHLOAD (UIGF, TOTALCLEARED); registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
-METHOD = ("Curtailed: what each semi-scheduled wind and solar farm could have produced by AEMO's unconstrained forecast "
-          "(UIGF) less AEMO's dispatch target, in the 5-minute intervals the target was lower, added up. This is total "
-          "curtailment: by network limits and by the farms' own offers (for example when prices are below zero) together, "
-          "as AEMO's records don't separate them. Available: the forecast added up. Figures begin with the first month whose "
+SOURCE = "AEMO NEMWEB: DISPATCHLOAD (UIGF, AVAILABILITY, TOTALCLEARED); registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
+METHOD = ("Curtailed: what each semi-scheduled wind and solar farm could have produced less AEMO's dispatch target, in the "
+          "5-minute intervals the target was lower, added up. What it could have produced: AEMO's unconstrained forecast "
+          "(UIGF), or the availability the farm offered where that was lower, so output a farm didn't offer (for example "
+          "with part of it out of service) isn't counted, as in AEMO's quarterly reports. This is total curtailment: by "
+          "network limits and by the farms' own offers (for example when prices are below zero) together, as AEMO's records "
+          "don't separate them. Available: what each farm could have produced, added up. Figures begin with the first month whose "
           "stored copy of AEMO's dispatch records includes the forecast ({first}); earlier months are left out, not estimated. "
           "Where AEMO ran an intervention, the dispatch targets are its physical run's.")
 
@@ -43,10 +47,14 @@ def next_month(m: str) -> str:
 
 def month_sql(root: str, m: str) -> str:
     src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    uigf = "CAST(UIGF AS DOUBLE)"
+    # What the farm could have produced: the forecast, or the availability it offered where that was lower.
+    cap = (f"least({uigf}, coalesce(CAST(AVAILABILITY AS DOUBLE), {uigf}))"
+           if "AVAILABILITY" in build.columns(root, TABLE) else uigf)
     return f"""
-SELECT DUID, sum(greatest(UIGF, 0)) / 12 AS avail, sum(greatest(UIGF - TOTALCLEARED, 0)) / 12 AS curtailed, count(*) AS n,
+SELECT DUID, sum(greatest(CAP, 0)) / 12 AS avail, sum(greatest(CAP - TOTALCLEARED, 0)) / 12 AS curtailed, count(*) AS n,
        max(SETTLEMENTDATE) AS last
-FROM (SELECT SETTLEMENTDATE, DUID, CAST(UIGF AS DOUBLE) AS UIGF, CAST(TOTALCLEARED AS DOUBLE) AS TOTALCLEARED FROM {src}
+FROM (SELECT SETTLEMENTDATE, DUID, {uigf} AS UIGF, {cap} AS CAP, CAST(TOTALCLEARED AS DOUBLE) AS TOTALCLEARED FROM {src}
       WHERE INTERVENTION IN (0, 1)
       QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.physical(root, TABLE)}) = 1)
 WHERE UIGF IS NOT NULL

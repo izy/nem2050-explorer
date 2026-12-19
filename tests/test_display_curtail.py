@@ -33,11 +33,12 @@ def make(root: str) -> None:
     write("SELECT * FROM (VALUES ('WS', 'Windy'), ('SS', 'Sunny'), ('CS', 'Coaly')) v(STATIONID, STATIONNAME)", "STATION", "snapshot=2024-03")
     t = "SELECT TIMESTAMP '{m}-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t, i FROM range(288) r(i)"
     for m in ("2021-09", "2023-12", "2024-01"):
+        # The wind farm offers only 30 MW in the day's last hour (part of it out of service): not curtailment.
         rows = f"""SELECT t AS SETTLEMENTDATE, 'WIND1' AS DUID, 0 AS INTERVENTION, 60.0 AS UIGF, CASE WHEN i < 144 THEN 60.0 ELSE 30.0 END AS TOTALCLEARED,
-                          TIMESTAMP '2024-03-01' AS LASTCHANGED FROM ({t.format(m=m)})
-                   UNION ALL SELECT t, 'SOLAR1', 0, 40.0, 40.0, TIMESTAMP '2024-03-01' FROM ({t.format(m=m)})
-                   UNION ALL SELECT t, 'COAL1', 0, NULL, 300.0, TIMESTAMP '2024-03-01' FROM ({t.format(m=m)})
-                   UNION ALL SELECT t, 'SOLAR1', 1, 40.0, 20.0, TIMESTAMP '2024-03-02' FROM ({t.format(m=m)}) WHERE i = 0"""
+                          CASE WHEN i >= 276 THEN 30.0 END AS AVAILABILITY, TIMESTAMP '2024-03-01' AS LASTCHANGED FROM ({t.format(m=m)})
+                   UNION ALL SELECT t, 'SOLAR1', 0, 40.0, 40.0, 40.0, TIMESTAMP '2024-03-01' FROM ({t.format(m=m)})
+                   UNION ALL SELECT t, 'COAL1', 0, NULL, 300.0, 300.0, TIMESTAMP '2024-03-01' FROM ({t.format(m=m)})
+                   UNION ALL SELECT t, 'SOLAR1', 1, 40.0, 20.0, 40.0, TIMESTAMP '2024-03-02' FROM ({t.format(m=m)}) WHERE i = 0"""
         write(rows, "DISPATCHLOAD", f"month={m}")
     # November 2023: the forecast for part of the month only (as AEMO's column began part way through a month).
     write("SELECT TIMESTAMP '2023-11-30 00:05:00' + INTERVAL (i * 5) MINUTE AS SETTLEMENTDATE, 'WIND1' AS DUID, 0 AS INTERVENTION, "
@@ -69,16 +70,19 @@ class Curtailment(unittest.TestCase):
         self.assertIn("(December 2023)", self.doc["method"], "the first month with the forecast, in words")
         self.assertEqual(self.doc["by_year"]["2024"]["_to"], "2024-01-01", "the last day each period covers")
         self.assertEqual(sorted(self.doc["nem_by_month"]), ["2023-12", "2024-01"])
-        self.assertEqual(self.doc["nem_by_month"]["2024-01"]["NEM"]["wind"]["curtailed_pct"], 25.0)
+        self.assertEqual(self.doc["nem_by_month"]["2024-01"]["NEM"]["wind"]["curtailed_pct"], round(100 * 30 * 132 / (60 * 276 + 30 * 12), 1))
+        self.assertIn("didn't offer", self.doc["method"])
 
     def test_forecast_less_target(self):
         y = self.doc["by_year"]["2024"]
-        self.assertEqual(y["SA1"]["wind"], {"available_gwh": round(60 * 288 / 12 / 1000, 1), "curtailed_gwh": round(30 * 144 / 12 / 1000, 1),
-                                            "curtailed_pct": 25.0, "farms": 1})
+        avail, curt = 60 * 276 + 30 * 12, 30 * (144 - 12)
+        self.assertEqual(y["SA1"]["wind"], {"available_gwh": round(avail / 12 / 1000, 1), "curtailed_gwh": round(curt / 12 / 1000, 1),
+                                            "curtailed_pct": round(100 * curt / avail, 1), "farms": 1},
+                         "what it could have produced: the forecast, or what it offered where that was lower")
         self.assertEqual(y["NSW1"]["solar"]["curtailed_pct"], round(100 * 20 / (40 * 288), 1),
                          "one interval's target from AEMO's physical (intervention) run; the older copy doesn't count")
         self.assertNotIn("coal", y["NSW1"], "no forecast for coal")
-        self.assertEqual(y["NEM"]["wind"]["curtailed_pct"], 25.0)
+        self.assertEqual(y["NEM"]["wind"]["curtailed_pct"], round(100 * curt / avail, 1))
         self.assertEqual(self.doc["by_financial_year"]["2023-24"]["_months"], 2)
 
     def test_months_are_read_and_removed(self):
