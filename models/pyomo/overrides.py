@@ -19,7 +19,7 @@ A change is one of:
 
 I selects keys: "*" (every key P has), one key (a string, or a list for a tuple key),
 {"keys": [key, ...]}, or {"first": name or [names]} (every key whose first element is one of
-the names). Every
+the names; with "second": name or [names], only those whose second element is one of those too). Every
 key must already exist in P: a change that names a missing key is refused, so a typo cannot
 silently do nothing. "add": true on a "value" change lets it add one-dimensional keys that P lacks
 (a capital cost for a technology the data price at nothing), and only those.
@@ -97,9 +97,12 @@ def _keys(param: str, table: dict, index) -> list:
     if isinstance(index, dict) and "first" in index:
         names = index["first"]
         names = {names} if isinstance(names, str) else set(names)
-        keys = [k for k in table if isinstance(k, tuple) and k[0] in names]
+        # "second" narrows to keys whose second element is one of these (a technology in some regions).
+        second = index.get("second")
+        second = None if second is None else ({second} if isinstance(second, str) else set(second))
+        keys = [k for k in table if isinstance(k, tuple) and k[0] in names and (second is None or (len(k) > 1 and k[1] in second))]
         if not keys:
-            raise CaseError(f"{param}: no keys start with {sorted(names)}")
+            raise CaseError(f"{param}: no keys start with {sorted(names)}" + (f" then {sorted(second)}" if second else ""))
         return keys
     items = index["keys"] if isinstance(index, dict) else [index]
     keys = [tuple(k) if isinstance(k, list) else k for k in items]
