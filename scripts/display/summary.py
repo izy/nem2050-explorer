@@ -41,9 +41,12 @@ METHOD = (
     "price_weighted times price_energy over the sum of price_energy. demand_avg, demand_max: AEMO's dispatch demand (which leaves out rooftop solar), MW; demand_mwh: its energy. "
     "intervals: 5-minute intervals with a price; below_0 and at_or_below_0: those with a price below $0 and at or below $0 "
     "(AEMO's QED counts the second), from the price files, counted before rounding; above_300, at_cap: those above $300, and "
-    "at the market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel over those "
-    "intervals, charging (batteries charging and pumped hydro pumping, positive), net_imports (below zero: sent out), and "
-    "rooftop (rooftop solar, where AEMO's estimate covers the whole day). Null: no figure for that day.")
+    "at the market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel and "
+    "charging (batteries charging and pumped hydro pumping, positive) over those intervals, net_imports (below zero: sent "
+    "out) over every interval, and rooftop (rooftop solar) over the half-hours with AEMO's estimate. On a day with gaps in "
+    "AEMO's records each figure counts the intervals it has (the MCP server's day_on_the_grid does the same; the grid page's "
+    "shares are of the intervals with both unit output and rooftop solar); AEMO's gaps are listed in index.json. Null: no "
+    "figure for that day.")
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
 
 
@@ -83,14 +86,16 @@ def day_figures(d: dict, caps: list) -> dict:
             mwh[g] += out[g][i] / 12
         c = charging[i] if i < len(charging) else None
         mwh["charging"] += -c / 12 if c is not None else 0.0
-        m = d["net_imports"][i] if i < len(d["net_imports"]) else None
-        mwh["net_imports"] += m / 12 if m is not None else 0.0
+    # Net imports come from AEMO's regional figures, not unit output: every interval that has them.
+    nets = [v for v in d["net_imports"] if v is not None]
     dem = [v for v in d["demand"] if v is not None]
     rf = d.get("rooftop_solar")
-    roof = sum(rf["mw"]) / 2 if rf and len(rf.get("mw") or []) == 48 and all(v is not None for v in rf["mw"]) else None
+    halves = [v for v in (rf.get("mw") or []) if v is not None] if rf else []
+    roof = sum(halves) / 2 if halves else None  # the half-hours with AEMO's estimate (all 48 but on a listed gap day)
     return {"demand_avg": round(sum(dem) / len(dem), 1) if dem else None, "demand_max": round(max(dem), 1) if dem else None,
             "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "_below_0_day": neg, "above_300": high, "at_cap": at_cap,
-            "output_intervals": nout, **{f"mwh.{k}": (round(v) if nout else None) for k, v in mwh.items()},
+            "output_intervals": nout, **{f"mwh.{k}": (round(v) if nout else None) for k, v in mwh.items() if k != "net_imports"},
+            "mwh.net_imports": round(sum(nets) / 12) if nets else None,
             "mwh.rooftop": round(roof) if roof is not None else None}
 
 

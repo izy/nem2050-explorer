@@ -186,9 +186,17 @@
     moveLine(sel);
   }
 
-  // At one of its limits: the flow within 1 MW of the limit that way.
-  const atLimit = (d, i) => (!d.export_limit ? null : d.flow[i] == null ? ""
-    : d.export_limit[i] != null && d.flow[i] >= d.export_limit[i] - 1 ? "to" : d.import_limit[i] != null && d.flow[i] <= d.import_limit[i] + 1 ? "from" : "");
+  // At one of its limits: the flow within 1 MW of a limit, or past it (as the MCP server counts it). "to" or "from":
+  // flowing that way at the most allowed; "held-from" or "held-to": a limit on the far side of zero, so the link had
+  // to carry power that way.
+  const atLimit = (d, i) => {
+    if (!d.export_limit) return null;
+    const v = d.flow[i], e = d.export_limit[i], m = d.import_limit[i];
+    if (v == null) return "";
+    if (e != null && v >= e - 1) return e >= 0 ? "to" : "held-from";
+    if (m != null && v <= m + 1) return m <= 0 ? "from" : "held-to";
+    return "";
+  };
 
   // The chosen interval's figures.
   function table() {
@@ -202,7 +210,7 @@
       // A limit below zero means the link had to carry power the other way: say so in words.
       const most = (v, other) => (v == null ? "–" : v < -0.5 ? `None; at least ${num(-v)} MW had to flow towards ${other}` : mw(Math.max(0, v)));
       rows.push([`Most it could carry towards ${to}`, most(d.export_limit[i], from)], [`Most it could carry towards ${from}`, most(d.import_limit[i] == null ? null : -d.import_limit[i], to)],
-        ["At one of its limits", lim ? `Yes, towards ${lim === "to" ? to : from}` : "No"]);
+        ["At one of its limits", !lim ? "No" : lim.startsWith("held") ? `Yes: it had to carry power towards ${lim === "held-to" ? to : from}` : `Yes, towards ${lim === "to" ? to : from}`]);
     }
     rows.push([`Price in ${from}`, `${money(d.price_from[i])}/MWh`], [`Price in ${to}`, `${money(d.price_to[i])}/MWh`]);
     const body = $("link-rows");
@@ -238,7 +246,7 @@
 
   function describe() {
     const d = data, to = REGION[d.to] || d.to, from = REGION[d.from] || d.from, flows = known(d.flow), n = flows.length;
-    const fwd = flows.filter((v) => v > 0.5).length, back = flows.filter((v) => v < -0.5).length;
+    const fwd = flows.filter((v) => v > 0).length, back = flows.filter((v) => v < 0).length, still = flows.filter((v) => v === 0).length;
     const at = d.export_limit ? d.flow.filter((v, i) => atLimit(d, i)).length : null;
     const mean = flows.reduce((a, v) => a + v, 0) / (n || 1);
     const avg = (a) => { const k = known(a); return k.length ? k.reduce((s, v) => s + v, 0) / k.length : null; };
@@ -256,7 +264,7 @@
       $("chart-summary").textContent = "";
     } else {
       $("headline").textContent = `${when}, power flowed from ${from} to ${to} for ${hours(fwd)} and the other way for `
-        + `${hours(back)}.` + (at != null ? ` The link was at one of its limits for ${hours(at)}.` : "");
+        + `${hours(back)}${still ? `, with no flow for ${hours(still)}` : ""}.` + (at != null ? ` The link was at one of its limits for ${hours(at)}.` : "");
       $("chart-summary").textContent = `${nameOf(link)} (AEMO's name ${d.link}), ${fmtDate(d.date)}${d.live ? ", AEMO's first figures" : ""}. The flow averaged `
         + `${num(Math.abs(mean))} MW towards ${mean >= 0 ? to : from}, from ${num(Math.abs(Math.min(...flows)))} MW towards ${Math.min(...flows) < 0 ? from : to} `
         + `to ${num(Math.abs(Math.max(...flows)))} MW towards ${Math.max(...flows) < 0 ? from : to}. Average price ${money(avg(d.price_from))}/MWh `
