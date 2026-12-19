@@ -289,8 +289,11 @@
       show(`$${fmt(avg, 1)}`, Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
         Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
-      el("sl-exact").hidden = !Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
+      // One line on how the figure was got: a full run at exactly these settings, or the estimate.
+      const exact = Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
+      el("sl-exact").hidden = !exact;
       el("sl-exact").textContent = "Our model was run in full at these settings.";
+      el("sl-how").hidden = exact;
       drawMix(D.systems[est.from].mix);
     }
 
