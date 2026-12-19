@@ -181,7 +181,8 @@ def build() -> dict:
                          about_ends=[e["end"] for e in a["size"].get("estimates", [])]),
             "money": money_lines(a.get("in_2026_money", [])),
             "size_text": size_text(a["size"]),
-            "basis_text": BASIS[a["size"]["basis"]] + (", with the first nuclear plants built" if a["size"].get("on_top_of_first_plants") else "")
+            # A card whose number isn't the record itself says what it is instead (C06: hourly steps).
+            "basis_text": (a["size"].get("basis_words") or BASIS[a["size"]["basis"]]) + (", with the first nuclear plants built" if a["size"].get("on_top_of_first_plants") else "")
                           + estimate_text(a["size"]),
         })
     # The page's order: biggest move first whichever way, nuclear on its own,
