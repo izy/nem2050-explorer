@@ -244,6 +244,33 @@ process.stdout.write(JSON.stringify({
         self.assertIn("inMonth(month, data && data.dispatch_to)", stats_js)
         self.assertIn("inMonth(month, doc && doc.offers_to)", (PUBLIC / "assets" / "offers.js").read_text(encoding="utf-8"))
 
+    def test_the_bid_summary_gives_the_hours_on_offer_and_the_share_below_zero(self):
+        js = (PUBLIC / "assets" / "bids.js").read_text(encoding="utf-8")
+        helpers = js[js.index("  const num = "):js.index(");\n", js.index("  const num = ")) + 3]
+        helpers += js[js.index("  const span = (intervals) => {"):js.index("\n  };", js.index("  const span = (intervals) => {")) + 5]
+        fn = js[js.index("  function offerWords("):js.index("  // The automatic sentences")]
+        # A gas unit's day like Swanbank E's on 13 Dec 2026: 385 MW on offer for 10.5 hours, 35% of it below $0,
+        # nothing at $0 to $50, the rest higher; a unit on offer all day; one offering nothing below $50; one offering nothing.
+        probe = helpers + "\n" + fn + """
+const day = (n, mw, split) => Array.from({ length: 288 }, (_, i) => i < n ? split.map((f) => mw * f) : [0, 0, 0, 0, 0, 0, 0]);
+process.stdout.write(JSON.stringify([
+  offerWords(day(126, 385, [0.35, 0, 0, 0.65, 0, 0, 0]), "to generate", num, span),
+  offerWords(day(288, 500, [0.6, 0.1, 0.3, 0, 0, 0, 0]), "to generate", num, span),
+  offerWords(day(144, 100, [0, 0, 0, 0, 1, 0, 0]), "to reduce demand", num, span),
+  offerWords(day(0, 0, [0, 0, 0, 0, 0, 0, 0]), "to generate", num, span),
+]));"""
+        out = json.loads(subprocess.run(["node", "-e", probe], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [
+            "had megawatts on offer to generate for 10.5 hours of the day, 385 MW on average in those hours (168 MW across the whole day), "
+            "35% of it below $0",
+            "had megawatts on offer to generate all day, 500 MW on average, 60% of it below $0 and 10% at $0 to $50 per MWh",
+            "had megawatts on offer to reduce demand for 12 hours of the day, 100 MW on average in those hours (50 MW across the whole day), "
+            "none of it under $50 per MWh",
+            "had no megawatts on offer to generate"])
+        headline = js[js.index("  function offerWords("):js.index("  function info() {")]
+        for word in ("because", "in order to", "to drive", "strategic", "withh"):
+            self.assertNotIn(word, headline, "what was offered, never why")
+
     def test_what_we_publish_lists_every_kind_of_file(self):
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
