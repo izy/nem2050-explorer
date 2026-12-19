@@ -95,11 +95,20 @@ async function fetchDoc(env, key, seen) {
   return JSON.parse(text);
 }
 
+// Wall time spent waiting, by kind: reads made side by side overlap, so the spans are merged, not added.
+function span(t, kind, t0, t1) { (t.spans = t.spans || []).push([kind, t0, t1]); }
+export function waited(spans, kind) {
+  const list = spans.filter((x) => x[0] === kind).map((x) => [x[1], x[2]]).sort((a, b) => a[0] - b[0]);
+  let total = 0, end = -Infinity;
+  for (const [a, b] of list) { if (b <= end) continue; total += b - Math.max(a, end); end = b; }
+  return total;
+}
+
 async function read(env, key, seen) {
   const t = (seen && seen.t) || { metadata: 0, storage: 0 };
   const t0 = Date.now();
   const doc = IN_MEMORY[key] ? await remembered(key, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
-  t[IN_MEMORY[key] ? "metadata" : "storage"] += Date.now() - t0;
+  span(t, IN_MEMORY[key] ? "metadata" : "storage", t0, Date.now());
   if (doc && seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
   return doc;
 }
@@ -168,7 +177,12 @@ tool("prices", "Wholesale prices",
         });
       });
     }
-    const files = months.length > 36 ? [] : await Promise.all(months.map((m) => read(env, `price/${r}/${m}.json`, seen)));
+    const today = nemToday(now);
+    const wantToday = from <= today && to >= today;
+    const [files, st, lv] = await Promise.all([
+      months.length > 36 ? [] : Promise.all(months.map((m) => read(env, `price/${r}/${m}.json`, seen))),
+      read(env, "status.json", seen),
+      wantToday ? read(env, `live/day/${r}/${today}.json`, seen) : null]);
     files.forEach((f) => {
       if (!f) return;
       for (let i = 0; i < f.days; i++) {
@@ -179,13 +193,10 @@ tool("prices", "Wholesale prices",
       }
     });
     // Today: the live figures so far, labelled; prices otherwise run to the newest complete day, which is named.
-    const today = nemToday(now);
-    const st = await read(env, "status.json", seen);
     const newest = st && st.latest_day;
     if (newest) for (let i = daily.length - 1; i >= 0; i--) if (daily[i].date > newest) daily.splice(i, 1);  // days after the newest complete day aren't counted
     let todaySoFar = null;
-    if (from <= today && to >= today) {
-      const lv = await read(env, `live/day/${r}/${today}.json`, seen);
+    if (wantToday) {
       const ps = lv ? lv.price.filter((v) => v != null) : [];
       if (ps.length) {
         todaySoFar = { date: today, to: ending(lastWith(lv.price)), intervals: ps.length, average: r2(sum(ps) / ps.length), highest: Math.max(...ps), lowest: Math.min(...ps),
@@ -508,15 +519,15 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   note.timing = timing;
   const g0 = Date.now();
   const gen = await generation(env, now);
-  timing.metadata += Date.now() - g0;
+  span(timing, "metadata", g0, Date.now());
   const edge = typeof caches !== "undefined" ? caches.default : null;
   // The data generation changes whenever a build writes files, so a rebuilt or corrected answer is never served old.
   const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
   if (edge) {
     const c0 = Date.now();
     const kept = await edge.match(key);
-    timing.storage += Date.now() - c0;
-    if (kept) { timing.cache = "hit"; timing.total = Date.now() - started; return kept.json(); }
+    span(timing, "storage", c0, Date.now());
+    if (kept) { timing.cache = "hit"; timing.total = Date.now() - started; settle(timing); return kept.json(); }
   }
   const t = TOOL_BY_NAME[name];
   const seen = [];
@@ -538,7 +549,13 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
   }
   timing.total = Date.now() - started;
+  settle(timing);
   return result;
+}
+
+function settle(timing) {
+  timing.metadata = waited(timing.spans || [], "metadata");
+  timing.storage = waited(timing.spans || [], "storage");
 }
 
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
