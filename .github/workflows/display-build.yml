@@ -19,6 +19,10 @@ on:
         description: "Months to build: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM"
         required: false
         default: recent
+      only:
+        description: "Blank for everything, or prices to rebuild the price files alone"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -27,7 +31,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     environment: aemo-data
-    timeout-minutes: 30
+    timeout-minutes: 90
     # No concurrency group: inside aemo-daily it must never wait on another run and so hold aemo-daily's
     # own. Two builds at once write the same files, the later one last.
     steps:
@@ -48,7 +52,8 @@ jobs:
           R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
           R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
           MONTHS: ${{ inputs.months }}
-        run: python3 -I scripts/display_build.py --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store" --out build-out
+          ONLY: ${{ inputs.only }}
+        run: python3 -I scripts/display_build.py --months "${MONTHS:-recent}" ${ONLY:+--only "$ONLY"} --store "$RUNNER_TEMP/store" --out build-out
 
       - uses: actions/upload-artifact@v4
         if: always()
