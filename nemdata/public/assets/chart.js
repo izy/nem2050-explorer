@@ -647,10 +647,29 @@
     s.time = $("c-time").value; s.group = $("c-group").value; s.type = $("c-type").value;
     return s;
   }
+  // A typed question's record for the site's private log: the words (email addresses and phone numbers taken
+  // out here first), how they were read, whether the visitor then changed the choices, and whether the AI was
+  // used. Sent with sendBeacon; no cookies.
+  let asked = null;
+  const scrubWords = (t) => t.replace(/[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi, "[email removed]")
+    .replace(/\+?\(?\d[\d\s().-]{6,}\d\)?/g, (m) => (m.replace(/\D/g, "").length < 8 || /^\s*\d{4}-\d{2}-\d{2}\s*$/.test(m)
+      || /^\s*(19|20)\d{2}(\s+(19|20)\d{2})+\s*$/.test(m) ? m : "[number removed]"));
+  function record(changed) {
+    if (!asked || !navigator.sendBeacon) return;
+    try {
+      navigator.sendBeacon("/log/chart", new Blob([JSON.stringify({ question: asked.question, reading: asked.reading, changed, ai: false })], { type: "application/json" }));
+    } catch {
+      // A record that can't be sent is simply left out.
+    }
+  }
+
   function readWords() {
     const words = $("ask").value.trim();
     if (!words) return;
     const got = window.ChartRead.read(words, marketToday()), c = got.choices, s = defaults();
+    asked = { question: scrubWords(words).slice(0, 500), changedSent: false,
+      reading: { choices: c, refused: got.outside ? "outside" : got.cant ? got.cant.what : !c.measure ? "no measure" : null, unused: got.unused, missed: got.missed } };
+    record(false);
     const notUsed = got.unused && got.unused.length ? ` Words not used: ${got.unused.join(", ")}.` : "";
     const missedWords = got.missed.length ? ` It can't yet use ${got.missed.join(", ")}.` : "";
     // Refuse rather than substitute: a place outside the NEM, something this page can't draw, or no measure at all,
@@ -730,7 +749,10 @@
     fillChoices();
     $("ask-form").addEventListener("submit", (e) => { e.preventDefault(); readWords(); });
     for (const id of ["c-measure", "c-region", "c-fuel", "c-from", "c-to", "c-time", "c-group", "c-type"]) {
-      $(id).addEventListener("change", () => { state = readChoices(); fillChoices(); show(); });
+      $(id).addEventListener("change", () => {
+        state = readChoices(); fillChoices(); show();
+        if (asked && !asked.changedSent) { asked.changedSent = true; record(true); }
+      });
     }
     $("point-t").addEventListener("input", () => select(Number($("point-t").value)));
     $("copy-link").addEventListener("click", async () => {

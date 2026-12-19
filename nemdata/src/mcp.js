@@ -7,7 +7,7 @@
 // so GET and DELETE get 405, as the specification allows.
 //
 // Limits: each conversation gets a session number when it connects (Mcp-Session-Id, made up on the spot and
-// kept nowhere), which clients send back; 120 requests a minute per session (MCP_SESSION). Anyone can start a
+// not stored), which clients send back; 120 requests a minute per session (MCP_SESSION). Anyone can start a
 // new session, so the real protection is 1,200 a minute from one address (MCP_ADDRESS; the data route's
 // SCRAPE where that isn't bound). AI services send many people's questions from the same addresses, which is
 // why the address limit is higher than the data route's.
@@ -473,7 +473,10 @@ async function handle(env, msg, now, note, ctx) {
   const fail = (code, message) => ({ jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message } });
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request");
   if (id === undefined) return null;  // a notification (initialized, cancelled): nothing to answer
-  if (note) note.what = msg.method === "tools/call" && msg.params && TOOL_BY_NAME[msg.params.name] ? msg.params.name : msg.method;
+  if (note) {
+    note.what = msg.method === "tools/call" && msg.params && TOOL_BY_NAME[msg.params.name] ? msg.params.name : msg.method;
+    if (msg.method === "tools/call" && msg.params) note.args = msg.params.arguments || {};
+  }
   switch (msg.method) {
     case "initialize": {
       const asked = msg.params && msg.params.protocolVersion;
