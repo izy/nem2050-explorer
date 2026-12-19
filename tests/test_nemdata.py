@@ -93,7 +93,10 @@ class Settings(unittest.TestCase):
     def test_rate_limit_for_the_data_route(self):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
                                                       {"name": "MCP_ADDRESS", "namespace_id": "4202", "simple": {"limit": 1200, "period": 60}},
-                                                      {"name": "MCP_SESSION", "namespace_id": "4203", "simple": {"limit": 120, "period": 60}}])
+                                                      {"name": "MCP_SESSION", "namespace_id": "4203", "simple": {"limit": 120, "period": 60}},
+                                                      {"name": "READ_LIMIT", "namespace_id": "4204", "simple": {"limit": 10, "period": 60}},
+                                                      {"name": "READ_ALL", "namespace_id": "4205", "simple": {"limit": 120, "period": 60}}])
+        self.assertEqual(self.cfg.get("ai"), {"binding": "AI"}, "Workers AI, for Make a chart's reading; spending capped in src/budget.js")
         self.assertEqual(self.cfg.get("analytics_engine_datasets"), [{"binding": "USAGE", "dataset": "nemdata_requests"}], "counts")
         self.assertEqual(self.cfg.get("d1_databases"), [{"binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25"}],
                          "the private request log")

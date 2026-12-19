@@ -209,7 +209,7 @@ export default {
     else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
     else if (route === "chart") res = await chartRecord(request, env, note);
     else if (route === "read") res = await serveRead(request, env, started, note,
-      { model: READ_MODEL, budget: budget(request.headers.get("CF-Connecting-IP"), { model: READ_MODEL }) });
+      { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
     else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
     else res = await env.ASSETS.fetch(request);
     const parts = requestParts(request, url);

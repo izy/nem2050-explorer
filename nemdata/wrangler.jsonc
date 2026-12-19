@@ -32,7 +32,10 @@
   "ratelimits": [
     { "name": "SCRAPE", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } },
     { "name": "MCP_ADDRESS", "namespace_id": "4202", "simple": { "limit": 1200, "period": 60 } },
-    { "name": "MCP_SESSION", "namespace_id": "4203", "simple": { "limit": 120, "period": 60 } }
+    { "name": "MCP_SESSION", "namespace_id": "4203", "simple": { "limit": 120, "period": 60 } },
+    // Make a chart's AI reading (/api/read): 10 a minute per address, and 120 a minute everyone together (keyed "all").
+    { "name": "READ_LIMIT", "namespace_id": "4204", "simple": { "limit": 10, "period": 60 } },
+    { "name": "READ_ALL", "namespace_id": "4205", "simple": { "limit": 120, "period": 60 } }
   ],
   // One data point per request (src/index.js): the route and path, answered or refused, the MCP tool, the
   // visitor's IP address, country and network. Private; the ops repo's morning watchdog puts counts only in STATUS.
@@ -44,6 +47,9 @@
   "d1_databases": [
     { "binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25" }
   ],
+  // Workers AI, for Make a chart's AI reading (src/chartread.js): models Cloudflare runs itself, so the words never
+  // leave Cloudflare; spending capped by src/budget.js.
+  "ai": { "binding": "AI" },
   // The live panel's timer (src/live.js): two minutes after each 5-minute mark, when AEMO has usually
   // published. Processing is capped per run so a fault can't run up time (Workers Paid).
   "triggers": { "crons": ["2-59/5 * * * *"] },
