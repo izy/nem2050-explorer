@@ -257,6 +257,27 @@ ORDER BY region, t
 """
 
 
+def rooftop_note(day: date, rf: list, built_at: str) -> str:
+    """Why a day has no rooftop solar: before AEMO's estimates began; not yet stored (a recent day, before AEMO's
+    monthly archive); or AEMO's records lack it, whole or in part (the half-hours missing named)."""
+    if day.strftime("%Y-%m") < ROOFTOP_FROM:
+        return "AEMO's rooftop solar estimates begin in August 2016."
+    if rf:
+        got = {t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[11:16] for t, _ in rf}
+        want = [(datetime.combine(day, datetime.min.time()) + timedelta(minutes=30 * k)).strftime("%H:%M") for k in range(1, 49)]
+        missing = [("24:00" if w == "00:00" else w) for w in want if w not in got]
+        names = ", ".join(missing[:-1]) + (" and " if len(missing) > 1 else "") + missing[-1] if missing else ""
+        return (f"AEMO's rooftop solar estimate for this day is missing the half-hour{'s' if len(missing) > 1 else ''} ending {names}, "
+                "so rooftop solar isn't included.")
+    try:
+        built = datetime.fromisoformat(str(built_at).replace("Z", "+00:00")).date()
+    except ValueError:
+        built = date.today()
+    if (built - day).days <= 60:
+        return "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."
+    return "AEMO's records have no rooftop solar estimate for this day, so rooftop solar isn't included."
+
+
 def rooftop_sql(root: str) -> str:
     p = f"read_parquet('{root}/parquet/ROOFTOP_PV_ACTUAL/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"
     return f"""
@@ -477,9 +498,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "charging": [None if r["t"] in blank else r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
-                "notes": ([] if len(rf) == 48 else [
-                    "AEMO's rooftop solar estimates begin in August 2016." if day.strftime("%Y-%m") < ROOFTOP_FROM else
-                    "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."])
+                "notes": ([] if len(rf) == 48 else [rooftop_note(day, rf, built_at)])
                          + ([PROVISIONAL_NOTE] if day.isoformat() in early else [])
                          + ([note] if blank else []),
                 "provisional": day.isoformat() in early,
