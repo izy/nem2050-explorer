@@ -9485,6 +9485,336 @@
      "requires": [],
      "slider_pilot": true,
      "weather_year": "2015"
+    },
+    "2012_price_50": {
+     "label": "Weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2012"
+    },
+    "2013_price_50": {
+     "label": "Weather year 2013 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2013 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2013"
+    },
+    "2014_price_50": {
+     "label": "Weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2014"
+    },
+    "2015_price_50": {
+     "label": "Weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2015"
+    },
+    "2016_price_50": {
+     "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2016"
+    },
+    "2017_price_50": {
+     "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2017"
+    },
+    "2018_price_50": {
+     "label": "Weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2018"
+    },
+    "2020_price_50": {
+     "label": "Weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2020"
+    },
+    "2021_price_50": {
+     "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2021"
+    },
+    "2022_price_50": {
+     "label": "Weather year 2022 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2022 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2022"
+    },
+    "2023_price_50": {
+     "label": "Weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2023"
+    },
+    "2024_price_50": {
+     "label": "Weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2024"
+    },
+    "2025_price_50": {
+     "label": "Weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 50.0
+     },
+     "weather_year": "2025"
+    },
+    "2016_price_25": {
+     "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 25 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 25 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 25.0
+     },
+     "weather_year": "2016"
+    },
+    "2021_price_60": {
+     "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 60 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 60 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 60.0
+     },
+     "weather_year": "2021"
     }
    }
   },

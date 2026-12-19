@@ -582,6 +582,30 @@
     "C08:2015_nuc_r5",
     "C19:wind_1_3_nuc_price_100"
    ]
+  },
+  "batch_p20": {
+   "about": "Slider batch P20 (20 December 2026, standard tolerance): every weather year 2012 to 2025 under a $50 carbon price, 2012 at $100 again, and two more held back, for the weather year slider with a carbon price",
+   "stored": [
+    "C08:2012_price_50",
+    "C08:2013_price_50",
+    "C08:2014_price_50",
+    "C08:2015_price_50",
+    "C08:2016_price_50",
+    "C08:2017_price_50",
+    "C08:2018_price_50",
+    "C08:2020_price_50",
+    "C08:2021_price_50",
+    "C08:2022_price_50",
+    "C08:2023_price_50",
+    "C08:2024_price_50",
+    "C08:2025_price_50",
+    "C08:2019_price_50",
+    "C08:2012_price_100"
+   ],
+   "held_back": [
+    "C08:2016_price_25",
+    "C08:2021_price_60"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -3000,7 +3024,7 @@
     "weather": "2012",
     "carbon": 100.0
    },
-   "source": "batch P18"
+   "source": "batch P20 (stopped at its time limit in batch P18)"
   },
   "C08:2013_price_100": {
    "set": "S1",
@@ -3112,12 +3136,12 @@
   },
   "C08:2019_price_50": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P18"
+   "source": "batch P18 (held back there; stored from batch P20)"
   },
   "C08:2022_price_75": {
    "set": "S1",
@@ -3223,6 +3247,141 @@
     "carbon": 100.0
    },
    "source": "batch P19"
+  },
+  "C08:2012_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2012",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2013_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2013",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2014_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2014",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2015_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2015",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2016_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2016",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2017_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2017",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2018_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2018",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2020_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2020",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2021_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2021",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2022_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2022",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2023_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2023",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2024_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2024",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2025_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2025",
+    "carbon": 50.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2016_price_25": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "weather": "2016",
+    "carbon": 25.0
+   },
+   "source": "batch P20"
+  },
+  "C08:2021_price_60": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "weather": "2021",
+    "carbon": 60.0
+   },
+   "source": "batch P20"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
