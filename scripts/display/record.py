@@ -66,21 +66,22 @@ def registration(con, root: str) -> dict[str, dict]:
     standing tables' newest snapshot."""
     p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
     st_order = "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in build.columns(root, "STATION") else ""
+    start = "upper(CAST(STARTTYPE AS VARCHAR))" if "STARTTYPE" in build.columns(root, "DUDETAILSUMMARY") else "NULL"
     rows = con.execute(f"""
 WITH gens AS (SELECT DUID, GENSETID FROM {p('DUALLOC')}
               QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
 gu AS (SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS src, max(REGISTEREDCAPACITY) AS cap FROM {p('GENUNITS')} GROUP BY GENSETID),
 units AS (SELECT DUID, mode(nullif(trim(gu.src), '')) AS src, sum(gu.cap) AS cap FROM gens JOIN gu USING (GENSETID) GROUP BY DUID),
-dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, min(START_DATE) OVER (PARTITION BY DUID) AS first_reg
+dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, {start} AS start, min(START_DATE) OVER (PARTITION BY DUID) AS first_reg
         FROM {p('DUDETAILSUMMARY')}
         QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
 st AS (SELECT STATIONID, STATIONNAME FROM {p('STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {st_order}) = 1)
 SELECT dds.DUID, dds.REGIONID, dds.STATIONID, st.STATIONNAME, upper(coalesce(dds.DISPATCHTYPE, 'GENERATOR')),
-       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap, dds.first_reg
+       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap, dds.first_reg, dds.start
 FROM dds LEFT JOIN units USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
     return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src),
-                "capacity_mw": float(cap) if cap is not None else None, "first_registered": first_reg}
-            for d, r, sid, name, dt, sub, src, cap, first_reg in rows}
+                "capacity_mw": float(cap) if cap is not None else None, "first_registered": first_reg, "start": start_type}
+            for d, r, sid, name, dt, sub, src, cap, first_reg, start_type in rows}
 
 
 def month_sql(root: str, m: str) -> str:
@@ -122,9 +123,19 @@ def fy(m: str) -> str:
 
 
 GAS_TECH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "gas-technology.csv")
-GAS_KINDS = ("combined_cycle", "open_cycle", "steam", "engine", "not_listed")
+GAS_KINDS = ("combined_cycle", "open_cycle", "steam", "engine", "fast_start", "not_listed")
 GAS_LABELS = {"combined_cycle": "Combined cycle", "open_cycle": "Open cycle (peaking)", "steam": "Gas-fired steam", "engine": "Gas engines",
-              "not_listed": "Not in AEMO's list"}
+              "fast_start": "Fast-start, not in AEMO's list", "not_listed": "Other, not in AEMO's list"}
+
+
+def gas_kind(duid: str, unit: dict, tech: dict[str, str]) -> str:
+    """A gas unit's technology: from AEMO's registration list where it's there; otherwise from AEMO's registration
+    tables, "fast_start" where its start type is FAST (50 of the list's 51 open-cycle units are; of its 54 fast-start
+    units, 50 are open cycle, 3 combined cycle and 1 an engine), else "not_listed"."""
+    t = tech.get(duid.upper())
+    if t:
+        return t
+    return "fast_start" if (unit.get("start") or "").upper() == "FAST" else "not_listed"
 
 
 def gas_technology(path: str = GAS_TECH) -> dict[str, str]:
@@ -205,7 +216,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                 months_in[per][key].add(m)
                 targets = [acc[per][key][u["kind"]]]
                 if u["kind"] == "gas":
-                    targets.append(gas_acc[per][key][tech.get(d.upper(), "not_listed")])
+                    targets.append(gas_acc[per][key][gas_kind(d, u, tech)])
                 for a in targets:
                     a[0] += mwh_out
                     a[1] += cap * hours
@@ -381,7 +392,9 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
             "time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Only full months of operation "
             "count, from the month after a unit first generated to the month before it last did. Gas is every gas technology "
             "together; gas_by_technology splits it by each unit's technology in AEMO's registration list (the copy of 19 Dec 2026, "
-            "last saved by AEMO on 20 Dec 2024), and units registered since, or closed before, are 'not in AEMO's list'."),
+            "last saved by AEMO on 20 Dec 2024). Units not in that list (registered since, or closed before) are grouped from AEMO's "
+            "registration tables: 'fast-start' where their start type is FAST (in the list, 50 of 51 open-cycle units are fast-start, "
+            "and of its 54 fast-start units 50 are open cycle, 3 combined cycle and 1 an engine), otherwise 'other'."),
             "first_full_month": first_full, "by_year": out["running"]["year"], "by_financial_year": out["running"]["fy"],
             "gas_by_technology": {"labels": GAS_LABELS, "kinds": list(GAS_KINDS), "source": "AEMO, NEM Registration and Exemption List",
                                   "by_year": out["gas_running"]["year"], "by_financial_year": out["gas_running"]["fy"]}},
