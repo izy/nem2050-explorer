@@ -91,6 +91,8 @@
     {"name": "C19-5y-2045-free", "about": "The five-year pathway's 2045 step with no limit on new wind and solar (stored: the run under 16,100 MW, which it did not reach)",
      "cases": ["C19 pathway5_2045_free"]},
     {"name": "C19-5y-2050-pair", "about": "The five-year pathway's 2050 step at the 13,600 MW limit (C19 high) and with no limit in any step",
-     "cases": ["C19 high", "C19 pathway5_2050_uncapped"]}
+     "cases": ["C19 high", "C19 pathway5_2050_uncapped"]},
+    {"name": "C11-real-world-hourly", "about": "The combined real-world case in hourly steps: a check on the combined answer (2-hour steps)",
+     "cases": ["C11 real_world_2011_hourly"]}
   ]
 }
