@@ -91,6 +91,13 @@ class Estimator(unittest.TestCase):
         # The run itself is a candidate, so the estimate is at most its answer; a cheaper candidate
         # would mean the solve stopped short of the optimum by more than its tolerance.
         for cid, sy in self.stored().items():
+            if se.weather_grid(sy):
+                # A grid solved in another year's weather is never a candidate: it sets that year's change at
+                # its carbon price, so the estimate there comes back to its own answer (to the change's rounding).
+                est, rep, which = se.estimate_reported(self.book, self.systems, sy["setting"])
+                self.assertAlmostEqual(est / sy["objective"], 1.0, delta=2e-6, msg=cid)
+                self.assertAlmostEqual(rep / sy["reported"], 1.0, delta=2e-6, msg=cid)
+                continue
             est, which = se.estimate(self.book, self.systems, sy["setting"])
             self.assertLessEqual(est, sy["objective"] * (1 + 1e-6), cid)
             self.assertGreaterEqual(est, sy["objective"] * (1 - 1e-4), f"{cid}: {which} is cheaper")
@@ -108,6 +115,9 @@ class Estimator(unittest.TestCase):
         self.assertTrue(page.exists(), "run scripts/slider_estimate.py page")
         rng = random.Random(11)
         settings = [random_setting(rng) for _ in range(200)] + [{}]
+        # Weather years, with and without a carbon price (the weather change runs through the measured prices).
+        settings += [({"weather": y} | ({"carbon": c} if c is not None else {}) | ({"rate": 0.05} if y == "2019" else {}))
+                     for y in ("2012", "2013", "2019", "2025") for c in (None, 0.0, 25.0, 50.0, 100.0, 150.0)]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
               "console.log(JSON.stringify(S.map((s) => api.estimateReported(D, s))));")
         out = subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(page), json.dumps(settings)],
@@ -123,8 +133,9 @@ class Estimator(unittest.TestCase):
 
     def test_page_data_is_current(self):
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
-        stored = {k for k, v in self.systems.items() if v["role"] == "stored"}
+        stored = {k for k, v in self.systems.items() if v["role"] == "stored" and not se.weather_grid(v)}
         self.assertEqual(set(page["systems"]), stored)
+        self.assertEqual(page["weather_carbon"], se.weather_carbon(self.book, self.systems))
         self.assertEqual(page["base_objective"], self.systems["base"]["objective"])
 
 

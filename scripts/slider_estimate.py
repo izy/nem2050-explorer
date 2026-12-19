@@ -73,9 +73,6 @@ def weather_changes() -> dict:
     return {c["case"]: round(c["change_pct"] / 100, 6) for c in c08["cases"] if c["case"].isdigit() and c.get("change_pct") is not None}
 
 
-WEATHER_AT = 100.0  # the carbon price, $ a tonne, at which every weather year was also solved (batch P18)
-
-
 def weather_grid(sy: dict) -> bool:
     """A system solved in another year's weather: it measures that year's change, and never stands in for 2011's."""
     w = (sy.get("setting") or {}).get("weather")
@@ -83,36 +80,63 @@ def weather_grid(sy: dict) -> bool:
 
 
 def weather_carbon(book: dict, systems: dict) -> dict:
-    """Each weather year's change under a carbon price: its solve at WEATHER_AT against the estimate for 2011's
-    weather at that price, on both bases (total cost, and cost as CSIRO reports it)."""
-    ref = {"carbon": WEATHER_AT}
-    out = {"at": WEATHER_AT, "total": {}, "reported": {}}
-    ref_total, which = estimate(book, systems, ref)
-    if which is None:
-        return out
-    ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+    """Each weather year's change under a carbon price, at every price where that year was solved with nothing else
+    changed (batches P18 and on): its solve against the estimate for 2011's weather at that price, on both bases
+    (total cost, and cost as CSIRO reports it). {"prices": [...], "total": {price: {year: change}}, "reported": ...}"""
+    by_price: dict = {}
     for cid, sy in systems.items():
         st = sy.get("setting") or {}
-        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "carbon"} and float(st["carbon"]) == WEATHER_AT:
-            out["total"][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
-            out["reported"][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "carbon"}:
+            by_price.setdefault(float(st["carbon"]), []).append(sy)
+    out = {"prices": [], "total": {}, "reported": {}}
+    for price in sorted(by_price):
+        ref = {"carbon": price}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{price:g}"
+        out["prices"].append(price)
+        out["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
+        out["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
     return out
+
+
+def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list | None:
+    """(price, change) points for one year: the published change at no carbon price, then each measured price.
+    None when the year is missing at any measured price (that combination is still being checked)."""
+    pts = [(0.0, w0)]
+    for price in at_carbon.get("prices", []):
+        ch = at_carbon[basis].get(f"{price:g}", {}).get(y)
+        if ch is None:
+            return None
+        pts.append((price, ch))
+    return pts
 
 
 def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported") -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
-    published C08 change; with a carbon price it moves in a straight line from there to the change measured at
-    WEATHER_AT, and stays at that change above it."""
+    published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
+    price, and stays at the last one above it."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
+    y = str(y)
     changes = changes if changes is not None else weather_changes()
-    w0 = changes[str(y)]
+    w0 = changes[y]
     c = setting.get("carbon")
-    if c is None or not at_carbon or str(y) not in at_carbon.get(basis, {}):
+    if c is None or not at_carbon or not at_carbon.get("prices"):
         return 1.0 + w0
-    t = min(float(c), at_carbon["at"]) / at_carbon["at"]
-    return 1.0 + w0 + (at_carbon[basis][str(y)] - w0) * t
+    pts = weather_points(y, w0, at_carbon, basis)
+    if pts is None:
+        return 1.0 + w0
+    c = float(c)
+    if c >= pts[-1][0]:
+        return 1.0 + pts[-1][1]
+    for (p0, v0), (p1, v1) in zip(pts, pts[1:]):
+        if c <= p1:
+            return 1.0 + v0 + (v1 - v0) * (c - p0) / (p1 - p0)
+    return 1.0 + pts[-1][1]
 
 
 def set_of(setting: dict) -> str:

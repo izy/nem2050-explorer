@@ -91,14 +91,37 @@
     return s.wind_cap == null || (sy.sums.new_mw.WindOn || 0) <= s.wind_cap + 1;
   }
   // Another year's weather scales the estimate by that year's change (slider_estimate.weather_factor): the published
-  // change with CSIRO's fossil-share rule; with a carbon price, a straight line from there to the change measured
-  // at D.weather_carbon.at, held above it. basis is "total" or "reported".
+  // change with CSIRO's fossil-share rule; with a carbon price, straight lines through the changes measured at each
+  // solved price in D.weather_carbon, held at the last above it. basis is "total" or "reported".
+  function weatherPoints(D, y, basis) {
+    const wc = D.weather_carbon, pts = [[0, D.weather[y]]];
+    for (const p of (wc && wc.prices) || []) {
+      const ch = ((wc[basis] || {})[String(p)] || {})[y];
+      if (ch == null) return null;
+      pts.push([p, ch]);
+    }
+    return pts;
+  }
+
+  // A carbon price with a weather year that wasn't solved at every measured price: still being checked.
+  function weatherMeasured(D, s) {
+    if (!s.weather || s.weather === "2011" || s.carbon == null) return true;
+    return !!(D.weather_carbon && D.weather_carbon.prices && D.weather_carbon.prices.length && weatherPoints(D, s.weather, "reported"));
+  }
+
   function weatherFactor(D, s, basis) {
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
-    const w0 = D.weather[s.weather], wc = D.weather_carbon, b = basis || "reported";
-    if (s.carbon == null || !wc || !wc[b] || wc[b][s.weather] == null) return 1 + w0;
-    const t = Math.min(s.carbon, wc.at) / wc.at;
-    return 1 + w0 + (wc[b][s.weather] - w0) * t;
+    const w0 = D.weather[s.weather], wc = D.weather_carbon;
+    if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
+    const pts = weatherPoints(D, s.weather, basis || "reported");
+    if (!pts) return 1 + w0;
+    const c = s.carbon, last = pts[pts.length - 1];
+    if (c >= last[0]) return 1 + last[1];
+    for (let i = 1; i < pts.length; i++) {
+      const [p0, v0] = pts[i - 1], [p1, v1] = pts[i];
+      if (c <= p1) return 1 + v0 + (v1 - v0) * (c - p0) / (p1 - p0);
+    }
+    return 1 + last[1];
   }
 
   function estimate(D, s) {
@@ -137,7 +160,7 @@
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor };
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -319,7 +342,7 @@
       // combination of limits); elsewhere the page says they are still being checked.
       const nsr = D.new_sets_ready || {};
       const windUntested = s.wind_cap != null && !(nsr.wind_cap || {})[setOf(s)];
-      const weatherUntested = !!s.weather && !(nsr.weather || {})[setOf(s)];
+      const weatherUntested = !!s.weather && (!(nsr.weather || {})[setOf(s)] || !weatherMeasured(D, s));
       const untested = windUntested || weatherUntested;
       const est0 = untested ? null : estimateReported(D, s);
       const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
