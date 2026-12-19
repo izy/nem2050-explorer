@@ -7,14 +7,13 @@
 // time) with the dollars and calls so far. Each call's cost is worked out from the tokens Workers AI reports and the
 // model's published prices per million tokens (PRICES; checked when the model is chosen or changed).
 
-import { CANDIDATES } from "./chartread.js";
+import { MODELS } from "./chartread.js";
 
 export const CAP_USD = 10;
 export const PER_ADDRESS_DAY = 40;   // AI readings an address can ask for in a day
 export const OVERALL_DAY = 3000;     // AI readings in a day, everyone together
-// US dollars per million tokens, in and out, for each model the Worker may use (the trial's candidates and, once
-// pinned, the model chosen: nemdata/src/chartread.js).
-export const PRICES = Object.fromEntries(Object.entries(CANDIDATES).map(([m, p]) => [m, { in: p.in, out: p.out }]));
+// US dollars per million tokens, in and out, for the model the Worker uses (nemdata/src/chartread.js).
+export const PRICES = Object.fromEntries(Object.entries(MODELS).map(([m, p]) => [m, { in: p.in, out: p.out }]));
 
 const month = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
 const day = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);

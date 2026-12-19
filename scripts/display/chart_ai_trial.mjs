@@ -1,12 +1,14 @@
-// Run from the repository root: node scripts/display/chart_ai_trial.mjs nemdata/public/assets/chart-read.js tests/chart_questions.json tests/chart_questions_hard.json <model,model,...>
-// Make a chart, step 2 trial: the rules alone, then rules plus each candidate model, on the 50 sample questions and
-// the 25 unseen ones. Two ways of combining: the AI fills only what the rules left (gaps), or the AI's values win (ai).
+// Run from the repository root: node scripts/display/chart_ai_trial.mjs "$PWD/nemdata/public/assets/chart-read.js" tests/chart_questions.json tests/chart_questions_hard.json
+// Make a chart, step 2: the rules alone, then rules plus the live AI reading (the pinned model), on two question sets.
+// Three ways of combining are scored: the AI fills only what the rules left (gaps), the AI's values win (ai), and the
+// page's own rule (mixed: chart-read.js combine). Rerun whenever the model changes; the sets' fixed day is sent as
+// `today`, which the endpoint honours up to 30 days back (after that, re-date the sets).
 import { createRequire } from "node:module";
 import fs from "node:fs";
 const require = createRequire(import.meta.url);
 const R = require(process.argv[2]);
 const sets = process.argv.slice(3, 5).map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
-const models = (process.argv[5] || "").split(",").filter(Boolean);
+const models = (process.argv[5] || "@cf/zai-org/glm-4.7-flash").split(",").filter(Boolean);  // a label: the endpoint uses its pinned model
 const U = "https://nemdata.gencost2050.au/api/read";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (x) => JSON.stringify(Array.isArray(x) ? [...x].sort() : x);
@@ -35,7 +37,7 @@ const results = {};
 const asks = [];
 for (const [si, set] of sets.entries()) for (const [text, want] of set.questions) {
   const r = R.read(text, set.today), refused = !!(r.outside || r.cant);
-  const need = !refused && (!r.choices.measure || r.unused.length > 0 || r.missed.length > 0);
+  const need = R.needsAI ? R.needsAI(r, text) : !refused && (!r.choices.measure || r.unused.length > 0 || r.missed.length > 0);
   asks.push({ set: si ? "unseen" : "sample", text, want, rules: r.choices, refused, need, today: set.today });
 }
 results.rules = { sample: 0, unseen: 0, wrong: [] };
@@ -58,7 +60,7 @@ for (const model of models) {
       a[model] = aiChoices;
       await sleep(700);
     }
-    for (const [name, merged] of [["gaps", { ...aiChoices, ...a.rules }], ["ai", { ...a.rules, ...aiChoices }], ["mixed", mixed(a.rules, aiChoices)]]) {
+    for (const [name, merged] of [["gaps", { ...aiChoices, ...a.rules }], ["ai", { ...a.rules, ...aiChoices }], ["mixed", R.combine ? R.combine(a.rules, aiChoices, a.text) : mixed(a.rules, aiChoices)]]) {
       const w = score(a.want, merged, a.refused);
       if (!w.length) res[name][a.set] += 1; else res[name].wrong.push([a.set, a.text, w]);
     }

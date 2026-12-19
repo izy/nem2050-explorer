@@ -13,21 +13,13 @@
 import { scrub } from "./log.js";
 
 export const READ_PATH = "/api/read";
-// The pinned model (audit part B requirement 10): none until the model tests choose one; the tests rerun whenever it
-// changes. Without it, or without the AI binding, the endpoint answers that the fixed rules' reading stands.
-export const READ_MODEL = null;
-// The models on trial until one is pinned (docs/chart-generator-plan.md, "Models and cost": choose on accuracy, then
-// cost), with Workers AI's published prices (US$ a million tokens, in and out) and any options each needs. While no
-// model is pinned, a request may name one of these, and only these, for the trial runs; each call still goes through
-// the budget and limits. TRIAL goes, with the `model` and `today` fields, when the model is pinned.
-export const TRIAL = true;
-export const CANDIDATES = {
+// The pinned model (audit part B requirement 10), chosen on the question sets in tests/chart_questions*.json for
+// accuracy, then cost (docs/chart-generator-plan.md of the operations repo, "Models and cost"); the sets rerun whenever
+// it changes (scripts/display/chart_ai_trial.mjs). MODELS holds its Workers AI prices (US$ a million tokens, in and
+// out, for the budget) and the options it needs: without thinking aloud, which would use up the tokens.
+export const READ_MODEL = "@cf/zai-org/glm-4.7-flash";
+export const MODELS = {
   "@cf/zai-org/glm-4.7-flash": { in: 0.06, out: 0.4, extra: { chat_template_kwargs: { enable_thinking: false } } },
-  "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3, extra: { chat_template_kwargs: { enable_thinking: false } } },
-  "@cf/openai/gpt-oss-20b": { in: 0.2, out: 0.3, extra: { reasoning: { effort: "low" } } },
-  "@cf/ibm-granite/granite-4.0-h-micro": { in: 0.017, out: 0.112 },
-  "@cf/meta/llama-3.1-8b-instruct-fp8-fast": { in: 0.045, out: 0.384 },
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": { in: 0.293, out: 2.253 },
 };
 export const FIRST_DAY = "2009-07-01";  // the first day of AEMO's records on the data site
 
@@ -148,12 +140,11 @@ export async function serveRead(request, env, now = Date.now(), note = {}, optio
   const question = body && typeof body === "object" && typeof body.question === "string" ? scrub(body.question).replace(/\s+/g, " ").trim() : "";
   if (!question) return json(400, { error: "No question", ai: false });
   if (question.length > 300) return json(400, { error: "A question of up to 300 characters, please.", ai: false });
-  let today = nemDate(now), model = options.model;
-  // Trial runs only, while no model is pinned: one of the candidates by name, and a test date of up to 30 days ago.
-  if (!model && TRIAL && typeof body.model === "string" && CANDIDATES[body.model]) {
-    model = body.model;
-    if (typeof body.today === "string" && realDate(body.today) && body.today <= today && body.today >= nemDate(now - 30 * 864e5)) today = body.today;
-  }
+  let today = nemDate(now);
+  const model = options.model;
+  // The question sets are written for a fixed day, so a rerun may give that day as `today`, up to 30 days back; the
+  // page never sends one, and anything else is ignored.
+  if (typeof body.today === "string" && realDate(body.today) && body.today <= today && body.today >= nemDate(now - 30 * 864e5)) today = body.today;
   note.what = "read";
   if (!env.AI || !model) return json(200, { choices: {}, dropped: [], ai: false, why: "The AI isn't switched on: the fixed rules' reading stands." });
   const budget = options.budgetFor ? options.budgetFor(model) : options.budget;
@@ -164,15 +155,12 @@ export async function serveRead(request, env, now = Date.now(), note = {}, optio
   let out;
   try {
     out = await env.AI.run(model, { messages: messages(question, today), response_format: { type: "json_schema", json_schema: schema() },
-      max_tokens: 300, temperature: 0, ...((CANDIDATES[model] && CANDIDATES[model].extra) || {}) });
-  } catch (e) {
-    // Trial runs may ask for the reason (debug), to see why a candidate doesn't answer; nothing of the kind once pinned.
-    const why = TRIAL && body.debug === true ? { debug: String(e && e.message || e).slice(0, 300) } : {};
-    return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer: the fixed rules' reading stands.", ...why });
+      max_tokens: 300, temperature: 0, ...((MODELS[model] && MODELS[model].extra) || {}) });
+  } catch {
+    return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer: the fixed rules' reading stands." });
   }
   if (budget) await budget.spend(env, now, out && out.usage);
   const { choices, dropped } = validate(replyObject(out), today);
   note.ai = 1;
-  const raw = TRIAL && body.debug === true ? { debug: JSON.stringify(out).slice(0, 600) } : {};
-  return json(200, { choices, dropped, ai: true, model, ...raw });
+  return json(200, { choices, dropped, ai: true, model });
 }

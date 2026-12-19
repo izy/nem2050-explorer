@@ -60,3 +60,80 @@ class ChartRead(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+AI_HARNESS = """
+const R = require(process.argv[1]);
+const fs = require('fs');
+const rec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).replies;
+const norm = (x) => JSON.stringify(Array.isArray(x) ? [...x].sort() : x);
+const sets = {};
+for (const f of process.argv.slice(3)) {
+  const q = JSON.parse(fs.readFileSync(f, 'utf8'));
+  let right = 0, asked = 0, missing = [];
+  for (const [text, want] of q.questions) {
+    const r = R.read(text, q.today);
+    let c = r.choices;
+    if (R.needsAI(r, text)) {
+      asked++;
+      if (!(text in rec)) { missing.push(text); continue; }
+      c = R.combine(r.choices, rec[text], text);
+    }
+    const refused = !!(r.outside || r.cant) || !c.measure;
+    let ok;
+    if (want.refuse) ok = refused;
+    else ok = !refused && Object.entries(want).every(([k, v]) => norm(k === 'period' ? (c.period ? [c.period.from, c.period.to] : null) : c[k]) === norm(v));
+    if (ok) right++;
+  }
+  sets[f.split('/').pop()] = { right, of: q.questions.length, asked, missing };
+}
+const t = (text) => R.read(text, '2026-12-19');
+const out = { sets,
+  needs: Object.fromEntries(['how many cats live in sydney', 'what happened on 13 Feb 2017 in NSW', 'price in sa last week',
+    'wind in Tasmania', 'how much juice did the windmills squeeze out in SA last spring', 'electricity in perth last year']
+    .map((q) => [q, R.needsAI(t(q), q)])),
+  combine: {
+    standsForDates: R.combine({ measure: 'price', regions: ['sa'], period: { from: '2025-01-01', to: '2025-01-31' } },
+      { measure: 'price', regions: ['vic'], period: { from: '2024-01-01', to: '2024-12-31' }, time: 'evening', group: 'month', type: 'bars' }, 'price in sa jan 2025'),
+    fills: R.combine({ regions: ['qld'] }, { measure: 'demand_max', fuels: ['coal'] }, 'peak in qld'),
+    narrower: R.combine({ measure: 'price', regions: ['sa'] }, { measure: 'price_high' }, 'the highest price in sa'),
+    notNarrower: R.combine({ measure: 'price', regions: ['qld'] }, { measure: 'price_high' }, 'why were prices so high in qld'),
+    notOnTheList: R.combine({ measure: 'price' }, { measure: 'demand_max' }, 'peak price'),
+  } };
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class ChartReadWithTheAI(unittest.TestCase):
+    """Step 2: when the page asks the AI, and how it combines the AI's reading with the rules', replayed on the live
+    AI's recorded readings (tests/chart_ai_replies.json) for the three question sets."""
+
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "-e", AI_HARNESS, str(ROOT / "nemdata/public/assets/chart-read.js"), str(ROOT / "tests/chart_ai_replies.json"),
+                              *(str(ROOT / "tests" / f) for f in ("chart_questions.json", "chart_questions_unseen.json", "chart_questions_hard.json"))],
+                             capture_output=True, text=True, check=True)
+        cls.r = json.loads(run.stdout)
+
+    def test_the_question_sets_with_the_recorded_readings(self):
+        sets = self.r["sets"]
+        for name, s in sets.items():
+            self.assertEqual(s["missing"], [], f"{name}: a question the page would send has no recorded reading; rerun the trial")
+        self.assertEqual((sets["chart_questions.json"]["right"], sets["chart_questions.json"]["of"]), (50, 50))
+        self.assertEqual((sets["chart_questions_unseen.json"]["right"], sets["chart_questions_unseen.json"]["of"]), (30, 30))
+        self.assertGreaterEqual(sets["chart_questions_hard.json"]["right"], 23, "the hard set: 3 of 30 by the rules alone")
+
+    def test_when_the_ai_is_asked(self):
+        self.assertEqual(self.r["needs"], {
+            "how many cats live in sydney": False, "what happened on 13 Feb 2017 in NSW": False, "price in sa last week": False,
+            "wind in Tasmania": False, "how much juice did the windmills squeeze out in SA last spring": True, "electricity in perth last year": False})
+
+    def test_the_rules_reading_stands_and_the_ai_only_fills_or_narrows(self):
+        c = self.r["combine"]
+        self.assertEqual(c["standsForDates"], {"measure": "price", "regions": ["sa"], "period": {"from": "2025-01-01", "to": "2025-01-31"}},
+                         "dates and places the rules read stand; time, grouping and chart type never come from the AI")
+        self.assertEqual(c["fills"], {"regions": ["qld"], "measure": "demand_max", "fuels": ["coal"]})
+        self.assertEqual(c["narrower"]["measure"], "price_high")
+        self.assertEqual(c["notNarrower"]["measure"], "price", "the question's own words must point to the narrower measure")
+        self.assertEqual(c["notOnTheList"]["measure"], "price")

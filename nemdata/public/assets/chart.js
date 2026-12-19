@@ -663,17 +663,45 @@
   function record(changed) {
     if (!asked || !navigator.sendBeacon) return;
     try {
-      navigator.sendBeacon("/log/chart", new Blob([JSON.stringify({ question: asked.question, reading: asked.reading, changed, ai: false })], { type: "application/json" }));
+      navigator.sendBeacon("/log/chart", new Blob([JSON.stringify({ question: asked.question, reading: asked.reading, changed, ai: asked.ai })], { type: "application/json" }));
     } catch {
       // A record that can't be sent is simply left out.
     }
   }
 
-  function readWords() {
+  // When the fixed rules leave words unused, or find no measure, the AI reads the question too (/api/read: it can
+  // only pick from the page's own choices), and its reading fills what the rules left (chart-read.js combine). If it
+  // doesn't answer in time, the rules' reading stands.
+  let asking = 0;
+  async function askAI(words) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch("/api/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: words.slice(0, 300) }), signal: ctl.signal });
+      const b = await r.json();
+      return b && b.ai && b.choices && typeof b.choices === "object" ? b.choices : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function readWords() {
     const words = $("ask").value.trim();
     if (!words) return;
-    const got = window.ChartRead.read(words, marketToday()), c = got.choices, s = defaults();
-    asked = { question: scrubWords(words).slice(0, 500), changedSent: false,
+    const turn = ++asking;
+    let got = window.ChartRead.read(words, marketToday()), ai = false;
+    if (window.ChartRead.needsAI(got, words)) {
+      $("read-as").textContent = "Reading the question…";
+      const aiChoices = await askAI(words);
+      if (turn !== asking) return;  // a newer question was asked meanwhile
+      if (aiChoices) {
+        const merged = window.ChartRead.combine(got.choices, aiChoices, words);
+        if (JSON.stringify(merged) !== JSON.stringify(got.choices)) { got = { ...got, choices: merged, unused: [], missed: [] }; ai = true; }
+      }
+    }
+    const c = got.choices, s = defaults();
+    asked = { question: scrubWords(words).slice(0, 500), changedSent: false, ai,
       reading: { choices: c, refused: got.outside ? "outside" : got.cant ? got.cant.what : !c.measure ? "no measure" : null, unused: got.unused, missed: got.missed } };
     record(false);
     const notUsed = got.unused && got.unused.length ? ` Words not used: ${got.unused.join(", ")}.` : "";
@@ -710,7 +738,7 @@
     // "Compare" with no state named compares the states; with one named, it compares fuels or periods there.
     if (c.type === "compare" && !c.regions) s.regions = [...REGIONS];
     if (["fuel", "fuel_share"].includes(c.measure) && (!c.fuels || !c.fuels.length)) s.fuels = ["wind"];
-    $("read-as").textContent = `Read as the choices below; change any of them.${noState}${missedWords}${notUsed}`;
+    $("read-as").textContent = `${ai ? "Read with the AI's help" : "Read"} as the choices below; change any of them.${noState}${missedWords}${notUsed}`;
     state = s;
     fillChoices();
     show();

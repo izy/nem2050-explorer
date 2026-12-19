@@ -235,7 +235,36 @@
       cant: cant ? { what: cant[1], page: cant[2], href: cant[3] } : null };
   }
 
-  const api = { read, period };
+  // Step 2: when the AI is asked, and how its reading is combined with the rules' (tests/chart_questions*.json).
+  // The AI is asked only when the rules found no measure or left words unused, the question names nothing outside
+  // the NEM or this page, and it is about electricity at all (otherwise the page says it couldn't tell what to chart).
+  const ENERGY = /\b(electric\w*|power|energy|grid|prices?|pric(ey|ier|iest)|cost\w*|dear\w*|cheap\w*|spot|wholesale|demand|load|draw|consum\w*|use[ds]?|usage|gobbl\w*|generat\w*|output|produc\w*|mw|megawatts?|gw|gwh|mwh|kwh|kilowatts?|solar|sun\w*|rooftops?|panels?|wind(s|y|ier|iest|mills?|farms?)?|breez\w*|turbines?|juice|watts?|coal|gas|hydro|dams?|water|batter\w*|storage|renewabl\w*|green|fossil|imports?|exports?|borders?|bought|sold|buy|sell|interconnect\w*|built|capacity|curtail\w*|nem)\b/;
+  function needsAI(got, text) {
+    if (got.outside || got.cant) return false;
+    if (got.choices.measure && !got.unused.length && !got.missed.length) return false;
+    return ENERGY.test(String(text || "").toLowerCase());
+  }
+  // Only these fields come from the AI; and it may only fill what the rules left, or make a broad measure the rules
+  // found more particular when the question's own words point that way. Dates, places and fuels the rules read stand.
+  const FROM_AI = ["measure", "regions", "fuels", "period"];
+  const NARROWER = {
+    price: [["price_high", /\b(highest|dearest|max(imum)?|peak|top|most expensive)\b/], ["price_low", /\b(lowest|cheapest|min(imum)?|least expensive)\b/],
+      ["neg_share", /\b(negative|below (zero|\$?0)|under (zero|\$?0))\b/], ["zero_share", /\b(free|zero|nothing|\$?0)\b/],
+      ["high_share", /\b(over|above|more than) \$?300\b|\b(spikes?|through the roof|sky[- ]high)\b/], ["cap_share", /\b(cap|ceiling|limit)\b/]],
+    demand_avg: [["demand_max", /\b(peak|highest|maximum|max|record|most|top)\b/], ["demand_mwh", /\b(energy|used|use|consum\w*|gobbl\w*|total|how much)\b/]],
+    fuel: [["fuel_share", /\b(share|slice|fraction|portion|percent(age)?|proportion|part|how much of|green)\b/]],
+    mix: [["fuel_share", /\b(share|slice|fraction|portion|percent(age)?|proportion|part|how much of|green)\b/], ["fuel", /./]],
+  };
+  function combine(rules, ai, text) {
+    const t = String(text || "").toLowerCase(), out = { ...rules };
+    for (const k of FROM_AI) if (ai[k] != null && out[k] == null) out[k] = ai[k];
+    const ways = rules.measure && NARROWER[rules.measure];
+    const way = ways && ai.measure && ways.find(([m, re]) => m === ai.measure && re.test(t));
+    if (way) { out.measure = ai.measure; if (ai.fuels && !rules.fuels) out.fuels = ai.fuels; }
+    return out;
+  }
+
+  const api = { read, period, needsAI, combine };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else window.ChartRead = api;
 })();
