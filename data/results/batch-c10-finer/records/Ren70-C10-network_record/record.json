@@ -1,0 +1,83 @@
+{
+ "test": "C10",
+ "case": "network_record",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "9054fc5812825572e2f3d2f18933735915f58f79da6de2314503e9e2cc81fb8b"
+ },
+ "test_file_blob": "7274f6dbed472c5f12dadf622372c654f29c8c5d",
+ "model_commit": "4634655460611a4e3537b2545f76a06175d84d1b",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Network limits inside regions, which CSIRO's 15-region model doesn't have, taken at the record: every onshore wind farm's output reduced by 1.1% and every large solar farm's by 4.5%, the shares AEMO reports were lost to network limits in 2024.",
+  "expected_cost": "up",
+  "rule": "lowers what wind and solar farms can produce, a tighter limit: so dearer or the same",
+  "kinds": [
+   "changing a limit"
+  ],
+  "written": "2026-12-19"
+ },
+ "items": [
+  {
+   "kind": "unknown",
+   "text": "wind and solar output changed without a weather year or time step in the case (check)",
+   "count": 78806,
+   "inputs": [
+    "VREprofile"
+   ]
+  }
+ ],
+ "plain": [
+  "wind and solar output changed without a weather year or time step in the case (check) [unrecognised change]"
+ ],
+ "kinds": [
+  "unknown"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "VREprofile": 78806
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {},
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 78806
+   },
+   "entries": 78806
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "78,806 coefficients changed, in wind and solar output rows (78,806 rows)"
+ ]
+}
