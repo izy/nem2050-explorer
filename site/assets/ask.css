@@ -16,7 +16,9 @@
 .ask-h3 { margin: 0 0 10px; font-size: 1rem; font-weight: 600; color: var(--text-primary); }
 .ask-h4 { margin: 16px 0 6px; font-size: .9rem; font-weight: 600; color: var(--text-primary); }
 .ask-lines { margin: 0; display: grid; gap: 8px; }
-.ask-line { display: grid; grid-template-columns: minmax(0, 17rem) max-content minmax(0, 1fr); gap: 4px 16px; align-items: baseline; }
+/* Every column may wrap, so a long value never pushes the CSIRO column past the box's edge. */
+.ask-line { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1.3fr) minmax(0, 1fr); gap: 4px 16px; align-items: baseline; }
+.ask-line dd, .ask-line dt { min-width: 0; overflow-wrap: anywhere; }
 .ask-line dt { font-weight: 600; color: var(--text-primary); }
 .ask-line dd { margin: 0; }
 .ask-val { color: var(--brand); font-weight: 600; }

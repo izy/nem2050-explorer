@@ -542,7 +542,9 @@
   function csiroWords(C, key) {
     const cs = C.csiro;
     return { rate: `${fmt(cs.rate, 1)}%`, gas: `$${fmt(cs.gas, 2)}`, life: "20 to 40 years", carbon: "fossil fuels make 30% of power",
-      nuclear: "not built", nuclear_cost: `$${fmt(cs.nuclear_cost, 0)}`, tx: "1.00 times", renewables: "CSIRO's" }[key];
+      nuclear: "not built", nuclear_cost: `$${fmt(cs.nuclear_cost, 0)}`, tx: "1.00 times",
+      // CSIRO's own costs, without a second "CSIRO's" after the row's "CSIRO:".
+      renewables: renWords(C, 0).replace(/^CSIRO's \((.*)\)$/, "$1") }[key];
   }
   function lines(C, s, keys) {
     return keys.map((k) => ({ key: k, label: LABEL[k], value: valueWords(C, k, s[k], s), csiro: csiroWords(C, k) }));
