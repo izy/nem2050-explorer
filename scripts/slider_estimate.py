@@ -102,15 +102,15 @@ def weather_carbon(book: dict, systems: dict) -> dict:
     return out
 
 
-def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list | None:
-    """(price, change) points for one year: the published change at no carbon price, then each measured price.
-    None when the year is missing at any measured price (that combination is still being checked)."""
+def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
+    """(price, change) points for one year: the published change at no carbon price, then each price at which
+    that year was solved. (The page shows a year with a carbon price only once it is solved at every measured
+    price: sliders.js weatherMeasured.)"""
     pts = [(0.0, w0)]
     for price in at_carbon.get("prices", []):
         ch = at_carbon[basis].get(f"{price:g}", {}).get(y)
-        if ch is None:
-            return None
-        pts.append((price, ch))
+        if ch is not None:
+            pts.append((price, ch))
     return pts
 
 
@@ -128,8 +128,6 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     if c is None or not at_carbon or not at_carbon.get("prices"):
         return 1.0 + w0
     pts = weather_points(y, w0, at_carbon, basis)
-    if pts is None:
-        return 1.0 + w0
     c = float(c)
     if c >= pts[-1][0]:
         return 1.0 + pts[-1][1]

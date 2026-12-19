@@ -97,8 +97,7 @@
     const wc = D.weather_carbon, pts = [[0, D.weather[y]]];
     for (const p of (wc && wc.prices) || []) {
       const ch = ((wc[basis] || {})[String(p)] || {})[y];
-      if (ch == null) return null;
-      pts.push([p, ch]);
+      if (ch != null) pts.push([p, ch]);
     }
     return pts;
   }
@@ -106,7 +105,8 @@
   // A carbon price with a weather year that wasn't solved at every measured price: still being checked.
   function weatherMeasured(D, s) {
     if (!s.weather || s.weather === "2011" || s.carbon == null) return true;
-    return !!(D.weather_carbon && D.weather_carbon.prices && D.weather_carbon.prices.length && weatherPoints(D, s.weather, "reported"));
+    const wc = D.weather_carbon;
+    return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
   function weatherFactor(D, s, basis) {
@@ -114,7 +114,6 @@
     const w0 = D.weather[s.weather], wc = D.weather_carbon;
     if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
     const pts = weatherPoints(D, s.weather, basis || "reported");
-    if (!pts) return 1 + w0;
     const c = s.carbon, last = pts[pts.length - 1];
     if (c >= last[0]) return 1 + last[1];
     for (let i = 1; i < pts.length; i++) {

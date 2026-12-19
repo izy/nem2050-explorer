@@ -1337,14 +1337,6 @@
    "error_reported": 6.14972416536143e-12
   },
   {
-   "system": "C08:2019_price_50",
-   "solved": 31741859453.02606,
-   "repriced": 31741859452.64515,
-   "error_total": -1.2000209585331644e-11,
-   "error_sums_vs_rows": 7.21072551779655e-16,
-   "error_reported": 2.330371025837431e-12
-  },
-  {
    "system": "C19:wind_1_3_nuc_price_50",
    "solved": 38571896201.291046,
    "repriced": 38571896201.46359,
@@ -2203,24 +2195,34 @@
    "error_reported": -0.0020094880175096524
   },
   {
+   "system": "C08:2019_price_50",
+   "solved": 31741859453.02606,
+   "estimate": 32126108340.23162,
+   "from": "C20:price_50",
+   "error": 0.012105430930226454,
+   "reported": 30836835119.0,
+   "estimate_reported": 30849713882.704273,
+   "error_reported": 0.0004176422014313013
+  },
+  {
    "system": "C08:2022_price_75",
    "solved": 33662334428.154037,
-   "estimate": 34051608444.658092,
+   "estimate": 33754494708.13101,
    "from": "C20:price_75",
-   "error": 0.01156408261984586,
+   "error": 0.0027377863580337713,
    "reported": 32089830327.0,
-   "estimate_reported": 32461216111.861004,
-   "error_reported": 0.011573317187299812
+   "estimate_reported": 32123724137.906647,
+   "error_reported": 0.001056216582053065
   },
   {
    "system": "C08:2013_price_150",
    "solved": 35279918981.36617,
-   "estimate": 35565129790.87247,
+   "estimate": 35218398520.16249,
    "from": "C20:price_150",
-   "error": 0.008084225183650063,
+   "error": -0.0017437812495027345,
    "reported": 32591399418.0,
-   "estimate_reported": 33033956992.72764,
-   "error_reported": 0.013578968152046175
+   "estimate_reported": 32535349195.110744,
+   "error_reported": -0.001719785706970882
   },
   {
    "system": "C19:wind_1_3_w2019",
@@ -2326,8 +2328,8 @@
     "ready": true
    },
    "S1": {
-    "count": 2,
-    "worst": 0.013578968152046175,
+    "count": 3,
+    "worst": 0.012105430930226454,
     "ready": false
    },
    "S2": {
@@ -2387,8 +2389,8 @@
  "summary": {
   "self_worst": 1.505965612606885e-10,
   "held_back_worst": 0.017960436242093675,
-  "held_back_mean": 0.0026392361950485837,
-  "held_back_count": 91,
+  "held_back_mean": 0.0025174479016069357,
+  "held_back_count": 92,
   "lowest_total_error": -0.014918411723984873,
   "lowest_reported_error": -0.017960436242093675,
   "under_1pct": false,

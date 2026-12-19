@@ -23862,12 +23862,12 @@
   },
   "C08:2019_price_50": {
    "set": "S1",
-   "role": "stored",
+   "role": "held_back",
    "setting": {
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P18 (held back there; stored from batch P20)",
+   "source": "batch P18 (held back; stored once batch P20's runs at $50 are collected)",
    "objective": 31741859453.02606,
    "reported": 30836835119.0,
    "model_status": "Optimal",
