@@ -57,7 +57,9 @@ SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUALLOC, GENUNITS, DUD
 WORDS = "From AEMO's records of each unit's registration and measured output. Not reviewed or endorsed by AEMO."
 
 
-def kind_of(source: str | None) -> str:
+def kind_of(source: str | None, duid: str | None = None) -> str:
+    if duid in build.FUEL_OVERRIDE:
+        return build.FUEL_OVERRIDE[duid]
     return SOURCE_KIND.get((source or "").strip().lower(), "other")
 
 
@@ -79,7 +81,7 @@ st AS (SELECT STATIONID, STATIONNAME FROM {p('STATION')} QUALIFY row_number() OV
 SELECT dds.DUID, dds.REGIONID, dds.STATIONID, st.STATIONNAME, upper(coalesce(dds.DISPATCHTYPE, 'GENERATOR')),
        upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap, dds.first_reg, dds.start
 FROM dds LEFT JOIN units USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
-    return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src),
+    return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src, d),
                 "capacity_mw": float(cap) if cap is not None else None, "first_registered": first_reg, "start": start_type}
             for d, r, sid, name, dt, sub, src, cap, first_reg, start_type in rows}
 
