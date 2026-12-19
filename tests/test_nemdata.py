@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
     def test_code_first_for_its_routes(self):
         a = self.cfg["assets"]
         self.assertEqual(a["directory"], "./public")
-        self.assertEqual(sorted(a["run_worker_first"]), ["/data/*", "/health"])
+        self.assertEqual(sorted(a["run_worker_first"]), ["/data/*", "/health", "/mcp"])
         self.assertTrue((SITE / self.cfg["main"]).is_file())
 
     def test_no_raw_bucket_binding(self):

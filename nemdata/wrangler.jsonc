@@ -1,5 +1,5 @@
 // The data site at nemdata.gencost2050.au: static pages in public/, served by Cloudflare Workers
-// (static assets), and src/index.js for two kinds of address only: /health and /data/...
+// (static assets), and src/index.js for three kinds of address only: /health, /data/... and /mcp.
 // Cloudflare's Git integration (Workers Builds, root directory nemdata, build watch paths nemdata/*)
 // runs `npx wrangler deploy` here on every push to main that changes this folder, so merging to main
 // is how the data site deploys, as for the explorer.
@@ -15,7 +15,7 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // The code answers these itself, before any static file, page visits included.
-    "run_worker_first": ["/health", "/data/*"]
+    "run_worker_first": ["/health", "/data/*", "/mcp"]
   },
   "routes": [
     { "pattern": "nemdata.gencost2050.au", "custom_domain": true }

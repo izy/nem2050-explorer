@@ -1,0 +1,473 @@
+// The data site's MCP server, at /mcp: AI tools (Claude's connectors and others) can ask it about the NEM's
+// figures and get answers from the same ready-made files the pages read. No AI runs here, no key is needed,
+// nothing is written, and the private store of AEMO's raw files isn't reachable from this Worker at all.
+//
+// Transport: MCP's streamable HTTP, stateless. A POST carries one JSON-RPC message (or, for older clients, a
+// list of them) and gets JSON back; notifications get 202 with no body. There is no server-sent event stream,
+// so GET and DELETE get 405, as the specification allows. The same per-address limit as the data route
+// applies to each POST.
+//
+// Every tool's answer carries what the figures mean (definitions), the data version (/data/version.json and
+// the built_at of each file read), NEM time, the AEMO credit, and "This shows what happened, as AEMO records
+// it. It says nothing about why." The data site's wording rules apply to every text here: say what the data
+// records, never why; name fuels and regions in summaries, never rank companies (a unit's own answer gives
+// the company AEMO lists for it, as the bid pages do).
+
+export const MCP_PATH = "/mcp";
+export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: "0.1.0" };
+export const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. "
+  + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
+const TIME = "NEM time (AEST, no daylight saving)";
+const SITE_URL = "https://nemdata.gencost2050.au";
+const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
+const REGION_WORDS = { nsw1: "nsw", "new south wales": "nsw", sydney: "nsw", qld1: "qld", queensland: "qld", brisbane: "qld",
+  sa1: "sa", "south australia": "sa", adelaide: "sa", tas1: "tas", tasmania: "tas", tassie: "tas", hobart: "tas",
+  vic1: "vic", victoria: "vic", melbourne: "vic" };
+const RID = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1: "vic" };
+const FUELS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
+const FUEL_NAMES = { coal: "Coal", gas: "Gas", hydro: "Hydro", wind: "Wind", solar: "Solar farms", battery: "Batteries", other: "Other", rooftop: "Rooftop solar" };
+const PER_DAY = 288;
+
+const COMMON = { "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" };
+
+// ---- small helpers ----
+const r1 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 10) / 10);
+const r2 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 100) / 100);
+const sum = (a) => a.reduce((s, v) => s + (v || 0), 0);
+const nemNow = (now) => new Date(now + 10 * 3600e3);
+const nemToday = (now) => nemNow(now).toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`))
+  && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const isMonth = (s) => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+const lastOfMonth = (m) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+const nextMonth = (m) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 7); };
+// The time an interval ends, from its number in the day (0 is the 5 minutes ending 00:05).
+const ending = (i, minutes = 5) => { const t = (i + 1) * minutes; return t >= 1440 ? "24:00" : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+
+class AskError extends Error {}
+
+export function region(x) {
+  const k = String(x || "").trim().toLowerCase();
+  if (REGIONS[k]) return k;
+  if (REGION_WORDS[k]) return REGION_WORDS[k];
+  throw new AskError(`Unknown region "${x}". Use one of: nsw, qld, sa, tas, vic.`);
+}
+
+// One file from the public bucket, parsed, with a note of its build time for the answer's data version.
+async function read(env, key, seen) {
+  const o = await env.SITE.get(key);
+  if (!o) return null;
+  const doc = JSON.parse(await o.text());
+  if (seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
+  return doc;
+}
+
+let versionCache = null;
+async function dataVersion(env, now) {
+  if (versionCache && now - versionCache.at < 300e3) return versionCache.v;
+  const v = await read(env, "version.json");
+  versionCache = { at: now, v: v ? { version: v.version, changelog: `${SITE_URL}/data/version.json` } : { version: null } };
+  return versionCache.v;
+}
+
+// ---- the tools ----
+const TOOLS = [];
+function tool(name, title, description, properties, required, run) {
+  TOOLS.push({ name, title, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
+    annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run });
+}
+const REGION_ARG = { type: "string", description: "A NEM region: nsw, qld, sa, tas or vic (names such as Victoria work too)." };
+
+tool("whats_available", "What's available",
+  "What the NEM data covers: the days and months on hand for each region and interconnector, AEMO's known gaps, the newest complete day, "
+  + "the newest month of price-setter figures, and the data version. Call this first to see what can be asked.",
+  {}, [], async (env, args, seen, now) => {
+    const [ix, st, se, bs] = await Promise.all(["index.json", "status.json", "setters/index.json", "bids/stats/index.json"].map((k) => read(env, k, seen)));
+    if (!ix) throw new AskError("The index of files isn't on hand right now.");
+    const span = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { first: v.first, last: v.last, missing: (v.missing || []).length }]));
+    return {
+      answer: {
+        newest_complete_day: st ? st.latest_day : null,
+        today_so_far: `Today (${nemToday(now)}) is answered from the live figures, as AEMO first publishes them.`,
+        days_by_region: span(ix.regions), price_months_by_region: span(ix.prices),
+        interconnectors: Object.fromEntries(Object.entries(ix.links || {}).map(([k, v]) => [k, { from: v.from, to: v.to, first: v.first, last: v.last }])),
+        known_gaps_in_aemo_records: ix.gaps || {},
+        price_setter_months: se ? { first: se.months[0], newest: se.newest } : null,
+        bid_months: bs ? { first: bs.months[0], last: bs.months[bs.months.length - 1], note: "No final bids from March 2021 to July 2024 in AEMO's archive." } : null,
+        tools: TOOLS.map((t) => t.name),
+      },
+      definitions: { first: "first day or month on hand", last: "last day or month on hand", missing: "how many days or months in between aren't on hand" },
+      page: `${SITE_URL}/developers`,
+    };
+  });
+
+tool("prices", "Wholesale prices",
+  "A region's wholesale electricity prices over a period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
+  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0. Daily rows for up to 31 days, "
+  + "monthly rows otherwise. From July 2009.",
+  { region: REGION_ARG, from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." } },
+  ["region", "from"], async (env, args, seen) => {
+    const r = region(args.region);
+    let from = args.from, to = args.to || args.from;
+    if (isMonth(from)) from = `${from}-01`;
+    if (isMonth(to)) to = lastOfMonth(to);
+    if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    const months = [];
+    for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonth(m)) months.push(m);
+    if (months.length > 240) throw new AskError("Ask for at most 20 years at a time.");
+    const files = await Promise.all(months.map((m) => read(env, `price/${r}/${m}.json`, seen)));
+    const daily = [];
+    files.forEach((f) => {
+      if (!f) return;
+      for (let i = 0; i < f.days; i++) {
+        const d = addDays(f.first_day, i);
+        if (d < from || d > to) continue;
+        daily.push({ date: d, weighted: f.weighted[i], energy: f.energy[i], average: f.avg5[i], highest: f.max5[i], lowest: f.min5[i],
+          below_0: f.below_0 ? f.below_0[i] : null, at_or_below_0: f.at_or_below_0 ? f.at_or_below_0[i] : null });
+      }
+    });
+    if (!daily.length) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices begin in July 2009 and end with the newest complete day.`);
+    const roll = (rows, label) => {
+      const e = sum(rows.map((x) => x.energy)), n = rows.length * PER_DAY, b = rows.every((x) => x.below_0 != null) ? sum(rows.map((x) => x.below_0)) : null;
+      return { period: label, days: rows.length, weighted: e ? r2(sum(rows.map((x) => x.weighted * x.energy)) / e) : null,
+        average: r2(sum(rows.map((x) => x.average)) / rows.length), highest: Math.max(...rows.map((x) => x.highest)), lowest: Math.min(...rows.map((x) => x.lowest)),
+        below_0_share_pct: b == null ? null : r2((100 * b) / n), native_demand_mwh: r1(e) };
+    };
+    const byDay = daily.length <= 31;
+    const groups = new Map();
+    daily.forEach((x) => { const k = byDay ? x.date : x.date.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+    return {
+      answer: { region: REGIONS[r], from: daily[0].date, to: daily[daily.length - 1].date, whole_period: roll(daily, "whole period"),
+        rows_by: byDay ? "day" : "month", rows: [...groups].map(([k, rows]) => roll(rows, k)) },
+      definitions: {
+        weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it",
+        average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
+        below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
+        native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with figures in the row",
+        source_price: "AEMO's pricing run (the regional reference price)",
+      },
+      page: `${SITE_URL}/prices#${r}/${daily[daily.length - 1].date}`,
+    };
+  });
+
+tool("day_on_the_grid", "A day on the grid",
+  "One region's day: energy from each fuel and its share, price, demand, net imports, charging and pumping, and rooftop solar, with hourly "
+  + "averages. Days from November 2010; today is answered from the live figures as AEMO first publishes them.",
+  { region: REGION_ARG, date: { type: "string", description: "The day, YYYY-MM-DD (NEM time). Defaults to the newest complete day." } },
+  ["region"], async (env, args, seen, now) => {
+    const r = region(args.region);
+    let date = args.date;
+    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    const live = date === nemToday(now);
+    const d = await read(env, live ? `live/day/${r}/${date}.json` : `day/${r}/${date}.json`, seen);
+    if (!d) throw new AskError(`No figures for ${REGIONS[r]} on ${date}. Days run from 1 November 2010 to the newest complete day, and today from the live figures; whats_available lists AEMO's gaps.`);
+    const n = d.price.length, mwh = (a) => r1(sum(a) / 12);
+    const fuels = {};
+    FUELS.forEach((f) => { if (d.output && d.output[f]) fuels[f] = mwh(d.output[f]); });
+    const roof = d.rooftop_solar && d.rooftop_solar.mw ? r1(sum(d.rooftop_solar.mw) / 2) : null;
+    const gen = sum(Object.values(fuels)) + (roof || 0);
+    const share = Object.fromEntries(Object.entries({ ...fuels, ...(roof != null ? { rooftop: roof } : {}) }).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
+    const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };
+    const hours = [];
+    for (let h = 0; h < Math.ceil(n / 12); h++) {
+      const s = (a) => { const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
+      const row = { hour_ending: ending(h * 12 + 11), price: s(d.price), demand: s(d.demand), net_imports: s(d.net_imports), charging: d.charging ? s(d.charging) : null };
+      FUELS.forEach((f) => { if (d.output && d.output[f]) row[f] = s(d.output[f]); });
+      if (d.rooftop_solar && d.rooftop_solar.mw) { const v = d.rooftop_solar.mw.slice(h * 2, h * 2 + 2).filter((x) => x != null); row.rooftop = v.length ? r1(sum(v) / v.length) : null; }
+      hours.push(row);
+    }
+    const prices = d.price.filter((v) => v != null);
+    return {
+      answer: { region: REGIONS[r], date, live_so_far: live ? `to ${ending(n - 1)}, as AEMO first publishes it` : false,
+        energy_mwh: { ...fuels, ...(roof != null ? { rooftop: roof } : {}) }, share_of_generation_pct: share,
+        price: { average: r2(sum(prices) / prices.length), highest: at(d.price, (a, b) => a > b), lowest: at(d.price, (a, b) => a < b) },
+        demand: { average: r1(sum(d.demand.filter((v) => v != null)) / d.demand.filter((v) => v != null).length), highest: at(d.demand, (a, b) => a > b) },
+        net_imports_mwh: mwh(d.net_imports), charging_mwh: d.charging ? mwh(d.charging) : null,
+        hourly_averages: hours, notes: d.notes || [] },
+      definitions: {
+        energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate",
+        share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %",
+        price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals",
+        demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
+        charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
+        hourly_averages: "average MW in each hour (price in $/MWh)",
+      },
+      page: `${SITE_URL}/#${r}/${date}`,
+    };
+  });
+
+tool("power_flows", "Power flows between regions",
+  "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and hourly averages "
+  + "of the flow, its limits and the price at each end. From July 2009; today from the live figures.",
+  { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1)." },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." } },
+  ["link"], async (env, args, seen, now) => {
+    const ix = await read(env, "index.json", seen);
+    const links = (ix && ix.links) || {};
+    const want = String(args.link || "").trim().toLowerCase();
+    const key = Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want);
+    if (!key) throw new AskError(`Unknown interconnector "${args.link}". Use one of: ${Object.keys(links).join(", ")}.`);
+    let date = args.date;
+    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    const live = date === nemToday(now);
+    const d = await read(env, live ? `live/link/${key}/${date}.json` : `link/${key}/${date}.json`, seen);
+    if (!d) throw new AskError(`No figures for ${key} on ${date} (on hand: ${links[key].first} to ${links[key].last}).`);
+    const from = REGIONS[RID[d.from]] || d.from, to = REGIONS[RID[d.to]] || d.to;
+    const f = d.flow, n = f.length;
+    const fwd = f.filter((v) => v != null && v > 0), back = f.filter((v) => v != null && v < 0);
+    let atTo = 0, atFrom = 0;
+    f.forEach((v, i) => {
+      if (v == null || !d.export_limit) return;
+      if (d.export_limit[i] != null && v >= d.export_limit[i] - 1) atTo += 1;
+      else if (d.import_limit[i] != null && v <= d.import_limit[i] + 1) atFrom += 1;
+    });
+    const hrs = (k) => r2(k / 12);
+    const hours = [];
+    for (let h = 0; h < Math.ceil(n / 12); h++) {
+      const s = (a) => { if (!a) return null; const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
+      hours.push({ hour_ending: ending(h * 12 + 11), flow: s(f), export_limit: s(d.export_limit), import_limit: s(d.import_limit), price_from: s(d.price_from), price_to: s(d.price_to) });
+    }
+    return {
+      answer: { interconnector: key, from, to, date, live_so_far: live ? `to ${ending(n - 1)}, as AEMO first publishes it` : false,
+        [`hours_${d.from}_to_${d.to}`]: hrs(fwd.length), [`hours_${d.to}_to_${d.from}`]: hrs(back.length),
+        [`mwh_${d.from}_to_${d.to}`]: r1(sum(fwd) / 12), [`mwh_${d.to}_to_${d.from}`]: r1(-sum(back) / 12),
+        largest_flow_mw: { [`${d.from}_to_${d.to}`]: fwd.length ? Math.max(...fwd) : 0, [`${d.to}_to_${d.from}`]: back.length ? -Math.min(...back) : 0 },
+        hours_at_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(atTo), [`towards_${d.from}`]: hrs(atFrom) } : null,
+        hourly_averages: hours, notes: d.notes || [] },
+      definitions: {
+        flow: `AEMO's dispatch target for the interconnector, MW: above zero from ${from} to ${to}, below zero the other way; from AEMO's physical run during an intervention`,
+        export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero`,
+        hours_at_a_limit: "hours with the flow within 1 MW of its limit that way", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
+        hourly_averages: "average in each hour",
+      },
+      page: `${SITE_URL}/links#${key}/${date}`,
+    };
+  });
+
+tool("search", "Find a unit, station or company",
+  "Find generating and storage units by AEMO unit code, station name or the company AEMO lists for them. Returns each unit's code, station, "
+  + "region, fuel, kind and months of bids on hand, in alphabetical order (no ranking). Use a unit code from here with unit_bids.",
+  { query: { type: "string", description: "Part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01'." } },
+  ["query"], async (env, args, seen) => {
+    const q = String(args.query || "").trim().toLowerCase();
+    if (q.length < 2) throw new AskError("Give at least two letters to search for.");
+    const u = await read(env, "bids/units.json", seen);
+    if (!u) throw new AskError("The unit list isn't on hand right now.");
+    const hits = Object.values(u.units).filter((x) => [x.duid, x.station, x.company].some((v) => String(v || "").toLowerCase().includes(q)))
+      .sort((a, b) => String(a.station).localeCompare(String(b.station)) || a.duid.localeCompare(b.duid));
+    return {
+      answer: { query: args.query, found: hits.length, units: hits.slice(0, 40).map((x) => ({ unit: x.duid, station: x.station,
+        region: REGIONS[RID[x.region]] || x.region, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, company: x.company, bids_from: x.first, bids_to: x.last })),
+        more: hits.length > 40 ? `${hits.length - 40} more: narrow the search.` : null },
+      definitions: { unit: "AEMO's unit code (DUID)", fuel: "the fuel group the unit is counted under, from AEMO's newest registration records",
+        kind: "AEMO's dispatch type: generator, load or bidirectional (a battery)", company: "the participant AEMO lists for the unit in its newest month, which may trade the unit for its owners",
+        bids_from: "first month with bids on hand", bids_to: "last month with bids on hand" },
+      page: `${SITE_URL}/stats`,
+    };
+  });
+
+tool("unit_bids", "A unit's bids on a day",
+  "One unit's final bids for a day as AEMO records them: the ten band prices for each trading day, and hourly averages of its maximum "
+  + "availability, the megawatts offered in each band and AEMO's dispatch target, with the energy dispatched. From July 2009 (no final bids "
+  + "March 2021 to July 2024). Find unit codes with search.",
+  { unit: { type: "string", description: "AEMO's unit code, for example HPR1 or ER01." },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." } },
+  ["unit"], async (env, args, seen) => {
+    const units = await read(env, "bids/units.json", seen);
+    const sl = String(args.unit || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const info = units && units.units[sl];
+    if (!info) throw new AskError(`No bids on hand for a unit "${args.unit}". Use search to find a unit's code.`);
+    let date = args.date;
+    if (!date) { const st = await read(env, "status.json", seen); date = (st && st.latest_day) || units.latest_day; }
+    if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    const m = date.slice(0, 7);
+    if (m < info.first || m > info.last || (info.missing || []).includes(m)) throw new AskError(`No bids on hand for ${info.duid} in ${m} (on hand: ${info.first} to ${info.last}, except ${(info.missing || []).length} months).`);
+    const b = await read(env, `bids/unit/${sl}/${m}.json`, seen);
+    if (!b) throw new AskError(`No bids on hand for ${info.duid} in ${m}.`);
+    const i0 = daysBetween(b.first_day, date) * PER_DAY;
+    if (i0 < 0 || i0 >= b.days * PER_DAY) throw new AskError(`No bids on hand for ${info.duid} on ${date}.`);
+    const expand = (runs) => {  // per-interval [availability, band 1..10] for this day, from the change points
+      const out = new Array(PER_DAY).fill(null);
+      let cur = null, j = 0;
+      for (let i = 0; i < i0 + PER_DAY; i++) {
+        while (j < runs.length && runs[j][0] === i) { cur = runs[j][1] == null ? null : runs[j].slice(1); j += 1; }
+        if (i >= i0) out[i - i0] = cur;
+      }
+      return out;
+    };
+    const trading = (k) => (k < 48 ? addDays(date, -1) : date);  // intervals ending up to 04:00 belong to the previous trading day
+    const directions = {};
+    for (const [dir, bd] of Object.entries(b.bids || {})) {
+      const per = expand(bd.runs);
+      const hours = [];
+      for (let h = 0; h < 24; h++) {
+        const rows = per.slice(h * 12, h * 12 + 12).filter(Boolean);
+        hours.push({ hour_ending: ending(h * 12 + 11), max_availability: rows.length ? r1(sum(rows.map((x) => x[0])) / rows.length) : null,
+          mw_by_band: rows.length ? Array.from({ length: 10 }, (_, k) => r1(sum(rows.map((x) => x[k + 1])) / rows.length)) : null });
+      }
+      directions[dir] = { band_prices_by_trading_day: Object.fromEntries([addDays(date, -1), date].filter((t) => bd.prices[t]).map((t) => [t, bd.prices[t]])), hourly_averages: hours };
+    }
+    const tgt = b.target.slice(i0, i0 + PER_DAY);
+    return {
+      answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[b.fuel] || b.fuel, kind: b.type,
+        company: b.company, date, bids: directions,
+        dispatch_target_hourly: Array.from({ length: 24 }, (_, h) => { const v = tgt.slice(h * 12, h * 12 + 12).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }),
+        energy_dispatched_mwh: r1(sum(tgt.filter((x) => x != null && x > 0)) / 12), energy_consumed_mwh: r1(-sum(tgt.filter((x) => x != null && x < 0)) / 12),
+        trading_day_note: "AEMO's trading day runs from 4 am, so a calendar day uses two days' band prices: the earlier until the interval ending 04:00, the later after it." },
+      definitions: {
+        GEN: "offers to generate", LOAD: "bids to consume (a battery charging, pumped hydro pumping, or a load)",
+        band_prices_by_trading_day: "the ten band prices for each trading day, $/MWh, after AEMO's loss factors as AEMO records them",
+        max_availability: "the most the unit offered in the hour on average, MW", mw_by_band: "average MW offered in each of the ten bands, in band order, MW",
+        dispatch_target_hourly: "AEMO's dispatch target, average MW; consumption below zero; from AEMO's physical run during an intervention",
+        company: "the participant AEMO lists for the unit at the end of the month, which may trade the unit for its owners",
+      },
+      words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
+      page: `${SITE_URL}/bids#${sl}/${date}`,
+    };
+  });
+
+tool("who_set_the_price", "Who set the price",
+  "How often each fuel's offers set a region's 5-minute price in a month, as the AER counts it, with the share by hour of day and the average "
+  + "price offered when setting it. Fuels only, never companies. From July 2009, to the newest month AEMO has published.",
+  { month: { type: "string", description: "The month, YYYY-MM. Defaults to the newest on hand." },
+    region: { type: "string", description: "nsw, qld, sa, tas or vic, or all for the NEM. Defaults to all." } },
+  [], async (env, args, seen) => {
+    let m = args.month;
+    if (!m) { const ix = await read(env, "setters/index.json", seen); m = ix && ix.newest; }
+    if (!isMonth(m)) throw new AskError("Give the month as YYYY-MM.");
+    const r = !args.region || String(args.region).toLowerCase() === "all" ? "all" : region(args.region);
+    const s = await read(env, `setters/${m}.json`, seen);
+    if (!s) throw new AskError(`No price-setter figures for ${m}: they run from July 2009 to the newest month AEMO has published (whats_available).`);
+    const id = r === "all" ? "all" : Object.keys(RID).find((k) => RID[k] === r);
+    const g = s.regions[id];
+    const name = (k) => s.labels[k] || k;
+    const shares = Object.fromEntries(Object.entries(g.share).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [name(k), v]));
+    return {
+      answer: { month: m, region: r === "all" ? "the NEM (all five regions)" : REGIONS[r], intervals: g.intervals, share_pct: shares,
+        average_price_offered: Object.fromEntries(Object.entries(g.avg_offer || {}).map(([k, v]) => [name(k), v])),
+        share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])),
+        intervals_without_an_offer: g.no_offer, intervals_adjusted: g.adjusted, intervals_missing: g.missing },
+      definitions: {
+        share_pct: "each fuel's share of the times its offers set the price, counted as the AER counts it: energy offers only; each fuel among an interval's price-setting offers counts once; %",
+        average_price_offered: "the average price of that fuel's price-setting offers, $/MWh", share_by_hour_pct: "the share in each hour of day, hour 0 being midnight to 1 am, %",
+        groups: "batteries charging and pumped hydro pumping, other loads, and Basslink are shown as their own groups",
+      },
+      words: s.words || "This shows which offers set the price, as AEMO records them. It says nothing about why.",
+      page: `${SITE_URL}/setters#${m}`,
+    };
+  });
+
+tool("whats_been_built", "What's been built",
+  "Generating and storage capacity that first sent power to the grid each year since 2011, by kind of plant, for the NEM or a region, with "
+  + "each unit. From AEMO's registration and output records.",
+  { kind: { type: "string", description: "Optional: black_coal, brown_coal, gas, hydro, wind, solar, battery or other." },
+    region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic. Defaults to the whole NEM." },
+    from_year: { type: "integer", description: "Optional first year (from 2011)." }, to_year: { type: "integer", description: "Optional last year." } },
+  [], async (env, args, seen) => {
+    const b = await read(env, "record/built.json", seen);
+    if (!b) throw new AskError("The record of what's built isn't on hand right now.");
+    const r = args.region ? region(args.region) : null;
+    if (args.kind && !b.kinds.includes(args.kind)) throw new AskError(`Unknown kind "${args.kind}". Use one of: ${b.kinds.join(", ")}.`);
+    const y0 = Number(args.from_year) || b.first_year, y1 = Number(args.to_year) || 9999;
+    const units = b.units.filter((u) => (!r || RID[u.region] === r) && (!args.kind || u.kind === args.kind)
+      && Number(u.first_generated.slice(0, 4)) >= y0 && Number(u.first_generated.slice(0, 4)) <= y1);
+    const byYear = {};
+    units.forEach((u) => { const y = u.first_generated.slice(0, 4); byYear[y] = byYear[y] || {}; byYear[y][b.labels[u.kind]] = r1((byYear[y][b.labels[u.kind]] || 0) + (u.added_mw || 0)); });
+    return {
+      answer: { region: r ? REGIONS[r] : "the NEM", kind: args.kind ? b.labels[args.kind] : "every kind", mw_added_by_year: byYear,
+        total_mw_added: r1(sum(units.map((u) => u.added_mw))), units_count: units.length,
+        units: units.slice(0, 150).map((u) => ({ unit: u.duid, station: u.station, region: REGIONS[RID[u.region]] || u.region, kind: b.labels[u.kind],
+          capacity_mw: u.capacity_mw, added_mw: u.added_mw, first_generated: u.first_generated })),
+        more: units.length > 150 ? `${units.length - 150} more units: narrow by kind, region or years.` : null, newest_reading: b.newest_reading },
+      definitions: { mw_added_by_year: "registered capacity added in the year each unit first sent 1 MW or more to the grid, MW", added_mw: "capacity the unit added (a unit that takes over from another at the same station counts only for any capacity it adds), MW",
+        capacity_mw: "the unit's registered capacity, MW", first_generated: "the day the unit first sent 1 MW or more to the grid", method: b.method },
+      page: `${SITE_URL}/record`,
+    };
+  });
+
+// ---- JSON-RPC ----
+const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
+
+export function toolList() {
+  return TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+}
+
+async function callTool(env, name, args, now) {
+  const t = TOOL_BY_NAME[name];
+  const seen = [];
+  try {
+    const out = await t.run(env, args || {}, seen, now);
+    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
+      data_version: { ...(await dataVersion(env, now)), files_read: seen }, credit: CREDIT, developers: `${SITE_URL}/developers` };
+    return { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
+  } catch (e) {
+    if (!(e instanceof AskError)) throw e;
+    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, credit: CREDIT };
+    return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
+  }
+}
+
+const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
+  + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving). Start with "
+  + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
+  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. When you "
+  + "pass figures on, give the credit line.";
+
+async function handle(env, msg, now) {
+  const id = msg && Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : undefined;
+  const reply = (result) => ({ jsonrpc: "2.0", id, result });
+  const fail = (code, message) => ({ jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message } });
+  if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request");
+  if (id === undefined) return null;  // a notification (initialized, cancelled): nothing to answer
+  switch (msg.method) {
+    case "initialize": {
+      const asked = msg.params && msg.params.protocolVersion;
+      return reply({ protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER, instructions: INSTRUCTIONS });
+    }
+    case "ping": return reply({});
+    case "tools/list": return reply({ tools: toolList() });
+    case "tools/call": {
+      const p = msg.params || {};
+      if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}`);
+      if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
+      return reply(await callTool(env, p.name, p.arguments, now));
+    }
+    case "resources/list": return reply({ resources: [] });
+    case "prompts/list": return reply({ prompts: [] });
+    default: return fail(-32601, `Method not found: ${msg.method}`);
+  }
+}
+
+function json(status, body, extra = {}) {
+  return new Response(body == null ? null : JSON.stringify(body), { status, headers: { ...COMMON, ...(body == null ? {} : { "Content-Type": "application/json" }), ...extra } });
+}
+
+export async function serveMcp(request, env, now = Date.now()) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
+  if (request.method !== "POST") return new Response("This MCP server answers POST requests (streamable HTTP, no event stream).\n",
+    { status: 405, headers: { ...COMMON, Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" } });
+  if (env.SCRAPE) {
+    const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    if (!success) return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests: please slow down." } }, { "Retry-After": "60" });
+  }
+  if (!env.SITE) return json(503, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "The data isn't reachable right now." } });
+  const text = await request.text();
+  if (text.length > 64 * 1024) return json(413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } });
+  let msg;
+  try { msg = JSON.parse(text); } catch { return json(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); }
+  if (Array.isArray(msg)) {
+    if (!msg.length || msg.length > 20) return json(400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } });
+    const out = (await Promise.all(msg.map((m) => handle(env, m, now)))).filter(Boolean);
+    return out.length ? json(200, out) : json(202, null);
+  }
+  const out = await handle(env, msg, now);
+  return out ? json(200, out) : json(202, null);
+}

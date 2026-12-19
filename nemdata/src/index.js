@@ -1,8 +1,9 @@
 // The data site's Worker, at nemdata.gencost2050.au. The pages are the static files in public/.
-// This code answers two kinds of address, and nothing else:
+// This code answers three kinds of address, and nothing else:
 //   /health    a small "ok" answer for checks;
-//   /data/...  the ready-made data files, read from the public bucket once it is bound as SITE.
-// wrangler.jsonc runs this code first for both, so no static file can stand in for either. Every
+//   /data/...  the ready-made data files, read from the public bucket once it is bound as SITE;
+//   /mcp       the MCP server for AI tools (src/mcp.js), answering from the same files.
+// wrangler.jsonc runs this code first for all three, so no static file can stand in for any of them. Every
 // other address goes to the static files and their 404 page.
 //
 // The data route serves a file only if its name matches KEY: lower-case letters, digits and hyphens,
@@ -26,6 +27,7 @@
 // reading the pages never notices; and the cross-site header goes only to our two sites.
 
 import { tick, serveNow } from "./live.js";
+import { MCP_PATH, serveMcp } from "./mcp.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -181,6 +183,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return health(request);
     if (pathname === "/data" || pathname.startsWith("/data/")) return serveData(request, env, pathname, ctx);
+    if (pathname === MCP_PATH) return serveMcp(request, env);
     return env.ASSETS.fetch(request);
   },
 };
