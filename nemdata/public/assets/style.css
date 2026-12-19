@@ -239,3 +239,21 @@ summary { cursor: pointer; color: var(--brand); }
 .tablefind p { margin: 0; }
 .showall button { background: transparent; color: var(--brand); border: 1.5px solid var(--control); font: inherit; font-size: .9rem; padding: 8px 14px; min-height: 44px; cursor: pointer; }
 .showall button:hover, .showall button:focus-visible { border-color: var(--brand); }
+/* The shared header's second row on this site: today's grid (scripts/shared_chrome.py writes it) */
+.grid-nav { border-top: 1px solid #2c3a44; }
+.grid-nav ul { list-style: none; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 0 28px; }
+.grid-nav a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; color: var(--text-secondary); text-decoration: none; font-size: .9rem; border-bottom: 2px solid transparent; }
+.grid-nav a:hover { color: var(--text-primary); }
+.grid-nav a[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
+.site-footer p a { padding: 14px 0; }
+/* Tap targets on phones: at least 44 px tall. Links in running text get room above and below without
+   changing the lines' spacing. */
+@media (max-width: 700px) {
+  .grid-nav ul { gap: 0 18px; }
+  .grid-nav a { font-size: .85rem; }
+  .brand { display: inline-flex; align-items: center; min-height: 44px; }
+  main p a, main li a, main td a, main th a, main figcaption a, main summary, .site-footer a, main #today-back { padding-top: 14px; padding-bottom: 14px; }
+  main summary { display: list-item; }
+  .subnav a { display: inline-flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
+  main button, main select, main input { min-height: 44px; }
+}
