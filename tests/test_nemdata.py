@@ -14,6 +14,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -118,7 +119,7 @@ class Pages(unittest.TestCase):
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
                    "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"]}.get(p.name, [])
-            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
+            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js", "chrome.js"] + own], p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
             self.assertIn('<nav class="site-nav" id="site-nav" aria-label="Site">', html, p.name)
@@ -146,29 +147,47 @@ class Pages(unittest.TestCase):
             self.assertNotIn('id="credit"', html, p.name)
 
     def test_every_page_has_the_same_menu(self):
-        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/bids"', 'href="/publish"', 'href="https://gencost2050.au/"']
-        labels = ["Right now", "Prices", "Power flows", "Bids", "What we publish", "The explorer"]
+        """One menu on both sites (scripts/shared_chrome.py): the 2050 site's four items and Today's grid, here the current one,
+        with today's grid's own row under it."""
+        menu = ['href="https://gencost2050.au/"', 'href="https://gencost2050.au/sliders.html"', 'href="https://gencost2050.au/reality-check.html"',
+                'href="https://nemdata.gencost2050.au/"', 'href="https://gencost2050.au/#about"']
+        labels = ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "About"]
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
             self.assertEqual(re.findall(r'href="[^"]*"', nav), menu, p.name)
             self.assertEqual(re.findall(r'>([^<>]+)</a>', nav), labels, p.name)
-            self.assertLessEqual(nav.count('aria-current="page"'), 1, p.name)
+            self.assertEqual(re.findall(r'<a [^>]*aria-current="page">([^<]+)</a>', nav), ["Today's grid"], p.name)
+            grid = html[html.index('<nav class="grid-nav"'):]
+            grid = grid[:grid.index("</nav>")]
+            self.assertEqual(re.findall(r'>([^<>]+)</a>', grid), ["Right now", "Prices", "Power flows", "Bids", "What's built"], p.name)
+            self.assertLessEqual(grid.count('aria-current="page"'), 1, p.name)
+            self.assertNotIn("AEMO data", html[:html.index("</header>")], f"{p.name}: one name, no label under it")
+            self.assertIn('<a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>', html, p.name)
 
-    def test_the_question_box_is_on_hold(self):
-        self.assertFalse((PUBLIC / "ask.html").exists())
-        self.assertFalse(any((PUBLIC / "assets").glob("ask*.js")))
-        for p in PUBLIC.rglob("*.html"):
-            self.assertNotIn('href="/ask"', p.read_text(encoding="utf-8"), p.name)
-        for wf in ("aemo-daily.yml", "aemo-pricesetter-load.yml"):
-            self.assertNotIn("ask: \"true\"", (ROOT / ".github" / "workflows" / wf).read_text(encoding="utf-8"), wf)
+    def test_one_footer_and_link_previews_on_every_page(self):
+        for p in sorted(PUBLIC.rglob("*.html")):
+            html = p.read_text(encoding="utf-8")
+            foot = html[html.index('<footer class="site-footer">'):html.index("</footer>")]
+            self.assertIn('href="mailto:corrections@gencost2050.au"', foot, p.name)
+            self.assertIn('<p class="updated" id="updated" data-src="/data/status.json"></p>', foot, p.name)
+            self.assertIn("not affiliated with or endorsed by CSIRO or AEMO", foot, p.name)
+            head = html[:html.index("</head>")]
+            for tag in ('<meta name="description" content="', '<meta property="og:title" content="', '<meta property="og:image" content="https://',
+                        '<meta name="twitter:card" content="summary_large_image">'):
+                self.assertEqual(head.count(tag), 1, f"{p.name}: {tag}")
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "shared_chrome.py"), "--check"], check=True, capture_output=True)
+        js = (PUBLIC / "assets" / "chrome.js").read_text(encoding="utf-8")
+        self.assertIn('document.getElementById("updated")', js)
+        self.assertIn("NEM time", js)
 
     def test_the_bid_pages_share_one_menu_item_and_their_own_tabs(self):
-        """Eight menu items don't fit on one line at 1280 px: "Bids" leads to all three, which have tabs."""
+        """Today's grid's row has one item, "Bids", for all three, which have tabs."""
         for page in ("bids", "stats", "offers"):
             html = (PUBLIC / f"{page}.html").read_text(encoding="utf-8")
-            nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
-            self.assertIn('<a href="/bids" aria-current="page">Bids</a>', nav, page)
+            grid = html[html.index('<nav class="grid-nav"'):]
+            grid = grid[:grid.index("</nav>")]
+            self.assertIn('<a href="/bids" aria-current="page">Bids</a>', grid, page)
             sub = html[html.index('<nav class="subnav" aria-label="Bids">'):]
             sub = sub[:sub.index("</nav>")]
             self.assertEqual(re.findall(r'href="([^"]+)"', sub), ["/bids", "/stats", "/offers"], page)
@@ -179,8 +198,9 @@ class Pages(unittest.TestCase):
     def test_the_price_pages_share_one_menu_item_and_their_own_tabs(self):
         for page, current in (("prices", "Wholesale prices"), ("setters", "Who set the price")):
             html = (PUBLIC / f"{page}.html").read_text(encoding="utf-8")
-            nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
-            self.assertIn('<a href="/prices" aria-current="page">Prices</a>', nav, page)
+            grid = html[html.index('<nav class="grid-nav"'):]
+            grid = grid[:grid.index("</nav>")]
+            self.assertIn('<a href="/prices" aria-current="page">Prices</a>', grid, page)
             sub = html[html.index('<nav class="subnav" aria-label="Prices">'):]
             sub = sub[:sub.index("</nav>")]
             self.assertEqual(re.findall(r'href="([^"]+)"', sub), ["/prices", "/setters"], page)
@@ -542,7 +562,8 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
                 self.assertIn('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', html, p.name)
                 self.assertIn('<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">', html, p.name)
         for p in PUBLIC.glob("*.html"):
-            self.assertIn('<a class="brand" href="/">', p.read_text(encoding="utf-8"), f"{p.name}: the site name leads to this site's front page")
+            self.assertIn('<a class="brand" href="https://gencost2050.au/">', p.read_text(encoding="utf-8"),
+                          f"{p.name}: one name for both sites, leading to the 2050 answer; Today's grid leads here")
         pages = {"index.html": ["day-csv", "today-csv"], "prices.html": ["price-csv"], "links.html": ["link-csv"], "bids.html": ["bid-csv"]}
         for page, ids in pages.items():
             html = (PUBLIC / page).read_text(encoding="utf-8")
