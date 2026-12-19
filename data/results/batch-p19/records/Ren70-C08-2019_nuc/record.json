@@ -1,0 +1,155 @@
+{
+ "test": "C08",
+ "case": "2019_nuc",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "2a8c832534105302c9c3f8090724e3a939b0d0f1f66ef0291d4f7516bba7f70b"
+ },
+ "test_file_blob": "ed08943878b1d2bf365e6d2b5641ac17dc832b2e",
+ "model_commit": "52cde878facbd79281e7389013fef3de97c4d450",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Weather year 2019 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+  "expected_cost": "either",
+  "rule": "swaps data, adds an option and forces a build: so either direction",
+  "kinds": [
+   "swapping data",
+   "adding an option",
+   "forcing a build"
+  ],
+  "written": "2026-12-20"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "weather year 2019 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,748 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  },
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  }
+ ],
+ "plain": [
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV) [forcing a build]",
+  "weather year 2019 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,748 values) [structural; swapping data]"
+ ],
+ "kinds": [
+  "build:forced",
+  "data:swapped",
+  "option:added"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecConvCapExisting": 3,
+  "ElecDemand": 65700,
+  "FOAKProjCap": 3,
+  "FuelAllowed_int": 20,
+  "HydroChar": 8760,
+  "PeakDemand": 15,
+  "VREprofile": 109273
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14287201
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 6206725.792283575
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 28234,
+    "down": 37466
+   },
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConHydroInitSoC": {
+    "up": 1,
+    "down": 1
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 1476,
+    "down": 7284
+   },
+   "ConReserveMargin": {
+    "up": 4,
+    "down": 1
+   },
+   "ConMaxFossil": {
+    "up": 0,
+    "down": 1
+   },
+   "ConMinFossil": {
+    "up": 1,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 109273,
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 199494
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "right-hand sides changed: hourly demand balances 28,234 up and 37,466 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, annual capacity factor limits 3 up, fossil share ceiling 1 down, hourly output limits 13,140 up, fossil share floor 1 up, hourly minimum output rows 13,140 down, reserve margins 4 up and 1 down",
+  "199,494 coefficients changed, in wind and solar output rows (109,273 rows), hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 6,207 $m a year"
+ ]
+}
