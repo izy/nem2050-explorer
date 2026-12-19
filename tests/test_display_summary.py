@@ -70,6 +70,9 @@ class Summaries(unittest.TestCase):
         self.assertEqual(y["price_weighted"], [200.0, 80.0])
         self.assertEqual(y["price_energy"], [10, 30], "the weights, so a period's weighted price matches the prices page")
 
+    def test_the_caps_are_listed(self):
+        self.assertEqual(self.y["caps"], [["2024-07-01", 17500.0], ["2025-07-01", 18600.0]])
+
     def test_counts_of_low_high_and_capped_prices(self):
         self.assertEqual((self.y["intervals"][0], self.y["below_0"][0], self.y["above_300"][0], self.y["at_cap"][0]), (288, 24, 13, 1))
 

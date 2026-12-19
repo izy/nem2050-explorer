@@ -270,3 +270,23 @@ details.howto[open] summary::before { transform: rotate(90deg); }
 details.howto ol { margin: 4px 0 0; padding-left: 1.4em; }
 details.howto li { margin: 0 0 6px; }
 details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); }
+/* Make a chart */
+.askform { margin: 14px 0 6px; max-width: 72ch; }
+.askform label, .sharebox label { display: block; margin: 0 0 6px; color: var(--text-primary); }
+.askrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.askrow input { flex: 1 1 220px; min-width: 0; background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: 1rem; padding: 8px 10px; min-height: 44px; }
+.askrow button { background: var(--brand); color: var(--surface-0); border: 0; font: inherit; font-weight: 600; padding: 8px 16px; min-height: 44px; cursor: pointer; }
+.choices { border: 1px solid var(--control); margin: 10px 0 14px; padding: 10px 12px 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; min-width: 0; }
+.choices select, .choices input { width: 100%; box-sizing: border-box; }
+.choices legend { padding: 0 6px; color: var(--brand); }
+.choices label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--text-secondary); }
+.choices select, .choices input { background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: .95rem; padding: 7px 8px; min-height: 44px; color-scheme: dark; }
+.choices label[hidden] { display: none; }
+.choices .muted { grid-column: 1 / -1; margin: 0 0 6px; }
+.charttitle { margin: 0 0 6px; font-weight: 600; color: var(--text-primary); }
+.chartfoot { margin-top: 6px; }
+.daychart .bar.striped { fill-opacity: .55; }
+.sharebox { margin: 12px 0 0; max-width: 72ch; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
+.makechart .daychart .pline { stroke-width: 2; }
+main details:not(.howto) > summary { padding: 11px 0; }

@@ -110,15 +110,20 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html",
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "chart.html", "index.html", "links.html", "offers.html", "prices.html",
                                                    "publish.html", "record.html", "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            self.assertNotIn('name="robots"', html, p.name)
+            # Make a chart stays out of search results until launch; every other page is open to them.
+            if p.name == "chart.html":
+                self.assertIn('<meta name="robots" content="noindex">', html)
+                self.assertNotIn('href="/chart"', "".join(q.read_text(encoding="utf-8") for q in pages if q.name != "chart.html"), "not linked until launch")
+            else:
+                self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
-                   "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"]}.get(p.name, [])
+                   "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
             # Every page with a chart loads the "How to read this chart" helper before its own scripts.
             shared = ["nav.js", "chrome.js"] + (["howto.js"] if own else [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in shared + own], p.name)

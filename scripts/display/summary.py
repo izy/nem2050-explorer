@@ -13,7 +13,8 @@ file a year instead of hundreds of day files. Built from the data site's own fil
       intervals with output figures, and mwh: the energy from each fuel over those intervals, charging
       (batteries charging and pumped hydro pumping, as a positive number) and net_imports (below zero: sent
       out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day.
-  A day with only one of the two sources has nulls for the other's figures.
+  A day with only one of the two sources has nulls for the other's figures. "caps" lists the market price cap from each
+  date it took effect, so a page can count prices at the cap in any part of a day.
 
 A year is rebuilt whole from its files.
 
@@ -131,6 +132,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
                 continue
             body = region_year(days, prices, caps)
             doc = {"region": region_id, "year": y, "time": build.TIME_NOTE,
+                   "caps": [[c.date().isoformat(), v] for c, v in caps],
                    "units": "$/MWh for prices, MW for demand, MWh for energy, counts of 5-minute intervals",
                    **body, "method": METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": LICENCE, "built_at": built_at}
             blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
