@@ -272,11 +272,11 @@
     return [near, `The figures for the ${nameOf(k)} interconnector on ${fmtDate(d)} are incomplete, so that day isn't shown. This is the nearest complete day.`];
   }
 
-  async function show(k, dayIso, why) {
+  async function show(k, dayIso) {
     link = k;
     for (const b of $("links").children) b.setAttribute("aria-selected", String(b.dataset.link === link));
     const s = span(link);
-    const [d, chosen] = choose(link, dayIso), note = why || chosen;
+    const [d, note] = choose(link, dayIso);
     day = d;
     $("datenote").textContent = note;
     $("datenote").hidden = !note;
@@ -287,8 +287,12 @@
       const got = await live(link, day);
       if (!got) {
         // Nothing in the live store for that day (it keeps 31 days, and began on 19 December 2026).
+        const missing = day;
         $("livenote").hidden = true;
-        return show(link, s.last, `AEMO's 5-minute figures for ${fmtDate(day)} aren't on hand yet; this is the newest day in the daily files.`);
+        await show(link, s.last);
+        $("datenote").textContent = `AEMO's 5-minute figures for ${fmtDate(missing)} aren't on hand yet; this is the newest day in the daily files.`;
+        $("datenote").hidden = false;
+        return;
       }
       data = got;
     } else {
@@ -297,7 +301,8 @@
     history.replaceState(null, "", `#${link}/${day}`);
     $("link-t").max = String(data.flow.length - 1);
     describe();
-    sel = data.live ? Math.max(0, lastKnown(data.flow)) : largest();
+    if (data.live) sel = Math.max(0, lastKnown(data.flow));  // a live day opens at its newest interval
+    else sel = largest();
     draw();
     select(sel);
     // Today's figures arrive every 5 minutes: fetch them again while today is open.
