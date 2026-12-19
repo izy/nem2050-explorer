@@ -105,6 +105,8 @@
     {"name": "P17", "about": "Slider batch P17 (19 December 2026, standard tolerance): more grids with onshore wind held to 1.3 or 1.5 GW a year under carbon prices closer together, for the wind slider with a carbon price; two more held back",
      "cases": ["C19 wind_1_3_price_50", "C19 wind_1_3_price_60", "C19 wind_1_3_price_125", "C19 wind_1_5_price_40", "C19 wind_1_5_price_60", "C19 wind_1_5_price_75", "C19 wind_1_3_price_175", "C19 wind_1_5_price_85"]},
     {"name": "P18", "about": "Slider batch P18 (20 December 2026, standard tolerance): every weather year 2012 to 2025 under a $100 carbon price, for the weather year slider with a carbon price; three more held back",
-     "cases": ["C08 2012_price_100", "C08 2013_price_100", "C08 2014_price_100", "C08 2015_price_100", "C08 2016_price_100", "C08 2018_price_100", "C08 2019_price_100", "C08 2020_price_100", "C08 2021_price_100", "C08 2022_price_100", "C08 2023_price_100", "C08 2024_price_100", "C08 2025_price_100", "C08 2019_price_50", "C08 2022_price_75", "C08 2013_price_150"]}
+     "cases": ["C08 2012_price_100", "C08 2013_price_100", "C08 2014_price_100", "C08 2015_price_100", "C08 2016_price_100", "C08 2018_price_100", "C08 2019_price_100", "C08 2020_price_100", "C08 2021_price_100", "C08 2022_price_100", "C08 2023_price_100", "C08 2024_price_100", "C08 2025_price_100", "C08 2019_price_50", "C08 2022_price_75", "C08 2013_price_150"]},
+    {"name": "P19", "about": "Slider batch P19 (20 December 2026, standard tolerance): the newest sliders in combinations not yet tested: wind build pace with a weather year, the weather year with the first nuclear plants, and wind-limited grids with both a carbon price and nuclear",
+     "cases": ["C19 wind_1_3_w2019", "C19 wind_1_5_w2015", "C08 2019_nuc", "C08 2015_nuc_r5", "C19 wind_1_3_nuc_price_50", "C19 wind_1_3_nuc_price_150", "C19 wind_1_5_nuc_price_50", "C19 wind_1_5_nuc_price_150", "C19 wind_1_3_nuc_price_100"]}
   ]
 }
