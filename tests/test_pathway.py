@@ -228,11 +228,22 @@ class Cases(unittest.TestCase):
         t = json.loads((ROOT / "data" / "assumptions" / "test-scenarios.json").read_text())["tests"]["C19"]["cases"]
         high, free = t["high"], t["pathway5_2050_uncapped"]
         self.assertEqual(free["pathway"], high["pathway"])
-        self.assertEqual(high["model"], {"max_new_capacity_mw": {"techs": ["WindOn", "SolLargePV"], "mw": 16100}})
+        self.assertEqual(high["model"], {"max_new_capacity_mw": {"techs": ["WindOn", "SolLargePV"], "mw": 13600}})
         self.assertNotIn("model", free)
         self.assertEqual(free["changes"], high["changes"])
-        self.assertEqual(free["requires"], [])
+        self.assertEqual(free["requires"], high["requires"])
         self.assertNotIn("traces", free)
+
+    def test_build_limit_is_five_years_of_large_scale_builds(self):
+        # Clean Energy Council annual reports, large-scale wind plus utility-scale solar, MW: 2021 to 2025
+        # (2025 from the key findings' split, without rooftop solar)
+        built = [1746 + 1209, 1411 + 860, 946 + 1900, 836 + 1300, 1400 + 2000]
+        mw = round(5 * sum(built) / len(built), -2)
+        self.assertEqual(mw, 13600)
+        t = json.loads((ROOT / "data" / "assumptions" / "test-scenarios.json").read_text())["tests"]["C19"]["cases"]
+        for k in ("pathway5_2030", "pathway5_2035", "pathway5_2040", "pathway5_2045", "high"):
+            self.assertEqual(t[k]["model"]["max_new_capacity_mw"]["mw"], mw, k)
+            self.assertIn("13,600 MW", t[k]["note"], k)
 
 
 def have_gdx():
