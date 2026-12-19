@@ -196,7 +196,9 @@ class Run(unittest.TestCase):
             self.assertEqual((rec["months"], rec["on_hand"], rec["units_without_fuel"]), (["2026-11"], 2, {"2026-11": 1}))
             keys = sorted(site.list(""))
             self.assertEqual([k for k in keys if not k.startswith("setters/day/")],
-                             ["setters/2026-10.json", "setters/2026-11.json", "setters/index.json", "setters/series.json"])
+                             ["img/setters/2026-11.png", "img/setters/latest.png",
+                              "setters/2026-10.json", "setters/2026-11.json", "setters/index.json", "setters/series.json"],
+                             "images for the month built, and the newest as the latest")
             self.assertTrue(all(build.SITE_KEYS.match(k) for k in keys))
             idx = json.loads(site.get_bytes("setters/index.json"))
             self.assertEqual((idx["months"], idx["newest"]), (["2026-10", "2026-11"], "2026-11"))
@@ -271,7 +273,7 @@ class Run(unittest.TestCase):
                 rc = bids.main(["--setters", "--months", "2026-10,2026-11", "--store", os.path.join(tmp, "store"), "--out", os.path.join(tmp, "out")])
             self.assertEqual(rc, 0)
             self.assertEqual(sorted(k for k in site.list("") if not k.startswith("setters/day/")),
-                             ["setters/2026-11.json", "setters/index.json", "setters/series.json"],
+                             ["img/setters/2026-11.png", "img/setters/latest.png", "setters/2026-11.json", "setters/index.json", "setters/series.json"],
                              "October isn't stored, so only November is built")
 
     def test_stored_months(self):

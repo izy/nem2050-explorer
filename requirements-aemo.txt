@@ -2,3 +2,7 @@
 # environment, and the batch rule that re-solves the base when requirements.txt changes, are untouched.
 duckdb==2.0.1
 boto3==1.45.2
+# The data site's images for sharing (scripts/display/images.py); fonttools and brotli read the site's woff2 font.
+matplotlib==3.11.2
+fonttools==4.67.0
+brotli==1.2.1
