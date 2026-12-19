@@ -11,6 +11,9 @@
 // nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
 // keys rule, recorded in the ops repo).
 
+import SliderEstimate from "../site/assets/sliders.js";
+import Ask from "../site/assets/ask.js";
+
 const REPO = "izy/nem2050-explorer";
 // Each timer: its workflow, or [workflow, inputs].
 export const WORKFLOWS = {
@@ -20,9 +23,13 @@ export const WORKFLOWS = {
 };
 
 export default {
-  // With code present, a request that matches no file and isn't a page visit reaches the Worker.
-  // Hand it straight back to the static files, which answer exactly as before (the 404 page).
+  // With code present, a request that matches no file and isn't a page visit reaches the Worker, as does
+  // the sliders page (run_worker_first in wrangler.jsonc). Everything is handed straight back to the
+  // static files, which answer exactly as before; a sliders link with settings in its address gets
+  // link-preview tags that give its answer (settingsPreview).
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (/^\/sliders(\.html)?$/.test(url.pathname) && url.search) return settingsPreview(request, env);
     return env.ASSETS.fetch(request);
   },
 
@@ -72,4 +79,43 @@ export async function startWorkflow(env, controller, fetchImpl = fetch) {
   Object.assign(record, { status: resp.status, answer: answer || (resp.status === 204 ? "started" : "") });
   console.log(JSON.stringify(record));
   return record;
+}
+
+// A shared settings link's preview: the page's own link-preview tags, with the title, description and
+// address saying what those settings give, worked out by the sliders' own estimator (sliders.js) and
+// read with the ask box's own words (ask.js), from the page's own data files. Anything unexpected (no
+// change, settings still being checked, a data file missing) leaves the page exactly as it is.
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export async function settingsPreview(request, env) {
+  const res = await env.ASSETS.fetch(request);
+  if (res.status !== 200 || !(res.headers.get("content-type") || "").includes("text/html")) return res;
+  const html = await res.text();
+  const plain = () => new Response(html, { status: res.status, headers: res.headers });
+  try {
+    const url = new URL(request.url);
+    const get = async (p) => { const r = await env.ASSETS.fetch(new Request(new URL(p, url))); if (!r.ok) throw new Error(p); return r.json(); };
+    const [D, site] = await Promise.all([get("/data/sliders.json"), get("/data/site.json")]);
+    const C = Ask.context(D, site);
+    const s = Ask.fromQuery(url.search, C);
+    const keys = Ask.changedKeys(s, C);
+    if (!keys.length) return plain();
+    const a = Ask.answer(SliderEstimate, C, s);
+    if (!a.ready) return plain();
+    const money = (x) => `$${x.toFixed(1)}`;
+    const pct = `${a.pct >= 0 ? "+" : "\u2212"}${Math.abs(a.pct).toFixed(1)}%`;
+    const title = `${money(a.avg)} per MWh with these settings`;
+    const words = Ask.lines(C, s, keys).map((l) => `${l.label}: ${l.value}`).join("; ");
+    const desc = `${words}. CSIRO's answer is ${money(C.base)} per MWh; this is ${pct} on it, an estimate from the grids our model has worked out in full.`;
+    // Replacer functions, so a "$" in the text is never read as a pattern.
+    const put = (t, attr, value) => t.replace(new RegExp(`(<meta ${attr}=")[^"]*(")`), (m, a, b) => a + esc(value) + b);
+    let out = put(html, 'property="og:title" content', `${title} · NEM 2050 explorer`);
+    out = put(out, 'property="og:description" content', desc);
+    out = put(out, 'name="description" content', desc);
+    out = put(out, 'property="og:url" content', url.origin + url.pathname + url.search);
+    const h = new Headers(res.headers);
+    h.delete("content-length");
+    return new Response(out, { status: 200, headers: h });
+  } catch (err) {
+    return plain();
+  }
 }

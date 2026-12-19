@@ -13,7 +13,9 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    // The sliders page goes through the Worker first, so a shared settings link previews its answer.
+    "run_worker_first": ["/sliders", "/sliders.html"]
   },
   // 6:41 am Brisbane: start aemo-daily
   "triggers": {
