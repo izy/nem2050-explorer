@@ -3,6 +3,18 @@
   "corrections": [
     {
       "date": "2026-12-19",
+      "page": "The grid, Power flows, A unit's bids, Units and companies, What's built",
+      "what": "During AEMO's interventions in the market (54,182 five-minute intervals since 2009, most of them from September 2017 to February 2020), net imports, interconnector flows and limits, units' dispatch targets on the bid pages, the statistics added up from those targets, and curtailment now come from AEMO's physical (intervention) run, which is what was dispatched. Prices still come from AEMO's pricing run. The 46 months with an intervention have been rebuilt.",
+      "why": "Found by the independent review of the data before launch: these figures came from the pricing run, which during an intervention describes a dispatch that didn't take place."
+    },
+    {
+      "date": "2026-12-19",
+      "page": "What's built",
+      "what": "Wind and solar curtailment now counts only output a farm offered: what a farm could have produced is AEMO's unconstrained forecast, or the availability the farm offered where that was lower (for example with part of the farm out of service). For July to September 2026, solar farms' curtailment falls from 13.2% to 12.6% of what they could have produced, and wind farms' from 8.6% to 8.4%, the same as AEMO's quarterly report. August 2023 is left out, as AEMO's records carry the forecast for only part of that month, so the figures now start in September 2023.",
+      "why": "Found by the independent review of the data before launch: the solar figure ran above AEMO's quarterly report."
+    },
+    {
+      "date": "2026-12-19",
       "page": "Wholesale prices",
       "what": "Prices weighted by demand now use native demand, as the AER and AEMO do (AEMO's initial supply plus its total intermittent generation), instead of AEMO's scheduled demand. The weighted prices on the mainland fall by about 1.5% to 8%, and now match the AER's quarterly figures and AEMO's quarterly report. Every month back to July 2009 has been rebuilt; the prices page, the price files, the daily summaries and Make a chart all changed.",
       "why": "Found by the independent review of the data before launch: the weighting differed from the AER's method, so the weighted prices ran above the AER's in 36 of 40 region-quarters."
