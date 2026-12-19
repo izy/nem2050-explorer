@@ -67,6 +67,35 @@ class Prepare(unittest.TestCase):
             self.assertEqual((need["check_price"], need["check_mix"]), ([108, 109, 110], [108, 110]))
             self.assertEqual(json.load(open(os.path.join(t, "work", "units.json")))["units"], UNITS)
 
+    def test_interconnector_intervals_no_link_has(self):
+        with tempfile.TemporaryDirectory() as t:
+            b = r2.LocalBucket(os.path.join(t, "site"))
+            for r in lb.REGIONS:
+                d = day_with({i: 50.0 for i in range(0, 111)}, {i: 900.0 for i in range(0, 111)})
+                d["region"] = lb.REGIONS[r]
+                b.put_bytes(lb.key(r, DATE), json.dumps(d).encode())
+            ends = {"vic1-nsw1": {"id": "VIC1-NSW1", "from": "VIC1", "to": "NSW1"}, "t-v-mnsp1": {"id": "T-V-MNSP1", "from": "TAS1", "to": "VIC1"}}
+            b.put_bytes("index.json", json.dumps({"links": ends}).encode())
+            lk = lb.blank_link("vic1-nsw1", ends["vic1-nsw1"], DATE)
+            for i in range(100, 111):
+                lk["flow"][i] = 300.0
+            b.put_bytes(lb.lkey("vic1-nsw1", DATE), json.dumps(lk).encode())
+            need = lb.prepare(b, os.path.join(t, "work"), DATE)
+            self.assertEqual((need["price"], need["link"]), ([], list(range(100))),
+                             "the store began at slot 100; the other link has no file yet, but one dispatch file gives both")
+            self.assertEqual(need["ends"], ends)
+
+    def test_filling_a_links_empty_slots_only(self):
+        ends = {"vic1-nsw1": {"id": "VIC1-NSW1", "from": "VIC1", "to": "NSW1"}}
+        links = {"vic1-nsw1": lb.blank_link("vic1-nsw1", ends["vic1-nsw1"], DATE)}
+        links["vic1-nsw1"]["flow"][5] = 111.0
+        got = {"flow": 300.0, "export_limit": 1000.0, "import_limit": -400.0, "price_from": 50.0, "price_to": 60.0}
+        filled = lb.fill_links(links, [{"slot": 4, "links": {"vic1-nsw1": got, "other": got}}, {"slot": 5, "links": {"vic1-nsw1": got}}])
+        self.assertEqual(filled, {"vic1-nsw1": [4]}, "a slot with a flow is never changed")
+        lk = links["vic1-nsw1"]
+        self.assertEqual([lk[f][4] for f in lb.LINK_FIELDS], [300.0, 1000.0, -400.0, 50.0, 60.0])
+        self.assertEqual((lk["flow"][5], lk["link"], lk["live"]), (111.0, "VIC1-NSW1", True))
+
     def test_nothing_while_the_panel_is_off_or_held(self):
         for name, body in (("live/off.json", {}), ("live/status.json", {"paused": "waiting after a refusal from AEMO"}),
                            ("status.json", {"aemo_refusal": {"code": 403}})):
@@ -106,8 +135,8 @@ class Fill(unittest.TestCase):
             original = b.get_bytes(lb.key("vic", DATE))
             real_write = lb.write_filled
 
-            def write_then_overwrite(bucket, date, readings, now):
-                out = real_write(bucket, date, readings, now)
+            def write_then_overwrite(bucket, date, readings, now, ends=None):
+                out = real_write(bucket, date, readings, now, ends)
                 if not hasattr(write_then_overwrite, "done"):
                     write_then_overwrite.done = True
                     bucket.overwrite = (lb.key("vic", DATE), original)
@@ -159,6 +188,12 @@ const out = { stamp: [stampOf("2026-12-18", 0), stampOf("2026-12-18", 108), stam
 { const calls = [];
   const rec = await fillReadings(need, job.units, nemweb({ ...ok, [D + job.dname]: { status: 429 } }, calls), { sleep: async () => {} });
   out.refused = { rec, calls: calls.length }; }
+// Interconnectors: an interval no link has, filled from the same dispatch file, fetched once.
+{ const calls = [];
+  const ends = { "vic1-nsw1": { id: "VIC1-NSW1", from: "VIC1", to: "NSW1" } };
+  const rec = await fillReadings({ date: "2026-12-18", price: [108], mix: [], link: [108], ends, check_price: [], check_mix: [] }, job.units,
+    nemweb(ok, calls), { sleep: async () => {} });
+  out.links = { rec, calls: calls.map((c) => c.url) }; }
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -177,6 +212,15 @@ class ReadingAemo(unittest.TestCase):
         if out.returncode:
             raise AssertionError(out.stderr)
         cls.r = json.loads(out.stdout)
+
+    def test_interconnectors_from_the_same_dispatch_file(self):
+        lk = self.r["links"]
+        self.assertEqual(lk["calls"].count("https://nemweb.com.au/Reports/Current/DispatchIS_Reports/PUBLIC_DISPATCHIS_202612180905_0000000501234567.zip"), 1,
+                         "one dispatch file for the interval's prices and its links")
+        reading = lk["rec"]["readings"][0]
+        self.assertEqual(reading["slot"], 108)
+        self.assertEqual(reading["links"]["vic1-nsw1"]["flow"], 512.3)
+        self.assertEqual(reading["links"]["vic1-nsw1"]["price_to"], 95.12, "the price at each end from the same file")
 
     def test_names_and_slots(self):
         self.assertEqual(self.r["stamp"], ["202612180005", "202612180905", "202612190000"])

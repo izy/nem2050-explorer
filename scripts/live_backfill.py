@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Fill gaps in the live panel's "today so far" files (live/day/<region>/<date>.json in the public bucket)
-from AEMO's current 5-minute files, for example after the panel starts mid-day or after an outage.
+"""Fill gaps in the live panel's "today so far" files (live/day/<region>/<date>.json, and each interconnector's
+live/link/<link>/<date>.json, in the public bucket) from AEMO's current 5-minute files, for example after the
+panel starts mid-day or after an outage. One dispatch file gives an interval's prices, demand and every link.
 Started by live-backfill.yml; rerunnable: it only ever fills empty slots and never changes a reading.
 
     python3 -I scripts/live_backfill.py prepare WORK_DIR [DATE]   # what to fetch: need.json, units.json
@@ -36,6 +37,32 @@ WAIT_FOR_RUN = 7 * 60  # seconds to wait for the panel's next run
 
 def key(region: str, date: str) -> str:
     return f"live/day/{region}/{date}.json"
+
+
+def lkey(link: str, date: str) -> str:
+    return f"live/link/{link}/{date}.json"
+
+
+LINK_FIELDS = ("flow", "export_limit", "import_limit", "price_from", "price_to")
+LINK_SOURCE = "AEMO NEMWEB current reports: DispatchIS (interconnector flows and limits, prices)"
+LINK_LABEL = ("AEMO's 5-minute dispatch figures as first published, replaced by AEMO's final figures once the daily update "
+              "brings the day in")
+LINK_NOTE = ("Flow is AEMO's dispatch target for the interval: positive from the first region to the second. The export limit "
+             "caps flow towards the second region and the import limit (below zero) caps flow back. Prices are each region's "
+             "5-minute price.")
+
+
+def blank_link(link: str, ends: dict, date: str) -> dict:
+    """The same empty day as the Worker's blankLink (nemdata/src/live.js)."""
+    empty = lambda: [None] * SLOTS  # noqa: E731
+    return {"link": ends.get("id") or link.upper(), "from": ends.get("from"), "to": ends.get("to"), "date": date, "time": TIME_NOTE,
+            "interval_minutes": 5, "first_interval_end": f"{date}T00:05", **{f: empty() for f in LINK_FIELDS},
+            "notes": [LINK_NOTE], "label": LINK_LABEL, "live": True, "units": "MW, except prices in $/MWh"}
+
+
+def link_ends(bucket) -> dict:
+    """Each interconnector's ends, from the daily build's index.json."""
+    return {k: {"id": v.get("id"), "from": v.get("from"), "to": v.get("to")} for k, v in ((read_json(bucket, "index.json") or {}).get("links") or {}).items()}
 
 
 def blank_day(region: str, date: str) -> dict:
@@ -83,20 +110,26 @@ def prepare(bucket, work: str, date: str | None = None, now: datetime | None = N
     if last < 0:  # nothing kept yet: up to the interval that ended at least 5 minutes ago
         mins = int((now.astimezone(NEM) - datetime.fromisoformat(date + "T00:00:00+10:00")).total_seconds() // 60)
         last = min(SLOTS - 1, mins // 5 - 2)
-    need = {"date": date, "price": [], "mix": [], "check_price": [], "check_mix": []}
+    need = {"date": date, "price": [], "mix": [], "check_price": [], "check_mix": [], "link": []}
     for kind, name in (("price_demand", "price"), ("mix", "mix")):
         for i in range(last + 1):
             if any(missing(d, kind, i) for d in days.values()):
                 need[name].append(i)
         full = [i for i in range(last + 1) if i not in set(need[name])]
         need["check_" + name] = full[-3:] if kind == "price_demand" else full[-2:]
+    # Interconnectors: an interval no link has a flow for (one dispatch file gives every link).
+    ends = link_ends(bucket)
+    links = {k: read_json(bucket, lkey(k, date)) or blank_link(k, e, date) for k, e in ends.items()}
+    if links:
+        need["link"] = [i for i in range(last + 1) if all(lk["flow"][i] is None for lk in links.values())]
+    need["ends"] = ends
     os.makedirs(work, exist_ok=True)
     with open(os.path.join(work, "need.json"), "w") as fh:
         json.dump(need, fh)
     with open(os.path.join(work, "units.json"), "w") as fh:
         json.dump(read_json(bucket, "live/units.json") or {"units": {}}, fh)
     print(f"{date}: up to slot {last}; to fill: {len(need['price'])} intervals of price and demand, "
-          f"{len(need['mix'])} of output by fuel; checks: {len(need['check_price'])} and {len(need['check_mix'])}")
+          f"{len(need['mix'])} of output by fuel, {len(need['link'])} of interconnectors; checks: {len(need['check_price'])} and {len(need['check_mix'])}")
     return need
 
 
@@ -123,7 +156,22 @@ def fill(days: dict, readings: list) -> dict:
     return filled
 
 
-def write_filled(bucket, date: str, readings: list, now: datetime) -> dict:
+def fill_links(links: dict, readings: list) -> dict:
+    """Fills each link's empty slots from the readings' link figures; returns {link: [slot, ...]}."""
+    filled = {k: [] for k in links}
+    for rd in readings:
+        i = rd["slot"]
+        for k, v in (rd.get("links") or {}).items():
+            lk = links.get(k)
+            if lk is None or lk["flow"][i] is not None or v.get("flow") is None:
+                continue
+            for f in LINK_FIELDS:
+                lk[f][i] = v.get(f)
+            filled[k].append(i)
+    return filled
+
+
+def write_filled(bucket, date: str, readings: list, now: datetime, ends: dict | None = None) -> dict:
     days = {r: read_json(bucket, key(r, date)) or blank_day(r, date) for r in REGIONS}
     filled = fill(days, readings)
     for r, d in days.items():
@@ -131,6 +179,14 @@ def write_filled(bucket, date: str, readings: list, now: datetime) -> dict:
             d["updated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             d["source"], d["credit"] = SOURCE, CREDIT
             bucket.put_bytes(key(r, date), (json.dumps(d, separators=(",", ":")) + "\n").encode())
+    links = {k: read_json(bucket, lkey(k, date)) or blank_link(k, e, date) for k, e in (ends or {}).items()}
+    for k, slots in fill_links(links, readings).items():
+        if slots:
+            lk = links[k]
+            lk["updated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            lk["source"], lk["credit"] = LINK_SOURCE, CREDIT
+            bucket.put_bytes(lkey(k, date), (json.dumps(lk, separators=(",", ":")) + "\n").encode())
+            filled[f"link:{k}"] = [("link", i) for i in slots]
     return filled
 
 
@@ -138,6 +194,10 @@ def lost(bucket, date: str, filled: dict) -> list:
     """The filled slots that are empty again (a panel run wrote over them)."""
     out = []
     for r, slots in filled.items():
+        if r.startswith("link:"):
+            lk = read_json(bucket, lkey(r[5:], date)) or {"flow": [None] * SLOTS}
+            out += [(r, kind, i) for kind, i in slots if lk["flow"][i] is None]
+            continue
         d = read_json(bucket, key(r, date)) or blank_day(r, date)
         out += [(r, kind, i) for kind, i in slots if missing(d, kind, i)]
     return out
@@ -182,7 +242,7 @@ def merge(bucket, work: str, sleep=time.sleep, clock=time.monotonic, now=lambda:
         since = (read_json(bucket, "live/status.json") or {}).get("checked_at")
         run = wait_for_run(bucket, since, sleep, clock)  # write straight after a panel run
         for attempt in range(3):
-            filled = write_filled(bucket, date, readings, now())
+            filled = write_filled(bucket, date, readings, now(), need.get("ends") or {})
             n = sum(len(v) for v in filled.values())
             after = wait_for_run(bucket, run, sleep, clock)  # and look again after its next run
             gone = lost(bucket, date, filled)
@@ -194,7 +254,7 @@ def merge(bucket, work: str, sleep=time.sleep, clock=time.monotonic, now=lambda:
             run = after  # just after a run again: fill what was lost straight away
     rec["check_differences"] = compare(bucket, date, got.get("checks", []))
     print(f"checked {len(got.get('checks', []))} intervals the panel read itself: {len(rec['check_differences'])} figures differ")
-    upto = max(need["price"] + need["mix"] + need["check_price"] + need["check_mix"] + [0])
+    upto = max(need["price"] + need["mix"] + need["check_price"] + need["check_mix"] + need.get("link", []) + [0])
     days = {r: read_json(bucket, key(r, date)) or blank_day(r, date) for r in REGIONS}
     rec["empty_now"] = {r: {"price": sum(d["price"][i] is None for i in range(upto + 1)),
                             "mix": sum(missing(d, "mix", i) for i in range(upto + 1))} for r, d in days.items()}
