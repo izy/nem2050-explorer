@@ -171,6 +171,7 @@ await worker.fetch(new Request("https://nemdata.test/prices", { headers: ip }), 
 const refuse = { async limit() { return { success: false }; } };
 await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { env: { SITE, ASSETS, USAGE, MCP_ADDRESS: refuse }, headers: ip });
 out.points = points;
+out.waited = [mcp.waited([["storage", 0, 100], ["storage", 50, 150], ["storage", 200, 210], ["metadata", 0, 500]], "storage"), mcp.waited([], "storage")];
 out.credit = mcp.CREDIT; out.whatNotWhy = mcp.WHAT_NOT_WHY; out.today = today;
 process.stdout.write(JSON.stringify(out));
 """
@@ -330,6 +331,9 @@ class Mcp(unittest.TestCase):
             self.assertRegex(self.r[k], r'^cache;desc="(hit|miss)", metadata;dur=\d+, storage;dur=\d+, compute;dur=\d+, total;dur=\d+$', k)
         self.assertIn('cache;desc="miss"', self.r["timingCold"])
         self.assertIn('cache;desc="hit"', self.r["timingWarm"])
+
+    def test_reads_side_by_side_are_timed_as_wall_time(self):
+        self.assertEqual(self.r["waited"], [160, 0], "overlapping reads merged, not added")
 
     def test_a_repeated_question_reads_no_files(self):
         self.assertEqual(self.r["repeatReads"], 0)
