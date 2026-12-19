@@ -80,11 +80,13 @@
   function setWords(setby) {
     const s = window.DayChart.setters(setby);
     if (!s) return " Which fuel set the price each 5 minutes isn't published yet for this day (AEMO's records come 2 to 6 weeks after each month).";
-    const count = new Map(), n = s.filter((v) => Array.isArray(v) && v.length).length;
+    const count = new Map(), n = s.filter((v) => Array.isArray(v) && v.length).length, known = s.filter((v) => v !== null && v !== undefined).length;
     for (const v of s) if (Array.isArray(v)) for (const k of v) count.set(k, (count.get(k) || 0) + 1);
     const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
     if (!n || !top.length) return "";
-    return ` The strip under the price shows which fuel's offers set it each 5 minutes: most often ${top.map(([k, c]) =>
+    // A day AEMO's records only partly cover (the first day of a month whose records aren't out yet) says so.
+    const part = known <= s.length - 12 ? ` (AEMO's records cover the first ${num((known * 5) / 60, 1).replace(/\.0$/, "")} hours so far)` : "";
+    return ` The strip under the price shows which fuel's offers set it each 5 minutes${part}: most often ${top.map(([k, c]) =>
       `${window.DayChart.SETBY[k][1].toLowerCase()} (${num((100 * c) / n)}% of intervals)`).join(", ")}.`;
   }
 
