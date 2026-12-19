@@ -232,6 +232,47 @@
       + `have first sent power to the grid${coal.length ? `; in ${last}, ${coal.join(" and ")}` : ""}.`;
   }
 
+  // Wind and solar output curtailed: AEMO's unconstrained forecast less its dispatch targets, by year and region.
+  const REGION_NAME = { NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria", NEM: "All regions" };
+  let curtail = null, curtailAt = null;
+  const cell = (r) => (!r || r.curtailed_pct == null ? "–" : `${num(r.curtailed_pct, 1)}% (${num(r.curtailed_gwh, r.curtailed_gwh < 10 ? 1 : 0)} GWh)`);
+  const fullYears = () => Object.keys(curtail.by_year).filter((y) => curtail.by_year[y]._months === 12).sort();
+  function drawCurtail() {
+    const by = curtail.by_year, ys = Object.keys(by).sort(), full = fullYears();
+    if (!curtailAt || !by[curtailAt]) curtailAt = full[full.length - 1] || ys[ys.length - 1];
+    const rows = (body, items) => {
+      body.textContent = "";
+      for (const [label, r] of items) {
+        const tr = document.createElement("tr"), th = document.createElement("th");
+        th.scope = "row"; th.textContent = label; tr.appendChild(th);
+        for (const k of ["wind", "solar"]) {
+          // The share, with the energy on a second line so the table fits a phone.
+          const td = document.createElement("td"), v = (r || {})[k];
+          td.className = "num";
+          td.textContent = !v || v.curtailed_pct == null ? "–" : `${num(v.curtailed_pct, 1)}%`;
+          if (v && v.curtailed_pct != null) { const g = document.createElement("span"); g.className = "gwh"; g.textContent = `${num(v.curtailed_gwh, v.curtailed_gwh < 10 ? 1 : 0)} GWh`; td.appendChild(g); }
+          tr.appendChild(td);
+        }
+        body.appendChild(tr);
+      }
+    };
+    rows($("curtail-years"), ys.map((y) => [by[y]._months === 12 ? y : `${y} (${by[y]._months} months)`, by[y].NEM]));
+    const tabs = $("curtail-tabs");
+    tabs.textContent = "";
+    for (const y of ys) {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.textContent = y; b.setAttribute("aria-selected", String(y === curtailAt));
+      b.addEventListener("click", () => { curtailAt = y; drawCurtail(); });
+      tabs.appendChild(b);
+    }
+    $("curtail-caption").textContent = `By region, ${curtailAt}${by[curtailAt]._months === 12 ? "" : ` (${by[curtailAt]._months} months)`}`;
+    rows($("curtail-regions"), Object.keys(by[curtailAt]).filter((k) => k !== "_months" && k !== "NEM").map((k) => [REGION_NAME[k] || k, by[curtailAt][k]]));
+    const n = by[full[full.length - 1]] && by[full[full.length - 1]].NEM;
+    $("curtail-lead").textContent = n ? `In ${full[full.length - 1]}, wind farms across the NEM had ${cell(n.wind)} of the output AEMO forecast they could produce `
+      + `curtailed, and solar farms ${cell(n.solar)}: by network limits and by their own offers together.` : "";
+    $("method-curtail").textContent = curtail.method;
+  }
+
   function csv() {
     const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const head = ["Year", "First sent power", "Station", "Unit", "Region", "Kind of plant", "Registered MW", "MW added", "Takes over from"];
@@ -255,6 +296,9 @@
     drawRunning();
     drawStopped();
     csv();
+    // Curtailment comes from its own file, built with the record; the section shows once it's there.
+    curtail = await getJSON("/data/record/curtailment.json").catch(() => null);
+    if (curtail && curtail.by_year && Object.keys(curtail.by_year).length) { $("curtailed").hidden = false; drawCurtail(); }
     $("year-t").addEventListener("input", () => { year = years()[Number($("year-t").value)]; drawBuilt(); });
     $("run-t").addEventListener("input", () => { runAt = fullPeriods()[Number($("run-t").value)]; drawRunning(); });
     for (const b of $("periods").children) {
