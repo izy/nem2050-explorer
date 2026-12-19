@@ -262,3 +262,13 @@ jobs:
       months: recent
       stats_after: "true"
     secrets: inherit
+
+  audit:
+    # Audit part A on a sample (scripts/display/audit.py): after the day's build and bid files, the last 31 days
+    # and 40 random others of every region and link, and random days rebuilt from AEMO's raw tables.
+    needs: [gate, update, display, bids]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    uses: ./.github/workflows/display-bids.yml
+    with:
+      audit: daily
+    secrets: inherit
