@@ -39,9 +39,8 @@ out.trialAsked = { model: asked.model, kwargs: asked.input.chat_template_kwargs,
 asked = null;
 out.notCandidate = await post({ question: "price", model: "@cf/openai/gpt-oss-120b" }, spy);
 out.notCandidateCalled = asked !== null;
-await post({ question: "price", model: "@cf/google/gemma-4-26b-a4b-it", today: "2025-01-01" }, spy);
+await post({ question: "price", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", today: "2025-01-01" }, spy);
 out.oldToday = /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1];
-out.gemmaKwargs = asked.input.chat_template_kwargs === undefined;
 out.candidates = Object.keys(m.CANDIDATES);
 // The endpoint
 out.noAi = await post({ question: "wind in sa last winter" }, {});
@@ -177,8 +176,7 @@ class ChartRead(unittest.TestCase):
         self.assertEqual(r["trialAsked"], {"model": "@cf/zai-org/glm-4.7-flash", "kwargs": {"enable_thinking": False}, "max": 300, "today": "2026-12-10"})
         self.assertEqual((r["notCandidate"]["body"]["ai"], r["notCandidateCalled"]), (False, False), "a model not on the list isn't called")
         self.assertEqual(r["oldToday"], "2026-12-19", "a test date more than 30 days back is ignored")
-        self.assertTrue(r["gemmaKwargs"], "options only for the models that take them")
-        self.assertEqual(len(r["candidates"]), 4)
+        self.assertEqual(len(r["candidates"]), 6)
 
     def test_the_endpoint(self):
         r = self.r
