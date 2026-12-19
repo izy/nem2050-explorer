@@ -202,10 +202,16 @@ class CombinedRealWorld(unittest.TestCase):
         self.case = self.cases["2011"]
 
     def test_it_covers_every_measured_difference(self):
+        import json
         differs = sorted(a["id"] for a in self.rc["assumptions"]
                          if a["verdict"] in ("looks_lower", "looks_higher") and a["size"]["basis"] != "not_measured")
-        # If a verdict changes, this list changes and the case must be looked at again.
-        self.assertEqual(differs, ["C04", "C05", "C11", "C13", "C16", "C19"])
+        # If a verdict changes, this list changes and the case must be looked at again. C06 (time steps) stays at
+        # CSIRO's 2-hour steps in the combined case: the grid's 5-minute steps can't be solved here, and the combined
+        # answer's text says so and gives the hourly result on its own.
+        self.assertEqual(differs, ["C04", "C05", "C06", "C11", "C13", "C16", "C19"])
+        what = json.loads((ROOT / "data" / "site" / "content.json").read_text())["site"]["what_matters"]["combined"]["what"]
+        self.assertIn("2-hour time steps", what)
+        self.assertIn("hourly steps on their own add 0.5%", what)
         for y, c in self.cases.items():
             self.assertTrue(ov.run_ready(c), y)
             self.assertEqual(c["real_world_combined"], y)

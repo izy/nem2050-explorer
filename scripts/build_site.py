@@ -442,7 +442,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             if conf not in CONFIDENCE:
                 raise ValueError(f"{a['id']} {c['case']}: unknown confidence {conf!r}")
             item = {"case": c["case"], "label": c["label"], "confidence": conf}
-            for k in ("short", "note"):
+            for k in ("short", "note", "flag"):
                 if c.get(k):
                     item[k] = c[k]
             if conf in SHOWN and c.get("result"):

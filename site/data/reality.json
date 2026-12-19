@@ -15,6 +15,7 @@
     "C04",
     "C19",
     "C13",
+    "C06",
     "C16",
     "C10"
    ]
@@ -22,9 +23,7 @@
   {
    "key": "unmeasured",
    "title": "Differs, not yet measured",
-   "ids": [
-    "C06"
-   ]
+   "ids": []
   },
   {
    "key": "in_line",
@@ -43,11 +42,11 @@
    "key": "no_record",
    "title": "No record to compare yet",
    "ids": [
+    "C14",
     "C12",
     "C15",
     "C07",
-    "C17",
-    "C14"
+    "C17"
    ]
   }
  ],
@@ -58,6 +57,7 @@
    "ids": [
     "C11",
     "C08",
+    "C14",
     "C12",
     "C05",
     "C15",
@@ -66,7 +66,7 @@
     "C19",
     "C07"
    ],
-   "note": "The number by each title is how far going by the real world moves the 70% grid's 2050 cost: at the record where CSIRO's choice differs from it, the widest effect across the record's range where it is in line, and GenCost's own range where there is no record. Bigger moves come first, whichever way they go."
+   "note": "The number by each title is how far going by what has actually happened moves the 70% grid's 2050 cost. Where CSIRO's choice already matches what has happened, it is the widest spread of what has happened; where the assumption is a forecast, the spread of the forecasts. Bigger moves come first, whichever way they go."
   },
   {
    "key": "nuclear",
@@ -83,6 +83,7 @@
    "title": "Small effects (under 1%)",
    "ids": [
     "C13",
+    "C06",
     "C20",
     "C16",
     "C17",
@@ -92,13 +93,11 @@
   },
   {
    "key": "unmeasured",
-   "title": "Not measured yet",
+   "title": "Not yet compared with the real world",
    "ids": [
-    "C06",
-    "C10",
-    "C14"
+    "C10"
    ],
-   "note": "How far these move the cost hasn't been worked out yet, so they aren't ranked."
+   "note": "Our tests have results for these, but they haven't yet been set against what has actually happened, so they aren't ranked."
   }
  ],
  "cards": [
@@ -181,7 +180,7 @@
     }
    ],
    "size_text": "+5.0% to +5.6%",
-   "basis_text": "at the record"
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C08",
@@ -227,7 +226,34 @@
    },
    "money": [],
    "size_text": "−0.7% to −5.4%",
-   "basis_text": "across the record's range"
+   "basis_text": "in line with what has happened"
+  },
+  {
+   "id": "C14",
+   "title": "Electricity use",
+   "heading": "How much electricity we use",
+   "csiro": "AEMO's central forecast.",
+   "verdict": "no_record",
+   "verdict_label": "No record to compare yet",
+   "arrow": "",
+   "record": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by -3.8% to +2.5%.",
+   "sources": [
+    {
+     "name": "CSIRO, GenCost 2026-27 draft",
+     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
+    }
+   ],
+   "nearest": [],
+   "nearest_note": "",
+   "size": {
+    "basis": "gencost_range",
+    "low_pct": -3.823,
+    "high_pct": 2.474,
+    "about_ends": []
+   },
+   "money": [],
+   "size_text": "−3.8% to +2.5%",
+   "basis_text": "a forecast"
   },
   {
    "id": "C12",
@@ -254,7 +280,7 @@
    },
    "money": [],
    "size_text": "−3.3% to +3.5%",
-   "basis_text": "GenCost's own range"
+   "basis_text": "a forecast"
   },
   {
    "id": "C05",
@@ -300,7 +326,7 @@
    },
    "money": [],
    "size_text": "−1.8% to −2.9%",
-   "basis_text": "at the record"
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C15",
@@ -331,7 +357,7 @@
    },
    "money": [],
    "size_text": "−2.4% to +1.1%",
-   "basis_text": "GenCost's own range"
+   "basis_text": "a forecast"
   },
   {
    "id": "C04",
@@ -385,7 +411,7 @@
    },
    "money": [],
    "size_text": "−2.0%",
-   "basis_text": "at the record"
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C09",
@@ -415,8 +441,8 @@
     "about_ends": []
    },
    "money": [],
-   "size_text": "nil to −1.6%",
-   "basis_text": "across the record's range"
+   "size_text": "no change to −1.6%",
+   "basis_text": "in line with what has happened"
   },
   {
    "id": "C19",
@@ -490,7 +516,7 @@
    },
    "money": [],
    "size_text": "+1.5%",
-   "basis_text": "at the record"
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C07",
@@ -532,7 +558,7 @@
     }
    ],
    "size_text": "−1.1% to +1.1%",
-   "basis_text": "GenCost's own range"
+   "basis_text": "a forecast"
   },
   {
    "id": "C02",
@@ -621,7 +647,7 @@
     }
    ],
    "size_text": "−0.8% to +20.3%",
-   "basis_text": "across the record's range, on top of the first plants"
+   "basis_text": "in line with what has happened, with the first nuclear plants built"
   },
   {
    "id": "C01",
@@ -736,7 +762,7 @@
     }
    ],
    "size_text": "+3.0% to +14.2%",
-   "basis_text": "across the record's range"
+   "basis_text": "in line with what has happened"
   },
   {
    "id": "C03",
@@ -777,7 +803,7 @@
    },
    "money": [],
    "size_text": "+0.3%",
-   "basis_text": "across the record's range, on top of the first plants"
+   "basis_text": "in line with what has happened, with the first nuclear plants built"
   },
   {
    "id": "C13",
@@ -834,7 +860,44 @@
     }
    ],
    "size_text": "+0.8%",
-   "basis_text": "at the record"
+   "basis_text": "going by what has happened"
+  },
+  {
+   "id": "C06",
+   "title": "Time steps",
+   "heading": "How finely the model looks at time",
+   "csiro": "2-hour steps, a snapshot at the end of each.",
+   "verdict": "looks_lower",
+   "verdict_label": "Makes the cost look lower than the record suggests",
+   "arrow": "Going by the record would raise the cost",
+   "record": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Hourly steps, the finest our computer can solve, add 0.5%.",
+   "sources": [
+    {
+     "name": "AEMO, five-minute settlement",
+     "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "low",
+     "label": "Hourly steps",
+     "full_label": "Hourly steps",
+     "status": "checked",
+     "change_pct": 0.538,
+     "annual_change_m": 162.0,
+     "average_cost": 128.09
+    }
+   ],
+   "nearest_note": "",
+   "size": {
+    "basis": "at_record",
+    "low_pct": 0.538,
+    "high_pct": 0.538,
+    "about_ends": []
+   },
+   "money": [],
+   "size_text": "+0.5%",
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C20",
@@ -865,7 +928,7 @@
    },
    "money": [],
    "size_text": "−0.1%",
-   "basis_text": "across the record's range"
+   "basis_text": "in line with what has happened"
   },
   {
    "id": "C16",
@@ -874,7 +937,7 @@
    "csiro": "CSIRO's central projection.",
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "",
    "record": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, and the Kidston scheme, in 2026 money, is about a fifth above it. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
    "sources": [
     {
@@ -921,8 +984,8 @@
      "how": "Australian consumer prices (ABS) since 2023: ×1.11"
     }
    ],
-   "size_text": "nil",
-   "basis_text": "at the record"
+   "size_text": "no change",
+   "basis_text": "going by what has happened"
   },
   {
    "id": "C17",
@@ -955,8 +1018,8 @@
      "how": "French consumer prices (INSEE) since 2024: ×1.04"
     }
    ],
-   "size_text": "nil",
-   "basis_text": "GenCost's own range"
+   "size_text": "no change",
+   "basis_text": "a forecast"
   },
   {
    "id": "C18",
@@ -982,35 +1045,8 @@
     "about_ends": []
    },
    "money": [],
-   "size_text": "nil",
-   "basis_text": "across the record's range"
-  },
-  {
-   "id": "C06",
-   "title": "Time steps",
-   "heading": "How finely the model looks at time",
-   "csiro": "2-hour steps, a snapshot at the end of each.",
-   "verdict": "differs_unmeasured",
-   "verdict_label": "Differs from the record; effect not yet measured",
-   "arrow": "",
-   "record": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Which way this moves the cost hasn't been measured yet.",
-   "sources": [
-    {
-     "name": "AEMO, five-minute settlement",
-     "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements"
-    }
-   ],
-   "nearest": [],
-   "nearest_note": "",
-   "size": {
-    "basis": "not_measured",
-    "low_pct": null,
-    "high_pct": null,
-    "about_ends": []
-   },
-   "money": [],
-   "size_text": "not measured yet",
-   "basis_text": "not measured yet"
+   "size_text": "no change",
+   "basis_text": "in line with what has happened"
   },
   {
    "id": "C10",
@@ -1019,7 +1055,7 @@
    "csiro": "15 regions.",
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "",
    "record": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions.",
    "sources": [
     {
@@ -1036,35 +1072,8 @@
     "about_ends": []
    },
    "money": [],
-   "size_text": "not measured yet",
-   "basis_text": "not measured yet"
-  },
-  {
-   "id": "C14",
-   "title": "Electricity use",
-   "heading": "How much electricity we use",
-   "csiro": "AEMO's central forecast.",
-   "verdict": "no_record",
-   "verdict_label": "No record to compare yet",
-   "arrow": "",
-   "record": "Electricity use in 2050 is a forecast; there is no record to check it against yet.",
-   "sources": [
-    {
-     "name": "CSIRO, GenCost 2026-27 draft",
-     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
-    }
-   ],
-   "nearest": [],
-   "nearest_note": "",
-   "size": {
-    "basis": "not_measured",
-    "low_pct": null,
-    "high_pct": null,
-    "about_ends": []
-   },
-   "money": [],
-   "size_text": "not measured yet",
-   "basis_text": "not measured yet"
+   "size_text": "not yet compared",
+   "basis_text": "not yet compared with the real world"
   }
  ]
 }

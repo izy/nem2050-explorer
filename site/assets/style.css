@@ -578,3 +578,54 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .combined-why { margin: 0 0 6px; font-size: .95rem; }
 .weather-line { margin: -14px 0 26px; padding: 10px 20px; max-width: 80ch; font-size: .92rem; border-left: 3px solid var(--text-secondary); color: var(--text-secondary); }
 @media (max-width: 600px) { .weather-line { padding: 8px 14px; } }
+
+/* The answer at the top: CSIRO's figure, the real-world figure, the biggest swings. On a wide screen the
+   question sits on the left and the answer on the right. */
+.answer { margin: 28px 0 0; padding: 18px 20px; background: var(--surface-2); border-left: 3px solid var(--brand); max-width: 64ch; }
+.answer-row { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.answer-k { display: block; width: 100%; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.answer-value { font-size: 1.6rem; line-height: 1.2; }
+.answer-value strong { color: var(--brand); font-weight: 600; font-size: 2rem; }
+.answer-swings { margin: 0; font-size: 1rem; }
+.answer-swings .answer-k { margin-bottom: 2px; }
+.answer-more { margin-top: 10px; }
+@media (min-width: 1000px) {
+  .hero-band { display: grid; grid-template-columns: 1.05fr 1fr; column-gap: 48px; align-content: end; }
+  .hero-band h1 { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .hero-band > *:not(h1) { grid-column: 2; }
+  .answer { margin-top: 0; }
+}
+.anchor { display: block; position: relative; top: -64px; }
+
+/* The ranked chart: one row per assumption, the detail behind a tap. */
+.rank-key { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: .84rem; color: var(--text-secondary); }
+.rank-key i { display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.k-rw { background: linear-gradient(90deg, var(--down) 50%, var(--up) 50%); }
+.k-tests { background: #4a545b; }
+.k-nlfl { background: repeating-linear-gradient(135deg, #4a545b 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px #4a545b; }
+.ranked { margin-top: 4px; }
+.rrow { display: block; padding: 8px 0 6px; min-height: 44px; }
+.rhead { min-height: 0; padding: 0 0 2px; font-size: .8rem; color: var(--text-secondary); }
+.rline { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rval { font-size: .88rem; font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; text-align: right; }
+.rtag { color: var(--text-secondary); font-size: .8rem; }
+.rtrack { position: relative; display: block; height: 18px; margin-top: 4px; }
+.rtrack::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1.5px solid var(--text-secondary); }
+.rhead .rtrack { height: 26px; }
+.rhead .rtrack::before { display: none; }
+.rtests { position: absolute; top: 4px; height: 10px; background: #4a545b; border-radius: 2px; }
+.rnlfl { position: absolute; top: 2px; height: 14px; border-radius: 2px; background: repeating-linear-gradient(135deg, #5b666e 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px #5b666e; }
+.rnlfl-t { position: absolute; left: 4px; top: -1px; font-size: .7rem; line-height: 16px; color: var(--text-primary); white-space: nowrap; text-shadow: 0 0 3px #0d1012, 0 0 3px #0d1012; }
+.rrw { position: absolute; top: 3px; height: 12px; border-radius: 2px; }
+.rrw.down { background: var(--down); }
+.rrw.up { background: var(--up); }
+.rrw.pale { opacity: .45; }
+.rclip { position: absolute; top: 0; font-size: .7rem; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
+.rclip.left { left: 0; }
+.rclip.right { right: 0; }
+.rgroup { padding: 22px 0 4px; border-top: 1px solid var(--rule); }
+.rgroup-h { margin: 0; font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+.rgroup-note { margin: 4px 0 0; font-size: .85rem; color: var(--text-secondary); max-width: 72ch; }
+.rcard summary .card-title { font-size: .95rem; }
+.card-body .flag, .case .flag { display: inline-block; margin: 8px 0 0; padding: 1px 8px; font-size: .74rem; letter-spacing: .03em; text-transform: uppercase; color: var(--text-primary); box-shadow: inset 0 0 0 1px #5b666e; background: repeating-linear-gradient(135deg, rgba(91,102,110,.35) 0 3px, transparent 3px 7px); }
+.mixes-more > summary { font-size: 1rem; }

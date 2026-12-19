@@ -111,7 +111,7 @@ function glance(data) {
       const li = el("li");
       const a = el("a", { href: `#rc-${id}` }, c.title);
       li.append(a, el("span", { class: "muted rc-glance-size" }, ` ${c.size_text}`));
-      if (ARROW[c.verdict]) li.append(el("span", { class: "rc-arrow-mark", title: c.arrow, "aria-label": c.arrow }, ` ${ARROW[c.verdict]}`));
+      if (c.arrow && ARROW[c.verdict]) li.append(el("span", { class: "rc-arrow-mark", title: c.arrow, "aria-label": c.arrow }, ` ${ARROW[c.verdict]}`));
       ul.append(li);
     });
     col.append(ul);

@@ -88,7 +88,7 @@ class RealityCheck(unittest.TestCase):
                 self.assertAlmostEqual(case["change_pct"], e["change_pct"], places=3, msg=e["case"])
                 on_top = (case.get("on_top_of") or {}).get("test_id")
                 self.assertEqual(on_top, e.get("on_top_of"), f"{e['case']}: measured from")
-                if on_top:
+                if on_top and (case.get("on_top_of") or {}).get("kind") == "first plants":
                     self.assertIn("first nuclear plants", a["measured_on"], a["id"])
 
     def test_bounds_recompute(self):
@@ -153,7 +153,7 @@ class RealityCheck(unittest.TestCase):
             for v in vals:
                 self.assertTrue(z["low_pct"] <= v <= z["high_pct"], f"{a['id']}: {v}")
             self.assertEqual(bool(z.get("on_top_of_first_plants")),
-                             any((self.cases[r].get("on_top_of") or {}).get("test_id") for r in z["cases"]), a["id"])
+                             any((self.cases[r].get("on_top_of") or {}).get("kind") == "first plants" for r in z["cases"]), a["id"])
 
     def test_record_costs_restated_in_2026_money(self):
         # Every record cost beside its 2026-money figure, with the index and source year named.
@@ -256,7 +256,7 @@ class RealityCheck(unittest.TestCase):
         self.assertIn(f"**{differs} differ from it**", text)
         self.assertIn(f"{count['looks_lower']} make CSIRO's 2050 cost look lower", text)
         self.assertIn(f"{count['looks_higher']} make it look higher", text)
-        self.assertIn(f"**{count['differs_unmeasured']} differs in a way not yet measured**", text)
+        self.assertIn(f"**{count.get('differs_unmeasured', 0)} differs in a way not yet measured**", text)
         self.assertIn(f"**{count['no_record']} have no record to compare**", text)
 
     def test_neutral_words(self):

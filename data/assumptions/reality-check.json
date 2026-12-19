@@ -947,41 +947,51 @@
     }
    ],
    "record_summary": "The grid runs in five-minute steps and the data are half-hourly; the model sees one half-hour in every four.",
-   "verdict": "differs_unmeasured",
-   "verdict_text": "The model looks at time more coarsely than the grid runs. Which way that moves the cost is not yet measured.",
-   "tilt": "Not yet known.",
-   "tilt_code": "unknown",
+   "verdict": "looks_lower",
+   "verdict_text": "The model looks at time more coarsely than the grid runs. Hourly steps, the finest we could run, add 0.5%: they catch short peaks and dips, so the grid needs more batteries. Half-hourly steps need more memory than the computer we solve on has.",
+   "tilt": "Makes renewables-heavy systems look cheaper: finer time steps need more batteries.",
+   "tilt_code": "renewables_heavy_cheaper",
    "effect": {
     "published": [
+     {
+      "case": "C06/low",
+      "change_pct": 0.538,
+      "why": "hourly steps: nearer the grid's 5-minute steps, the finest we could run"
+     },
      {
       "case": "C06/mean_2h",
       "change_pct": -1.082,
       "why": "each 2 hours averaged instead of a snapshot: shows the answer depends on how time is sampled, but is no closer to the record's 5-minute steps"
      }
     ],
-    "summary": "Not yet measured against the record: averaging each 2 hours instead of taking a snapshot moves the cost by -1.1% (published), but is no closer to 5-minute steps; the hourly and half-hourly cases, which are, have not been run."
+    "summary": "+0.5% with hourly steps, the finest we could run; half-hourly steps need more memory than our computer has (24 GB). Averaging each 2 hours instead of a snapshot moves it -1.1%, but is no closer to 5-minute steps."
    },
    "gap": {
-    "case": "C06/low (hourly) and C06/high (half-hourly)",
-    "why": "Needed to say which way the coarser steps move the cost."
+    "case": "C06/high (half-hourly)",
+    "why": "Needs more memory than the computer we solve on has."
    },
-   "confidence": "firm on the record; no effect yet",
+   "confidence": "firm on the record; partly measured (hourly steps)",
    "card": {
-    "record_line": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Which way this moves the cost hasn't been measured yet.",
+    "record_line": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Hourly steps, the finest our computer can solve, add 0.5%.",
     "sources": [
      {
       "name": "AEMO, five-minute settlement",
       "link": "https://www.aemo.com.au/initiatives/trials-and-initiatives/past-trials-and-initiatives/nem-five-minute-settlement--program-and-global-settlement/five-minute-settlements"
      }
     ],
-    "nearest": [],
+    "nearest": [
+     "C06/low"
+    ],
     "nearest_note": ""
    },
    "size": {
-    "basis": "not_measured",
-    "low_pct": null,
-    "high_pct": null,
-    "cases": []
+    "basis": "at_record",
+    "low_pct": 0.538,
+    "high_pct": 0.538,
+    "cases": [
+     "C06/low"
+    ],
+    "note": "Hourly steps, the finest we could run; the record's 5-minute steps would need far more memory."
    }
   },
   {
@@ -1951,16 +1961,31 @@
    "tilt": "Not applicable.",
    "tilt_code": "none",
    "effect": {
-    "published": [],
-    "summary": "Not run yet."
+    "published": [
+     {
+      "case": "C14/step_final",
+      "change_pct": -1.799,
+      "why": "AEMO's final central forecast (CSIRO used the draft)"
+     },
+     {
+      "case": "C14/low",
+      "change_pct": -3.823,
+      "why": "AEMO's Slower Growth forecast",
+      "on_top_of": "C14/step_final"
+     },
+     {
+      "case": "C14/high",
+      "change_pct": 2.474,
+      "why": "AEMO's Accelerated Transition forecast",
+      "on_top_of": "C14/step_final"
+     }
+    ],
+    "summary": "-3.8% to +2.5% across AEMO's other forecasts from its final 2026 plan."
    },
-   "gap": {
-    "case": "C14/low and C14/high (AEMO's other scenarios)",
-    "why": "Need AEMO's demand traces loaded and checked."
-   },
+   "gap": null,
    "confidence": "not applicable",
    "card": {
-    "record_line": "Electricity use in 2050 is a forecast; there is no record to check it against yet.",
+    "record_line": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by -3.8% to +2.5%.",
     "sources": [
      {
       "name": "CSIRO, GenCost 2026-27 draft",
@@ -1971,10 +1996,14 @@
     "nearest_note": ""
    },
    "size": {
-    "basis": "not_measured",
-    "low_pct": null,
-    "high_pct": null,
-    "cases": []
+    "basis": "gencost_range",
+    "low_pct": -3.823,
+    "high_pct": 2.474,
+    "cases": [
+     "C14/step_final",
+     "C14/low",
+     "C14/high"
+    ]
    }
   },
   {
