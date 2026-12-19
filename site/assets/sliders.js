@@ -90,9 +90,15 @@
   function feasible(sy, s) {
     return s.wind_cap == null || (sy.sums.new_mw.WindOn || 0) <= s.wind_cap + 1;
   }
-  // Another year's weather scales the estimate by that year's own published change (slider_estimate.weather_factor).
-  function weatherFactor(D, s) {
-    return s.weather && s.weather !== "2011" && D.weather && D.weather[s.weather] != null ? 1 + D.weather[s.weather] : 1;
+  // Another year's weather scales the estimate by that year's change (slider_estimate.weather_factor): the published
+  // change with CSIRO's fossil-share rule; with a carbon price, a straight line from there to the change measured
+  // at D.weather_carbon.at, held above it. basis is "total" or "reported".
+  function weatherFactor(D, s, basis) {
+    if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
+    const w0 = D.weather[s.weather], wc = D.weather_carbon, b = basis || "reported";
+    if (s.carbon == null || !wc || !wc[b] || wc[b][s.weather] == null) return 1 + w0;
+    const t = Math.min(s.carbon, wc.at) / wc.at;
+    return 1 + w0 + (wc[b][s.weather] - w0) * t;
   }
 
   function estimate(D, s) {
@@ -115,8 +121,8 @@
   function estimateReported(D, s) {
     const e = estimate(D, s);
     if (e.from === null) return { cost: null, reported: null, from: null };
-    const f = weatherFactor(D, s);
-    return { cost: e.cost * f, reported: reported(D, s, D.systems[e.from].sums, e.cost) * f, from: e.from };
+    return { cost: e.cost * weatherFactor(D, s, "total"),
+      reported: reported(D, s, D.systems[e.from].sums, e.cost) * weatherFactor(D, s, "reported"), from: e.from };
   }
 
   function sameSetting(a, b) {
