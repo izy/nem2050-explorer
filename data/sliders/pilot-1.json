@@ -494,6 +494,23 @@
     "C08:2015_tx_1_5",
     "C08:2017_price_100"
    ]
+  },
+  "batch_p15": {
+   "about": "Slider batch P15 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year under a carbon price, so the wind build pace slider can be checked with a carbon price; two more held back",
+   "stored": [
+    "C19:wind_1_3_price_25",
+    "C19:wind_1_3_price_75",
+    "C19:wind_1_3_price_100",
+    "C19:wind_1_3_price_250",
+    "C19:wind_1_5_price_0",
+    "C19:wind_1_5_price_25",
+    "C19:wind_1_5_price_100",
+    "C19:wind_1_5_price_250"
+   ],
+   "held_back": [
+    "C19:wind_1_3_price_40",
+    "C19:wind_1_5_price_120_gas_15_5"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -2653,6 +2670,97 @@
     "carbon": 100.0
    },
    "source": "batch P14"
+  },
+  "C19:wind_1_3_price_25": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 25.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_3_price_75": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 75.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_3_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 100.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_3_price_250": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 250.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_5_price_0": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 0.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_5_price_25": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 25.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_5_price_100": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 100.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_5_price_250": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 250.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_3_price_40": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 40.0
+   },
+   "source": "batch P15"
+  },
+  "C19:wind_1_5_price_120_gas_15_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 120.0,
+    "gas": 15.5
+   },
+   "source": "batch P15"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."

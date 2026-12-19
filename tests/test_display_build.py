@@ -447,3 +447,17 @@ class PricesOnly(unittest.TestCase):
             keys = sorted(site.list(""))
             self.assertTrue(keys and all(k.startswith("price/") for k in keys), keys)
             self.assertEqual(rec["written"]["price"], 5)
+
+
+class FuelOverride(unittest.TestCase):
+    def test_a_unit_counted_under_another_group_than_its_genset_record(self):
+        import duckdb
+        rows = dict(duckdb.connect().execute(
+            f"SELECT DUID, {build.fuel_case('src')} FROM (VALUES ('GERMCRK', 'Landfill biogas methane'), "
+            "('OTHER1', 'Landfill biogas methane'), ('GAS1', 'Natural Gas (Pipeline)'), ('NONE1', NULL)) t(DUID, src)").fetchall())
+        self.assertEqual(rows, {"GERMCRK": "gas", "OTHER1": "other", "GAS1": "gas", "NONE1": "other"})
+
+    def test_the_record_counts_it_the_same(self):
+        from display import record
+        self.assertEqual(record.kind_of("Landfill biogas methane", "GERMCRK"), "gas")
+        self.assertEqual(record.kind_of("Landfill biogas methane", "OTHER1"), "other")
