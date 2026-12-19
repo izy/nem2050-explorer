@@ -1,5 +1,6 @@
 {
-  "note": "Audit part A's balance tolerance per region, MW: output by fuel + net imports + charging - demand, per 5-minute interval. Set on 19 Dec 2026 from the first full audit (every region-day from November 2010): the 99.9th percentile of the gap, rounded up to the next 50 MW. The gap runs about 60 to 150 MW above zero on average, as AEMO's demand leaves out some smaller generators and station loads that unit output includes.",
-  "set_from": "audit of 19 Dec 2026, 1,696,882 intervals a region",
-  "balance_mw": {"nsw": 600, "qld": 450, "sa": 550, "tas": 350, "vic": 700}
+  "note": "Audit part A's balance tolerance per region, MW: output by fuel + net imports + charging - demand, per 5-minute interval. The gap isn't an error: unit output includes non-scheduled generators that AEMO's total demand leaves out, and AEMO's dispatched load can exceed what charging units' meters record (on 4 Nov 2026 at 2:20 pm in Victoria, AEMO's own figures balance exactly and our 805 MW gap is about 565 MW of non-scheduled generation and 239 MW of dispatched load). It has grown with batteries and smaller farms, so each tolerance is the larger of the full history's and the latest year's 99.9th percentile, rounded up to 50 MW, reset each quarter. The check passes while under 0.5% of the intervals audited are beyond.",
+  "set_from": "full audit of 19 Dec 2026 (every region-day from November 2010): full history and 2026, 99.9th percentiles",
+  "next_reset": "2027-03-31",
+  "balance_mw": {"nsw": 800, "qld": 600, "sa": 550, "tas": 350, "vic": 900}
 }
