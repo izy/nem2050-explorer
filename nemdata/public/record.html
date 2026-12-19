@@ -93,7 +93,14 @@
             <tbody id="run-rows"></tbody>
           </table>
         </div>
-        <p class="muted">Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Capacity: the kind's registered capacity, averaged over the year. Full years only; gas is every gas technology together.</p>
+        <div class="pointbox" id="gas-box" hidden>
+          <table class="pointtable runtable">
+            <caption id="gas-caption"></caption>
+            <thead><tr><th scope="col">Gas technology</th><th scope="col" class="num">Capacity factor</th><th scope="col" class="num">Time generating</th><th scope="col" class="num">Capacity, MW</th></tr></thead>
+            <tbody id="gas-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted">Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Capacity: the kind's registered capacity, averaged over the year. Full years only. Gas is split by each unit's technology as AEMO's registration list gives it; AEMO last updated that list in December 2024, so gas units registered since, or closed before, show as "not in AEMO's list".</p>
       </figcaption>
     </figure>
     <p class="visually-hidden" id="run-summary"></p>

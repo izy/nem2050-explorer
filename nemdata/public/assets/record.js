@@ -182,6 +182,27 @@
       }
       body.appendChild(tr);
     }
+    // Gas, by each unit's technology in AEMO's registration list.
+    const g = running.gas_by_technology, gb = g && (period === "fy" ? g.by_financial_year : g.by_year)[runAt];
+    $("gas-box").hidden = !gb;
+    if (gb) {
+      $("gas-caption").textContent = `Gas, by technology, ${period === "fy" ? `financial year ${runAt}` : runAt}`;
+      const rows = $("gas-rows");
+      rows.textContent = "";
+      for (const k of g.kinds) {
+        const r = gb[k];
+        if (!r) continue;
+        const tr = document.createElement("tr"), th = document.createElement("th");
+        th.scope = "row"; th.textContent = g.labels[k] || k;
+        tr.appendChild(th);
+        for (const [v, suffix] of [[r.capacity_factor_pct, "%"], [r.share_of_time_generating_pct, "%"], [r.average_capacity_mw, ""]]) {
+          const td = document.createElement("td");
+          td.className = "num"; td.textContent = v == null ? "–" : `${num(v, 0)}${suffix}`;
+          tr.appendChild(td);
+        }
+        rows.appendChild(tr);
+      }
+    }
   }
 
   function drawStopped() {
