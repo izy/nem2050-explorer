@@ -655,12 +655,17 @@ def spans(dates: list[str]) -> dict:
     return {"first": dates[0], "last": dates[-1], "missing": missing}
 
 
+PRICE_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "TRADINGPRICE", "TRADINGREGIONSUM")
+
+
 def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str], now: datetime | None = None,
-        held: set[str] | None = None) -> dict:
+        held: set[str] | None = None, only: str | None = None) -> dict:
+    """only="prices": rebuild the price files alone, reading only the price and demand tables (a rebuild after a
+    change to how prices are worked out); the day, link and unit files, the status file and the summaries are left."""
     now = now or datetime.now(timezone.utc)
     built_at = now.isoformat(timespec="seconds")
     listing = {}
-    for t in INTERVAL_TABLES + STANDING_TABLES:
+    for t in (PRICE_TABLES if only == "prices" else INTERVAL_TABLES + STANDING_TABLES):
         listing.update(read_bucket.list(f"parquet/{t}/"))
     keys = raw_keys(listing, months)
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -668,11 +673,12 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     first = date.fromisoformat(months[0] + "-01")
     days = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1)
             if (first + timedelta(days=i)).strftime("%Y-%m") in months]
-    files, skipped = build_days(store_dir, days, built_at) if keys else ({}, [])
+    full = only != "prices"
+    files, skipped = build_days(store_dir, days, built_at) if keys and full else ({}, [])
     pfiles, pskipped = build_prices(store_dir, days, built_at) if keys else ({}, [])
-    lfiles, lskipped = build_links(store_dir, days, built_at) if keys else ({}, [])
-    ends = link_ends(os.path.abspath(store_dir)) if keys else {}
-    units = build_units(store_dir, built_at) if keys else None
+    lfiles, lskipped = build_links(store_dir, days, built_at) if keys and full else ({}, [])
+    ends = link_ends(os.path.abspath(store_dir)) if keys and full else {}
+    units = build_units(store_dir, built_at) if keys and full else None
     counts = {"day": len(files), "price": len(pfiles), "link": len(lfiles)}
     files = {**files, **pfiles, **lfiles, **({"live/units.json": units} if units else {})}
     held = withheld() if held is None else held
@@ -695,6 +701,13 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     for k in sorted(listing):
         if k.startswith("link/") and SITE_KEYS.match(k):
             links_by.setdefault(k.split("/")[1], []).append(k.split("/")[2][:-5])
+    if not full:  # prices only: nothing else is rewritten
+        record = {"built_at": built_at, "months": months, "only": only, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
+                  "written": {"price": len(pfiles)}, "bytes_written": sum(len(b) for b in blobs.values()), "skipped": pskipped}
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, "record.json"), "w") as fh:
+            json.dump(record, fh, indent=1, default=str)
+        return record
     names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
     index = {"built_at": built_at,
              "regions": {r: spans(v) for r, v in days_by.items()},
@@ -765,6 +778,7 @@ def main(argv=None) -> int:
 
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--months", default="recent")
+    p.add_argument("--only", choices=("prices",), help="rebuild the price files alone")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -774,7 +788,11 @@ def main(argv=None) -> int:
     if not key or not secret:
         raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
     site = r2.R2Bucket(key, secret, bucket=SITE_BUCKET)
-    rec = run(read, site, a.store, a.out, months)
+    rec = run(read, site, a.store, a.out, months, only=a.only)
+    if a.only:
+        print(f"months {months[0]} to {months[-1]}: prices only; read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "
+              f"wrote {rec['written']['price']} region-months of prices; skipped {len(rec['skipped'])}")
+        return 0
     w, h = rec["written"], rec["files_on_hand"]
     print(f"months {', '.join(months)}: read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "
           f"wrote {w['day']} region-days, {w['price']} region-months of prices, {w['link']} interconnector-days "

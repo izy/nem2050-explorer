@@ -434,3 +434,14 @@ class Guards(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PricesOnly(unittest.TestCase):
+    def test_only_the_price_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            rec = build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW, only="prices")
+            keys = sorted(site.list(""))
+            self.assertTrue(keys and all(k.startswith("price/") for k in keys), keys)
+            self.assertEqual(rec["written"]["price"], 5)
