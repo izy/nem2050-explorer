@@ -193,8 +193,21 @@
         },
         {
           "case": "high",
-          "label": "A year-by-year path to 2050 with build-rate limits",
-          "confidence": "not_tested"
+          "flag": "not like for like",
+          "label": "Built in five-year steps from 2030, with new wind and solar added no faster than in 2021 to 2025",
+          "short": "Five-year steps at today's build pace",
+          "confidence": "checked",
+          "note": "The model builds 2030, 2035, 2040, 2045 and 2050 in turn, each at CSIRO's prices for its year, starting from today's power stations and AEMO's closure dates, and keeps paying for what earlier steps built while it is within its life (about $16 billion a year by 2050). The renewable share follows a straight line from 2025's 33% to CSIRO's 70% in 2050. Each step may add at most 13.6 GW of new large-scale wind and solar: five years at 2.7 GW a year, the average added in Australia from 2021 to 2025. The 2045 and 2050 steps reach that limit; with no limit the same path costs about $550 million a year less (the next result). Not like for like: most of the fall comes from today's plants still open in 2050, which this run counts as free. Built new at CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 7% above CSIRO's figure. Because the line fixes each step's share from coal and gas both ways, as CSIRO's scenarios do, this path builds about 6.8 GW of new black coal in 2035 and 2040; CSIRO's own 2050 answer builds 8.7 GW.",
+          "result": "data/results/batch-c19-5y-2050-pair/results.json"
+        },
+        {
+          "case": "pathway5_2050_uncapped",
+          "flag": "not like for like",
+          "label": "The same five-year steps, with no limit on new wind and solar",
+          "short": "Five-year steps, no build limit",
+          "confidence": "checked",
+          "note": "The same path with no limit in any step: the 2045 and 2050 steps then build about 15.6 and 20 GW of new wind and solar instead of 13.6 GW each. It costs about $550 million a year less than the path with the limit. Not like for like, for the same reason: today's plants still open in 2050 are counted as free; at CSIRO's 2050 prices they would put this path about 5% above CSIRO's figure.",
+          "result": "data/results/batch-c19-5y-2050-pair/results.json"
         },
         {
           "case": "pathway_2050_after_target",

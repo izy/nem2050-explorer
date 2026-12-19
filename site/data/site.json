@@ -1778,9 +1778,198 @@
      }
     },
     {
+     "annual_change_m": -3637.0,
+     "annual_change_pct": -11.311,
+     "average_cost_from_published": 112.99,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
      "case": "high",
-     "confidence": "not_tested",
-     "label": "A year-by-year path to 2050 with build-rate limits"
+     "change_pct": -11.312,
+     "change_per_mwh": -14.419,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "what the earlier step (pathway5_2045) and those before it built, still within its life, stands as existing plant: 44,807 MW of plant, 27,538 MWh of storage and 7,300 MW of lines; their yearly charges at their own steps' prices ($16,289m) are added to the total"
+       },
+       {
+        "kind": "option:added",
+        "text": "today's power stations still open in 2049-50 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: open-cycle gas 2,629 MW, gas engines 123 MW, solar 10,736 MW, black coal 1,696 MW, wind 7,256 MW; batteries 14,083 MWh"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "renewable zone limits less the wind and solar already standing (46,728 MW used in 24 places)"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "new onshore wind, large-scale solar capped at 13.6 GW in total"
+       }
+      ],
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: annual capacity factor limits 67 up, ConMaxElecCharPower 394,200 up, ConMaxElecDischarPower 394,200 up, ConMaxElecStateOfCharge 394,200 up, transmission flow limits 140,160 up, hourly output limits 293,460 up, resource limits 24 down, hourly minimum output rows 100,740 down, reserve margins 5 up, wind and solar output rows 78,806 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -14.41,
+     "emissions_mt": 49.59,
+     "flag": "not like for like",
+     "intent": {
+      "expected_cost": "either",
+      "label": "The five-year pathway's 2050 step: CSIRO's model for 2050 with today's plants still open then and what the earlier steps built, at 70.0% renewable, with new wind and solar capped at the 2021-25 build rate."
+     },
+     "label": "Built in five-year steps from 2030, with new wind and solar added no faster than in 2021 to 2025",
+     "mix_moves": [
+      [
+       "Wind",
+       5.3
+      ],
+      [
+       "Solar",
+       -5.0
+      ],
+      [
+       "Coal",
+       -1.8
+      ],
+      [
+       "Gas",
+       1.4
+      ],
+      [
+       "Hydrogen",
+       0.1
+      ],
+      [
+       "Hydro",
+       -0.1
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 15.77,
+      "Gas": 11.23,
+      "Hydro": 6.22,
+      "Hydrogen": 0.15,
+      "Nuclear": 0.0,
+      "Solar": 10.63,
+      "Wind": 56.0
+     },
+     "note": "The model builds 2030, 2035, 2040, 2045 and 2050 in turn, each at CSIRO's prices for its year, starting from today's power stations and AEMO's closure dates, and keeps paying for what earlier steps built while it is within its life (about $16 billion a year by 2050). The renewable share follows a straight line from 2025's 33% to CSIRO's 70% in 2050. Each step may add at most 13.6 GW of new large-scale wind and solar: five years at 2.7 GW a year, the average added in Australia from 2021 to 2025. The 2045 and 2050 steps reach that limit; with no limit the same path costs about $550 million a year less (the next result). Not like for like: most of the fall comes from today's plants still open in 2050, which this run counts as free. Built new at CSIRO's 2050 prices they would add about $5.8 billion a year, which would put this path about 7% above CSIRO's figure. Because the line fixes each step's share from coal and gas both ways, as CSIRO's scenarios do, this path builds about 6.8 GW of new black coal in 2035 and 2040; CSIRO's own 2050 answer builds 8.7 GW.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "50430179933",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c19-5y-2050-pair/results.json#C19/high",
+     "short": "Five-year steps at today's build pace",
+     "trace": {
+      "model_version": "f6417acace46c577e3cc6b1ac6d19190b5f883d7",
+      "test_file_version": "0c8c84a86c320ceeb0747231b9de4cdc100f03fa",
+      "test_id": "C19/high"
+     }
+    },
+    {
+     "annual_change_m": -4187.0,
+     "annual_change_pct": -13.023,
+     "average_cost_from_published": 110.81,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "pathway5_2050_uncapped",
+     "change_pct": -13.023,
+     "change_per_mwh": -16.601,
+     "change_record": {
+      "items": [
+       {
+        "kind": "option:added",
+        "text": "what the earlier step (pathway5_2045_free) and those before it built, still within its life, stands as existing plant: 46,328 MW of plant, 38,040 MWh of storage and 5,635 MW of lines; their yearly charges at their own steps' prices ($16,245m) are added to the total"
+       },
+       {
+        "kind": "option:added",
+        "text": "today's power stations still open in 2049-50 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: open-cycle gas 2,629 MW, gas engines 123 MW, solar 10,736 MW, black coal 1,696 MW, wind 7,256 MW; batteries 14,083 MWh"
+       },
+       {
+        "kind": "limit:tightened",
+        "text": "renewable zone limits less the wind and solar already standing (48,736 MW used in 24 places)"
+       }
+      ],
+      "model_plain": [
+       "right-hand sides changed: annual capacity factor limits 67 up, ConMaxElecCharPower 394,200 up, ConMaxElecDischarPower 394,200 up, ConMaxElecStateOfCharge 394,200 up, transmission flow limits 140,160 up, hourly output limits 293,460 up, resource limits 24 down, hourly minimum output rows 100,740 down, reserve margins 5 up, wind and solar output rows 78,806 down"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": -16.59,
+     "emissions_mt": 49.47,
+     "flag": "not like for like",
+     "intent": {
+      "expected_cost": "either",
+      "label": "The five-year pathway with no limit on new wind and solar: the 2050 step built on the 2045 step with no limit, to show the limit's own effect against C19 high."
+     },
+     "label": "The same five-year steps, with no limit on new wind and solar",
+     "mix_moves": [
+      [
+       "Solar",
+       5.0
+      ],
+      [
+       "Wind",
+       -4.0
+      ],
+      [
+       "Coal",
+       -2.3
+      ],
+      [
+       "Gas",
+       1.4
+      ],
+      [
+       "Hydro",
+       -0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 15.26,
+      "Gas": 11.23,
+      "Hydro": 6.14,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 20.66,
+      "Wind": 46.72
+     },
+     "note": "The same path with no limit in any step: the 2045 and 2050 steps then build about 15.6 and 20 GW of new wind and solar instead of 13.6 GW each. It costs about $550 million a year less than the path with the limit. Not like for like, for the same reason: today's plants still open in 2050 are counted as free; at CSIRO's 2050 prices they would put this path about 5% above CSIRO's figure.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.0,
+      "nuc_run_id": "50430179933",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c19-5y-2050-pair/results.json#C19/pathway5_2050_uncapped",
+     "short": "Five-year steps, no build limit",
+     "trace": {
+      "model_version": "f6417acace46c577e3cc6b1ac6d19190b5f883d7",
+      "test_file_version": "0c8c84a86c320ceeb0747231b9de4cdc100f03fa",
+      "test_id": "C19/pathway5_2050_uncapped"
+     }
     },
     {
      "annual_change_m": -4364.0,
@@ -2126,7 +2315,7 @@
     1.521
    ],
    "short_title": "Build speed",
-   "tested": 5,
+   "tested": 7,
    "title": "How fast we can build",
    "why_it_matters": "Australia has to build at a real-world pace. A build limit could force a costlier mix."
   },
@@ -8224,6 +8413,15 @@
    "Wind": 0.021
   },
   "data/results/batch-c19-2050/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/batch-c19-5y-2050-pair/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,
