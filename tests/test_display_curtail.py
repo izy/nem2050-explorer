@@ -39,6 +39,9 @@ def make(root: str) -> None:
                    UNION ALL SELECT t, 'COAL1', 0, NULL, 300.0, TIMESTAMP '2024-03-01' FROM ({t.format(m=m)})
                    UNION ALL SELECT t, 'SOLAR1', 1, 40.0, 0.0, TIMESTAMP '2024-03-02' FROM ({t.format(m=m)})"""
         write(rows, "DISPATCHLOAD", f"month={m}")
+    # November 2023: the forecast for part of the month only (as AEMO's column began part way through a month).
+    write("SELECT TIMESTAMP '2023-11-30 00:05:00' + INTERVAL (i * 5) MINUTE AS SETTLEMENTDATE, 'WIND1' AS DUID, 0 AS INTERVENTION, "
+          "60.0 AS UIGF, 60.0 AS TOTALCLEARED, TIMESTAMP '2024-03-01' AS LASTCHANGED FROM range(100) r(i)", "DISPATCHLOAD", "month=2023-11")
     # An older copy of one interval, which mustn't count.
     write("SELECT TIMESTAMP '2024-01-01 12:00:00' AS SETTLEMENTDATE, 'SOLAR1' AS DUID, 0 AS INTERVENTION, 40.0 AS UIGF, 0.0 AS TOTALCLEARED, "
           "TIMESTAMP '2024-02-01' AS LASTCHANGED", "DISPATCHLOAD", "month=2024-01", "older.parquet")
@@ -60,7 +63,8 @@ class Curtailment(unittest.TestCase):
 
     def test_the_file(self):
         self.assertRegex("record/curtailment.json", build.SITE_KEYS)
-        self.assertEqual((self.doc["first_month"], self.doc["last_month"]), ("2023-12", "2024-01"), "from October 2021 only")
+        self.assertEqual((self.doc["first_month"], self.doc["last_month"]), ("2023-12", "2024-01"),
+                         "from October 2021 only, and a first month the forecast covers only part of is left out")
         self.assertIn("total curtailment", self.doc["method"])
         self.assertIn("(December 2023)", self.doc["method"], "the first month with the forecast, in words")
         self.assertEqual(self.doc["by_year"]["2024"]["_to"], "2024-01-01", "the last day each period covers")

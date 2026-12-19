@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
+PAGES = (PAGE, ROOT / "nemdata" / "public" / "publish.html")  # both list the same files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
 VERSION = "1.0.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
@@ -116,14 +117,19 @@ def render() -> str:
 
 
 def main(argv: list[str]) -> int:
-    text = PAGE.read_text(encoding="utf-8")
-    a, b = text.index(START), text.index(END) + len(END)
-    new = text[:a] + render() + text[b:]
+    stale = []
+    for page in PAGES:
+        text = page.read_text(encoding="utf-8")
+        a, b = text.index(START), text.index(END) + len(END)
+        new = text[:a] + render() + text[b:]
+        if new != text:
+            stale.append(page)
+            if "--check" not in argv:
+                page.write_text(new, encoding="utf-8")
     if "--check" in argv:
-        print("up to date: nothing to change" if new == text else "out of date: run scripts/display/catalogue.py")
-        return 0 if new == text else 1
-    PAGE.write_text(new, encoding="utf-8")
-    print(f"written: {PAGE.relative_to(ROOT)}")
+        print("up to date: nothing to change" if not stale else f"out of date: run scripts/display/catalogue.py ({', '.join(p.name for p in stale)})")
+        return 0 if not stale else 1
+    print(f"written: {', '.join(str(p.relative_to(ROOT)) for p in stale) or 'nothing to change'}")
     return 0
 
 

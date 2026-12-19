@@ -30,8 +30,7 @@ SETTERS = {"coal": ("Coal", "#a6561c"), "gas": ("Gas", "#6dd3bd"), "hydro": ("Hy
 OFFERS = {"coal": "Coal offers", "gas": "Gas offers", "hydro": "Hydro offers", "other": "Other generators' offers",
           "battery": "Battery offers", "wind": "Wind farm offers", "solar": "Solar farm offers", "basslink": "Basslink's offers",
           "charging": "Offers to charge batteries or pump water", "loads": "Other loads' offers"}
-CREDIT = ("Source data: AEMO, NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, "
-          "CC BY 4.0. Not reviewed or endorsed by AEMO.")
+from .build import CREDIT  # one credit wording everywhere
 SITE = "nemdata.gencost2050.au"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 _FONT: dict[str, str] = {}
@@ -93,10 +92,11 @@ def words(fig, title: str, sub: str, words_line: str = "") -> None:
 
     fig.text(0.04, 0.945, "\n".join(textwrap.wrap(title, 78)), fontsize=19, color=BRAND, va="top", fontweight=400, linespacing=1.3)
     fig.text(0.04, 0.80, sub, fontsize=11.5, color=MUTED, va="top")
-    foot = f"{CREDIT}  {SITE}"
-    fig.text(0.04, 0.035, foot, fontsize=8.6, color=MUTED, va="bottom")
+    a, b = CREDIT.split("Calculations:", 1)
+    foot = f"{a.strip()}\nCalculations:{b}  {SITE}"
+    fig.text(0.04, 0.03, foot, fontsize=8.2, color=MUTED, va="bottom", linespacing=1.35)
     if words_line:
-        fig.text(0.04, 0.075, words_line, fontsize=10, color=TEXT, va="bottom")
+        fig.text(0.04, 0.095, words_line, fontsize=10, color=TEXT, va="bottom")
 
 
 def day_words(iso: str) -> str:

@@ -20,7 +20,7 @@
   }).catch(() => {});
   if (!el.dataset.audit) return;
   const LABELS = { coverage: "Every day accounted for", balance: "Output, imports and charging balance with demand",
-    limits: "Prices and flows within their limits", nulls: "Missing figures only where AEMO's records have none",
+    limits: "Prices within the floor and the cap (flows past their limits are recorded)", nulls: "Missing figures only where AEMO's records have none",
     agreement: "The files agree with each other", recomputed: "Random days rebuilt from AEMO's raw files match",
     change: "What AEMO's files did, recorded each day" };
   const RECORDED = new Set(["change"]);  // kept as a record, not passed or failed

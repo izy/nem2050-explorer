@@ -258,8 +258,8 @@ class Pages(unittest.TestCase):
         key = offers.index('<ul class="legend" id="key"></ul>')
         self.assertIn("Below $0: large units usually offer much of their output at or near the market floor, so they keep running; "
                       "they are paid the market price, not their offer.", offers[key:key + 400], "right where Below $0 first appears")
-        self.assertIn("Band prices are as AEMO records them, adjusted for the unit's loss factor, which is why the market floor shows as, "
-                      "for example, −$965.60 rather than −$1,000.", (PUBLIC / "bids.html").read_text(encoding="utf-8"))
+        self.assertIn("Band prices are as the unit bid them, at its own connection point; AEMO compares them with regional prices through "
+                      "the unit's loss factors", (PUBLIC / "bids.html").read_text(encoding="utf-8"))
 
     def test_station_names_in_normal_case_and_the_month_so_far(self):
         js = (PUBLIC / "assets" / "names.js").read_text(encoding="utf-8")

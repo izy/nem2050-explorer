@@ -18,7 +18,7 @@ import json
 import os
 import shutil
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import build, record
 from .ask import standing
@@ -33,6 +33,11 @@ METHOD = ("Curtailed: what each semi-scheduled wind and solar farm could have pr
           "as AEMO's records don't separate them. Available: the forecast added up. Figures begin with the first month whose "
           "stored copy of AEMO's dispatch records includes the forecast ({first}); earlier months are left out, not estimated. "
           "Intervention pricing runs are left out.")
+
+
+def next_month(m: str) -> str:
+    y, mo = int(m[:4]), int(m[5:7])
+    return f"{y + (mo == 12)}-{1 if mo == 12 else mo + 1:02d}"
 
 
 def month_sql(root: str, m: str) -> str:
@@ -107,11 +112,21 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
             print(f"  {m}: no forecast ({type(e).__name__})", flush=True)
             rows = []
         months[m] = {d: (a or 0.0, c or 0.0, n) for d, a, c, n, _ in rows}
+
         ends = [t for *_, t in rows if t is not None]
         if ends:  # the NEM-time day of the newest interval (an interval ending at midnight belongs to the day before)
             last[m] = (max(ends) - timedelta(minutes=5)).date().isoformat()
         shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
         print(f"  {m}: {len(rows)} farms with a forecast", flush=True)
+    # The first month with the forecast is left out if the forecast covers only part of it (AEMO's column starts part
+    # way through August 2023): fewer intervals a day than 95% of the next month's.
+    with_f = [m for m in sorted(months) if months[m]]
+    if len(with_f) > 1:
+        per_day = lambda m: max(n for _a, _c, n in months[m].values()) / (date.fromisoformat(next_month(m) + "-01") - date.fromisoformat(m + "-01")).days  # noqa: E731
+        if per_day(with_f[0]) < 0.95 * per_day(with_f[1]):
+            print(f"  {with_f[0]}: the forecast covers only part of the month; left out", flush=True)
+            months[with_f[0]] = {}
+            last.pop(with_f[0], None)
     out = add_up(units, months, last)
     first = min((m for m, r in months.items() if r), default=None)
     first_words = datetime.strptime(first, "%Y-%m").strftime("%B %Y") if first else "none yet"
