@@ -134,7 +134,7 @@
             <tbody id="gas-rows"></tbody>
           </table>
         </div>
-        <p class="muted">Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Capacity: the kind's registered capacity, averaged over the year. Full years only. Gas is split by each unit's technology as AEMO's registration list gives it (the list of 17 December 2026, and for units closed before then AEMO's December 2024 list). The few gas units in neither are grouped from AEMO's registration tables: "fast-start" where AEMO records them as fast-starting (nearly all open-cycle plants are), otherwise "other".</p>
+        <p class="muted">Capacity factor: energy sent out over registered capacity times the hours. Time generating: the share of 5-minute intervals with 1 MW or more sent out. Full years only; gas is split by technology as AEMO's registration list gives it.</p>
       </figcaption>
     </figure>
     <details class="howto" id="run-howto" data-summary="run-summary">
@@ -168,7 +168,7 @@
         <tbody id="curtail-regions"></tbody>
       </table>
     </div>
-    <p class="muted" id="method-curtail"></p>
+    <p class="muted">Curtailed: what wind and solar farms could have produced (AEMO's forecast, or what they offered if lower) less what AEMO dispatched. It counts network limits and the farms' own offers together, as AEMO's records don't separate them.</p>
     </section>
 
     <h2 class="now-h2" id="stopped">Units that have stopped</h2>
@@ -179,7 +179,7 @@
         <tbody id="stopped-body"></tbody>
       </table>
     </div>
-    <p class="muted">Units that last sent power more than three months before the newest reading, and weren't taken over by another unit at the same station. Some may be stored away rather than closed. AEMO's records don't say when a plant was built if that was before November 2010, so how long these plants ran can't be worked out from them alone.</p>
+    <p class="muted">Units that last sent power more than three months before the newest reading; some may be stored rather than closed. AEMO's records don't show when plants built before November 2010 started, so how long they ran can't be worked out from them alone.</p>
 
     <details>
       <summary>What this shows</summary>
@@ -191,6 +191,7 @@
       <p id="method-built"></p>
       <p id="method-running"></p>
       <p id="method-stopped"></p>
+      <p id="method-curtail"></p>
       <p class="muted">Download the figures: <a href="/data/record/built.json">built</a>, <a href="/data/record/running.json">how often each kind runs</a> and <a href="/data/record/stopped.json">stopped</a> (JSON).</p>
     </details>
   </section>

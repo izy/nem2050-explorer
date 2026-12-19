@@ -318,15 +318,26 @@ process.stdout.write(JSON.stringify([
         for word in ("because", "in order to", "to drive", "strategic", "withh"):
             self.assertNotIn(word, headline, "what was offered, never why")
 
-    def test_what_we_publish_lists_every_kind_of_file(self):
-        html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
+    def test_what_we_publish_and_the_developer_page(self):
+        # The files are listed once, on Data for developers; What we publish points there (public pages short and plain).
+        dev = (PUBLIC / "developers.html").read_text(encoding="utf-8")
         for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
                      "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json",
                      "/data/setters/&lt;month&gt;.json", "/data/setters/series.json", "/data/record/built.json", "/data/record/running.json",
-                     "/data/record/stopped.json"):
-            self.assertIn(name, html)
-        for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
+                     "/data/record/stopped.json", "https://nemdata.gencost2050.au/mcp"):
+            self.assertIn(name, dev)
+        self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
+                      "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
+                      "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
+        self.assertEqual(dev.count("<li><code>"), 8, "the eight tools, a line each")
+        html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
+        self.assertIn('href="/data/version.json"', html, "the file list, until Data for developers is linked at launch")
+        for words in ("raw tables", "Bids", "no cookies", "120 requests a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)
+        for page in ("developers.html", "publish.html", "corrections.html"):
+            text = (PUBLIC / page).read_text(encoding="utf-8")
+            for inside in ("Cloudflare", "a test from one address", "independent test", "independent review"):
+                self.assertNotIn(inside, text, f"{page}: nothing about our testing or Cloudflare's internals")
 
     def test_a_date_not_on_hand_shows_the_nearest_with_a_note(self):
         for page, script in (("index.html", "day.js"), ("links.html", "links.js"), ("prices.html", "prices.js")):
@@ -602,7 +613,7 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         self.assertNotIn("usually two days old", publish)
         for words in ("Yesterday appears by about 7 am as early figures", "11 to 28 days after the month ends",
                       "Interconnector flows run about two days behind", "every 5 minutes, and the mix of fuels about every 10 minutes",
-                      "more than 3 days old"):
+                      "more than 3 days old"):  # What we publish, When they change
             self.assertIn(words, publish)
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn("--control: #56626a;", css, "control borders 3.1:1 against the page")
