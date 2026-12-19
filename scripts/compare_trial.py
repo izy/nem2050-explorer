@@ -134,9 +134,13 @@ def gpu_checks(d: Path) -> dict:
 
 
 def objective(d: Path) -> float | None:
-    """Total cost: the solve's own objective (every cost at the case's own prices), in $."""
-    r = json.loads((d / "run-record.json").read_text()).get("result") or {}
-    return r.get("objective")
+    """Total cost: the solve's own objective (every cost at the case's own prices), in $. A pathway step's
+    objective leaves out the yearly charges of what earlier steps built (fixed, so not in the LP); they
+    are added here, as the report's CarriedCost line adds them, so the judged total matches the card's."""
+    rec = json.loads((d / "run-record.json").read_text())
+    obj = (rec.get("result") or {}).get("objective")
+    carried = ((rec.get("test") or {}).get("pathway_log") or {}).get("carried_cost_dollars")
+    return obj + float(carried) if obj is not None and carried else obj
 
 
 def nuc_status(d: Path) -> dict:

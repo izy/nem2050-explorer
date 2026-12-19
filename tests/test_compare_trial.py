@@ -389,3 +389,17 @@ class OwnDirection(unittest.TestCase):
                         ("cost:cheaper", "capital x 0.5"))
         self.assertEqual(bs.own_direction(both, ref), "either")
         self.assertEqual(bs.own_direction(ref, ref), "either")
+
+
+class CarriedCharges(unittest.TestCase):
+    """A pathway step's total adds the carried charges to the solve's objective."""
+
+    def test_objective_adds_carried_charges(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "run-record.json").write_text(json.dumps({"result": {"objective": 12.0e9},
+                                                           "test": {"pathway_log": {"carried_cost_dollars": 16.0e9}}}))
+            self.assertEqual(ct.objective(d), 28.0e9)
+            (d / "run-record.json").write_text(json.dumps({"result": {"objective": 32.0e9}, "test": {"case": "low"}}))
+            self.assertEqual(ct.objective(d), 32.0e9)
