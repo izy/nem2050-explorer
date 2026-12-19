@@ -351,7 +351,7 @@ process.stdout.write(JSON.stringify([
             for word in ("pointermove", "mousemove", "mouseover", "onpointer", "svg.onclick"):
                 self.assertNotIn(word, js, f"{name}: no hover")
         day = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
-        self.assertIn('chart.show(data, { open: "peak" })', day, "the latest day opens on peak demand")
+        self.assertIn('chart.show(data, { open: "peak", setters: setby })', day, "the latest day opens on peak demand")
         now = (PUBLIC / "assets" / "now.js").read_text(encoding="utf-8")
         self.assertIn('today.show(d, { open: "latest", upTo })', now, "the live chart opens on the latest")
         self.assertIn("{ step: 3, back: 3, notYet: true }", now, "mix readings up to 15 minutes apart are joined: a gap filled later can leave one such step")

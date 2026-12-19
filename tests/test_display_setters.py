@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -194,7 +195,8 @@ class Run(unittest.TestCase):
             rec = setters.run(read, site, os.path.join(tmp, "store"), os.path.join(tmp, "out"), None)
             self.assertEqual((rec["months"], rec["on_hand"], rec["units_without_fuel"]), (["2026-11"], 2, {"2026-11": 1}))
             keys = sorted(site.list(""))
-            self.assertEqual(keys, ["setters/2026-10.json", "setters/2026-11.json", "setters/index.json", "setters/series.json"])
+            self.assertEqual([k for k in keys if not k.startswith("setters/day/")],
+                             ["setters/2026-10.json", "setters/2026-11.json", "setters/index.json", "setters/series.json"])
             self.assertTrue(all(build.SITE_KEYS.match(k) for k in keys))
             idx = json.loads(site.get_bytes("setters/index.json"))
             self.assertEqual((idx["months"], idx["newest"]), (["2026-10", "2026-11"], "2026-11"))
@@ -209,6 +211,42 @@ class Run(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(tmp, "out", "setters-record.json")))
             # The registration read is the newest snapshot only (the older one maps COAL1 to nothing).
             self.assertEqual(doc["regions"]["NSW1"]["share"]["coal"], 96.0)
+
+    def test_each_region_day_for_the_day_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_setter_raw(os.path.join(tmp, "raw"))
+            read = r2.LocalBucket(os.path.join(tmp, "raw"))
+            site = r2.LocalBucket(os.path.join(tmp, "site"))
+            # October's trading month, built before, left NSW's first hours of 1 November as coal.
+            site.put_bytes("setters/day/nsw/2026-11.json", json.dumps({"days": {"2026-11-01": "01" * 48 + "--" * 240}}).encode())
+            rec = setters.run(read, site, os.path.join(tmp, "store"), os.path.join(tmp, "out"), None)
+            keys = sorted(k for k in site.list("setters/day/"))
+            self.assertEqual(keys, [f"setters/day/{r}/{m}.json" for r in ("nsw", "qld", "sa", "tas", "vic") for m in ("2026-11", "2026-12")])
+            self.assertTrue(all(build.SITE_KEYS.match(k) for k in keys))
+            self.assertEqual(rec["day_files"], 10)
+            day = lambda r, m: json.loads(site.get_bytes(f"setters/day/{r}/{m}.json"))["days"]  # noqa: E731
+            slot = lambda hh, mm: 2 * (hh * 12 + mm // 5)  # noqa: E731  # the interval starting hh:mm
+            nsw = day("nsw", "2026-11")
+            self.assertEqual(sorted(nsw)[0], "2026-11-01")
+            self.assertEqual(len(nsw), 30)
+            self.assertTrue(all(len(v) == 576 for v in nsw.values()))
+            self.assertEqual(nsw["2026-11-01"][:96], "01" * 48, "October's build kept for the hours before 4:05 am")
+            self.assertEqual(nsw["2026-11-02"][slot(18, 0):slot(18, 0) + 2], "03", "coal and gas from 6 pm")
+            self.assertEqual(setters.groups_of("03"), ["coal", "gas"])
+            self.assertEqual(nsw["2026-11-02"][slot(3, 0):slot(3, 0) + 2], "01", "frequency-service and tie-break rows left out")
+            vic = day("vic", "2026-11")
+            self.assertEqual(vic["2026-11-07"][slot(11, 55):slot(11, 55) + 2], "02", "the re-run's gas")
+            self.assertEqual(vic["2026-11-03"][slot(11, 55):slot(11, 55) + 2], "--", "missing from the records")
+            self.assertEqual(vic["2026-11-05"][slot(11, 55):slot(11, 55) + 2], "00", "no energy offer recorded")
+            self.assertEqual(day("sa", "2026-11")["2026-11-20"][slot(15, 0):slot(15, 0) + 2], "zz", "the price changed after dispatch")
+            self.assertEqual(setters.groups_of("zz"), None)
+            tas = day("tas", "2026-11")["2026-11-10"]
+            self.assertEqual((tas[slot(2, 0):slot(2, 0) + 2], setters.groups_of(tas[slot(2, 0):slot(2, 0) + 2])), ("40", ["basslink"]))
+            dec = day("tas", "2026-12")["2026-12-01"]
+            self.assertEqual(dec[slot(1, 0):slot(1, 0) + 2], "zz", "the next month's first hours, suspended")
+            self.assertEqual(dec[slot(4, 0):], "--" * (288 - 48), "after 4 am on 1 December: December's trading month, not built")
+            self.assertEqual(setters.code_of([]), "00")
+            self.assertEqual(setters.day_slot(datetime(2026, 11, 2, 0, 0)), ("2026-11-01", 287), "the interval ending midnight")
 
     def test_the_command_line_takes_a_comma_list_of_months(self):
         """As aemo-pricesetter-load passes the months it has just loaded."""
@@ -232,7 +270,8 @@ class Run(unittest.TestCase):
             with mock.patch.object(r2, "R2Bucket", Fake), mock.patch.dict(os.environ, {"R2_SITE_ACCESS_KEY_ID": "k", "R2_SITE_SECRET_ACCESS_KEY": "s"}):
                 rc = bids.main(["--setters", "--months", "2026-10,2026-11", "--store", os.path.join(tmp, "store"), "--out", os.path.join(tmp, "out")])
             self.assertEqual(rc, 0)
-            self.assertEqual(sorted(site.list("")), ["setters/2026-11.json", "setters/index.json", "setters/series.json"],
+            self.assertEqual(sorted(k for k in site.list("") if not k.startswith("setters/day/")),
+                             ["setters/2026-11.json", "setters/index.json", "setters/series.json"],
                              "October isn't stored, so only November is built")
 
     def test_stored_months(self):

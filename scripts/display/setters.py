@@ -39,6 +39,13 @@ ending 12:05 to 1:00 am, NEM time); the average price of the offers that set the
 region-intervals were counted, had no energy offer recorded as setting the price, were left out as
 adjusted or suspended, or are missing.
 
+For the day view, each region-day's setters too: setters/day/<region>/<YYYY-MM>.json for each market
+month (days midnight to midnight, NEM time, as the day files run), one string a day of 288 two-character
+codes, one for each 5-minute interval: the groups that set the price as a bitmask in GROUPS order, written
+in base 32 ("01" coal alone, "03" coal and gas); "00" no energy offer recorded as setting it; "zz" left out
+as adjusted or suspended; "--" not in the records built. A trading month runs to 4 am on the next month's
+1st, so a market month is finished by two trading months; each build merges its intervals into the file.
+
     rec = run(read_bucket, site_bucket, store_dir, out_dir, months)   # months None: every month stored
 """
 from __future__ import annotations
@@ -62,6 +69,8 @@ LABELS = {"coal": "Coal", "gas": "Gas", "hydro": "Hydro", "other": "Other", "bat
           "solar": "Solar farms", "basslink": "Basslink", "charging": "Charging and pumping", "loads": "Other loads"}
 REGIONS = ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")
 INTERVALS_PER_DAY = 288
+B32 = "0123456789abcdefghijklmnopqrstuv"
+ADJUSTED, UNKNOWN = "zz", "--"
 # Tumut 3's pumps: registered at a station of their own (SNOWY) with no unit of any fuel, so the station
 # rule can't place them; they pump water for the hydro station.
 PUMPS = ("SNOWYP",)
@@ -218,7 +227,28 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     }
     for r in REGIONS:
         out[r].pop("_sum"), out[r].pop("_n")
-    return out, {"unknown_units": sorted(unknown), "rows": len(rows)}
+    codes = {k: ADJUSTED if k in adjusted else code_of(setters.get(k, {})) for k in seen}
+    return out, {"unknown_units": sorted(unknown), "rows": len(rows), "codes": codes}
+
+
+def code_of(groups) -> str:
+    """Two base-32 characters for the set of groups that set an interval's price (GROUPS order, bit 0 first)."""
+    v = sum(1 << GROUPS.index(g) for g in groups)
+    return B32[v >> 5] + B32[v & 31]
+
+
+def groups_of(code: str) -> list[str] | None:
+    """The groups in a code, or None for "zz" (adjusted) and "--" (not in the records built)."""
+    if code in (ADJUSTED, UNKNOWN):
+        return None
+    v = B32.index(code[0]) * 32 + B32.index(code[1])
+    return [g for i, g in enumerate(GROUPS) if v >> i & 1]
+
+
+def day_slot(t: datetime) -> tuple[str, int]:
+    """An interval's market day and its slot: the interval ending 00:05 is slot 0, ending midnight slot 287."""
+    start = t - timedelta(minutes=5)
+    return start.date().isoformat(), start.hour * 12 + start.minute // 5
 
 
 def next_month(m: str) -> str:
@@ -278,7 +308,26 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             dp_by_month[parts[3].removeprefix("month=")].append(k)
     con = duckdb.connect()
     fuel_of, storage = fuels(con, store_dir)
-    rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of),
+    pending: dict[tuple[str, str], dict[str, list]] = {}   # (region, market month) -> day -> 288 codes or None
+
+    def flush(key):
+        """Merge a market month's codes into its file in the public bucket."""
+        reg, mm = key
+        path = f"setters/day/{build.REGIONS[reg]}/{mm}.json"
+        doc = json.loads(site_bucket.get_bytes(path)) if path in site_bucket.list(path) else {"days": {}}
+        for d, slots in sorted(pending.pop(key).items()):
+            old = doc["days"].get(d, UNKNOWN * INTERVALS_PER_DAY)
+            doc["days"][d] = "".join(c if c is not None else old[2 * i:2 * i + 2] for i, c in enumerate(slots))
+        doc.update({"region": reg, "month": mm, "groups": list(GROUPS), "labels": LABELS, "words": WORDS,
+                    "codes": "Two characters for each 5-minute interval of the day, the interval ending 00:05 first: the groups that "
+                             "set the price, as a base-32 bitmask in the order of groups; 00 none recorded; zz left out as adjusted or "
+                             "suspended; -- not in the records built.", "time": "NEM time (AEST, no daylight saving)", "built_at": built_at})
+        blob = (json.dumps(doc, separators=(",", ":"), sort_keys=False) + "\n").encode()
+        site_bucket.put_bytes(path, blob)
+        rec["bytes_written"] += len(blob)
+        rec["day_files"] += 1
+
+    rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of), "day_files": 0,
            "units_at_storage_stations": len(storage), "units_without_fuel": {}, "months_without_price_flags": [], "bytes_written": 0}
     for m in todo:
         for k in (k for k in listing if f"/month={m}/" in k):
@@ -298,6 +347,11 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             rec["months_without_price_flags"].append(m)
         if not doc:
             continue
+        for (t, reg), c in info["codes"].items():
+            d, slot = day_slot(t)
+            pending.setdefault((reg, d[:7]), {}).setdefault(d, [None] * INTERVALS_PER_DAY)[slot] = c
+        for key in [k for k in pending if k[1] <= m]:   # market months this trading month finishes
+            flush(key)
         blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
         site_bucket.put_bytes(f"setters/{m}.json", blob)
         rec["months"].append(m)
@@ -308,6 +362,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         print(f"  {m}: {a['intervals']} region-intervals counted, {a['no_offer']} with no energy offer recorded as setting "
               f"the price, {a['adjusted']} left out as adjusted or suspended, {a['missing']} missing; "
               f"{len(info['unknown_units'])} units without a registered fuel", flush=True)
+    for key in list(pending):   # the next month's first hours
+        flush(key)
     on_hand = sorted(k[len("setters/"):-5] for k in site_bucket.list("setters/") if build.MONTH.match(k[len("setters/"):-5]))
     series = {}
     for m in on_hand:
