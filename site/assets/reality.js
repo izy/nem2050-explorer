@@ -49,14 +49,19 @@ function verdictLine(c) {
   }
   return p;
 }
+// One card per assumption: its title, number and verdict in view, everything else behind a tap.
 function card(c) {
-  const art = el("article", { class: "rc-card", id: `rc-${c.id}` });
+  const det = el("details", { class: "rc-card", id: `rc-${c.id}` });
+  const sum = el("summary", { class: "rc-sum" });
   const h = el("h4", { class: "rc-card-h" }, `${c.heading} `);
   const sz = el("span", { class: "rc-size-wrap" });
   sz.append(el("span", { class: "rc-size" }, c.size_text));
   if (c.size.basis !== "not_measured") sz.append(el("span", { class: "rc-basis" }, ` ${c.basis_text}`));
   h.append(sz);
-  art.append(h);
+  sum.append(h, verdictLine(c));
+  det.append(sum);
+  const art = el("div", { class: "rc-body" });
+  det.append(art);
   const cs = el("p", { class: "rc-line" });
   cs.append(el("span", { class: "rc-k" }, "CSIRO"), document.createTextNode(c.csiro));
   art.append(cs);
@@ -69,6 +74,11 @@ function card(c) {
   });
   rec.append(src);
   art.append(rec);
+  const back = el("p", { class: "rc-back" });
+  back.append(el("a", { href: `./#a-${c.id}` }, "See the results for this assumption"));
+  // The workings (record costs restated in 2026 money, and the runs closest to the record) sit behind one tap.
+  const work = el("details", { class: "more rc-work" });
+  work.append(el("summary", {}, "Show the workings"));
   if (c.money && c.money.length) {
     // Every record cost in 2026 money beside the figure as published (CSIRO's figures are in 2026 dollars).
     const box = el("div", { class: "rc-money" });
@@ -81,11 +91,8 @@ function card(c) {
       ul.append(li);
     });
     box.append(ul);
-    art.append(box);
+    work.append(box);
   }
-  art.append(verdictLine(c));
-  const back = el("p", { class: "rc-back" });
-  back.append(el("a", { href: `./#a-${c.id}` }, "See the results for this assumption"));
   if (c.nearest.length) {
     const box = el("div", { class: "rc-near" });
     box.append(el("p", { class: "rc-k" }, "Closest to the record"));
@@ -93,10 +100,17 @@ function card(c) {
     const ul = el("ul");
     c.nearest.forEach((n) => ul.append(nearestItem(n)));
     box.append(ul);
-    art.append(box);
+    work.append(box);
   }
+  if (work.children.length > 1) art.append(work);
   art.append(back);
-  return art;
+  return det;
+}
+// Open the card a link points at (the front page's rows and this page's glance list link here).
+function openFromHash() {
+  const m = /^#rc-(\w+)$/.exec(location.hash);
+  const d = m && document.getElementById(`rc-${m[1]}`);
+  if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "start" }); }
 }
 function glance(data) {
   const box = document.getElementById("rc-groups");
@@ -135,6 +149,8 @@ async function main() {
     sec.ids.forEach((id) => part.append(card(byId[id])));
     box.append(part);
   });
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
 }
 main().catch(() => {
   const box = document.getElementById("rc-cards");
