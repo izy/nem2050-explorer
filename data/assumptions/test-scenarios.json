@@ -12802,6 +12802,26 @@
       }
      }
     },
+    "pathway5_2050_uncapped": {
+     "label": "The five-year path's 2050 step with no cap on new wind and solar in that step",
+     "intent": {
+      "label": "The five-year pathway's 2050 step as in C19 high, but with no cap on new wind and solar in that step: the 2030 to 2045 steps never reached the cap, so only the last step changes, and the difference from C19 high is the cap's own effect.",
+      "expected_cost": "either",
+      "rule": "adds existing plant and changes limits: so either direction",
+      "kinds": [
+       "adding an option",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "C19 high's 2050 step without its build-rate cap (16,100 MW of new wind and solar). The earlier steps are unchanged: their new wind and solar stayed under the cap (0, 4,066, 11,517 and 15,608 MW for 2030, 2035, 2040 and 2045), so lifting it would not change them. CSIRO's setting: no limit.",
+     "pathway": {
+      "year": 2050,
+      "after": "pathway5_2045"
+     }
+    },
     "build_cap": {
      "label": "2050 snapshot with new utility-scale wind and solar capped at 144 GW (6 GW a year for 24 years)",
      "intent": {

@@ -224,6 +224,16 @@ class Cases(unittest.TestCase):
             self.assertEqual(c["model"], {"fossil_share": share})
             self.assertEqual(c["intent"]["expected_cost"], "either")
 
+    def test_uncapped_2050_step_differs_only_by_the_cap(self):
+        t = json.loads((ROOT / "data" / "assumptions" / "test-scenarios.json").read_text())["tests"]["C19"]["cases"]
+        high, free = t["high"], t["pathway5_2050_uncapped"]
+        self.assertEqual(free["pathway"], high["pathway"])
+        self.assertEqual(high["model"], {"max_new_capacity_mw": {"techs": ["WindOn", "SolLargePV"], "mw": 16100}})
+        self.assertNotIn("model", free)
+        self.assertEqual(free["changes"], high["changes"])
+        self.assertEqual(free["requires"], [])
+        self.assertNotIn("traces", free)
+
 
 def have_gdx():
     gdx = os.environ.get("NEM_SEM_GDX")
