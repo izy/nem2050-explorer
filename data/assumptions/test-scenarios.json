@@ -9214,6 +9214,162 @@
       "aggregate": "states"
      },
      "note": "CSIRO's 15 sub-regions pooled into its 5 states (models/pyomo/regions.py). CSIRO's earlier 5-region model gave a system cost 16-20% lower (Graham et al. 2025, section 3.2), but its aggregated data are not published with SEM v5, so this pooling is ours: demand, resource limits, hydro and storage summed; wind and solar traces, costs and peak contributions weighted by each sub-region's resource limit; other costs averaged where the technology may be built; links between states summed, at the cheapest link's cost. Each state's results sit under its sub-region with the most demand (SNW, SQ, CSA, TAS, MEL). CSIRO's setting: 15 sub-regions. C10 low keeps the 15 sub-regions' traces and limits and removes only the network inside each state."
+    },
+    "network_record": {
+     "label": "Wind and solar farms lose output to network limits inside regions as recorded in 2024 (AEMO: wind 1.1%, solar 4.5%), everywhere",
+     "intent": {
+      "label": "Network limits inside regions, which CSIRO's 15-region model doesn't have, taken at the record: every onshore wind farm's output reduced by 1.1% and every large solar farm's by 4.5%, the shares AEMO reports were lost to network limits in 2024.",
+      "expected_cost": "up",
+      "rule": "lowers what wind and solar farms can produce, a tighter limit: so dearer or the same",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn"
+       },
+       "scale": 0.989
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV"
+       },
+       "scale": 0.955
+      }
+     ],
+     "requires": [],
+     "note": "The finer direction of C10 (the other being fewer regions): AEMO's 2025 Enhanced Locational Information Report gives 2024's network curtailment of large wind (1.1%) and solar (4.5%) across the NEM. Applied as a lower hourly profile (VREprofile) everywhere."
+    },
+    "network_by_state": {
+     "label": "Wind and solar farms lose output to network limits inside regions as recorded in 2024, spread by state as recorded curtailment is",
+     "intent": {
+      "label": "As network_record, with AEMO's NEM-wide 2024 network curtailment shares (wind 1.1%, solar 4.5%) spread across the states in proportion to each state's recorded total curtailment in 2024 (the data site's record: AEMO's dispatch records, network limits and offers together), so Victoria and South Australia lose most.",
+      "expected_cost": "up",
+      "rule": "lowers what wind and solar farms can produce, a tighter limit: so dearer or the same",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn",
+        "second": [
+         "NNSW",
+         "CNSW",
+         "SNW",
+         "SNSW"
+        ]
+       },
+       "scale": 0.99586
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV",
+        "second": [
+         "NNSW",
+         "CNSW",
+         "SNW",
+         "SNSW"
+        ]
+       },
+       "scale": 0.96277
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn",
+        "second": [
+         "NQ",
+         "CQ",
+         "SQ",
+         "GG"
+        ]
+       },
+       "scale": 0.99649
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV",
+        "second": [
+         "NQ",
+         "CQ",
+         "SQ",
+         "GG"
+        ]
+       },
+       "scale": 0.96212
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn",
+        "second": [
+         "MEL",
+         "SEV",
+         "WNV"
+        ]
+       },
+       "scale": 0.98278
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV",
+        "second": [
+         "MEL",
+         "SEV",
+         "WNV"
+        ]
+       },
+       "scale": 0.93201
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn",
+        "second": [
+         "CSA",
+         "NSA",
+         "SESA"
+        ]
+       },
+       "scale": 0.98661
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV",
+        "second": [
+         "CSA",
+         "NSA",
+         "SESA"
+        ]
+       },
+       "scale": 0.91324
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn",
+        "second": [
+         "TAS"
+        ]
+       },
+       "scale": 0.99888
+      }
+     ],
+     "requires": [],
+     "note": "Each state's share = AEMO's NEM-wide network share x (the state's total curtailment / the NEM's), 2024, from nemdata.gencost2050.au's curtailment record (wind NEM 6.9%, solar 13.9%; NSW 2.6/11.5, QLD 2.2/11.7, SA 8.4/26.8, TAS 0.7 wind only, VIC 10.8/21.0). Assumes network limits make up the same part of curtailment in each state."
     }
    }
   },

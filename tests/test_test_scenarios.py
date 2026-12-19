@@ -313,3 +313,17 @@ class NuclearWaste(unittest.TestCase):
                 self.assertEqual(c.get("model"), b.get("model"))
                 self.assertIn("can only raise the cost", c["label"])
                 self.assertEqual(c["intent"]["expected_cost"], "either")
+
+
+class SecondKeyIndex(unittest.TestCase):
+    """{"first": tech, "second": regions} picks one technology in some regions only (C10's finer cases)."""
+
+    def test_second_narrows_first(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "models" / "pyomo"))
+        import overrides as ov
+        table = {("WindOn", "WNV", 1): 0.5, ("WindOn", "MEL", 1): 0.4, ("SolLargePV", "WNV", 1): 0.3}
+        self.assertEqual(ov._keys("VREprofile", table, {"first": "WindOn", "second": ["WNV"]}), [("WindOn", "WNV", 1)])
+        self.assertEqual(len(ov._keys("VREprofile", table, {"first": "WindOn"})), 2)
+        with self.assertRaises(ov.CaseError):
+            ov._keys("VREprofile", table, {"first": "WindOn", "second": ["TAS"]})
