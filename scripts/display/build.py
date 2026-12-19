@@ -71,7 +71,8 @@ FIVE_MINUTE_SETTLEMENT = date(2021, 10, 1)
 ROOFTOP_FROM = "2016-08"  # AEMO's rooftop solar estimates begin here
 SITE_BUCKET = "nemdata-site"
 SITE_GUARD_BYTES = 5 * 10**9
-SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
+SITE_KEYS = re.compile(r"^(?:generation\.json"
+                       r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
@@ -257,6 +258,13 @@ ORDER BY region, t
 """
 
 
+def rooftop_slots(day: date, rf: list) -> list:
+    """The day's 48 half-hours of rooftop solar, None where AEMO's records have no estimate (a known gap)."""
+    by = {(t.strftime("%H:%M") if hasattr(t, "strftime") else str(t)[11:16]): mw for t, mw in rf}
+    slots = [(datetime.combine(day, datetime.min.time()) + timedelta(minutes=30 * k)).strftime("%H:%M") for k in range(1, 49)]
+    return [r1(by[t]) if t in by else None for t in slots]
+
+
 def rooftop_note(day: date, rf: list, built_at: str) -> str:
     """Why a day has no rooftop solar: before AEMO's estimates began; not yet stored (a recent day, before AEMO's
     monthly archive); or AEMO's records lack it, whole or in part (the half-hours missing named)."""
@@ -309,15 +317,24 @@ KNOWN_GAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 THIN_SHARE = 0.5  # an interval where fewer than half the day's usual number of units report has no complete unit output
 
 
-def unit_output_gaps(path: str = KNOWN_GAPS) -> dict[str, str]:
-    """{day: the site's note} for the days AEMO's own records lack unit output for part of (known-gaps.csv)."""
+def unit_output_gaps(path: str = KNOWN_GAPS, table: str = "DISPATCH_UNIT_SCADA") -> dict[str, str]:
+    """{day: the site's note} for the days AEMO's own records lack part of a table (known-gaps.csv): unit output by
+    default, or ROOFTOP_PV_ACTUAL for rooftop solar."""
     import csv
     try:
         with open(path, newline="") as fh:
             return {r["day"]: r["site_note"] for r in csv.DictReader(fh)
-                    if r.get("table") == "DISPATCH_UNIT_SCADA" and r.get("site_note")}
+                    if r.get("table") == table and r.get("site_note")}
     except FileNotFoundError:
         return {}
+
+
+def known_gaps(path: str = KNOWN_GAPS) -> dict[str, str]:
+    """Every day with a gap in AEMO's records the pages show, for index.json: unit output and rooftop solar."""
+    out = dict(unit_output_gaps(path))
+    for day, note in unit_output_gaps(path, "ROOFTOP_PV_ACTUAL").items():
+        out[day] = f"{out[day]} {note}" if day in out else note
+    return out
 
 
 def thin_intervals(rows: list, cols: list[str]) -> dict:
@@ -341,6 +358,42 @@ def thin_intervals(rows: list, cols: list[str]) -> dict:
 def has_table(root: str, table: str) -> bool:
     folder = os.path.join(root, "parquet", table)
     return os.path.isdir(folder) and any(n.endswith(".parquet") for _, _, ns in os.walk(folder) for n in ns)
+
+
+GENERATION_KEY = "generation.json"
+
+
+def site_bucket(key: str, secret: str):
+    """The public bucket, counting what a run writes; at the end of a run that wrote anything, generation.json gets
+    a new value. The Worker puts it in the keys of its kept answers and edge copies, so a rebuild or correction of
+    past data is never answered from an old copy (Corrections process: rebuild, and the new generation does the rest)."""
+    import atexit
+
+    from aemo import r2
+    bucket = r2.R2Bucket(key, secret, bucket=SITE_BUCKET)
+    put, wrote = bucket.put_bytes, {"n": 0}
+
+    def counted(k: str, data: bytes) -> None:
+        put(k, data)
+        if k != GENERATION_KEY:
+            wrote["n"] += 1
+    bucket.put_bytes = counted
+    remove = getattr(bucket, "delete", None)
+    if remove:
+        def removed(k: str, *a, **kw):
+            out = remove(k, *a, **kw)
+            wrote["n"] += 1
+            return out
+        bucket.delete = removed
+    atexit.register(lambda: wrote["n"] and put(GENERATION_KEY, generation_doc(wrote["n"])))
+    return bucket
+
+
+def generation_doc(files: int) -> bytes:
+    now = datetime.now(timezone.utc)
+    run = os.environ.get("GITHUB_RUN_ID", "local")
+    return (json.dumps({"generation": f"{now.strftime('%Y%m%dT%H%M%SZ')}-{run}", "at": now.isoformat(timespec="seconds"),
+                        "files_written": files}, separators=(",", ":")) + "\n").encode()
 
 
 def native(root: str, table: str) -> str:
@@ -465,6 +518,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
         rby.setdefault((region, day), []).append((t, mw))
     early = provisional_days(root)
     gaps = unit_output_gaps()
+    roof_gaps = unit_output_gaps(table="ROOFTOP_PV_ACTUAL")
     thin = thin_intervals(rows, cols)
     files, skipped = {}, []
     for region, short in REGIONS.items():
@@ -488,6 +542,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 skipped.append({"kind": "day", "region": short, "day": day.isoformat(), "why": "; ".join(reasons)})
                 continue
             start = datetime.combine(day, datetime.min.time()) + timedelta(minutes=5)
+            roof_note = roof_gaps.get(day.isoformat()) if 0 < len(rf) < 48 else None
+            roof_mw = [r1(mw) for _, mw in rf] if len(rf) == 48 else rooftop_slots(day, rf) if roof_note else None
             files[f"day/{short}/{day.isoformat()}.json"] = {
                 "region": region, "date": day.isoformat(), "time": TIME_NOTE,
                 "interval_minutes": 5, "first_interval_end": start.isoformat(timespec="minutes"),
@@ -497,8 +553,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "output": {g: [None if r["t"] in blank else r1(r[g]) for r in recs] for g in GROUPS},
                 "charging": [None if r["t"] in blank else r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
-                                   "mw": [r1(mw) for _, mw in rf]} if len(rf) == 48 else None),
-                "notes": ([] if len(rf) == 48 else [rooftop_note(day, rf, built_at)])
+                                   "mw": roof_mw} if roof_mw is not None else None),
+                "notes": ([] if len(rf) == 48 else [roof_note] if roof_note else [rooftop_note(day, rf, built_at)])
                          + ([PROVISIONAL_NOTE] if day.isoformat() in early else [])
                          + ([note] if blank else []),
                 "provisional": day.isoformat() in early,
@@ -753,7 +809,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
     index = {"built_at": built_at,
              "regions": {r: spans(v) for r, v in days_by.items()},
-             "gaps": unit_output_gaps(),
+             "gaps": known_gaps(),
              "prices": {r: spans(v) for r, v in prices_by.items()},
              "links": {k: {"id": names.get(k, (k.upper(), None, None))[0], "from": names.get(k, (None, None, None))[1],
                            "to": names.get(k, (None, None, None))[2], **spans(v)} for k, v in links_by.items()}}
@@ -829,7 +885,7 @@ def main(argv=None) -> int:
     key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
     if not key or not secret:
         raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
-    site = r2.R2Bucket(key, secret, bucket=SITE_BUCKET)
+    site = site_bucket(key, secret)
     rec = run(read, site, a.store, a.out, months, only=a.only)
     if a.only:
         print(f"months {months[0]} to {months[-1]}: prices only; read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "

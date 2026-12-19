@@ -46,9 +46,13 @@ FILE = re.compile(schema.catalog()["daily_sources"][SOURCE]["pattern"], re.I)
 TABLES = {
     "DISPATCHPRICE": ("DREGION", ("SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "RRP", "EEP", "ROP",
                                   "APCFLAG", "MARKETSUSPENDEDFLAG", "LASTCHANGED")),
+    # INITIALSUPPLY and TOTALINTERMITTENTGENERATION make native demand, the weight of the price weighted by demand;
+    # kept when the report has them (a column the report lacks is left out), else the day's weighted price waits
+    # for the archive bundle.
     "DISPATCHREGIONSUM": ("DREGION", ("SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "TOTALDEMAND",
                                       "DEMANDFORECAST", "DISPATCHABLEGENERATION", "DISPATCHABLELOAD",
-                                      "NETINTERCHANGE", "EXCESSGENERATION", "LASTCHANGED")),
+                                      "NETINTERCHANGE", "EXCESSGENERATION", "INITIALSUPPLY", "TOTALINTERMITTENTGENERATION",
+                                      "LASTCHANGED")),
     "DISPATCH_UNIT_SCADA": ("DUNIT", ("SETTLEMENTDATE", "DUID", "SCADAVALUE", "LASTCHANGED")),
 }
 FROM_COLUMN = {"DISPATCH_UNIT_SCADA": {"SCADAVALUE": "INITIALMW"}}

@@ -1,5 +1,5 @@
 {
-  "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py.",
+  "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py. A rebuild writes a new data generation (generation.json), so the MCP server's kept answers and the edge copies of files are never served from before a fix.",
   "corrections": [
     {
       "date": "2026-12-19",

@@ -329,6 +329,12 @@
       }
     }
     s.part = part;
+    // The weighted price needs AEMO's native demand, which comes a day or two after the prices: such a day's weighted
+    // price is pending, left out of the weighted figures until it's in, and said so.
+    if (m === "price") {
+      const pending = [...new Set(Object.values(rows).flat().filter((r) => r.price_avg != null && (r.price_weighted == null || !r.price_energy)).map((r) => r.date))].sort();
+      if (pending.length) s.notes = [...(s.notes || []), `The weighted price for ${pending.length === 1 ? longDay(pending[0]) : `${pending.length} days (the newest ${longDay(pending[pending.length - 1])})`} is pending: AEMO's demand figures for it come a day or two after the prices, so it is left out until then.`];
+    }
     // How often: the distribution of daily values (one region or the NEM).
     if (s.type === "hist") {
       const daily = [];

@@ -55,7 +55,13 @@
   }
 
   const hasRoof = (d) => !!(d.rooftop_solar && Array.isArray(d.rooftop_solar.mw));
-  const gapsOf = (d) => new Set(d.output_missing || []);
+  // AEMO's gaps: intervals its records lack unit output for, and the 5 minutes of any half-hour its rooftop solar
+  // estimate is missing (both listed in known-gaps.csv); left blank and shaded, and out of the day's shares.
+  const gapsOf = (d) => {
+    const g = new Set(d.output_missing || []);
+    if (hasRoof(d)) d.rooftop_solar.mw.forEach((v, k) => { if (v == null) for (let i = k * 6; i < k * 6 + 6; i += 1) g.add(i); });
+    return g;
+  };
 
   // Output by fuel, and charging, at slot i; null where there is no reading or AEMO's records lack it.
   function mixAt(d, i, gaps) {

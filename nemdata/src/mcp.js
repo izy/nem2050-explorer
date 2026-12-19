@@ -22,6 +22,8 @@
 // records, never why; name fuels and regions in summaries, never rank companies (a unit's own answer gives
 // the company AEMO lists for it, as the bid pages do).
 
+import { cachePolicy, edgeKey, generation, remembered } from "./cache.js";
+
 export const MCP_PATH = "/mcp";
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: "0.1.0" };
 export const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -67,21 +69,44 @@ export function region(x) {
   throw new AskError(`Unknown region "${x}". Use one of: nsw, qld, sa, tas, vic.`);
 }
 
-// One file from the public bucket, parsed, with a note of its build time for the answer's data version.
-async function read(env, key, seen) {
+// Small index files kept in the Worker's memory (milliseconds): a question without a date reads status.json or
+// index.json first, so keeping them saves a trip to the bucket before the data.
+const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json": 60e3, "bids/units.json": 60e3,
+  "bids/stats/index.json": 60e3, "version.json": 300e3 };
+
+// One file, parsed, with a note of its build time for the answer's data version. Data files come from the edge
+// copy the data route keeps (same key, with the data generation) or else the bucket, kept at the edge for next
+// time. Time spent waiting is added up for the Server-Timing header: metadata (the small files above) and storage.
+async function fetchDoc(env, key, seen) {
+  const edge = typeof caches !== "undefined" ? caches.default : null;
+  const policy = cachePolicy(key);
+  const k = edgeKey(SITE_URL, key, (seen && seen.gen) || "0");
+  if (edge && policy) {
+    const hit = await edge.match(k);
+    if (hit) return hit.json();
+  }
   const o = await env.SITE.get(key);
   if (!o) return null;
-  const doc = JSON.parse(await o.text());
-  if (seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
+  const text = await o.text();
+  if (edge && policy) {
+    const put = edge.put(k, new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": policy.edge } }));
+    if (seen && seen.ctx && seen.ctx.waitUntil) seen.ctx.waitUntil(put); else await put;
+  }
+  return JSON.parse(text);
+}
+
+async function read(env, key, seen) {
+  const t = (seen && seen.t) || { metadata: 0, storage: 0 };
+  const t0 = Date.now();
+  const doc = IN_MEMORY[key] ? await remembered(key, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
+  t[IN_MEMORY[key] ? "metadata" : "storage"] += Date.now() - t0;
+  if (doc && seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
   return doc;
 }
 
-let versionCache = null;
-async function dataVersion(env, now) {
-  if (versionCache && now - versionCache.at < 300e3) return versionCache.v;
-  const v = await read(env, "version.json");
-  versionCache = { at: now, v: v ? { version: v.version, changelog: `${SITE_URL}/data/version.json` } : { version: null } };
-  return versionCache.v;
+async function dataVersion(env, seen) {
+  const v = await read(env, "version.json", seen && { t: seen.t, gen: seen.gen, ctx: seen.ctx, push() {} });
+  return v ? { version: v.version, changelog: `${SITE_URL}/data/version.json` } : { version: null };
 }
 
 // ---- the tools ----
@@ -121,7 +146,7 @@ tool("prices", "Wholesale prices",
   + "monthly rows otherwise. From July 2009.",
   { region: REGION_ARG, from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." } },
-  ["region", "from"], async (env, args, seen) => {
+  ["region", "from"], async (env, args, seen, now) => {
     const r = region(args.region);
     let from = args.from, to = args.to || args.from;
     if (isMonth(from)) from = `${from}-01`;
@@ -153,7 +178,22 @@ tool("prices", "Wholesale prices",
           below_0: f.below_0 ? f.below_0[i] : null, at_or_below_0: f.at_or_below_0 ? f.at_or_below_0[i] : null });
       }
     });
-    if (!daily.length) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices begin in July 2009 and end with the newest complete day.`);
+    // Today: the live figures so far, labelled; prices otherwise run to the newest complete day, which is named.
+    const today = nemToday(now);
+    const st = await read(env, "status.json", seen);
+    const newest = st && st.latest_day;
+    if (newest) for (let i = daily.length - 1; i >= 0; i--) if (daily[i].date > newest) daily.splice(i, 1);  // days after the newest complete day aren't counted
+    let todaySoFar = null;
+    if (from <= today && to >= today) {
+      const lv = await read(env, `live/day/${r}/${today}.json`, seen);
+      const ps = lv ? lv.price.filter((v) => v != null) : [];
+      if (ps.length) {
+        todaySoFar = { date: today, to: ending(lastWith(lv.price)), intervals: ps.length, average: r2(sum(ps) / ps.length), highest: Math.max(...ps), lowest: Math.min(...ps),
+          below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: "pending",
+          note: "Today so far, from the live figures as AEMO first publishes them; the weighted price comes with AEMO's figures for the day, a day or two later." };
+      }
+    }
+    if (!daily.length && !todaySoFar) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices run from July 2009 to the newest complete day (${newest || "see whats_available"}), and today so far from the live figures.`);
     // The weighted price needs AEMO's native demand, which comes a day or two after the prices themselves: days without it
     // are left out of the weighted figure (and named), but kept in the average, highest and lowest.
     const roll = (rows, label) => {
@@ -162,24 +202,29 @@ tool("prices", "Wholesale prices",
       const out = { period: label, days: rows.length, weighted: e ? r2(sum(w.map((x) => x.weighted * x.energy)) / e) : null,
         average: r2(sum(rows.map((x) => x.average)) / rows.length), highest: Math.max(...rows.map((x) => x.highest)), lowest: Math.min(...rows.map((x) => x.lowest)),
         below_0_share_pct: withB.length ? r2((100 * b) / (withB.length * PER_DAY)) : null, native_demand_mwh: e ? r1(e) : null };
-      if (w.length < rows.length) out.weighted_leaves_out = rows.filter((x) => !(x.weighted != null && x.energy != null)).map((x) => x.date);
+      if (w.length < rows.length) {
+        out.weighted_pending = rows.filter((x) => !(x.weighted != null && x.energy != null)).map((x) => x.date);
+        if (!w.length) out.weighted = "pending";
+      }
       return out;
     };
     const byDay = daily.length <= 31;
     const groups = new Map();
     daily.forEach((x) => { const k = byDay ? x.date : x.date.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
     return {
-      answer: { region: REGIONS[r], from: daily[0].date, to: daily[daily.length - 1].date, whole_period: roll(daily, "whole period"),
-        rows_by: byDay ? "day" : "month", rows: [...groups].map(([k, rows]) => roll(rows, k)) },
+      answer: { region: REGIONS[r], newest_complete_day: newest, from: daily.length ? daily[0].date : today, to: daily.length ? daily[daily.length - 1].date : today,
+        whole_period: daily.length ? roll(daily, "whole period") : null, rows_by: byDay ? "day" : "month", rows: [...groups].map(([k, rows]) => roll(rows, k)),
+        ...(todaySoFar ? { today_so_far: todaySoFar } : {}) },
       definitions: {
         weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it",
         average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
         below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
         native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
-        weighted_leaves_out: "days with prices but not yet AEMO's native demand figures, left out of the weighted price only; they fill in a day or two later",
+        weighted_pending: "days with prices but not yet AEMO's native demand figures: the weighted price for them is pending (left out of the weighted figure, kept in the average, highest and lowest) and fills in a day or two later",
+        today_so_far: "today's prices so far, from the live figures; the weighted price for today is pending", newest_complete_day: "the newest day with every figure but possibly the weighted price",
         source_price: "AEMO's pricing run (the regional reference price)",
       },
-      page: `${SITE_URL}/prices#${r}/${daily[daily.length - 1].date}`,
+      page: `${SITE_URL}/prices#${r}/${daily.length ? daily[daily.length - 1].date : newest}`,
     };
   });
 
@@ -203,21 +248,21 @@ tool("day_on_the_grid", "A day on the grid",
     const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
     const covered = live ? lastWith(d.price) + 1 : n;
     const withFigures = [];
-    for (let i = 0; i < covered; i++) if (has(i)) withFigures.push(i);
+    const roofKnown = (i) => !(d.rooftop_solar && d.rooftop_solar.mw) || d.rooftop_solar.mw[Math.floor(i / 6)] != null;
+    for (let i = 0; i < covered; i++) if (has(i) && roofKnown(i)) withFigures.push(i);
     const scale = live && withFigures.length ? covered / withFigures.length : 1;
     const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
     const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
-    const roofCovered = roofMw ? withFigures.every((i) => roofAt(i) != null) : false;
     const fuels = {};
     fuelsIn.forEach((f) => { fuels[f] = r1((sum(withFigures.map((i) => d.output[f][i])) * scale) / 12); });
     const roof = roofMw ? r1(sum(withFigures.map((i) => roofAt(i))) * scale / 12) : null;
     const gen = sum(Object.values(fuels)) + (roof || 0);
     const share = Object.fromEntries(Object.entries({ ...fuels, ...(roof != null ? { rooftop: roof } : {}) }).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
     const notes = [...(d.notes || [])];
-    if (!live && withFigures.length < n) notes.push(`AEMO's own records have no unit output for ${n - withFigures.length} of the day's 288 intervals: energy and shares are of the rest of the day.`);
+    if (!live && withFigures.length < n) notes.push(`AEMO's own records lack unit output or rooftop solar for ${n - withFigures.length} of the day's 288 intervals: energy and shares are of the rest of the day.`);
     if (live) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
     if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today comes later.");
-    if (roofMw && !roofCovered) notes.push("AEMO's rooftop solar estimate is missing for some half-hours of this day; rooftop solar is counted only where it is there.");
+
     const charging = d.charging ? r1((sum(withFigures.map((i) => d.charging[i])) * scale) / 12) : null;
     const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };
     const hours = [];
@@ -252,15 +297,15 @@ tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and hourly averages "
   + "of the flow, its limits and the price at each end. From July 2009; today from the live figures.",
   { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1)." },
-    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." } },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest day (flows run about two days behind)." } },
   ["link"], async (env, args, seen, now) => {
-    const ix = await read(env, "index.json", seen);
+    const ix = await read(env, "index.json", seen);  // kept in memory: no wait in most cases
     const links = (ix && ix.links) || {};
     const want = String(args.link || "").trim().toLowerCase();
     const key = Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want);
     if (!key) throw new AskError(`Unknown interconnector "${args.link}". Use one of: ${Object.keys(links).join(", ")}.`);
     let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    if (!date) date = links[key].last;  // interconnector flows run about two days behind the other figures
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const live = date === nemToday(now);
     const d = await read(env, live ? `live/link/${key}/${date}.json` : `link/${key}/${date}.json`, seen);
@@ -457,20 +502,30 @@ export function toolList() {
   return TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
 }
 
-async function callTool(env, name, args, now, ctx) {
+async function callTool(env, name, args, now, ctx, note = {}) {
+  const started = Date.now();
+  const timing = { metadata: 0, storage: 0, cache: "miss" };
+  note.timing = timing;
+  const g0 = Date.now();
+  const gen = await generation(env, now);
+  timing.metadata += Date.now() - g0;
   const edge = typeof caches !== "undefined" ? caches.default : null;
-  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
+  // The data generation changes whenever a build writes files, so a rebuilt or corrected answer is never served old.
+  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
   if (edge) {
+    const c0 = Date.now();
     const kept = await edge.match(key);
-    if (kept) return kept.json();
+    timing.storage += Date.now() - c0;
+    if (kept) { timing.cache = "hit"; timing.total = Date.now() - started; return kept.json(); }
   }
   const t = TOOL_BY_NAME[name];
   const seen = [];
+  seen.t = timing; seen.gen = gen; seen.ctx = ctx;
   let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
     const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
-      data_version: { ...(await dataVersion(env, now)), files_read: seen }, credit: CREDIT, developers: `${SITE_URL}/developers` };
+      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
   } catch (e) {
@@ -482,6 +537,7 @@ async function callTool(env, name, args, now, ctx) {
     const put = edge.put(key, new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } }));
     if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
   }
+  timing.total = Date.now() - started;
   return result;
 }
 
@@ -513,7 +569,7 @@ async function handle(env, msg, now, note, ctx) {
       const p = msg.params || {};
       if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}`);
       if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
-      return reply(await callTool(env, p.name, p.arguments, now, ctx));
+      return reply(await callTool(env, p.name, p.arguments, now, ctx, note || {}));
     }
     case "resources/list": return reply({ resources: [] });
     case "prompts/list": return reply({ prompts: [] });
@@ -553,7 +609,10 @@ export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = 
     return out.length ? json(200, out) : json(202, null);
   }
   const out = await handle(env, msg, now, note, ctx);
+  const tm = note.timing;
+  const timingHeader = tm ? { "Server-Timing": [`cache;desc="${tm.cache}"`, `metadata;dur=${tm.metadata}`, `storage;dur=${tm.storage}`,
+    `compute;dur=${Math.max(0, (tm.total || 0) - tm.metadata - tm.storage)}`, `total;dur=${tm.total || 0}`].join(", ") } : {};
   // A conversation's session number, given when it connects; clients send it back with every request.
   const fresh = msg && msg.method === "initialize" && out && out.result ? { "Mcp-Session-Id": crypto.randomUUID() } : {};
-  return out ? json(200, out, fresh) : json(202, null);
+  return out ? json(200, out, { ...fresh, ...timingHeader }) : json(202, null);
 }
