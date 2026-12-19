@@ -3,8 +3,8 @@ file a year instead of hundreds of day files. Built from the data site's own fil
 
   summary/<region>/<year>.json, one column per figure, a value per day (dates in "dates"):
     * from price/<region>/<month>.json (from July 2009): price_avg, the plain average of the day's 5-minute prices;
-      price_weighted, the day's price weighted by native demand, as the AER and AEMO weight it (as on the prices page: half-hourly settlement prices
-      before 1 October 2021); price_high and price_low, its highest and lowest 5-minute prices; price_energy, the
+      price_weighted, the day's price weighted by native demand, as the AER and AEMO weight it (as on the prices page: each 5-minute
+      price by that interval's demand, before 1 October 2021 too); price_high and price_low, its highest and lowest 5-minute prices; price_energy, the
       demand energy (MWh) the weighting uses, so a period's weighted price is the sum of price_weighted times
       price_energy over the sum of price_energy;
     * from day/<region>/<day>.json (complete days, from November 2010): demand_avg and demand_max (MW) and
@@ -31,12 +31,12 @@ from . import ask, build
 
 HIGH = ask.HIGH
 SOURCE = ("AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM, DISPATCH_UNIT_SCADA, ROOFTOP_PV_ACTUAL, MARKET_PRICE_THRESHOLDS; "
-          "before 1 October 2021 also TRADINGPRICE, TRADINGREGIONSUM; registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
+          "registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
 LICENCE = ask.LICENCE
 METHOD = (
     "A value per day, from the data site's price files (from July 2009) and day files (complete days, from November 2010). "
     "price_avg: the plain average of the day's 5-minute prices; price_weighted: the day's price weighted by demand, as on the "
-    "prices page (half-hourly settlement prices before 1 October 2021); price_high, price_low: the highest and lowest 5-minute "
+    "prices page (each 5-minute price by that interval's demand, as the AER weights it, before 1 October 2021 too); price_high, price_low: the highest and lowest 5-minute "
     "prices; price_energy: the demand energy (MWh) that weighting uses, so a period's weighted price is the sum of "
     "price_weighted times price_energy over the sum of price_energy. demand_avg, demand_max: AEMO's dispatch demand (which leaves out rooftop solar), MW; demand_mwh: its energy. "
     "intervals: 5-minute intervals with a price; below_0 and at_or_below_0: those with a price below $0 and at or below $0 "

@@ -127,7 +127,7 @@
         ["Days", num(days)]],
       definition: "The plain average is of every 5-minute price AEMO set in the region, over the days with a complete day of prices. "
         + "The price weighted by demand counts each price by the region's demand at the time, as the Australian Energy Regulator does; "
-        + "before 1 October 2021 it uses the half-hourly prices that generators were paid then. Intervention pricing runs are left out.",
+        + "it weights each 5-minute price by that interval's demand, before 1 October 2021 too (the market then settled on half-hourly prices). Intervention pricing runs are left out.",
       note: missingWords(missing), link: { href: `/prices#${q.region}`, text: "See the prices chart" },
       numbers: { avg, weighted, days },
     };

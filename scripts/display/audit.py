@@ -17,6 +17,8 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
               out afresh from every price file: exact match, field by field
   long_periods  random periods of two months to fifteen years asked of the live MCP server (whole months from the
               monthly files), against the same periods worked out day by day from the price files: exact match
+  qed, aer    the summaries against AEMO's quarterly figures, and the monthly price files against the AER's monthly
+              prices weighted by demand (data/display/qed-reference.csv, aer-reference.csv): within 0.5%
   change      what the daily update recorded over the last 31 days (runs/daily/ in the private bucket): AEMO
               refusals, format surprises, late or missing files, and the monthly archive's differences from the
               daily files (AEMO's revisions). Recorded, not a pass or fail; counts and summaries only.
@@ -413,6 +415,42 @@ def qed_check(site_bucket, path: str = QED, tolerance: float = 0.005) -> dict:
     return out
 
 
+AER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "aer-reference.csv")
+
+
+def aer_check(site_bucket, path: str = AER, tolerance: float = 0.005) -> dict:
+    """Months' prices weighted by demand (the monthly price files) against the AER's monthly figures written into
+    data/display/aer-reference.csv (month, region, weighted, source). Passes when every one is within 0.5%, the launch
+    rule; records the largest difference as a percentage, and the months outside, never the figures."""
+    import csv
+
+    try:
+        refs = [r for r in csv.DictReader(open(path, newline="")) if r.get("weighted")]
+    except FileNotFoundError:
+        refs = []
+    if not refs:
+        return {"pass": True, "note": "no AER figures written in yet", "compared": 0}
+    docs, out, worst = {}, {"compared": 0, "outside": []}, 0.0
+    for r in refs:
+        reg = r["region"].lower()
+        if reg not in docs:
+            docs[reg] = get_json(site_bucket, f"monthly/{reg}.json")
+        d = docs[reg]
+        ours = d["weighted"][d["months"].index(r["month"])] if d and r["month"] in d.get("months", []) else None
+        want = float(r["weighted"])
+        out["compared"] += 1
+        if ours is None:
+            out["outside"].append([r["month"], reg, "missing"])
+            continue
+        diff = abs(ours - want) / abs(want)
+        worst = max(worst, diff)
+        if diff > tolerance:
+            out["outside"].append([r["month"], reg, f"{100 * diff:.2f}%"])
+    out["largest_difference_pct"] = round(100 * worst, 3)
+    out["pass"] = not out["outside"]
+    return out
+
+
 # ---- what changed: the daily update's own records ----
 def change(read_bucket, days: int = 31, today: date | None = None) -> dict:
     """The daily update's records (runs/daily/<YYYY-MM>/<run id>.json) for runs whose market day is in the last `days`."""
@@ -678,6 +716,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
         rec["checks"]["monthly"] = monthly_check(site_bucket, status.get("latest_day"), mpool)
         rec["checks"]["long_periods"] = long_ranges(site_bucket, status.get("latest_day"), rng, mpool, mcp_url, ask)
     rec["checks"]["qed"] = qed_check(site_bucket)
+    rec["checks"]["aer"] = aer_check(site_bucket)
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
     rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
     blob = (json.dumps(rec, separators=(",", ":")) + "\n").encode()

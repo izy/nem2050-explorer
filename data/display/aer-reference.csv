@@ -1,0 +1,5 @@
+month,region,weighted,source
+2021-04,qld,57.98,"AER, Monthly volume weighted average, maximum and minimum spot prices (AER reference 11048184), https://www.aer.gov.au/node/87780; as read by the independent test of the data site, 19 Dec 2026"
+2021-05,nsw,134.50,"AER, Monthly volume weighted average, maximum and minimum spot prices (AER reference 11048184), https://www.aer.gov.au/node/87780; as read by the independent test of the data site, 19 Dec 2026"
+2021-05,sa,82.54,"AER, Monthly volume weighted average, maximum and minimum spot prices (AER reference 11048184), https://www.aer.gov.au/node/87780; as read by the independent test of the data site, 19 Dec 2026"
+2021-09,sa,29.55,"AER, Monthly volume weighted average, maximum and minimum spot prices (AER reference 11048184), https://www.aer.gov.au/node/87780; as read by the independent test of the data site, 19 Dec 2026"

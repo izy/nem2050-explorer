@@ -273,3 +273,20 @@ class LongPeriods(unittest.TestCase):
             down = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp",
                                      ask=lambda *a: (_ for _ in ()).throw(OSError("unreachable")), per_region=1)
             self.assertFalse(down["pass"])
+
+
+class Aer(unittest.TestCase):
+    def test_monthly_weighted_prices_against_the_aer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = r2.LocalBucket(os.path.join(tmp, "site"))
+            site.put_bytes("monthly/sa.json", json.dumps({"months": ["2021-05", "2021-09"], "weighted": [82.54, 29.39]}).encode())
+            ref = os.path.join(tmp, "aer.csv")
+            with open(ref, "w") as fh:
+                fh.write("month,region,weighted,source\n2021-05,sa,82.54,x\n2021-09,sa,29.55,x\n")
+            r = audit.aer_check(site, ref)
+            self.assertFalse(r["pass"])
+            self.assertEqual(r["outside"], [["2021-09", "sa", "0.54%"]], "half-hourly weighting, 0.54% under: caught")
+            self.assertEqual(r["largest_difference_pct"], 0.541)
+            site.put_bytes("monthly/sa.json", json.dumps({"months": ["2021-05", "2021-09"], "weighted": [82.54, 29.55]}).encode())
+            self.assertTrue(audit.aer_check(site, ref)["pass"])
+        self.assertEqual(len(list(open(audit.AER))) - 1, 4, "the four months the independent test found outside 0.5%")

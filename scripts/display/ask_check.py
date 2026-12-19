@@ -168,25 +168,10 @@ rs AS (SELECT SETTLEMENTDATE AS t, TOTALDEMAND AS demand FROM {p('DISPATCHREGION
        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {n('DISPATCHREGIONSUM')}) = 1)
 SELECT CAST(t - INTERVAL 1 MINUTE AS DATE) AS day, price, demand FROM price JOIN rs USING (t)"""
         avg = raw.q(f"SELECT avg(price) FROM ({five}) WHERE day IN (SELECT day FROM days)")[0][0]
-        pe = e = 0.0
-        late = [d for d in wdays if date.fromisoformat(d) >= FIVE_MINUTE]
-        early = [d for d in wdays if date.fromisoformat(d) < FIVE_MINUTE]
-        if late:
-            days_table(raw, late)
-            a, b = raw.q(f"SELECT sum(price * demand) / 12, sum(demand) / 12 FROM ({five}) WHERE day IN (SELECT day FROM days)")[0]
-            pe, e = pe + (a or 0), e + (b or 0)
-        if early:
-            raw.need("TRADINGPRICE", months)
-            raw.need("TRADINGREGIONSUM", months)
-            days_table(raw, early)
-            a, b = raw.q(f"""
-WITH tp AS (SELECT SETTLEMENTDATE AS t, RRP AS price FROM {p('TRADINGPRICE')} WHERE REGIONID = '{region}'
-            QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {n('TRADINGPRICE')}) = 1),
-tr AS (SELECT SETTLEMENTDATE AS t, TOTALDEMAND AS demand FROM {p('TRADINGREGIONSUM')} WHERE REGIONID = '{region}'
-       QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {n('TRADINGREGIONSUM')}) = 1)
-SELECT sum(price * demand) / 2, sum(demand) / 2 FROM tp JOIN tr USING (t)
-WHERE CAST(t - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)""")[0]
-            pe, e = pe + (a or 0), e + (b or 0)
+        # Each 5-minute price by that interval's demand, before five-minute settlement too, as the AER and the site weight it.
+        days_table(raw, wdays)
+        pe, e = raw.q(f"SELECT sum(price * demand) / 12, sum(demand) / 12 FROM ({five}) WHERE day IN (SELECT day FROM days)")[0]
+        pe, e = pe or 0, e or 0
         return {"avg": avg, "weighted": pe / e if e else None, "days": len(days)}
 
     if q["type"] == "link":

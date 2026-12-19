@@ -5,8 +5,8 @@ Built from the data site's own files where they exist, so the answers match its 
 
   - ask/region/<region>/<year>.json, for each month:
       * from price/<region>/<month>.json: the days with a complete day of prices, the sum of their plain
-        5-minute averages, and the sums for the price weighted by demand (settlement prices: half-hourly
-        before 1 October 2021), as on the prices page;
+        5-minute averages, and the sums for the price weighted by demand (each 5-minute price by that
+        interval's demand, as the AER weights it), as on the prices page;
       * from the day files (day/<region>/<day>.json, which begin in November 2010 and leave out incomplete
         days): the 5-minute intervals, the sum of their prices, and how many prices were below $0, above
         $300, or at the market price cap in force (AEMO's MARKET_PRICE_THRESHOLDS); the energy from each
@@ -43,13 +43,13 @@ AT_LIMIT_MW = 1.0     # a flow within this of its limit counts as at the limit
 THRESHOLDS = "MARKET_PRICE_THRESHOLDS"
 LINK_TABLE = "DISPATCHINTERCONNECTORRES"
 SOURCE = ("AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM, DISPATCH_UNIT_SCADA, ROOFTOP_PV_ACTUAL, MARKET_PRICE_THRESHOLDS; "
-          "before 1 October 2021 also TRADINGPRICE, TRADINGREGIONSUM; registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
+          "registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
 LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES"
 LICENCE = ("Calculations: NEM 2050 explorer, CC BY 4.0, from AEMO's figures as published, used under AEMO's copyright permission.")
 METHOD = (
     "For each month: pdays, p5: the days with a complete day of prices and the sum of their plain 5-minute averages; pe, e: the "
-    "sum of the price weighted by demand times the demand, and of the demand (MWh), as on the prices page (half-hourly "
-    "settlement prices before 1 October 2021). From the day files (complete days from November 2010): days; n, psum: the "
+    "sum of the price weighted by demand times the demand, and of the demand (MWh), as on the prices page (each 5-minute "
+    "price by that interval's demand). From the day files (complete days from November 2010): days; n, psum: the "
     "5-minute intervals and the sum of their prices; neg, high, cap: the intervals with a price below $0, above $300, and at "
     "the market price cap in force; nout: the intervals with output figures; mwh: the energy from each fuel; roof, rdays: "
     "rooftop solar's energy and the days AEMO's estimate is on hand for; share: for wind farms, solar farms and both, the "

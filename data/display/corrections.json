@@ -3,6 +3,12 @@
   "corrections": [
     {
       "date": "2026-12-19",
+      "page": "Prices, Make a chart",
+      "what": "Prices weighted by demand before 1 October 2021 now weight each 5-minute price by that interval's native demand, as the AER does, instead of each half-hour's settlement price by that half-hour's demand. They change by about −0.1% to +0.7% (a median of about +0.1%), and the four months that differed from the AER's monthly figures by more than 0.5% now match them to the cent. Every month from July 2009 to September 2021 has been rebuilt. Plain averages, highs and lows are unchanged.",
+      "why": "Found by an independent test of the data before launch: 4 of 240 region-months, all before October 2021, differed from the AER's monthly figures by just over 0.5%."
+    },
+    {
+      "date": "2026-12-19",
       "page": "Power flows, Make a chart",
       "what": "Power flows: the time each way now counts every 5-minute interval, so the two directions (and any interval with no flow at all) add up to the whole day; before, a flow under half a megawatt either way wasn't counted. Time at a limit now counts only power flowing that way at the most allowed; when a limit was on the far side of zero, so the link had to carry power the other way, the page says so. Daily summaries: on a day with gaps in AEMO's records, net imports now count every interval and rooftop solar the half-hours with AEMO's estimate (before, the intervals with unit output, and none on a day missing any half-hour).",
       "why": "Found by an independent test of the data before launch: the two directions added to 23 hours 55 minutes on one day, and time at the limit towards South Australia ran longer than power flowed that way."
