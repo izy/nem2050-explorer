@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
     def test_code_first_for_its_routes(self):
         a = self.cfg["assets"]
         self.assertEqual(a["directory"], "./public")
-        self.assertEqual(sorted(a["run_worker_first"]), ["/data/*", "/health", "/mcp"])
+        self.assertIs(a["run_worker_first"], True, "the code runs first for every request, so each is counted and logged")
         self.assertTrue((SITE / self.cfg["main"]).is_file())
 
     def test_no_raw_bucket_binding(self):
@@ -94,7 +94,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
                                                       {"name": "MCP_ADDRESS", "namespace_id": "4202", "simple": {"limit": 1200, "period": 60}},
                                                       {"name": "MCP_SESSION", "namespace_id": "4203", "simple": {"limit": 120, "period": 60}}])
-        self.assertEqual(self.cfg.get("analytics_engine_datasets"), [{"binding": "USAGE", "dataset": "nemdata_requests"}], "usage counts, no addresses")
+        self.assertEqual(self.cfg.get("analytics_engine_datasets"), [{"binding": "USAGE", "dataset": "nemdata_requests"}], "counts")
+        self.assertEqual(self.cfg.get("d1_databases"), [{"binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25"}],
+                         "the private request log")
 
     def test_no_wrangler_file_names_the_raw_bucket(self):
         names = ("wrangler.json", "wrangler.jsonc", "wrangler.toml")

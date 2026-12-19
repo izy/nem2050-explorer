@@ -308,14 +308,14 @@ class Mcp(unittest.TestCase):
         self.assertEqual(s["addressAfter"], 429, "but the address limit still holds")
         self.assertEqual(s["scrapeUsed"], 0, "the data route's limit isn't used where the MCP address limit is bound")
 
-    def test_usage_counted_without_addresses(self):
+    def test_usage_counted(self):
         pts = self.r["points"]
         self.assertEqual([p["blobs"][:3] for p in pts], [["data", "/data/status.json", "answered"], ["data", "/data/nope.json", "not_found"],
-                                                         ["mcp", "/mcp", "answered"], ["mcp", "/mcp", "refused"]],
-                         "the data route and the MCP server only; not /health or the pages")
+                                                         ["mcp", "/mcp", "answered"], ["page", "/prices", "answered"], ["mcp", "/mcp", "refused"]],
+                         "every request but /health")
         self.assertEqual(pts[2]["blobs"][3], "whats_available", "the tool asked for")
-        self.assertEqual([p["indexes"] for p in pts], [["data"], ["data"], ["mcp"], ["mcp"]])
-        self.assertNotIn("198.51.100.7", json.dumps(pts), "never the visitor's address")
+        self.assertEqual(pts[0]["blobs"][4], "198.51.100.7", "the visitor's address, for counting different addresses (private)")
+        self.assertEqual([p["indexes"] for p in pts], [["data"], ["data"], ["mcp"], ["page"], ["mcp"]])
 
     def test_wording_rules(self):
         texts = [json.dumps(self.r["list"]), json.dumps(self.r["init"])] + [json.dumps(v) for v in self.r["calls"].values()]

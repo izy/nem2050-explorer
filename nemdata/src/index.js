@@ -1,9 +1,12 @@
 // The data site's Worker, at nemdata.gencost2050.au. The pages are the static files in public/.
-// This code answers three kinds of address, and nothing else:
-//   /health    a small "ok" answer for checks;
-//   /data/...  the ready-made data files, read from the public bucket once it is bound as SITE;
-//   /mcp       the MCP server for AI tools (src/mcp.js), answering from the same files.
-// wrangler.jsonc runs this code first for all three, so no static file can stand in for any of them. Every
+// This code answers four kinds of address itself:
+//   /health      a small "ok" answer for checks;
+//   /data/...    the ready-made data files, read from the public bucket once it is bound as SITE;
+//   /mcp         the MCP server for AI tools (src/mcp.js), answering from the same files;
+//   /log/chart   Make a chart's record of a question (src/log.js).
+// Every other address goes to the static files (env.ASSETS). wrangler.jsonc runs this code first for every
+// request, so each one is counted and logged (below).
+// No static file can stand in for any of the four. Every
 // other address goes to the static files and their 404 page.
 //
 // The data route serves a file only if its name matches KEY: lower-case letters, digits and hyphens,
@@ -21,17 +24,20 @@
 // anything else, such as yesterday's early figures, the month in progress and the indexes, for 5
 // minutes, so the morning's rebuild shows within minutes. The live panel's files (live/) are never kept.
 //
-// Usage: each /data/ and /mcp request adds one data point to Cloudflare's Analytics Engine (binding USAGE):
-// the route, the path, answered or refused (or not found), the MCP tool asked for, and the status. Never the
-// visitor's address. The ops repo's morning watchdog adds up the day for STATUS.
+// Records: each request adds one data point to Cloudflare's Analytics Engine (binding USAGE, for counts): the
+// route, the path, answered or refused (or not found), the MCP tool asked for, the visitor's IP address,
+// country and network, and the status. Requests for pages, /data/ files, /mcp and Make a chart's question
+// records also get a full row in the private D1 log (binding LOG; src/log.js), deleted after 12 months. Both
+// are private: the ops repo's morning watchdog puts counts only in STATUS. No cookies.
 //
 // Two protections for the data route: each visitor's address may make at most RATE_LIMIT requests a
-// minute (Cloudflare's rate-limit binding, SCRAPE; approximate, counted per Cloudflare location; the
-// address is used only as the counter's key and never kept), so a scrape is slowed while a person
-// reading the pages never notices; and the cross-site header goes only to our two sites.
+// minute (Cloudflare's rate-limit binding, SCRAPE; approximate, counted per Cloudflare location), so a
+// scrape is slowed while a person reading the pages never notices; and the cross-site header goes only to
+// our two sites.
 
 import { tick, serveNow } from "./live.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
+import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -183,34 +189,55 @@ export function outcome(status) {
   return status === 429 ? "refused" : status < 400 ? "answered" : status === 404 ? "not_found" : "error";
 }
 
-export function count(env, route, path, status, what = "") {
+export function count(env, route, path, status, what = "", parts = {}) {
   if (!env.USAGE) return;
   try {
-    env.USAGE.writeDataPoint({ indexes: [route], blobs: [route, path, outcome(status), what], doubles: [status] });
+    env.USAGE.writeDataPoint({ indexes: [route],
+      blobs: [route, path, outcome(status), what, parts.ip || "", parts.country || "", parts.network || "", parts.asn == null ? "" : String(parts.asn)],
+      doubles: [status] });
   } catch {
     // Counting must never stop an answer.
   }
 }
 
+// Which kind of address a path is, for the records.
+export function routeOf(pathname) {
+  if (pathname === "/health") return "health";
+  if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
+  if (pathname === MCP_PATH) return "mcp";
+  if (pathname === CHART_LOG) return "chart";
+  if (pathname.startsWith("/assets/") || /\.(?:css|js|png|svg|ico|woff2?|txt|xml|webmanifest)$/.test(pathname)) return "asset";
+  return "page";
+}
+
 export default {
-  // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark.
+  // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark. The run just
+  // after 3 am NEM time also deletes log rows older than 12 months.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(tick(env, event.scheduledTime));
+    const t = new Date(event.scheduledTime + 10 * 3600e3);
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) ctx.waitUntil(prune(env, event.scheduledTime));
   },
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/health") return health(request);
-    if (pathname === "/data" || pathname.startsWith("/data/")) {
-      const res = await serveData(request, env, pathname, ctx);
-      count(env, "data", pathname.slice(0, 200), res.status);
-      return res;
+    const started = Date.now();
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const route = routeOf(pathname), note = {};
+    let res;
+    if (route === "health") res = health(request);
+    else if (route === "data") res = await serveData(request, env, pathname, ctx);
+    else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
+    else if (route === "chart") res = await chartRecord(request, env, note);
+    else res = await env.ASSETS.fetch(request);
+    const parts = requestParts(request, url);
+    if (route !== "health") count(env, route, pathname.slice(0, 200), res.status, note.what || (route === "mcp" ? request.method : ""), parts);
+    if (route !== "asset" && route !== "health") {
+      const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
+        arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status, outcome: outcome(res.status),
+        bytes: Number(res.headers.get("Content-Length")) || null, ms: Date.now() - started, ...(note.chart || {}) };
+      const write = writeRow(env, row);
+      if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
     }
-    if (pathname === MCP_PATH) {
-      const note = {};
-      const res = await serveMcp(request, env, Date.now(), note, ctx);
-      count(env, "mcp", MCP_PATH, res.status, note.what || request.method);
-      return res;
-    }
-    return env.ASSETS.fetch(request);
+    return res;
   },
 };
