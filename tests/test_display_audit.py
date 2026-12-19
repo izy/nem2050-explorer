@@ -64,7 +64,8 @@ class Audit(unittest.TestCase):
         lim = self.rec["checks"]["limits"]
         self.assertEqual(lim["prices"]["sa"]["prices_outside"], 1)
         self.assertEqual(lim["links"]["v-sa"]["beyond"], 1)
-        self.assertFalse(lim["pass"])
+        self.assertEqual(lim["links"]["v-sa"]["most_over"], 100.0)
+        self.assertFalse(lim["pass"], "a price above the cap fails; one flow in 576 is under 0.5%")
 
     def test_balance(self):
         b = self.rec["checks"]["balance"]["spread_mw"]
