@@ -87,6 +87,8 @@
     {"name": "C19-5y-2040", "about": "The five-year pathway's 2040 step (C19 high): 55.2% renewable, with what the 2030 and 2035 steps built standing",
      "cases": ["C19 pathway5_2040"]},
     {"name": "C19-5y-2045", "about": "The five-year pathway's 2045 step (C19 high): 62.6% renewable, with what the earlier steps built standing",
-     "cases": ["C19 pathway5_2045"]}
+     "cases": ["C19 pathway5_2045"]},
+    {"name": "C19-5y-2050", "about": "The five-year pathway's 2050 step (C19 high): CSIRO's 2050 model with everything the earlier steps built standing",
+     "cases": ["C19 high"]}
   ]
 }

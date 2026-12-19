@@ -1,0 +1,6160 @@
+{
+ "about": "What this pathway step and the steps before it built, each with the year it was built, its economic life and its yearly charge at its own step's prices; a later step counts what still stands (scripts/build_carry.py; the solve's own capital lines rebuilt within 1e-6).",
+ "after": "pathway5_2045",
+ "from_run": "50416038667",
+ "from_runs": {
+  "2030": "50396730299",
+  "2035": "50401577066",
+  "2040": "50412998937",
+  "2045": "50416038667"
+ },
+ "items": [
+  {
+   "amount": 0.000146,
+   "built": 2030,
+   "charge": 44.91,
+   "key": "CCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000155,
+   "built": 2030,
+   "charge": 47.1,
+   "key": "CCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1451.971055,
+   "built": 2030,
+   "charge": 419787447.49,
+   "key": "CCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2030,
+   "charge": 0.91,
+   "key": "CCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000147,
+   "built": 2030,
+   "charge": 45.29,
+   "key": "CCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.63,
+   "key": "CCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 178.540273,
+   "built": 2030,
+   "charge": 52054894.89,
+   "key": "CCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000489,
+   "built": 2030,
+   "charge": 157.1,
+   "key": "CCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000152,
+   "built": 2030,
+   "charge": 46.42,
+   "key": "CCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000146,
+   "built": 2030,
+   "charge": 45.19,
+   "key": "CCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2030,
+   "charge": 0.92,
+   "key": "CCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000151,
+   "built": 2030,
+   "charge": 46.11,
+   "key": "CCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 5.4e-05,
+   "built": 2030,
+   "charge": 12.53,
+   "key": "OCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.23,
+   "key": "OCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 7e-06,
+   "built": 2030,
+   "charge": 1.54,
+   "key": "OCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 5.5e-05,
+   "built": 2030,
+   "charge": 12.66,
+   "key": "OCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1.1e-05,
+   "built": 2030,
+   "charge": 2.52,
+   "key": "OCGTgas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 5.5e-05,
+   "built": 2030,
+   "charge": 12.78,
+   "key": "OCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 8.7e-05,
+   "built": 2030,
+   "charge": 19.33,
+   "key": "OCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.1e-05,
+   "built": 2030,
+   "charge": 7.12,
+   "key": "OCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2030,
+   "charge": 0.67,
+   "key": "OCGTgas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.2e-05,
+   "built": 2030,
+   "charge": 17.14,
+   "key": "RecipGas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.53,
+   "key": "RecipGas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.53,
+   "key": "RecipGas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.28,
+   "key": "RecipGas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.2e-05,
+   "built": 2030,
+   "charge": 17.14,
+   "key": "RecipGas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.4e-05,
+   "built": 2030,
+   "charge": 17.81,
+   "key": "RecipGas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000105,
+   "built": 2030,
+   "charge": 29.21,
+   "key": "RecipGas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000106,
+   "built": 2030,
+   "charge": 29.49,
+   "key": "RecipGas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.28,
+   "key": "RecipGas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.2e-05,
+   "built": 2030,
+   "charge": 17.14,
+   "key": "RecipGas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.53,
+   "key": "RecipGas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2030,
+   "charge": 17.28,
+   "key": "RecipGas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2030,
+   "charge": 7.83,
+   "key": "RecipH2|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.5e-05,
+   "built": 2030,
+   "charge": 8.2,
+   "key": "RecipH2|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.3e-05,
+   "built": 2030,
+   "charge": 10.82,
+   "key": "RecipH2|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2030,
+   "charge": 7.87,
+   "key": "RecipH2|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.2e-05,
+   "built": 2030,
+   "charge": 7.13,
+   "key": "RecipH2|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2030,
+   "charge": 7.83,
+   "key": "RecipH2|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.6e-05,
+   "built": 2030,
+   "charge": 8.52,
+   "key": "RecipH2|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.2e-05,
+   "built": 2030,
+   "charge": 10.49,
+   "key": "RecipH2|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.4e-05,
+   "built": 2030,
+   "charge": 11.15,
+   "key": "RecipH2|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.6e-05,
+   "built": 2030,
+   "charge": 8.42,
+   "key": "RecipH2|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.5e-05,
+   "built": 2030,
+   "charge": 8.15,
+   "key": "RecipH2|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.5e-05,
+   "built": 2030,
+   "charge": 11.41,
+   "key": "RecipH2|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2030,
+   "charge": 7.87,
+   "key": "RecipH2|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2e-05,
+   "built": 2030,
+   "charge": 6.57,
+   "key": "RecipH2|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2030,
+   "charge": 7.77,
+   "key": "RecipH2|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.8e-05,
+   "built": 2030,
+   "charge": 5.49,
+   "key": "SolLargePV|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 6.1e-05,
+   "built": 2030,
+   "charge": 11.15,
+   "key": "SolLargePV|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 3.3e-05,
+   "built": 2030,
+   "charge": 5.95,
+   "key": "SolLargePV|CSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1.4e-05,
+   "built": 2030,
+   "charge": 2.5,
+   "key": "SolLargePV|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.22,
+   "key": "SolLargePV|NQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 4.6e-05,
+   "built": 2030,
+   "charge": 8.17,
+   "key": "SolLargePV|NSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.21,
+   "key": "SolLargePV|TAS",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 7e-06,
+   "built": 2030,
+   "charge": 1.37,
+   "key": "SolLargePV|WNV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.66,
+   "key": "USCBlack|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 1.32,
+   "key": "USCBlack|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 6e-06,
+   "built": 2030,
+   "charge": 3.96,
+   "key": "USCBlack|GG",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000178,
+   "built": 2030,
+   "charge": 117.3,
+   "key": "USCBlack|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000183,
+   "built": 2030,
+   "charge": 120.91,
+   "key": "USCBlack|NQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000178,
+   "built": 2030,
+   "charge": 117.3,
+   "key": "USCBlack|SNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 1.22,
+   "key": "USCBlackCCS|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1.5e-05,
+   "built": 2030,
+   "charge": 5.42,
+   "key": "WindOn|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.35,
+   "key": "WindOn|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.35,
+   "key": "WindOn|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 9e-06,
+   "built": 2030,
+   "charge": 3.43,
+   "key": "WindOn|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.76,
+   "key": "WindOn|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.35,
+   "key": "WindOn|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6e-06,
+   "built": 2030,
+   "charge": 2.2,
+   "key": "WindOn|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.12,
+   "key": "BattStor02|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 766.358975,
+   "built": 2030,
+   "charge": 44760205.82,
+   "key": "BattStor02|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.12,
+   "key": "BattStor02|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.06,
+   "key": "BattStor02|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.2e-05,
+   "built": 2030,
+   "charge": 0.73,
+   "key": "BattStor02|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.12,
+   "key": "BattStor02|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 7e-05,
+   "built": 2030,
+   "charge": 4.23,
+   "key": "BattStor02|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2030,
+   "charge": 0.19,
+   "key": "BattStor02|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.1e-05,
+   "built": 2030,
+   "charge": 0.67,
+   "key": "BattStor02|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2030,
+   "charge": 0.18,
+   "key": "BattStor02|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.06,
+   "key": "BattStor02|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3.8e-05,
+   "built": 2030,
+   "charge": 2.29,
+   "key": "BattStor02|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 4e-06,
+   "built": 2030,
+   "charge": 0.24,
+   "key": "BattStor02|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3.4e-05,
+   "built": 2030,
+   "charge": 1.53,
+   "key": "BattStor04|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000811,
+   "built": 2030,
+   "charge": 35.95,
+   "key": "BattStor04|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.002201,
+   "built": 2030,
+   "charge": 93.66,
+   "key": "BattStor04|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000802,
+   "built": 2030,
+   "charge": 35.55,
+   "key": "BattStor04|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000814,
+   "built": 2030,
+   "charge": 35.83,
+   "key": "BattStor04|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.00081,
+   "built": 2030,
+   "charge": 35.93,
+   "key": "BattStor04|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000801,
+   "built": 2030,
+   "charge": 35.81,
+   "key": "BattStor04|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.002048,
+   "built": 2030,
+   "charge": 90.77,
+   "key": "BattStor04|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001814,
+   "built": 2030,
+   "charge": 83.01,
+   "key": "BattStor04|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3e-05,
+   "built": 2030,
+   "charge": 1.32,
+   "key": "BattStor04|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000806,
+   "built": 2030,
+   "charge": 36.15,
+   "key": "BattStor04|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000969,
+   "built": 2030,
+   "charge": 42.27,
+   "key": "BattStor04|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.09,
+   "key": "BattStor04|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000831,
+   "built": 2030,
+   "charge": 35.97,
+   "key": "BattStor04|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 6.7e-05,
+   "built": 2030,
+   "charge": 2.95,
+   "key": "BattStor04|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001063,
+   "built": 2030,
+   "charge": 38.15,
+   "key": "BattStor08|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001078,
+   "built": 2030,
+   "charge": 37.89,
+   "key": "BattStor08|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001752,
+   "built": 2030,
+   "charge": 59.12,
+   "key": "BattStor08|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001067,
+   "built": 2030,
+   "charge": 37.51,
+   "key": "BattStor08|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001089,
+   "built": 2030,
+   "charge": 37.69,
+   "key": "BattStor08|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.5e-05,
+   "built": 2030,
+   "charge": 0.53,
+   "key": "BattStor08|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.00107,
+   "built": 2030,
+   "charge": 37.79,
+   "key": "BattStor08|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001659,
+   "built": 2030,
+   "charge": 58.69,
+   "key": "BattStor08|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001578,
+   "built": 2030,
+   "charge": 56.97,
+   "key": "BattStor08|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001079,
+   "built": 2030,
+   "charge": 37.35,
+   "key": "BattStor08|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 5.3e-05,
+   "built": 2030,
+   "charge": 1.89,
+   "key": "BattStor08|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001289,
+   "built": 2030,
+   "charge": 44.59,
+   "key": "BattStor08|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001116,
+   "built": 2030,
+   "charge": 38.11,
+   "key": "BattStor08|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001111,
+   "built": 2030,
+   "charge": 37.73,
+   "key": "BattStor08|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001088,
+   "built": 2030,
+   "charge": 37.66,
+   "key": "BattStor08|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001139,
+   "built": 2030,
+   "charge": 39.22,
+   "key": "HydPump10|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001166,
+   "built": 2030,
+   "charge": 38.69,
+   "key": "HydPump10|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001733,
+   "built": 2030,
+   "charge": 55.54,
+   "key": "HydPump10|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00115,
+   "built": 2030,
+   "charge": 38.4,
+   "key": "HydPump10|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00117,
+   "built": 2030,
+   "charge": 38.78,
+   "key": "HydPump10|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001135,
+   "built": 2030,
+   "charge": 39.09,
+   "key": "HydPump10|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 1.7e-05,
+   "built": 2030,
+   "charge": 0.61,
+   "key": "HydPump10|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001618,
+   "built": 2030,
+   "charge": 55.12,
+   "key": "HydPump10|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00164,
+   "built": 2030,
+   "charge": 54.52,
+   "key": "HydPump10|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001151,
+   "built": 2030,
+   "charge": 38.43,
+   "key": "HydPump10|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001058,
+   "built": 2030,
+   "charge": 39.5,
+   "key": "HydPump10|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001312,
+   "built": 2030,
+   "charge": 44.4,
+   "key": "HydPump10|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.03,
+   "key": "HydPump10|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001168,
+   "built": 2030,
+   "charge": 39.02,
+   "key": "HydPump10|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001193,
+   "built": 2030,
+   "charge": 38.66,
+   "key": "HydPump10|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001889,
+   "built": 2030,
+   "charge": 39.08,
+   "key": "HydPump24|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001902,
+   "built": 2030,
+   "charge": 38.74,
+   "key": "HydPump24|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002381,
+   "built": 2030,
+   "charge": 48.29,
+   "key": "HydPump24|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001865,
+   "built": 2030,
+   "charge": 38.59,
+   "key": "HydPump24|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001895,
+   "built": 2030,
+   "charge": 38.92,
+   "key": "HydPump24|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001866,
+   "built": 2030,
+   "charge": 39.09,
+   "key": "HydPump24|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001871,
+   "built": 2030,
+   "charge": 38.71,
+   "key": "HydPump24|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002209,
+   "built": 2030,
+   "charge": 48.17,
+   "key": "HydPump24|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002328,
+   "built": 2030,
+   "charge": 47.96,
+   "key": "HydPump24|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001863,
+   "built": 2030,
+   "charge": 38.55,
+   "key": "HydPump24|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001775,
+   "built": 2030,
+   "charge": 39.27,
+   "key": "HydPump24|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002024,
+   "built": 2030,
+   "charge": 42.45,
+   "key": "HydPump24|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001917,
+   "built": 2030,
+   "charge": 38.82,
+   "key": "HydPump24|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001883,
+   "built": 2030,
+   "charge": 38.98,
+   "key": "HydPump24|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002008,
+   "built": 2030,
+   "charge": 38.61,
+   "key": "HydPump24|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002972,
+   "built": 2030,
+   "charge": 38.32,
+   "key": "HydPump48|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.003336,
+   "built": 2030,
+   "charge": 45.24,
+   "key": "HydPump48|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002725,
+   "built": 2030,
+   "charge": 38.53,
+   "key": "HydPump48|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002768,
+   "built": 2030,
+   "charge": 38.84,
+   "key": "HydPump48|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00287,
+   "built": 2030,
+   "charge": 38.71,
+   "key": "HydPump48|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002771,
+   "built": 2030,
+   "charge": 38.54,
+   "key": "HydPump48|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002863,
+   "built": 2030,
+   "charge": 45.04,
+   "key": "HydPump48|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.003193,
+   "built": 2030,
+   "charge": 44.94,
+   "key": "HydPump48|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002723,
+   "built": 2030,
+   "charge": 38.5,
+   "key": "HydPump48|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000677,
+   "built": 2030,
+   "charge": 11.17,
+   "key": "HydPump48|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002881,
+   "built": 2030,
+   "charge": 41.3,
+   "key": "HydPump48|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002732,
+   "built": 2030,
+   "charge": 38.75,
+   "key": "HydPump48|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002743,
+   "built": 2030,
+   "charge": 38.8,
+   "key": "HydPump48|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002777,
+   "built": 2030,
+   "charge": 38.79,
+   "key": "HydPump48|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 1.9e-05,
+   "built": 2030,
+   "charge": 1.01,
+   "key": "CNSW|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 390.356302,
+   "built": 2030,
+   "charge": 8860480.42,
+   "key": "CNSW|SNW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.12,
+   "key": "CQ|NQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.05,
+   "key": "CQ|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.07,
+   "key": "CSA|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.07,
+   "key": "CSA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 8.5e-05,
+   "built": 2030,
+   "charge": 6.3,
+   "key": "MEL|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 6e-06,
+   "built": 2030,
+   "charge": 0.82,
+   "key": "NNSW|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.12,
+   "key": "NQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.11,
+   "key": "SESA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 8.5e-05,
+   "built": 2030,
+   "charge": 6.3,
+   "key": "SEV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1.9e-05,
+   "built": 2030,
+   "charge": 1.01,
+   "key": "SNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.07,
+   "key": "SNSW|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 390.356302,
+   "built": 2030,
+   "charge": 8860480.42,
+   "key": "SNW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.05,
+   "key": "SQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 6e-06,
+   "built": 2030,
+   "charge": 0.82,
+   "key": "SQ|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2030,
+   "charge": 0.07,
+   "key": "WNV|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2030,
+   "charge": 0.11,
+   "key": "WNV|SESA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.009479,
+   "built": 2035,
+   "charge": 2655.73,
+   "key": "CCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.014616,
+   "built": 2035,
+   "charge": 4049.62,
+   "key": "CCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000327,
+   "built": 2035,
+   "charge": 86.35,
+   "key": "CCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000733,
+   "built": 2035,
+   "charge": 203.09,
+   "key": "CCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.007646,
+   "built": 2035,
+   "charge": 2145.44,
+   "key": "CCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000477,
+   "built": 2035,
+   "charge": 135.91,
+   "key": "CCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.5e-05,
+   "built": 2035,
+   "charge": 9.32,
+   "key": "CCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.014042,
+   "built": 2035,
+   "charge": 4106.45,
+   "key": "CCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2467.183869,
+   "built": 2035,
+   "charge": 685713801.1,
+   "key": "CCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.008197,
+   "built": 2035,
+   "charge": 2310.41,
+   "key": "CCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000349,
+   "built": 2035,
+   "charge": 96.62,
+   "key": "CCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000127,
+   "built": 2035,
+   "charge": 35.61,
+   "key": "CCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 334.241802,
+   "built": 2035,
+   "charge": 92897095.92,
+   "key": "CCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003844,
+   "built": 2035,
+   "charge": 691.58,
+   "key": "OCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00534,
+   "built": 2035,
+   "charge": 957.0,
+   "key": "OCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006959,
+   "built": 2035,
+   "charge": 1247.15,
+   "key": "OCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000118,
+   "built": 2035,
+   "charge": 20.94,
+   "key": "OCGTgas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003682,
+   "built": 2035,
+   "charge": 663.1,
+   "key": "OCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1.9e-05,
+   "built": 2035,
+   "charge": 3.48,
+   "key": "OCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006229,
+   "built": 2035,
+   "charge": 1083.1,
+   "key": "OCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.005689,
+   "built": 2035,
+   "charge": 1062.35,
+   "key": "OCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002383,
+   "built": 2035,
+   "charge": 422.83,
+   "key": "OCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000254,
+   "built": 2035,
+   "charge": 45.89,
+   "key": "OCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000161,
+   "built": 2035,
+   "charge": 28.68,
+   "key": "OCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00066,
+   "built": 2035,
+   "charge": 115.53,
+   "key": "OCGTgas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2035,
+   "charge": 0.18,
+   "key": "OCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1.3e-05,
+   "built": 2035,
+   "charge": 2.31,
+   "key": "OCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003664,
+   "built": 2035,
+   "charge": 1007.56,
+   "key": "RecipGas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.004869,
+   "built": 2035,
+   "charge": 1347.4,
+   "key": "RecipGas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.7e-05,
+   "built": 2035,
+   "charge": 7.47,
+   "key": "RecipGas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006255,
+   "built": 2035,
+   "charge": 1730.95,
+   "key": "RecipGas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.007244,
+   "built": 2035,
+   "charge": 1976.12,
+   "key": "RecipGas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003522,
+   "built": 2035,
+   "charge": 968.52,
+   "key": "RecipGas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.004883,
+   "built": 2035,
+   "charge": 1351.28,
+   "key": "RecipGas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.005401,
+   "built": 2035,
+   "charge": 1494.63,
+   "key": "RecipGas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.005329,
+   "built": 2035,
+   "charge": 1474.7,
+   "key": "RecipGas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006171,
+   "built": 2035,
+   "charge": 1683.41,
+   "key": "RecipGas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003506,
+   "built": 2035,
+   "charge": 964.12,
+   "key": "RecipGas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 7.1e-05,
+   "built": 2035,
+   "charge": 19.52,
+   "key": "RecipGas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.004503,
+   "built": 2035,
+   "charge": 1246.12,
+   "key": "RecipGas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006202,
+   "built": 2035,
+   "charge": 1691.86,
+   "key": "RecipGas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00145,
+   "built": 2035,
+   "charge": 461.79,
+   "key": "RecipH2|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001949,
+   "built": 2035,
+   "charge": 624.07,
+   "key": "RecipH2|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002357,
+   "built": 2035,
+   "charge": 754.72,
+   "key": "RecipH2|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002128,
+   "built": 2035,
+   "charge": 681.39,
+   "key": "RecipH2|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002111,
+   "built": 2035,
+   "charge": 667.7,
+   "key": "RecipH2|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001496,
+   "built": 2035,
+   "charge": 476.44,
+   "key": "RecipH2|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002253,
+   "built": 2035,
+   "charge": 721.41,
+   "key": "RecipH2|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001947,
+   "built": 2035,
+   "charge": 623.43,
+   "key": "RecipH2|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001806,
+   "built": 2035,
+   "charge": 578.28,
+   "key": "RecipH2|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001777,
+   "built": 2035,
+   "charge": 562.06,
+   "key": "RecipH2|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001394,
+   "built": 2035,
+   "charge": 443.95,
+   "key": "RecipH2|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001937,
+   "built": 2035,
+   "charge": 616.88,
+   "key": "RecipH2|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001802,
+   "built": 2035,
+   "charge": 577.0,
+   "key": "RecipH2|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001161,
+   "built": 2035,
+   "charge": 372.76,
+   "key": "RecipH2|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00197,
+   "built": 2035,
+   "charge": 623.1,
+   "key": "RecipH2|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.007792,
+   "built": 2035,
+   "charge": 1400.19,
+   "key": "SolLargePV|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.007736,
+   "built": 2035,
+   "charge": 1294.29,
+   "key": "SolLargePV|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.005084,
+   "built": 2035,
+   "charge": 838.26,
+   "key": "SolLargePV|CSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.01495,
+   "built": 2035,
+   "charge": 2435.48,
+   "key": "SolLargePV|NSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.003657,
+   "built": 2035,
+   "charge": 686.5,
+   "key": "SolLargePV|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2035,
+   "charge": 0.5,
+   "key": "SolLargePV|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 2.9e-05,
+   "built": 2035,
+   "charge": 5.69,
+   "key": "SolLargePV|TAS",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000485,
+   "built": 2035,
+   "charge": 86.83,
+   "key": "SolLargePV|WNV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.00026,
+   "built": 2035,
+   "charge": 156.99,
+   "key": "USCBlack|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 66.439762,
+   "built": 2035,
+   "charge": 40232042.95,
+   "key": "USCBlack|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.00937,
+   "built": 2035,
+   "charge": 5657.66,
+   "key": "USCBlack|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 517.007118,
+   "built": 2035,
+   "charge": 313069342.1,
+   "key": "USCBlack|NQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.009962,
+   "built": 2035,
+   "charge": 6015.11,
+   "key": "USCBlack|SNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 3859.548524,
+   "built": 2035,
+   "charge": 2330417709.85,
+   "key": "USCBlack|SNW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 5e-06,
+   "built": 2035,
+   "charge": 3.03,
+   "key": "USCBlack|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.00012,
+   "built": 2035,
+   "charge": 140.18,
+   "key": "USCBlackCCS|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 2593.437131,
+   "built": 2035,
+   "charge": 827794925.78,
+   "key": "WindOn|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 692.486456,
+   "built": 2035,
+   "charge": 210757553.01,
+   "key": "WindOn|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 488.649448,
+   "built": 2035,
+   "charge": 165425568.18,
+   "key": "WindOn|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.014261,
+   "built": 2035,
+   "charge": 4535.3,
+   "key": "WindOn|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00147,
+   "built": 2035,
+   "charge": 458.74,
+   "key": "WindOn|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.005774,
+   "built": 2035,
+   "charge": 1926.54,
+   "key": "WindOn|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 8e-05,
+   "built": 2035,
+   "charge": 24.35,
+   "key": "WindOn|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 290.995772,
+   "built": 2035,
+   "charge": 94285196.25,
+   "key": "WindOn|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000816,
+   "built": 2035,
+   "charge": 42.6,
+   "key": "BattStor02|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.053401,
+   "built": 2035,
+   "charge": 2762.76,
+   "key": "BattStor02|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 570.06758,
+   "built": 2035,
+   "charge": 28345082.73,
+   "key": "BattStor02|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1813.249275,
+   "built": 2035,
+   "charge": 93810293.96,
+   "key": "BattStor02|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 708.20824,
+   "built": 2035,
+   "charge": 36798323.7,
+   "key": "BattStor02|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.002129,
+   "built": 2035,
+   "charge": 109.78,
+   "key": "BattStor02|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3e-06,
+   "built": 2035,
+   "charge": 0.16,
+   "key": "BattStor02|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1236.793586,
+   "built": 2035,
+   "charge": 63478479.27,
+   "key": "BattStor02|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.003021,
+   "built": 2035,
+   "charge": 162.13,
+   "key": "BattStor02|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.102762,
+   "built": 2035,
+   "charge": 5339.49,
+   "key": "BattStor02|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001536,
+   "built": 2035,
+   "charge": 80.04,
+   "key": "BattStor02|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 512.560221,
+   "built": 2035,
+   "charge": 25821129.08,
+   "key": "BattStor02|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001512,
+   "built": 2035,
+   "charge": 77.5,
+   "key": "BattStor02|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000601,
+   "built": 2035,
+   "charge": 31.23,
+   "key": "BattStor02|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000504,
+   "built": 2035,
+   "charge": 18.89,
+   "key": "BattStor04|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.125467,
+   "built": 2035,
+   "charge": 4636.65,
+   "key": "BattStor04|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.122683,
+   "built": 2035,
+   "charge": 4361.32,
+   "key": "BattStor04|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.101284,
+   "built": 2035,
+   "charge": 3742.96,
+   "key": "BattStor04|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.119333,
+   "built": 2035,
+   "charge": 4385.67,
+   "key": "BattStor04|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.042589,
+   "built": 2035,
+   "charge": 1571.51,
+   "key": "BattStor04|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.131608,
+   "built": 2035,
+   "charge": 4902.99,
+   "key": "BattStor04|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.128115,
+   "built": 2035,
+   "charge": 4733.54,
+   "key": "BattStor04|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.105905,
+   "built": 2035,
+   "charge": 4033.53,
+   "key": "BattStor04|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.003742,
+   "built": 2035,
+   "charge": 137.52,
+   "key": "BattStor04|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.035852,
+   "built": 2035,
+   "charge": 1336.98,
+   "key": "BattStor04|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.035641,
+   "built": 2035,
+   "charge": 1294.36,
+   "key": "BattStor04|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.006624,
+   "built": 2035,
+   "charge": 238.29,
+   "key": "BattStor04|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.039587,
+   "built": 2035,
+   "charge": 1432.04,
+   "key": "BattStor04|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.00031,
+   "built": 2035,
+   "charge": 11.39,
+   "key": "BattStor04|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.052421,
+   "built": 2035,
+   "charge": 1529.05,
+   "key": "BattStor08|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.102503,
+   "built": 2035,
+   "charge": 2936.28,
+   "key": "BattStor08|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.107713,
+   "built": 2035,
+   "charge": 2968.85,
+   "key": "BattStor08|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.088459,
+   "built": 2035,
+   "charge": 2533.98,
+   "key": "BattStor08|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.101591,
+   "built": 2035,
+   "charge": 2870.35,
+   "key": "BattStor08|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.007345,
+   "built": 2035,
+   "charge": 210.45,
+   "key": "BattStor08|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.104991,
+   "built": 2035,
+   "charge": 3020.92,
+   "key": "BattStor08|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.108153,
+   "built": 2035,
+   "charge": 3116.86,
+   "key": "BattStor08|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.100015,
+   "built": 2035,
+   "charge": 2938.25,
+   "key": "BattStor08|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.098854,
+   "built": 2035,
+   "charge": 2793.02,
+   "key": "BattStor08|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 5e-06,
+   "built": 2035,
+   "charge": 0.14,
+   "key": "BattStor08|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.052213,
+   "built": 2035,
+   "charge": 1470.83,
+   "key": "BattStor08|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.103502,
+   "built": 2035,
+   "charge": 2884.54,
+   "key": "BattStor08|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.057951,
+   "built": 2035,
+   "charge": 1608.4,
+   "key": "BattStor08|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.099138,
+   "built": 2035,
+   "charge": 2801.05,
+   "key": "BattStor08|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.04651,
+   "built": 2035,
+   "charge": 1615.77,
+   "key": "HydPump10|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.065603,
+   "built": 2035,
+   "charge": 2196.22,
+   "key": "HydPump10|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.069504,
+   "built": 2035,
+   "charge": 2247.11,
+   "key": "HydPump10|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.062808,
+   "built": 2035,
+   "charge": 2115.59,
+   "key": "HydPump10|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.065264,
+   "built": 2035,
+   "charge": 2181.98,
+   "key": "HydPump10|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.050807,
+   "built": 2035,
+   "charge": 1765.27,
+   "key": "HydPump10|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001462,
+   "built": 2035,
+   "charge": 52.55,
+   "key": "HydPump10|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.067171,
+   "built": 2035,
+   "charge": 2308.43,
+   "key": "HydPump10|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.067231,
+   "built": 2035,
+   "charge": 2254.52,
+   "key": "HydPump10|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.064554,
+   "built": 2035,
+   "charge": 2174.52,
+   "key": "HydPump10|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.044295,
+   "built": 2035,
+   "charge": 1668.57,
+   "key": "HydPump10|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.04589,
+   "built": 2035,
+   "charge": 1566.75,
+   "key": "HydPump10|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000477,
+   "built": 2035,
+   "charge": 14.79,
+   "key": "HydPump10|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.050618,
+   "built": 2035,
+   "charge": 1705.72,
+   "key": "HydPump10|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.066889,
+   "built": 2035,
+   "charge": 2186.62,
+   "key": "HydPump10|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.081497,
+   "built": 2035,
+   "charge": 1694.49,
+   "key": "HydPump24|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.098764,
+   "built": 2035,
+   "charge": 2021.54,
+   "key": "HydPump24|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.102103,
+   "built": 2035,
+   "charge": 2080.88,
+   "key": "HydPump24|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.096115,
+   "built": 2035,
+   "charge": 1998.8,
+   "key": "HydPump24|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.098078,
+   "built": 2035,
+   "charge": 2024.44,
+   "key": "HydPump24|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.08505,
+   "built": 2035,
+   "charge": 1790.68,
+   "key": "HydPump24|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.097849,
+   "built": 2035,
+   "charge": 2034.55,
+   "key": "HydPump24|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.097232,
+   "built": 2035,
+   "charge": 2130.73,
+   "key": "HydPump24|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.10035,
+   "built": 2035,
+   "charge": 2077.58,
+   "key": "HydPump24|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.097649,
+   "built": 2035,
+   "charge": 2030.81,
+   "key": "HydPump24|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.078363,
+   "built": 2035,
+   "charge": 1742.21,
+   "key": "HydPump24|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.078967,
+   "built": 2035,
+   "charge": 1664.53,
+   "key": "HydPump24|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.09924,
+   "built": 2035,
+   "charge": 2019.45,
+   "key": "HydPump24|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.085603,
+   "built": 2035,
+   "charge": 1780.95,
+   "key": "HydPump24|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.104903,
+   "built": 2035,
+   "charge": 2027.01,
+   "key": "HydPump24|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2035,
+   "charge": 0.03,
+   "key": "HydPump48|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.13429,
+   "built": 2035,
+   "charge": 1744.57,
+   "key": "HydPump48|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.131354,
+   "built": 2035,
+   "charge": 1794.87,
+   "key": "HydPump48|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.122941,
+   "built": 2035,
+   "charge": 1751.73,
+   "key": "HydPump48|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.124709,
+   "built": 2035,
+   "charge": 1763.44,
+   "key": "HydPump48|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.117592,
+   "built": 2035,
+   "charge": 1598.39,
+   "key": "HydPump48|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.125793,
+   "built": 2035,
+   "charge": 1763.05,
+   "key": "HydPump48|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.116165,
+   "built": 2035,
+   "charge": 1841.62,
+   "key": "HydPump48|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.126335,
+   "built": 2035,
+   "charge": 1791.92,
+   "key": "HydPump48|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.124205,
+   "built": 2035,
+   "charge": 1769.84,
+   "key": "HydPump48|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.008728,
+   "built": 2035,
+   "charge": 145.09,
+   "key": "HydPump48|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.106582,
+   "built": 2035,
+   "charge": 1539.71,
+   "key": "HydPump48|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.123422,
+   "built": 2035,
+   "charge": 1764.21,
+   "key": "HydPump48|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.114115,
+   "built": 2035,
+   "charge": 1626.68,
+   "key": "HydPump48|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.125791,
+   "built": 2035,
+   "charge": 1770.84,
+   "key": "HydPump48|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.003412,
+   "built": 2035,
+   "charge": 217.58,
+   "key": "CNSW|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1.8e-05,
+   "built": 2035,
+   "charge": 1.0,
+   "key": "CNSW|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.002003,
+   "built": 2035,
+   "charge": 49.01,
+   "key": "CNSW|SNW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 953.209741,
+   "built": 2035,
+   "charge": 28394086.87,
+   "key": "CQ|GG",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000219,
+   "built": 2035,
+   "charge": 14.21,
+   "key": "CQ|NQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.2e-05,
+   "built": 2035,
+   "charge": 1.26,
+   "key": "CQ|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000302,
+   "built": 2035,
+   "charge": 26.37,
+   "key": "CSA|NSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000252,
+   "built": 2035,
+   "charge": 25.73,
+   "key": "CSA|SESA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000315,
+   "built": 2035,
+   "charge": 24.48,
+   "key": "CSA|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000338,
+   "built": 2035,
+   "charge": 26.27,
+   "key": "CSA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 953.209741,
+   "built": 2035,
+   "charge": 28394086.87,
+   "key": "GG|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000651,
+   "built": 2035,
+   "charge": 50.59,
+   "key": "MEL|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.6e-05,
+   "built": 2035,
+   "charge": 0.39,
+   "key": "MEL|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.003412,
+   "built": 2035,
+   "charge": 217.58,
+   "key": "NNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000459,
+   "built": 2035,
+   "charge": 65.59,
+   "key": "NNSW|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000219,
+   "built": 2035,
+   "charge": 14.21,
+   "key": "NQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000302,
+   "built": 2035,
+   "charge": 26.37,
+   "key": "NSA|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000252,
+   "built": 2035,
+   "charge": 25.73,
+   "key": "SESA|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000114,
+   "built": 2035,
+   "charge": 6.36,
+   "key": "SESA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000651,
+   "built": 2035,
+   "charge": 50.59,
+   "key": "SEV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000351,
+   "built": 2035,
+   "charge": 73.18,
+   "key": "SEV|TAS",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 1.8e-05,
+   "built": 2035,
+   "charge": 1.0,
+   "key": "SNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000315,
+   "built": 2035,
+   "charge": 24.48,
+   "key": "SNSW|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.002003,
+   "built": 2035,
+   "charge": 49.01,
+   "key": "SNW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.2e-05,
+   "built": 2035,
+   "charge": 1.26,
+   "key": "SQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000459,
+   "built": 2035,
+   "charge": 65.59,
+   "key": "SQ|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000351,
+   "built": 2035,
+   "charge": 73.18,
+   "key": "TAS|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000338,
+   "built": 2035,
+   "charge": 26.27,
+   "key": "WNV|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.6e-05,
+   "built": 2035,
+   "charge": 0.39,
+   "key": "WNV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000114,
+   "built": 2035,
+   "charge": 6.36,
+   "key": "WNV|SESA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.005016,
+   "built": 2040,
+   "charge": 1406.89,
+   "key": "CCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.009838,
+   "built": 2040,
+   "charge": 2728.77,
+   "key": "CCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.8e-05,
+   "built": 2040,
+   "charge": 7.4,
+   "key": "CCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000353,
+   "built": 2040,
+   "charge": 97.91,
+   "key": "CCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.014819,
+   "built": 2040,
+   "charge": 4162.77,
+   "key": "CCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000114,
+   "built": 2040,
+   "charge": 32.52,
+   "key": "CCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001209,
+   "built": 2040,
+   "charge": 322.21,
+   "key": "CCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 173.459056,
+   "built": 2040,
+   "charge": 50783094.83,
+   "key": "CCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1459.875575,
+   "built": 2040,
+   "charge": 406202398.57,
+   "key": "CCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003438,
+   "built": 2040,
+   "charge": 970.11,
+   "key": "CCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 4e-06,
+   "built": 2040,
+   "charge": 1.11,
+   "key": "CCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000152,
+   "built": 2040,
+   "charge": 42.67,
+   "key": "CCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001566,
+   "built": 2040,
+   "charge": 435.73,
+   "key": "CCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000653,
+   "built": 2040,
+   "charge": 116.5,
+   "key": "OCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00094,
+   "built": 2040,
+   "charge": 167.08,
+   "key": "OCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.6e-05,
+   "built": 2040,
+   "charge": 6.16,
+   "key": "OCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006952,
+   "built": 2040,
+   "charge": 1235.7,
+   "key": "OCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 354.496514,
+   "built": 2040,
+   "charge": 62368630.4,
+   "key": "OCGTgas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00344,
+   "built": 2040,
+   "charge": 614.34,
+   "key": "OCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2.7e-05,
+   "built": 2040,
+   "charge": 4.9,
+   "key": "OCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.021876,
+   "built": 2040,
+   "charge": 3773.4,
+   "key": "OCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.038744,
+   "built": 2040,
+   "charge": 7173.92,
+   "key": "OCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.3e-05,
+   "built": 2040,
+   "charge": 11.08,
+   "key": "OCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000607,
+   "built": 2040,
+   "charge": 108.74,
+   "key": "OCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000627,
+   "built": 2040,
+   "charge": 110.75,
+   "key": "OCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00308,
+   "built": 2040,
+   "charge": 534.82,
+   "key": "OCGTgas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002504,
+   "built": 2040,
+   "charge": 440.54,
+   "key": "OCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000466,
+   "built": 2040,
+   "charge": 129.05,
+   "key": "RecipGas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000416,
+   "built": 2040,
+   "charge": 115.93,
+   "key": "RecipGas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 6.5e-05,
+   "built": 2040,
+   "charge": 18.11,
+   "key": "RecipGas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003159,
+   "built": 2040,
+   "charge": 880.33,
+   "key": "RecipGas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.012669,
+   "built": 2040,
+   "charge": 3480.64,
+   "key": "RecipGas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002385,
+   "built": 2040,
+   "charge": 660.49,
+   "key": "RecipGas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.3e-05,
+   "built": 2040,
+   "charge": 9.2,
+   "key": "RecipGas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.005429,
+   "built": 2040,
+   "charge": 1512.92,
+   "key": "RecipGas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.015233,
+   "built": 2040,
+   "charge": 4245.05,
+   "key": "RecipGas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001896,
+   "built": 2040,
+   "charge": 520.9,
+   "key": "RecipGas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000238,
+   "built": 2040,
+   "charge": 65.91,
+   "key": "RecipGas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.004625,
+   "built": 2040,
+   "charge": 1280.82,
+   "key": "RecipGas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000862,
+   "built": 2040,
+   "charge": 240.22,
+   "key": "RecipGas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00188,
+   "built": 2040,
+   "charge": 516.5,
+   "key": "RecipGas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000476,
+   "built": 2040,
+   "charge": 152.47,
+   "key": "RecipH2|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000135,
+   "built": 2040,
+   "charge": 43.48,
+   "key": "RecipH2|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000124,
+   "built": 2040,
+   "charge": 39.93,
+   "key": "RecipH2|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001096,
+   "built": 2040,
+   "charge": 352.95,
+   "key": "RecipH2|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000561,
+   "built": 2040,
+   "charge": 178.47,
+   "key": "RecipH2|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000594,
+   "built": 2040,
+   "charge": 190.26,
+   "key": "RecipH2|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.004384,
+   "built": 2040,
+   "charge": 1411.81,
+   "key": "RecipH2|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000145,
+   "built": 2040,
+   "charge": 46.7,
+   "key": "RecipH2|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000494,
+   "built": 2040,
+   "charge": 159.09,
+   "key": "RecipH2|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000504,
+   "built": 2040,
+   "charge": 160.34,
+   "key": "RecipH2|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000312,
+   "built": 2040,
+   "charge": 99.94,
+   "key": "RecipH2|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001925,
+   "built": 2040,
+   "charge": 616.6,
+   "key": "RecipH2|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000751,
+   "built": 2040,
+   "charge": 241.85,
+   "key": "RecipH2|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000152,
+   "built": 2040,
+   "charge": 49.08,
+   "key": "RecipH2|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 4.8e-05,
+   "built": 2040,
+   "charge": 15.27,
+   "key": "RecipH2|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00661,
+   "built": 2040,
+   "charge": 1099.43,
+   "key": "SolLargePV|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 380.731116,
+   "built": 2040,
+   "charge": 58884976.06,
+   "key": "SolLargePV|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 95.194913,
+   "built": 2040,
+   "charge": 14298391.41,
+   "key": "SolLargePV|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 373.143863,
+   "built": 2040,
+   "charge": 56337880.46,
+   "key": "SolLargePV|NSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.003501,
+   "built": 2040,
+   "charge": 608.43,
+   "key": "SolLargePV|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 5.6e-05,
+   "built": 2040,
+   "charge": 8.59,
+   "key": "SolLargePV|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1.7e-05,
+   "built": 2040,
+   "charge": 3.08,
+   "key": "SolLargePV|TAS",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 5e-06,
+   "built": 2040,
+   "charge": 0.83,
+   "key": "SolLargePV|WNV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.018668,
+   "built": 2040,
+   "charge": 11311.46,
+   "key": "USCBlack|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 335.960349,
+   "built": 2040,
+   "charge": 204150910.5,
+   "key": "USCBlack|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.086954,
+   "built": 2040,
+   "charge": 52687.85,
+   "key": "USCBlack|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 2.4e-05,
+   "built": 2040,
+   "charge": 14.58,
+   "key": "USCBlack|NQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.002325,
+   "built": 2040,
+   "charge": 1408.78,
+   "key": "USCBlack|SNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 996.831285,
+   "built": 2040,
+   "charge": 604007825.7,
+   "key": "USCBlack|SNW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1026.386586,
+   "built": 2040,
+   "charge": 623697875.9,
+   "key": "USCBlack|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000183,
+   "built": 2040,
+   "charge": 212.47,
+   "key": "USCBlackCCS|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 2829.543501,
+   "built": 2040,
+   "charge": 887304820.78,
+   "key": "WindOn|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1294.117312,
+   "built": 2040,
+   "charge": 386822336.14,
+   "key": "WindOn|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 615.746199,
+   "built": 2040,
+   "charge": 187946880.94,
+   "key": "WindOn|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1208.398847,
+   "built": 2040,
+   "charge": 402260025.94,
+   "key": "WindOn|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1.287924,
+   "built": 2040,
+   "charge": 402288.24,
+   "key": "WindOn|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00034,
+   "built": 2040,
+   "charge": 104.27,
+   "key": "WindOn|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2775.81513,
+   "built": 2040,
+   "charge": 909863349.91,
+   "key": "WindOn|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1123.383658,
+   "built": 2040,
+   "charge": 335748116.15,
+   "key": "WindOn|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 4.7e-05,
+   "built": 2040,
+   "charge": 14.97,
+   "key": "WindOn|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 819.585555,
+   "built": 2040,
+   "charge": 252648984.67,
+   "key": "WindOn|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000462,
+   "built": 2040,
+   "charge": 22.24,
+   "key": "BattStor02|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.00241,
+   "built": 2040,
+   "charge": 115.16,
+   "key": "BattStor02|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1198.231004,
+   "built": 2040,
+   "charge": 55085569.53,
+   "key": "BattStor02|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 389.823935,
+   "built": 2040,
+   "charge": 18627010.17,
+   "key": "BattStor02|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000164,
+   "built": 2040,
+   "charge": 7.88,
+   "key": "BattStor02|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000546,
+   "built": 2040,
+   "charge": 25.96,
+   "key": "BattStor02|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.012081,
+   "built": 2040,
+   "charge": 584.44,
+   "key": "BattStor02|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 327.384108,
+   "built": 2040,
+   "charge": 15522453.86,
+   "key": "BattStor02|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 246.230636,
+   "built": 2040,
+   "charge": 12193490.86,
+   "key": "BattStor02|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000399,
+   "built": 2040,
+   "charge": 19.16,
+   "key": "BattStor02|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000272,
+   "built": 2040,
+   "charge": 13.07,
+   "key": "BattStor02|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000407,
+   "built": 2040,
+   "charge": 19.08,
+   "key": "BattStor02|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 446.890825,
+   "built": 2040,
+   "charge": 20807637.87,
+   "key": "BattStor02|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000185,
+   "built": 2040,
+   "charge": 8.88,
+   "key": "BattStor02|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000923,
+   "built": 2040,
+   "charge": 31.68,
+   "key": "BattStor04|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.278164,
+   "built": 2040,
+   "charge": 9429.71,
+   "key": "BattStor04|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.206633,
+   "built": 2040,
+   "charge": 6746.16,
+   "key": "BattStor04|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.296568,
+   "built": 2040,
+   "charge": 10053.61,
+   "key": "BattStor04|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001697,
+   "built": 2040,
+   "charge": 57.26,
+   "key": "BattStor04|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.068323,
+   "built": 2040,
+   "charge": 2309.95,
+   "key": "BattStor04|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1092.011204,
+   "built": 2040,
+   "charge": 37310130.48,
+   "key": "BattStor04|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.217295,
+   "built": 2040,
+   "charge": 7364.8,
+   "key": "BattStor04|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.395324,
+   "built": 2040,
+   "charge": 13799.66,
+   "key": "BattStor04|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000952,
+   "built": 2040,
+   "charge": 32.12,
+   "key": "BattStor04|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.014889,
+   "built": 2040,
+   "charge": 508.59,
+   "key": "BattStor04|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.01645,
+   "built": 2040,
+   "charge": 547.63,
+   "key": "BattStor04|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2510.704617,
+   "built": 2040,
+   "charge": 82919372.8,
+   "key": "BattStor04|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.014459,
+   "built": 2040,
+   "charge": 480.44,
+   "key": "BattStor04|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000223,
+   "built": 2040,
+   "charge": 7.52,
+   "key": "BattStor04|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.024359,
+   "built": 2040,
+   "charge": 648.82,
+   "key": "BattStor08|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.187755,
+   "built": 2040,
+   "charge": 4917.82,
+   "key": "BattStor08|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.165179,
+   "built": 2040,
+   "charge": 4167.64,
+   "key": "BattStor08|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.233867,
+   "built": 2040,
+   "charge": 6125.62,
+   "key": "BattStor08|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.01352,
+   "built": 2040,
+   "charge": 349.58,
+   "key": "BattStor08|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001741,
+   "built": 2040,
+   "charge": 45.57,
+   "key": "BattStor08|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.449531,
+   "built": 2040,
+   "charge": 11825.26,
+   "key": "BattStor08|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.17586,
+   "built": 2040,
+   "charge": 4633.29,
+   "key": "BattStor08|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.277796,
+   "built": 2040,
+   "charge": 7456.84,
+   "key": "BattStor08|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.007926,
+   "built": 2040,
+   "charge": 204.94,
+   "key": "BattStor08|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001455,
+   "built": 2040,
+   "charge": 38.49,
+   "key": "BattStor08|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.02713,
+   "built": 2040,
+   "charge": 698.57,
+   "key": "BattStor08|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.41649,
+   "built": 2040,
+   "charge": 10621.93,
+   "key": "BattStor08|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.023548,
+   "built": 2040,
+   "charge": 598.43,
+   "key": "BattStor08|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.010978,
+   "built": 2040,
+   "charge": 283.85,
+   "key": "BattStor08|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.010686,
+   "built": 2040,
+   "charge": 374.49,
+   "key": "HydPump10|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.020878,
+   "built": 2040,
+   "charge": 705.05,
+   "key": "HydPump10|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.02435,
+   "built": 2040,
+   "charge": 794.11,
+   "key": "HydPump10|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.028363,
+   "built": 2040,
+   "charge": 963.71,
+   "key": "HydPump10|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002851,
+   "built": 2040,
+   "charge": 96.15,
+   "key": "HydPump10|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.028366,
+   "built": 2040,
+   "charge": 994.19,
+   "key": "HydPump10|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000201,
+   "built": 2040,
+   "charge": 7.29,
+   "key": "HydPump10|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.021673,
+   "built": 2040,
+   "charge": 751.34,
+   "key": "HydPump10|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.028541,
+   "built": 2040,
+   "charge": 965.45,
+   "key": "HydPump10|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001176,
+   "built": 2040,
+   "charge": 39.96,
+   "key": "HydPump10|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.009604,
+   "built": 2040,
+   "charge": 364.96,
+   "key": "HydPump10|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.011479,
+   "built": 2040,
+   "charge": 395.34,
+   "key": "HydPump10|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001323,
+   "built": 2040,
+   "charge": 41.39,
+   "key": "HydPump10|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.010872,
+   "built": 2040,
+   "charge": 369.57,
+   "key": "HydPump10|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002305,
+   "built": 2040,
+   "charge": 76.01,
+   "key": "HydPump10|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.033168,
+   "built": 2040,
+   "charge": 696.46,
+   "key": "HydPump24|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.036638,
+   "built": 2040,
+   "charge": 757.34,
+   "key": "HydPump24|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.058016,
+   "built": 2040,
+   "charge": 1194.07,
+   "key": "HydPump24|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.040884,
+   "built": 2040,
+   "charge": 858.63,
+   "key": "HydPump24|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.029505,
+   "built": 2040,
+   "charge": 615.04,
+   "key": "HydPump24|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.054201,
+   "built": 2040,
+   "charge": 1152.47,
+   "key": "HydPump24|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.044398,
+   "built": 2040,
+   "charge": 932.29,
+   "key": "HydPump24|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.051861,
+   "built": 2040,
+   "charge": 1147.75,
+   "key": "HydPump24|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.057479,
+   "built": 2040,
+   "charge": 1201.78,
+   "key": "HydPump24|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.025599,
+   "built": 2040,
+   "charge": 537.65,
+   "key": "HydPump24|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.030735,
+   "built": 2040,
+   "charge": 690.1,
+   "key": "HydPump24|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.033292,
+   "built": 2040,
+   "charge": 708.71,
+   "key": "HydPump24|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.040497,
+   "built": 2040,
+   "charge": 832.23,
+   "key": "HydPump24|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.033081,
+   "built": 2040,
+   "charge": 695.05,
+   "key": "HydPump24|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.030942,
+   "built": 2040,
+   "charge": 603.78,
+   "key": "HydPump24|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001666,
+   "built": 2040,
+   "charge": 24.38,
+   "key": "HydPump48|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.050696,
+   "built": 2040,
+   "charge": 663.61,
+   "key": "HydPump48|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.073108,
+   "built": 2040,
+   "charge": 1006.6,
+   "key": "HydPump48|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.048768,
+   "built": 2040,
+   "charge": 700.19,
+   "key": "HydPump48|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.050032,
+   "built": 2040,
+   "charge": 712.88,
+   "key": "HydPump48|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.072213,
+   "built": 2040,
+   "charge": 989.06,
+   "key": "HydPump48|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.054388,
+   "built": 2040,
+   "charge": 768.1,
+   "key": "HydPump48|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.057218,
+   "built": 2040,
+   "charge": 914.07,
+   "key": "HydPump48|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.074122,
+   "built": 2040,
+   "charge": 1059.38,
+   "key": "HydPump48|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.044713,
+   "built": 2040,
+   "charge": 642.0,
+   "key": "HydPump48|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00737,
+   "built": 2040,
+   "charge": 123.46,
+   "key": "HydPump48|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.046979,
+   "built": 2040,
+   "charge": 683.86,
+   "key": "HydPump48|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.046996,
+   "built": 2040,
+   "charge": 676.91,
+   "key": "HydPump48|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.054202,
+   "built": 2040,
+   "charge": 778.54,
+   "key": "HydPump48|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.048091,
+   "built": 2040,
+   "charge": 682.18,
+   "key": "HydPump48|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000447,
+   "built": 2040,
+   "charge": 29.38,
+   "key": "CNSW|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 6.4e-05,
+   "built": 2040,
+   "charge": 3.71,
+   "key": "CNSW|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 8.4e-05,
+   "built": 2040,
+   "charge": 2.21,
+   "key": "CNSW|SNW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 622.794221,
+   "built": 2040,
+   "charge": 19279926.21,
+   "key": "CQ|GG",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000933,
+   "built": 2040,
+   "charge": 63.61,
+   "key": "CQ|NQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000312,
+   "built": 2040,
+   "charge": 18.62,
+   "key": "CQ|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000122,
+   "built": 2040,
+   "charge": 11.25,
+   "key": "CSA|NSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 4.4e-05,
+   "built": 2040,
+   "charge": 4.76,
+   "key": "CSA|SESA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000658,
+   "built": 2040,
+   "charge": 53.56,
+   "key": "CSA|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 219.736116,
+   "built": 2040,
+   "charge": 17885088.08,
+   "key": "CSA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 622.794221,
+   "built": 2040,
+   "charge": 19279926.21,
+   "key": "GG|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.00366,
+   "built": 2040,
+   "charge": 297.9,
+   "key": "MEL|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 9.9e-05,
+   "built": 2040,
+   "charge": 1.57,
+   "key": "MEL|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000447,
+   "built": 2040,
+   "charge": 29.38,
+   "key": "NNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000933,
+   "built": 2040,
+   "charge": 63.61,
+   "key": "NQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000122,
+   "built": 2040,
+   "charge": 11.25,
+   "key": "NSA|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 4.4e-05,
+   "built": 2040,
+   "charge": 4.76,
+   "key": "SESA|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.00011,
+   "built": 2040,
+   "charge": 6.4,
+   "key": "SESA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.00366,
+   "built": 2040,
+   "charge": 297.9,
+   "key": "SEV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 6.4e-05,
+   "built": 2040,
+   "charge": 3.71,
+   "key": "SNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000658,
+   "built": 2040,
+   "charge": 53.56,
+   "key": "SNSW|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 3.4e-05,
+   "built": 2040,
+   "charge": 6.27,
+   "key": "SNSW|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 8.4e-05,
+   "built": 2040,
+   "charge": 2.21,
+   "key": "SNW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000312,
+   "built": 2040,
+   "charge": 18.62,
+   "key": "SQ|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 219.736116,
+   "built": 2040,
+   "charge": 17885088.08,
+   "key": "WNV|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 9.9e-05,
+   "built": 2040,
+   "charge": 1.57,
+   "key": "WNV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.00011,
+   "built": 2040,
+   "charge": 6.4,
+   "key": "WNV|SESA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 3.4e-05,
+   "built": 2040,
+   "charge": 6.27,
+   "key": "WNV|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.004605,
+   "built": 2045,
+   "charge": 1295.42,
+   "key": "CCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.022481,
+   "built": 2045,
+   "charge": 6253.75,
+   "key": "CCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2045,
+   "charge": 0.27,
+   "key": "CCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000263,
+   "built": 2045,
+   "charge": 73.16,
+   "key": "CCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.102809,
+   "built": 2045,
+   "charge": 28965.17,
+   "key": "CCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1e-06,
+   "built": 2045,
+   "charge": 0.29,
+   "key": "CCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00015,
+   "built": 2045,
+   "charge": 44.05,
+   "key": "CCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.1e-05,
+   "built": 2045,
+   "charge": 8.65,
+   "key": "CCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.032174,
+   "built": 2045,
+   "charge": 9105.52,
+   "key": "CCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.015483,
+   "built": 2045,
+   "charge": 4303.96,
+   "key": "CCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.015424,
+   "built": 2045,
+   "charge": 4165.57,
+   "key": "CCGTgas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000119,
+   "built": 2045,
+   "charge": 33.5,
+   "key": "CCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000122,
+   "built": 2045,
+   "charge": 34.05,
+   "key": "CCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000984,
+   "built": 2045,
+   "charge": 175.85,
+   "key": "OCGTgas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.007442,
+   "built": 2045,
+   "charge": 1324.98,
+   "key": "OCGTgas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000102,
+   "built": 2045,
+   "charge": 17.49,
+   "key": "OCGTgas|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1045.431154,
+   "built": 2045,
+   "charge": 186128970.7,
+   "key": "OCGTgas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 763.888206,
+   "built": 2045,
+   "charge": 134624418.51,
+   "key": "OCGTgas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 89.063137,
+   "built": 2045,
+   "charge": 15932279.26,
+   "key": "OCGTgas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.029588,
+   "built": 2045,
+   "charge": 5380.18,
+   "key": "OCGTgas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 16.369558,
+   "built": 2045,
+   "charge": 2828143.31,
+   "key": "OCGTgas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.006594,
+   "built": 2045,
+   "charge": 1223.04,
+   "key": "OCGTgas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 3.3e-05,
+   "built": 2045,
+   "charge": 5.82,
+   "key": "OCGTgas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.003744,
+   "built": 2045,
+   "charge": 671.84,
+   "key": "OCGTgas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 9.8e-05,
+   "built": 2045,
+   "charge": 17.34,
+   "key": "OCGTgas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.011847,
+   "built": 2045,
+   "charge": 2060.47,
+   "key": "OCGTgas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2e-06,
+   "built": 2045,
+   "charge": 0.36,
+   "key": "OCGTgas|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00053,
+   "built": 2045,
+   "charge": 93.4,
+   "key": "OCGTgas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00086,
+   "built": 2045,
+   "charge": 238.72,
+   "key": "RecipGas|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001256,
+   "built": 2045,
+   "charge": 350.83,
+   "key": "RecipGas|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.002238,
+   "built": 2045,
+   "charge": 625.12,
+   "key": "RecipGas|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00186,
+   "built": 2045,
+   "charge": 512.21,
+   "key": "RecipGas|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000846,
+   "built": 2045,
+   "charge": 234.83,
+   "key": "RecipGas|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001059,
+   "built": 2045,
+   "charge": 295.8,
+   "key": "RecipGas|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001743,
+   "built": 2045,
+   "charge": 486.86,
+   "key": "RecipGas|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.017312,
+   "built": 2045,
+   "charge": 4835.63,
+   "key": "RecipGas|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001432,
+   "built": 2045,
+   "charge": 394.35,
+   "key": "RecipGas|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000403,
+   "built": 2045,
+   "charge": 111.87,
+   "key": "RecipGas|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00023,
+   "built": 2045,
+   "charge": 63.84,
+   "key": "RecipGas|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001397,
+   "built": 2045,
+   "charge": 390.21,
+   "key": "RecipGas|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.001131,
+   "built": 2045,
+   "charge": 311.46,
+   "key": "RecipGas|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000137,
+   "built": 2045,
+   "charge": 44.01,
+   "key": "RecipH2|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.0002,
+   "built": 2045,
+   "charge": 64.59,
+   "key": "RecipH2|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000283,
+   "built": 2045,
+   "charge": 91.4,
+   "key": "RecipH2|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000359,
+   "built": 2045,
+   "charge": 115.94,
+   "key": "RecipH2|GG",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000327,
+   "built": 2045,
+   "charge": 104.33,
+   "key": "RecipH2|MEL",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000161,
+   "built": 2045,
+   "charge": 51.72,
+   "key": "RecipH2|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000574,
+   "built": 2045,
+   "charge": 185.38,
+   "key": "RecipH2|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00043,
+   "built": 2045,
+   "charge": 138.87,
+   "key": "RecipH2|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000197,
+   "built": 2045,
+   "charge": 63.62,
+   "key": "RecipH2|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000287,
+   "built": 2045,
+   "charge": 91.57,
+   "key": "RecipH2|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.00029,
+   "built": 2045,
+   "charge": 93.16,
+   "key": "RecipH2|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000609,
+   "built": 2045,
+   "charge": 195.63,
+   "key": "RecipH2|SNW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000262,
+   "built": 2045,
+   "charge": 84.61,
+   "key": "RecipH2|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000148,
+   "built": 2045,
+   "charge": 47.93,
+   "key": "RecipH2|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000209,
+   "built": 2045,
+   "charge": 66.68,
+   "key": "RecipH2|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 851.137467,
+   "built": 2045,
+   "charge": 131518057.85,
+   "key": "SolLargePV|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 4448.0924,
+   "built": 2045,
+   "charge": 638316363.47,
+   "key": "SolLargePV|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 814.820894,
+   "built": 2045,
+   "charge": 114455009.89,
+   "key": "SolLargePV|NSA",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.001051,
+   "built": 2045,
+   "charge": 169.7,
+   "key": "SolLargePV|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000174,
+   "built": 2045,
+   "charge": 24.73,
+   "key": "SolLargePV|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1.8e-05,
+   "built": 2045,
+   "charge": 3.03,
+   "key": "SolLargePV|TAS",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1e-05,
+   "built": 2045,
+   "charge": 1.53,
+   "key": "SolLargePV|WNV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.003032,
+   "built": 2045,
+   "charge": 1843.05,
+   "key": "USCBlack|CNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000118,
+   "built": 2045,
+   "charge": 71.93,
+   "key": "USCBlack|CQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.00272,
+   "built": 2045,
+   "charge": 1653.39,
+   "key": "USCBlack|NNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 8.2e-05,
+   "built": 2045,
+   "charge": 49.99,
+   "key": "USCBlack|NQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.01256,
+   "built": 2045,
+   "charge": 7634.79,
+   "key": "USCBlack|SNSW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.001717,
+   "built": 2045,
+   "charge": 1043.7,
+   "key": "USCBlack|SNW",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.001485,
+   "built": 2045,
+   "charge": 905.26,
+   "key": "USCBlack|SQ",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 0.000218,
+   "built": 2045,
+   "charge": 252.69,
+   "key": "USCBlackCCS|SEV",
+   "kind": "gen",
+   "life": 30.0
+  },
+  {
+   "amount": 1051.98648,
+   "built": 2045,
+   "charge": 324881409.81,
+   "key": "WindOn|CNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 670.821359,
+   "built": 2045,
+   "charge": 205734764.48,
+   "key": "WindOn|CQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 283.751293,
+   "built": 2045,
+   "charge": 83505858.67,
+   "key": "WindOn|CSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 307.252101,
+   "built": 2045,
+   "charge": 92304217.06,
+   "key": "WindOn|NNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 280.282671,
+   "built": 2045,
+   "charge": 91956786.53,
+   "key": "WindOn|NQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 334.450809,
+   "built": 2045,
+   "charge": 102856047.08,
+   "key": "WindOn|NSA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000475,
+   "built": 2045,
+   "charge": 160.52,
+   "key": "WindOn|SESA",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 558.594646,
+   "built": 2045,
+   "charge": 168767341.23,
+   "key": "WindOn|SEV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 1455.18853,
+   "built": 2045,
+   "charge": 469706606.07,
+   "key": "WindOn|SNSW",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2137.558171,
+   "built": 2045,
+   "charge": 628895348.37,
+   "key": "WindOn|SQ",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 37.5284,
+   "built": 2045,
+   "charge": 11771303.34,
+   "key": "WindOn|TAS",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 2376.614959,
+   "built": 2045,
+   "charge": 721402531.58,
+   "key": "WindOn|WNV",
+   "kind": "gen",
+   "life": 25.0
+  },
+  {
+   "amount": 0.000331,
+   "built": 2045,
+   "charge": 15.22,
+   "key": "BattStor02|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001108,
+   "built": 2045,
+   "charge": 50.64,
+   "key": "BattStor02|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.034085,
+   "built": 2045,
+   "charge": 1499.7,
+   "key": "BattStor02|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000138,
+   "built": 2045,
+   "charge": 6.34,
+   "key": "BattStor02|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.7e-05,
+   "built": 2045,
+   "charge": 0.77,
+   "key": "BattStor02|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000679,
+   "built": 2045,
+   "charge": 31.41,
+   "key": "BattStor02|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 754.70016,
+   "built": 2045,
+   "charge": 34229367.77,
+   "key": "BattStor02|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001056,
+   "built": 2045,
+   "charge": 49.99,
+   "key": "BattStor02|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 5e-06,
+   "built": 2045,
+   "charge": 0.23,
+   "key": "BattStor02|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.002246,
+   "built": 2045,
+   "charge": 103.1,
+   "key": "BattStor02|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000418,
+   "built": 2045,
+   "charge": 18.73,
+   "key": "BattStor02|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1975.130183,
+   "built": 2045,
+   "charge": 87997071.86,
+   "key": "BattStor02|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000154,
+   "built": 2045,
+   "charge": 6.99,
+   "key": "BattStor02|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000243,
+   "built": 2045,
+   "charge": 11.17,
+   "key": "BattStor02|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000859,
+   "built": 2045,
+   "charge": 28.17,
+   "key": "BattStor04|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.473109,
+   "built": 2045,
+   "charge": 47765.34,
+   "key": "BattStor04|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.770692,
+   "built": 2045,
+   "charge": 24082.04,
+   "key": "BattStor04|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.086203,
+   "built": 2045,
+   "charge": 2795.12,
+   "key": "BattStor04|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.103009,
+   "built": 2045,
+   "charge": 3325.95,
+   "key": "BattStor04|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.131864,
+   "built": 2045,
+   "charge": 4261.52,
+   "key": "BattStor04|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000437,
+   "built": 2045,
+   "charge": 14.28,
+   "key": "BattStor04|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.553076,
+   "built": 2045,
+   "charge": 50348.42,
+   "key": "BattStor04|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.4975,
+   "built": 2045,
+   "charge": 16602.81,
+   "key": "BattStor04|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000867,
+   "built": 2045,
+   "charge": 27.99,
+   "key": "BattStor04|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.021075,
+   "built": 2045,
+   "charge": 688.02,
+   "key": "BattStor04|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.044069,
+   "built": 2045,
+   "charge": 1402.69,
+   "key": "BattStor04|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.022481,
+   "built": 2045,
+   "charge": 710.47,
+   "key": "BattStor04|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.005928,
+   "built": 2045,
+   "charge": 188.54,
+   "key": "BattStor04|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000574,
+   "built": 2045,
+   "charge": 18.53,
+   "key": "BattStor04|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.054872,
+   "built": 2045,
+   "charge": 1395.09,
+   "key": "BattStor08|CNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 13793.413475,
+   "built": 2045,
+   "charge": 345104520.19,
+   "key": "BattStor08|CQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1.229029,
+   "built": 2045,
+   "charge": 29639.18,
+   "key": "BattStor08|CSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.131343,
+   "built": 2045,
+   "charge": 3286.14,
+   "key": "BattStor08|GG",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.092228,
+   "built": 2045,
+   "charge": 2278.96,
+   "key": "BattStor08|MEL",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2361.514628,
+   "built": 2045,
+   "charge": 59023108.54,
+   "key": "BattStor08|NNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 3013.846801,
+   "built": 2045,
+   "charge": 75725078.34,
+   "key": "BattStor08|NQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 2329.260082,
+   "built": 2045,
+   "charge": 58613451.6,
+   "key": "BattStor08|NSA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1033.617962,
+   "built": 2045,
+   "charge": 26491982.91,
+   "key": "BattStor08|SESA",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.047175,
+   "built": 2045,
+   "charge": 1165.7,
+   "key": "BattStor08|SEV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.001593,
+   "built": 2045,
+   "charge": 40.23,
+   "key": "BattStor08|SNSW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.07983,
+   "built": 2045,
+   "charge": 1963.11,
+   "key": "BattStor08|SNW",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 1706.827707,
+   "built": 2045,
+   "charge": 41598614.82,
+   "key": "BattStor08|SQ",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.009392,
+   "built": 2045,
+   "charge": 228.16,
+   "key": "BattStor08|TAS",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.089367,
+   "built": 2045,
+   "charge": 2208.27,
+   "key": "BattStor08|WNV",
+   "kind": "sto",
+   "life": 20.0
+  },
+  {
+   "amount": 0.000321,
+   "built": 2045,
+   "charge": 11.31,
+   "key": "HydPump10|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.00978,
+   "built": 2045,
+   "charge": 332.18,
+   "key": "HydPump10|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.024495,
+   "built": 2045,
+   "charge": 803.44,
+   "key": "HydPump10|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.024114,
+   "built": 2045,
+   "charge": 824.07,
+   "key": "HydPump10|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.022618,
+   "built": 2045,
+   "charge": 767.2,
+   "key": "HydPump10|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.002395,
+   "built": 2045,
+   "charge": 84.43,
+   "key": "HydPump10|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000588,
+   "built": 2045,
+   "charge": 21.45,
+   "key": "HydPump10|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.02034,
+   "built": 2045,
+   "charge": 709.21,
+   "key": "HydPump10|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.020234,
+   "built": 2045,
+   "charge": 688.4,
+   "key": "HydPump10|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.028147,
+   "built": 2045,
+   "charge": 961.95,
+   "key": "HydPump10|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.018816,
+   "built": 2045,
+   "charge": 719.18,
+   "key": "HydPump10|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.001134,
+   "built": 2045,
+   "charge": 39.28,
+   "key": "HydPump10|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000787,
+   "built": 2045,
+   "charge": 24.76,
+   "key": "HydPump10|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.021815,
+   "built": 2045,
+   "charge": 745.83,
+   "key": "HydPump10|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.008722,
+   "built": 2045,
+   "charge": 289.27,
+   "key": "HydPump10|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.012603,
+   "built": 2045,
+   "charge": 265.93,
+   "key": "HydPump24|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.052911,
+   "built": 2045,
+   "charge": 1099.07,
+   "key": "HydPump24|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.017175,
+   "built": 2045,
+   "charge": 355.22,
+   "key": "HydPump24|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.016683,
+   "built": 2045,
+   "charge": 352.09,
+   "key": "HydPump24|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.062232,
+   "built": 2045,
+   "charge": 1303.6,
+   "key": "HydPump24|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.050675,
+   "built": 2045,
+   "charge": 1082.78,
+   "key": "HydPump24|NNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.048186,
+   "built": 2045,
+   "charge": 1016.79,
+   "key": "HydPump24|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.015535,
+   "built": 2045,
+   "charge": 345.5,
+   "key": "HydPump24|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.045624,
+   "built": 2045,
+   "charge": 958.59,
+   "key": "HydPump24|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.034217,
+   "built": 2045,
+   "charge": 722.17,
+   "key": "HydPump24|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.019997,
+   "built": 2045,
+   "charge": 451.2,
+   "key": "HydPump24|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.014555,
+   "built": 2045,
+   "charge": 311.36,
+   "key": "HydPump24|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.018267,
+   "built": 2045,
+   "charge": 377.23,
+   "key": "HydPump24|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.073831,
+   "built": 2045,
+   "charge": 1558.84,
+   "key": "HydPump24|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.023274,
+   "built": 2045,
+   "charge": 456.37,
+   "key": "HydPump24|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.000855,
+   "built": 2045,
+   "charge": 12.61,
+   "key": "HydPump48|CNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.017361,
+   "built": 2045,
+   "charge": 228.97,
+   "key": "HydPump48|CQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.098099,
+   "built": 2045,
+   "charge": 1360.93,
+   "key": "HydPump48|CSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.070709,
+   "built": 2045,
+   "charge": 1022.91,
+   "key": "HydPump48|GG",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.082059,
+   "built": 2045,
+   "charge": 1178.09,
+   "key": "HydPump48|MEL",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.009273,
+   "built": 2045,
+   "charge": 131.95,
+   "key": "HydPump48|NQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.070242,
+   "built": 2045,
+   "charge": 1130.67,
+   "key": "HydPump48|NSA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.098292,
+   "built": 2045,
+   "charge": 1415.48,
+   "key": "HydPump48|SESA",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.099016,
+   "built": 2045,
+   "charge": 1432.49,
+   "key": "HydPump48|SEV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.034603,
+   "built": 2045,
+   "charge": 584.06,
+   "key": "HydPump48|SNSW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.014059,
+   "built": 2045,
+   "charge": 206.21,
+   "key": "HydPump48|SNW",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.059291,
+   "built": 2045,
+   "charge": 860.48,
+   "key": "HydPump48|SQ",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.01882,
+   "built": 2045,
+   "charge": 272.38,
+   "key": "HydPump48|TAS",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 0.055164,
+   "built": 2045,
+   "charge": 788.45,
+   "key": "HydPump48|WNV",
+   "kind": "sto",
+   "life": 40.0
+  },
+  {
+   "amount": 98.595358,
+   "built": 2045,
+   "charge": 6706452.88,
+   "key": "CNSW|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000431,
+   "built": 2045,
+   "charge": 26.15,
+   "key": "CNSW|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 386.146596,
+   "built": 2045,
+   "charge": 12440155.96,
+   "key": "CQ|GG",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000113,
+   "built": 2045,
+   "charge": 11.03,
+   "key": "CSA|NSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 109.362611,
+   "built": 2045,
+   "charge": 9365734.32,
+   "key": "CSA|SNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000671,
+   "built": 2045,
+   "charge": 57.46,
+   "key": "CSA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 386.146596,
+   "built": 2045,
+   "charge": 12440155.96,
+   "key": "GG|CQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.002032,
+   "built": 2045,
+   "charge": 174.02,
+   "key": "MEL|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000631,
+   "built": 2045,
+   "charge": 10.54,
+   "key": "MEL|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 98.595358,
+   "built": 2045,
+   "charge": 6706452.88,
+   "key": "NNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000104,
+   "built": 2045,
+   "charge": 16.31,
+   "key": "NNSW|SQ",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000113,
+   "built": 2045,
+   "charge": 11.03,
+   "key": "NSA|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.8e-05,
+   "built": 2045,
+   "charge": 1.71,
+   "key": "SESA|WNV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.002032,
+   "built": 2045,
+   "charge": 174.02,
+   "key": "SEV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 37.386786,
+   "built": 2045,
+   "charge": 8381120.03,
+   "key": "SEV|TAS",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000431,
+   "built": 2045,
+   "charge": 26.15,
+   "key": "SNSW|CNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 109.362611,
+   "built": 2045,
+   "charge": 9365734.32,
+   "key": "SNSW|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000104,
+   "built": 2045,
+   "charge": 16.31,
+   "key": "SQ|NNSW",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 37.386786,
+   "built": 2045,
+   "charge": 8381120.03,
+   "key": "TAS|SEV",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000671,
+   "built": 2045,
+   "charge": 57.46,
+   "key": "WNV|CSA",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 0.000631,
+   "built": 2045,
+   "charge": 10.54,
+   "key": "WNV|MEL",
+   "kind": "tx",
+   "life": 50.0
+  },
+  {
+   "amount": 2.8e-05,
+   "built": 2045,
+   "charge": 1.71,
+   "key": "WNV|SESA",
+   "kind": "tx",
+   "life": 50.0
+  }
+ ],
+ "model_commit": "74dc836f741a8a3a50b31f902341f0c1b2b85a74",
+ "quantities_sha256": "f0e4db28191f999e1c6afa43a37f09d303334579fce1f13d87eb21c5fbc56107",
+ "scenario": "Ren70",
+ "test": "C19",
+ "this_step_cost": {
+  "BLFossilCapitalCost": 51762.2,
+  "ConnectCost": 325892844.69,
+  "FixedOandM": 398490111.32,
+  "FuelConnectCost": 76152531.49,
+  "IBRCost": 84874873.96,
+  "NuclearCapitalCost": 0.0,
+  "OtherTranCost": 73787520.85,
+  "PeakingCapitalCost": 194966898.85,
+  "REZTranCost": 357751051.81,
+  "StorageCost": 729007759.41,
+  "VRECapitalCost": 2687494742.5,
+  "total": 4928470097.1
+ },
+ "year": 2045
+}
