@@ -535,11 +535,21 @@
     ul.hidden = model.series.length < 2;
   }
   // The line under the chart: the highest, lowest and average of what's shown, and when.
+  // The measure as drawn, with the fuels it's for where it's for some.
+  function measureWords(s) {
+    const some = s.fuels && s.fuels.length && !s.fuels.includes("all");
+    const names = some ? s.fuels.map((f) => (FNAME[f] || f).toLowerCase()).join(" and ") : "";
+    if (s.measure === "fuel" && some) return `Output of ${names}`;
+    if (s.measure === "fuel_share" && some) return `Share of grid-scale output: ${names}`;
+    if (["setters", "built"].includes(s.measure) && some) return `${MEASURES[s.measure].label}: ${names}`;
+    return MEASURES[s.measure].label;
+  }
+
   function sentence() {
     const md = model, s = md.s, where = s.regions.includes("nem") ? "the NEM" : s.regions.map((r) => RNAME[r]).join(", ");
     const span = s.from === s.to ? longDay(s.from) : `${longDay(s.from)} to ${longDay(s.to)}`;
     const time = s.time !== "all" && s.detail ? `, ${TIMES[s.time][0].toLowerCase()}` : "";
-    const head = `${MEASURES[s.measure].label}, ${where}, ${span}${time}.`;
+    const head = `${measureWords(s)}, ${where}, ${span}${time}.`;
     if (md.type === "hist") {
       const v = md.daily, mid = [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
       return `${head} ${num(v.length)} days; half were below ${fmt(md.unit, mid)} and half above.`;
@@ -643,17 +653,28 @@
     const got = window.ChartRead.read(words, marketToday()), c = got.choices, s = defaults();
     const notUsed = got.unused && got.unused.length ? ` Words not used: ${got.unused.join(", ")}.` : "";
     const missedWords = got.missed.length ? ` It can't yet use ${got.missed.join(", ")}.` : "";
-    // Refuse rather than substitute: a place outside the NEM, or no measure at all, draws nothing.
-    if (got.outside || !c.measure) {
-      $("read-as").textContent = got.outside
+    // Refuse rather than substitute: a place outside the NEM, something this page can't draw, or no measure at all,
+    // draws nothing.
+    if (got.outside || got.cant || !c.measure) {
+      const ra = $("read-as");
+      ra.textContent = got.outside
         ? `${got.outside.replace(/\b\w/g, (x) => x.toUpperCase())} isn't part of the NEM, so AEMO's records here don't cover it. Nothing has been drawn.${notUsed}`
+        : got.cant ? `This page can't chart ${got.cant.what} yet, so nothing has been drawn. `
         : `It couldn't tell what to chart from those words, so nothing has been drawn. Name a measure (price, demand, wind, coal, imports, who set the price, what's built) or set the choices below.${notUsed}${missedWords}`;
+      if (got.cant && !got.outside) {
+        const a = document.createElement("a");
+        a.href = got.cant.href; a.textContent = `See ${got.cant.page}`;
+        ra.append(a, ".");
+      }
       $("figure").hidden = true; $("chart-summary").textContent = ""; $("chart-howto").hidden = true; $("chart-csv").parentElement.hidden = true;
       $("chart-status").textContent = "";
       return;
     }
     if (c.measure) s.measure = c.measure;
     if (c.regions) s.regions = c.regions;
+    // No state named: the whole NEM (net imports, which add to about nothing across the NEM: every state).
+    else s.regions = c.measure === "imports" ? [...REGIONS] : ["nem"];
+    const noState = c.regions ? "" : c.measure === "imports" ? " No state was named, so every state is shown." : " No state was named, so the whole NEM is shown.";
     if (c.fuels) s.fuels = c.fuels;
     if (c.period) { s.from = c.period.from; s.to = c.period.to > s.to && c.period.from <= s.to ? s.to : c.period.to; }
     else if (c.group === "year" || c.group === "fy" || c.measure === "built") s.from = c.measure === "built" ? "2011-01-01" : "2010-01-01";
@@ -661,9 +682,10 @@
     if (c.group && GROUPS[c.group]) s.group = c.group;
     if (c.group === "region" && s.regions.length < 2) s.regions = [...REGIONS];
     if (c.type === "hist") s.type = "hist";
-    if (c.type === "compare" && s.regions.length < 2) s.regions = [...REGIONS];
+    // "Compare" with no state named compares the states; with one named, it compares fuels or periods there.
+    if (c.type === "compare" && !c.regions) s.regions = [...REGIONS];
     if (["fuel", "fuel_share"].includes(c.measure) && (!c.fuels || !c.fuels.length)) s.fuels = ["wind"];
-    $("read-as").textContent = `Read as the choices below; change any of them.${missedWords}${notUsed}`;
+    $("read-as").textContent = `Read as the choices below; change any of them.${noState}${missedWords}${notUsed}`;
     state = s;
     fillChoices();
     show();

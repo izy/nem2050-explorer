@@ -12,7 +12,8 @@ const R = require(process.argv[1]);
 const q = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const out = q.questions.map(([text, want]) => {
   const r = R.read(text, q.today), got = r.choices, wrong = [];
-  if (want.refuse) return [text, (r.outside || !got.measure) ? [] : [`drew ${got.measure} instead of refusing`]];
+  if (want.refuse) return [text, (r.outside || r.cant || !got.measure) ? [] : [`drew ${got.measure} instead of refusing`]];
+  if (r.outside || r.cant) return [text, ['refused']];
   for (const [k, v] of Object.entries(want)) {
     const g = k === 'period' ? (got.period ? [got.period.from, got.period.to] : null) : got[k];
     const norm = (x) => JSON.stringify(Array.isArray(x) ? [...x].sort() : x);
