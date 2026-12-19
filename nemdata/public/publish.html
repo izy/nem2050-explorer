@@ -118,14 +118,18 @@
 
     <h2>Taking something down</h2>
     <p>Any file can be taken down by hand and kept down if it turns out to be wrong or shouldn't be public; the next build leaves it out. If you spot a mistake, email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
-  </section>
+      <h2 class="now-h2" id="checks">Automatic checks</h2>
+    <p>Every morning after the update, the files are checked automatically: a sample of days from every region and interconnector, and random days rebuilt from AEMO's raw files with the same code and compared figure by figure.</p>
+    <ul class="checklist" id="audit-checks"><li>Loading the latest check…</li></ul>
+    <p class="muted"><span id="audit-when"></span><a href="/data/audit/latest.json">the latest check</a> (JSON). If a check doesn't pass, the footer of every page here says so until it's put right, and each correction is listed.</p>
+</section>
 </main>
 
 <!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
 <footer class="site-footer">
   <div class="wrap">
     <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
-    <p class="updated" id="updated" data-src="/data/status.json"></p>
+    <p class="updated" id="updated" data-src="/data/status.json" data-audit="/data/audit/latest.json"></p>
     <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
     <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
     <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
