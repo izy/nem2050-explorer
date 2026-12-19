@@ -4,8 +4,17 @@
 //
 // Transport: MCP's streamable HTTP, stateless. A POST carries one JSON-RPC message (or, for older clients, a
 // list of them) and gets JSON back; notifications get 202 with no body. There is no server-sent event stream,
-// so GET and DELETE get 405, as the specification allows. The same per-address limit as the data route
-// applies to each POST.
+// so GET and DELETE get 405, as the specification allows.
+//
+// Limits: each conversation gets a session number when it connects (Mcp-Session-Id, made up on the spot and
+// kept nowhere), which clients send back; 120 requests a minute per session (MCP_SESSION). Anyone can start a
+// new session, so the real protection is 1,200 a minute from one address (MCP_ADDRESS; the data route's
+// SCRAPE where that isn't bound). AI services send many people's questions from the same addresses, which is
+// why the address limit is higher than the data route's.
+//
+// Answers are kept at Cloudflare's edge, keyed by the tool and its arguments, so a repeated question reads
+// no files: for an hour when every file read is a finished month, a minute when it read today's live
+// figures, else 5 minutes.
 //
 // Every tool's answer carries what the figures mean (definitions), the data version (/data/version.json and
 // the built_at of each file read), NEM time, the AEMO credit, and "This shows what happened, as AEMO records
@@ -406,6 +415,17 @@ tool("whats_been_built", "What's been built",
     };
   });
 
+// ---- keeping answers ----
+export const ANSWER_CACHE = 1;  // raise to drop every kept answer at once
+const datedMonth = (file) => { const m = /(?:^|\/)(\d{4}-\d{2})(?:-\d{2})?\.json$/.exec(file); return m ? m[1] : null; };
+export function keepFor(files, now) {
+  if (files.some((f) => f.file.startsWith("/data/live/"))) return 60;
+  const finished = (m) => { const end = new Date(`${m}-01T00:00:00Z`); end.setUTCMonth(end.getUTCMonth() + 1); return Date.parse(`${nemToday(now)}T00:00:00Z`) - end.getTime() > 35 * 864e5; };
+  return files.length && files.every((f) => { const m = datedMonth(f.file); return m && finished(m); }) ? 3600 : 300;
+}
+const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(",")}]` : v && typeof v === "object"
+  ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}` : JSON.stringify(v));
+
 // ---- JSON-RPC ----
 const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
 
@@ -413,19 +433,32 @@ export function toolList() {
   return TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
 }
 
-async function callTool(env, name, args, now) {
+async function callTool(env, name, args, now, ctx) {
+  const edge = typeof caches !== "undefined" ? caches.default : null;
+  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
+  if (edge) {
+    const kept = await edge.match(key);
+    if (kept) return kept.json();
+  }
   const t = TOOL_BY_NAME[name];
   const seen = [];
+  let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
     const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
       data_version: { ...(await dataVersion(env, now)), files_read: seen }, credit: CREDIT, developers: `${SITE_URL}/developers` };
-    return { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
+    result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
+    ttl = keepFor(seen, now);
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
     const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, credit: CREDIT };
-    return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
+    result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
+  if (edge) {
+    const put = edge.put(key, new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } }));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
+  }
+  return result;
 }
 
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
@@ -434,12 +467,13 @@ const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, 
   + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. When you "
   + "pass figures on, give the credit line.";
 
-async function handle(env, msg, now) {
+async function handle(env, msg, now, note, ctx) {
   const id = msg && Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : undefined;
   const reply = (result) => ({ jsonrpc: "2.0", id, result });
   const fail = (code, message) => ({ jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message } });
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request");
   if (id === undefined) return null;  // a notification (initialized, cancelled): nothing to answer
+  if (note) note.what = msg.method === "tools/call" && msg.params && TOOL_BY_NAME[msg.params.name] ? msg.params.name : msg.method;
   switch (msg.method) {
     case "initialize": {
       const asked = msg.params && msg.params.protocolVersion;
@@ -452,7 +486,7 @@ async function handle(env, msg, now) {
       const p = msg.params || {};
       if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}`);
       if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
-      return reply(await callTool(env, p.name, p.arguments, now));
+      return reply(await callTool(env, p.name, p.arguments, now, ctx));
     }
     case "resources/list": return reply({ resources: [] });
     case "prompts/list": return reply({ prompts: [] });
@@ -464,13 +498,21 @@ function json(status, body, extra = {}) {
   return new Response(body == null ? null : JSON.stringify(body), { status, headers: { ...COMMON, ...(body == null ? {} : { "Content-Type": "application/json" }), ...extra } });
 }
 
-export async function serveMcp(request, env, now = Date.now()) {
+const SESSION = /^[A-Za-z0-9._:-]{8,100}$/;
+
+export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = null) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
   if (request.method !== "POST") return new Response("This MCP server answers POST requests (streamable HTTP, no event stream).\n",
     { status: 405, headers: { ...COMMON, Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" } });
-  if (env.SCRAPE) {
-    const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
-    if (!success) return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests: please slow down." } }, { "Retry-After": "60" });
+  const address = env.MCP_ADDRESS || env.SCRAPE;
+  if (address) {
+    const { success } = await address.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    if (!success) { note.limit = "address"; return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests from this address: please slow down." } }, { "Retry-After": "60" }); }
+  }
+  const session = request.headers.get("Mcp-Session-Id");
+  if (session && SESSION.test(session) && env.MCP_SESSION) {
+    const { success } = await env.MCP_SESSION.limit({ key: session });
+    if (!success) { note.limit = "session"; return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests in this conversation: please slow down." } }, { "Retry-After": "60" }); }
   }
   if (!env.SITE) return json(503, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "The data isn't reachable right now." } });
   const text = await request.text();
@@ -479,9 +521,12 @@ export async function serveMcp(request, env, now = Date.now()) {
   try { msg = JSON.parse(text); } catch { return json(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); }
   if (Array.isArray(msg)) {
     if (!msg.length || msg.length > 20) return json(400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } });
-    const out = (await Promise.all(msg.map((m) => handle(env, m, now)))).filter(Boolean);
+    const out = (await Promise.all(msg.map((m) => handle(env, m, now, null, ctx)))).filter(Boolean);
+    note.what = "batch";
     return out.length ? json(200, out) : json(202, null);
   }
-  const out = await handle(env, msg, now);
-  return out ? json(200, out) : json(202, null);
+  const out = await handle(env, msg, now, note, ctx);
+  // A conversation's session number, given when it connects; clients send it back with every request.
+  const fresh = msg && msg.method === "initialize" && out && out.result ? { "Mcp-Session-Id": crypto.randomUUID() } : {};
+  return out ? json(200, out, fresh) : json(202, null);
 }

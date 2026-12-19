@@ -21,6 +21,10 @@
 // anything else, such as yesterday's early figures, the month in progress and the indexes, for 5
 // minutes, so the morning's rebuild shows within minutes. The live panel's files (live/) are never kept.
 //
+// Usage: each /data/ and /mcp request adds one data point to Cloudflare's Analytics Engine (binding USAGE):
+// the route, the path, answered or refused (or not found), the MCP tool asked for, and the status. Never the
+// visitor's address. The ops repo's morning watchdog adds up the day for STATUS.
+//
 // Two protections for the data route: each visitor's address may make at most RATE_LIMIT requests a
 // minute (Cloudflare's rate-limit binding, SCRAPE; approximate, counted per Cloudflare location; the
 // address is used only as the counter's key and never kept), so a scrape is slowed while a person
@@ -174,6 +178,20 @@ function health(request) {
   });
 }
 
+// What became of a request, for the usage count.
+export function outcome(status) {
+  return status === 429 ? "refused" : status < 400 ? "answered" : status === 404 ? "not_found" : "error";
+}
+
+export function count(env, route, path, status, what = "") {
+  if (!env.USAGE) return;
+  try {
+    env.USAGE.writeDataPoint({ indexes: [route], blobs: [route, path, outcome(status), what], doubles: [status] });
+  } catch {
+    // Counting must never stop an answer.
+  }
+}
+
 export default {
   // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark.
   async scheduled(event, env, ctx) {
@@ -182,8 +200,17 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return health(request);
-    if (pathname === "/data" || pathname.startsWith("/data/")) return serveData(request, env, pathname, ctx);
-    if (pathname === MCP_PATH) return serveMcp(request, env);
+    if (pathname === "/data" || pathname.startsWith("/data/")) {
+      const res = await serveData(request, env, pathname, ctx);
+      count(env, "data", pathname.slice(0, 200), res.status);
+      return res;
+    }
+    if (pathname === MCP_PATH) {
+      const note = {};
+      const res = await serveMcp(request, env, Date.now(), note, ctx);
+      count(env, "mcp", MCP_PATH, res.status, note.what || request.method);
+      return res;
+    }
     return env.ASSETS.fetch(request);
   },
 };

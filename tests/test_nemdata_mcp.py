@@ -67,14 +67,21 @@ const objects = {
             { duid: "W2", station: "Two Wind Farm", region: "VIC1", kind: "wind", capacity_mw: 200, added_mw: 200, first_generated: "2020-03-01" },
             { duid: "S1", station: "Sun Farm", region: "SA1", kind: "solar", capacity_mw: 50, added_mw: 50, first_generated: "2020-06-01" }] },
 };
-const SITE = { async get(k) { return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
+let reads = 0;
+const SITE = { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
+// Cloudflare's edge cache, as a map; and the usage counter, as a list of data points.
+const edge = new Map();
+globalThis.caches = { default: { async match(k) { const r = edge.get(typeof k === "string" ? k : k.url); return r ? r.clone() : undefined; },
+                                 async put(k, r) { edge.set(typeof k === "string" ? k : k.url, r.clone()); } } };
+const points = [];
+const USAGE = { writeDataPoint(p) { points.push(p); } };
 const ASSETS = { fetch: async () => new Response("static", { status: 200 }) };
 let n = 0;
 async function rpc(body, { method = "POST", env = { SITE, ASSETS }, headers = {} } = {}) {
   const res = await worker.fetch(new Request("https://nemdata.test/mcp", { method, headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
     body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }), env, { waitUntil() {} });
   const text = await res.text();
-  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
+  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), session: res.headers.get("mcp-session-id"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
 }
 const call = async (name, args) => (await rpc({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } })).body.result;
 const out = {};
@@ -101,6 +108,14 @@ out.calls = {
   built: await call("whats_been_built", { kind: "wind" }),
   built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
 };
+// A repeated question reads no files.
+const r0 = reads;
+out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
+out.repeatReads = reads - r0;
+out.keep = { live: mcp.keepFor([{ file: "/data/live/day/sa/2026-12-19.json" }], Date.now()),
+  finished: mcp.keepFor([{ file: "/data/price/sa/2015-06.json" }, { file: "/data/setters/2015-06.json" }], Date.now()),
+  index: mcp.keepFor([{ file: "/data/price/sa/2015-06.json" }, { file: "/data/status.json" }], Date.now()),
+  current: mcp.keepFor([{ file: `/data/day/sa/${today}.json` }], Date.now()) };
 out.errors = {
   region: await call("prices", { region: "wa", from: "2026-11" }),
   date: await call("day_on_the_grid", { region: "sa", date: "2026-02-30" }),
@@ -118,6 +133,31 @@ const counts = {};
 const SCRAPE = { async limit({ key }) { counts[key] = (counts[key] || 0) + 1; return { success: counts[key] <= 1 }; } };
 out.limited = [];
 for (let i = 0; i < 2; i++) out.limited.push(await rpc({ jsonrpc: "2.0", id: 93, method: "ping" }, { env: { SITE, ASSETS, SCRAPE }, headers: { "CF-Connecting-IP": "203.0.113.5" } }));
+// The MCP limits: 2 a session and 6 an address here, the address checked first; SCRAPE not used where MCP_ADDRESS is bound.
+const used = { address: {}, session: {}, scrape: 0 };
+const MCP_ADDRESS = { async limit({ key }) { used.address[key] = (used.address[key] || 0) + 1; return { success: used.address[key] <= 6 }; } };
+const MCP_SESSION = { async limit({ key }) { used.session[key] = (used.session[key] || 0) + 1; return { success: used.session[key] <= 2 }; } };
+const SCRAPE2 = { async limit() { used.scrape += 1; return { success: true }; } };
+const env2 = { SITE, ASSETS, SCRAPE: SCRAPE2, MCP_ADDRESS, MCP_SESSION, USAGE };
+const ip = { "CF-Connecting-IP": "198.51.100.7" };
+const opened = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { env: env2, headers: ip });
+const sid = opened.session;
+out.sessions = { first: sid, second: (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, { env: env2, headers: ip })).session,
+  inSession: [] };
+for (let i = 0; i < 3; i++) out.sessions.inSession.push((await rpc({ jsonrpc: "2.0", id: 2, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": sid } })).status);
+out.sessions.newSession = (await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": "another-session-0001" } })).status;
+out.sessions.addressAfter = (await rpc({ jsonrpc: "2.0", id: 4, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": "a-third-session-0001" } })).status;
+out.sessions.scrapeUsed = used.scrape;
+// Usage counts: one data point per /data/ and /mcp request, with no address in it.
+points.length = 0;
+await worker.fetch(new Request("https://nemdata.test/data/status.json", { headers: ip }), { SITE, ASSETS, USAGE }, { waitUntil() {} });
+await worker.fetch(new Request("https://nemdata.test/data/nope.json", { headers: ip }), { SITE, ASSETS, USAGE }, { waitUntil() {} });
+await rpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "whats_available", arguments: {} } }, { env: { SITE, ASSETS, USAGE }, headers: ip });
+await worker.fetch(new Request("https://nemdata.test/health", { headers: ip }), { SITE, ASSETS, USAGE }, { waitUntil() {} });
+await worker.fetch(new Request("https://nemdata.test/prices", { headers: ip }), { SITE, ASSETS, USAGE }, { waitUntil() {} });
+const refuse = { async limit() { return { success: false }; } };
+await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { env: { SITE, ASSETS, USAGE, MCP_ADDRESS: refuse }, headers: ip });
+out.points = points;
 out.credit = mcp.CREDIT; out.whatNotWhy = mcp.WHAT_NOT_WHY; out.today = today;
 process.stdout.write(JSON.stringify(out));
 """
@@ -253,6 +293,29 @@ class Mcp(unittest.TestCase):
     def test_the_same_per_address_limit(self):
         self.assertEqual([x["status"] for x in self.r["limited"]], [200, 429])
         self.assertEqual(self.r["limited"][1]["retry"], "60")
+
+    def test_a_repeated_question_reads_no_files(self):
+        self.assertEqual(self.r["repeatReads"], 0)
+        self.assertEqual(self.r["repeat"], self.r["calls"]["prices_days"], "the same answer, argument order aside")
+        self.assertEqual(self.r["keep"], {"live": 60, "finished": 3600, "index": 300, "current": 300})
+
+    def test_a_session_for_each_conversation_and_a_higher_limit_for_the_address(self):
+        s = self.r["sessions"]
+        self.assertRegex(s["first"], r"^[0-9a-f-]{36}$")
+        self.assertNotEqual(s["first"], s["second"], "a new number for each conversation")
+        self.assertEqual(s["inSession"], [200, 200, 429], "two a session here")
+        self.assertEqual(s["newSession"], 200, "a new session starts again")
+        self.assertEqual(s["addressAfter"], 429, "but the address limit still holds")
+        self.assertEqual(s["scrapeUsed"], 0, "the data route's limit isn't used where the MCP address limit is bound")
+
+    def test_usage_counted_without_addresses(self):
+        pts = self.r["points"]
+        self.assertEqual([p["blobs"][:3] for p in pts], [["data", "/data/status.json", "answered"], ["data", "/data/nope.json", "not_found"],
+                                                         ["mcp", "/mcp", "answered"], ["mcp", "/mcp", "refused"]],
+                         "the data route and the MCP server only; not /health or the pages")
+        self.assertEqual(pts[2]["blobs"][3], "whats_available", "the tool asked for")
+        self.assertEqual([p["indexes"] for p in pts], [["data"], ["data"], ["mcp"], ["mcp"]])
+        self.assertNotIn("198.51.100.7", json.dumps(pts), "never the visitor's address")
 
     def test_wording_rules(self):
         texts = [json.dumps(self.r["list"]), json.dumps(self.r["init"])] + [json.dumps(v) for v in self.r["calls"].values()]
