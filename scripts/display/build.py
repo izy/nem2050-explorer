@@ -97,9 +97,14 @@ LICENCE = ("Price, demand, net imports and rooftop solar are AEMO's figures as p
            "AEMO's unit data, under CC BY 4.0.")
 
 
-def credit(year: int) -> str:
-    return (f"Source data: Australian Energy Market Operator (AEMO), NEMWEB, {year}. © AEMO, used under AEMO's "
-            "copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.")
+# One credit wording everywhere: the files, the images, the live panel and the developer page.
+CREDIT = ("Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. "
+          "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.")
+
+
+def credit(year: int | None = None) -> str:
+    """The credit (the year argument is kept for older callers; the wording is the same every year)."""
+    return CREDIT
 
 
 def market_today(now: datetime | None = None) -> date:

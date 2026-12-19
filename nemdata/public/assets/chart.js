@@ -584,7 +584,7 @@
       mix: "Energy each fuel sent out; rooftop solar as AEMO estimates it, from August 2016.", fuel: "Energy the fuel sent out in each period.",
       fuel_share: "The fuel's share of what grid-scale plants sent out; rooftop solar isn't counted.",
       imports: "Power coming in from other regions, less power going out; below zero, the region sent out more than it took in.",
-      neg_share: "The share of 5-minute intervals with a price below $0, counted on AEMO's prices before rounding.",
+      neg_share: "The share of 5-minute intervals with a price below $0, counted on AEMO's prices before rounding. Before October 2021 the market settled on half-hourly prices; these count 5-minute dispatch prices throughout.",
       zero_share: "The share of 5-minute intervals with a price at or below $0, as AEMO's quarterly reports count it.", high_share: "The share of 5-minute intervals with a price above $300 per MWh.",
       cap_share: "The share of 5-minute intervals with the price at the market price cap.",
       setters: "The share of 5-minute intervals in which each fuel's offers set the price, as AEMO records them. It says nothing about why.",
