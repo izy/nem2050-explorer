@@ -454,7 +454,7 @@ def main(argv=None) -> int:
         key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
         if not key or not secret:
             raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
-        rec = audit.run(r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET), a.out, a.audit)
+        rec = audit.run(r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET), a.out, a.audit, read_bucket=read, store_dir=a.store)
         for name, c in rec["checks"].items():
             print(f"audit {name}: {'pass' if c.get('pass') else 'FAIL'}")
         print(f"audit ({a.audit}): {'pass' if rec['pass'] else 'FAIL'}; proposed balance tolerances (MW): {rec['proposed_tolerance_mw']}")

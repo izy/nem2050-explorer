@@ -81,3 +81,28 @@ class Audit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Recomputed(unittest.TestCase):
+    """The build's own code run again on the raw tables gives the published files exactly; a changed file is caught."""
+
+    def test_exact_match_and_a_change_caught(self):
+        import random
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_display_build import NOW, make_raw
+
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            rec = audit.recompute(raw, site, os.path.join(t, "audit"), random.Random(1), months_n=1, days_n=30, skip_newest=0)
+            self.assertGreater(rec["compared"], 0)
+            self.assertEqual(rec["fields"], {}, rec["differ"])
+            self.assertTrue(rec["pass"])
+            key = next(k for k in site.list("day/"))
+            doc = json.loads(site.get_bytes(key))
+            doc["price"][0] = (doc["price"][0] or 0) + 1
+            site.put_bytes(key, json.dumps(doc).encode())
+            rec = audit.recompute(raw, site, os.path.join(t, "audit"), random.Random(1), months_n=1, days_n=30, skip_newest=0)
+            self.assertEqual(rec["fields"].get("price"), 1)
+            self.assertFalse(rec["pass"])
