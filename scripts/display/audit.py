@@ -13,6 +13,9 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
               the record's totals against their own parts
   recomputed  random region-days, link-days and region-months of prices rebuilt from AEMO's raw tables with the
               build's own code (build.py), against the published files: exact match, field by field
+  change      what the daily update recorded over the last 31 days (runs/daily/ in the private bucket): AEMO
+              refusals, format surprises, late or missing files, and the monthly archive's differences from the
+              daily files (AEMO's revisions). Recorded, not a pass or fail; counts and summaries only.
 
     rec = run(site_bucket, out_dir, mode="daily" | "full")
 """
@@ -283,6 +286,34 @@ def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, mont
     return out
 
 
+# ---- what changed: the daily update's own records ----
+def change(read_bucket, days: int = 31) -> dict:
+    keys = sorted(k for k in read_bucket.list("runs/daily/") if k.endswith(".json"))
+    dates = sorted({k.split("/")[2] for k in keys if len(k.split("/")) > 3})[-days:]
+    out = {"days": len(dates), "runs": 0, "failed_runs": [], "refusals": [], "surprises": [], "problems": 0, "monthly": []}
+    for k in [k for k in keys if k.split("/")[2] in dates]:
+        r = get_json(read_bucket, k)
+        if not isinstance(r, dict):
+            continue
+        out["runs"] += 1
+        day = k.split("/")[2]
+        if r.get("exit_code") not in (0, None):
+            out["failed_runs"].append([day, r.get("exit_code")])
+        if r.get("refused"):
+            out["refusals"].append(day)
+        for sp in r.get("surprises") or []:
+            out["surprises"].append([day, sp.get("table") if isinstance(sp, dict) else str(sp)[:80]])
+        out["problems"] += len(r.get("problems") or [])
+        for m in r.get("monthly") or []:
+            if m.get("skipped"):
+                continue
+            out["monthly"].append({"day": day, "month": m.get("month"), "summary": (m.get("summary") or "")[:200],
+                                   "problems": len(m.get("problems") or []), "surprises": len(m.get("surprises") or [])})
+    out["pass"] = True
+    out["note"] = "What AEMO's files did, as the daily update recorded it: recorded, not a pass or fail."
+    return out
+
+
 # ---- the run ----
 def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None,
         read_bucket=None, store_dir: str | None = None) -> dict:
@@ -382,6 +413,10 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
                                   "record": agree_rec, "pass": not agree and not any(agree_rec.values())}
     if read_bucket is not None and store_dir:
         rec["checks"]["recomputed"] = recompute(read_bucket, site_bucket, store_dir, rng)
+        try:
+            rec["checks"]["change"] = change(read_bucket)
+        except Exception as e:  # noqa: BLE001 - the record is a nicety; the checks above are what pass or fail
+            rec["checks"]["change"] = {"pass": True, "note": f"no record read: {type(e).__name__}"}
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
     rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
     blob = (json.dumps(rec, separators=(",", ":")) + "\n").encode()

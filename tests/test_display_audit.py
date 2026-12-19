@@ -120,3 +120,19 @@ class Recomputed(unittest.TestCase):
         self.assertEqual(audit.differences({"price": [1]}, {"price": [1], "provisional": False}), [])
         self.assertEqual(audit.differences({"price": [1]}, {"price": [1], "provisional": True}), ["provisional"])
         self.assertEqual(audit.detail({"coal": [1, 2], "gas": [3]}, {"coal": [1, 5], "gas": [3]}), {"coal": {"positions": 1, "largest": 3, "length": [2, 2]}})
+
+
+class Change(unittest.TestCase):
+    def test_the_daily_records_are_summed_up(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw = r2.LocalBucket(os.path.join(t, "raw"))
+            raw.put_bytes("runs/daily/2026-12-18/1.json", json.dumps({"exit_code": 0, "surprises": [{"table": "DISPATCHLOAD"}], "problems": [1, 2],
+                                                                     "monthly": [{"month": "2026-11", "summary": "2026-11: archive replaced daily files", "problems": []}]}).encode())
+            raw.put_bytes("runs/daily/2026-12-19/1.json", json.dumps({"exit_code": 3, "refused": {"code": 403}}).encode())
+            c = audit.change(raw)
+            self.assertEqual((c["days"], c["runs"], c["problems"]), (2, 2, 2))
+            self.assertEqual(c["surprises"], [["2026-12-18", "DISPATCHLOAD"]])
+            self.assertEqual(c["refusals"], ["2026-12-19"])
+            self.assertEqual(c["failed_runs"], [["2026-12-19", 3]])
+            self.assertEqual(c["monthly"][0]["month"], "2026-11")
+            self.assertTrue(c["pass"])
