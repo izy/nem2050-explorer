@@ -370,8 +370,8 @@ def site_bucket(key: str, secret: str):
     (bucket.bump(), called by the build after its main writes) and again at the end of any run that wrote more. The
     Worker puts it in the keys of its kept answers and edge copies, so a rebuild or correction of past data is never
     answered from an old copy. The Worker keeps the generation 5 seconds in memory and 55 at the edge, so a new one
-    shows within a minute; each new one is also purged from the edge (purge_generation), so it shows within seconds
-    (Corrections process in docs/aemo-operations.md of the operations repo, and data/display/corrections.json)."""
+    shows within a minute. purge_generation can drop the edge copy at once, but it is switched off: no purge token is
+    set, so it says so and the minute stands (Corrections process in data/display/corrections.json)."""
     from aemo import r2
     return counting(r2.R2Bucket(key, secret, bucket=SITE_BUCKET))
 
