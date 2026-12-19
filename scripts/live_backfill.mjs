@@ -1,5 +1,6 @@
 // Fills gaps in the live panel's "today so far" files: fetches AEMO's current 5-minute dispatch and unit
-// output files for the intervals that have no reading, and reads them with the live panel's own code
+// output files for the intervals that have no reading (each region's, or every interconnector's), and reads
+// them with the live panel's own code
 // (nemdata/src/live.js), so the figures match the panel's exactly. Started by live-backfill.yml between
 // two Python steps (scripts/live_backfill.py prepare, then merge); it never writes to the bucket itself.
 //
@@ -12,7 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { UA, DISPATCH_DIR, SCADA_DIR, unzipFirst, readDispatch, readScada } from "../nemdata/src/live.js";
+import { UA, DISPATCH_DIR, SCADA_DIR, unzipFirst, readDispatch, readScada, linkFigures } from "../nemdata/src/live.js";
 
 const REFUSED = new Set([401, 403, 429]);
 const MAX_ERRORS_IN_A_ROW = 5;
@@ -68,8 +69,10 @@ export async function fillReadings(need, units, fetcher, { pace = 2000, sleep = 
     if (!body) { rec.errors.push({ url: dir, error: "no listing" }); return rec; }
     listings[prefix] = filesByStamp(new TextDecoder().decode(body), prefix);
   }
+  // One dispatch file gives an interval's prices and every interconnector, so each such slot is fetched once.
+  const dispatchSlots = [...new Set([...need.price, ...(need.link || [])])].sort((a, b) => a - b);
   const jobs = [
-    ...need.price.map((s) => ["price_demand", s, false]), ...need.mix.map((s) => ["mix", s, false]),
+    ...dispatchSlots.map((s) => ["price_demand", s, false]), ...need.mix.map((s) => ["mix", s, false]),
     ...(need.check_price || []).map((s) => ["price_demand", s, true]), ...(need.check_mix || []).map((s) => ["mix", s, true]),
   ];
   for (const [kind, slot, check] of jobs) {
@@ -83,7 +86,8 @@ export async function fillReadings(need, units, fetcher, { pace = 2000, sleep = 
     const text = await unzipFirst(body);
     const r = kind === "price_demand" ? readDispatch(text) : readScada(text, units);
     if (!r.interval) { rec.errors.push({ url: dir + name, error: "no interval in the file" }); continue; }
-    (check ? rec.checks : rec.readings).push({ kind, slot, interval: r.interval, regions: r.regions });
+    const links = kind === "price_demand" && need.ends ? { links: linkFigures(r, need.ends) } : {};
+    (check ? rec.checks : rec.readings).push({ kind, slot, interval: r.interval, regions: r.regions, ...links });
     if (rec.requests % 25 === 0) log(`${rec.requests} requests, ${rec.readings.length} readings`);
   }
   return rec;
@@ -95,7 +99,7 @@ async function main() {
   const need = JSON.parse(readFileSync(join(work, "need.json"), "utf8"));
   const units = (JSON.parse(readFileSync(join(work, "units.json"), "utf8")) || {}).units || {};
   const pace = Math.max(1000, 1000 * Number(paceArg || 2));
-  console.log(`asking AEMO for ${need.price.length} dispatch and ${need.mix.length} unit output files for ${need.date}, `
+  console.log(`asking AEMO for ${new Set([...need.price, ...(need.link || [])]).size} dispatch and ${need.mix.length} unit output files for ${need.date}, `
     + `plus ${(need.check_price || []).length + (need.check_mix || []).length} to check against the panel's own readings, one every ${pace / 1000} s`);
   const rec = await fillReadings(need, units, fetch, { pace, log: (s) => console.log(s) });
   writeFileSync(join(work, "readings.json"), JSON.stringify(rec));

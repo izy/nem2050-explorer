@@ -58,6 +58,9 @@
     return s;
   };
   const lastKnown = (a) => { for (let i = a.length - 1; i >= 0; i -= 1) if (a[i] != null) return i; return -1; };
+  const firstKnown = (a) => a.findIndex((v) => v != null);
+  // A live day's span of figures: "since 12:15 pm" when its first figures came after the day began.
+  const since = (d) => { const f = firstKnown(d.flow); return f > 0 ? `since ${clock(f - 1)}` : ""; };
 
   function el(name, attrs, parent) {
     const e = document.createElementNS(NS, name);
@@ -167,6 +170,12 @@
       for (const vals of [d.export_limit, d.import_limit]) el("path", { d: pathOf(vals, x, my), class: "limit" }, svg);
     }
     el("path", { d: pathOf(d.flow, x, my), class: "flow" }, svg);
+    // A live day whose figures began after midnight says so in the empty part of the chart.
+    const first = d.live ? firstKnown(d.flow) : 0;
+    if (first >= 12) {
+      el("text", { x: ((L + x(first)) / 2).toFixed(1), y: ((M0 + M1) / 2).toFixed(1), class: "notyet-label", "text-anchor": "middle" }, svg)
+        .textContent = `No figures before ${clock(first - 1)}`;
+    }
     for (const h of small ? [6, 12, 18] : [3, 6, 9, 12, 15, 18, 21]) {
       const i = h * 12 - 1;
       el("line", { x1: x(i), x2: x(i), y1: M1, y2: M1 + 6, class: "grid" }, svg);
@@ -224,11 +233,14 @@
     const mean = flows.reduce((a, v) => a + v, 0) / (n || 1);
     const avg = (a) => { const k = known(a); return k.length ? k.reduce((s, v) => s + v, 0) / k.length : null; };
     const upto = lastKnown(d.flow);
-    const when = !d.live ? `On ${fmtDate(d.date)}` : d.date === marketToday() ? `Today so far (to ${clock(upto)})` : `On ${fmtDate(d.date)} (to ${clock(upto)})`;
+    const began = d.live ? since(d) : "";
+    const when = !d.live ? `On ${fmtDate(d.date)}`
+      : d.date === marketToday() ? (began ? `Today ${began} (to ${clock(upto)})` : `Today so far (to ${clock(upto)})`)
+        : `On ${fmtDate(d.date)} (${began ? `${began} ` : ""}to ${clock(upto)})`;
     $("livenote").hidden = !d.live;
     $("livenote").textContent = d.live ? `${d.date === marketToday() ? "Today so far" : fmtDate(d.date)}: AEMO's 5-minute dispatch figures as first `
       + "published, kept as they arrive (empty where none arrived). They are replaced by AEMO's final figures once the daily update brings the day in, "
-      + "usually two days later." : "";
+      + `usually two days later.${began ? ` None are on hand from before ${began.replace("since ", "")}.` : ""}` : "";
     if (!n) {
       $("headline").textContent = `No figures for ${fmtDate(d.date)} are on hand yet.`;
       $("chart-summary").textContent = "";
