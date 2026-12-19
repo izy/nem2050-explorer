@@ -163,11 +163,14 @@ export async function serveRead(request, env, now = Date.now(), note = {}, optio
   try {
     out = await env.AI.run(model, { messages: messages(question, today), response_format: { type: "json_schema", json_schema: schema() },
       max_tokens: 300, temperature: 0, ...((CANDIDATES[model] && CANDIDATES[model].extra) || {}) });
-  } catch {
-    return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer: the fixed rules' reading stands." });
+  } catch (e) {
+    // Trial runs may ask for the reason (debug), to see why a candidate doesn't answer; nothing of the kind once pinned.
+    const why = TRIAL && body.debug === true ? { debug: String(e && e.message || e).slice(0, 300) } : {};
+    return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer: the fixed rules' reading stands.", ...why });
   }
   if (budget) await budget.spend(env, now, out && out.usage);
   const { choices, dropped } = validate(replyObject(out), today);
   note.ai = 1;
-  return json(200, { choices, dropped, ai: true, model });
+  const raw = TRIAL && body.debug === true ? { debug: JSON.stringify(out).slice(0, 600) } : {};
+  return json(200, { choices, dropped, ai: true, model, ...raw });
 }

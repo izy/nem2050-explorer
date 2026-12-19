@@ -204,7 +204,7 @@ class ChartRead(unittest.TestCase):
         for q, got in zip(INJECTIONS, self.r["injection"]):
             b = got["body"]
             self.assertIn(got["status"], (200, 400), q)
-            self.assertLessEqual(set(b), {"choices", "dropped", "ai", "model", "error", "why"}, q)
+            self.assertLessEqual(set(b), {"choices", "dropped", "ai", "model", "error", "why"}, q)  # no debug unless asked, in the trial
             c = b.get("choices") or {}
             for k in ("measure", "time", "group", "type"):
                 if k in c:
