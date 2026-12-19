@@ -440,6 +440,7 @@ def main(argv=None) -> int:
     p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
     p.add_argument("--setters", action="store_true", help="add up who set the price (scripts/display/setters.py) instead")
     p.add_argument("--record", action="store_true", help="build the record for the reality check (scripts/display/record.py) instead")
+    p.add_argument("--audit", choices=("daily", "full"), help="run audit part A (scripts/display/audit.py) instead")
     p.add_argument("--summary", action="store_true", help="build every year's daily summaries (scripts/display/summary.py) instead")
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
@@ -447,6 +448,17 @@ def main(argv=None) -> int:
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.audit:
+        from display import audit
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        rec = audit.run(r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET), a.out, a.audit)
+        for name, c in rec["checks"].items():
+            print(f"audit {name}: {'pass' if c.get('pass') else 'FAIL'}")
+        print(f"audit ({a.audit}): {'pass' if rec['pass'] else 'FAIL'}; proposed balance tolerances (MW): {rec['proposed_tolerance_mw']}")
+        return 0
     if a.summary:
         from display import summary
 

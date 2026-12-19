@@ -1,0 +1,83 @@
+"""Audit part A (scripts/display/audit.py): coverage, balance, limits, nulls and agreement over the public files."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from aemo import r2  # noqa: E402
+from display import audit, build  # noqa: E402
+
+
+def day(d, price=None, gap=0.0):
+    out = {g: [0.0] * 288 for g in build.GROUPS}
+    out["coal"] = [900.0] * 288
+    return {"date": d, "first_interval_end": f"{d}T00:05", "price": price or [50.0] * 288, "demand": [1000.0 - gap] * 288,
+            "net_imports": [120.0] * 288, "charging": [-20.0] * 288, "output": out}
+
+
+class Audit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        site = r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
+        put = lambda k, d: site.put_bytes(k, json.dumps(d).encode())  # noqa: E731
+        put("status.json", {"latest_day": "2010-11-03"})
+        put("index.json", {"gaps": {}, "links": {"v-sa": {"id": "V-SA", "first": "2010-11-01", "last": "2010-11-02"}}})
+        for r in ("nsw", "qld", "sa", "tas", "vic"):
+            for d in ("2010-11-01", "2010-11-02", "2010-11-03"):
+                if (r, d) == ("tas", "2010-11-02"):
+                    continue  # a day unaccounted for
+                p = [50.0] * 288
+                if (r, d) == ("sa", "2010-11-03"):
+                    p[10] = 99999.0  # above the cap
+                put(f"day/{r}/{d}.json", day(d, p, gap=300.0 if (r, d) == ("vic", "2010-11-01") else 0.0))
+            for m in ("2009-07",) + tuple(audit.months_between("2009-08", "2010-11")):
+                put(f"price/{r}/{m}.json", {"first_day": f"{m}-01", "avg5": [50.0] * 31, "max5": [50.0] * 31, "min5": [50.0] * 31})
+            put(f"summary/{r}/2010.json", {"dates": ["2010-11-01"], "price_avg": [50.0], "demand_avg": [1000.0], "below_0": [0], "caps": [["2010-07-01", 12500.0]]})
+        put("price/sa/2010-11.json", {"first_day": "2010-11-01", "avg5": [50.0, 50.0, 49.0], "max5": [50.0] * 3, "min5": [50.0] * 3})
+        put("link/v-sa/2010-11-01.json", {"flow": [100.0] * 287 + [600.0], "export_limit": [500.0] * 288, "import_limit": [-500.0] * 288})
+        put("link/v-sa/2010-11-02.json", {"flow": [100.0] * 288, "export_limit": [500.0] * 288, "import_limit": [-500.0] * 288})
+        put("record/curtailment.json", {"kinds": ["wind"], "by_year": {"2024": {"SA1": {"wind": {"curtailed_gwh": 1.0}}, "NEM": {"wind": {"curtailed_gwh": 1.0}}}}})
+        put("record/built.json", {"units": [{"first_generated": "2011-04-05", "kind": "wind", "added_mw": 47.0}], "by_year": {"2011": {"wind": 50.0}}})
+        cls.rec = audit.run(site, os.path.join(cls.tmp.name, "out"), mode="full", seed=1)
+        cls.site = site
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_written_where_the_data_route_serves_it(self):
+        for k in ("audit/latest.json", "audit/2010-11-03.json"):
+            self.assertRegex(k, build.SITE_KEYS)
+            self.assertTrue(self.site.get_bytes(k))
+
+    def test_coverage(self):
+        c = self.rec["checks"]["coverage"]
+        self.assertEqual(c["regions"]["tas"]["missing"], ["2010-11-02"])
+        self.assertFalse(c["pass"])
+
+    def test_limits(self):
+        lim = self.rec["checks"]["limits"]
+        self.assertEqual(lim["prices"]["sa"]["prices_outside"], 1)
+        self.assertEqual(lim["links"]["v-sa"]["beyond"], 1)
+        self.assertFalse(lim["pass"])
+
+    def test_balance(self):
+        b = self.rec["checks"]["balance"]["spread_mw"]
+        self.assertEqual(b["nsw"]["max"], 0.0, "900 + 120 - 20 - 1000")
+        self.assertEqual(b["vic"]["max"], 300.0)
+        self.assertEqual(self.rec["proposed_tolerance_mw"]["vic"], 300)
+
+    def test_agreement(self):
+        a = self.rec["checks"]["agreement"]
+        self.assertIn(["2010-11-03", ["price file plain average", "price file highest or lowest"]], a["days"]["sa"])
+        self.assertEqual(a["record"]["built"], ["2011 wind"])
+        self.assertFalse(a["pass"])
+
+
+if __name__ == "__main__":
+    unittest.main()

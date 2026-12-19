@@ -1,0 +1,275 @@
+"""Audit part A: automatic checks of the data site's public files (docs: the ops repo's audit-part-a.md).
+
+Reads the public bucket and writes audit/latest.json and audit/<date>.json there: each check, pass or fail, counts
+and the tolerance used. The log and the files hold counts, dates and pass or fail, never AEMO's figures.
+
+  coverage    every day (regions from 1 Nov 2010; prices and links from July 2009 or a link's first day) has a file
+              or is one of AEMO's own gaps; nulls inside the day files counted against AEMO's listed gaps
+  balance     output by fuel + net imports + charging (negative) against demand, each region-interval sampled;
+              the gap's spread per region, and the intervals beyond the published tolerance
+              (data/display/audit-tolerances.json, set from the full history's 99.9th percentile)
+  limits      prices between the market floor and the cap in force; flows within their limits (within 1 MW)
+  agreement   the summaries against the price and day files; price files against day files; curtailment's and
+              the record's totals against their own parts
+
+    rec = run(site_bucket, out_dir, mode="daily" | "full")
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import random
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+
+from . import build
+
+FLOOR = -1000.0                # the market price floor, $/MWh, throughout the period
+LIMIT_MW = 1.0                 # a flow within this of its limit is within it
+SAMPLE_RECENT, SAMPLE_PAST = 31, 40
+TOLERANCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "audit-tolerances.json")
+BALANCE_SHARE = 0.005          # balance passes while under 0.5% of intervals are beyond the tolerance
+
+
+def get_json(bucket, key: str):
+    try:
+        return json.loads(bucket.get_bytes(key))
+    except Exception:  # noqa: BLE001 - a missing file is counted where it matters
+        return None
+
+
+def days_between(a: str, b: str) -> list[str]:
+    d0, d1 = date.fromisoformat(a), date.fromisoformat(b)
+    return [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
+
+
+def months_between(a: str, b: str) -> list[str]:
+    out, y, m = [], int(a[:4]), int(a[5:7])
+    while f"{y}-{m:02d}" <= b[:7]:
+        out.append(f"{y}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+# ---- coverage ----
+def coverage(listing: dict, index: dict, latest: str) -> dict:
+    gaps = set((index.get("gaps") or {}).keys())
+    out = {"regions": {}, "prices": {}, "links": {}, "unaccounted": 0}
+    for short in build.REGIONS.values():
+        have = {k.split("/")[2][:-5] for k in listing if k.startswith(f"day/{short}/") and build.SITE_KEYS.match(k)}
+        want = days_between("2010-11-01", latest)
+        miss = [d for d in want if d not in have]
+        out["regions"][short] = {"expected": len(want), "present": len(have & set(want)), "missing": miss[:20], "missing_count": len(miss)}
+        out["unaccounted"] += len(miss)
+        pm = {k.split("/")[2][:-5] for k in listing if k.startswith(f"price/{short}/") and build.SITE_KEYS.match(k)}
+        wantm = months_between("2009-07", latest[:7])
+        missm = [m for m in wantm if m not in pm]
+        out["prices"][short] = {"expected": len(wantm), "present": len(pm & set(wantm)), "missing": missm[:20]}
+        out["unaccounted"] += len(missm)
+    for key, v in (index.get("links") or {}).items():
+        have = {k.split("/")[2][:-5] for k in listing if k.startswith(f"link/{key}/") and build.SITE_KEYS.match(k)}
+        first, last = v.get("first"), v.get("last")
+        if not first:
+            continue
+        want = days_between(first, last)
+        miss = [d for d in want if d not in have]
+        out["links"][key] = {"expected": len(want), "present": len(have & set(want)), "missing": miss[:20], "missing_count": len(miss)}
+        out["unaccounted"] += len(miss)
+    out["known_gap_days"] = sorted(gaps)
+    out["pass"] = out["unaccounted"] == 0
+    return out
+
+
+# ---- one day file ----
+def cap_on(caps: list, day: str) -> float | None:
+    c = None
+    for frm, v in caps:
+        if frm <= day:
+            c = v
+    return c
+
+
+def day_checks(d: dict, caps: list, gap_days: set) -> dict:
+    """Nulls, prices outside the floor and cap, and the balance gap for each interval with every figure."""
+    price, dem, imp, chg, out = d["price"], d["demand"], d.get("net_imports") or [], d.get("charging") or [], d["output"]
+    cap = cap_on(caps, d["date"])
+    nulls = {"price": sum(v is None for v in price), "demand": sum(v is None for v in dem)}
+    missing = set(d.get("output_missing") or [])
+    nulls["output"] = len(missing)
+    nulls["output_unlisted"] = len(missing) if missing and d["date"] not in gap_days else 0
+    outside = sum(1 for p in price if p is not None and (p < FLOOR - 0.005 or (cap is not None and p > cap + 0.005)))
+    gaps = []
+    for i in range(len(price)):
+        if i in missing or dem[i] is None or i >= len(imp) or imp[i] is None or any(out[g][i] is None for g in build.GROUPS):
+            continue
+        c = chg[i] if i < len(chg) and chg[i] is not None else 0.0
+        gaps.append(sum(out[g][i] for g in build.GROUPS) + imp[i] + c - dem[i])
+    return {"nulls": nulls, "price_outside": outside, "gaps": gaps, "capped": cap is not None}
+
+
+def link_checks(f: dict) -> dict:
+    flow, ex, im = f.get("flow") or [], f.get("export_limit") or [], f.get("import_limit") or []
+    beyond = n = 0
+    for i, v in enumerate(flow):
+        if v is None or i >= len(ex) or ex[i] is None or im[i] is None:
+            continue
+        n += 1
+        beyond += v > ex[i] + LIMIT_MW or v < im[i] - LIMIT_MW
+    return {"intervals": n, "beyond": beyond, "nulls": sum(v is None for v in flow)}
+
+
+def spread(values: list[float]) -> dict:
+    if not values:
+        return {"n": 0}
+    s = sorted(abs(v) for v in values)
+    q = lambda p: s[min(len(s) - 1, int(p * len(s)))]  # noqa: E731
+    return {"n": len(s), "median": round(q(0.5), 1), "p99": round(q(0.99), 1), "p999": round(q(0.999), 1), "max": round(s[-1], 1),
+            "mean_signed": round(sum(values) / len(values), 1)}
+
+
+# ---- agreement ----
+def agree_day(day: dict, pfile: dict, srow: dict | None) -> list[str]:
+    """Differences between one day file, its month's price file and its summary row; [] when they agree."""
+    out = []
+    i = (date.fromisoformat(day["date"]) - date.fromisoformat(pfile["first_day"])).days
+    prices = [p for p in day["price"] if p is not None]
+    if 0 <= i < len(pfile.get("avg5") or []) and pfile["avg5"][i] is not None and len(prices) == 288:
+        if abs(sum(prices) / 288 - pfile["avg5"][i]) > 0.011:  # both to the cent: their averages can differ by a cent
+            out.append("price file plain average")
+        if abs(max(prices) - pfile["max5"][i]) > 0.0051 or abs(min(prices) - pfile["min5"][i]) > 0.0051:
+            out.append("price file highest or lowest")
+    if srow:
+        if 0 <= i < len(pfile.get("avg5") or []) and srow.get("price_avg") != (round(pfile["avg5"][i], 2) if pfile["avg5"][i] is not None else None):
+            out.append("summary plain average")
+        dem = [v for v in day["demand"] if v is not None]
+        if dem and srow.get("demand_avg") != round(sum(dem) / len(dem), 1):
+            out.append("summary demand")
+        if srow.get("below_0") is not None and srow["below_0"] != sum(1 for p in prices if p < 0):
+            out.append("summary prices below $0")
+    return out
+
+
+def agree_curtailment(doc: dict) -> list[str]:
+    out = []
+    for per in ("by_year", "by_financial_year"):
+        for key, regions in (doc.get(per) or {}).items():
+            for kind in doc.get("kinds") or []:
+                parts = [r[kind]["curtailed_gwh"] for name, r in regions.items() if name not in ("NEM", "_months", "_to") and kind in r]
+                nem = (regions.get("NEM") or {}).get(kind)
+                if nem and abs(sum(parts) - nem["curtailed_gwh"]) > 0.05 * max(1, len(parts)):
+                    out.append(f"{per} {key} {kind}")
+    return out
+
+
+def agree_built(doc: dict) -> list[str]:
+    sums = defaultdict(float)
+    for u in doc.get("units") or []:
+        sums[(u["first_generated"][:4], u["kind"])] += u.get("added_mw") or 0.0
+    out = []
+    for y, kinds in (doc.get("by_year") or {}).items():
+        for k, v in kinds.items():
+            if abs(sums.get((y, k), 0.0) - v) > 1.0:
+                out.append(f"{y} {k}")
+    return out
+
+
+# ---- the run ----
+def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    rng = random.Random(seed if seed is not None else now.date().toordinal())
+    listing = site_bucket.list("")
+    index = get_json(site_bucket, "index.json") or {}
+    status = get_json(site_bucket, "status.json") or {}
+    latest = status.get("latest_day") or (now + timedelta(hours=10)).date().isoformat()
+    gap_days = set((index.get("gaps") or {}).keys())
+    rec: dict = {"built_at": now.isoformat(timespec="seconds"), "mode": mode, "latest_day": latest, "checks": {}}
+    rec["checks"]["coverage"] = coverage(listing, index, latest)
+
+    # Which day and link files to read: all of them, or the last 31 days and 40 random others for each.
+    def pick(keys: list[str]) -> list[str]:
+        if mode == "full":
+            return keys
+        keys = sorted(keys)
+        return keys[-SAMPLE_RECENT:] + rng.sample(keys[:-SAMPLE_RECENT], min(SAMPLE_PAST, max(0, len(keys) - SAMPLE_RECENT)))
+
+    pool = ThreadPoolExecutor(32)
+    try:
+        tol = json.load(open(TOLERANCES))
+    except (FileNotFoundError, ValueError):
+        tol = {}
+    caps_by_region: dict[str, list] = {}
+    balance, limits_p, nulls, agree, beyond_tol = {}, {}, {}, defaultdict(list), {}
+    for short in build.REGIONS.values():
+        keys = pick([k for k in listing if k.startswith(f"day/{short}/") and build.SITE_KEYS.match(k)])
+        years = sorted({k.split("/")[2][:4] for k in keys})
+        summaries = {y: get_json(site_bucket, f"summary/{short}/{y}.json") for y in years}
+        caps = next((s["caps"] for s in summaries.values() if s and s.get("caps")), [])
+        caps_by_region[short] = caps
+        months = sorted({k.split("/")[2][:7] for k in keys})
+        pfiles = dict(zip(months, pool.map(lambda m: get_json(site_bucket, f"price/{short}/{m}.json"), months)))
+        gaps_all, n_out, n_capped, nul = [], 0, 0, defaultdict(int)
+        t = (tol.get("balance_mw") or {}).get(short)
+        over = 0
+        for k, d in zip(keys, pool.map(lambda k: get_json(site_bucket, k), keys)):
+            if not d:
+                continue
+            c = day_checks(d, caps, gap_days)
+            gaps_all += c["gaps"]
+            n_out += c["price_outside"]
+            n_capped += c["capped"]
+            for kk, v in c["nulls"].items():
+                nul[kk] += v
+            if t is not None:
+                over += sum(1 for g in c["gaps"] if abs(g) > t)
+            s = summaries.get(d["date"][:4])
+            row = None
+            if s and d["date"] in s["dates"]:
+                j = s["dates"].index(d["date"])
+                row = {c2: (s[c2][j] if c2 in s else None) for c2 in ("price_avg", "demand_avg", "below_0")}
+            if pfiles.get(d["date"][:7]):
+                diff = agree_day(d, pfiles[d["date"][:7]], row)
+                if diff:
+                    agree[short].append([d["date"], diff])
+        balance[short] = spread(gaps_all)
+        if t is not None:
+            beyond_tol[short] = {"tolerance_mw": t, "beyond": over, "share": round(over / max(1, len(gaps_all)), 5)}
+        limits_p[short] = {"days": len(keys), "days_with_cap": n_capped, "prices_outside": n_out}
+        nulls[short] = dict(nul)
+        print(f"  {short}: {len(keys)} days checked", flush=True)
+    links = {}
+    for key in sorted((index.get("links") or {}).keys()):
+        keys = pick([k for k in listing if k.startswith(f"link/{key}/") and build.SITE_KEYS.match(k)])
+        tot = {"days": len(keys), "intervals": 0, "beyond": 0, "nulls": 0}
+        for f in pool.map(lambda k: get_json(site_bucket, k), keys):
+            if f:
+                c = link_checks(f)
+                for kk in ("intervals", "beyond", "nulls"):
+                    tot[kk] += c[kk]
+        links[key] = tot
+    pool.shutdown()
+    curt = get_json(site_bucket, "record/curtailment.json")
+    built = get_json(site_bucket, "record/built.json")
+    agree_rec = {"curtailment": agree_curtailment(curt) if curt else ["missing"], "built": agree_built(built) if built else ["missing"]}
+
+    unlisted = sum(v.get("output_unlisted", 0) for v in nulls.values())
+    rec["checks"]["balance"] = {"spread_mw": balance, "beyond_tolerance": beyond_tol,
+                                "pass": bool(beyond_tol) and all(v["share"] < BALANCE_SHARE for v in beyond_tol.values()),
+                                "note": "Output by fuel + net imports + charging − demand, MW, per region-interval; rooftop solar left out."
+                                        + ("" if beyond_tol else " No tolerance set yet: the full run's 99.9th percentiles propose one.")}
+    rec["checks"]["limits"] = {"prices": limits_p, "links": links,
+                               "pass": all(v["prices_outside"] == 0 for v in limits_p.values()) and all(v["beyond"] == 0 for v in links.values())}
+    rec["checks"]["nulls"] = {"by_region": nulls, "output_gaps_not_listed": unlisted, "pass": unlisted == 0}
+    rec["checks"]["agreement"] = {"days": {k: v[:20] for k, v in agree.items()}, "days_disagreeing": sum(len(v) for v in agree.values()),
+                                  "record": agree_rec, "pass": not agree and not any(agree_rec.values())}
+    rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
+    rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
+    blob = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
+    site_bucket.put_bytes("audit/latest.json", blob)
+    site_bucket.put_bytes(f"audit/{latest}.json", blob)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, "audit-record.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+    return rec
