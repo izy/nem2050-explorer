@@ -23,6 +23,12 @@ Kinds of plant follow AEMO's registered fuel (CO2E_ENERGY_SOURCE), with coal spl
 and every gas technology together (AEMO's registration tables don't say which units are combined-cycle).
 Each month's raw files are downloaded, read and removed in turn.
 
+For the question box (scripts/display/ask.py and the /ask page) it also writes, from the same reading:
+  - ask/stations/<year>.json: each power station's 5-minute intervals in the year with its units together
+    sending out 1 MW or more, how many intervals it has readings for, and its energy sent out;
+  - ask/fleet.json: each region's capacity of each kind of plant from day to day, counting a unit from
+    the day it first sent out 1 MW or more until it stopped or a unit taking over from it started.
+
     rec = run(read_bucket, site_bucket, store_dir, out_dir)
 """
 from __future__ import annotations
@@ -88,6 +94,19 @@ SELECT DUID, sum(greatest(v, 0)) / 12 AS mwh_out, -sum(least(v, 0)) / 12 AS mwh_
 FROM (SELECT SETTLEMENTDATE AS t, DUID, CAST(SCADAVALUE AS DOUBLE) AS v FROM {src}
       QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1)
 GROUP BY DUID"""
+
+
+def station_sql(root: str, m: str) -> str:
+    """Each power station's month (table smap: its generating units): intervals in which its units together sent
+    out ON_MW or more, intervals with readings, and its energy sent out (MWh)."""
+    src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    return f"""
+SELECT station, count(*) FILTER (WHERE v >= {ON_MW}) AS n_on, count(*) AS n, sum(v) / 12 AS mwh
+FROM (SELECT r.t, s.station, sum(greatest(r.v, 0)) AS v
+      FROM (SELECT SETTLEMENTDATE AS t, DUID, CAST(SCADAVALUE AS DOUBLE) AS v FROM {src}
+            QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1) r
+      JOIN smap s USING (DUID) GROUP BY 1, 2)
+GROUP BY station"""
 
 
 def month_hours(m: str) -> float:
@@ -183,6 +202,36 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                                  for k, a in sorted(acc[per][key].items(), key=lambda kv: KINDS.index(kv[0]))}
             running[per][key]["_months"] = len(months_in[per][key])
 
+    # The fleet from day to day (the question box's "share of capacity"): each unit from the day it first sent out
+    # ON_MW or more until the day after it last did if it has stopped, or until a unit taking over from it starts.
+    successor = {}
+    for d, ps in took_over.items():
+        for p in ps:
+            successor[p] = min(successor.get(p, first_on[d]), first_on[d])
+    changes: dict[tuple, dict] = defaultdict(lambda: defaultdict(float))
+    for d in gens:
+        u = units[d]
+        cap = u["capacity_mw"] or 0.0
+        if cap <= 0:
+            continue
+        begin = first_on[d].date()
+        end = successor[d].date() if d in successor else (last_on[d].date() + timedelta(days=1) if last_on[d] < stopped_before else None)
+        if end is not None and end <= begin:
+            continue
+        changes[(u["region"], u["kind"])][begin] += cap
+        if end is not None:
+            changes[(u["region"], u["kind"])][end] -= cap
+    fleet: dict[str, dict[str, list]] = defaultdict(dict)
+    for (region, kind), by_day in sorted(changes.items()):
+        total, steps = 0.0, []
+        for day in sorted(by_day):
+            total += by_day[day]
+            if steps and steps[-1][0] == day.isoformat():
+                steps[-1][1] = round(total, 1)
+            elif not steps or steps[-1][1] != round(total, 1):
+                steps.append([day.isoformat(), round(total, 1)])
+        fleet[region][kind] = steps
+
     # Units that have stopped.
     stopped = []
     for d in sorted(gens, key=lambda x: last_on[x]):
@@ -194,8 +243,48 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                         **({"first_generated": first_on[d].date().isoformat()} if is_new(d) else {})})
     return {"built": {y: {k: round(v, 1) for k, v in sorted(by.items(), key=lambda kv: KINDS.index(kv[0])) if v > 0}
                       for y, by in sorted(built.items())},
-            "built_units": built_units, "running": running, "stopped": stopped,
+            "built_units": built_units, "running": running, "stopped": stopped, "fleet": dict(fleet),
             "counts": {"units": len(gens), "took_over": len(took_over), "built": len(built_units), "stopped": len(stopped)}}
+
+
+def station_years(units: dict[str, dict], stations: dict[str, dict[str, tuple]], intervals: dict[str, int], complete: set[str],
+                  common: dict, fleet: dict) -> dict[str, dict]:
+    """The question box's files: ask/stations/<year>.json and ask/fleet.json."""
+    info: dict[str, dict] = {}
+    for u in units.values():
+        sid = u["station_id"]
+        if not sid:
+            continue
+        i = info.setdefault(sid, {"name": u["station"], "regions": set(), "kinds": set()})
+        i["regions"].add(u["region"])
+        i["kinds"].add(u["kind"])
+    files = {}
+    for y in sorted({m[:4] for m in stations}):
+        ms = sorted(m for m in stations if m[:4] == y)
+        acc: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
+        for m in ms:
+            for sid, (non, n, mwh) in stations[m].items():
+                a = acc[sid]
+                a[0] += non
+                a[1] += n
+                a[2] += mwh
+        rows = []
+        for sid in sorted(acc, key=lambda x: (info.get(x, {}).get("name") or x).lower()):
+            i = info.get(sid, {"name": sid, "regions": set(), "kinds": set()})
+            n_on, n, mwh = acc[sid]
+            rows.append({"id": sid, "name": i["name"], "region": sorted(i["regions"])[0] if i["regions"] else None,
+                         "kinds": [k for k in KINDS if k in i["kinds"]], "n_on": n_on, "n": n, "gwh": round(mwh / 1000, 3)})
+        files[f"ask/stations/{y}.json"] = {**common, "method": (
+            "For each power station (its generating units together, as AEMO registers them), the 5-minute intervals in the "
+            "year in which its units together sent out 1 MW or more (n_on), the intervals with readings for it (n), and the "
+            "energy it sent out. intervals: the intervals in the year with any reading."),
+            "year": int(y), "months": ms, "complete": all(m in complete for m in ms) and len(ms) == (12 if y != "2010" else 2),
+            "intervals": sum(intervals[m] for m in ms), "stations": rows}
+    files["ask/fleet.json"] = {**common, "method": (
+        "Each region's registered capacity of each kind of plant from the date given until the next: a unit counts from the day "
+        "it first sent out 1 MW or more until the day after it last did, if it has stopped, or until a unit taking over from it "
+        "started. Generators and two-way units only."), "fleet": {r: fleet[r] for r in sorted(fleet)}}
+    return files
 
 
 def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | None = None) -> dict:
@@ -213,6 +302,9 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
                 read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
     con = duckdb.connect()
     units = registration(con, store_dir)
+    gen_units = {d: u for d, u in units.items() if u["type"] in ("GENERATOR", "BIDIRECTIONAL") and u["subtype"] != "WDR"}
+    con.execute("CREATE TABLE smap (DUID VARCHAR, station VARCHAR)")
+    con.executemany("INSERT INTO smap VALUES (?, ?)", [(d, u["station_id"]) for d, u in gen_units.items() if u["station_id"]])
     listing = read_bucket.list(f"parquet/{TABLE}/")
     by_month: dict[str, list[str]] = defaultdict(list)
     for k, size in listing.items():
@@ -220,12 +312,17 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
         if len(parts) == 5 and parts[3].startswith("month=") and k.endswith(".parquet") and size:
             by_month[parts[3].removeprefix("month=")].append(k)
     months: dict[str, dict[str, tuple]] = {}
+    stations: dict[str, dict[str, tuple]] = {}
+    intervals: dict[str, int] = {}
     newest = None
     for m in sorted(x for x in by_month if x >= FIRST_MONTH):
         for k in by_month[m]:
             read_bucket.download(k, os.path.join(store_dir, *k.split("/")))
         rows = con.execute(month_sql(store_dir, m)).fetchall()
         months[m] = {d: (o or 0.0, i or 0.0, f, last, non, n) for d, o, i, f, last, non, n in rows}
+        stations[m] = {sid: (non, n, mwh or 0.0) for sid, non, n, mwh in con.execute(station_sql(store_dir, m)).fetchall()}
+        intervals[m] = con.execute(f"SELECT count(DISTINCT SETTLEMENTDATE) FROM read_parquet('{store_dir}/parquet/{TABLE}/*/month={m}/*.parquet', "
+                                   "hive_partitioning=true, union_by_name=true)").fetchone()[0]
         top = con.execute(f"SELECT max(SETTLEMENTDATE) FROM read_parquet('{store_dir}/parquet/{TABLE}/*/month={m}/*.parquet', "
                           "hive_partitioning=true, union_by_name=true)").fetchone()[0]
         newest = max(newest, top) if newest and top else (top or newest)
@@ -254,6 +351,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
             "taken over by another unit. A unit may be stored away rather than closed. AEMO's records don't say when a plant was "
             "built if that was before November 2010, so lives can't be worked out from them alone."), "units": out["stopped"]},
     }
+    files.update(station_years(gen_units, stations, intervals, complete, common, out["fleet"]))
     rec = {"built_at": built_at, "months": len(months), "complete_months": len(complete), "units_registered": len(units),
            "counts": out["counts"], "bytes_written": 0}
     for key, doc in files.items():

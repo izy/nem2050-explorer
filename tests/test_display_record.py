@@ -90,7 +90,8 @@ class Record(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_the_files(self):
-        self.assertEqual(sorted(self.files), ["record/built.json", "record/running.json", "record/stopped.json"])
+        self.assertEqual(sorted(self.files), ["ask/fleet.json", "ask/stations/2010.json", "ask/stations/2011.json", "ask/stations/2012.json",
+                                              "record/built.json", "record/running.json", "record/stopped.json"])
         self.assertTrue(all(build.SITE_KEYS.match(k) for k in self.files))
         self.assertEqual(self.rec["months"], 22)
         self.assertEqual(self.files["record/running.json"]["newest_reading"], "2012-09-01T00:00")
@@ -131,6 +132,31 @@ class Record(unittest.TestCase):
                          "the battery unit taken over isn't counted as stopped")
         self.assertNotIn("first_generated", s[0], "already running when the records begin")
         self.assertIn("lives can't be worked out", self.files["record/stopped.json"]["method"])
+
+    def test_how_often_each_station_ran_for_the_question_box(self):
+        y = self.files["ask/stations/2011.json"]
+        self.assertEqual((y["year"], y["intervals"], y["complete"], len(y["months"])), (2011, 365 * 288, True, 12))
+        st = {s["id"]: s for s in y["stations"]}
+        self.assertEqual(sorted(st), ["BAT", "BLACK", "BROWN", "PEAKS", "WINDY"], "no loads or demand response")
+        self.assertEqual((st["BAT"]["n_on"], st["BAT"]["n"]), (0, 365 * 288), "readings of zero: there, but it never ran")
+        self.assertEqual((st["BLACK"]["n_on"], st["BLACK"]["n"], st["BLACK"]["gwh"]), (365 * 288, 365 * 288, 2628.0),
+                         "the older copy of one reading (999 MW) doesn't count")
+        self.assertEqual((st["WINDY"]["name"], st["WINDY"]["region"], st["WINDY"]["kinds"]), ("Windy Hill Wind Farm", "NSW1", ["wind"]))
+        self.assertEqual(st["WINDY"]["n_on"], 236 * 216, "10 May to 31 December, 6 am to midnight")
+        self.assertEqual(st["PEAKS"]["n_on"], 334 * 12, "an hour a day from 1 February")
+        bat = {s["id"]: s for s in self.files["ask/stations/2012.json"]["stations"]}["BAT"]
+        self.assertEqual(bat["kinds"], ["battery"])
+        self.assertEqual(bat["n_on"], (135 + 73) * 36, "both units at the station, charging not counted: 1 Feb to 14 Jun, 20 Jun to 31 Aug")
+        self.assertFalse(self.files["ask/stations/2012.json"]["complete"])
+        self.assertEqual(self.files["ask/stations/2010.json"]["months"], ["2010-11", "2010-12"])
+
+    def test_the_fleet_from_day_to_day(self):
+        f = self.files["ask/fleet.json"]["fleet"]["NSW1"]
+        self.assertEqual(f["wind"], [["2011-05-10", 100.0]])
+        self.assertEqual(f["brown_coal"], [["2010-11-01", 400.0], ["2012-03-16", 0.0]], "until the day after its last reading")
+        self.assertEqual(f["battery"], [["2012-02-01", 50.0], ["2012-06-20", 60.0]], "the old unit until the one taking over starts")
+        self.assertEqual(f["gas"], [["2011-02-01", 120.0]], "from its first reading of 1 MW or more")
+        self.assertEqual(f["black_coal"], [["2010-11-01", 500.0]])
 
     def test_months_are_read_and_removed(self):
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "store", "parquet", "DISPATCH_UNIT_SCADA")))
