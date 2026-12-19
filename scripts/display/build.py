@@ -58,6 +58,11 @@ FUEL_GROUP = {
     "natural gas (pipeline)": "gas", "coal seam methane": "gas", "coal mine waste gas": "gas", "ethane": "gas",
     "hydro": "hydro", "wind": "wind", "solar": "solar", "battery storage": "battery",
 }
+# Units counted under another group than their genset record's energy source gives, with why. German Creek
+# (Queensland, 44 MW): its genset record says landfill biogas methane, but AEMO's NEM Registration and Exemption List
+# (data/display/gas-technology.csv) gives waste coal mine gas, and AEMO's Quarterly Energy Dynamics counts it as gas
+# (its gas figures for Q2 and Q3 2026 match ours to within 2 MW only with it counted there).
+FUEL_OVERRIDE = {"GERMCRK": "gas"}
 INTERVAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA", "ROOFTOP_PV_ACTUAL",
                    "DISPATCHINTERCONNECTORRES", "TRADINGPRICE", "TRADINGREGIONSUM")
 TRADING_TABLES = ("TRADINGPRICE", "TRADINGREGIONSUM")  # needed only before five-minute settlement
@@ -201,9 +206,12 @@ def newest(root: str, table: str) -> str:
     return "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in columns(root, table) else ""
 
 
-def fuel_case(col: str) -> str:
+def fuel_case(col: str, duid: str = "DUID") -> str:
+    """A unit's fuel group from its registered energy source (col), with FUEL_OVERRIDE first; used where rows are
+    grouped by unit, so `duid` names the unit."""
     whens = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in FUEL_GROUP.items())
-    return f"CASE lower(trim(coalesce({col}, ''))) {whens} ELSE 'other' END"
+    over = " ".join(f"WHEN {duid} = '{d}' THEN '{g}'" for d, g in FUEL_OVERRIDE.items())
+    return f"CASE {over} ELSE (CASE lower(trim(coalesce({col}, ''))) {whens} ELSE 'other' END) END"
 
 
 def day_sql(root: str) -> str:
