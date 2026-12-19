@@ -37,7 +37,7 @@ MENU = [("The 2050 answer", f"{MAIN}/", {("main", "index.html")}),
         ("Try it", f"{MAIN}/sliders.html", {("main", "sliders.html")}),
         ("Against the real world", f"{MAIN}/reality-check.html", {("main", "reality-check.html")}),
         ("Today's grid", f"{DATA}/", {("data", p) for p in ("index.html", "prices.html", "setters.html", "links.html", "bids.html",
-                                                            "stats.html", "offers.html", "record.html", "publish.html", "chart.html", "404.html")}),
+                                                            "stats.html", "offers.html", "record.html", "publish.html", "chart.html", "developers.html", "404.html")}),
         ("About", f"{MAIN}/#about", set())]
 # Today's grid, on nemdata's pages.
 GRID = [("Right now", "/", {"index.html"}), ("Prices", "/prices", {"prices.html", "setters.html"}), ("Power flows", "/links", {"links.html"}),
@@ -63,6 +63,7 @@ PAGES = {
     ("main", "reality-check.html"): ("How CSIRO's assumptions compare with the real world", "For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.", MAIN_IMAGE, MAIN_ALT),
     ("main", "404.html"): ("Page not found", "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?", MAIN_IMAGE, MAIN_ALT),
     ("data", "chart.html"): ("Make a chart", "Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.", DAY_IMAGE, DAY_ALT),
+    ("data", "developers.html"): ("Data for developers", "The data site's ready-made files of Australia's main grid, from AEMO's records: what each holds, its fields, how far back it goes and how to use it.", DAY_IMAGE, DAY_ALT),
     ("data", "404.html"): ("Page not found", "Today's grid: prices, power flows, bids and what's being built on Australia's main grid, from AEMO's records.", DAY_IMAGE, DAY_ALT),
 }
 
