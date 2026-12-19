@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data for developers · NEM 2050 explorer</title>
+<!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
+<meta name="description" content="The data site's ready-made files of Australia's main grid, from AEMO's records: what each holds, its fields, how far back it goes and how to use it.">
+<meta property="og:site_name" content="NEM 2050 explorer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Data for developers · NEM 2050 explorer">
+<meta property="og:description" content="The data site's ready-made files of Australia's main grid, from AEMO's records: what each holds, its fields, how far back it goes and how to use it.">
+<meta property="og:url" content="https://nemdata.gencost2050.au/developers">
+<meta property="og:image" content="https://nemdata.gencost2050.au/data/img/day/latest.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Output by fuel across the NEM on the latest complete day, from AEMO's records">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /shared meta -->
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/chrome.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<!-- shared header: written by scripts/shared_chrome.py; edit it there -->
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="https://gencost2050.au/">The 2050 answer</a></li>
+          <li><a href="https://gencost2050.au/sliders.html">Try it</a></li>
+          <li><a href="https://gencost2050.au/reality-check.html">Against the real world</a></li>
+          <li><a href="https://nemdata.gencost2050.au/" aria-current="page">Today's grid</a></li>
+          <li><a href="https://gencost2050.au/#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <nav class="grid-nav" aria-label="Today's grid">
+    <ul class="wrap">
+        <li><a href="/">Right now</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links">Power flows</a></li>
+        <li><a href="/bids">Bids</a></li>
+        <li><a href="/record">What's built</a></li>
+    </ul>
+  </nav>
+</header>
+<!-- /shared header -->
+<main class="wrap">
+  <section class="devpage">
+    <h1>Data for developers</h1>
+    <p class="lead">Every figure on this site comes from a small set of ready-made files, worked out ahead of time from AEMO's published data. You can use them directly: no key, no sign-up.</p>
+    <h2 class="now-h2">The basics</h2>
+    <ul class="plainlist">
+      <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/data/</code> followed by a file's name below. Every file is JSON, except the images.</li>
+      <li><strong>Time:</strong> NEM time (AEST, no daylight saving). A 5-minute figure is labelled by the end of its interval; <code>first_interval_end</code> gives the first one, usually 12:05 am.</li>
+      <li><strong>In every file:</strong> <code>source</code> (AEMO's tables), <code>method</code> (exactly how it was worked out), <code>units</code>, <code>time</code>, <code>credit</code>, <code>licence</code> and <code>built_at</code>.</li>
+      <li><strong>Gaps:</strong> a missing figure is <code>null</code>, never zero. A day appears only when AEMO's records for it are complete.</li>
+      <li><strong>Fair use:</strong> about 120 requests a minute from each address. Past that, requests get a plain-text reply with status 429 and <code>Retry-After: 60</code>. Please keep copies rather than fetching the same files again: files for this month and last can be rebuilt as AEMO's final records arrive, and older ones rarely change.</li>
+      <li><strong>Stable names:</strong> the names and fields listed here won't change without a new version. <a href="/data/version.json">/data/version.json</a> gives the version and a changelog. Additions are listed there; anything removed is announced there a month ahead.</li>
+      <li><strong>From other websites:</strong> scripts, servers and spreadsheets can use the files now. Web pages on other sites can't yet fetch them from a visitor's browser (cross-origin requests); that opens later.</li>
+      <li><strong>Not here:</strong> AEMO's raw tables. For those, use <a href="https://nemweb.com.au/">AEMO's NEMWEB archive</a> or the open-source NEMOSIS tool.</li>
+    </ul>
+    <h2 class="now-h2">Credit</h2>
+    <p>AEMO's figures stay AEMO's material; our calculations are under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Please credit them like this:</p>
+    <p class="quote" id="credit-text">Source data: Australian Energy Market Operator (AEMO), NEMWEB, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0.</p>
+    <h2 class="now-h2" id="files">The files</h2>
+    <p class="muted">Regions: <code>nsw</code>, <code>qld</code>, <code>sa</code>, <code>tas</code>, <code>vic</code>. Dates: <code>YYYY-MM-DD</code>; months: <code>YYYY-MM</code>. Interconnectors and units: lower-case names as listed in <code>/data/index.json</code> and <code>/data/bids/units.json</code>.</p>
+<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->
+    <h3 class="now-h2">What&#x27;s on hand</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/index.json</code><br><a href="/data/index.json">Example</a> · about 1 KB</th><td>What&#x27;s on hand: each region&#x27;s days, each region&#x27;s months of prices, each interconnector&#x27;s days, and known gaps in AEMO&#x27;s records.<br><span class="muted">Fields: regions, prices, links (first, last), gaps. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
+        <tr><th scope="row"><code>/data/status.json</code><br><a href="/data/status.json">Example</a> · about 1 KB</th><td>The daily build&#x27;s own record: the newest complete day, what was written and skipped, and whether AEMO refused a request.<br><span class="muted">Fields: latest_day, latest_day_provisional, written, skipped, files_on_hand, aemo_refusal. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">A day on the grid</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/day/&lt;region&gt;/&lt;date&gt;.json</code><br><a href="/data/day/sa/2026-12-17.json">Example</a> · about 20 KB</th><td>One region&#x27;s market day in 5-minute steps: price, demand, net imports, output by fuel (summed from each unit&#x27;s measured output), charging and pumping, and AEMO&#x27;s half-hourly rooftop solar estimate.<br><span class="muted">Fields: price ($/MWh); demand, net_imports, charging (MW); output: coal, gas, hydro, wind, solar, battery, other (MW); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end. From 1 November 2010. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/summary/&lt;region&gt;/&lt;year&gt;.json</code><br><a href="/data/summary/sa/2025.json">Example</a> · about 50 KB</th><td>A value per day for a region and year, for charts over months and years: prices, demand, how often prices were below $0, above $300 or at the cap, and energy by fuel.<br><span class="muted">Fields: dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps. From July 2009 (prices); November 2010 (the rest). Updates: Daily (this year).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Prices</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/price/&lt;region&gt;/&lt;month&gt;.json</code><br><a href="/data/price/sa/2026-11.json">Example</a> · about 2 KB</th><td>One region&#x27;s month of daily prices: the plain average, highest and lowest 5-minute price, and the price weighted by demand with the energy it weights by.<br><span class="muted">Fields: first_day, days; avg5, max5, min5, weighted ($/MWh); energy (MWh). From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Power flows</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/link/&lt;interconnector&gt;/&lt;date&gt;.json</code><br><a href="/data/link/v-sa/2026-12-17.json">Example</a> · about 10 KB</th><td>One interconnector&#x27;s market day in 5-minute steps: AEMO&#x27;s flow, its export and import limits, and the price at each end.<br><span class="muted">Fields: from, to; flow (MW, above zero from the first region to the second); export_limit, import_limit (MW); price_from, price_to ($/MWh). From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Live</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/live/now.json</code><br><a href="/data/live/now.json">Example</a> · about 1 KB</th><td>The grid right now: each region&#x27;s latest 5-minute price, demand and net imports, and output by fuel about every 10 minutes. Without figures once they&#x27;re too old.<br><span class="muted">Fields: price_demand (per region), mix, label. From 18 December 2026. Updates: Every 5 minutes.</span></td></tr>
+        <tr><th scope="row"><code>/data/live/day/&lt;region&gt;/&lt;date&gt;.json</code><br><a href="/data/live/day/sa/2026-12-19.json">Example</a> · about 15 KB</th><td>Today so far for one region, from midnight NEM time, as AEMO first publishes it; kept 31 days. Same fields as the day files, without rooftop solar.<br><span class="muted">Fields: as the day files; label, updated_at. From 18 December 2026. Updates: Every 5 minutes.</span></td></tr>
+        <tr><th scope="row"><code>/data/live/link/&lt;interconnector&gt;/&lt;date&gt;.json</code><br><a href="/data/live/link/v-sa/2026-12-19.json">Example</a> · about 8 KB</th><td>Today so far for one interconnector, as AEMO first publishes it; kept 31 days. Same fields as the link files.<br><span class="muted">Fields: as the link files; label, live, updated_at. From 19 December 2026. Updates: Every 5 minutes.</span></td></tr>
+        <tr><th scope="row"><code>/data/live/status.json</code><br><a href="/data/live/status.json">Example</a> · about 1 KB</th><td>The live panel&#x27;s own record: when it last read AEMO&#x27;s files, any refusal or pause, and how many readings it kept or filled in.<br><span class="muted">Fields: checked_at, paused, refusals, last_refusal, kept, filled. From 18 December 2026. Updates: Every 5 minutes.</span></td></tr>
+        <tr><th scope="row"><code>/data/live/units.json</code><br><a href="/data/live/units.json">Example</a> · about 30 KB</th><td>The units the live panel adds up, with the fuel each is counted under.<br><span class="muted">Fields: units: unit code → [region, fuel, kind]. From 18 December 2026. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Bids</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/bids/units.json</code><br><a href="/data/bids/units.json">Example</a> · about 130 KB</th><td>Every unit with bids: AEMO&#x27;s unit code, station, region, fuel and kind, the company as at its newest month, and the months on hand.<br><span class="muted">Fields: units: duid, station, region, fuel, type, company, first, last, missing. From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/bids/unit/&lt;unit&gt;/&lt;month&gt;.json</code><br><a href="/data/bids/unit/adpba1/2026-11.json">Example</a> · about 100 KB</th><td>One unit&#x27;s month of final bids: each day&#x27;s band prices, the megawatts offered in each band every 5 minutes, its maximum availability and AEMO&#x27;s dispatch target.<br><span class="muted">Fields: bids (by direction: band prices per trading day, MW per band, availability); target (MW); price_file. From July 2009 (no final bids March 2021 to July 2024). Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/bids/price/&lt;region&gt;/&lt;month&gt;.json</code><br><a href="/data/bids/price/sa/2026-11.json">Example</a> · about 50 KB</th><td>A region&#x27;s 5-minute prices for the month, for the bid pages, and its trading prices.<br><span class="muted">Fields: price, trading_price ($/MWh); first_interval_end. From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/bids/stats/&lt;month&gt;.json</code><br><a href="/data/bids/stats/2026-11.json">Example</a> · about 300 KB</th><td>A month&#x27;s statistics added up from the bid files: each unit&#x27;s and company&#x27;s energy dispatched, average price received and capacity on offer by price range, and capacity on offer by hour.<br><span class="muted">Fields: ranges; units; companies (energy_mwh, avg_price_received, offered_mw by range); offered_by_hour. From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/bids/stats/index.json</code><br><a href="/data/bids/stats/index.json">Example</a> · about 1 KB</th><td>The months of statistics on hand and the price ranges used.<br><span class="muted">Fields: months, ranges, newest_covers. From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+        <tr><th scope="row"><code>/data/bids/stats/series.json</code><br><a href="/data/bids/stats/series.json">Example</a> · about 400 KB</th><td>Capacity on offer by price range for every month, by fuel and region.<br><span class="muted">Fields: months, ranges, series. From July 2009. Updates: Daily, at about 6:45 am NEM time (this month and last).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Who set the price</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/setters/&lt;month&gt;.json</code><br><a href="/data/setters/2026-11.json">Example</a> · about 10 KB</th><td>How often each fuel&#x27;s offers set each region&#x27;s price in the month, by hour, with the average price offered.<br><span class="muted">Fields: regions: intervals, share, by_hour, avg_offer; groups, labels. From July 2009. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/setters/day/&lt;region&gt;/&lt;month&gt;.json</code><br><a href="/data/setters/day/sa/2026-11.json">Example</a> · about 20 KB</th><td>Which fuels&#x27; offers set a region&#x27;s price in each 5 minutes of each day of the month, as compact codes.<br><span class="muted">Fields: codes (two characters per 5-minute interval), groups, labels. From July 2009. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/setters/index.json</code><br><a href="/data/setters/index.json">Example</a> · about 2 KB</th><td>The months on hand.<br><span class="muted">Fields: months, newest. From July 2009. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/setters/series.json</code><br><a href="/data/setters/series.json">Example</a> · about 140 KB</th><td>Each fuel&#x27;s share of the times it set each region&#x27;s price, every month.<br><span class="muted">Fields: months, groups, labels, series. From July 2009. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">What&#x27;s built</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/record/built.json</code><br><a href="/data/record/built.json">Example</a> · about 50 KB</th><td>Capacity that first sent power to the grid each year, by kind of plant, with each unit.<br><span class="muted">Fields: kinds, labels, by_year (MW); units: duid, station, region, kind, capacity_mw, added_mw, first_generated. From 2011. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/record/running.json</code><br><a href="/data/record/running.json">Example</a> · about 60 KB</th><td>How hard each kind of plant ran: capacity factor, time generating and capacity, by year and financial year, with gas split by technology.<br><span class="muted">Fields: by_year, by_financial_year, gas_by_technology. From 2011. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/record/stopped.json</code><br><a href="/data/record/stopped.json">Example</a> · about 10 KB</th><td>Units that have stopped sending power, with when.<br><span class="muted">Fields: kinds, labels; units: duid, station, region, kind, capacity_mw, last_generated. From 2011. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/record/curtailment.json</code><br><a href="/data/record/curtailment.json">Example</a> · about 20 KB</th><td>Wind and solar farms&#x27; output curtailed: AEMO&#x27;s unconstrained forecast less its dispatch targets, by region, year and month. Network limits and offers together.<br><span class="muted">Fields: by_year, by_financial_year, nem_by_month: available_gwh, curtailed_gwh, curtailed_pct. From August 2023. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/ask/stations/&lt;year&gt;.json</code><br><a href="/data/ask/stations/2025.json">Example</a> · about 20 KB</th><td>Each station&#x27;s energy sent out in the year, by kind of plant and region.<br><span class="muted">Fields: year, months, complete; stations: id, name, region, kinds, gwh, n_on (intervals sending out 1 MW or more) of n. From 2011. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/ask/fleet.json</code><br><a href="/data/ask/fleet.json">Example</a> · about 10 KB</th><td>Each region&#x27;s wind and solar farm capacity from each date it changed.<br><span class="muted">Fields: fleet (region, kind: [date, MW]). From 2011. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 class="now-h2">Images</h3>
+    <div class="tablewrap">
+    <table class="pointtable filetable">
+      <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/data/img/day/latest.png</code><br><a href="/data/img/day/latest.png">Example</a> · about 100 KB</th><td>Output by fuel across the NEM on the newest complete day, for sharing.<br><span class="muted">Fields: 1200 by 630 pixels. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
+        <tr><th scope="row"><code>/data/img/setters/latest.png</code><br><a href="/data/img/setters/latest.png">Example</a> · about 100 KB</th><td>Which fuels&#x27; offers set the price across the NEM in the newest month, for sharing.<br><span class="muted">Fields: 1200 by 630 pixels. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+        <tr><th scope="row"><code>/data/img/setters/&lt;month&gt;.png</code><br><a href="/data/img/setters/2015-06.png">Example</a> · about 100 KB</th><td>The same for any month.<br><span class="muted">Fields: 1200 by 630 pixels. From July 2009. Updates: Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends).</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+<!-- /catalogue -->
+    <h2 class="now-h2" id="examples">Examples</h2>
+    <h3 class="now-h2">A web request</h3>
+    <pre class="code"><code>curl -s https://nemdata.gencost2050.au/data/price/sa/2026-11.json</code></pre>
+    <h3 class="now-h2">Python</h3>
+    <pre class="code"><code>import requests, pandas as pd
+
+url = "https://nemdata.gencost2050.au/data/day/sa/2026-12-17.json"
+day = requests.get(url, timeout=30).json()
+times = pd.date_range(day["first_interval_end"], periods=len(day["price"]), freq="5min")
+frame = pd.DataFrame({"price": day["price"], "demand": day["demand"], **day["output"]}, index=times)
+print(frame.describe())</code></pre>
+    <h3 class="now-h2">Excel</h3>
+    <ol>
+      <li>Data, then Get Data, then From Other Sources, then From Web.</li>
+      <li>Paste a file's address, for example <code>https://nemdata.gencost2050.au/data/summary/sa/2025.json</code>, and choose OK.</li>
+      <li>In Power Query, open the list you want (for example <code>price_weighted</code>), then To Table, then Close &amp; Load.</li>
+    </ol>
+    <h2 class="now-h2">Questions and corrections</h2>
+    <p>Spotted a mistake in a file? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>. The figures show what happened, as AEMO records it; they say nothing about why.</p>
+  </section>
+</main>
+
+<!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <p class="updated" id="updated" data-src="/data/status.json"></p>
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+    <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
+  </div>
+</footer>
+<!-- /shared footer -->
+</div>
+</body>
+</html>

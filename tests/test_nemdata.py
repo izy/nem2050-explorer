@@ -110,14 +110,14 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "chart.html", "index.html", "links.html", "offers.html", "prices.html",
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "chart.html", "developers.html", "index.html", "links.html", "offers.html", "prices.html",
                                                    "publish.html", "record.html", "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            # Make a chart stays out of search results until launch; every other page is open to them.
-            if p.name == "chart.html":
+            # Make a chart and Data for developers stay out of search results and unlinked until launch; every other page is open to them.
+            if p.name in ("chart.html", "developers.html"):
                 self.assertIn('<meta name="robots" content="noindex">', html)
-                self.assertNotIn('href="/chart"', "".join(q.read_text(encoding="utf-8") for q in pages if q.name != "chart.html"), "not linked until launch")
+                self.assertNotIn(f'href="/{p.stem}"', "".join(q.read_text(encoding="utf-8") for q in pages if q.name != p.name), "not linked until launch")
             else:
                 self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)

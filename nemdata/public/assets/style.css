@@ -290,3 +290,15 @@ details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 1
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
 .makechart .daychart .pline { stroke-width: 2; }
 main details:not(.howto) > summary { padding: 11px 0; }
+/* Data for developers */
+.devpage code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; overflow-wrap: anywhere; }
+.devpage pre.code { background: var(--slate-2); padding: 10px 12px; overflow-x: auto; max-width: 100%; box-sizing: border-box; font-size: .85rem; line-height: 1.45; }
+.devpage pre.code code { overflow-wrap: normal; }
+.devpage .plainlist { padding-left: 1.2em; max-width: 72ch; }
+.devpage .plainlist li { margin: 0 0 8px; }
+.devpage .quote { border-left: 3px solid var(--brand); padding: 6px 12px; background: var(--slate-2); max-width: 72ch; }
+.filetable { max-width: 100%; }
+.filetable th[scope=row] { font-weight: 400; vertical-align: top; min-width: 12em; max-width: 22em; }
+.filetable td { vertical-align: top; }
+@media (max-width: 600px) { .filetable, .filetable tbody, .filetable tr, .filetable th, .filetable td { display: block; } .filetable thead { display: none; } .filetable th[scope=row] { max-width: none; padding-bottom: 2px; } .filetable td { padding-top: 0; text-align: left; } }
+.filetable th[scope=row] a { display: inline-flex; align-items: center; min-height: 44px; }
