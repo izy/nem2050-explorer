@@ -1,0 +1,116 @@
+"""How much wind and solar farm output was curtailed, for the record page and the explorer's reality check (C10).
+
+For each semi-scheduled wind and solar farm and 5-minute interval, AEMO's dispatch records give what the farm
+could have produced by AEMO's own unconstrained forecast (DISPATCHLOAD's UIGF) and the dispatch target AEMO set
+(TOTALCLEARED). The energy curtailed is the forecast less the target, when the target was lower. That is total
+curtailment: by network limits and by the farm's own offers (for example when the price is below zero) together,
+as AEMO's records don't separate them. AEMO's stored dispatch records carry the forecast from October 2021.
+
+Each farm's region and kind come from AEMO's registration (the record's reading of it). Intervention pricing runs
+are left out; one copy of each interval (the newest). Each month's raw files are downloaded, read and removed in turn.
+
+    rec = run(read_bucket, site_bucket, store_dir, out_dir)   # writes record/curtailment.json
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from collections import defaultdict
+from datetime import datetime, timezone
+
+from . import build, record
+from .ask import standing
+
+TABLE = "DISPATCHLOAD"
+FIRST_MONTH = "2021-10"   # the stored dispatch records' first month with AEMO's unconstrained forecast
+KINDS = ("wind", "solar")
+SOURCE = "AEMO NEMWEB: DISPATCHLOAD (UIGF, TOTALCLEARED); registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
+METHOD = ("Curtailed: what each semi-scheduled wind and solar farm could have produced by AEMO's unconstrained forecast "
+          "(UIGF) less AEMO's dispatch target, in the 5-minute intervals the target was lower, added up. This is total "
+          "curtailment: by network limits and by the farms' own offers (for example when prices are below zero) together, "
+          "as AEMO's records don't separate them. Available: the forecast added up. AEMO's stored dispatch records carry "
+          "the forecast from October 2021. Intervention pricing runs are left out.")
+
+
+def month_sql(root: str, m: str) -> str:
+    src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
+    return f"""
+SELECT DUID, sum(greatest(UIGF, 0)) / 12 AS avail, sum(greatest(UIGF - TOTALCLEARED, 0)) / 12 AS curtailed, count(*) AS n
+FROM (SELECT SETTLEMENTDATE, DUID, CAST(UIGF AS DOUBLE) AS UIGF, CAST(TOTALCLEARED AS DOUBLE) AS TOTALCLEARED FROM {src}
+      WHERE INTERVENTION = 0
+      QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1)
+WHERE UIGF IS NOT NULL
+GROUP BY DUID"""
+
+
+def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]]) -> dict:
+    """{period: {region or "NEM": {kind: {available_gwh, curtailed_gwh, curtailed_pct, farms}}}} by calendar and financial year."""
+    acc = {per: defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, set()]))) for per in ("year", "fy")}
+    months_in = {per: defaultdict(set) for per in ("year", "fy")}
+    for m, rows in months.items():
+        for duid, (avail, curt, _n) in rows.items():
+            u = units.get(duid)
+            if not u or u["kind"] not in KINDS:
+                continue
+            for per, key in (("year", m[:4]), ("fy", record.fy(m))):
+                months_in[per][key].add(m)
+                for where in (u["region"], "NEM"):
+                    a = acc[per][key][where][u["kind"]]
+                    a[0] += avail
+                    a[1] += curt
+                    a[2].add(duid)
+    out = {}
+    for per in ("year", "fy"):
+        out[per] = {}
+        for key in sorted(acc[per]):
+            out[per][key] = {where: {k: {"available_gwh": round(a[0] / 1000, 1), "curtailed_gwh": round(a[1] / 1000, 1),
+                                         "curtailed_pct": round(100 * a[1] / a[0], 1) if a[0] else None, "farms": len(a[2])}
+                                     for k, a in sorted(kinds.items(), key=lambda kv: KINDS.index(kv[0]))}
+                             for where, kinds in sorted(acc[per][key].items(), key=lambda kv: (kv[0] == "NEM", kv[0]))}
+            out[per][key]["_months"] = len(months_in[per][key])
+    return out
+
+
+def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | None = None) -> dict:
+    import duckdb
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    root = os.path.abspath(store_dir)
+    for t in record.STANDING:
+        if not standing(read_bucket, root, t):
+            raise SystemExit(f"no {t} snapshot in the bucket")
+    con = duckdb.connect()
+    units = record.registration(con, root)
+    parts: dict[str, list[str]] = defaultdict(list)
+    for k, size in read_bucket.list(f"parquet/{TABLE}/").items():
+        p = k.split("/")
+        if len(p) == 5 and p[3].startswith("month=") and k.endswith(".parquet") and size:
+            parts[p[3].removeprefix("month=")].append(k)
+    months: dict[str, dict[str, tuple]] = {}
+    for m in sorted(x for x in parts if x >= FIRST_MONTH):
+        for k in parts[m]:
+            read_bucket.download(k, os.path.join(root, *k.split("/")))
+        try:
+            rows = con.execute(month_sql(root, m)).fetchall()
+        except Exception as e:  # noqa: BLE001 - a month whose files have no forecast column
+            print(f"  {m}: no forecast ({type(e).__name__})", flush=True)
+            rows = []
+        months[m] = {d: (a or 0.0, c or 0.0, n) for d, a, c, n in rows}
+        shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
+        print(f"  {m}: {len(rows)} farms with a forecast", flush=True)
+    out = add_up(units, months)
+    doc = {"source": SOURCE, "method": METHOD, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0",
+           "time": build.TIME_NOTE, "first_month": min((m for m, r in months.items() if r), default=None),
+           "last_month": max((m for m, r in months.items() if r), default=None), "kinds": list(KINDS),
+           "labels": {"wind": "Wind farms", "solar": "Solar farms"}, "by_year": out["year"], "by_financial_year": out["fy"],
+           "built_at": built_at}
+    blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+    site_bucket.put_bytes("record/curtailment.json", blob)
+    rec = {"built_at": built_at, "months": len(months), "months_with_forecast": sum(1 for r in months.values() if r),
+           "bytes_written": len(blob)}
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "curtailment-record.json"), "w") as fh:
+        json.dump(rec, fh, indent=1)
+    return rec

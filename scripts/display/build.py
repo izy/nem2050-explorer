@@ -76,7 +76,7 @@ SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|bids/units\.json|bids/stats/\d{4}-\d{2}\.json|bids/stats/(?:index|series)\.json"
                        r"|setters/\d{4}-\d{2}\.json|setters/(?:index|series)\.json"
                        r"|setters/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
-                       r"|record/(?:built|running|stopped)\.json"
+                       r"|record/(?:built|running|stopped|curtailment)\.json"
                        r"|img/day/latest\.png|img/setters/(?:latest|\d{4}-\d{2})\.png"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
                        r"|index\.json|status\.json)$")

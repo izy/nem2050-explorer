@@ -129,6 +129,28 @@
     </figure>
     <p class="visually-hidden" id="run-summary"></p>
 
+    <section class="curtailed" id="curtailed" aria-labelledby="curtailed-h" hidden>
+    <h2 class="now-h2" id="curtailed-h">Wind and solar output curtailed</h2>
+    <p class="muted">Used in the reality check for <a href="https://gencost2050.au/reality-check.html#rc-C10">the number of regions</a>.</p>
+    <p id="curtail-lead"></p>
+    <div class="tablewrap">
+      <table class="pointtable curtailtable">
+        <caption>Across the NEM, each year</caption>
+        <thead><tr><th scope="col">Year</th><th scope="col" class="num">Wind farms</th><th scope="col" class="num">Solar farms</th></tr></thead>
+        <tbody id="curtail-years"></tbody>
+      </table>
+    </div>
+    <div class="controls"><div class="tabs" role="tablist" aria-label="Year" id="curtail-tabs"></div></div>
+    <div class="tablewrap">
+      <table class="pointtable curtailtable">
+        <caption id="curtail-caption"></caption>
+        <thead><tr><th scope="col">Region</th><th scope="col" class="num">Wind farms</th><th scope="col" class="num">Solar farms</th></tr></thead>
+        <tbody id="curtail-regions"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="method-curtail"></p>
+    </section>
+
     <h2 class="now-h2" id="stopped">Units that have stopped</h2>
     <div class="tablewrap">
       <table class="now-table record-table" id="stopped-table">

@@ -440,11 +440,22 @@ def main(argv=None) -> int:
     p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
     p.add_argument("--setters", action="store_true", help="add up who set the price (scripts/display/setters.py) instead")
     p.add_argument("--record", action="store_true", help="build the record for the reality check (scripts/display/record.py) instead")
+    p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.curtail:
+        from display import curtail
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        rec = curtail.run(read, r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET), a.store, a.out)
+        print(f"curtailment: {rec['months']} months of dispatch records read, {rec['months_with_forecast']} with AEMO's forecast; "
+              f"{rec['bytes_written'] / 1e3:.0f} KB written")
+        return 0
     if a.ask:
         from display import ask
 

@@ -35,6 +35,10 @@ on:
         description: "Instead of building, build the record for the reality check from every month of unit output (true or false)"
         required: false
         default: "false"
+      curtail:
+        description: "Instead of building, add up wind and solar curtailment from AEMO's dispatch records (true or false)"
+        required: false
+        default: "false"
       ask:
         description: "Instead of building, build the question box's tables for the months (all, recent, ...); with check, then check that many random questions"
         required: false
@@ -51,6 +55,9 @@ on:
         type: string
         default: "false"
       record:
+        type: string
+        default: "false"
+      curtail:
         type: string
         default: "false"
       ask:
@@ -93,16 +100,20 @@ jobs:
           SETTERS: ${{ inputs.setters }}
           RECORD: ${{ inputs.record }}
           ASK: ${{ inputs.ask }}
+          CURTAIL: ${{ inputs.curtail }}
         run: |
-          # The price setters, the record and the question box's tables can run together, in that order
+          # The price setters, the record, curtailment and the question box's tables can run together, in that order
           # (each reads what the one before wrote); otherwise one mode a run.
-          if [ "$SETTERS" = "true" ] || [ "$RECORD" = "true" ] || [ "$ASK" = "true" ]; then
+          if [ "$SETTERS" = "true" ] || [ "$RECORD" = "true" ] || [ "$CURTAIL" = "true" ] || [ "$ASK" = "true" ]; then
             if [ "$SETTERS" = "true" ]; then
               [[ "${MONTHS:-all}" =~ ^(all|recent|last13|20[0-9]{2}-[0-9]{2}(\.\.20[0-9]{2}-[0-9]{2})?(,20[0-9]{2}-[0-9]{2}(\.\.20[0-9]{2}-[0-9]{2})?)*)$ ]] || { echo "months: all, recent, last13, YYYY-MM, a range or a comma list"; exit 1; }
               python3 -I scripts/display_bids.py --setters --months "${MONTHS:-all}" --store "$RUNNER_TEMP/store" --out bids-out
             fi
             if [ "$RECORD" = "true" ]; then
               python3 -I scripts/display_bids.py --record --store "$RUNNER_TEMP/store-record" --out bids-out
+            fi
+            if [ "$CURTAIL" = "true" ]; then
+              python3 -I scripts/display_bids.py --curtail --store "$RUNNER_TEMP/store-curtail" --out bids-out
             fi
             if [ "$ASK" = "true" ]; then
               [[ "${MONTHS:-recent}" =~ ^(all|recent|last13|20[0-9]{2}-[0-9]{2}(\.\.20[0-9]{2}-[0-9]{2})?)$ ]] || { echo "months: all, recent, last13, YYYY-MM or a range"; exit 1; }

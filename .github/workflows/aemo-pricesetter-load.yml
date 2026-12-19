@@ -99,4 +99,5 @@ jobs:
     with:
       months: all
       record: "true"
+      curtail: "true"
     secrets: inherit

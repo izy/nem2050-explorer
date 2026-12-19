@@ -257,3 +257,7 @@ summary { cursor: pointer; color: var(--brand); }
   .subnav a { display: inline-flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
   main button, main select, main input { min-height: 44px; }
 }
+/* What's built: curtailment */
+.curtailed { padding: 0; }
+.curtailtable { max-width: 560px; margin: 8px 0 14px; }
+.curtailtable .gwh { display: block; font-size: 0.85em; color: var(--text-secondary); }
