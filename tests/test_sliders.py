@@ -40,6 +40,10 @@ def random_setting(rng: random.Random) -> dict:
         s["nuclear"] = rng.choice(["low", "csiro", "high"])
         if rng.random() < .6:
             s["nuclear_cost"] = float(rng.randrange(6700, 24001, 100)) * 1000
+    if rng.random() < .3:
+        s["wind_cap"] = rng.choice([31200.0, 36000.0])
+    if rng.random() < .3:
+        s["weather"] = rng.choice(["2012", "2015", "2019", "2025"])
     return s
 
 
@@ -110,6 +114,9 @@ class Estimator(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         for s, r in zip(settings, json.loads(out)):
             est, rep, which = se.estimate_reported(self.book, self.systems, s)
+            if which is None:  # no stored grid stands under this wind limit: neither gives a figure
+                self.assertIsNone(r["from"], str(s))
+                continue
             self.assertAlmostEqual(r["cost"] / est, 1.0, delta=1e-12, msg=str(s))
             self.assertAlmostEqual(r["reported"] / rep, 1.0, delta=1e-12, msg=str(s))
             self.assertEqual(r["from"], which, str(s))
@@ -171,7 +178,7 @@ class Page(unittest.TestCase):
     def test_every_control_marks_csiro(self):
         html = (ROOT / "site" / "sliders.html").read_text()
         inputs = html.count('type="range"')
-        self.assertEqual(inputs, 7)  # the first nuclear plants are three buttons
+        self.assertEqual(inputs, 9)  # the first nuclear plants are three buttons
         self.assertEqual(html.count('class="sl-mark"'), inputs)
         self.assertEqual(html.count('name="sl-nuc"'), 4)  # premium both ways
         self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
