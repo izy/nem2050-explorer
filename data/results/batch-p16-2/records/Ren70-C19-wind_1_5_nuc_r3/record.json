@@ -1,0 +1,196 @@
+{
+ "test": "C19",
+ "case": "wind_1_5_nuc_r3",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "1046bce81272546a9b00b3d7921576738cbf421d23403d98a34cd8e3e35127b4"
+ },
+ "test_file_blob": "103ced1ec7c0b821a17ce4a1623aba00aaf9e0c1",
+ "model_commit": "532cf26ab7dce567188e735890f973fd906a47c9",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 3% a year instead of 7%.",
+  "expected_cost": "either",
+  "rule": "adds a limit and an option, and forces a build: so either direction",
+  "kinds": [
+   "changing a limit",
+   "adding an option",
+   "forcing a build",
+   "cost scaling"
+  ],
+  "written": "2026-12-19"
+ },
+ "items": [
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "discount rate 7% → 3%",
+   "count": 1,
+   "inputs": [
+    "DiscountRate"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 4,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "annual capital charge of 9 technologies × 0.509 to 0.644",
+   "count": 9,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "storage annual capital charge of 7 technologies × 0.459 to 0.685",
+   "count": 7,
+   "inputs": [
+    "ElecStoCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "transmission annual capital charge × 0.497",
+   "count": 1,
+   "inputs": [
+    "TxCapCostConversion"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 36 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  }
+ ],
+ "plain": [
+  "annual capital charge of 9 technologies × 0.509 to 0.644 [making something cheaper]",
+  "storage annual capital charge of 7 technologies × 0.459 to 0.685 [making something cheaper]",
+  "transmission annual capital charge × 0.497 [making something cheaper]",
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "new onshore wind capped at 36 GW in total [adding or tightening a limit]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV) [forcing a build]",
+  "discount rate 7% → 3% [input]",
+  "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "build:forced",
+  "cost:cheaper",
+  "limit:tightened",
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCostConversion": 13,
+  "ElecConvCapExisting": 3,
+  "ElecStoCapCostConversion": 7,
+  "FOAKProjCap": 3,
+  "FuelAllowed_int": 20,
+  "DiscountRate": 1,
+  "TxCapCostConversion": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993629,
+   "cols": 3351210,
+   "nnz": 14287109
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 0,
+    "down": 195
+   },
+   "ElecStoCap": {
+    "up": 0,
+    "down": 90
+   },
+   "TxCap": {
+    "up": 0,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 3447068.715590132
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConReserveMargin": {
+    "up": 3,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 87600
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down",
+  "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+  "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 3,447 $m a year"
+ ]
+}
