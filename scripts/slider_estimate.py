@@ -63,7 +63,7 @@ WIND_TOLERANCE_MW = 1.0
 def feasible(sy: dict, setting: dict) -> bool:
     """A stored system can stand at this setting: under a wind limit, only if it built no more onshore wind."""
     cap = setting.get("wind_cap")
-    return cap is None or sy["sums"]["regcap"].get("WindOn", 0.0) <= float(cap) + WIND_TOLERANCE_MW
+    return cap is None or sy["sums"]["new_mw"].get("WindOn", 0.0) <= float(cap) + WIND_TOLERANCE_MW
 
 
 def weather_changes() -> dict:
@@ -123,7 +123,7 @@ def sums(book: dict, rows: list[dict]) -> dict:
     gas burnt, emissions, and what no slider changes (fixed)."""
     lv, gj = book["levers"], book["scalars"]["GJperMWh"]
     out = {"regcap": {}, "cap": {}, "rez": 0.0, "sto_regcap": {}, "sto": {}, "tx": 0.0, "fixed": 0.0, "gas_gj": {}, "emissions_t": 0.0,
-           "coal_gj": 0.0}
+           "coal_gj": 0.0, "new_mw": {}}
     add = lambda d, k, v: d.__setitem__(k, d.get(k, 0.0) + v)  # noqa: E731
     for r in rows:
         if r["kind"] == "generation":
@@ -131,6 +131,7 @@ def sums(book: dict, rows: list[dict]) -> dict:
             v, gr = book["gen"][t], book["gen_region"][sp.key(t, reg)]
             new, mwh = num(r["new_capacity_mw"]), num(r["generation_gwh"]) * 1e3
             add(out["regcap"], t, new * gr["regfac"])
+            add(out["new_mw"], t, new)  # new capacity itself, for limits on what may be built (wind_cap)
             add(out["cap"], t, new * (gr["connect"] + v["ibr"] + v["fuel_connect"]))
             out["fixed"] += new * v["fom"] + mwh * (v["vom"] + v["ccs"])
             if v["vre"]:
@@ -268,6 +269,19 @@ def published_change(cid: str) -> float | None:
     return None
 
 
+def cmd_resum(args) -> int:
+    """Each collected system's sums again from its stored quantities.csv (after the sums gain a field)."""
+    book, data = load()
+    n = 0
+    for cid, sy in data["systems"].items():
+        if sy.get("quantities"):
+            sy["sums"] = sums(book, read_quantities(DIR / sy["quantities"]))
+            n += 1
+    SYSTEMS.write_text(json.dumps(data, indent=1) + "\n")
+    print(f"{n} systems' sums recomputed")
+    return 0
+
+
 def cmd_check(args) -> int:
     book, data = load()
     systems = data["systems"]
@@ -301,18 +315,28 @@ def cmd_check(args) -> int:
     errs = [max(abs(x["error"]), abs(x["error_reported"])) for x in out["held_back"]]
     # Each newer lever shows on the page only once held-back runs that move it pass too.
     by_lever = {}
+    # The two newest sliders (wind build pace, weather year) are judged on their own, combination by
+    # combination; their held-back runs don't count towards the older sliders or the combinations, so a
+    # new slider that isn't ready yet can't hide one that is.
+    NEW = ("wind_cap", "weather")
+    by_new = {}
     for x, e in zip(out["held_back"], errs):
         st = systems[x["system"]]["setting"]
+        for lev in NEW:
+            if st.get(lev):
+                by_new.setdefault(lev, {}).setdefault(systems[x["system"]]["set"], []).append(e)
+    out["new_levers"] = {lev: {k: {"count": len(v), "worst": max(v), "ready": max(v) < 0.01} for k, v in sorted(sets.items())}
+                         for lev, sets in by_new.items()}
+    for x, e in zip(out["held_back"], errs):
+        st = systems[x["system"]]["setting"]
+        if any(st.get(lev) for lev in NEW):
+            continue
         for lev in ("tx", "renewables"):
             if st.get(lev):
                 by_lever.setdefault(lev, []).append(e)
         # New steps and ends show only once held-back runs on them pass
         if st.get("life") == "by_record":
             by_lever.setdefault("life_by_record", []).append(e)
-        if st.get("wind_cap"):
-            by_lever.setdefault("wind_cap", []).append(e)
-        if st.get("weather"):
-            by_lever.setdefault("weather", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] < NUCLEAR_TESTED_LOW:
             by_lever.setdefault("nuclear_cost_low", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] > NUCLEAR_TESTED_HIGH:
@@ -322,6 +346,8 @@ def cmd_check(args) -> int:
     # published cards held back count too (another solve of the same model and settings).
     by_set = {}
     for x, e in zip(out["held_back"], errs):
+        if any(systems[x["system"]]["setting"].get(lev) for lev in NEW):
+            continue
         by_set.setdefault(systems[x["system"]]["set"], []).append(e)
     for x in out["held_back_published"]:
         if x["error_reported"] is not None:
@@ -337,6 +363,9 @@ def cmd_check(args) -> int:
                       "under_1pct": bool(errs) and max(errs) < 0.01,
                       "shown_count": len(shown), "shown_worst": max(shown) if shown else None,
                       "page_ok": out["sets"].get("S0", {}).get("ready", False) and bool(shown) and max(shown) < 0.01}
+    new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year'}[lev] }: " + "; ".join(
+        f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
+        for lev, sets in out.get("new_levers", {}).items()]
     lines = ["# Slider estimator: checks", "",
              f"Stored systems priced at their own settings: worst difference {worst_self:.2e}, in total cost (against the solve), "
              "in cost as CSIRO reports it (against results.csv's csiro_reporting view), and the page's sums against row-by-row pricing.", "",
@@ -360,6 +389,8 @@ def cmd_check(args) -> int:
         lines += ["", "By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): "
                   + "; ".join(f"{k} {v['count']} held back, worst {v['worst'] * 100:.3f}%, {'shown' if v['ready'] else 'NOT shown'}" for k, v in out["sets"].items())
                   + f". The page shows the combinations that pass: {sm['shown_count']} runs held back, worst {sm['shown_worst'] * 100:.3f}%."]
+    if new_lines:
+        lines += ["", "The newest sliders, judged on their own by combination (their held-back runs aren't counted above): " + ". ".join(new_lines) + "."]
     text = "\n".join(lines) + "\n"
     print(text)
     if args.md:
@@ -467,6 +498,12 @@ def cmd_page(args) -> int:
         page["sets_ready"] = {k: v["ready"] for k, v in a.get("sets", {}).items()}
         page["ready"] = {lev: bool(page["accuracy"].get("page_ok")) and v["count"] > 0 and v["worst"] < 0.01
                          for lev, v in a.get("levers", {}).items()}
+        # The newest sliders show where their own held-back runs pass (S0, CSIRO's fixed share, at least),
+        # and say "still being checked" in the combinations where they don't.
+        page["new_sets_ready"] = {lev: {k: v["ready"] for k, v in sets.items()} for lev, sets in a.get("new_levers", {}).items()}
+        page["accuracy_new"] = a.get("new_levers", {})
+        for lev, sets in page["new_sets_ready"].items():
+            page["ready"][lev] = bool(page["accuracy"].get("page_ok")) and bool(sets.get("S0"))
     ready = page.get("ready", {})
     page["nuclear_cost_range"] = nuclear_cost_range(data["systems"], ready)
     page["life_steps"] = [x for x in LIFE_STEPS if x != "by_record" or ready.get("life_by_record")]
@@ -488,10 +525,11 @@ def main() -> int:
     k = sub.add_parser("check")
     k.add_argument("--md", type=Path)
     k.add_argument("--json", type=Path)
+    sub.add_parser("resum")
     p = sub.add_parser("page")
     p.add_argument("--out", type=Path, default=ROOT / "site" / "data" / "sliders.json")
     args = ap.parse_args()
-    return {"collect": cmd_collect, "check": cmd_check, "page": cmd_page}[args.cmd](args)
+    return {"collect": cmd_collect, "check": cmd_check, "page": cmd_page, "resum": cmd_resum}[args.cmd](args)
 
 
 if __name__ == "__main__":

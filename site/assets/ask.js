@@ -463,7 +463,8 @@
   function answer(SE, C, s) {
     const D = C.D, e = estSetting(s, C), set = SE.setOf(e);
     if (D.sets_ready && D.sets_ready[set] === false) return { ready: false, set };
-    if (e.nuclear && (e.wind_cap != null || e.weather)) return { ready: false, set };  // checked without nuclear only
+    const nsr = D.new_sets_ready || {};  // the newest sliders, ready by combination of limits
+    if ((e.wind_cap != null && !(nsr.wind_cap || {})[set]) || (e.weather && !(nsr.weather || {})[set])) return { ready: false, set };
     const est = SE.estimateReported(D, e);
     if (est.from === null) return { ready: false, set };
     const avg = C.base * est.reported / D.base_reported;
@@ -485,6 +486,9 @@
     if (e.renewables) need.push(["renewables", lev.renewables]);
     if (s.life === "by_record") need.push(["life_by_record", lev.life_by_record]);
     if (e.nuclear && s.nuclear_cost > NUCLEAR_TESTED_HIGH) need.push(["nuclear_cost_high", lev.nuclear_cost_high]);
+    const nw = D.accuracy_new || {};  // the newest sliders, by combination
+    if (e.wind_cap != null) need.push(["wind_cap", (nw.wind_cap || {})[setOfSetting(e)]]);
+    if (e.weather) need.push(["weather", (nw.weather || {})[setOfSetting(e)]]);
     if (need.some(([, v]) => !v || !v.count)) return { kind: "less", z: overall };
     return { kind: "kind", z: pctOf(Math.max(...need.map(([, v]) => v.worst))) };
   }

@@ -88,7 +88,7 @@
 
   // Under a limit on new onshore wind, a stored grid is a candidate only if it built no more (slider_estimate.feasible).
   function feasible(sy, s) {
-    return s.wind_cap == null || (sy.sums.regcap.WindOn || 0) <= s.wind_cap + 1;
+    return s.wind_cap == null || (sy.sums.new_mw.WindOn || 0) <= s.wind_cap + 1;
   }
   // Another year's weather scales the estimate by that year's own published change (slider_estimate.weather_factor).
   function weatherFactor(D, s) {
@@ -309,13 +309,15 @@
         : "Only matters if the first nuclear plants are built.";
       toAddress();
       el("sl-exact").hidden = true;
-      // The wind pace and weather sliders are checked without nuclear; with it they aren't shown yet.
-      const untested = s.nuclear && (s.wind_cap != null || s.weather);
+      // The wind pace and weather sliders show where their own held-back runs pass (new_sets_ready, by
+      // combination of limits); elsewhere the page says they are still being checked.
+      const nsr = D.new_sets_ready || {};
+      const untested = (s.wind_cap != null && !(nsr.wind_cap || {})[setOf(s)]) || (s.weather && !(nsr.weather || {})[setOf(s)]);
       const est0 = untested ? null : estimateReported(D, s);
       const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
       el("sl-mix-box").hidden = !open;
       if (!open) {
-        show("—", untested ? "The wind build pace and weather year sliders together with the first nuclear plants aren't available yet: they are still being checked."
+        show("—", untested ? `${s.carbon != null ? "A carbon price" : "The first nuclear plants"} together with the wind build pace or weather year sliders isn't available yet: it is still being checked.`
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }

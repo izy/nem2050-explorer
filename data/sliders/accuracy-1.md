@@ -78,10 +78,19 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C11:tx_1_75_price_120_gas_16 | 39,051.6 | 39,063.5 | +0.030% | 36,555.6 | 36,596.9 | +0.113% | C11:tx_1_5_price_150 |
 | C04:plus_5_price_70_gas_14_5 | 34,069.2 | 34,080.7 | +0.034% | 32,638.9 | 32,712.4 | +0.225% | C20:price_80_gas_15_5 |
 | C20:price_300_gas_15 | 39,154.5 | 39,156.0 | +0.004% | 35,674.0 | 35,593.1 | -0.227% | C20:high_lower |
+| C19:wind_1_3_r5_tx_1_5 | 28,789.2 | 28,890.9 | +0.353% | 28,453.7 | 28,590.4 | +0.480% | C19:wind_1_3_ren_low |
+| C19:wind_1_5_gas_15_5_ren_m0_5 | 32,472.6 | 32,556.7 | +0.259% | 32,120.1 | 32,244.8 | +0.388% | C19:wind_1_5_ren_low |
+| C19:wind_1_3_price_75_life | 35,588.3 | 35,796.6 | +0.585% | 33,521.3 | 34,197.1 | +2.016% | C19:wind_1_3_price_150 |
+| C19:wind_1_5_price_50 | 34,957.1 | 35,330.9 | +1.069% | 33,178.4 | 34,346.5 | +3.521% | C19:wind_1_5_price_150 |
+| C08:2019_r5 | 26,058.6 | 26,055.4 | -0.012% | 25,693.0 | 25,720.9 | +0.109% | C05:rate_5 |
+| C08:2015_tx_1_5 | 32,401.5 | 32,404.5 | +0.009% | 32,123.2 | 32,133.2 | +0.031% | C11:tx_1_5 |
+| C08:2017_price_100 | 35,284.0 | 35,432.3 | +0.420% | 33,114.4 | 33,491.4 | +1.138% | C20:price_80_gas_15_5 |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,653.4 | -0.515% | C20:low |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C02:cost_25000 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,728.9 | -0.000% | C02:cost_25000 |
 
-Held back: 72 runs, mean error 0.162%, worst 0.834%: under 1% of total cost. Lowest signed error: total -0.000%, reported -0.834%.
+Held back: 79 runs, mean error 0.245%, worst 3.521%: NOT under 1% of total cost. Lowest signed error: total -0.012%, reported -0.834%.
 
 By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 13 held back, worst 0.182%, shown; S1 32 held back, worst 0.834%, shown; S2 13 held back, worst 0.140%, shown; S3 17 held back, worst 0.406%, shown. The page shows the combinations that pass: 75 runs held back, worst 0.834%.
+
+The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 2 held back, worst 3.521%, NOT shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 1 held back, worst 1.138%, NOT shown.
