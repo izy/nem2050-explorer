@@ -232,7 +232,7 @@
       + `have first sent power to the grid${coal.length ? `; in ${last}, ${coal.join(" and ")}` : ""}.`;
   }
 
-  // Wind and solar output curtailed: AEMO's unconstrained forecast less its dispatch targets, by year and region.
+  // Wind and solar output curtailed: what farms could have produced (AEMO's forecast, or what they offered if lower) less AEMO's dispatch targets.
   const REGION_NAME = { NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria", NEM: "All regions" };
   let curtail = null, curtailAt = null;
   const cell = (r) => (!r || r.curtailed_pct == null ? "–" : `${num(r.curtailed_pct, 1)}% (${num(r.curtailed_gwh, r.curtailed_gwh < 10 ? 1 : 0)} GWh)`);
@@ -278,7 +278,7 @@
     $("curtail-caption").textContent = `By region, ${yearLabel(curtailAt)}`;
     rows($("curtail-regions"), Object.keys(by[curtailAt]).filter((k) => k !== "_months" && k !== "NEM").map((k) => [REGION_NAME[k] || k, by[curtailAt][k]]));
     const n = by[full[full.length - 1]] && by[full[full.length - 1]].NEM;
-    $("curtail-lead").textContent = n ? `In ${full[full.length - 1]}, wind farms across the NEM had ${cell(n.wind)} of the output AEMO forecast they could produce `
+    $("curtail-lead").textContent = n ? `In ${full[full.length - 1]}, wind farms across the NEM had ${cell(n.wind)} of the output they could have produced `
       + `curtailed, and solar farms ${cell(n.solar)}: by network limits and by their own offers together.` : "";
     $("method-curtail").textContent = curtail.method;
   }
