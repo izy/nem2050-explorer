@@ -726,16 +726,16 @@ class Routes(unittest.TestCase):
 
     def test_caching(self):
         c = self.r["caching"]
-        # A finished month's file: a week in browsers; the edge answers the second read and any query
-        # string; a matching ETag (strong, weak or in a list) gets 304 with no body.
+        # A finished month's file: five minutes in browsers, so a correction reaches them within five minutes; the
+        # edge answers the second read and any query string; a matching ETag (strong, weak or in a list) gets 304.
         f = c["finished"]
-        self.assertEqual(f["first"], [200, "public, max-age=604800", '"e1"', '{"unit":1}'])
+        self.assertEqual(f["first"], [200, "public, max-age=300", '"e1"', '{"unit":1}'])
         self.assertEqual(f["again"], [200, '{"unit":1}'])
-        self.assertEqual(f["fresh"], [304, "", "public, max-age=604800", '"e1"'])
+        self.assertEqual(f["fresh"], [304, "", "public, max-age=300", '"e1"'])
         self.assertEqual((f["weak"], f["stale"], f["head"]), (304, [200, '{"unit":1}'], [200, ""]))
         self.assertEqual(f["bucketReads"], 1, "read from the bucket once, then from the edge")
         self.assertTrue(f["kept"])
-        self.assertEqual(f["edgeCache"], "public, max-age=3600", "an hour at the edge, so a rewritten month shows within the hour")
+        self.assertEqual(f["edgeCache"], "public, max-age=3600", "an hour at the edge, keyed by the generation, so a rewrite shows at once")
         # This month's file and the indexes: 5 minutes, so the morning's rebuild shows quickly.
         for name in ("current", "index"):
             self.assertEqual(c[name]["first"][1], "public, max-age=300", name)

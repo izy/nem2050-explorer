@@ -1,9 +1,10 @@
 // What the Worker keeps, shared by the data route (src/index.js) and the MCP server (src/mcp.js).
 //
 // Edge copies of data files, keyed by the path, EDGE_VERSION and the data generation: generation.json, which
-// each build writes after it writes anything (scripts/display/build.py site_bucket), so a rebuild or correction
-// of past data is never served from an old copy. The generation itself, and a few small index files, are kept
-// in the Worker's memory for a minute (remembered), so most requests don't wait on the bucket for them.
+// each build writes as soon as its files are in (scripts/display/build.py site_bucket), so a rebuild or correction
+// of past data is never served from an old copy. A few small index files are kept in the Worker's memory for a
+// minute under the generation (remembered), so most requests don't wait on the bucket for them and a new
+// generation reads them afresh. How stale the generation itself can be: see generation() below.
 
 // Raising this drops every edge copy at once, for a change in how files are kept rather than in the data.
 export const EDGE_VERSION = 2;
@@ -19,8 +20,9 @@ export function fileMonth(key) {
 
 // Cache-Control for browsers and for the edge copy. A dated file is finished once its month ended more
 // than 35 days ago; until then it can still be rebuilt (early figures, the monthly archive, the bid
-// build's last two months). A finished file stays at the edge for an hour, browsers a week; the generation in
-// the edge key means a rebuild shows at once at the edge.
+// build's last two months). A finished file stays at the edge for an hour, keyed by the generation, so a rebuild
+// shows at once at the edge. Browsers keep any file five minutes and then ask again (a 304 when it hasn't changed),
+// so a correction reaches a returning visitor within five minutes.
 export function cachePolicy(key, now = Date.now()) {
   if (key.startsWith("live/")) return null;
   const month = fileMonth(key);
@@ -28,7 +30,7 @@ export function cachePolicy(key, now = Date.now()) {
     const end = new Date(`${month}-01T00:00:00Z`);
     end.setUTCMonth(end.getUTCMonth() + 1);
     const finished = Date.parse(`${nemDate(now)}T00:00:00Z`) - end.getTime() > 35 * 864e5;
-    if (finished) return { browser: "public, max-age=604800", edge: "public, max-age=3600" };
+    if (finished) return { browser: "public, max-age=300", edge: "public, max-age=3600" };
   }
   return { browser: "public, max-age=300", edge: "public, max-age=300" };
 }
@@ -39,19 +41,23 @@ export async function remembered(key, ms, load, now = Date.now()) {
   const m = memory.get(key);
   if (m && now - m.at < ms) return m.value;
   const value = await load();
+  if (memory.size > 256) memory.clear();  // entries under earlier generations would otherwise pile up
   memory.set(key, { at: now, value });
   return value;
 }
 export function forget() { memory.clear(); }
 
-// The data generation (generation.json): kept 30 seconds in this instance's memory, and 30 seconds at the edge, which
-// every Worker instance in a data centre shares, so a new instance doesn't wait on the bucket (on the far side of the
-// world from some visitors) before it can look up a kept answer. A rebuild shows within about a minute. "0" before
-// any build has written one.
-const GENERATION_EDGE = "https://nemdata.gencost2050.au/data/generation.json?edge=generation";
+// The data generation (generation.json): kept 55 seconds at the edge, which every Worker instance in a data centre
+// shares, so a new instance doesn't wait on the bucket (on the far side of the world from some visitors) before it
+// can look up a kept answer, and 5 seconds in this instance's memory. So a new generation shows everywhere within
+// 60 seconds of a build writing it, at the most. Each build also purges the edge copies in every data centre by their
+// Cache-Tag (build.py purge_generation), and then it shows within about 5 seconds. "0" before any build has written one.
+export const GENERATION_EDGE = "https://nemdata.gencost2050.au/data/generation.json?edge=generation";
+export const GENERATION_TAG = "nemdata-generation";
+export const GENERATION_MEMORY_MS = 5e3, GENERATION_EDGE_S = 55;
 export async function generation(env, now = Date.now()) {
   if (!env.SITE) return "0";
-  return remembered("generation.json", 30e3, async () => {
+  return remembered("generation.json", GENERATION_MEMORY_MS, async () => {
     const edge = typeof caches !== "undefined" ? caches.default : null;
     if (edge) {
       const hit = await edge.match(GENERATION_EDGE);
@@ -60,7 +66,7 @@ export async function generation(env, now = Date.now()) {
     const o = await env.SITE.get("generation.json");
     let g = "0";
     if (o) { try { g = String(JSON.parse(await o.text()).generation || "0"); } catch { g = "0"; } }
-    if (edge) await edge.put(GENERATION_EDGE, new Response(g, { headers: { "Cache-Control": "public, max-age=30" } }));
+    if (edge) await edge.put(GENERATION_EDGE, new Response(g, { headers: { "Cache-Control": `public, max-age=${GENERATION_EDGE_S}`, "Cache-Tag": GENERATION_TAG } }));
     return g;
   }, now);
 }

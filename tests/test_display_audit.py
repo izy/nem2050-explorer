@@ -189,3 +189,87 @@ class Qed(unittest.TestCase):
             self.assertEqual(rec["outside"], [["2026-Q3", "SA", "wind", 1000.0, 1100.0]], "1,000 MW against 1,003 is within 0.5%")
             self.assertFalse(rec["pass"])
             self.assertTrue(audit.qed_check(site, os.path.join(t, "none.csv"))["pass"], "no figures yet: recorded only")
+
+
+class LongPeriods(unittest.TestCase):
+    """The monthly price files against the price files, and long periods asked of the MCP server against the days."""
+
+    @classmethod
+    def setUpClass(cls):
+        from display import summary
+        cls.tmp = tempfile.TemporaryDirectory()
+        site = r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
+        put = lambda k, d: site.put_bytes(k, json.dumps(d).encode())  # noqa: E731
+        for m in audit.months_between("2024-01", "2026-12"):
+            n = (date.fromisoformat(f"{m}-01").replace(day=28) + __import__("datetime").timedelta(days=4)).replace(day=1)
+            n = (n - date.fromisoformat(f"{m}-01")).days
+            k = int(m[2:4]) * 13 + int(m[5:])
+            put(f"price/sa/{m}.json", {"first_day": f"{m}-01", "days": n,
+                                       "weighted": [round(50 + (k * 7 + i * 3) % 97 + 0.01 * ((k + i) % 100), 2) for i in range(n)],
+                                       "energy": [round(1000 + (k * 11 + i * 5) % 300 + 0.1 * (i % 10), 1) for i in range(n)],
+                                       "avg5": [round(40 + (k + i * 7) % 89 + 0.01 * (i % 100), 2) for i in range(n)],
+                                       "max5": [300.0 + i for i in range(n)], "min5": [-10.0 - i for i in range(n)],
+                                       "below_0": [i % 5 for i in range(n)], "at_or_below_0": [i % 6 for i in range(n)]})
+        cls.latest = "2026-12-17"
+        summary.write_monthly(site, cls.latest)
+        cls.site, cls.summary = site, summary
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_the_monthly_file_matches_exactly(self):
+        import random
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as pool:
+            ok = audit.monthly_check(self.site, self.latest, pool)
+            self.assertTrue(ok["pass"], ok)
+            doc = json.loads(self.site.get_bytes("monthly/sa.json"))
+            doc["exact"]["energy"][3] += 1
+            self.site.put_bytes("monthly/sa.json", json.dumps(doc).encode())
+            bad = audit.monthly_check(self.site, self.latest, pool)
+            self.summary.write_monthly(self.site, self.latest)
+            self.assertFalse(bad["pass"])
+            self.assertEqual(bad["differing"], [["sa", ["exact"]]], "a tenth of a MWh out is caught")
+            stale = audit.monthly_check(self.site, "2026-12-18", pool)
+            self.assertIn("newest_complete_day", stale["differing"][0][1], "a file from before the newest day is caught")
+            self.assertIsNotNone(random)
+
+    def test_long_periods_against_the_days(self):
+        import random
+        from concurrent.futures import ThreadPoolExecutor
+        prices = {k.split("/")[2][:-5]: json.loads(self.site.get_bytes(k)) for k in self.site.list("price/sa/")}
+        mdoc = json.loads(self.site.get_bytes("monthly/sa.json"))
+
+        def server(url, region, frm, to):  # the MCP server's way: whole months from the monthly file, the rest day by day
+            months, we, e, a, days = set(), 0, 0, 0, 0
+            for i, m in enumerate(mdoc["months"]):
+                last = (date.fromisoformat(f"{m}-01").replace(day=28) + __import__("datetime").timedelta(days=4)).replace(day=1) - __import__("datetime").timedelta(days=1)
+                if frm <= f"{m}-01" and to >= last.isoformat():
+                    months.add(m)
+                    we, e, a, days = we + mdoc["exact"]["weighted_energy"][i], e + mdoc["exact"]["energy"][i], a + mdoc["exact"]["average"][i], days + mdoc["days"][i]
+            part = audit.expected_range({m: f for m, f in prices.items() if m not in months}, frm, to, self.latest)
+            rest = {m: f for m, f in prices.items() if m not in months}
+            for m, f in rest.items():
+                for i in range(f["days"]):
+                    d = (date.fromisoformat(f["first_day"]) + __import__("datetime").timedelta(days=i)).isoformat()
+                    if frm <= d <= to and d <= self.latest:
+                        we += self.summary.cents(f["weighted"][i]) * self.summary.tenths(f["energy"][i])
+                        e += self.summary.tenths(f["energy"][i])
+                        a += self.summary.cents(f["avg5"][i])
+                        days += 1
+            whole = dict(audit.expected_range(prices, frm, to, self.latest))
+            whole.update(days=days, weighted=self.summary.js_round(we / e / 100, 2), average=self.summary.js_round(a / days / 100, 2))
+            self.assertIsNotNone(part)
+            return {"answer": {"rows_by": "month", "whole_period": whole}}
+        with ThreadPoolExecutor(4) as pool:
+            ok = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp", ask=server, per_region=4)
+            self.assertTrue(ok["pass"], ok)
+            self.assertEqual(len(ok["periods"]), 4)
+            off = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp",
+                                    ask=lambda *a: {"answer": {"whole_period": {**server(*a)["answer"]["whole_period"], "weighted": 1.0}}}, per_region=2)
+            self.assertFalse(off["pass"])
+            self.assertEqual(off["differing"][0][3], ["weighted"], "the fields named, never the figures")
+            down = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp",
+                                     ask=lambda *a: (_ for _ in ()).throw(OSError("unreachable")), per_region=1)
+            self.assertFalse(down["pass"])

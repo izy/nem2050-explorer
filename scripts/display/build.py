@@ -11,7 +11,7 @@ day on the grid":
 - output by fuel, summed from each unit's measured output (DISPATCH_UNIT_SCADA), with each unit's region
   and type taken from AEMO's registration data as at that time and its fuel from AEMO's genset data;
 - storage charging and pumping, below zero;
-- AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one).
+- AEMO's half-hourly rooftop solar estimate (its measurement-based figure, else its satellite one, where the first is missing or blank).
 A day is written only when every 5-minute interval of price, demand and unit output is present; other
 days are listed as skipped. An interval where fewer than half the day's usual number of units report
 counts as missing unit output in every region, so a gap is never drawn as a fall in output. Such a day
@@ -294,6 +294,7 @@ SELECT CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) AS day, INTERVAL_DATE
 FROM {p}
 WHERE REGIONID IN ({", ".join(f"'{r}'" for r in REGIONS)})
   AND CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)
+  AND POWER IS NOT NULL  -- a measurement row with no figure falls back to the satellite estimate, as a missing row does
 QUALIFY row_number() OVER (PARTITION BY INTERVAL_DATETIME, REGIONID
                            ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC{", LASTCHANGED DESC" if "LASTCHANGED" in columns(root, "ROOFTOP_PV_ACTUAL") else ""}) = 1
 ORDER BY region, t
@@ -365,29 +366,88 @@ GENERATION_KEY = "generation.json"
 
 
 def site_bucket(key: str, secret: str):
-    """The public bucket, counting what a run writes; at the end of a run that wrote anything, generation.json gets
-    a new value. The Worker puts it in the keys of its kept answers and edge copies, so a rebuild or correction of
-    past data is never answered from an old copy (Corrections process: rebuild, and the new generation does the rest)."""
+    """The public bucket, counting what a run writes. generation.json gets a new value as soon as a run's files are in
+    (bucket.bump(), called by the build after its main writes) and again at the end of any run that wrote more. The
+    Worker puts it in the keys of its kept answers and edge copies, so a rebuild or correction of past data is never
+    answered from an old copy. The Worker keeps the generation 5 seconds in memory and 55 at the edge, so a new one
+    shows within a minute; each new one is also purged from the edge (purge_generation), so it shows within seconds
+    (Corrections process in docs/aemo-operations.md of the operations repo, and data/display/corrections.json)."""
+    from aemo import r2
+    return counting(r2.R2Bucket(key, secret, bucket=SITE_BUCKET))
+
+
+def counting(bucket):
+    """Wrap a bucket so that what a run writes moves the data generation on (see site_bucket)."""
     import atexit
 
-    from aemo import r2
-    bucket = r2.R2Bucket(key, secret, bucket=SITE_BUCKET)
-    put, wrote = bucket.put_bytes, {"n": 0}
+    put, wrote = bucket.put_bytes, {"n": 0, "since": 0}
 
     def counted(k: str, data: bytes) -> None:
         put(k, data)
         if k != GENERATION_KEY:
             wrote["n"] += 1
+            wrote["since"] += 1
     bucket.put_bytes = counted
     remove = getattr(bucket, "delete", None)
     if remove:
-        def removed(k: str, *a, **kw):
+        def removed(k, *a, **kw):
             out = remove(k, *a, **kw)
             wrote["n"] += 1
+            wrote["since"] += 1
             return out
         bucket.delete = removed
-    atexit.register(lambda: wrote["n"] and put(GENERATION_KEY, generation_doc(wrote["n"])))
+
+    def bump() -> str | None:
+        """A new generation now, if anything was written since the last one; purged from the edge. Returns what happened."""
+        if not wrote["since"]:
+            return None
+        put(GENERATION_KEY, generation_doc(wrote["n"]))
+        wrote["since"] = 0
+        said = purge_generation()
+        print(f"  data generation moved on ({wrote['n']} files written); {said}", flush=True)
+        return said
+    bucket.bump = bump
+    atexit.register(bump)
     return bucket
+
+
+GENERATION_TAG = "nemdata-generation"  # the Cache-Tag on the Worker's edge copy of generation.json (nemdata/src/cache.js)
+
+
+def purge_generation(token: str | None = None, zone: str = "gencost2050.au", post=None) -> str:
+    """Drop the Worker's edge copies of the generation in every Cloudflare data centre (purge by Cache-Tag), twice, three
+    seconds apart, in case a copy read just before the new value was written is put back after the first. Needs a token
+    with Cache Purge (and Zone Read, to find the zone) in CF_CACHE_PURGE_TOKEN. Without one, or if Cloudflare refuses,
+    says so: the Worker still picks the new generation up within a minute."""
+    import time
+    import urllib.request
+
+    token = token if token is not None else os.environ.get("CF_CACHE_PURGE_TOKEN", "")
+    if not token:
+        return "not purged (no CF_CACHE_PURGE_TOKEN): shows within a minute"
+
+    def call(url: str, body: dict | None = None) -> dict:
+        if post:
+            return post(url, body)
+        req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                                     method="POST" if body is not None else "GET")
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read())
+    try:
+        zones = call(f"https://api.cloudflare.com/client/v4/zones?name={zone}").get("result") or []
+        if not zones:
+            return f"not purged: the token can't see the {zone} zone (it needs Zone Read on it): shows within a minute"
+        url = f"https://api.cloudflare.com/client/v4/zones/{zones[0]['id']}/purge_cache"
+        for n in range(2):
+            if n:
+                time.sleep(3)
+            r = call(url, {"tags": [GENERATION_TAG]})
+            if not r.get("success"):
+                return f"not purged: Cloudflare said {(r.get('errors') or [{}])[0].get('message', 'no')}: shows within a minute"
+        return "purged from the edge"
+    except Exception as e:  # noqa: BLE001 - the generation is written; the purge only makes it show sooner
+        return f"not purged ({type(e).__name__}{': ' + str(getattr(e, 'code', '')) if getattr(e, 'code', None) else ''}): shows within a minute"
 
 
 def generation_doc(files: int) -> bytes:
@@ -800,12 +860,17 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     for k in sorted(listing):
         if k.startswith("link/") and SITE_KEYS.match(k):
             links_by.setdefault(k.split("/")[1], []).append(k.split("/")[2][:-5])
-    if not full:  # prices only: nothing else is rewritten
+    if not full:  # prices only: nothing else is rewritten but the monthly price files, which follow the price files
+        old_status = json.loads(site_bucket.get_bytes("status.json")) if "status.json" in listing else {}
+        monthly, monthly_error = monthly_files(site_bucket, old_status.get("latest_day"), now)
         record = {"built_at": built_at, "months": months, "only": only, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
-                  "written": {"price": len(pfiles)}, "bytes_written": sum(len(b) for b in blobs.values()), "skipped": pskipped}
+                  "written": {"price": len(pfiles)}, "bytes_written": sum(len(b) for b in blobs.values()), "skipped": pskipped,
+                  "monthly": monthly}
         os.makedirs(out_dir, exist_ok=True)
         with open(os.path.join(out_dir, "record.json"), "w") as fh:
             json.dump(record, fh, indent=1, default=str)
+        if monthly_error:
+            raise SystemExit(monthly_error)
         return record
     names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
     index = {"built_at": built_at,
@@ -825,13 +890,16 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
     from . import catalogue  # the files' list, version and changelog, for Data for developers
     site_bucket.put_bytes("version.json", (json.dumps(catalogue.version_doc(), separators=(",", ":")) + "\n").encode())
+    monthly, monthly_error = monthly_files(site_bucket, status["latest_day"], now)
+    if hasattr(site_bucket, "bump"):  # the new files are in: answers move to them now, not at the end of the run
+        site_bucket.bump()
     image = day_image(site_bucket, status["latest_day"])
     summaries = summaries_for(read_bucket, site_bucket, store_dir, months, now)
 
     extra = sorted(k for k in site_bucket.list("") if not SITE_KEYS.match(k))
     record = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
               "days_written": counts["day"], "written": counts, "bytes_written": sum(len(b) for b in blobs.values()),
-              "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand),
+              "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand), "monthly": monthly,
               "files_on_hand": status["files_on_hand"],
               "site_bytes_before": sum(site_before.values()), "extra_files": extra, "image": image, "summaries": summaries}
     os.makedirs(out_dir, exist_ok=True)
@@ -839,7 +907,20 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         json.dump(record, fh, indent=1, default=str)
     if extra:
         raise SystemExit(f"the public bucket holds {len(extra)} file(s) the build doesn't make: {extra[:10]}")
+    if monthly_error:
+        raise SystemExit(monthly_error)
     return record
+
+
+def monthly_files(site_bucket, newest: str | None, now: datetime) -> tuple[dict | str, str | None]:
+    """monthly/<region>.json from every price file, after any build that wrote price files (scripts/display/summary.py
+    write_monthly). Returns (what happened, an error for the run to end on): on a failure the monthly files are removed,
+    long periods are answered from the price files, and the run fails so the watchdog shows it."""
+    from . import summary
+    try:
+        return summary.write_monthly(site_bucket, newest, now), None
+    except Exception as e:  # noqa: BLE001
+        return f"monthly files removed: {type(e).__name__}: {e}", f"the monthly price files could not be rebuilt and were removed: {type(e).__name__}: {e}"
 
 
 def summaries_for(read_bucket, site_bucket, store_dir: str, months: list[str], now: datetime) -> str:

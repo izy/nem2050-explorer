@@ -48,6 +48,16 @@ const COMMON = { "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, 
 const r1 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 100) / 100);
 const sum = (a) => a.reduce((s, v) => s + (v || 0), 0);
+
+// One day of a price file as whole numbers: the weighted price in cents times the energy in tenths of a MWh, the
+// energy in tenths, the plain average in cents (the files hold them to the cent and to a tenth), so sums are exact.
+function dayUnit(f, i, d) {
+  const hasW = f.weighted[i] != null && f.energy[i];
+  const e10 = hasW ? Math.round(f.energy[i] * 10) : 0;
+  return { key: d, month: d.slice(0, 7), days: 1, wsum: hasW ? Math.round(f.weighted[i] * 100) * e10 : 0, energy: e10,
+    avgsum: Math.round(f.avg5[i] * 100), highest: f.max5[i], lowest: f.min5[i], below: f.below_0 ? f.below_0[i] : null,
+    counted: f.below_0 && f.below_0[i] != null ? 1 : 0, pending: hasW ? [] : [d] };
+}
 const nemNow = (now) => new Date(now + 10 * 3600e3);
 const nemToday = (now) => nemNow(now).toISOString().slice(0, 10);
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -108,7 +118,8 @@ export function waited(spans, kind) {
 async function read(env, key, seen) {
   const t = (seen && seen.t) || { metadata: 0, storage: 0 };
   const t0 = Date.now();
-  const doc = IN_MEMORY[key] ? await remembered(key, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
+  // Kept in memory under the data generation too, so a rebuild or correction is read afresh as soon as it is seen.
+  const doc = IN_MEMORY[key] ? await remembered(`${(seen && seen.gen) || "0"}:${key}`, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
   span(t, IN_MEMORY[key] ? "metadata" : "storage", t0, Date.now());
   if (doc && seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
   return doc;
@@ -197,22 +208,22 @@ tool("prices", "Wholesale prices",
       for (let i = 0; i < f.days; i++) {
         const d = addDays(f.first_day, i);
         if (d < from || d > to || f.avg5[i] == null || (newest && d > newest)) continue;  // not yet in, or after the newest complete day: left out, never $0
-        const hasW = f.weighted[i] != null && f.energy[i];
-        units.push({ key: d, month: d.slice(0, 7), days: 1, wsum: hasW ? f.weighted[i] * f.energy[i] : 0, energy: hasW ? f.energy[i] : 0,
-          avgsum: f.avg5[i], highest: f.max5[i], lowest: f.min5[i], below: f.below_0 ? f.below_0[i] : null, counted: f.below_0 && f.below_0[i] != null ? 1 : 0,
-          pending: hasW ? [] : [d] });
+        units.push(dayUnit(f, i, d));
       }
     });
     let missingMonthly = false;
     if (!byDay) {
       const wholeMonths = months.filter(whole);
-      if (mdoc) {
+      // The monthly file holds each month's exact sums (whole numbers of cents and tenths of a MWh, from the same daily
+      // figures), so whole months add up exactly as their days would. A file without them, or written against another
+      // newest day, is passed over for the price files.
+      if (mdoc && mdoc.exact && (!newest || mdoc.newest_complete_day === newest)) {
         const at = new Map(mdoc.months.map((m, i) => [m, i]));
         for (const m of wholeMonths) {
           const i = at.get(m);
           if (i === undefined) continue;
-          units.push({ key: m, month: m, days: mdoc.days[i], wsum: mdoc.weighted[i] != null ? mdoc.weighted[i] * mdoc.energy[i] : 0, energy: mdoc.weighted[i] != null ? mdoc.energy[i] : 0,
-            avgsum: mdoc.average[i] * mdoc.days[i], highest: mdoc.highest[i], lowest: mdoc.lowest[i], below: mdoc.below_0[i], counted: mdoc.counted_days[i],
+          units.push({ key: m, month: m, days: mdoc.days[i], wsum: mdoc.exact.weighted_energy[i], energy: mdoc.exact.energy[i],
+            avgsum: mdoc.exact.average[i], highest: mdoc.highest[i], lowest: mdoc.lowest[i], below: mdoc.below_0[i], counted: mdoc.counted_days[i],
             pending: (mdoc.pending || {})[m] || [] });
         }
       } else missingMonthly = wholeMonths.length > 0;
@@ -224,10 +235,7 @@ tool("prices", "Wholesale prices",
         for (let i = 0; i < f.days; i++) {
           const d = addDays(f.first_day, i);
           if (f.avg5[i] == null || (newest && d > newest)) continue;
-          const hasW = f.weighted[i] != null && f.energy[i];
-          units.push({ key: d, month: d.slice(0, 7), days: 1, wsum: hasW ? f.weighted[i] * f.energy[i] : 0, energy: hasW ? f.energy[i] : 0,
-            avgsum: f.avg5[i], highest: f.max5[i], lowest: f.min5[i], below: f.below_0 ? f.below_0[i] : null, counted: f.below_0 && f.below_0[i] != null ? 1 : 0,
-            pending: hasW ? [] : [d] });
+          units.push(dayUnit(f, i, d));
         }
       });
     }
@@ -237,20 +245,21 @@ tool("prices", "Wholesale prices",
       const ps = lv ? lv.price.filter((v) => v != null) : [];
       if (ps.length) {
         todaySoFar = { date: today, to: ending(lastWith(lv.price)), intervals: ps.length, average: r2(sum(ps) / ps.length), highest: Math.max(...ps), lowest: Math.min(...ps),
-          below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: "pending",
+          below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: null, weighted_pending: [today],
           note: "Today so far, from the live figures as AEMO first publishes them; the weighted price comes with AEMO's figures for the day, a day or two later." };
       }
     }
     if (!units.length && !todaySoFar) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices run from July 2009 to the newest complete day (${newest || "see whats_available"}), and today so far from the live figures.`);
     // The weighted price needs AEMO's native demand, which comes a day or two after the prices themselves: days without it
     // are pending, left out of the weighted figure (and named), but kept in the average, highest and lowest.
+    // Sums in whole numbers (cents, tenths of a MWh), so any grouping of the same days gives exactly the same figures.
     const roll = (list, label) => {
       const days = sum(list.map((x) => x.days)), e = sum(list.map((x) => x.energy)), counted = sum(list.map((x) => x.counted));
       const pend = list.flatMap((x) => x.pending);
-      const out = { period: label, days, weighted: e ? r2(sum(list.map((x) => x.wsum)) / e) : null,
-        average: r2(sum(list.map((x) => x.avgsum)) / days), highest: Math.max(...list.map((x) => x.highest)), lowest: Math.min(...list.map((x) => x.lowest)),
-        below_0_share_pct: counted ? r2((100 * sum(list.map((x) => x.below || 0))) / (counted * PER_DAY)) : null, native_demand_mwh: e ? r1(e) : null };
-      if (pend.length) { out.weighted_pending = pend; if (!e) out.weighted = "pending"; }
+      const out = { period: label, days, weighted: e ? r2(sum(list.map((x) => x.wsum)) / e / 100) : null,
+        average: r2(sum(list.map((x) => x.avgsum)) / days / 100), highest: Math.max(...list.map((x) => x.highest)), lowest: Math.min(...list.map((x) => x.lowest)),
+        below_0_share_pct: counted ? r2((100 * sum(list.map((x) => x.below || 0))) / (counted * PER_DAY)) : null, native_demand_mwh: e ? r1(e / 10) : null };
+      if (pend.length) out.weighted_pending = pend;
       return out;
     };
     const groups = new Map();
@@ -263,7 +272,7 @@ tool("prices", "Wholesale prices",
         whole_period: units.length ? roll(units, "whole period") : null, rows_by: byDay ? "day" : "month", rows: [...groups].map(([k, rows]) => roll(rows, k)),
         ...(todaySoFar ? { today_so_far: todaySoFar } : {}) },
       definitions: {
-        weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it",
+        weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
         average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
         below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
         native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
