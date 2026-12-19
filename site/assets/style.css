@@ -49,6 +49,7 @@ a:hover { color: var(--text-primary); }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
 .muted { color: var(--text-secondary); }
 .case-note { color: var(--text-secondary); margin: .2rem 0 .5rem; }
+.case-why { display: block; color: var(--text-secondary); font-size: .9em; margin: .15rem 0 .35rem; }
 /* Header: a full-width slate band with the name, a small uppercase line and the section links, then the headline. */
 .site-header { background: linear-gradient(135deg, var(--slate-1) 0%, var(--slate-2) 100%); border-bottom: 4px solid #2c3a44; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding-top: 30px; padding-bottom: 20px; }

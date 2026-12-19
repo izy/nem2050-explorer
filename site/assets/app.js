@@ -10,7 +10,7 @@ const MIX_VAR = {
 const MIX_INK = { Coal: "#191919", Gas: "#191919", Hydrogen: "#fff", Nuclear: "#191919", Hydro: "#fff", Wind: "#fff", Solar: "#191919" };
 const CONF = {
   published: "CSIRO's figure", reproduced: "We get the same", checked: "Double-checked",
-  being_checked: "Being checked", estimate: "Estimate", not_tested: "Not tested yet",
+  being_checked: "Being checked", estimate: "Estimate", not_tested: "Not tested",
 };
 
 const nf = (d) => new Intl.NumberFormat("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -318,6 +318,8 @@ function drawCards(data) {
     a.cases.forEach((c) => {
       const li = el("li", {}, c.label + " ");
       li.append(badge(c.confidence));
+      // A case without a result says why, under its line.
+      if (c.confidence !== "checked" && c.note) li.append(el("span", { class: "case-why" }, c.note));
       ul.append(li);
     });
     more.append(ul);
