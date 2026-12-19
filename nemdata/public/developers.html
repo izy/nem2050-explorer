@@ -81,6 +81,7 @@
       <thead><tr><th scope="col">File</th><th scope="col">What it holds</th></tr></thead>
       <tbody>
         <tr><th scope="row"><code>/data/index.json</code><br><a href="/data/index.json">Example</a> · about 1 KB</th><td>What&#x27;s on hand: each region&#x27;s days, each region&#x27;s months of prices, each interconnector&#x27;s days, and known gaps in AEMO&#x27;s records.<br><span class="muted">Fields: regions, prices, links (first, last), gaps. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
+        <tr><th scope="row"><code>/data/generation.json</code><br><a href="/data/generation.json">Example</a> · about 1 KB</th><td>A value that changes whenever a build writes files (a new day, a rebuild or a correction), with when.<br><span class="muted">Fields: generation, at, files_written. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
         <tr><th scope="row"><code>/data/status.json</code><br><a href="/data/status.json">Example</a> · about 1 KB</th><td>The daily build&#x27;s own record: the newest complete day, what was written and skipped, and whether AEMO refused a request.<br><span class="muted">Fields: latest_day, latest_day_provisional, written, skipped, files_on_hand, aemo_refusal. Updates: Daily, at about 6:45 am NEM time.</span></td></tr>
       </tbody>
     </table>

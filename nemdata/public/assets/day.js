@@ -52,6 +52,9 @@
   }
 
   // Each source's share of the day's energy, over the intervals with figures.
+  // A half-hour AEMO's rooftop solar estimate is missing for (a known gap).
+  const roofGapAny = (d) => !!(d.rooftop_solar && d.rooftop_solar.mw && d.rooftop_solar.mw.some((v) => v == null));
+
   function shares(d) {
     const gaps = gapsOf(d), energy = {};
     for (const [k] of STACK) energy[k] = 0;
@@ -106,9 +109,10 @@
     $("chart-summary").textContent = `${name}, ${when}. Average price ${money(avg)}/MWh (lowest ${money(Math.min(...d.price))}, `
       + `highest ${money(Math.max(...d.price))}). Demand peaked at ${num(d.demand[peak])} MW at ${window.DayChart.clock(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`
-      + (gaps ? ` Output by fuel is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "")
+      + (gaps ? ` Output by fuel${roofGapAny(d) ? " or rooftop solar" : ""} is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "")
       + setWords(setby);
-    const words = [dateNote, early, roof, gaps ? d.output_missing_note || "" : ""].filter(Boolean).join(" ");
+    const roofGap = hasRoof ? (d.notes || []).find((n) => /no rooftop solar estimate for the half-hour/.test(n)) || "" : "";
+    const words = [dateNote, early, roof, gaps ? d.output_missing_note || "" : "", roofGap].filter(Boolean).join(" ");
     $("datenote").textContent = words;
     $("datenote").hidden = !words;
     $("legend-gap").hidden = !gaps;

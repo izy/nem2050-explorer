@@ -580,3 +580,30 @@ class QueryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EarlyFiguresNativeDemand(unittest.TestCase):
+    """The early figures keep the two columns native demand is made of, when AEMO's daily report has them, so the
+    newest day's price weighted by demand needn't wait for the archive bundle (it was blank on 18 Dec 2026)."""
+
+    def convert(self, cols, row):
+        from aemo import provisional
+        data = zipped({"PUBLIC_DAILY_202612180000_20261219040503.CSV": aemo_csv([("DREGION", "", 3, cols, [row])])})
+        with tempfile.TemporaryDirectory() as tmp:
+            tables, surprises = provisional.convert("PUBLIC_DAILY_202612180000_20261219040503.zip", data, tmp)
+            with open(tables["DISPATCHREGIONSUM"][0], encoding="latin-1") as fh:
+                return tables["DISPATCHREGIONSUM"][1], list(csv.DictReader(fh)), surprises
+
+    def test_kept_when_the_report_has_them(self):
+        cols = ["SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "RRP", "TOTALDEMAND", "NETINTERCHANGE", "INITIALSUPPLY", "TOTALINTERMITTENTGENERATION"]
+        got, rows, surprises = self.convert(cols, ("2026/12/18 00:05:00", 1, "NSW1", 0, 90, 8000, -500, 8100.5, 950.25))
+        self.assertIn("INITIALSUPPLY", got)
+        self.assertIn("TOTALINTERMITTENTGENERATION", got)
+        self.assertEqual((rows[0]["INITIALSUPPLY"], rows[0]["TOTALINTERMITTENTGENERATION"]), ("8100.5", "950.25"))
+        self.assertFalse([x for x in surprises if "DREGION" in x], surprises)
+
+    def test_left_out_when_it_lacks_them(self):
+        cols = ["SETTLEMENTDATE", "RUNNO", "REGIONID", "INTERVENTION", "RRP", "TOTALDEMAND", "NETINTERCHANGE"]
+        got, rows, surprises = self.convert(cols, ("2026/12/18 00:05:00", 1, "NSW1", 0, 90, 8000, -500))
+        self.assertNotIn("INITIALSUPPLY", got)
+        self.assertFalse([x for x in surprises if "DREGION" in x], surprises)

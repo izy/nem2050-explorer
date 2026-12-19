@@ -33,7 +33,7 @@ def main(argv=None) -> int:
     k, s = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
     if not k or not s:
         raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
-    takedown(r2.R2Bucket(k, s, bucket=build.SITE_BUCKET), a.key.strip())
+    takedown(build.site_bucket(k, s), a.key.strip())
     return 0
 
 

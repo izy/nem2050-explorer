@@ -127,7 +127,8 @@
       const day = by.get(d) || {};
       const w0 = Math.max(0, i - 6), q0 = at.get(quarterStart(d)) ?? 0;
       const wn = n[i + 1] - n[w0], qn = n[i + 1] - n[q0];
-      out.push({ d, avg: day.avg ?? null, hi: day.hi ?? null, lo: day.lo ?? null,
+      // pending: prices in, but not yet AEMO's native demand, so no weighted price for the day yet.
+      out.push({ d, avg: day.avg ?? null, hi: day.hi ?? null, lo: day.lo ?? null, pending: day.avg != null && !(day.w != null && day.e),
         week: wn === 7 ? (pe[i + 1] - pe[w0]) / (e[i + 1] - e[w0]) : null, weekN: wn,
         quarter: qn ? (pe[i + 1] - pe[q0]) / (e[i + 1] - e[q0]) : null, quarterN: qn, quarterAll: i + 1 - q0 });
     });
@@ -188,13 +189,15 @@
       ["Lowest 5-minute price", v.lo], ["Weighted by demand, 7 days to this day", v.week], ["Weighted by demand, quarter so far", v.quarter]]) {
       const tr = document.createElement("tr"), th = document.createElement("th"), a = document.createElement("td"), b = document.createElement("td");
       th.scope = "row"; th.textContent = label;
-      a.className = "num mw"; a.textContent = money(val);
-      b.className = "num"; b.textContent = cents(val);
+      const wait = val == null && v.pending && label.startsWith("Weighted");
+      a.className = "num mw"; a.textContent = wait ? "pending" : money(val);
+      b.className = "num"; b.textContent = wait ? "" : cents(val);
       tr.append(th, a, b);
       body.appendChild(tr);
     }
     const notes = [];
     if (v.avg == null) notes.push("This day's figures aren't complete.");
+    else if (v.pending) notes.push("This day's weighted price is pending: AEMO's demand figures for it come a day or two after the prices, so the weighted figures leave it out until then.");
     else if (v.week == null) notes.push("The 7-day figure needs all 7 days to be complete.");
     if (v.quarter != null && v.quarterN < v.quarterAll) notes.push(`The quarter's figure uses the ${v.quarterN} of its ${v.quarterAll} days so far with complete figures.`);
     $("price-note").textContent = notes.join(" ");
@@ -220,7 +223,7 @@
   const latest = () => { let i = rows.length - 1; while (i > 0 && rows[i].avg == null) i -= 1; return i; };
 
   function describe() {
-    const last = [...rows].reverse().find((r) => r.week != null || r.quarter != null);
+    const last = [...rows].reverse().find((r) => r.week != null);
     const name = REGIONS[region];
     $("window").textContent = `${fmtTiny(rows[0].d)} – ${fmtTiny(rows[rows.length - 1].d)}`;
     if (!last) { $("headline").textContent = `No complete days for ${name} in this period.`; return; }
@@ -257,7 +260,7 @@
     if (!lastKnown.has(r)) {
       const f = await getJSON(`/data/price/${r}/${span.last}.json`);
       let li = f ? f.days - 1 : -1;
-      while (li >= 0 && f.weighted[li] == null) li -= 1;
+      while (li >= 0 && f.avg5[li] == null) li -= 1;  // the newest day with prices; its weighted price may still be pending
       lastKnown.set(r, li >= 0 ? addDays(f.first_day, li) : `${span.last}-01`);
     }
     // A year asked for that ends before the prices begin shows the first year instead, with a note.

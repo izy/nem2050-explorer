@@ -462,6 +462,16 @@ console.log(JSON.stringify({
         self.assertEqual(t[3], [-2000, 0, 2000, 4000, 6000, 8000, 10000], "at most 6 on a main panel")
         self.assertEqual(t[4][-1], 700, "the step above the highest, even when the highest is on a step")
 
+    def test_a_weighted_price_not_yet_in_is_pending_everywhere(self):
+        prices = (PUBLIC / "assets" / "prices.js").read_text(encoding="utf-8")
+        self.assertIn('wait ? "pending"', prices, "the prices page's table says pending, not a blank")
+        self.assertIn("f.avg5[li] == null", prices, "the page runs to the newest day with prices")
+        self.assertIn("find((r) => r.week != null)", prices, "its headline uses a day with a 7-day weighted price")
+        chart = (PUBLIC / "assets" / "chart.js").read_text(encoding="utf-8")
+        self.assertIn("is pending: AEMO's demand figures for it come", chart, "Make a chart says so")
+        daychart = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        self.assertIn("rooftop_solar.mw.forEach((v, k) => { if (v == null)", daychart, "a rooftop gap is shaded and out of the shares")
+
     def test_prices_and_interconnectors_read_by_slider_not_hover(self):
         for page, script, ids in (("prices.html", "prices.js", ["price-t", "price-high", "price-latest", "price-day", "price-rows"]),
                                   ("links.html", "links.js", ["link-t", "link-largest", "link-latest", "link-time", "link-rows"])):
@@ -674,8 +684,8 @@ for (const [name, path] of [["finished", "/data/bids/unit/bw01/2014-08.json"], [
   const head = await call(path, "HEAD");
   caching[name] = { first: [first.status, first.cache, first.etag, first.body], again: [again.status, again.body],
     fresh: [fresh.status, fresh.body, fresh.cache, fresh.etag], weak: weak.status, stale: [stale.status, stale.body], head: [head.status, head.body],
-    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path + "?edge=2"),
-    edgeCache: (edgeStore.get("https://nemdata.test" + path + "?edge=2") || { headers: new Headers() }).headers.get("Cache-Control") };
+    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path + "?edge=2-0"),
+    edgeCache: (edgeStore.get("https://nemdata.test" + path + "?edge=2-0") || { headers: new Headers() }).headers.get("Cache-Control") };
 }
 process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
   origins, limited, otherAddress: other.status, askedWhileLimited, live, caching, thisMonth }));
@@ -749,7 +759,8 @@ class Routes(unittest.TestCase):
             x = self.by[(path, "GET")]
             self.assertEqual((x["status"], x["type"]), (404, "text/plain; charset=utf-8"), path)
         self.assertEqual(sorted(set(self.r["asked"])), sorted(["bids/unit/bw01/2014-08.json", "day/nsw/2026-11-30.json", f"day/nsw/{self.r['thisMonth']}-01.json",
-                                                              "img/a.png", "live/day/nsw/2026-12-19.json", "live/now.json", "live/status.json", "status.json"]))
+                                                              "generation.json", "img/a.png", "live/day/nsw/2026-12-19.json", "live/now.json", "live/status.json", "status.json"]),
+                         "the listed files, and generation.json for the edge copies' key (kept a minute in memory)")
         self.assertIsNone(self.r["deep"], "no more than six folders deep")
 
     def test_dot_segments_leave_the_data_route(self):

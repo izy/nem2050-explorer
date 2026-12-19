@@ -18,10 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE, ROOT / "nemdata" / "public" / "publish.html")  # both list the same files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
+    ("2026-12-19", "1.1.0", "Added /data/generation.json, which changes whenever a build writes files, so a program can tell at a glance whether anything has been rebuilt or corrected."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -32,6 +33,8 @@ MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after i
 FILES = [
     ("What's on hand", "/data/index.json", "/data/index.json", "What's on hand: each region's days, each region's months of prices, each interconnector's days, and known gaps in AEMO's records.",
      "regions, prices, links (first, last), gaps", "–", EACH_DAY, "1 KB", True),
+    ("What's on hand", "/data/generation.json", "/data/generation.json", "A value that changes whenever a build writes files (a new day, a rebuild or a correction), with when.",
+     "generation, at, files_written", "–", EACH_DAY, "1 KB", True),
     ("What's on hand", "/data/status.json", "/data/status.json", "The daily build's own record: the newest complete day, what was written and skipped, and whether AEMO refused a request.",
      "latest_day, latest_day_provisional, written, skipped, files_on_hand, aemo_refusal", "–", EACH_DAY, "1 KB", True),
     ("A day on the grid", "/data/day/<region>/<date>.json", "/data/day/sa/2026-12-17.json", "One region's market day in 5-minute steps: price, demand, net imports, output by fuel (summed from each unit's measured output), charging and pumping, and AEMO's half-hourly rooftop solar estimate.",

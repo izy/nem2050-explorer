@@ -37,6 +37,7 @@
 // our two sites.
 
 import { tick, serveNow } from "./live.js";
+import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
 import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
 import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
@@ -81,34 +82,7 @@ function crossSite(request) {
   return origin && ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
 }
 
-// Today's date in NEM time (AEST, no daylight saving), as YYYY-MM-DD.
-const nemDate = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
-
-// The month a file's name dates it to (YYYY-MM), or null for files that aren't dated.
-export function fileMonth(key) {
-  const m = /(?:^|\/)(\d{4}-\d{2})(?:-\d{2})?\.(?:json|csv)$/.exec(key);
-  return m ? m[1] : null;
-}
-
-// Cache-Control for browsers and for the edge copy. A dated file is finished once its month ended more
-// than 35 days ago; until then it can still be rebuilt (early figures, the monthly archive, the bid
-// build's last two months). A finished file stays at the edge for an hour only, so a build that rewrites
-// history (a method change) shows within the hour; browsers keep it a week.
-export function cachePolicy(key, now = Date.now()) {
-  if (key.startsWith("live/")) return null;
-  const month = fileMonth(key);
-  if (month) {
-    const end = new Date(`${month}-01T00:00:00Z`);
-    end.setUTCMonth(end.getUTCMonth() + 1);
-    const finished = Date.parse(`${nemDate(now)}T00:00:00Z`) - end.getTime() > 35 * 864e5;
-    if (finished) return { browser: "public, max-age=604800", edge: "public, max-age=3600" };
-  }
-  return { browser: "public, max-age=300", edge: "public, max-age=300" };
-}
-
-// The edge copies' generation: raising it drops every edge copy at once (they are never looked up again),
-// for when a build has rewritten finished files; Cloudflare's own purge needs a key this Worker doesn't hold.
-export const EDGE_VERSION = 2;
+export { cachePolicy, fileMonth, EDGE_VERSION } from "./cache.js";
 
 // Whether an If-None-Match header names this ETag (weak or strong, or "*").
 export function etagMatches(header, etag) {
@@ -143,7 +117,7 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
   // The edge copy, keyed by the path alone (and the copies' generation); else the bucket, kept at the
   // edge for next time.
   const edge = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`${new URL(request.url).origin}/data/${key}?edge=${EDGE_VERSION}`, { method: "GET" });
+  const cacheKey = new Request(edgeKey(new URL(request.url).origin, key, await generation(env, now)), { method: "GET" });
   let found = edge ? await edge.match(cacheKey) : null;
   if (!found) {
     const object = await env.SITE.get(key);

@@ -473,3 +473,57 @@ class RooftopNote(unittest.TestCase):
         self.assertIn("isn't stored yet", build.rooftop_note(date(2026, 12, 17), [], built), "a recent day: not yet in")
         self.assertEqual(build.rooftop_note(date(2020, 1, 1), [], built), "AEMO's records have no rooftop solar estimate for this day, so rooftop solar isn't included.")
         self.assertEqual(build.rooftop_note(date(2015, 1, 1), [], built), "AEMO's rooftop solar estimates begin in August 2016.")
+
+
+class RooftopGapAndGeneration(unittest.TestCase):
+    def test_a_known_rooftop_gap_is_written_with_blanks(self):
+        from datetime import datetime as dt
+        part = [(dt(2024, 9, 5) + build.timedelta(minutes=30 * k), 100.0 + k) for k in range(1, 49) if k not in (26, 27)]
+        slots = build.rooftop_slots(date(2024, 9, 5), part)
+        self.assertEqual(len(slots), 48)
+        self.assertEqual([i for i, v in enumerate(slots) if v is None], [25, 26], "the half-hours ending 13:00 and 13:30")
+        self.assertIn("2024-09-05", build.unit_output_gaps(table="ROOFTOP_PV_ACTUAL"))
+        self.assertIn("rooftop solar estimate for the half-hours ending 13:00 and 13:30", build.known_gaps()["2024-09-05"])
+
+    def test_a_run_that_writes_marks_a_new_generation(self):
+        import atexit
+        from aemo import r2
+        wrote, hooks = {}, []
+
+        class Fake:
+            def __init__(self, *a, **kw): pass
+            def put_bytes(self, k, data): wrote[k] = data
+            def delete(self, keys): wrote.setdefault("_deleted", []).extend(keys)
+        orig_bucket, orig_register = r2.R2Bucket, atexit.register
+        r2.R2Bucket, atexit.register = Fake, hooks.append
+        try:
+            b = build.site_bucket("k", "s")
+            b.put_bytes("day/sa/2026-12-18.json", b"{}")
+            b.delete(["x.json"])
+        finally:
+            r2.R2Bucket, atexit.register = orig_bucket, orig_register
+        self.assertNotIn("generation.json", wrote, "written at the end of the run")
+        for h in hooks:
+            h()
+        doc = json.loads(wrote["generation.json"])
+        self.assertEqual(doc["files_written"], 2)
+        self.assertRegex(doc["generation"], r"^\d{8}T\d{6}Z-")
+        self.assertRegex("generation.json", build.SITE_KEYS)
+
+    def test_a_run_that_writes_nothing_leaves_the_generation(self):
+        import atexit
+        from aemo import r2
+        wrote, hooks = {}, []
+
+        class Fake:
+            def __init__(self, *a, **kw): pass
+            def put_bytes(self, k, data): wrote[k] = data
+        orig_bucket, orig_register = r2.R2Bucket, atexit.register
+        r2.R2Bucket, atexit.register = Fake, hooks.append
+        try:
+            build.site_bucket("k", "s")
+        finally:
+            r2.R2Bucket, atexit.register = orig_bucket, orig_register
+        for h in hooks:
+            h()
+        self.assertEqual(wrote, {})

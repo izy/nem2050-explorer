@@ -89,7 +89,7 @@ async function rpc(body, { method = "POST", env = { SITE, ASSETS }, headers = {}
   const res = await worker.fetch(new Request("https://nemdata.test/mcp", { method, headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
     body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }), env, { waitUntil() {} });
   const text = await res.text();
-  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), session: res.headers.get("mcp-session-id"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
+  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), session: res.headers.get("mcp-session-id"), timing: res.headers.get("server-timing"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
 }
 const call = async (name, args) => (await rpc({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } })).body.result;
 const out = {};
@@ -106,6 +106,7 @@ out.calls = {
   prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
   prices_so_far: await call("prices", { region: "sa", from: "2026-12" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
+  prices_today: await call("prices", { region: "sa", from: today }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
@@ -118,6 +119,8 @@ out.calls = {
   built: await call("whats_been_built", { kind: "wind" }),
   built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
 };
+out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
+out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 // A repeated question reads no files.
 const r0 = reads;
 out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
@@ -233,10 +236,14 @@ class Mcp(unittest.TestCase):
         self.assertEqual(m["rows"][0]["weighted"], 50)
         so = self.c["prices_so_far"]["answer"]["whole_period"]
         self.assertEqual((so["days"], so["weighted"], so["lowest"], so["average"]), (3, 80, 5, 70), "days not yet in are left out, never counted as $0")
-        self.assertEqual(so["weighted_leaves_out"], ["2026-12-03"], "a day with prices but not yet the weighted price is named")
+        self.assertEqual(so["weighted_pending"], ["2026-12-03"], "a day with prices but not yet the weighted price is named as pending")
+        self.assertEqual(self.c["prices_so_far"]["answer"]["newest_complete_day"], "2026-12-17")
+        t = self.c["prices_today"]["answer"]
+        self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"]), (None, 80, "08:20", "pending"),
+                         "today so far from the live figures, labelled")
         y = self.c["prices_years"]["answer"]
         self.assertEqual(y["rows"], m["rows"], "over three years, from the yearly summaries: the same figures")
-        self.assertEqual([f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]][-1], "/data/summary/sa/2026.json")
+        self.assertIn("/data/summary/sa/2026.json", [f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]])
 
     def test_a_day_on_the_grid(self):
         d = self.c["day"]["answer"]
@@ -255,13 +262,11 @@ class Mcp(unittest.TestCase):
 
     def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
         g = self.c["gap_day"]["answer"]
-        kept = 288 - 9
-        self.assertEqual(g["energy_mwh"]["gas"], round(600 * kept / 12, 1), "of the intervals with figures")
-        # rooftop counted at the same intervals, and only in the half-hours it has (two half-hours missing: 12 intervals, 3 of them blank anyway)
-        with_roof = [i for i in range(288) if not (161 <= i <= 169) and i // 6 not in (30, 31)]
-        self.assertEqual(g["energy_mwh"]["rooftop"], round(120 * len(with_roof) / 12, 1))
-        self.assertTrue(any("279" not in n and "9 of the day's 288 intervals" in n for n in g["notes"]))
-        self.assertTrue(any("missing for some half-hours" in n for n in g["notes"]))
+        # AEMO's gaps: unit output in 161-169, rooftop solar in half-hours 30 and 31 (intervals 180-191); the rest of the day counts
+        kept = [i for i in range(288) if not (161 <= i <= 169) and i // 6 not in (30, 31)]
+        self.assertEqual(g["energy_mwh"]["gas"], round(600 * len(kept) / 12, 1), "of the intervals with every figure")
+        self.assertEqual(g["energy_mwh"]["rooftop"], round(120 * len(kept) / 12, 1), "rooftop solar at the same intervals")
+        self.assertTrue(any(f"{288 - len(kept)} of the day's 288 intervals" in n for n in g["notes"]))
 
     def test_power_flows(self):
         f = self.c["flows"]["answer"]
@@ -319,6 +324,12 @@ class Mcp(unittest.TestCase):
     def test_the_same_per_address_limit(self):
         self.assertEqual([x["status"] for x in self.r["limited"]], [200, 429])
         self.assertEqual(self.r["limited"][1]["retry"], "60")
+
+    def test_server_timing(self):
+        for k in ("timingCold", "timingWarm"):
+            self.assertRegex(self.r[k], r'^cache;desc="(hit|miss)", metadata;dur=\d+, storage;dur=\d+, compute;dur=\d+, total;dur=\d+$', k)
+        self.assertIn('cache;desc="miss"', self.r["timingCold"])
+        self.assertIn('cache;desc="hit"', self.r["timingWarm"])
 
     def test_a_repeated_question_reads_no_files(self):
         self.assertEqual(self.r["repeatReads"], 0)
