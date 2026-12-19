@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
 <script src="/assets/names.js" defer></script>
 <script src="/assets/bids.js" defer></script>
 </head>
@@ -108,6 +109,18 @@
         <p class="muted">Times are NEM time (AEST, no daylight saving). A day here runs midnight to midnight; AEMO's trading day, which sets each band's price, starts at 4 am.</p>
       </figcaption>
     </figure>
+    <details class="howto" id="bid-howto" data-summary="chart-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Read it left to right: midnight to midnight in 5-minute steps, NEM time (AEST, no daylight saving).</li>
+        <li>The top panel is the region's wholesale price, in dollars per megawatt-hour ($/MWh).</li>
+        <li>The shaded layers are the megawatts the unit offered at each price (its bands), stacked from the cheapest at the bottom (darkest) to the dearest at the top (lightest).</li>
+        <li>The dashed line is the most the unit said it could produce (its maximum availability); offers above it are faded, as they couldn't be dispatched. The white line is what AEMO told it to produce (its dispatch target).</li>
+        <li>Offers to take power, such as a battery charging, sit below zero. The bottom panel adds up the unit's estimated market revenue through the day.</li>
+        <li>Move the Time of day slider, or tap Highest price or End of day, to see that 5 minutes' bands in the tables.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="bid-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="chart-summary"></p>
     <p class="download"><a id="bid-csv" href="#chart">Download this day (CSV)</a></p>
     <h2 class="now-h2">The unit</h2>

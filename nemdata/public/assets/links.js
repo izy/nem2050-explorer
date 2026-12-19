@@ -214,6 +214,16 @@
       tr.append(th, td);
       body.appendChild(tr);
     }
+    // "How to read this chart", its last step: the chosen interval in words.
+    if (window.howto) {
+      const where = f == null ? `the white line has no point yet` : Math.abs(f) < 0.5 ? "the white line is at zero: no flow"
+        : `the white line is ${f > 0 ? "above" : "below"} zero, at ${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`;
+      const known = d.export_limit && (d.export_limit[i] != null || d.import_limit[i] != null);
+      const edge = !known ? "" : lim ? `; it touches the band's edge, so the link was carrying all it could towards ${lim === "to" ? to : from}`
+        : "; it's inside the band, so the link could have carried more";
+      window.howto("link-howto-now", `At ${clock(i)}, ${where}${f == null ? "" : edge}. The price was ${money(d.price_from[i])}/MWh in ${from} `
+        + `and ${money(d.price_to[i])}/MWh in ${to}.`);
+    }
   }
 
   function select(i) {

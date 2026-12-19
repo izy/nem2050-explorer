@@ -119,7 +119,13 @@ class Pages(unittest.TestCase):
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
                    "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"]}.get(p.name, [])
-            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js", "chrome.js"] + own], p.name)
+            # Every page with a chart loads the "How to read this chart" helper before its own scripts.
+            shared = ["nav.js", "chrome.js"] + (["howto.js"] if own else [])
+            self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in shared + own], p.name)
+            # Each chart has its note, closed, with a step the page fills with the chart's own figures.
+            charts = len(re.findall(r'<svg id="[\w-]*chart"', html))
+            self.assertEqual(html.count('<details class="howto"'), charts, p.name)
+            self.assertEqual(html.count('class="howto-now"'), charts, p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
             self.assertIn('<nav class="site-nav" id="site-nav" aria-label="Site">', html, p.name)

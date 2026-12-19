@@ -161,7 +161,7 @@
   }
 
   async function start() {
-    chart = window.DayChart.create({ chart: "chart", slider: "day-t", peak: "day-peak", latest: "day-latest", time: "day-time",
+    chart = window.DayChart.create({ chart: "chart", howto: "day-howto-now", slider: "day-t", peak: "day-peak", latest: "day-latest", time: "day-time",
       rows: "day-rows", price: "day-price", demand: "day-demand", imports: "day-imports", charging: "day-charging", note: "day-note", fuelkey: "day-fuelkey",
       setby: "day-setby" });
     for (const [k, name] of Object.entries(REGIONS)) {

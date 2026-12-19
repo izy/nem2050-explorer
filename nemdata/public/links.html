@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
 <script src="/assets/links.js" defer></script>
 </head>
 <body>
@@ -96,12 +97,19 @@
         <p class="muted">Times are NEM time (AEST, no daylight saving).</p>
       </figcaption>
     </figure>
+    <details class="howto" id="link-howto">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Read it left to right: midnight to midnight in 5-minute steps, NEM time (AEST, no daylight saving). Today fills in every 5 minutes.</li>
+        <li>Interconnectors are the high-voltage links between the states' grids. The top panel is the wholesale price at each end, in dollars per megawatt-hour ($/MWh).</li>
+        <li>The white line is the power sent across the link, in megawatts (MW): above zero it runs towards the second region named, below zero towards the first.</li>
+        <li>The shaded band runs between the most the link could carry each way. When the white line touches the band's edge, the link is carrying all it can that way, and the prices at the two ends can move apart.</li>
+        <li>Move the Time of day slider, or tap Largest flow or Latest, to see one 5-minute interval's figures in the table.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="link-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="muted" id="chart-summary"></p>
     <p class="download"><a id="link-csv" href="#chart">Download this day (CSV)</a></p>
-    <details>
-      <summary>What this shows</summary>
-      <p>Interconnectors are the high-voltage links between the states' grids (AEMO's regions). The top panel is the wholesale price at each end. Below it, the white line is the power AEMO dispatched across the link in each 5-minute interval: above zero it runs towards the second region named, below zero towards the first. The shaded band runs between the link's import and export limits for that interval; when the line touches the band's edge, the link was carrying all it could in that direction, and prices at the two ends can then move apart.</p>
-    </details>
     <details>
       <summary>Data and method</summary>
       <p>Flow, limits and prices are AEMO's figures as published. Flow is AEMO's dispatch target for the interval (its "MW flow"), and the limits are its export and import limits for the same interval; prices are each region's 5-minute price. Intervention pricing runs are left out. A day appears only when every 5-minute interval of flow and of both prices is present. Days go back to July 2009; EnergyConnect appears from when AEMO first lists it. "At one of its limits" counts intervals with the flow within 1 MW of a limit.</p>

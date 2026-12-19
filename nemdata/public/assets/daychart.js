@@ -154,6 +154,18 @@
     };
   }
 
+  // "How to read this chart", its last step: the chosen interval in words, from the same figures as the table.
+  function howtoText(p) {
+    const price = p.price == null ? "" : ` The price is ${money(p.price)}/MWh.`;
+    const lines = p.demand == null ? "" : ` The demand line is at ${num(p.demand)} MW`
+      + (p.imports == null ? "." : ` and the net imports line at ${signed(p.imports)} MW${p.imports < -0.5 ? " (power going out to other regions)" : ""}.`);
+    const on = p.rows.filter((r) => r.mw != null && r.mw >= 0.5);
+    if (!on.length) return `At ${p.time}: ${p.note || "no reading of output by fuel."}${lines}${price}`;
+    const total = on.reduce((a, r) => a + r.mw, 0), top = on.reduce((b, r) => (r.mw > b.mw ? r : b));
+    return `At ${p.time}, the top of the stack is at ${num(total)} MW; the thickest layer is ${top.label.toLowerCase()}, ${num(top.mw)} MW `
+      + `(${num(top.share)}% of it).${lines}${price}`;
+  }
+
   // The slot with the highest demand, up to `last`.
   function peakOf(d, last) {
     let best = -1;
@@ -350,6 +362,7 @@
       $("note").textContent = p.note;
       $("note").hidden = !p.note;
       if (ids.setby) $("setby").textContent = setText(setby ? setby[sel] : undefined);
+      if (ids.howto && window.howto) window.howto(ids.howto, howtoText(p));
     }
 
     function select(i) {
