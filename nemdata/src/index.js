@@ -41,6 +41,8 @@ import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
 import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
 import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
+import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
+import { budget } from "./budget.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -182,6 +184,7 @@ export function routeOf(pathname) {
   if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
   if (pathname === MCP_PATH) return "mcp";
   if (pathname === CHART_LOG) return "chart";
+  if (pathname === READ_PATH) return "read";
   if (pathname === ADMIN_PREFIX || pathname.startsWith(`${ADMIN_PREFIX}/`)) return "admin";
   if (pathname.startsWith("/assets/") || /\.(?:css|js|png|svg|ico|woff2?|txt|xml|webmanifest)$/.test(pathname)) return "asset";
   return "page";
@@ -205,6 +208,8 @@ export default {
     else if (route === "data") res = await serveData(request, env, pathname, ctx);
     else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
     else if (route === "chart") res = await chartRecord(request, env, note);
+    else if (route === "read") res = await serveRead(request, env, started, note,
+      { model: READ_MODEL, budget: budget(request.headers.get("CF-Connecting-IP"), { model: READ_MODEL }) });
     else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
     else res = await env.ASSETS.fetch(request);
     const parts = requestParts(request, url);
