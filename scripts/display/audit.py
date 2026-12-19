@@ -11,6 +11,8 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
   limits      prices between the market floor and the cap in force; flows within their limits (within 1 MW)
   agreement   the summaries against the price and day files; price files against day files; curtailment's and
               the record's totals against their own parts
+  recomputed  random region-days, link-days and region-months of prices rebuilt from AEMO's raw tables with the
+              build's own code (build.py), against the published files: exact match, field by field
 
     rec = run(site_bucket, out_dir, mode="daily" | "full")
 """
@@ -175,8 +177,59 @@ def agree_built(doc: dict) -> list[str]:
     return out
 
 
+# ---- recomputed from AEMO's raw tables ----
+def differences(published: dict | None, rebuilt: dict) -> list[str]:
+    """The top-level fields that differ, leaving out when each was built."""
+    if published is None:
+        return ["not published"]
+    skip = {"built_at", "credit"}
+    keys = (set(published) | set(rebuilt)) - skip
+    return sorted(k for k in keys if json.dumps(published.get(k), sort_keys=True) != json.dumps(rebuilt.get(k), sort_keys=True))
+
+
+def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, months_n: int = 2, days_n: int = 3, skip_newest: int = 2) -> dict:
+    """Rebuilds a few random region-days, link-days and region-months from the raw tables and compares."""
+    import shutil
+
+    listing: dict[str, int] = {}
+    for t in build.INTERVAL_TABLES + build.STANDING_TABLES:
+        listing.update(read_bucket.list(f"parquet/{t}/"))
+    months_on_hand = sorted({k.split("/")[3].removeprefix("month=") for k in listing if k.split("/")[1:2] == ["DISPATCH_UNIT_SCADA"]
+                             and len(k.split("/")) == 5 and k.split("/")[3].startswith("month=")})
+    # Whole months only, not the newest two (their days can still be replaced by AEMO's monthly archive).
+    months = [m for m in months_on_hand if m >= "2010-11"]
+    months = months[:len(months) - skip_newest]
+    out = {"months": [], "compared": 0, "differ": [], "fields": defaultdict(int)}
+    for m in rng.sample(months, min(months_n, len(months))):
+        root = os.path.join(store_dir, m)
+        keys = build.raw_keys(listing, [m])
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(lambda k: read_bucket.download(k, os.path.join(root, *k.split("/"))), sorted(keys)))
+        first = date.fromisoformat(m + "-01")
+        all_days = [first + timedelta(days=i) for i in range(31) if (first + timedelta(days=i)).strftime("%Y-%m") == m]
+        days = sorted(rng.sample(all_days[:-1], min(days_n, len(all_days) - 1)))
+        files, _ = build.build_days(root, days, "audit")
+        lfiles, _ = build.build_links(root, days, "audit")
+        pfiles, _ = build.build_prices(root, all_days, "audit")
+        out["months"].append(m)
+        for key, doc in {**files, **lfiles, **pfiles}.items():
+            diff = differences(get_json(site_bucket, key), json.loads(json.dumps(doc)))
+            out["compared"] += 1
+            if diff:
+                out["differ"].append([key, diff])
+                for f in diff:
+                    out["fields"][f] += 1
+        shutil.rmtree(root, ignore_errors=True)
+        print(f"  recomputed {m}: {len(files)} region-days, {len(lfiles)} link-days, {len(pfiles)} region-months", flush=True)
+    out["fields"] = dict(out["fields"])
+    out["differ"] = out["differ"][:40]
+    out["pass"] = out["compared"] > 0 and not out["fields"]
+    return out
+
+
 # ---- the run ----
-def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None) -> dict:
+def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None,
+        read_bucket=None, store_dir: str | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     rng = random.Random(seed if seed is not None else now.date().toordinal())
     listing = site_bucket.list("")
@@ -263,6 +316,8 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
     rec["checks"]["nulls"] = {"by_region": nulls, "output_gaps_not_listed": unlisted, "pass": unlisted == 0}
     rec["checks"]["agreement"] = {"days": {k: v[:20] for k, v in agree.items()}, "days_disagreeing": sum(len(v) for v in agree.values()),
                                   "record": agree_rec, "pass": not agree and not any(agree_rec.values())}
+    if read_bucket is not None and store_dir:
+        rec["checks"]["recomputed"] = recompute(read_bucket, site_bucket, store_dir, rng)
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
     rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
     blob = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
