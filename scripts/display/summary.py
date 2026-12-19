@@ -1,0 +1,143 @@
+"""Daily summaries for "Make a chart": one file per region and year, so a chart over months or years fetches a
+file a year instead of hundreds of day files. Built from the data site's own files, so they match its charts:
+
+  summary/<region>/<year>.json, one column per figure, a value per day (dates in "dates"):
+    * from price/<region>/<month>.json (from July 2009): price_avg, the plain average of the day's 5-minute prices;
+      price_weighted, the day's price weighted by demand (as on the prices page: half-hourly settlement prices
+      before 1 October 2021); price_high and price_low, its highest and lowest 5-minute prices;
+    * from day/<region>/<day>.json (complete days, from November 2010): demand_avg and demand_max (MW) and
+      demand_mwh; intervals, below_0, above_300 and at_cap (how many 5-minute prices were below $0, above
+      $300, or at the market price cap in force, AEMO's MARKET_PRICE_THRESHOLDS); output_intervals, the
+      intervals with output figures, and mwh: the energy from each fuel over those intervals, charging
+      (batteries charging and pumped hydro pumping, as a positive number) and net_imports (below zero: sent
+      out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day.
+  A day with only one of the two sources has nulls for the other's figures.
+
+A year is rebuilt whole from its files.
+
+    rec = run(read_bucket, site_bucket, store_dir, out_dir, years)   # years None: every year on hand
+"""
+from __future__ import annotations
+
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+
+from . import ask, build
+
+HIGH = ask.HIGH
+SOURCE = ("AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM, DISPATCH_UNIT_SCADA, ROOFTOP_PV_ACTUAL, MARKET_PRICE_THRESHOLDS; "
+          "before 1 October 2021 also TRADINGPRICE, TRADINGREGIONSUM; registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
+LICENCE = ask.LICENCE
+METHOD = (
+    "A value per day, from the data site's price files (from July 2009) and day files (complete days, from November 2010). "
+    "price_avg: the plain average of the day's 5-minute prices; price_weighted: the day's price weighted by demand, as on the "
+    "prices page (half-hourly settlement prices before 1 October 2021); price_high, price_low: the highest and lowest 5-minute "
+    "prices. demand_avg, demand_max: AEMO's dispatch demand (which leaves out rooftop solar), MW; demand_mwh: its energy. "
+    "intervals: 5-minute intervals with a price; below_0, above_300, at_cap: those with a price below $0, above $300, and at the "
+    "market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel over those "
+    "intervals, charging (batteries charging and pumped hydro pumping, positive), net_imports (below zero: sent out), and "
+    "rooftop (rooftop solar, where AEMO's estimate covers the whole day). Null: no figure for that day.")
+MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
+
+
+def day_figures(d: dict, caps: list) -> dict:
+    """One day file's figures."""
+    start = datetime.fromisoformat(d["first_interval_end"])
+    missing = set(d.get("output_missing") or [])
+    out, charging = d["output"], d.get("charging") or []
+    n = neg = high = at_cap = nout = 0
+    mwh = {k: 0.0 for k in (*build.GROUPS, "charging", "net_imports")}
+    for i, p in enumerate(d["price"]):
+        if p is None:
+            continue
+        n += 1
+        neg += p < 0
+        high += p > HIGH
+        cap = ask.cap_at(caps, start + timedelta(minutes=5 * i))
+        at_cap += cap is not None and p >= cap - 0.005
+    for i in range(len(d["price"])):
+        if i in missing or any(out[g][i] is None for g in build.GROUPS):
+            continue
+        nout += 1
+        for g in build.GROUPS:
+            mwh[g] += out[g][i] / 12
+        c = charging[i] if i < len(charging) else None
+        mwh["charging"] += -c / 12 if c is not None else 0.0
+        m = d["net_imports"][i] if i < len(d["net_imports"]) else None
+        mwh["net_imports"] += m / 12 if m is not None else 0.0
+    dem = [v for v in d["demand"] if v is not None]
+    rf = d.get("rooftop_solar")
+    roof = sum(rf["mw"]) / 2 if rf and len(rf.get("mw") or []) == 48 and all(v is not None for v in rf["mw"]) else None
+    return {"demand_avg": round(sum(dem) / len(dem), 1) if dem else None, "demand_max": round(max(dem), 1) if dem else None,
+            "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "below_0": neg, "above_300": high, "at_cap": at_cap,
+            "output_intervals": nout, **{f"mwh.{k}": (round(v) if nout else None) for k, v in mwh.items()},
+            "mwh.rooftop": round(roof) if roof is not None else None}
+
+
+PRICE_COLS = (("price_avg", "avg5"), ("price_weighted", "weighted"), ("price_high", "max5"), ("price_low", "min5"))
+DAY_COLS = ("demand_avg", "demand_max", "demand_mwh", "intervals", "below_0", "above_300", "at_cap", "output_intervals")
+
+
+def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> dict:
+    """{dates, column: [value per date], mwh: {key: [...]}} from a year's day files ({date: file}) and price files ({month: file})."""
+    by: dict[str, dict] = {}
+    for m, pf in prices.items():
+        first = date.fromisoformat(pf["first_day"])
+        for i in range(pf.get("days") or len(pf.get("avg5") or [])):
+            row = by.setdefault((first + timedelta(days=i)).isoformat(), {})
+            for col, key in PRICE_COLS:
+                vals = pf.get(key) or []
+                v = vals[i] if i < len(vals) else None
+                row[col] = round(v, 2) if v is not None else None
+    for day, d in days.items():
+        by.setdefault(day, {}).update(day_figures(d, caps))
+    dates = sorted(d for d, row in by.items() if any(v is not None for v in row.values()))
+    col = lambda k: [by[d].get(k) for d in dates]  # noqa: E731
+    return {"dates": dates, **{c: col(c) for c, _ in PRICE_COLS}, **{c: col(c) for c in DAY_COLS},
+            "mwh": {k: col(f"mwh.{k}") for k in MWH_KEYS}}
+
+
+def years_for(months: list[str]) -> list[int]:
+    return sorted({int(m[:4]) for m in months})
+
+
+def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, years: list[int] | None = None,
+        now: datetime | None = None) -> dict:
+    import duckdb
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    root = os.path.abspath(store_dir)
+    caps = ask.price_caps(duckdb.connect(), root) if ask.standing(read_bucket, root, ask.THRESHOLDS) else []
+    listing = site_bucket.list("")
+    day_keys = sorted(k for k in listing if k.startswith("day/") and build.SITE_KEYS.match(k))
+    price_keys = sorted(k for k in listing if k.startswith("price/") and build.SITE_KEYS.match(k))
+    on_hand = sorted({int(k.split("/")[2][:4]) for k in day_keys + price_keys})
+    todo = [y for y in on_hand if years is None or y in years]
+    rec = {"built_at": built_at, "years": todo, "files": 0, "bytes_written": 0, "caps": len(caps)}
+    pool = ThreadPoolExecutor(32)
+    for region_id, short in build.REGIONS.items():
+        for y in todo:
+            dk = [k for k in day_keys if k.startswith(f"day/{short}/{y}-")]
+            pk = [k for k in price_keys if k.startswith(f"price/{short}/{y}-")]
+            days = {k.split("/")[2][:-5]: d for k, d in zip(dk, pool.map(lambda k: ask.get_json(site_bucket, k), dk)) if d}
+            prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: ask.get_json(site_bucket, k), pk)) if p}
+            if not days and not prices:
+                continue
+            body = region_year(days, prices, caps)
+            doc = {"region": region_id, "year": y, "time": build.TIME_NOTE,
+                   "units": "$/MWh for prices, MW for demand, MWh for energy, counts of 5-minute intervals",
+                   **body, "method": METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": LICENCE, "built_at": built_at}
+            blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+            site_bucket.put_bytes(f"summary/{short}/{y}.json", blob)
+            rec["files"] += 1
+            rec["bytes_written"] += len(blob)
+        print(f"  {short}: {len(todo)} years", flush=True)
+    pool.shutdown()
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, "summary-record.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+    return rec
