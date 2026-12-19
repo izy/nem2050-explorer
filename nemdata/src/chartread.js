@@ -23,8 +23,10 @@ export const READ_MODEL = null;
 export const TRIAL = true;
 export const CANDIDATES = {
   "@cf/zai-org/glm-4.7-flash": { in: 0.06, out: 0.4, extra: { chat_template_kwargs: { enable_thinking: false } } },
-  "@cf/qwen/qwen3-30b-a3b-fp8": { in: 0.051, out: 0.335, extra: { chat_template_kwargs: { enable_thinking: false } } },
-  "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3 },
+  "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3, extra: { chat_template_kwargs: { enable_thinking: false } } },
+  "@cf/openai/gpt-oss-20b": { in: 0.2, out: 0.3, extra: { reasoning: { effort: "low" } } },
+  "@cf/ibm-granite/granite-4.0-h-micro": { in: 0.017, out: 0.112 },
+  "@cf/meta/llama-3.1-8b-instruct-fp8-fast": { in: 0.045, out: 0.384 },
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast": { in: 0.293, out: 2.253 },
 };
 export const FIRST_DAY = "2009-07-01";  // the first day of AEMO's records on the data site

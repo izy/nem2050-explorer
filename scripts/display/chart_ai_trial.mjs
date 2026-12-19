@@ -20,6 +20,17 @@ function score(want, c, refused) {
   }
   return wrong;
 }
+// The AI may only make a broad measure the rules found more particular (never touching dates or places the rules read).
+const NARROWER = { price: ["price_high", "price_low", "neg_share", "zero_share", "high_share", "cap_share"], demand_avg: ["demand_max", "demand_mwh"],
+  fuel: ["fuel_share"], mix: ["fuel_share", "fuel"] };
+function mixed(rules, ai) {
+  const out = { ...ai, ...rules };
+  if (ai.measure && rules.measure && (NARROWER[rules.measure] || []).includes(ai.measure)) {
+    out.measure = ai.measure;
+    if (ai.fuels && !rules.fuels) out.fuels = ai.fuels;
+  }
+  return out;
+}
 const results = {};
 const asks = [];
 for (const [si, set] of sets.entries()) for (const [text, want] of set.questions) {
@@ -31,7 +42,7 @@ results.rules = { sample: 0, unseen: 0, wrong: [] };
 for (const a of asks) { const w = score(a.want, a.rules, a.refused); if (!w.length) results.rules[a.set] += 1; else results.rules.wrong.push([a.set, a.text, w]); }
 results.needAI = asks.filter((a) => a.need).map((a) => a.text);
 for (const model of models) {
-  const res = { gaps: { sample: 0, unseen: 0, wrong: [] }, ai: { sample: 0, unseen: 0, wrong: [] }, calls: 0, failures: 0, ms: [] };
+  const res = { gaps: { sample: 0, unseen: 0, wrong: [] }, ai: { sample: 0, unseen: 0, wrong: [] }, mixed: { sample: 0, unseen: 0, wrong: [] }, calls: 0, failures: 0, ms: [] };
   for (const a of asks) {
     let aiChoices = {};
     if (a.need) {
@@ -47,7 +58,7 @@ for (const model of models) {
       a[model] = aiChoices;
       await sleep(700);
     }
-    for (const [name, merged] of [["gaps", { ...aiChoices, ...a.rules }], ["ai", { ...a.rules, ...aiChoices }]]) {
+    for (const [name, merged] of [["gaps", { ...aiChoices, ...a.rules }], ["ai", { ...a.rules, ...aiChoices }], ["mixed", mixed(a.rules, aiChoices)]]) {
       const w = score(a.want, merged, a.refused);
       if (!w.length) res[name][a.set] += 1; else res[name].wrong.push([a.set, a.text, w]);
     }
@@ -59,4 +70,4 @@ for (const model of models) {
 fs.writeFileSync(process.env.TRIAL_OUT || "chart-ai-trial.json", JSON.stringify({ results, asks }, null, 1));
 const n = { sample: asks.filter((a) => a.set === "sample").length, unseen: asks.filter((a) => a.set === "unseen").length };
 console.log(`rules alone: sample ${results.rules.sample}/${n.sample}, unseen ${results.rules.unseen}/${n.unseen}; questions sent to the AI: ${results.needAI.length}`);
-for (const m of models) { const r = results[m]; console.log(`${m}: gaps sample ${r.gaps.sample}/${n.sample} unseen ${r.gaps.unseen}/${n.unseen}; ai-wins sample ${r.ai.sample}/${n.sample} unseen ${r.ai.unseen}/${n.unseen}; calls ${r.calls}, failures ${r.failures}, median ${r.msMedian} ms`); }
+for (const m of models) { const r = results[m]; console.log(`${m}: gaps ${r.gaps.sample}/${n.sample} and ${r.gaps.unseen}/${n.unseen}; ai-wins ${r.ai.sample}/${n.sample} and ${r.ai.unseen}/${n.unseen}; narrower ${r.mixed.sample}/${n.sample} and ${r.mixed.unseen}/${n.unseen}; calls ${r.calls}, failures ${r.failures}, median ${r.msMedian} ms`); }
