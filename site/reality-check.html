@@ -4,39 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How CSIRO's assumptions compare with the real world: NEM 2050 explorer</title>
-<meta name="description" content="For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up.">
+<!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
+<meta name="description" content="For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.">
+<meta property="og:site_name" content="NEM 2050 explorer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How CSIRO's assumptions compare with the real world · NEM 2050 explorer">
+<meta property="og:description" content="For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.">
+<meta property="og:url" content="https://gencost2050.au/reality-check.html">
+<meta property="og:image" content="https://gencost2050.au/img/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CSIRO's answer for a 2050 grid with 70% renewables, and the answer going by what has actually happened">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /shared meta -->
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="assets/reality.js" defer></script>
 <script src="assets/nav.js" defer></script>
+<script src="assets/chrome.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
-<header class="site-header" id="top">
+<div class="head-band" id="top">
+<!-- shared header: written by scripts/shared_chrome.py; edit it there -->
+<header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="./">NEM 2050 explorer</a>
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
     <div class="nav-block">
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
         <ul>
-          <li><a href="./#assumptions">What moves it</a></li>
-          <li><a href="./#start">Starting point</a></li>
-          <li><a href="./#mixes">Why 70%</a></li>
-          <li><a href="./#about">About</a></li>
-          <li><a href="sliders.html">Try the settings</a></li>
-          <li><a href="reality-check.html" aria-current="page">Against the real world</a></li>
-          <li><a href="https://nemdata.gencost2050.au/">The grid right now</a></li>
+          <li><a href="https://gencost2050.au/">The 2050 answer</a></li>
+          <li><a href="https://gencost2050.au/sliders.html">Try it</a></li>
+          <li><a href="https://gencost2050.au/reality-check.html" aria-current="page">Against the real world</a></li>
+          <li><a href="https://nemdata.gencost2050.au/">Today's grid</a></li>
+          <li><a href="https://gencost2050.au/#about">About</a></li>
         </ul>
       </nav>
     </div>
   </div>
+</header>
+<!-- /shared header -->
   <div class="wrap hero-band rc-hero">
     <h1>How CSIRO's assumptions compare with the real world</h1>
     <p class="lead">For each assumption the site tests: what CSIRO assumed, what has actually happened (plants built, what they cost, how they ran, the weather we had), and whether the two line up. The same test applies whichever way it moves the cost.</p>
     <p class="notice">A result appears only once it has been double-checked.</p>
   </div>
-</header>
+</div>
 
 <main class="wrap rc-main">
   <noscript><p class="notice">This page needs JavaScript.</p></noscript>
@@ -63,7 +78,17 @@
     <p>A choice is in line when it sits inside the range the record shows. Outside that range it differs, and we say which way that moves the cost. Costs that are forecasts for 2050, with nothing to check them against yet, have no record to compare. Sources are project owners, regulators and market operators where we could find them.</p>
   </section>
 </main>
-<footer class="wrap rc-foot"><p class="muted">NEM 2050 explorer. Results and text CC BY 4.0.</p></footer>
+<!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <p class="updated" id="updated" data-src="/data/updated.json"></p>
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+    <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
+  </div>
+</footer>
+<!-- /shared footer -->
 </div>
 </body>
 </html>

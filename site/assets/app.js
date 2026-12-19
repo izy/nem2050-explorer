@@ -642,8 +642,7 @@ function render(data) {
   br.append(badge("published"), document.createTextNode(" "), badge("reproduced"));
   document.querySelectorAll('[data-fill="base-confidence"]').forEach((n) => { n.textContent = ""; n.append(br.cloneNode(true)); });
   if (site.notice) { const n = document.getElementById("notice"); n.textContent = site.notice; n.hidden = false; }
-  document.getElementById("site-title").textContent = site.title;
-  document.getElementById("site-title-note").textContent = site.title_note ? `(${site.title_note})` : "";
+  // The name in the shared header is written by scripts/shared_chrome.py; nothing to fill in here.
   document.getElementById("repo-link").href = site.repository;
   document.querySelectorAll(".repo-link").forEach((a) => { a.href = site.repository; });
   drawCombined(data);

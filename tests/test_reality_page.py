@@ -96,7 +96,8 @@ class RealityPage(unittest.TestCase):
     def test_linked_from_the_menu_and_open_to_search_engines(self):
         # The page is linked from the menu.
         index = (SITE / "index.html").read_text()
-        self.assertEqual(index.count('<li><a href="reality-check.html">'), 2)  # the top menu and the jump bar
+        self.assertIn('<li><a href="https://gencost2050.au/reality-check.html">Against the real world</a></li>', index)  # the shared menu
+        self.assertIn('<li><a href="reality-check.html">', index)  # the jump bar
         self.assertNotIn('name="robots"', (SITE / "reality-check.html").read_text())
 
     def test_order_comes_from_the_sizes(self):

@@ -4,34 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEM 2050 explorer</title>
-<meta name="description" content="An independent look at what Australia's main power grid could cost in 2050, and how much the answer depends on assumptions.">
+<!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
+<meta name="description" content="CSIRO's answer for a 2050 grid with 70% renewables is $127.4 per MWh. An independent rerun of its model tests each contested assumption both ways, against what has actually happened.">
+<meta property="og:site_name" content="NEM 2050 explorer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="What could Australia's main power grid cost in 2050? · NEM 2050 explorer">
+<meta property="og:description" content="CSIRO's answer for a 2050 grid with 70% renewables is $127.4 per MWh. An independent rerun of its model tests each contested assumption both ways, against what has actually happened.">
+<meta property="og:url" content="https://gencost2050.au/">
+<meta property="og:image" content="https://gencost2050.au/img/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CSIRO's answer for a 2050 grid with 70% renewables, and the answer going by what has actually happened">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /shared meta -->
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="assets/scenes.js" defer></script>
 <script src="assets/app.js" defer></script>
 <script src="assets/nav.js" defer></script>
+<script src="assets/chrome.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
-<header class="site-header" id="top">
+<div class="head-band" id="top">
+<!-- shared header: written by scripts/shared_chrome.py; edit it there -->
+<header class="site-header">
   <div class="wrap topbar">
-    <a class="brand" href="#top"><span id="site-title">NEM 2050 explorer</span> <span class="brand-note" id="site-title-note"></span></a>
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
     <div class="nav-block">
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
       <nav class="site-nav" id="site-nav" aria-label="Site">
         <ul>
-          <li><a href="#assumptions">What moves it</a></li>
-          <li><a href="#start">Starting point</a></li>
-          <li><a href="#mixes">Why 70%</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="sliders.html">Try the settings</a></li>
-          <li><a href="reality-check.html">Against the real world</a></li>
-          <li><a href="https://nemdata.gencost2050.au/">The grid right now</a></li>
+          <li><a href="https://gencost2050.au/" aria-current="page">The 2050 answer</a></li>
+          <li><a href="https://gencost2050.au/sliders.html">Try it</a></li>
+          <li><a href="https://gencost2050.au/reality-check.html">Against the real world</a></li>
+          <li><a href="https://nemdata.gencost2050.au/">Today's grid</a></li>
+          <li><a href="https://gencost2050.au/#about">About</a></li>
         </ul>
       </nav>
     </div>
   </div>
+</header>
+<!-- /shared header -->
   <div class="wrap hero-band">
     <h1 id="tagline">What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?</h1>
     <div class="answer" id="answer">
@@ -51,7 +66,7 @@
     <p class="trust"><strong>How we know it's right:</strong> our copy of CSIRO's model matches its published results for all thirteen mixes (46 checks on each), every result shown here is double-checked, and all the code and data are open in <a class="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
     <p class="notice" id="notice" hidden></p>
   </div>
-</header>
+</div>
 
 <nav class="jump" id="jump" aria-label="Jump to">
   <div class="wrap jump-row">
@@ -130,13 +145,17 @@
   </section>
 </main>
 
+<!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
 <footer class="site-footer">
   <div class="wrap">
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <p class="updated" id="updated" data-src="/data/updated.json"></p>
     <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
     <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
-    <p data-fill="built"></p>
+    <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
   </div>
 </footer>
+<!-- /shared footer -->
 <div class="tooltip" id="tooltip" role="status" hidden></div>
 </div>
 </body>
