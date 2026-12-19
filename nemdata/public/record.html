@@ -94,7 +94,8 @@
       </ol>
     </details>
     <p class="visually-hidden" id="built-summary"></p>
-    <h3 class="record-h3" id="units-title">The units</h3>
+    <details class="unitsbox">
+    <summary class="record-h3" id="units-title">The units</summary>
     <div class="tablewrap">
       <table class="now-table record-table" id="units-table">
         <caption class="visually-hidden" id="units-caption"></caption>
@@ -102,6 +103,7 @@
         <tbody id="units-body"></tbody>
       </table>
     </div>
+    </details>
     <p class="download"><a id="built-csv" href="#built">Download every unit built since 2011 (CSV)</a></p>
 
     <h2 class="now-h2" id="running">How often each kind runs</h2>
@@ -172,6 +174,8 @@
     </section>
 
     <h2 class="now-h2" id="stopped">Units that have stopped</h2>
+    <details class="unitsbox">
+    <summary>The units, newest first</summary>
     <div class="tablewrap">
       <table class="now-table record-table" id="stopped-table">
         <caption class="visually-hidden">Units that have stopped sending power to the grid since 2010, newest first</caption>
@@ -179,6 +183,7 @@
         <tbody id="stopped-body"></tbody>
       </table>
     </div>
+    </details>
     <p class="muted">Units that last sent power more than three months before the newest reading; some may be stored rather than closed. AEMO's records don't show when plants built before November 2010 started, so how long they ran can't be worked out from them alone.</p>
 
     <details>
