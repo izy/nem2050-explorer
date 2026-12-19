@@ -227,7 +227,12 @@ class Cases(unittest.TestCase):
     def test_uncapped_2050_step_differs_only_by_the_cap(self):
         t = json.loads((ROOT / "data" / "assumptions" / "test-scenarios.json").read_text())["tests"]["C19"]["cases"]
         high, free = t["high"], t["pathway5_2050_uncapped"]
-        self.assertEqual(free["pathway"], high["pathway"])
+        self.assertEqual(free["pathway"], {"year": 2050, "after": "pathway5_2045_free"})
+        self.assertEqual(high["pathway"], {"year": 2050, "after": "pathway5_2045"})
+        f45, c45 = t["pathway5_2045_free"], t["pathway5_2045"]
+        self.assertEqual(f45["pathway"], c45["pathway"])
+        self.assertEqual(f45["traces"], c45["traces"])
+        self.assertEqual(f45["model"], {"fossil_share": c45["model"]["fossil_share"]})
         self.assertEqual(high["model"], {"max_new_capacity_mw": {"techs": ["WindOn", "SolLargePV"], "mw": 13600}})
         self.assertNotIn("model", free)
         self.assertEqual(free["changes"], high["changes"])

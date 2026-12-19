@@ -12786,9 +12786,7 @@
       "written": "2026-12-19"
      },
      "changes": [],
-     "requires": [
-      "the 2045 step's results at the 13,600 MW limit (data/pathway/carry-pathway5_2045.json, scripts/build_carry.py)"
-     ],
+     "requires": [],
      "note": "The pathway in five-year steps (models/pyomo/pathway.py, change T7): CSIRO's model solved for 2030, 2035, 2040, 2045 and 2050 in turn, each step with CSIRO's own costs and traces for its year, today's power stations still open that year (AEMO's 2025 IASR), and everything earlier steps built that is still within its economic life, those builds' yearly charges at their own step's prices added to the total. The renewable share follows the straight line from 2025's 33.1% (AEMO's metered output, 2024-25) to Renewable 70%'s 70% in 2050. In each step, new wind and solar together are at most 13,600 MW, five years at 2.72 GW a year: the average of large-scale wind and solar added in Australia in 2021 to 2025 (Clean Energy Council, Clean Energy Australia: about 3.0, 2.3, 2.8, 2.1 and 3.4 GW, 2025 as its key findings' 1.4 GW of wind and 2.0 GW of utility-scale solar, without the 2.6 GW of rooftop solar in its 5.9 GW total; Australia-wide, so generous for the NEM). The 2030, 2035 and 2040 steps were solved with an earlier limit of 16,100 MW, which they never reached (0, 4,066 and 11,517 MW), so their answers also stand under 13,600 MW.",
      "pathway": {
       "year": 2050,
@@ -12805,9 +12803,9 @@
      }
     },
     "pathway5_2050_uncapped": {
-     "label": "The five-year path's 2050 step with no cap on new wind and solar in that step",
+     "label": "The same five-year path with no limit on new wind and solar in any step",
      "intent": {
-      "label": "The five-year pathway's 2050 step as in C19 high, but with no cap on new wind and solar in that step: the 2030 to 2045 steps never reached the cap, so only the last step changes, and the difference from C19 high is the cap's own effect.",
+      "label": "The five-year pathway with no limit on new wind and solar: the 2050 step built on the 2045 step with no limit, to show the limit's own effect against C19 high.",
       "expected_cost": "either",
       "rule": "adds existing plant and changes limits: so either direction",
       "kinds": [
@@ -12817,13 +12815,11 @@
       "written": "2026-12-19"
      },
      "changes": [],
-     "requires": [
-      "the 2045 step's results at the 13,600 MW limit (data/pathway/carry-pathway5_2045.json, scripts/build_carry.py)"
-     ],
-     "note": "C19 high's 2050 step without its build-rate limit (13,600 MW of new wind and solar), with the same earlier steps. Run only if the 2050 step reaches the limit and the earlier steps do not, so that lifting it changes only the last step. CSIRO's setting: no limit.",
+     "requires": [],
+     "note": "C19 high's path with no limit on new wind and solar in any step. The 2030, 2035 and 2040 steps never reached even 13,600 MW, so they are shared; the 2045 step is pathway5_2045_free (the run under 16,100 MW, which it did not reach); the 2050 step has no limit. CSIRO's setting: no limit.",
      "pathway": {
       "year": 2050,
-      "after": "pathway5_2045"
+      "after": "pathway5_2045_free"
      }
     },
     "build_cap": {
@@ -13132,6 +13128,34 @@
        ],
        "mw": 13600
       }
+     },
+     "traces": {
+      "step_hours": 2,
+      "method": "sample",
+      "year": 2045
+     }
+    },
+    "pathway5_2045_free": {
+     "label": "Five-year step 2045 with no limit on new wind and solar: renewable share 62.6%",
+     "intent": {
+      "label": "The five-year pathway's 2045 step with no limit on new wind and solar, for the path with no limit: CSIRO's model for 2045 with today's plants still open then and what the earlier steps built, at 62.6% renewable.",
+      "expected_cost": "either",
+      "rule": "swaps data and adds existing plant: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "note": "The 2045 step of the five-year path (see pathway5_2045) with no limit on new wind and solar. Its answer is the 2045 step's run under the earlier 16,100 MW limit (pyomo-sem run 50416038667), which built 15,608 MW and so never reached it: a limit that isn't reached doesn't change a least-cost answer. The 2030, 2035 and 2040 steps never reached even 13,600 MW, so the path with no limit shares them.",
+     "pathway": {
+      "year": 2045,
+      "after": "pathway5_2040"
+     },
+     "model": {
+      "fossil_share": 0.3738
      },
      "traces": {
       "step_hours": 2,
