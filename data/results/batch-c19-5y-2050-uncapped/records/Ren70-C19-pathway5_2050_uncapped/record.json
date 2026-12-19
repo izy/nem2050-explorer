@@ -1,0 +1,148 @@
+{
+ "test": "C19",
+ "case": "pathway5_2050_uncapped",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "af92ee8dfc149546d37779e8dd22a5ee3cd2facdfcd885d158d2490f751ad59d"
+ },
+ "test_file_blob": "ad430f67bc79af22bee279256ad7ebb48729ca41",
+ "model_commit": "9714492caf81c82a991f2861767f3f3a8a182486",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "The five-year pathway's 2050 step as in C19 high, but with no cap on new wind and solar in that step: the 2030 to 2045 steps never reached the cap, so only the last step changes, and the difference from C19 high is the cap's own effect.",
+  "expected_cost": "either",
+  "rule": "adds existing plant and changes limits: so either direction",
+  "kinds": [
+   "adding an option",
+   "changing a limit"
+  ],
+  "written": "2026-12-19"
+ },
+ "items": [
+  {
+   "kind": "option:added",
+   "text": "what the earlier step (pathway5_2045) and those before it built, still within its life, stands as existing plant: 46,328 MW of plant, 38,040 MWh of storage and 5,635 MW of lines; their yearly charges at their own steps' prices ($16,245m) are added to the total",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapExisting",
+    "ElecStoCapExisting",
+    "TxCapExisting"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "today's power stations still open in 2049-50 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: open-cycle gas 2,629 MW, gas engines 123 MW, solar 10,736 MW, black coal 1,696 MW, wind 7,256 MW; batteries 14,083 MWh",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapExisting",
+    "ElecStoCapExisting"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "renewable zone limits less the wind and solar already standing (48,736 MW used in 24 places)",
+   "count": 24,
+   "inputs": [
+    "RenCapMax"
+   ]
+  }
+ ],
+ "plain": [
+  "what the earlier step (pathway5_2045) and those before it built, still within its life, stands as existing plant: 46,328 MW of plant, 38,040 MWh of storage and 5,635 MW of lines; their yearly charges at their own steps' prices ($16,245m) are added to the total [adding an option]",
+  "today's power stations still open in 2049-50 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: open-cycle gas 2,629 MW, gas engines 123 MW, solar 10,736 MW, black coal 1,696 MW, wind 7,256 MW; batteries 14,083 MWh [adding an option]",
+  "renewable zone limits less the wind and solar already standing (48,736 MW used in 24 places) [adding or tightening a limit]"
+ ],
+ "kinds": [
+  "limit:tightened",
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapExisting": 93,
+  "ElecStoCapExisting": 90,
+  "RenCapMax": 24,
+  "TxCapExisting": 32
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {},
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConVREGenDefinition": {
+    "up": 0,
+    "down": 78806
+   },
+   "ConMaxFuelElecProd": {
+    "up": 293460,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 100740
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 67,
+    "down": 0
+   },
+   "ConMaxElecStateOfCharge": {
+    "up": 394200,
+    "down": 0
+   },
+   "ConMaxElecDischarPower": {
+    "up": 394200,
+    "down": 0
+   },
+   "ConMaxElecCharPower": {
+    "up": 394200,
+    "down": 0
+   },
+   "ConMaxElecTx": {
+    "up": 140160,
+    "down": 0
+   },
+   "ConMaxRen": {
+    "up": 0,
+    "down": 24
+   },
+   "ConReserveMargin": {
+    "up": 5,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {},
+   "entries": 0
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "right-hand sides changed: annual capacity factor limits 67 up, ConMaxElecCharPower 394,200 up, ConMaxElecDischarPower 394,200 up, ConMaxElecStateOfCharge 394,200 up, transmission flow limits 140,160 up, hourly output limits 293,460 up, resource limits 24 down, hourly minimum output rows 100,740 down, reserve margins 5 up, wind and solar output rows 78,806 down"
+ ]
+}
