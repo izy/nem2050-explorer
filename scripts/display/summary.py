@@ -51,7 +51,13 @@ MONTHLY_METHOD = ("From the price files, a month at a time: days, the days with 
                   "(AEMO's INITIALSUPPLY plus TOTALINTERMITTENTGENERATION) over the days that have it, and energy, that native demand; "
                   "average, the plain average of the days' plain averages of 5-minute prices; highest and lowest, the month's highest and "
                   "lowest 5-minute price; below_0 and at_or_below_0, 5-minute intervals below $0 and at or below $0 (before rounding), "
-                  "counted on counted_days; pending, days with prices whose weighted price waits for AEMO's native demand figures.")
+                  "counted on counted_days; pending, days with prices whose weighted price waits for AEMO's native demand figures. "
+                  "exact: the same sums as whole numbers, from the daily figures as published (weighted to the cent, energy to a "
+                  "tenth of a MWh, average to the cent): weighted_energy, the sum of each day's weighted price in cents times its "
+                  "energy in tenths of a MWh; energy, in tenths of a MWh; average, the sum of the days' averages in cents. Any run "
+                  "of months adds up exactly as its days do: weighted = weighted_energy / energy / 100, average = average / days / "
+                  "100. Days after the newest complete day are left out, as everywhere on the site. Rewritten by every build, from "
+                  "every price file; the daily audit recomputes each month and requires an exact match.")
 
 
 def day_figures(d: dict, caps: list) -> dict:
@@ -119,7 +125,16 @@ def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> d
             "mwh": {k: col(f"mwh.{k}") for k in MWH_KEYS}}
 
 
-def monthly(prices: dict[str, dict]) -> dict:
+def cents(v: float) -> int:
+    """A figure published to the cent (or to a tenth, times 10) as a whole number, exactly."""
+    return int(round(v * 100))
+
+
+def tenths(v: float) -> int:
+    return int(round(v * 10))
+
+
+def monthly(prices: dict[str, dict], newest: str | None = None) -> dict:
     """Each month's price figures for one region, from its price files ({YYYY-MM: file}), for questions over many
     months (one file instead of one a month): the days with prices; the price weighted by native demand over the days
     that have it, with that energy; the plain average of the daily averages; the highest and lowest 5-minute price;
@@ -127,21 +142,29 @@ def monthly(prices: dict[str, dict]) -> dict:
     left out; days with prices but not yet native demand are listed as pending."""
     keys = ("months", "days", "weighted", "energy", "average", "highest", "lowest", "below_0", "at_or_below_0", "counted_days")
     out = {k: [] for k in keys}
+    exact = {"weighted_energy": [], "energy": [], "average": []}
     pending = {}
     for m in sorted(prices):
         f = prices[m]
         n = f.get("days") or 0
-        have = [i for i in range(n) if f["avg5"][i] is not None]
+        first = date.fromisoformat(f["first_day"])
+        have = [i for i in range(n) if f["avg5"][i] is not None
+                and not (newest and (first + timedelta(days=i)).isoformat() > newest)]  # after the newest complete day: left out
         if not have:
             continue
         w = [i for i in have if f["weighted"][i] is not None and f["energy"][i]]
-        e = sum(f["energy"][i] for i in w)
+        we = sum(cents(f["weighted"][i]) * tenths(f["energy"][i]) for i in w)
+        e10 = sum(tenths(f["energy"][i]) for i in w)
+        a100 = sum(cents(f["avg5"][i]) for i in have)
         counted = [i for i in have if (f.get("below_0") or [None] * n)[i] is not None]
         out["months"].append(m)
         out["days"].append(len(have))
-        out["weighted"].append(round(sum(f["weighted"][i] * f["energy"][i] for i in w) / e, 2) if e else None)
-        out["energy"].append(round(e, 1) if e else None)
-        out["average"].append(round(sum(f["avg5"][i] for i in have) / len(have), 2))
+        out["weighted"].append(js_round(we / e10 / 100, 2) if e10 else None)
+        out["energy"].append(js_round(e10 / 10, 1) if e10 else None)
+        out["average"].append(js_round(a100 / len(have) / 100, 2))
+        exact["weighted_energy"].append(we)
+        exact["energy"].append(e10)
+        exact["average"].append(a100)
         out["highest"].append(max(f["max5"][i] for i in have))
         out["lowest"].append(min(f["min5"][i] for i in have))
         out["below_0"].append(sum(f["below_0"][i] for i in counted) if counted else None)
@@ -149,9 +172,65 @@ def monthly(prices: dict[str, dict]) -> dict:
         out["counted_days"].append(len(counted))
         late = [i for i in have if i not in set(w)]
         if late:
-            pending[m] = [(date.fromisoformat(f["first_day"]) + timedelta(days=i)).isoformat() for i in late]
+            pending[m] = [(first + timedelta(days=i)).isoformat() for i in late]
     out["pending"] = pending
+    out["exact"] = exact
     return out
+
+
+def js_round(v: float, places: int) -> float:
+    """Rounding as the MCP server rounds (JavaScript's Math.round: halves up), so the two never differ by a cent."""
+    import math
+    k = 10 ** places
+    return math.floor(v * k + 0.5) / k
+
+
+MONTHLY_FIELDS = ("months", "days", "weighted", "energy", "average", "highest", "lowest", "below_0", "at_or_below_0",
+                  "counted_days", "pending", "exact")
+
+
+def monthly_doc(region_id: str, prices: dict[str, dict], newest: str | None, built_at: str, year: int) -> dict:
+    return {"region": region_id, "time": build.TIME_NOTE, "newest_complete_day": newest,
+            "units": "$/MWh for prices, MWh for energy, counts of 5-minute intervals; exact: cents and tenths of a MWh",
+            **monthly(prices, newest), "method": MONTHLY_METHOD, "source": SOURCE, "credit": build.credit(year),
+            "licence": LICENCE, "built_at": built_at}
+
+
+def write_monthly(site_bucket, newest: str | None, now: datetime | None = None) -> dict:
+    """Each region's monthly/<region>.json, from every price file on hand. Every build calls this after it writes price
+    files (any day changed: a correction, AEMO's late figures, a pending day filling in), so a long period always adds
+    up to the days it covers. A file is rewritten only when its figures changed. If anything fails, the monthly files are
+    removed (the MCP server then answers long periods from the price files: slower, never different) and the error
+    is raised for the build to report."""
+    now = now or datetime.now(timezone.utc)
+    rec = {"written": 0, "unchanged": 0, "regions": 0}
+    pool = ThreadPoolExecutor(16)
+    try:
+        keys = sorted(k for k in site_bucket.list("price/") if build.SITE_KEYS.match(k))
+        for region_id, short in build.REGIONS.items():
+            pk = [k for k in keys if k.startswith(f"price/{short}/")]
+            prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: ask.get_json(site_bucket, k), pk)) if p}
+            if len(prices) != len(pk):
+                raise RuntimeError(f"{short}: {len(pk) - len(prices)} price file(s) could not be read")
+            if not prices:
+                continue
+            rec["regions"] += 1
+            key = f"monthly/{short}.json"
+            old = ask.get_json(site_bucket, key)
+            doc = monthly_doc(region_id, prices, newest, now.isoformat(timespec="seconds"), now.year)
+            if old and all(old.get(k) == doc.get(k) for k in (*MONTHLY_FIELDS, "newest_complete_day", "method")):
+                rec["unchanged"] += 1
+                continue
+            site_bucket.put_bytes(key, (json.dumps(doc, separators=(",", ":")) + "\n").encode())
+            rec["written"] += 1
+    except Exception:
+        stale = [k for k in site_bucket.list("monthly/")]
+        if stale:
+            site_bucket.delete(stale)
+        raise
+    finally:
+        pool.shutdown()
+    return rec
 
 
 def years_for(months: list[str]) -> list[int]:
@@ -191,18 +270,6 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
             rec["files"] += 1
             rec["bytes_written"] += len(blob)
         print(f"  {short}: {len(todo)} years", flush=True)
-    # Each region's months in one file (monthly/<region>.json), from every price file on hand.
-    for region_id, short in build.REGIONS.items():
-        pk = [k for k in price_keys if k.startswith(f"price/{short}/")]
-        prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: ask.get_json(site_bucket, k), pk)) if p}
-        if not prices:
-            continue
-        doc = {"region": region_id, "time": build.TIME_NOTE, "units": "$/MWh for prices, MWh for energy, counts of 5-minute intervals",
-               **monthly(prices), "method": MONTHLY_METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": LICENCE, "built_at": built_at}
-        blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
-        site_bucket.put_bytes(f"monthly/{short}.json", blob)
-        rec["monthly"] = rec.get("monthly", 0) + 1
-        rec["bytes_written"] += len(blob)
     pool.shutdown()
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

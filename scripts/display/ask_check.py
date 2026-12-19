@@ -266,6 +266,7 @@ FROM ic WHERE CAST(t - INTERVAL 1 MINUTE AS DATE) BETWEEN DATE '{first}' AND DAT
         if all(d >= "2016-08-01" for d in days) and raw.need("ROOFTOP_PV_ACTUAL", months):
             rr = raw.q(f"""SELECT CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) AS day, POWER FROM {raw.src('ROOFTOP_PV_ACTUAL')}
                            WHERE REGIONID = '{region}' AND CAST(INTERVAL_DATETIME - INTERVAL 1 MINUTE AS DATE) IN (SELECT day FROM days)
+                             AND POWER IS NOT NULL
                            QUALIFY row_number() OVER (PARTITION BY INTERVAL_DATETIME ORDER BY (upper(TYPE) = 'MEASUREMENT') DESC
                            {", LASTCHANGED DESC" if "LASTCHANGED" in build.columns(raw.root, "ROOFTOP_PV_ACTUAL") else ""}) = 1""")
             per = {}

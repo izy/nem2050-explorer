@@ -50,7 +50,8 @@ def make_raw(root: str) -> None:
                           WHEN DUID = 'WIND1' AND t = TIMESTAMP '{DAY} 00:05:00' THEN -2.0 ELSE mw END AS SCADAVALUE, {lc}
               FROM ({ivals}), {units}""", "DISPATCH_UNIT_SCADA", "month=2026-11")
     halfs = f"SELECT TIMESTAMP '{DAY} 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48) r(i)"
-    write(f"""SELECT t AS INTERVAL_DATETIME, reg AS REGIONID, 300.0 AS POWER, 'MEASUREMENT' AS TYPE, {lc}
+    write(f"""SELECT t AS INTERVAL_DATETIME, reg AS REGIONID,
+                     CASE WHEN reg = 'QLD1' AND t = TIMESTAMP '{DAY} 13:00:00' THEN NULL ELSE 300.0 END AS POWER, 'MEASUREMENT' AS TYPE, {lc}
               FROM ({halfs}), {regions} WHERE NOT (reg = 'NSW1' AND t = TIMESTAMP '{DAY} 12:00:00') AND reg <> 'TAS1'
               UNION ALL SELECT t, reg, 999.0, 'SATELLITE', {lc} FROM ({halfs}), {regions} WHERE reg <> 'TAS1'""",
           "ROOFTOP_PV_ACTUAL", "month=2026-11")
@@ -159,6 +160,9 @@ class Build(unittest.TestCase):
         self.assertEqual((len(r["mw"]), r["first_interval_end"]), (48, f"{DAY}T00:30"))
         self.assertEqual(r["mw"][23], 999.0, "satellite figure only where no measurement figure exists")
         self.assertEqual(set(r["mw"][:23] + r["mw"][24:]), {300.0})
+        q = json.loads(self.site.get_bytes(f"day/qld/{DAY}.json"))["rooftop_solar"]["mw"]
+        self.assertEqual((q[25], set(q[:25] + q[26:])), (999.0, {300.0}),
+                         "a measurement row with no figure falls back to the satellite figure, as a missing row does")
 
     def test_a_day_without_rooftop_solar_is_written_with_a_note(self):
         tas = json.loads(self.site.get_bytes(f"day/tas/{DAY}.json"))
@@ -445,8 +449,9 @@ class PricesOnly(unittest.TestCase):
             make_raw(raw.root)
             rec = build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW, only="prices")
             keys = sorted(site.list(""))
-            self.assertTrue(keys and all(k.startswith("price/") for k in keys), keys)
+            self.assertTrue(keys and all(k.startswith(("price/", "monthly/")) for k in keys), keys)
             self.assertEqual(rec["written"]["price"], 5)
+            self.assertEqual(rec["monthly"]["written"], 5, "the monthly price files follow the price files")
 
 
 class FuelOverride(unittest.TestCase):

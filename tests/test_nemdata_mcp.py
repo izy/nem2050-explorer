@@ -35,7 +35,10 @@ const objects = {
     avg5: arr(31, () => 50), max5: arr(31, () => 100), min5: arr(31, () => 0), below_0: arr(31, () => 0), at_or_below_0: arr(31, () => 0) },
   // The monthly file holds each month's figures from the price files (for periods over a month).
   "monthly/sa.json": { built_at: "m1", months: ["2026-10", "2026-11"], days: [31, 30], weighted: [50, Math.round(((29 * 100 * 1000 + 200 * 3000) / 32000) * 100) / 100],
-    energy: [31000, 32000], average: [50, 90], highest: [100, 15000], lowest: [0, -1000], below_0: [0, 864], at_or_below_0: [0, 900], counted_days: [31, 30], pending: {} },
+    energy: [31000, 32000], average: [50, 90], highest: [100, 15000], lowest: [0, -1000], below_0: [0, 864], at_or_below_0: [0, 900], counted_days: [31, 30], pending: {},
+    newest_complete_day: "2026-12-17",
+    // the same sums in whole numbers: cents times tenths of a MWh, tenths of a MWh, cents
+    exact: { weighted_energy: [31 * 5000 * 10000, 29 * 10000 * 10000 + 20000 * 30000], energy: [310000, 320000], average: [31 * 5000, 30 * 9000] } },
   // The yearly summary holds the same daily prices as the month files.
   "summary/sa/2026.json": { built_at: "y1", dates: [...arr(31, (i) => `2026-10-${String(i + 1).padStart(2, "0")}`), ...arr(30, (i) => `2026-11-${String(i + 1).padStart(2, "0")}`)],
     price_weighted: [...arr(31, () => 50), ...arr(30, (i) => (i === 1 ? 200 : 100))], price_energy: [...arr(31, () => 1000), ...arr(30, (i) => (i === 1 ? 3000 : 1000))],
@@ -133,6 +136,18 @@ out.checkReads = reads - r1_;
 const r0 = reads;
 out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
 out.repeatReads = reads - r0;
+// The same long periods with no monthly file (the price files, day by day): exactly the same figures.
+{
+  const cache = await import(process.argv[2].replace(/mcp\.js$/, "cache.js"));
+  const kept = objects["monthly/sa.json"];
+  delete objects["monthly/sa.json"]; edge.clear(); cache.forget();
+  out.calls.prices_years_files = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
+  out.calls.prices_part_files = await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" });
+  // a monthly file written against another newest day is passed over for the price files
+  objects["monthly/sa.json"] = { ...kept, newest_complete_day: "2026-12-16" }; edge.clear(); cache.forget();
+  out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
+  objects["monthly/sa.json"] = kept; edge.clear(); cache.forget();
+}
 out.keep = { live: mcp.keepFor([{ file: "/data/live/day/sa/2026-12-19.json" }], Date.now()),
   finished: mcp.keepFor([{ file: "/data/price/sa/2015-06.json" }, { file: "/data/setters/2015-06.json" }], Date.now()),
   index: mcp.keepFor([{ file: "/data/price/sa/2015-06.json" }, { file: "/data/status.json" }], Date.now()),
@@ -248,8 +263,8 @@ class Mcp(unittest.TestCase):
         self.assertEqual(so["weighted_pending"], ["2026-12-03"], "a day with prices but not yet the weighted price is named as pending")
         self.assertEqual(self.c["prices_so_far"]["answer"]["newest_complete_day"], "2026-12-17")
         t = self.c["prices_today"]["answer"]
-        self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"]), (None, 80, "08:20", "pending"),
-                         "today so far from the live figures, labelled")
+        self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"], t["today_so_far"]["weighted_pending"]),
+                         (None, 80, "08:20", None, [t["today_so_far"]["date"]]), "today so far from the live figures; the weighted price null, named as pending")
         self.assertTrue(self.c["prices_today"]["page"].startswith("https://nemdata.gencost2050.au/#sa/"), "today alone: the grid page's today")
         y = self.c["prices_years"]["answer"]
         self.assertEqual(y["rows"], m["rows"], "whole months from the monthly file: the same figures as from the price files")
@@ -259,6 +274,13 @@ class Mcp(unittest.TestCase):
         months_read = [f["file"] for f in self.c["prices_months"]["data_version"]["files_read"]]
         self.assertIn("/data/monthly/sa.json", months_read)
         self.assertFalse([f for f in months_read if f.startswith("/data/price/")], "two whole months: one read")
+        for long in ("prices_years", "prices_part"):
+            a, f = self.c[long]["answer"], self.c[f"{long}_files"]["answer"]
+            self.assertEqual((a["whole_period"], a["rows"]), (f["whole_period"], f["rows"]), f"{long}: a long period adds up exactly as its days do")
+        self.assertIn("/data/price/sa/2026-10.json", [x["file"] for x in self.c["prices_years_files"]["data_version"]["files_read"]])
+        other = [x["file"] for x in self.c["prices_other_newest"]["data_version"]["files_read"]]
+        self.assertIn("/data/price/sa/2026-10.json", other, "a monthly file from another newest day isn't used")
+        self.assertEqual(self.c["prices_other_newest"]["answer"]["rows"], y["rows"])
         part = self.c["prices_part"]["answer"]
         self.assertEqual([r["period"] for r in part["rows"]], ["2026-10", "2026-11"])
         self.assertEqual(part["rows"][1]["days"], 10, "a month the period ends part way through comes from its own file")
@@ -405,3 +427,83 @@ class Mcp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GENERATION = r"""
+const cache = await import(process.argv[1]);
+const puts = [];
+const edge = new Map();
+globalThis.caches = { default: { async match(k) { const r = edge.get(k); return r ? r.clone() : undefined; },
+                                 async put(k, r) { puts.push({ key: k, cc: r.headers.get("cache-control"), tag: r.headers.get("cache-tag") }); edge.set(k, r.clone()); } } };
+let value = "g1", reads = 0;
+const env = { SITE: { async get(k) { reads += 1; return k === "generation.json" ? { text: async () => JSON.stringify({ generation: value }) } : null; } } };
+const t = 1_000_000;
+const out = { first: await cache.generation(env, t) };
+value = "g2";  // a build writes a new generation
+out.within5s = await cache.generation(env, t + 4000);   // this instance's memory
+out.after5s = await cache.generation(env, t + 6000);    // the edge copy, until it expires or is purged
+edge.clear();                                            // the build's purge
+out.afterPurge = await cache.generation(env, t + 12000);
+out.puts = puts; out.reads = reads;
+out.limits = [cache.GENERATION_MEMORY_MS, cache.GENERATION_EDGE_S, cache.GENERATION_TAG];
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Generation(unittest.TestCase):
+    """How stale the Worker's copy of the data generation can be: 5 seconds in memory, 55 at the edge (60 at the most),
+    and a build's purge of the edge copy (by its Cache-Tag) makes a new one show within the 5 seconds."""
+
+    def test_how_long_a_generation_can_be_stale(self):
+        run = subprocess.run(["node", "--input-type=module", "-e", GENERATION, (ROOT / "nemdata" / "src" / "cache.js").as_uri()],
+                             capture_output=True, text=True, timeout=60)
+        self.assertFalse(run.returncode, run.stderr)
+        r = json.loads(run.stdout)
+        self.assertEqual(r["limits"], [5000, 55, build.GENERATION_TAG])
+        self.assertLessEqual(r["limits"][0] / 1000 + r["limits"][1], 60, "a new generation shows within a minute at the most")
+        self.assertEqual((r["first"], r["within5s"], r["after5s"], r["afterPurge"]), ("g1", "g1", "g1", "g2"))
+        self.assertEqual(r["puts"][0], {"key": "https://nemdata.gencost2050.au/data/generation.json?edge=generation",
+                                        "cc": "public, max-age=55", "tag": build.GENERATION_TAG})
+        self.assertEqual(r["reads"], 2, "the bucket read once, then again after the purge")
+
+
+class Purge(unittest.TestCase):
+    """The build's purge of the generation's edge copies (build.purge_generation), with Cloudflare's API faked."""
+
+    def test_purge_by_tag_twice(self):
+        calls = []
+
+        def post(url, body):
+            calls.append((url, body))
+            return {"result": [{"id": "z1"}]} if body is None else {"success": True}
+        import unittest.mock as mock
+        with mock.patch("time.sleep"):
+            said = build.purge_generation("t0ken", post=post)
+        self.assertEqual(said, "purged from the edge")
+        self.assertEqual(calls, [("https://api.cloudflare.com/client/v4/zones?name=gencost2050.au", None),
+                                 ("https://api.cloudflare.com/client/v4/zones/z1/purge_cache", {"tags": [build.GENERATION_TAG]}),
+                                 ("https://api.cloudflare.com/client/v4/zones/z1/purge_cache", {"tags": [build.GENERATION_TAG]})])
+
+    def test_without_a_token_or_when_refused(self):
+        self.assertEqual(build.purge_generation(""), "not purged (no CF_CACHE_PURGE_TOKEN): shows within a minute")
+        refused = build.purge_generation("t", post=lambda u, b: {"result": []} if b is None else {"success": False})
+        self.assertIn("can't see the gencost2050.au zone", refused)
+        no = build.purge_generation("t", post=lambda u, b: {"result": [{"id": "z"}]} if b is None else {"success": False, "errors": [{"message": "Authentication error"}]})
+        self.assertEqual(no, "not purged: Cloudflare said Authentication error: shows within a minute")
+
+    def test_bump_moves_the_generation_on_as_soon_as_files_are_in(self):
+        class Bucket:
+            def __init__(self): self.puts = []
+            def put_bytes(self, k, data): self.puts.append(k)
+            def delete(self, keys): self.puts.append(("delete", tuple(keys)))
+        import unittest.mock as mock
+        with mock.patch("atexit.register"), mock.patch.dict("os.environ", {"CF_CACHE_PURGE_TOKEN": ""}):
+            b = build.counting(Bucket())
+            self.assertIsNone(b.bump(), "nothing written: no new generation")
+            b.put_bytes("price/sa/2026-12.json", b"{}")
+            self.assertIn("not purged", b.bump())
+            self.assertIsNone(b.bump(), "nothing more written since")
+            b.delete(["monthly/sa.json"])
+            b.bump()
+        self.assertEqual(b.puts, ["price/sa/2026-12.json", "generation.json", ("delete", ("monthly/sa.json",)), "generation.json"])

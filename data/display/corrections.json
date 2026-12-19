@@ -1,6 +1,12 @@
 {
-  "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py. A rebuild writes a new data generation (generation.json), so the MCP server's kept answers and the edge copies of files are never served from before a fix.",
+  "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py. How a fix reaches every copy: a rebuild writes a new data generation (generation.json) as soon as its files are in, and again at its end; the MCP server's kept answers and the edge copies of files are keyed by it. The Worker keeps the generation at most a minute (5 seconds in memory, 55 at the edge), and each build purges the edge copy (by its Cache-Tag) once a purge token is set; browsers keep any file five minutes. The monthly price files used for long periods are rewritten from every price file by every build, and the daily audit requires them to match the days exactly and asks the live MCP server for long periods to compare.",
   "corrections": [
+    {
+      "date": "2026-12-19",
+      "page": "The grid, Make a chart",
+      "what": "Rooftop solar on 11 days between March 2018 and August 2025, and one half-hour (ending 14:00) on 5 September 2024: where AEMO's measurement-based rooftop estimate has an entry with no figure, the site now uses AEMO's satellite estimate for that half-hour, as it already did where the entry is missing altogether. Those half-hours were blank before. The months concerned have been rebuilt.",
+      "why": "Found by an independent test of the data before launch: on 5 September 2024 the note named two missing half-hours but the day had three blanks."
+    },
     {
       "date": "2026-12-19",
       "page": "The grid, Units and companies, Who set the price, What's built, Make a chart",

@@ -65,11 +65,16 @@ class Summaries(unittest.TestCase):
             self.assertRegex(k, build.SITE_KEYS)
 
     def test_the_monthly_file(self):
+        rec = summary.write_monthly(self.site, None)
         keys = sorted(self.site.list("monthly/"))
         self.assertTrue(keys, "a monthly file for each region with price files")
+        self.assertEqual((rec["written"], rec["unchanged"]), (len(keys), 0))
         doc = json.loads(self.site.get_bytes(keys[0]))
         self.assertEqual(len(doc["months"]), len(doc["weighted"]))
         self.assertTrue(all(d > 0 for d in doc["days"]), "only months with prices")
+        again = summary.write_monthly(self.site, None)
+        self.assertEqual((again["written"], again["unchanged"]), (0, len(keys)), "nothing changed: nothing rewritten")
+
 
     def test_a_value_per_day(self):
         y = self.y
@@ -114,6 +119,45 @@ class Summaries(unittest.TestCase):
     def test_the_build_makes_this_years_and_never_stops_for_it(self):
         self.assertEqual(summary.years_for(["2025-12", "2026-01"]), [2025, 2026])
         self.assertTrue(build.summaries_for(None, None, self.tmp.name, ["2026-01"], None).startswith("no summaries"))
+
+
+class Monthly(unittest.TestCase):
+    """Each month's figures from its price file: exact whole-number sums, so any run of months adds up as its days do."""
+
+    @staticmethod
+    def month(first, w, e, a, hi=100.0, lo=-5.0, b0=2):
+        n = len(w)
+        return {"first_day": first, "days": n, "weighted": w, "energy": e, "avg5": a, "max5": [hi] * n, "min5": [lo] * n,
+                "below_0": [b0 if x is not None else None for x in a], "at_or_below_0": [b0 + 1 if x is not None else None for x in a]}
+
+    def test_exact_sums_and_rounding(self):
+        f = self.month("2026-11-01", [100.01, 200.07, None], [1000.1, 3000.3, None], [90.01, 90.02, 90.04])
+        m = summary.monthly({"2026-11": f})
+        self.assertEqual(m["exact"], {"weighted_energy": [10001 * 10001 + 20007 * 30003], "energy": [40004], "average": [27007]})
+        self.assertEqual(m["weighted"], [summary.js_round((10001 * 10001 + 20007 * 30003) / 40004 / 100, 2)])
+        self.assertEqual((m["days"], m["average"], m["pending"]), ([3], [90.02], {"2026-11": ["2026-11-03"]}))
+        self.assertEqual(summary.js_round(0.125, 2), 0.13, "halves up, as JavaScript's Math.round")
+        self.assertEqual(summary.js_round(-0.125, 2), -0.12)
+
+    def test_days_after_the_newest_complete_day_are_left_out(self):
+        f = self.month("2026-12-01", [80.0, 80.0, 70.0], [1000.0, 1000.0, 900.0], [70.0, 70.0, 60.0])
+        m = summary.monthly({"2026-12": f}, newest="2026-12-02")
+        self.assertEqual((m["days"], m["exact"]["energy"]), ([2], [20000]))
+
+    def test_a_failure_removes_the_monthly_files(self):
+        class Broken(r2.LocalBucket):
+            def get_bytes(self, key):
+                if key.startswith("price/"):
+                    raise OSError("unreadable")
+                return super().get_bytes(key)
+        with tempfile.TemporaryDirectory() as tmp:
+            b = Broken(tmp)
+            b.put_bytes("price/sa/2026-11.json", b"{}")
+            b.put_bytes("monthly/sa.json", b"{}")
+            with self.assertRaises(Exception):
+                summary.write_monthly(b, None)
+            self.assertEqual(list(b.list("monthly/")), [], "removed: long periods then come from the price files")
+
 
 
 if __name__ == "__main__":

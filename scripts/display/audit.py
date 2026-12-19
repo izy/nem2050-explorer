@@ -13,6 +13,10 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
               the record's totals against their own parts
   recomputed  random region-days, link-days and region-months of prices rebuilt from AEMO's raw tables with the
               build's own code (build.py), against the published files: exact match, field by field
+  monthly     each region's monthly price file (monthly/<region>.json, for long periods) against the months worked
+              out afresh from every price file: exact match, field by field
+  long_periods  random periods of two months to fifteen years asked of the live MCP server (whole months from the
+              monthly files), against the same periods worked out day by day from the price files: exact match
   change      what the daily update recorded over the last 31 days (runs/daily/ in the private bucket): AEMO
               refusals, format surprises, late or missing files, and the monthly archive's differences from the
               daily files (AEMO's revisions). Recorded, not a pass or fail; counts and summaries only.
@@ -444,8 +448,131 @@ def change(read_bucket, days: int = 31, today: date | None = None) -> dict:
 
 
 # ---- the run ----
+def monthly_check(site_bucket, latest: str | None, pool) -> dict:
+    """Each region's monthly price file against the same months worked out afresh from every price file's daily figures
+    (which the agreement check ties to the day files): every field must match exactly."""
+    from . import summary
+    out, bad = {}, []
+    keys = sorted(k for k in site_bucket.list("price/") if build.SITE_KEYS.match(k))
+    for region_id, short in build.REGIONS.items():
+        pk = [k for k in keys if k.startswith(f"price/{short}/")]
+        if not pk:
+            continue
+        prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: get_json(site_bucket, k), pk)) if p}
+        doc = get_json(site_bucket, f"monthly/{short}.json")
+        if not doc:
+            bad.append([short, "no monthly file"])
+            continue
+        want = summary.monthly(prices, latest)
+        diff = [k for k in summary.MONTHLY_FIELDS if doc.get(k) != want.get(k)]
+        if doc.get("newest_complete_day") != latest:
+            diff.append("newest_complete_day")
+        months = [m for i, m in enumerate(want["months"])
+                  if any((doc.get(k) or [None] * (i + 1))[i:i + 1] != want[k][i:i + 1] for k in ("days", "weighted", "average", "highest", "lowest", "below_0"))]
+        out[short] = {"months": len(want["months"]), "fields_differing": diff, "months_differing": months[:12]}
+        if diff:
+            bad.append([short, diff])
+    return {"by_region": out, "differing": bad, "pass": bool(out) and not bad,
+            "note": "Each region's monthly/<region>.json against the months worked out afresh from every price file: an exact match is required."}
+
+
+PER_DAY = 288
+
+
+def expected_range(prices: dict[str, dict], frm: str, to: str, newest: str | None) -> dict:
+    """A period's price figures worked out day by day from the price files, as the MCP server works them out (whole
+    numbers of cents and tenths of a MWh, JavaScript rounding)."""
+    from . import summary
+    we = e10 = a100 = days = below = counted = 0
+    hi, lo, pending = None, None, []
+    for m in sorted(prices):
+        f = prices[m]
+        first = date.fromisoformat(f["first_day"])
+        for i in range(f["days"]):
+            d = (first + timedelta(days=i)).isoformat()
+            if d < frm or d > to or f["avg5"][i] is None or (newest and d > newest):
+                continue
+            days += 1
+            a100 += summary.cents(f["avg5"][i])
+            hi = f["max5"][i] if hi is None else max(hi, f["max5"][i])
+            lo = f["min5"][i] if lo is None else min(lo, f["min5"][i])
+            if f["weighted"][i] is not None and f["energy"][i]:
+                we += summary.cents(f["weighted"][i]) * summary.tenths(f["energy"][i])
+                e10 += summary.tenths(f["energy"][i])
+            else:
+                pending.append(d)
+            if f.get("below_0") and f["below_0"][i] is not None:
+                below += f["below_0"][i]
+                counted += 1
+    r2 = lambda v: summary.js_round(v, 2)  # noqa: E731
+    out = {"days": days, "weighted": r2(we / e10 / 100) if e10 else None, "average": r2(a100 / days / 100) if days else None,
+           "highest": hi, "lowest": lo, "below_0_share_pct": r2(100 * below / (counted * PER_DAY)) if counted else None,
+           "native_demand_mwh": summary.js_round(e10 / 10, 1) if e10 else None}
+    if pending:
+        out["weighted_pending"] = pending
+    return out
+
+
+def mcp_prices(url: str, region: str, frm: str, to: str) -> dict:
+    """The live MCP server's prices answer (structuredContent) for one period."""
+    import urllib.request
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "prices", "arguments": {"region": region, "from": frm, "to": to}}}
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                                          "User-Agent": "nemdata-audit"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        text = r.read().decode()
+    if text.lstrip().startswith("event:") or text.lstrip().startswith("data:"):
+        text = next(line[5:] for line in text.splitlines() if line.startswith("data:"))
+    res = json.loads(text).get("result") or {}
+    if res.get("isError"):
+        raise RuntimeError((res.get("content") or [{}])[0].get("text", "an error"))
+    return res.get("structuredContent") or {}
+
+
+LONG_FIELDS = ("days", "weighted", "average", "highest", "lowest", "below_0_share_pct", "native_demand_mwh", "weighted_pending")
+
+
+def long_ranges(site_bucket, latest: str | None, rng: random.Random, pool, url: str | None, ask=mcp_prices, per_region: int = 2) -> dict:
+    """Periods of two months to fifteen years, starting and ending part way through a month, asked of the live MCP server
+    (whole months from the monthly files) and worked out day by day from the price files: they must match exactly."""
+    if not url or not latest:
+        return {"pass": True, "note": "not run here (no MCP address or no newest day)", "periods": []}
+    keys = sorted(k for k in site_bucket.list("price/") if build.SITE_KEYS.match(k))
+    periods, bad = [], []
+    for short in build.REGIONS.values():
+        pk = [k for k in keys if k.startswith(f"price/{short}/")]
+        if len(pk) < 3:
+            continue
+        prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: get_json(site_bucket, k), pk)) if p}
+        first, last = date.fromisoformat(min(prices) + "-01"), date.fromisoformat(latest)
+        for n in range(per_region):
+            span_days = rng.choice((62, 365, 1830, 5500)) if n else rng.randint(40, 400)
+            end = last - timedelta(days=rng.randint(0, 60))
+            start = max(first, end - timedelta(days=span_days))
+            frm, to = (start + timedelta(days=rng.randint(1, 12))).isoformat(), end.isoformat()
+            want = expected_range(prices, frm, to, latest)
+            try:
+                got = ask(url, short, frm, to)
+            except Exception:  # noqa: BLE001 - once more after a pause, for a passing network fault
+                import time
+                time.sleep(5)
+                try:
+                    got = ask(url, short, frm, to)
+                except Exception as e:  # noqa: BLE001
+                    bad.append([short, frm, to, f"no answer: {type(e).__name__}: {e}"])
+                    continue
+            whole = ((got.get("answer") or {}).get("whole_period")) or {}
+            diff = [k for k in LONG_FIELDS if whole.get(k) != want.get(k)]  # the fields, never the figures
+            periods.append({"region": short, "from": frm, "to": to, "rows_by": (got.get("answer") or {}).get("rows_by"), "differing": diff})
+            if diff:
+                bad.append([short, frm, to, diff])
+    return {"periods": periods, "differing": bad, "pass": bool(periods) and not bad,
+            "note": "Long periods asked of the live MCP server against the same periods worked out day by day from the price files: an exact match is required."}
+
+
 def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None,
-        read_bucket=None, store_dir: str | None = None) -> dict:
+        read_bucket=None, store_dir: str | None = None, mcp_url: str | None = None, ask=mcp_prices) -> dict:
     now = now or datetime.now(timezone.utc)
     rng = random.Random(seed if seed is not None else now.date().toordinal())
     listing = site_bucket.list("")
@@ -547,6 +674,9 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
             rec["checks"]["change"] = change(read_bucket)
         except Exception as e:  # noqa: BLE001 - the record is a nicety; the checks above are what pass or fail
             rec["checks"]["change"] = {"pass": True, "note": f"no record read: {type(e).__name__}"}
+    with ThreadPoolExecutor(16) as mpool:
+        rec["checks"]["monthly"] = monthly_check(site_bucket, status.get("latest_day"), mpool)
+        rec["checks"]["long_periods"] = long_ranges(site_bucket, status.get("latest_day"), rng, mpool, mcp_url, ask)
     rec["checks"]["qed"] = qed_check(site_bucket)
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
     rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
