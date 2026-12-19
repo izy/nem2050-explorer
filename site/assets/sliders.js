@@ -319,10 +319,10 @@
       const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
       el("sl-mix-box").hidden = !open;
       if (!open) {
-        const limits = s.carbon != null && s.nuclear ? "A carbon price and the first nuclear plants" : s.carbon != null ? "A carbon price" : "The first nuclear plants";
-        const which = windUntested && weatherUntested ? "the wind build pace and weather year sliders"
-          : windUntested ? "the wind build pace slider" : "the weather year slider";
-        show("—", untested ? `${limits} together with ${which} isn't available yet: it is still being checked.`
+        const limits = s.carbon != null && s.nuclear ? "a carbon price and the first nuclear plants" : s.carbon != null ? "a carbon price" : "the first nuclear plants";
+        const which = windUntested && weatherUntested ? "The wind build pace and weather year sliders aren't"
+          : windUntested ? "The wind build pace slider isn't" : "The weather year slider isn't";
+        show("—", untested ? `${which} available yet with ${limits}: still being checked.`
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }
