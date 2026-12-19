@@ -44,13 +44,24 @@ export async function remembered(key, ms, load, now = Date.now()) {
 }
 export function forget() { memory.clear(); }
 
-// The data generation (generation.json), kept a minute; "0" before any build has written one.
+// The data generation (generation.json): kept 30 seconds in this instance's memory, and 30 seconds at the edge, which
+// every Worker instance in a data centre shares, so a new instance doesn't wait on the bucket (on the far side of the
+// world from some visitors) before it can look up a kept answer. A rebuild shows within about a minute. "0" before
+// any build has written one.
+const GENERATION_EDGE = "https://nemdata.gencost2050.au/data/generation.json?edge=generation";
 export async function generation(env, now = Date.now()) {
   if (!env.SITE) return "0";
-  return remembered("generation.json", 60e3, async () => {
+  return remembered("generation.json", 30e3, async () => {
+    const edge = typeof caches !== "undefined" ? caches.default : null;
+    if (edge) {
+      const hit = await edge.match(GENERATION_EDGE);
+      if (hit) return hit.text();
+    }
     const o = await env.SITE.get("generation.json");
-    if (!o) return "0";
-    try { return String(JSON.parse(await o.text()).generation || "0"); } catch { return "0"; }
+    let g = "0";
+    if (o) { try { g = String(JSON.parse(await o.text()).generation || "0"); } catch { g = "0"; } }
+    if (edge) await edge.put(GENERATION_EDGE, new Response(g, { headers: { "Cache-Control": "public, max-age=30" } }));
+    return g;
   }, now);
 }
 

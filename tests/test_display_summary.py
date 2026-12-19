@@ -61,6 +61,15 @@ class Summaries(unittest.TestCase):
             self.assertRegex(k, build.SITE_KEYS)
         self.assertEqual(self.rec["years"], [2009, 2025])
         self.assertEqual(self.rec["files"], 2, "only regions with files")
+        for k in self.site.list("monthly/"):
+            self.assertRegex(k, build.SITE_KEYS)
+
+    def test_the_monthly_file(self):
+        keys = sorted(self.site.list("monthly/"))
+        self.assertTrue(keys, "a monthly file for each region with price files")
+        doc = json.loads(self.site.get_bytes(keys[0]))
+        self.assertEqual(len(doc["months"]), len(doc["weighted"]))
+        self.assertTrue(all(d > 0 for d in doc["days"]), "only months with prices")
 
     def test_a_value_per_day(self):
         y = self.y
