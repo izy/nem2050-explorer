@@ -76,6 +76,7 @@ SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|setters/\d{4}-\d{2}\.json|setters/(?:index|series)\.json"
                        r"|setters/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|record/(?:built|running|stopped)\.json"
+                       r"|img/day/latest\.png|img/setters/(?:latest|\d{4}-\d{2})\.png"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
                        r"|index\.json|status\.json)$")
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -690,19 +691,36 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     status["latest_day_provisional"] = bool(status["latest_day"]) and status["latest_day"] in provisional_days(os.path.abspath(store_dir))
     site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
+    image = day_image(site_bucket, status["latest_day"])
 
     extra = sorted(k for k in site_bucket.list("") if not SITE_KEYS.match(k))
     record = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
               "days_written": counts["day"], "written": counts, "bytes_written": sum(len(b) for b in blobs.values()),
               "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand),
               "files_on_hand": status["files_on_hand"],
-              "site_bytes_before": sum(site_before.values()), "extra_files": extra}
+              "site_bytes_before": sum(site_before.values()), "extra_files": extra, "image": image}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "record.json"), "w") as fh:
         json.dump(record, fh, indent=1, default=str)
     if extra:
         raise SystemExit(f"the public bucket holds {len(extra)} file(s) the build doesn't make: {extra[:10]}")
     return record
+
+
+def day_image(site_bucket, day: str | None) -> str:
+    """img/day/latest.png, the NEM's newest complete day for sharing (scripts/display/images.py). Returns what
+    happened; a failure here never stops the build."""
+    if not day:
+        return "no complete day"
+    try:
+        from . import images
+
+        days = {r: json.loads(site_bucket.get_bytes(f"day/{short}/{day}.json")) for r, short in REGIONS.items()}
+        png, _headline = images.day_image(days)
+        site_bucket.put_bytes("img/day/latest.png", png)
+        return f"img/day/latest.png for {day}"
+    except Exception as e:  # noqa: BLE001 - the image is a nicety; the day files are what matter
+        return f"no image: {type(e).__name__}"
 
 
 def main(argv=None) -> int:

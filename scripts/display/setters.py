@@ -374,7 +374,27 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     site_bucket.put_bytes("setters/index.json", (json.dumps({"months": on_hand, "newest": on_hand[-1] if on_hand else None,
                                                              "built_at": built_at}, separators=(",", ":")) + "\n").encode())
     rec["on_hand"] = len(on_hand)
+    rec["images"] = month_images(site_bucket, [m for m in rec["months"] if m in on_hand], on_hand[-1] if on_hand else None)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "setters-record.json"), "w") as fh:
         json.dump(rec, fh, indent=1)
     return rec
+
+
+def month_images(site_bucket, months: list[str], newest: str | None) -> str:
+    """img/setters/<month>.png for each month built, and img/setters/latest.png for the newest on hand, for
+    sharing (scripts/display/images.py). Returns what happened; a failure here never stops the build."""
+    try:
+        from . import images
+
+        made = 0
+        for m in sorted(set(months) | ({newest} if newest else set())):
+            doc = json.loads(site_bucket.get_bytes(f"setters/{m}.json"))
+            png, _headline = images.setters_image(doc)
+            site_bucket.put_bytes(f"img/setters/{m}.png", png)
+            if m == newest:
+                site_bucket.put_bytes("img/setters/latest.png", png)
+            made += 1
+        return f"{made} images"
+    except Exception as e:  # noqa: BLE001 - the images are a nicety; the month files are what matter
+        return f"no images: {type(e).__name__}"
