@@ -629,3 +629,13 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rcard summary .card-title { font-size: .95rem; }
 .card-body .flag, .case .flag { display: inline-block; margin: 8px 0 0; padding: 1px 8px; font-size: .74rem; letter-spacing: .03em; text-transform: uppercase; color: var(--text-primary); box-shadow: inset 0 0 0 1px #5b666e; background: repeating-linear-gradient(135deg, rgba(91,102,110,.35) 0 3px, transparent 3px 7px); }
 .mixes-more > summary { font-size: 1rem; }
+
+/* Reality check: each assumption's card opens on tap. */
+details.rc-card > summary { list-style: none; cursor: pointer; min-height: 44px; }
+details.rc-card > summary::-webkit-details-marker { display: none; }
+details.rc-card > summary .rc-card-h { position: relative; padding-left: 18px; }
+details.rc-card > summary .rc-card-h::before { content: "+"; position: absolute; left: 0; color: var(--brand); }
+details.rc-card[open] > summary .rc-card-h::before { content: "\2212"; }
+details.rc-card > summary:hover .rc-card-h { color: var(--brand); }
+details.rc-card > summary .rc-verdict { margin: 0 0 4px 18px; }
+.rc-body { padding: 4px 0 8px 18px; }
