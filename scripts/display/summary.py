@@ -3,7 +3,7 @@ file a year instead of hundreds of day files. Built from the data site's own fil
 
   summary/<region>/<year>.json, one column per figure, a value per day (dates in "dates"):
     * from price/<region>/<month>.json (from July 2009): price_avg, the plain average of the day's 5-minute prices;
-      price_weighted, the day's price weighted by demand (as on the prices page: half-hourly settlement prices
+      price_weighted, the day's price weighted by native demand, as the AER and AEMO weight it (as on the prices page: half-hourly settlement prices
       before 1 October 2021); price_high and price_low, its highest and lowest 5-minute prices; price_energy, the
       demand energy (MWh) the weighting uses, so a period's weighted price is the sum of price_weighted times
       price_energy over the sum of price_energy;
@@ -39,8 +39,9 @@ METHOD = (
     "prices page (half-hourly settlement prices before 1 October 2021); price_high, price_low: the highest and lowest 5-minute "
     "prices; price_energy: the demand energy (MWh) that weighting uses, so a period's weighted price is the sum of "
     "price_weighted times price_energy over the sum of price_energy. demand_avg, demand_max: AEMO's dispatch demand (which leaves out rooftop solar), MW; demand_mwh: its energy. "
-    "intervals: 5-minute intervals with a price; below_0, above_300, at_cap: those with a price below $0, above $300, and at the "
-    "market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel over those "
+    "intervals: 5-minute intervals with a price; below_0 and at_or_below_0: those with a price below $0 and at or below $0 "
+    "(AEMO's QED counts the second), from the price files, counted before rounding; above_300, at_cap: those above $300, and "
+    "at the market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel over those "
     "intervals, charging (batteries charging and pumped hydro pumping, positive), net_imports (below zero: sent out), and "
     "rooftop (rooftop solar, where AEMO's estimate covers the whole day). Null: no figure for that day.")
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
@@ -75,13 +76,15 @@ def day_figures(d: dict, caps: list) -> dict:
     rf = d.get("rooftop_solar")
     roof = sum(rf["mw"]) / 2 if rf and len(rf.get("mw") or []) == 48 and all(v is not None for v in rf["mw"]) else None
     return {"demand_avg": round(sum(dem) / len(dem), 1) if dem else None, "demand_max": round(max(dem), 1) if dem else None,
-            "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "below_0": neg, "above_300": high, "at_cap": at_cap,
+            "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "_below_0_day": neg, "above_300": high, "at_cap": at_cap,
             "output_intervals": nout, **{f"mwh.{k}": (round(v) if nout else None) for k, v in mwh.items()},
             "mwh.rooftop": round(roof) if roof is not None else None}
 
 
-PRICE_COLS = (("price_avg", "avg5"), ("price_weighted", "weighted"), ("price_high", "max5"), ("price_low", "min5"), ("price_energy", "energy"))
-DAY_COLS = ("demand_avg", "demand_max", "demand_mwh", "intervals", "below_0", "above_300", "at_cap", "output_intervals")
+PRICE_COLS = (("price_avg", "avg5"), ("price_weighted", "weighted"), ("price_high", "max5"), ("price_low", "min5"), ("price_energy", "energy"),
+              ("below_0", "below_0"), ("at_or_below_0", "at_or_below_0"))
+DAY_COLS = ("demand_avg", "demand_max", "demand_mwh", "intervals", "below_0", "at_or_below_0", "above_300", "at_cap", "output_intervals")
+COUNT_COLS = {"below_0", "at_or_below_0", "price_energy"}
 
 
 def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> dict:
@@ -94,9 +97,15 @@ def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> d
             for col, key in PRICE_COLS:
                 vals = pf.get(key) or []
                 v = vals[i] if i < len(vals) else None
-                row[col] = (round(v) if col == "price_energy" else round(v, 2)) if v is not None else None
+                row[col] = (round(v) if col in COUNT_COLS else round(v, 2)) if v is not None else None
     for day, d in days.items():
-        by.setdefault(day, {}).update(day_figures(d, caps))
+        row = by.setdefault(day, {})
+        row.update(day_figures(d, caps))
+        # Below $0 from the price files (counted on prices before rounding); from the day file only where a price
+        # file predates that count.
+        day_count = row.pop("_below_0_day")
+        if row.get("below_0") is None:
+            row["below_0"] = day_count
     dates = sorted(d for d, row in by.items() if any(v is not None for v in row.values()))
     col = lambda k: [by[d].get(k) for d in dates]  # noqa: E731
     return {"dates": dates, **{c: col(c) for c, _ in PRICE_COLS}, **{c: col(c) for c in DAY_COLS},

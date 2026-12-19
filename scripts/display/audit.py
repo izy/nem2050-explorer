@@ -157,7 +157,9 @@ def agree_day(day: dict, pfile: dict, srow: dict | None) -> list[str]:
         dem = [v for v in day["demand"] if v is not None]
         if dem and srow.get("demand_avg") != round(sum(dem) / len(dem), 1):
             out.append("summary demand")
-        if srow.get("below_0") is not None and srow["below_0"] != sum(1 for p in prices if p < 0):
+        b0 = (pfile.get("below_0") or [None] * (i + 1))[i] if 0 <= i else None
+        want = b0 if b0 is not None else sum(1 for p in prices if p < 0)
+        if srow.get("below_0") is not None and srow["below_0"] != want:
             out.append("summary prices below $0")
     return out
 

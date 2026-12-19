@@ -24,6 +24,7 @@
     ["setters", /\b(set(s|ting)? the price|price[- ]setters?|who set|marginal (unit|generator|fuel)s?)\b/],
     ["built", /\b(built|new (capacity|plants?|farms?|generators?)|capacity added|installed|came online|commissioned|first sent power|how much .* (was|were|got|has been) (added|built))\b/],
     ["cap_share", /\b(market price cap|price cap|at the cap|hit the cap)\b/],
+    ["zero_share", /\b(at or below|zero or (below|less|negative)|or less than) (zero|\$?0)\b/],
     ["neg_share", /\b(negative|below (zero|\$?0)|under (zero|\$?0)|less than (zero|\$?0)|minus)\b/],
     ["high_share", /\b(above|over|more than) \$?300\b|\b(price )?spikes?\b|\bvery (high|expensive)\b/],
     ["price_high", /\b(highest|max(imum)?|peak|top) (5[- ]minute )?prices?\b|\bprice peaks?\b/],

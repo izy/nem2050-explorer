@@ -1,7 +1,23 @@
 {
   "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py.",
   "corrections": [
-    {"date": "2026-12-19", "page": "What's built", "what": "Wind and solar curtailment: the method said AEMO's dispatch records carry the forecast from October 2021; the copies we hold carry it from August 2023, so the figures start there. The method now names the first month from the data, and part years are labelled.", "why": "Found in the first build's own record: months before August 2023 had no forecast column."},
-    {"date": "2026-12-19", "page": "What's built", "what": "Gas split by technology: rebuilt from AEMO's registration list of 17 December 2026 instead of its December 2024 copy (93 gas units, the Hunter units added, two Townsville units now counted as open cycle).", "why": "The list first used was an older copy of AEMO's file."}
+    {
+      "date": "2026-12-19",
+      "page": "Wholesale prices",
+      "what": "Prices weighted by demand now use native demand, as the AER and AEMO do (AEMO's initial supply plus its total intermittent generation), instead of AEMO's scheduled demand. The weighted prices on the mainland fall by about 1.5% to 8%, and now match the AER's quarterly figures and AEMO's quarterly report. Every month back to July 2009 has been rebuilt; the prices page, the price files, the daily summaries and Make a chart all changed.",
+      "why": "Found by the independent review of the data before launch: the weighting differed from the AER's method, so the weighted prices ran above the AER's in 36 of 40 region-quarters."
+    },
+    {
+      "date": "2026-12-19",
+      "page": "What's built",
+      "what": "Wind and solar curtailment: the method said AEMO's dispatch records carry the forecast from October 2021; the copies we hold carry it from August 2023, so the figures start there. The method now names the first month from the data, and part years are labelled.",
+      "why": "Found in the first build's own record: months before August 2023 had no forecast column."
+    },
+    {
+      "date": "2026-12-19",
+      "page": "What's built",
+      "what": "Gas split by technology: rebuilt from AEMO's registration list of 17 December 2026 instead of its December 2024 copy (93 gas units, the Hunter units added, two Townsville units now counted as open cycle).",
+      "why": "The list first used was an older copy of AEMO's file."
+    }
   ]
 }

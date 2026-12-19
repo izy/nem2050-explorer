@@ -299,16 +299,27 @@ def has_table(root: str, table: str) -> bool:
     return os.path.isdir(folder) and any(n.endswith(".parquet") for _, _, ns in os.walk(folder) for n in ns)
 
 
+def native(root: str, table: str) -> str:
+    """Native demand, the weight the AER and AEMO use for a price weighted by demand: INITIALSUPPLY plus
+    TOTALINTERMITTENTGENERATION (AER, wholesale price methods; AEMO QED). Falls back to TOTALDEMAND only where a
+    stored table lacks those columns."""
+    c = columns(root, table)
+    if "INITIALSUPPLY" in c:
+        return "INITIALSUPPLY + COALESCE(TOTALINTERMITTENTGENERATION, 0)" if "TOTALINTERMITTENTGENERATION" in c else "INITIALSUPPLY"
+    return "TOTALDEMAND"
+
+
 def price_sql(root: str, trading: bool) -> str:
-    """One row per region and day: the 5-minute price's plain average, high and low, and the sums for the
-    price weighted by demand (settlement prices: half-hourly before five-minute settlement)."""
+    """One row per region and day: the 5-minute price's plain average, high and low, how many 5-minute prices were
+    below $0 and at or below $0 (on the prices as AEMO publishes them, before any rounding), and the sums for the
+    price weighted by native demand (settlement prices: half-hourly before five-minute settlement)."""
     p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
     half = f"""
 ,tp AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('TRADINGPRICE')}
   QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGPRICE')}) = 1),
 trs AS (
-  SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('TRADINGREGIONSUM')}
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, {native(root, 'TRADINGREGIONSUM')} AS demand FROM {p('TRADINGREGIONSUM')}
   QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'TRADINGREGIONSUM')}) = 1),
 d30 AS (
   SELECT CAST(tp.t - INTERVAL 1 MINUTE AS DATE) AS day, tp.region, count(*) AS n30,
@@ -323,14 +334,15 @@ WITH price AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, RRP AS price FROM {p('DISPATCHPRICE')}
   WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHPRICE')}) = 1),
 rs AS (
-  SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand FROM {p('DISPATCHREGIONSUM')}
+  SELECT SETTLEMENTDATE AS t, REGIONID AS region, {native(root, 'DISPATCHREGIONSUM')} AS demand FROM {p('DISPATCHREGIONSUM')}
   WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
 d5 AS (
   SELECT CAST(price.t - INTERVAL 1 MINUTE AS DATE) AS day, price.region, count(*) AS n5,
          avg(price.price) AS avg5, max(price.price) AS max5, min(price.price) AS min5,
+         count(*) FILTER (WHERE price.price < 0) AS below0, count(*) FILTER (WHERE price.price <= 0) AS atbelow0,
          sum(price.price * rs.demand) / 12 AS pe5, sum(rs.demand) / 12 AS e5
   FROM price JOIN rs USING (t, region) GROUP BY 1, 2){half}
-SELECT d5.day, d5.region, d5.n5, d5.avg5, d5.max5, d5.min5, d5.pe5, d5.e5, {cols}
+SELECT d5.day, d5.region, d5.n5, d5.avg5, d5.max5, d5.min5, d5.below0, d5.atbelow0, d5.pe5, d5.e5, {cols}
 FROM d5 {join}
 WHERE d5.day IN (SELECT day FROM days) AND d5.region IN ({", ".join(f"'{r}'" for r in REGIONS)})
 ORDER BY d5.region, d5.day
@@ -477,7 +489,7 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
             mdays = [d for d in days if d.strftime("%Y-%m") == month]
             first = date.fromisoformat(month + "-01")
             n = ((first.replace(day=28) + timedelta(days=4)).replace(day=1) - first).days
-            arr = {k: [None] * n for k in ("avg5", "max5", "min5", "weighted", "energy")}
+            arr = {k: [None] * n for k in ("avg5", "max5", "min5", "weighted", "energy", "below_0", "at_or_below_0")}
             complete = 0
             for d in mdays:
                 rec = got.get((region, d))
@@ -494,17 +506,22 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
                 i = d.day - 1
                 arr["avg5"][i], arr["max5"][i], arr["min5"][i] = r2(rec["avg5"]), r2(rec["max5"]), r2(rec["min5"])
                 arr["weighted"][i], arr["energy"][i] = (r2(pe / e) if e else None), r1(e)
+                arr["below_0"][i], arr["at_or_below_0"][i] = rec["below0"], rec["atbelow0"]
                 complete += 1
             if not complete:
                 continue
             files[f"price/{short}/{month}.json"] = {
                 "region": region, "month": month, "first_day": first.isoformat(), "days": n, "time": TIME_NOTE, **arr,
-                "units": "$/MWh, except energy in MWh",
+                "units": "$/MWh, except energy in MWh and below_0 and at_or_below_0 in 5-minute intervals",
                 "method": ("avg5, max5 and min5: the day's plain average, highest and lowest 5-minute price. weighted: the day's "
-                           "settlement price weighted by demand (half-hourly price and demand before 1 October 2021, 5-minute "
-                           "after); energy: the demand it weights by, in MWh. Over any run of days, the sum of weighted times "
-                           "energy divided by the sum of energy is that run's price weighted by demand. Intervention pricing "
-                           "runs are left out; null marks an incomplete day."),
+                           "settlement price weighted by native demand, as the AER and AEMO weight it (AEMO's INITIALSUPPLY plus "
+                           "TOTALINTERMITTENTGENERATION; half-hourly price and demand before 1 October 2021, 5-minute after); "
+                           "energy: the native demand it weights by, in MWh. Over any run of days, the sum of weighted times energy "
+                           "divided by the sum of energy is that run's price weighted by demand. below_0 and at_or_below_0: how many "
+                           "5-minute prices were below $0, and at or below $0 (AEMO's QED counts the second), on the prices as "
+                           "published, before rounding; before 1 October 2021 the market settled on half-hourly prices, so these "
+                           "count dispatch prices, not settlement prices. Intervention pricing runs are left out; null marks an "
+                           "incomplete day."),
                 "source": PRICE_SOURCE, "credit": credit(first.year), "licence": PRICE_LICENCE, "built_at": built_at,
             }
     return files, skipped

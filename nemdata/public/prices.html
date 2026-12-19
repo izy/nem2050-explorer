@@ -94,7 +94,7 @@
           </table>
         </div>
         <p class="muted pointnote" id="price-note" hidden></p>
-        <p class="muted">Weighted by demand counts each 5 minutes by how much power was used then, so busy evenings count for more than quiet nights. Days are market days in NEM time (AEST, no daylight saving).</p>
+        <p class="muted">Weighted by demand counts each 5 minutes by the region's native demand then (all the power used from the grid, as the AER and AEMO count it), so busy evenings count for more than quiet nights. Days are market days in NEM time (AEST, no daylight saving).</p>
       </figcaption>
     </figure>
     <details class="howto" id="price-howto">
@@ -103,7 +103,7 @@
         <li>Each step along the bottom is a day, a year at a time; ‹ and › move a year.</li>
         <li>Up the side is the wholesale price in dollars per megawatt-hour ($/MWh). $100/MWh is 10 cents a kilowatt-hour. These are wholesale prices, before the network, retail and other costs on a power bill.</li>
         <li>The grey line is each day's plain average of its 5-minute prices. It jumps around: one very expensive evening can lift a whole day.</li>
-        <li>The gold line (the 7 days to each day) and the blue line (the quarter so far) weight each price by how much power was used then, so busy times count for more. They are steadier, and closer to the average price of each unit of electricity used.</li>
+        <li>The gold line (the 7 days to each day) and the blue line (the quarter so far) weight each price by the region's native demand then, as the AER and AEMO do, so busy times count for more. They are steadier, and closer to the average price of each unit of electricity used.</li>
         <li>Below the zero line, prices were negative.</li>
         <li>Move the Day slider, or tap Highest day or Latest, to see one day's figures in the table.</li>
         <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="price-howto-now"></span></li>
@@ -113,7 +113,7 @@
     <p class="download"><a id="price-csv" href="#chart">Download this year (CSV)</a></p>
     <details>
       <summary>Data and method</summary>
-      <p>Prices and demand are AEMO's figures as published: its regional price and its operational demand figure for the region. From 1 October 2021 the market settles on 5-minute prices, so each 5-minute price is weighted by that interval's demand; before then it settled on half-hourly prices, so each half-hour's price is weighted by that half-hour's demand. A period's price weighted by demand is the total of price times energy over the total energy. A 7-day figure is shown only when all 7 days are complete; the quarter's figure uses the complete days so far, and the table under the chart says when any are missing. Prices exclude intervention pricing runs. Figures go back to July 2009.</p>
+      <p>Prices and demand are AEMO's figures as published: its regional price, and the region's native demand, which the AER and AEMO weight prices by (AEMO's initial supply plus its total intermittent generation). From 1 October 2021 the market settles on 5-minute prices, so each 5-minute price is weighted by that interval's demand; before then it settled on half-hourly prices, so each half-hour's price is weighted by that half-hour's demand. A period's price weighted by demand is the total of price times energy over the total energy. A 7-day figure is shown only when all 7 days are complete; the quarter's figure uses the complete days so far, and the table under the chart says when any are missing. Prices exclude intervention pricing runs. Figures go back to July 2009.</p>
       <p class="muted">Download the figures: <a id="download" href="/data/index.json">the month file</a> (JSON). <a href="/publish">What we publish</a> lists every kind of file.</p>
     </details>
   </section>
