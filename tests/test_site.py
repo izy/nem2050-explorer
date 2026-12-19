@@ -230,7 +230,8 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_not_like_for_like_is_flagged_on_the_bar(self):
         flagged = {(a["id"], c["case"]) for a in self.site["assumptions"] for c in a["cases"] if c.get("flag")}
-        self.assertEqual(flagged, {("C19", "pathway_2050_after_target"), ("C19", "pathway_2050_after_line")})
+        self.assertEqual(flagged, {("C19", "pathway_2050_after_target"), ("C19", "pathway_2050_after_line"),
+                                   ("C19", "high"), ("C19", "pathway5_2050_uncapped")})
         self.assertIn('"not like for like"', self.app)
         self.assertIn("filter((c) => !c.flag)", self.app)  # left out of the grey range
 
