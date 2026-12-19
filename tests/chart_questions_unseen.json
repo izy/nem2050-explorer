@@ -1,0 +1,9 @@
+{"today": "2026-12-19",
+ "note": "Questions the fixed rules were NOT written from: audit part B's unseen questions (the three the report quoted; the rest to be added from the review chat's list). Kept apart from chart_questions.json, which the rules were written alongside. refuse: true means the page must draw nothing rather than substitute.",
+ "questions": [
+  ["renewables share of the national grid", {"measure": "fuel_share", "fuels": ["renewables"], "regions": ["nem"]}],
+  ["qld prices 2015 to 2025", {"measure": "price", "regions": ["qld"], "period": ["2015-01-01", "2025-12-31"]}],
+  ["is tasmania importing or exporting", {"measure": "imports", "regions": ["tas"]}],
+  ["how many cats live in sydney", {"refuse": true}],
+  ["wind in perth", {"refuse": true}]
+ ]}

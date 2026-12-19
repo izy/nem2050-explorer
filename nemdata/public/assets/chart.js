@@ -17,7 +17,10 @@
   // Fuels in the day chart's colours and stacking order (bottom first).
   const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
     ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"]];
-  const FNAME = Object.fromEntries(FUELS.map(([k, l]) => [k, l])), FCOLOUR = Object.fromEntries(FUELS.map(([k, , c]) => [k, c]));
+  const FNAME = { ...Object.fromEntries(FUELS.map(([k, l]) => [k, l])), renewables: "Renewables (hydro, wind and solar farms)" };
+  const FCOLOUR = { ...Object.fromEntries(FUELS.map(([k, , c]) => [k, c])), renewables: "#4fb286" };
+  const RENEWABLE = ["hydro", "wind", "solar"];  // grid-scale; rooftop solar is its own choice
+  const fuelOf = (row, fuel) => (fuel === "renewables" ? (row.coal == null && row.wind == null ? null : RENEWABLE.reduce((a, k) => a + (row[k] || 0), 0)) : row[fuel]);
   const GRID_FUELS = ["coal", "gas", "hydro", "other", "battery", "wind", "solar"];
   const SETTER_COLOUR = { ...FCOLOUR, basslink: "#d87ab4", charging: "#5a64c8", loads: "#8a8f93" };
   const BUILT_COLOUR = { black_coal: "#a6561c", brown_coal: "#7a3f14", gas: "#6dd3bd", hydro: "#178a4c", wind: "#7fa6e3", solar: "#eea23a", battery: "#5a64c8", other: "#8a8f93" };
@@ -115,7 +118,11 @@
       if (s.time !== "all") notes.push("Who set the price is shown for whole days.");
       return { ...s, group, type: type === "compare" || s.regions.length > 1 ? "compare" : type === "line" || type === "bars" ? type : "stacked", detail: false, notes };
     }
-    if (s.measure === "built") return { ...s, group: "year", type: type === "line" ? "line" : "stacked", detail: false, notes };
+    // What's built is for the whole NEM, so that's what the title says.
+    if (s.measure === "built") {
+      if (!s.regions.includes("nem")) notes.push("What's built is shown for the whole NEM.");
+      return { ...s, regions: ["nem"], group: "year", type: type === "line" ? "line" : "stacked", detail: false, notes };
+    }
     if (type === "hist") {
       if (s.time !== "all") notes.push("How often is worked out from whole days; the time of day isn't applied.");
       if (s.regions.length > 1) notes.push("How often is shown for one region at a time; showing the first.");
@@ -141,7 +148,7 @@
     if (type === "auto") type = s.regions.length > 1 ? "compare" : s.measure === "mix" ? "stacked" : ["year", "fy"].includes(group) ? "bars" : "line";
     if (type === "stacked" && s.measure !== "mix") type = "bars";
     if (type === "compare" && s.regions.length < 2) type = "line";
-    if (s.regions.length > 1 && s.measure === "mix") notes.push("Output by fuel is shown for one region at a time; showing the first.");
+    if (s.regions.length > 1 && s.measure === "mix") { notes.push(`Output by fuel is shown for one region at a time: ${RNAME[s.regions[0]]}.`); s = { ...s, regions: s.regions.slice(0, 1) }; }
     if (s.measure === "fuel_share" && detail && group === "slot") notes.push("Shares are of grid-scale output; rooftop solar isn't included.");
     return { ...s, group, type, detail, notes };
   }
@@ -197,11 +204,11 @@
         const v = Object.values(byDay); return v.length ? Math.max(...v) : null;
       }
       case "demand_mwh": { const v = sum((r) => r.demand_mwh); return v == null ? null : v / 1000; }
-      case "fuel": case "mix": { const v = sum((r) => r.mwh[fuel]); return v == null ? null : v / 1000; }
+      case "fuel": case "mix": { const v = sum((r) => fuelOf(r.mwh, fuel)); return v == null ? null : v / 1000; }
       case "imports": { const v = sum((r) => r.mwh.net_imports); return v == null ? null : v / 1000; }
       case "fuel_share": {
         const tot = sum((r) => (r.mwh.coal == null ? null : GRID_FUELS.reduce((a, k) => a + (r.mwh[k] || 0), 0)));
-        return tot ? (100 * sum((r) => (r.mwh.coal == null ? null : r.mwh[fuel] || 0))) / tot : null;
+        return tot ? (100 * sum((r) => (r.mwh.coal == null ? null : fuelOf(r.mwh, fuel) || 0))) / tot : null;
       }
       case "neg_share": case "zero_share": case "high_share": case "cap_share": {
         const col = { neg_share: "below_0", zero_share: "at_or_below_0", high_share: "above_300", cap_share: "at_cap" }[m], n = sum((r) => (r[col] == null ? null : r.intervals));
@@ -222,9 +229,9 @@
       case "price_low": { const a = v((q) => q.p); return a.length ? Math.min(...a) : null; }
       case "demand_avg": case "demand_mwh": return mean(v((q) => q.d));
       case "demand_max": { const a = v((q) => q.d); return a.length ? Math.max(...a) : null; }
-      case "fuel": case "mix": return mean(v((q) => (q.f ? q.f[fuel] : null)));
+      case "fuel": case "mix": return mean(v((q) => (q.f ? fuelOf(q.f, fuel) : null)));
       case "imports": return mean(v((q) => q.imp));
-      case "fuel_share": { const ok = pts.filter((q) => q.f && q.f.coal != null); const t = ok.reduce((a, q) => a + GRID_FUELS.reduce((s, k) => s + (q.f[k] || 0), 0), 0); return t ? (100 * ok.reduce((a, q) => a + (q.f[fuel] || 0), 0)) / t : null; }
+      case "fuel_share": { const ok = pts.filter((q) => q.f && q.f.coal != null); const t = ok.reduce((a, q) => a + GRID_FUELS.reduce((s, k) => s + (q.f[k] || 0), 0), 0); return t ? (100 * ok.reduce((a, q) => a + (fuelOf(q.f, fuel) || 0), 0)) / t : null; }
       case "neg_share": case "zero_share": case "high_share": case "cap_share": {
         const a = v((q) => q.p); if (!a.length) return null;
         // The cap: AEMO's market price cap in force on the day (from the summaries), as the summaries count it.
@@ -362,7 +369,6 @@
   async function built(s) {
     const f = await getJSON("/data/record/built.json");
     if (!f) return { error: "What's built isn't on hand right now." };
-    if (!s.regions.includes("nem") && s.regions.length) s.notes.push("What's built is shown for the whole NEM.");
     const keys = Object.keys(f.by_year).filter((y) => y >= s.from.slice(0, 4) && y <= s.to.slice(0, 4)).sort();
     const want = s.fuels && !s.fuels.includes("all") ? s.fuels : null;
     const kinds = f.kinds.filter((k) => !want || want.includes(k) || (k.endsWith("coal") && want.includes("coal")));
@@ -609,7 +615,7 @@
     };
     opt("c-measure", Object.entries(MEASURES).map(([k, v]) => [k, v.label]), state.measure);
     opt("c-region", [["nem", RNAME.nem], ...REGIONS.map((r) => [r, RNAME[r]]), ["all", "Every region, compared"]], state.regions.length > 1 ? (state.regions.length === 5 ? "all" : state.regions[0]) : state.regions[0]);
-    const kinds = ["setters", "built"].includes(state.measure) ? [["all", "All kinds"], ...FUELS.filter(([k]) => k !== "rooftop" || state.measure !== "setters").map(([k, l]) => [k, l])] : FUELS.map(([k, l]) => [k, l]);
+    const kinds = ["setters", "built"].includes(state.measure) ? [["all", "All kinds"], ...FUELS.filter(([k]) => k !== "rooftop" || state.measure !== "setters").map(([k, l]) => [k, l])] : [...FUELS.map(([k, l]) => [k, l]), ["renewables", FNAME.renewables]];
     opt("c-fuel", kinds, state.fuels.includes("all") && !["setters", "built"].includes(state.measure) ? "wind" : state.fuels[0]);
     $("c-fuel-row").hidden = !["fuel", "fuel_share", "setters", "built"].includes(state.measure);
     $("c-from").value = state.from; $("c-to").value = state.to;
@@ -635,6 +641,17 @@
     const words = $("ask").value.trim();
     if (!words) return;
     const got = window.ChartRead.read(words, marketToday()), c = got.choices, s = defaults();
+    const notUsed = got.unused && got.unused.length ? ` Words not used: ${got.unused.join(", ")}.` : "";
+    const missedWords = got.missed.length ? ` It can't yet use ${got.missed.join(", ")}.` : "";
+    // Refuse rather than substitute: a place outside the NEM, or no measure at all, draws nothing.
+    if (got.outside || !c.measure) {
+      $("read-as").textContent = got.outside
+        ? `${got.outside.replace(/\b\w/g, (x) => x.toUpperCase())} isn't part of the NEM, so AEMO's records here don't cover it. Nothing has been drawn.${notUsed}`
+        : `It couldn't tell what to chart from those words, so nothing has been drawn. Name a measure (price, demand, wind, coal, imports, who set the price, what's built) or set the choices below.${notUsed}${missedWords}`;
+      $("figure").hidden = true; $("chart-summary").textContent = ""; $("chart-howto").hidden = true; $("chart-csv").parentElement.hidden = true;
+      $("chart-status").textContent = "";
+      return;
+    }
     if (c.measure) s.measure = c.measure;
     if (c.regions) s.regions = c.regions;
     if (c.fuels) s.fuels = c.fuels;
@@ -646,9 +663,7 @@
     if (c.type === "hist") s.type = "hist";
     if (c.type === "compare" && s.regions.length < 2) s.regions = [...REGIONS];
     if (["fuel", "fuel_share"].includes(c.measure) && (!c.fuels || !c.fuels.length)) s.fuels = ["wind"];
-    const used = Object.keys(c).length;
-    const missed = got.missed.length ? ` It can't yet use ${got.missed.join(", ")}; those words were left out.` : "";
-    $("read-as").textContent = used ? `Read as the choices below; change any of them.${missed}` : `Those words didn't match anything it knows; it shows the usual chart. Try naming a measure (price, demand, wind, coal) and a region.${missed}`;
+    $("read-as").textContent = `Read as the choices below; change any of them.${missedWords}${notUsed}`;
     state = s;
     fillChoices();
     show();
@@ -704,7 +719,9 @@
     let t = 0;
     window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => model && (draw(), moveLine(sel)), 150); });
     window.addEventListener("hashchange", () => { const h = toHash(state); if (location.hash !== h) { state = fromHash(); fillChoices(); show(); } });
-    show();
+    // Nothing is drawn until the visitor asks: a link with choices draws them; otherwise the page waits.
+    if (location.hash.length > 1) show();
+    else $("chart-status").textContent = "Type what you'd like to see, or set the choices below, and the chart appears here.";
   }
 
   if (typeof module !== "undefined" && module.exports) module.exports = { settle, fromDays, fromIntervals, intervals, bins, inTime, groupKey, fyOf, ticks };
