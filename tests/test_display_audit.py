@@ -65,7 +65,7 @@ class Audit(unittest.TestCase):
         self.assertEqual(lim["prices"]["sa"]["prices_outside"], 1)
         self.assertEqual(lim["links"]["v-sa"]["beyond"], 1)
         self.assertEqual(lim["links"]["v-sa"]["most_over"], 100.0)
-        self.assertFalse(lim["pass"], "a price above the cap fails; one flow in 576 is under 0.5%")
+        self.assertFalse(lim["pass"], "a price above the cap fails; flows past limits are recorded only")
 
     def test_balance(self):
         b = self.rec["checks"]["balance"]["spread_mw"]
@@ -102,13 +102,19 @@ class Recomputed(unittest.TestCase):
             self.assertTrue(rec["pass"])
             key = next(k for k in site.list("day/"))
             doc = json.loads(site.get_bytes(key))
-            doc["price"][0] = (doc["price"][0] or 0) + 1
+            doc["price"][0] = (doc["price"][0] or 0) + 0.01
             site.put_bytes(key, json.dumps(doc).encode())
             rec = audit.recompute(raw, site, os.path.join(t, "audit"), random.Random(1), months_n=1, days_n=30, skip_newest=0)
             self.assertEqual(rec["fields"].get("price"), 1)
             self.assertEqual(rec["differ"][0][1]["price"]["positions"], 1)
-            self.assertEqual(rec["differ"][0][1]["price"]["largest"], 1.0)
+            self.assertEqual(rec["differ"][0][1]["price"]["largest"], 0.01, "prices match to the cent")
             self.assertFalse(rec["pass"])
+
+    def test_one_step_of_the_last_digit_is_the_same_figure(self):
+        self.assertEqual(audit.differences({"output": {"coal": [100.1]}}, {"output": {"coal": [100.2]}}), [])
+        self.assertEqual(audit.differences({"output": {"coal": [100.1]}}, {"output": {"coal": [100.3]}}), ["output"])
+        self.assertEqual(audit.differences({"price": [50.01]}, {"price": [50.02]}), ["price"], "prices to the cent")
+        self.assertEqual(audit.last_digit_steps({"output": {"coal": [1.0, 2.0]}}, {"output": {"coal": [1.1, 2.0]}}), 1)
 
     def test_a_field_added_later_counts_as_its_default(self):
         self.assertEqual(audit.differences({"price": [1]}, {"price": [1], "provisional": False}), [])
