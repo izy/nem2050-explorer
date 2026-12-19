@@ -9815,6 +9815,751 @@
       "carbon_price": 60.0
      },
      "weather_year": "2021"
+    },
+    "2012_nuc": {
+     "label": "Weather year 2012 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2012 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2012"
+    },
+    "2013_nuc": {
+     "label": "Weather year 2013 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2013 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2013"
+    },
+    "2014_nuc": {
+     "label": "Weather year 2014 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2014 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2014"
+    },
+    "2015_nuc": {
+     "label": "Weather year 2015 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2015 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2015"
+    },
+    "2016_nuc": {
+     "label": "Weather year 2016 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2016 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2016"
+    },
+    "2017_nuc": {
+     "label": "Weather year 2017 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2017 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2017"
+    },
+    "2018_nuc": {
+     "label": "Weather year 2018 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2018 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2018"
+    },
+    "2020_nuc": {
+     "label": "Weather year 2020 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2020 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2020"
+    },
+    "2021_nuc": {
+     "label": "Weather year 2021 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2021 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2021"
+    },
+    "2022_nuc": {
+     "label": "Weather year 2022 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2022 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2022"
+    },
+    "2023_nuc": {
+     "label": "Weather year 2023 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2023 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2023"
+    },
+    "2024_nuc": {
+     "label": "Weather year 2024 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2024 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2024"
+    },
+    "2025_nuc": {
+     "label": "Weather year 2025 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%)",
+     "intent": {
+      "label": "Weather year 2025 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option and forces a build: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2025"
+    },
+    "2023_nuc_r5": {
+     "label": "Weather year 2023 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2023 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build and scales costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2023"
+    },
+    "2014_nuc_r10": {
+     "label": "Weather year 2014 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2014 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build and scales costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2014"
     }
    }
   },
