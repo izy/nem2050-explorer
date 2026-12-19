@@ -1,6 +1,6 @@
 // Make a chart's AI budget (docs/chart-generator-plan.md, "Models and cost"; audit part B requirement 6): a hard cap
 // of US$10 a month by our own counter, which fails closed (no AI once the counter can't be read), with daily limits
-// per address and overall; Cloudflare-side, the READ_LIMIT and READ_ALL rate limits (wrangler.jsonc) and Isaac's
+// per address and overall; Cloudflare-side, the READ_LIMIT and READ_ALL rate limits (wrangler.jsonc) and the account's
 // US$5 and US$10 spending alerts. Past any of these the Worker doesn't call the AI and the fixed rules carry on.
 //
 // The counter lives in the private D1 database nemdata-log (bound as LOG), table ai_spend: one row a month (NEM
