@@ -165,6 +165,34 @@ out.unknownMethod = await rpc({ jsonrpc: "2.0", id: 91, method: "sampling/create
 out.parse = await rpc("{not json");
 out.get = await rpc(null, { method: "GET" });
 out.batch = await rpc([{ jsonrpc: "2.0", id: 92, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
+out.badParams = await rpc({ jsonrpc: "2.0", id: 94, method: "tools/list", params: [1, 2] });
+// The modern era (2026-07-28): no handshake; the version in the header and in _meta; Mcp-Method and Mcp-Name mirrored.
+const M = "2026-07-28", meta = { "io.modelcontextprotocol/protocolVersion": M, "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
+const modern = (method, params, h = {}) => rpc({ jsonrpc: "2.0", id: 100, method, params: { ...params, _meta: { ...meta, ...(params._meta || {}) } } },
+  { headers: { "MCP-Protocol-Version": M, "Mcp-Method": method, ...(method === "tools/call" ? { "Mcp-Name": params.name } : {}), ...h } });
+out.modern = {
+  discover: await modern("server/discover", {}),
+  list: await modern("tools/list", {}),
+  call: await modern("tools/call", { name: "who_set_the_price", arguments: { month: "2026-11" } }),
+  base64Name: await modern("tools/call", { name: "who_set_the_price", arguments: { month: "2026-11" } }, { "Mcp-Name": `=?base64?${btoa("who_set_the_price")}?=` }),
+  nameMismatch: await modern("tools/call", { name: "who_set_the_price", arguments: {} }, { "Mcp-Name": "search" }),
+  noMethodHeader: await rpc({ jsonrpc: "2.0", id: 101, method: "tools/list", params: { _meta: meta } }, { headers: { "MCP-Protocol-Version": M } }),
+  metaMismatch: await rpc({ jsonrpc: "2.0", id: 102, method: "tools/list", params: { _meta: { ...meta, "io.modelcontextprotocol/protocolVersion": "2025-11-25" } } }, { headers: { "MCP-Protocol-Version": M, "Mcp-Method": "tools/list" } }),
+  unknownMethod: await modern("sampling/createMessage", {}),
+  unsupported: await rpc({ jsonrpc: "2.0", id: 103, method: "tools/list" }, { headers: { "MCP-Protocol-Version": "1999-01-01" } }),
+  legacyHeader: await rpc({ jsonrpc: "2.0", id: 104, method: "tools/list" }, { headers: { "MCP-Protocol-Version": "2025-11-25" } }),
+  sessionIgnored: await modern("tools/list", {}, { "Mcp-Session-Id": "not-one-of-ours-0001" }),
+};
+// Arguments checked against each tool's schema, naming what's wrong; errors carry the data version.
+out.args = {
+  missingRegion: await call("prices", { from: "2026-11" }),
+  missingUnit: await call("unit_bids", {}),
+  unknown: await call("whats_available", { foo: 1 }),
+  misspelt: await call("prices", { region: "sa", form: "2026-11" }),
+  years: await call("whats_been_built", { from_year: 2020, to_year: 2015 }),
+  yearText: await call("whats_been_built", { from_year: "2016" }),
+  page2: await call("search", { query: "an", offset: 1 }),
+};
 const counts = {};
 const SCRAPE = { async limit({ key }) { counts[key] = (counts[key] || 0) + 1; return { success: counts[key] <= 1 }; } };
 out.limited = [];
@@ -181,8 +209,11 @@ const sid = opened.session;
 out.sessions = { first: sid, second: (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, { env: env2, headers: ip })).session,
   inSession: [] };
 for (let i = 0; i < 3; i++) out.sessions.inSession.push((await rpc({ jsonrpc: "2.0", id: 2, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": sid } })).status);
-out.sessions.newSession = (await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": "another-session-0001" } })).status;
-out.sessions.addressAfter = (await rpc({ jsonrpc: "2.0", id: 4, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": "a-third-session-0001" } })).status;
+out.sessions.limitedBody = (await rpc({ jsonrpc: "2.0", id: 9, method: "ping" }, { env: { ...env2, MCP_ADDRESS: { async limit() { return { success: true }; } } }, headers: { ...ip, "Mcp-Session-Id": sid } })).body;
+out.sessions.newSession = (await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": out.sessions.second } })).status;
+out.sessions.addressAfter = (await rpc({ jsonrpc: "2.0", id: 4, method: "initialize", params: {} }, { env: env2, headers: ip })).status;
+out.sessions.unknown = await rpc({ jsonrpc: "2.0", id: 5, method: "ping" }, { headers: { "Mcp-Session-Id": "another-session-0001" } });
+out.sessions.forged = (await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { headers: { "Mcp-Session-Id": sid.slice(0, -1) + (sid.endsWith("0") ? "1" : "0") } })).status;
 out.sessions.scrapeUsed = used.scrape;
 // Usage counts: one data point per /data/ and /mcp request, with no address in it.
 points.length = 0;
@@ -222,9 +253,9 @@ class Mcp(unittest.TestCase):
         self.assertIn("tools", res["capabilities"])
         self.assertIn("nothing about why", res["instructions"])
         self.assertEqual(self.r["initOld"]["body"]["result"]["protocolVersion"], "2024-11-05", "an older client's version is kept")
-        self.assertEqual(self.r["initOdd"]["body"]["result"]["protocolVersion"], "2025-06-18", "else the newest")
+        self.assertEqual(self.r["initOdd"]["body"]["result"]["protocolVersion"], "2025-11-25", "else the newest of the handshake era")
         self.assertEqual((self.r["notified"]["status"], self.r["notified"]["raw"]), (202, ""), "a notification gets 202 and no body")
-        self.assertEqual(self.r["ping"]["body"]["result"], {})
+        self.assertEqual(self.r["ping"]["body"]["result"], {"resultType": "complete"})
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
@@ -361,7 +392,45 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.r["unknownMethod"]["body"]["error"]["code"], -32601)
         self.assertEqual((self.r["parse"]["status"], self.r["parse"]["body"]["error"]["code"]), (400, -32700))
         self.assertEqual((self.r["get"]["status"], self.r["get"]["allow"]), (405, "POST, OPTIONS"), "no event stream")
-        self.assertEqual([m["id"] for m in self.r["batch"]["body"]], [92], "a list of messages, the notification unanswered")
+        self.assertEqual((self.r["batch"]["status"], self.r["batch"]["body"]["error"]["code"]), (400, -32600), "batches are refused")
+        self.assertEqual((self.r["badParams"]["status"], self.r["badParams"]["body"]["error"]["code"]), (400, -32602), "params must be an object")
+
+    def test_the_modern_era(self):
+        m = self.r["modern"]
+        d = m["discover"]
+        self.assertEqual((d["status"], d["session"]), (200, None), "no session numbers")
+        self.assertEqual(d["body"]["result"]["resultType"], "complete")
+        self.assertEqual(d["body"]["result"]["supportedVersions"], ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"])
+        self.assertEqual(d["body"]["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "nemdata")
+        self.assertEqual(m["list"]["body"]["result"]["resultType"], "complete")
+        self.assertTrue(all("outputSchema" in t for t in m["list"]["body"]["result"]["tools"]))
+        c = m["call"]["body"]["result"]
+        self.assertEqual((c["resultType"], c["isError"], c["structuredContent"]["tool"]), ("complete", False, "who_set_the_price"))
+        self.assertEqual(m["base64Name"]["status"], 200, "Mcp-Name in MCP's Base64 form is decoded")
+        for k in ("nameMismatch", "noMethodHeader", "metaMismatch"):
+            self.assertEqual((m[k]["status"], m[k]["body"]["error"]["code"]), (400, -32020), k)
+        self.assertEqual((m["unknownMethod"]["status"], m["unknownMethod"]["body"]["error"]["code"]), (404, -32601))
+        u = m["unsupported"]
+        self.assertEqual((u["status"], u["body"]["error"]["code"], u["body"]["error"]["data"]["requested"]), (400, -32022, "1999-01-01"))
+        self.assertIn("2026-07-28", u["body"]["error"]["data"]["supported"])
+        self.assertEqual(m["legacyHeader"]["status"], 200, "a supported legacy version in the header is served")
+        self.assertEqual((m["sessionIgnored"]["status"], m["sessionIgnored"]["session"]), (200, None), "modern requests ignore session numbers")
+
+    def test_arguments_are_checked(self):
+        a = {k: json.loads(v["content"][0]["text"]) for k, v in self.r["args"].items()}
+        self.assertTrue(all(v["isError"] for k, v in self.r["args"].items() if k != "page2"))
+        self.assertTrue(a["missingRegion"]["error"].startswith("Missing region (A NEM region"), a["missingRegion"]["error"])
+        self.assertTrue(a["missingUnit"]["error"].startswith("Missing unit (AEMO's unit code"))
+        self.assertEqual(a["unknown"]["error"], "Unknown argument: foo. whats_available takes no arguments.")
+        self.assertTrue(a["misspelt"]["error"].startswith("Unknown argument: form. prices takes: region, from, to"), a["misspelt"]["error"])
+        self.assertIn("from_year is after to_year", a["years"]["error"])
+        self.assertEqual(a["yearText"]["error"], "from_year must be a whole number.")
+        for k, v in a.items():
+            if k != "page2":
+                self.assertIn("generation", v["data_version"], f"{k}: errors carry the data version")
+                self.assertIn("version", v["data_version"])
+        p = self.r["args"]["page2"]["structuredContent"]["answer"]
+        self.assertEqual((p["found"], p["offset"], len(p["units"]), p["next_offset"]), (2, 1, 1, None), "the next page of matches")
 
     def test_the_same_per_address_limit(self):
         self.assertEqual([x["status"] for x in self.r["limited"]], [200, 429])
@@ -403,11 +472,15 @@ class Mcp(unittest.TestCase):
 
     def test_a_session_for_each_conversation_and_a_higher_limit_for_the_address(self):
         s = self.r["sessions"]
-        self.assertRegex(s["first"], r"^[0-9a-f-]{36}$")
+        self.assertRegex(s["first"], r"^nem1-[0-9a-f-]{36}-[0-9a-f]{12}$")
         self.assertNotEqual(s["first"], s["second"], "a new number for each conversation")
         self.assertEqual(s["inSession"], [200, 200, 429], "two a session here")
         self.assertEqual(s["newSession"], 200, "a new session starts again")
         self.assertEqual(s["addressAfter"], 429, "but the address limit still holds")
+        self.assertEqual((s["unknown"]["status"], s["unknown"]["body"]["error"]["code"]), (404, -32001), "a session number this server didn't give")
+        self.assertEqual(s["forged"], 404, "nor one changed by a character")
+        b = s["limitedBody"]
+        self.assertEqual((b["id"], b["error"]["code"], b["error"]["data"]), (9, -32000, {"retry_after_seconds": 60}), "the refusal names the request and when to retry")
         self.assertEqual(s["scrapeUsed"], 0, "the data route's limit isn't used where the MCP address limit is bound")
 
     def test_usage_counted(self):

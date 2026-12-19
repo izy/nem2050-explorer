@@ -95,7 +95,7 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
   if (env.SCRAPE) {
     const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
-    if (!success) return plain(429, "Too many requests: please slow down. The pages need only a few files each.\n", { "Retry-After": "60" });
+    if (!success) return plain(429, "Too many requests from this address: please wait a minute (Retry-After) and try again. Programs: fewer, larger reads go further; the fair-use note is at https://nemdata.gencost2050.au/developers\n", { "Retry-After": "60" });
   }
   const key = dataKey(pathname);
   if (!key || !env.SITE) return plain(404, "Not found\n", crossSite(request));
