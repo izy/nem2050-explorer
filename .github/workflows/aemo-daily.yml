@@ -262,14 +262,3 @@ jobs:
       months: recent
       stats_after: "true"
     secrets: inherit
-
-  ask:
-    # The question box's tables for this month and the last (display-bids.yml, scripts/display/ask.py), from
-    # the day files the display job has just built. Same keys and environment as the display job.
-    needs: [gate, update, display]
-    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
-    uses: ./.github/workflows/display-bids.yml
-    with:
-      months: recent
-      ask: "true"
-    secrets: inherit
