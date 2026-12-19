@@ -3,10 +3,9 @@
 # up from them (scripts/display/stats.py); and who set the price, from AEMO's price-setter records
 # (scripts/display/setters.py); and the record for the reality check, from every unit's output since
 # November 2010 (scripts/display/record.py); and the question box's tables (scripts/display/ask.py), with
-# their check against AEMO's raw tables (scripts/display/ask_check.py). Called by aemo-daily each morning for
-# this month and the last, with the statistics after, and for the question box's tables once the day files are
-# built; by aemo-pricesetter-load, monthly, for the price setters of the months it has just loaded, then the
-# record, then the question box's tables for every month;
+# their check against AEMO's raw tables (scripts/display/ask_check.py; the question box is on hold, so only by
+# hand). Called by aemo-daily each morning for this month and the last, with the statistics after; by
+# aemo-pricesetter-load, monthly, for the price setters of the months it has just loaded, then the record;
 # started by hand with the months (recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). A long range is built 12 months at a time (each month's raw files are about 100 MB),
 # so the whole history fits one run of a few hours. It reads the private bucket with the read-only key and writes only to the public bucket
 # nemdata-site; both keys are in the aemo-data environment, which only main may use. The log shows

@@ -100,14 +100,3 @@ jobs:
       months: all
       record: "true"
     secrets: inherit
-
-  ask:
-    # The question box's tables for every month, after the record has rewritten each station's year and the
-    # fleet from day to day (scripts/display/ask.py).
-    needs: [record]
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/display-bids.yml
-    with:
-      months: all
-      ask: "true"
-    secrets: inherit

@@ -24,7 +24,7 @@ from datetime import date, timedelta
 
 from . import ask, build
 
-CORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "nemdata", "public", "assets", "ask-core.js")
+CORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "nemdata", "held", "ask-core.js")
 FIVE_MINUTE = date(2021, 10, 1)
 STANDING = ("DUALLOC", "GENUNITS", "DUDETAILSUMMARY", "MARKET_PRICE_THRESHOLDS")
 # The last figure each number is shown to: dollars and cents, percentages to one place, GWh to one place.

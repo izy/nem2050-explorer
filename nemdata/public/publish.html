@@ -22,7 +22,6 @@
           <li><a href="/prices">Prices</a></li>
           <li><a href="/links">Power flows</a></li>
           <li><a href="/bids">Bids</a></li>
-          <li><a href="/ask">Ask</a></li>
           <li><a href="/publish" aria-current="page">What we publish</a></li>
           <li><a href="https://gencost2050.au/">The explorer</a></li>
         </ul>
@@ -55,11 +54,6 @@
         <tr><td><code>/data/record/built.json</code></td><td>The capacity that first sent power to the grid each year since 2011, by kind of plant, with each unit, for "what's built and how it runs".</td><td>2011</td><td>about 60 KB</td></tr>
         <tr><td><code>/data/record/running.json</code></td><td>How hard each kind of plant has run: capacity factor, share of the time generating, energy and capacity, for each calendar and financial year.</td><td>November 2010</td><td>about 30 KB</td></tr>
         <tr><td><code>/data/record/stopped.json</code></td><td>Units that have stopped sending power to the grid since 2010, with the last day each did.</td><td>November 2010</td><td>about 10 KB</td></tr>
-        <tr><td><code>/data/ask/region/&lt;region&gt;/&lt;year&gt;.json</code></td><td>The question box's sums for one region and year, month by month: prices, how often the price was below $0, above $300 or at the cap, energy by fuel, and the price summed in 1% steps of wind and solar farms' share of demand and of their capacity.</td><td>July 2009 (prices); November 2010</td><td>about 70 KB</td></tr>
-        <tr><td><code>/data/ask/link/&lt;link&gt;/&lt;year&gt;.json</code></td><td>The question box's sums for one interconnector and year, month by month: energy each way and how often it was at its limit.</td><td>July 2009</td><td>about 2 KB</td></tr>
-        <tr><td><code>/data/ask/stations/&lt;year&gt;.json</code></td><td>For each power station and year, the 5-minute intervals in which it sent out power, and its energy.</td><td>November 2010</td><td>about 40 KB</td></tr>
-        <tr><td><code>/data/ask/fleet.json</code></td><td>Each region's registered capacity of each kind of plant from day to day, counting a unit from the day it first sent out power.</td><td>November 2010</td><td>about 20 KB</td></tr>
-        <tr><td><code>/data/ask/index.json</code></td><td>What the question box's tables cover, and the market price cap from each date it took effect.</td><td>–</td><td>about 3 KB</td></tr>
         <tr><td><code>/data/img/day/latest.png</code></td><td>An image of the newest complete day across the NEM, output by fuel every 5 minutes, for link previews and sharing.</td><td>–</td><td>about 100 KB</td></tr>
         <tr><td><code>/data/img/setters/&lt;month&gt;.png</code></td><td>An image of who set the price across the NEM in a month, by fuel (latest.png: the newest month), for link previews and sharing.</td><td>July 2009</td><td>about 70 KB</td></tr>
         <tr><td><code>/data/index.json</code></td><td>Which days and months are on hand: the first, the last and any missing.</td><td></td><td>small</td></tr>
