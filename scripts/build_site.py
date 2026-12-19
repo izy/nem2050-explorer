@@ -548,13 +548,28 @@ def dumps(data: dict) -> str:
     return json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+def updated(root: Path = ROOT) -> dict:
+    """When the results were last updated, for the shared footer (assets/chrome.js reads results_date):
+    the newest builders-check date among the stored trials, so it moves only when results do."""
+    from datetime import datetime
+    dates = []
+    for f in sorted((root / "data" / "trials").glob("*.json")):
+        d = (json.loads(f.read_text()).get("builders") or {}).get("date")
+        if d:
+            dates.append(datetime.strptime(d, "%d %B %Y").date())
+    return {"about": "When the results on gencost2050.au were last updated: the newest builders-check date among "
+                     "data/trials (scripts/build_site.py); the shared footer shows it.",
+            "results_date": max(dates).isoformat() if dates else None}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(dumps(build()))
-    print(f"wrote {args.out}")
+    (args.out.parent / "updated.json").write_text(dumps(updated()))
+    print(f"wrote {args.out} and updated.json")
 
 
 if __name__ == "__main__":

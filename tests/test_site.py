@@ -209,7 +209,7 @@ class WhatMattersMost(unittest.TestCase):
         self.app = (SITE / "assets" / "app.js").read_text()
 
     def test_the_answer_comes_first(self):
-        hero = self.html[self.html.index('<div class="wrap hero-band">'):self.html.index("</header>")]
+        hero = self.html[self.html.index('<div class="wrap hero-band">'):self.html.index("<main")]
         order = [hero.index(k) for k in ("CSIRO's answer", "With what has actually happened swapped in", 'id="answer-swings"')]
         self.assertEqual(order, sorted(order))
         # The two biggest single swings come from the reality check's own ranking, not from a list kept by hand.
@@ -289,7 +289,7 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_how_we_know_and_the_second_button(self):
         html = (SITE / "index.html").read_text()
-        hero = html[html.index('class="wrap hero-band"'):html.index("</header>")]
+        hero = html[html.index('class="wrap hero-band"'):html.index("<main")]
         self.assertIn("How we know it's right:", hero)
         self.assertIn("46 checks on each", hero)
         self.assertIn('href="https://github.com/izy/nem2050-explorer"', hero)
@@ -362,8 +362,29 @@ class Page(unittest.TestCase):
             self.assertEqual(these, labels, path.name)
             self.assertIn('class="menu-button"', text, path.name)
             self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
-        self.assertEqual(len(labels), 7)
-        self.assertEqual(labels[-1], "The grid right now", "the live view's name, as on its page")
+        # The shared menu (scripts/shared_chrome.py), the same on both sites.
+        self.assertEqual(labels, ["The 2050 answer", "Try it", "Against the real world", "Today&#x27;s grid", "About"]
+                         if "&#x27;" in labels[3] else ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "About"])
+
+    def test_shared_header_footer_and_previews_are_current(self):
+        import subprocess
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "shared_chrome.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for path in sorted(SITE.glob("*.html")):
+            text = path.read_text()
+            for marker in ("shared meta", "shared header", "shared footer"):
+                self.assertIn(f"<!-- {marker}:", text, f"{path.name}: {marker}")
+            self.assertIn('property="og:image"', text, path.name)
+            self.assertIn("corrections@gencost2050.au", text, path.name)
+        upd = json.loads((SITE / "data" / "updated.json").read_text())
+        self.assertEqual(upd, json.loads(b.dumps(b.updated())))
+
+    def test_preview_image_shows_the_current_figures(self):
+        drawn = json.loads((SITE / "img" / "preview.json").read_text())
+        d = json.loads((SITE / "data" / "site.json").read_text())
+        self.assertEqual(drawn, {"base": round(d["base"]["average_cost"], 1), "real_world": round(d["combined"]["average_cost"], 1),
+                                 "change_pct": round(d["combined"]["change_pct"], 1)},
+                         "site/img/preview.png is stale: run python3 scripts/build_preview.py")
 
     def test_rows_and_reality_cards_link_both_ways(self):
         app = (SITE / "assets/app.js").read_text()

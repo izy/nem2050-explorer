@@ -639,3 +639,23 @@ details.rc-card[open] > summary .rc-card-h::before { content: "\2212"; }
 details.rc-card > summary:hover .rc-card-h { color: var(--brand); }
 details.rc-card > summary .rc-verdict { margin: 0 0 4px 18px; }
 .rc-body { padding: 4px 0 8px 18px; }
+
+/* The shared header (scripts/shared_chrome.py) and the page's own opening sit in one band. */
+.head-band { background: linear-gradient(135deg, var(--slate-1) 0%, var(--slate-2) 100%); border-bottom: 4px solid #2c3a44; }
+.head-band .site-header { background: none; border-bottom: 0; }
+.site-header .site-nav a[aria-current="page"] { color: var(--brand); }
+.site-footer p a { padding: 14px 0; }
+/* Tap targets on phones: at least 44 px tall. Links in running text get room above and below without
+   changing the lines' spacing (as on the data site). */
+@media (max-width: 700px) {
+  .brand { display: inline-flex; align-items: center; min-height: 44px; }
+  .site-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  main p a, main li a, main td a, main th a, main figcaption a, main summary, .site-footer a, .answer summary { padding-top: 14px; padding-bottom: 14px; }
+  main summary, .answer summary { display: list-item; }
+  .card summary, details.rc-card > summary { display: block; }
+  main button, main select, main input:not([type=range]), .menu-button { min-height: 44px; }
+  .jump a { display: inline-flex; align-items: center; min-height: 44px; }
+  .head-band p a { padding-top: 14px; padding-bottom: 14px; }
+}
+/* A real-world mark under a slider is small to read but has a 44 px tall area to tap, without moving it. */
+.sl-real::after { content: ""; position: absolute; left: -4px; right: -4px; top: -12px; bottom: -12px; }

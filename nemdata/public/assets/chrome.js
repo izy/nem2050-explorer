@@ -13,6 +13,7 @@
     const built = j.built_at, parts = [];
     if (built && !Number.isNaN(Date.parse(built))) parts.push(`Data last updated ${day(nem(built))} at ${time(nem(built))} (NEM time)`);
     if (j.latest_day) parts.push(`AEMO's records on hand to ${day(new Date(`${j.latest_day}T00:00:00Z`))}`);
+    if (j.results_date) parts.push(`Results last updated ${day(new Date(`${j.results_date}T00:00:00Z`))}`);
     if (parts.length) el.textContent = `${parts.join("; ")}.`;
   }).catch(() => {});
 })();
