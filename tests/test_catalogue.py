@@ -58,3 +58,9 @@ class Catalogue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Corrections(unittest.TestCase):
+    def test_the_corrections_page_matches_its_list(self):
+        run = subprocess.run([sys.executable, "-I", str(ROOT / "scripts/display/corrections.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
