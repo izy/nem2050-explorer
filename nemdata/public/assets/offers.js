@@ -142,9 +142,10 @@
     $("hour-t").value = String(hour);
     $("hour-t").setAttribute("aria-valuetext", `${hourLabel(hour)} to ${hourLabel((hour + 1) % 24)}`);
     rowsInto($("hour-rows"), cols[hour]);
-    const low = cols.map((c) => c[0] + c[1]), tot = cols.map(sum);
-    $("hours-summary").textContent = `${FUEL[fuel]}, ${REGIONS[region]}, ${fmtMonth(month)}: on average ${num(Math.min(...tot))} to ${num(Math.max(...tot))} MW `
-      + `on offer through the day, ${num(Math.min(...low))} to ${num(Math.max(...low))} MW of it under $50 per MWh.`;
+    const neg = cols.map((c) => c[0]), low = cols.map((c) => c[1]), tot = cols.map(sum);
+    const range = (a) => `${num(Math.min(...a))} to ${num(Math.max(...a))} MW`;
+    $("hours-summary").textContent = `${FUEL[fuel]}, ${REGIONS[region]}, ${fmtMonth(month)}: on average ${range(tot)} on offer through the day, `
+      + `${range(neg)} of it below $0 and ${range(low)} at $0 to $50 per MWh.`;
   }
 
   function drawMonths() {
@@ -177,12 +178,12 @@
       c.mw = add(c.mw, u.offered_mw);
       by.set(k, c);
     }
-    return [...by.values()].filter((c) => sum(c.mw) >= 0.05).map((c) => ({ ...c, total: sum(c.mw), under50: sum(c.mw) ? (100 * (c.mw[0] + c.mw[1])) / sum(c.mw) : null }));
+    return [...by.values()].filter((c) => sum(c.mw) >= 0.05).map((c) => ({ ...c, total: sum(c.mw), below0: sum(c.mw) ? (100 * c.mw[0]) / sum(c.mw) : null }));
   }
   function table() {
     const cols = [["company", "Company", (c) => c.company, "text"], ["units", "Units", (c) => c.units, "num"],
       ...series.ranges.map((label, k) => [`r${k}`, `${label}, MW`, (c) => c.mw[k], "mw"]),
-      ["total", "Total on offer, MW", (c) => c.total, "mw"], ["under50", "Share under $50, %", (c) => c.under50, "pct"]];
+      ["total", "Total on offer, MW", (c) => c.total, "mw"], ["below0", "Share below $0, %", (c) => c.below0, "pct"]];
     if (!sortKey || !cols.some(([k]) => k === sortKey)) { sortKey = "company"; sortDir = 1; }
     const [, , get, kind] = cols.find(([k]) => k === sortKey);
     const rows = companies().sort((a, b) => {
@@ -227,15 +228,16 @@
     a.download = `nem-offers-by-company-${region === "all" ? "nem" : region.toLowerCase().replace(/1$/, "")}${fuel === "all" ? "" : `-${fuel}`}-${month}.csv`;
   }
 
-  // The headline: the month's megawatts on offer for the region and fuel, and how much at under $50 and at
-  // $300 or more. Fuels and regions only, never a company.
+  // The headline: the month's megawatts on offer for the region and fuel, and how much below $0, at $0 to $50
+  // and at $300 or more. Fuels and regions only, never a company.
+  const share = (v, total) => { const x = (100 * v) / total; return x > 0 && x < 0.5 ? "under 1%" : `${num(x)}%`; };
   function describe() {
     const mw = monthMw(month), total = sum(mw);
     const who = { all: "units", coal: "coal units", gas: "gas units", hydro: "hydro units", other: "units of other fuels", battery: "batteries",
       wind: "wind farms", solar: "solar farms" }[fuel];
     $("headline").textContent = total < 0.5 ? `No ${who} in ${REGIONS[region]} had megawatts on offer to generate in ${fmtMonth(month)}.`
-      : `${inMonth(month, doc && doc.offers_to)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${num((100 * (mw[0] + mw[1])) / total)}% `
-        + `of it at under $50 per MWh (5 cents a kWh) and ${num((100 * (mw[4] + mw[5] + mw[6])) / total)}% at $300 or more.`;
+      : `${inMonth(month, doc && doc.offers_to)}, ${who} in ${REGIONS[region]} had on average ${num(total)} MW on offer to generate: ${share(mw[0], total)} `
+        + `of it below $0, ${share(mw[1], total)} at $0 to $50 per MWh (5 cents a kWh) and ${share(mw[4] + mw[5] + mw[6], total)} at $300 or more.`;
   }
 
   function render() {

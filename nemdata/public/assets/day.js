@@ -9,7 +9,7 @@
   const { STACK, num, money, mixAt, gapsOf } = window.DayChart;
   const $ = (id) => document.getElementById(id);
   let index = null, region = "nsw", day = null, data = null, dateNote = "", chart = null, setterIndex = null;
-  // A trading month's records reach 4 am on the next month's first day, so that month's file exists too.
+  // A trading month's records reach 4 am on the next month's first day, so that month's file exists too, for that day.
   const nextMonth = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
@@ -150,7 +150,8 @@
     // 6 weeks after a month ends, so the newest days have none yet).
     let setby = null;
     const month = day.slice(0, 7), newest = setterIndex && setterIndex.newest;
-    if (newest && month <= nextMonth(newest)) {
+    // AEMO's newest month reaches 4 am on the next month's first day, so only that day of the next month has a file.
+    if (newest && day <= `${nextMonth(newest)}-01`) {
       try { setby = ((await getJSON(`/data/setters/day/${region}/${month}.json`)).days || {})[day] || null; } catch (e) { setby = null; }
     }
     describe(setby);

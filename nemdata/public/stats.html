@@ -68,6 +68,10 @@
     <p class="visually-hidden" id="chart-summary"></p>
     <h2 class="now-h2" id="table-title">Units</h2>
     <p class="muted">Tap a column heading to sort by it; tap again to reverse.</p>
+    <div class="tablefind">
+      <label class="pick" for="find"><span>Find</span> <input type="search" id="find" placeholder="A station, unit code or company" autocomplete="off"></label>
+      <p class="muted" id="table-count" role="status"></p>
+    </div>
     <div class="tablewrap">
       <table class="now-table stats-table" id="table">
         <caption class="visually-hidden" id="table-caption"></caption>
@@ -75,6 +79,7 @@
         <tbody id="table-body"></tbody>
       </table>
     </div>
+    <p class="showall"><button type="button" id="show-all" hidden>Show all</button></p>
     <p class="download"><a id="table-csv" href="#table">Download this table (CSV)</a></p>
     <p class="muted" id="company-note">The company is the participant AEMO lists for each unit at the end of the month. It may trade the unit for its owners, so this isn't a statement of who owns it.</p>
     <details>

@@ -309,12 +309,20 @@
     return `had megawatts on offer ${to} ${when}, ${price}`;
   }
 
+  // The last interval of the day with any figures (-1 if none).
+  const lastWithData = (s) => {
+    for (let i = s.length - 1; i >= 0; i -= 1) if (s[i].price != null || s[i].target != null) return i;
+    return -1;
+  };
+
   // The automatic sentences: the unit, its fuel and region, what it had on offer and how AEMO dispatched it.
   function describe(s) {
     const u = units.units[unit];
     const name = u.station ? `${NameCase.station(u.station)} (${u.duid})` : u.duid;
     const what = FUEL[u.fuel] ? `a ${FUEL[u.fuel]} unit` : "a unit";
-    const where = REGIONS[u.region] || u.region, when = fmtDate(day);
+    // A part day (AEMO's newest records end at 4 am, the end of its trading day) says how far it runs.
+    const upto = lastWithData(s), part = upto >= 0 && upto < SLOTS - 1;
+    const where = REGIONS[u.region] || u.region, when = part ? `${fmtDate(day)} so far, to ${clock(upto)}` : fmtDate(day);
     const gen = s.filter((r) => r.GEN), load = s.filter((r) => r.LOAD);
     const loadOn = load.map((r) => sum(r.LOAD.on));
     const generating = s.filter((r) => r.target != null && r.target >= 0.5).length;
@@ -322,7 +330,8 @@
     const dr = file.demand_response, to = dr ? "to reduce demand" : "to generate";
     const dispatch = [generating && `${dr ? "reducing demand" : "generating"} for ${span(generating)}`,
       consuming && `consuming for ${span(consuming)}`].filter(Boolean);
-    const told = dispatch.length ? `AEMO's dispatch targets had it ${dispatch.join(" and ")}.` : "AEMO didn't dispatch it that day.";
+    const told = dispatch.length ? `AEMO's dispatch targets had it ${dispatch.join(" and ")}.`
+      : part ? "AEMO hadn't dispatched it by then." : "AEMO didn't dispatch it that day.";
     const parts = [];
     if (gen.length) parts.push(offerWords(gen.map((r) => r.GEN.on), to, num, span));
     if (load.length) {
@@ -417,8 +426,13 @@
     const p = await getJSON(f.price_file);
     if (ticket !== showing) return;
     unit = sl; day = d; file = f; prices = p;
-    history.replaceState(null, "", `#${sl}/${day}`);
     current = series();
+    // Opened without a day asked for: the newest whole day, not the few hours AEMO's newest records reach.
+    if (!asDay(asked) || asDay(asked) > lastDayOf(months(sl))) {
+      const upto = lastWithData(current);
+      if (upto < SLOTS - 1 && d > `${months(sl)[0]}-01`) return show(sl, addDays(d, -1), random);
+    }
+    history.replaceState(null, "", `#${sl}/${day}`);
     describe(current);
     info();
     const ms = months(sl);

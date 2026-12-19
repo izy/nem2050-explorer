@@ -167,7 +167,9 @@
     const lim = atLimit(d, i);
     const rows = [["Flow", Math.abs(f) < 0.5 ? "No flow" : `${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`]];
     if (d.export_limit) {
-      rows.push([`Most it could carry towards ${to}`, mw(d.export_limit[i])], [`Most it could carry towards ${from}`, mw(-d.import_limit[i])],
+      // A limit below zero means the link had to carry power the other way: say so in words.
+      const most = (v, other) => (v == null ? "–" : v < -0.5 ? `None; at least ${num(-v)} MW had to flow towards ${other}` : mw(Math.max(0, v)));
+      rows.push([`Most it could carry towards ${to}`, most(d.export_limit[i], from)], [`Most it could carry towards ${from}`, most(-d.import_limit[i], to)],
         ["At one of its limits", lim ? `Yes, towards ${lim === "to" ? to : from}` : "No"]);
     }
     rows.push([`Price in ${from}`, `${money(d.price_from[i])}/MWh`], [`Price in ${to}`, `${money(d.price_to[i])}/MWh`]);

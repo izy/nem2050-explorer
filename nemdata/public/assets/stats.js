@@ -10,11 +10,13 @@
     ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"]];
   const FUEL = Object.fromEntries(FUELS.map(([k, l]) => [k, l]));
   // The file's seven price ranges, shown in three groups.
-  const GROUPS = [["Under $50", [0, 1]], ["$50 to $300", [2, 3]], ["$300 and above", [4, 5, 6]]];
+  const GROUPS = [["Below $0", [0]], ["$0 to $50", [1]], ["$50 to $300", [2, 3]], ["$300 and above", [4, 5, 6]]];
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
   const cache = new Map();
-  let index = null, month = null, data = null, region = "all", fuel = "all", view = "units", sortKey = null, sortDir = 1;
+  let index = null, month = null, data = null, region = "all", fuel = "all", view = "units", sortKey = null, sortDir = 1, all = false, find = "";
+  // The table shows the first 20 rows of the sort chosen; "Show all" and the search box show more.
+  const FIRST = 20;
 
   const num = (v, dp = 0) => (v == null || !Number.isFinite(v) ? "–"
     : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
@@ -62,7 +64,7 @@
     const by = new Map();
     for (const u of unitRows()) {
       const k = `${u.company || ""}`;
-      const c = by.get(k) || { company: u.company, units: 0, energy_mwh: 0, revenue: 0, gen_rev: 0, offered: [0, 0, 0], regions: new Set() };
+      const c = by.get(k) || { company: u.company, units: 0, energy_mwh: 0, revenue: 0, gen_rev: 0, offered: GROUPS.map(() => 0), regions: new Set() };
       c.units += 1;
       c.energy_mwh += u.energy_mwh || 0;
       c.revenue += u.revenue || 0;
@@ -96,9 +98,17 @@
   const show = (v, kind) => (kind === "text" ? v : kind === "pct" ? num(v, 1) : kind === "money" ? money(v)
     : kind === "dollars" ? money(v, 0) : kind === "mw" ? num(v, 1) : num(v));
 
+  // A row matches the search when its station, unit code or company contains every word typed.
+  const matches = (r, words) => {
+    const text = [r.station && NameCase.station(r.station), r.station, r.duid, r.company].filter(Boolean).join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  };
+
   function table() {
     const cols = COLUMNS[view];
     let rows = view === "units" ? unitRows() : companyRows();
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length) rows = rows.filter((r) => matches(r, words));
     if (!sortKey || !cols.some(([k]) => k === sortKey)) { sortKey = cols[0][0]; sortDir = 1; }
     const [, , get, kind] = cols.find(([k]) => k === sortKey);
     rows = [...rows].sort((a, b) => {
@@ -122,7 +132,12 @@
       tr.appendChild(th);
     }
     head.appendChild(tr);
-    for (const r of rows) {
+    const total = rows.length, shown = all || words.length ? rows : rows.slice(0, FIRST);
+    $("table-count").textContent = !total ? (words.length ? "Nothing matches that." : "")
+      : shown.length < total ? `Showing ${shown.length} of ${total} ${view}, in the order chosen above.` : `${total} ${total === 1 ? view.replace(/s$/, "").replace(/ie$/, "y") : view}.`;
+    $("show-all").hidden = shown.length >= total;
+    $("show-all").textContent = `Show all ${total}`;
+    for (const r of shown) {
       const row = document.createElement("tr");
       cols.forEach(([k, , g, kd], j) => {
         const cell = document.createElement(j === 0 ? "th" : "td");
@@ -235,7 +250,7 @@
     for (const [k, label] of TABS) {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.dataset.region = k; b.textContent = label; b.title = REGIONS[k];
-      b.addEventListener("click", () => { region = k; render(); });
+      b.addEventListener("click", () => { region = k; all = false; render(); });
       $("regions").appendChild(b);
     }
     for (const [k, label] of [["all", "All fuels"], ...FUELS]) {
@@ -243,8 +258,11 @@
       o.value = k; o.textContent = label;
       $("fuel").appendChild(o);
     }
-    $("fuel").addEventListener("change", () => { fuel = $("fuel").value; table(); });
-    for (const b of $("views").children) b.addEventListener("click", () => { view = b.dataset.view; sortKey = null; render(); });
+    $("fuel").addEventListener("change", () => { fuel = $("fuel").value; all = false; table(); });
+    $("show-all").addEventListener("click", () => { all = true; table(); });
+    let ft = 0;
+    $("find").addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(() => { find = $("find").value; table(); }, 150); });
+    for (const b of $("views").children) b.addEventListener("click", () => { view = b.dataset.view; sortKey = null; all = false; render(); });
     index = await getJSON("/data/bids/stats/index.json");
     if (!index.months || !index.months.length) { $("headline").textContent = "No statistics are on hand yet."; return; }
     $("prev").addEventListener("click", () => load(index.months[index.months.indexOf(month) - 1]));

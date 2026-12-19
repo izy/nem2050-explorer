@@ -255,7 +255,11 @@
     });
     series = await getJSON("/data/setters/series.json");
     if (!series.months || !series.months.length) { $("headline").textContent = "No figures are on hand yet."; return; }
-    $("newest").textContent = `AEMO publishes these records 2 to 6 weeks after each month ends; the newest on hand is ${fmtMonth(series.months[series.months.length - 1])}.`;
+    // When the next month comes: AEMO publishes each month 2 to 6 weeks after it ends.
+    const shift = (m, k) => { const [y, mo] = m.split("-").map(Number); const t = y * 12 + mo - 1 + k; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+    const newest = series.months[series.months.length - 1], name = (m) => fmtMonth(m).split(" ")[0];
+    $("newest").textContent = `AEMO publishes these records 2 to 6 weeks after each month ends, so the newest here is ${fmtMonth(newest)}; `
+      + `${fmtMonth(shift(newest, 1))} follows in ${name(shift(newest, 2))} or early ${name(shift(newest, 3))}.`;
     $("prev").addEventListener("click", () => load(series.months[series.months.indexOf(month) - 1]));
     $("next").addEventListener("click", () => load(series.months[series.months.indexOf(month) + 1]));
     const [m, r] = (location.hash.slice(1) || "").split("/");

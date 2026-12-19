@@ -232,3 +232,10 @@ summary { cursor: pointer; color: var(--brand); }
 .subnav a { display: inline-block; padding: 6px 0; color: var(--text-secondary); text-decoration: none; border-bottom: 2px solid transparent; }
 .subnav a:hover { color: var(--text-primary); }
 .subnav a[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
+/* Units and companies: find and show all */
+.tablefind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 6px 0 8px; }
+.tablefind input { background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: .95rem; padding: 7px 8px; min-height: 44px; width: min(320px, 100%); box-sizing: border-box; }
+.tablefind .pick { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; }
+.tablefind p { margin: 0; }
+.showall button { background: transparent; color: var(--brand); border: 1.5px solid var(--control); font: inherit; font-size: .9rem; padding: 8px 14px; min-height: 44px; cursor: pointer; }
+.showall button:hover, .showall button:focus-visible { border-color: var(--brand); }
