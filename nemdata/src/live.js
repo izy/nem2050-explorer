@@ -105,10 +105,11 @@ const num = (s) => (s === "" || s == null ? null : Number(s));
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 
-// Each region's price, demand and net imports, and each interconnector's flow, from a dispatch file.
+// Each region's price, demand and net imports, and each interconnector's flow and its export and import
+// limits, from a dispatch file.
 export function readDispatch(text) {
   const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES"]);
-  const out = { interval: null, regions: {}, links: {} };
+  const out = { interval: null, regions: {}, links: {}, limits: {} };
   for (const r of t["DISPATCH,PRICE"]) {
     const k = REGIONS[r.REGIONID];
     if (!k || String(r.INTERVENTION) !== "0") continue;
@@ -124,7 +125,25 @@ export function readDispatch(text) {
   }
   for (const r of t["DISPATCH,INTERCONNECTORRES"]) {
     if (String(r.INTERVENTION) !== "0") continue;
-    out.links[String(r.INTERCONNECTORID).toLowerCase()] = r1(num(r.MWFLOW));
+    const k = linkKey(r.INTERCONNECTORID);
+    out.links[k] = r1(num(r.MWFLOW));
+    out.limits[k] = [r1(num(r.EXPORTLIMIT)), r1(num(r.IMPORTLIMIT))];
+  }
+  return out;
+}
+
+// An interconnector's key, as the daily build names its files ("N-Q-MNSP1" is "n-q-mnsp1").
+export const linkKey = (id) => String(id).toLowerCase().replace(/[^a-z0-9-]/g, "-");
+
+// Each interconnector's figures for one interval, as the daily link files hold them: the flow, the export
+// and import limits, and the price at each end. ends: {key: {id, from, to}} from the build's index.json.
+export function linkFigures(d, ends) {
+  const out = {};
+  for (const [k, e] of Object.entries(ends || {})) {
+    if (!(k in d.links)) continue;
+    const [xl, il] = (d.limits || {})[k] || [null, null];
+    const price = (region) => (((d.regions || {})[REGIONS[region]] || {}).price ?? null);
+    out[k] = { flow: d.links[k], export_limit: xl, import_limit: il, price_from: price(e.from), price_to: price(e.to) };
   }
   return out;
 }
@@ -166,11 +185,16 @@ const isoNow = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 // (live/day/<region>/<YYYY-MM-DD>.json): price, demand and net imports every 5 minutes, output by fuel
 // and charging every 10. A slot with no reading stays null, a gap and never zero. These are the figures
 // now.json already gets, so keeping them asks AEMO for nothing more. A region's file from KEEP_DAYS
-// before is removed when its new day starts.
+// before is removed when its new day starts. Each interconnector's day is kept the same way, from the same
+// dispatch file (live/link/<link>/<YYYY-MM-DD>.json): the flow, both limits and the price at each end,
+// in the daily link files' own shape, for the power flows page's days the daily files haven't reached.
 export const SLOTS = 288, KEEP_DAYS = 31;
 export const FILL_AFTER = { price: 10, mix: 15 }, FILL_WITHIN = 24 * 60;  // minutes since a slot's interval ended
 const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
 const SOURCE_NOTE = "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)";
+const LINK_SOURCE = "AEMO NEMWEB current reports: DispatchIS (interconnector flows and limits, prices)";
+const LINK_LABEL = "AEMO's 5-minute dispatch figures as first published, replaced by AEMO's final figures once the daily update brings the day in";
+const LINK_NOTE = "Flow is AEMO's dispatch target for the interval: positive from the first region to the second. The export limit caps flow towards the second region and the import limit (below zero) caps flow back. Prices are each region's 5-minute price.";
 const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 
 // The day (NEM time) and the slot (0 to 287) of a 5-minute interval, given by its end, "YYYY-MM-DDTHH:MM".
@@ -188,12 +212,30 @@ function blankDay(region, day) {
     charging: empty(), label: LABEL, units: "MW, except price in $/MWh" };
 }
 
-// readings: [{ kind: "price_demand" or "mix", interval, regions }], as this run read them.
+function blankLink(k, e, day) {
+  const empty = () => new Array(SLOTS).fill(null);
+  return { link: e.id || k.toUpperCase(), from: e.from || null, to: e.to || null, date: day, time: TIME_NOTE, interval_minutes: 5,
+    first_interval_end: `${day}T00:05`, flow: empty(), export_limit: empty(), import_limit: empty(), price_from: empty(), price_to: empty(),
+    notes: [LINK_NOTE], label: LINK_LABEL, live: true, units: "MW, except prices in $/MWh" };
+}
+
+// readings: [{ kind: "price_demand" or "mix", interval, regions, links }], as this run read them; links
+// (price and demand readings only) from linkFigures.
 export async function keepReadings(S, readings, now) {
   const files = new Map(), fresh = new Set();
-  for (const { kind, interval, regions } of readings) {
+  for (const { kind, interval, regions, links } of readings) {
     const [day, i] = slotOf(interval);
     if (!(i >= 0 && i < SLOTS)) continue;
+    for (const [k, v] of Object.entries((kind === "price_demand" && links) || {})) {
+      const key = `live/link/${k}/${day}.json`;
+      if (!files.has(key)) {
+        const o = await S.get(key);
+        if (!o) fresh.add(key);
+        files.set(key, o ? JSON.parse(await o.text()) : blankLink(k, v.ends || {}, day));
+      }
+      const f = files.get(key);
+      for (const c of ["flow", "export_limit", "import_limit", "price_from", "price_to"]) f[c][i] = v[c] ?? null;
+    }
     for (const region of Object.values(REGIONS)) {
       const r = regions[region];
       if (!r) continue;
@@ -213,11 +255,11 @@ export async function keepReadings(S, readings, now) {
     }
   }
   for (const [key, f] of files) {
-    f.updated_at = isoNow(now); f.source = SOURCE_NOTE; f.credit = CREDIT;
+    f.updated_at = isoNow(now); f.source = key.startsWith("live/link/") ? LINK_SOURCE : SOURCE_NOTE; f.credit = CREDIT;
     await S.put(key, JSON.stringify(f) + "\n", { httpMetadata: { contentType: "application/json; charset=utf-8" } });
     if (fresh.has(key)) {
       const old = new Date(Date.parse(f.date + "T00:00:00Z") - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
-      await S.delete(`live/day/${key.split("/")[2]}/${old}.json`);
+      await S.delete(`${key.split("/").slice(0, 3).join("/")}/${old}.json`);
     }
   }
   return files.size;
@@ -340,13 +382,17 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
   if (list.stop) return save();
   const dlist = new TextDecoder().decode(list.body);
   const latest = newest(dlist, "PUBLIC_DISPATCHIS");
+  // Each interconnector's ends, from the daily build's index, for the price at each end.
+  const ends = {};
+  for (const [k, v] of Object.entries(((await read("index.json")) || {}).links || {})) ends[k] = { id: v.id, from: v.from, to: v.to };
+  const linksOf = (d) => Object.fromEntries(Object.entries(linkFigures(d, ends)).map(([k, v]) => [k, { ...v, ends: ends[k] }]));
   if (latest && latest.name !== st.dispatch.file) {
     const f = await ask(DISPATCH_DIR + latest.name, "dispatch file");
     if (f.stop) return save();
     const d = readDispatch(await unzipFirst(f.body));
     if (d.interval) {
       nowFile.price_demand = { interval: d.interval, fetched_at: isoNow(now), regions: d.regions, links: d.links };
-      readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions });
+      readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions, links: linksOf(d) });
       st.dispatch = { file: latest.name, interval: d.interval, at: isoNow(now) };
     }
   }
@@ -367,7 +413,7 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
     const f = await ask(DISPATCH_DIR + price[1], "dispatch file, to fill a gap");
     if (f.stop) return save();
     const d = readDispatch(await unzipFirst(f.body));
-    if (d.interval === price[0]) readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions });
+    if (d.interval === price[0]) readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions, links: linksOf(d) });
     st.filled = { kind: "price_demand", interval: price[0], ok: d.interval === price[0] };
     if (!st.filled.ok) st.unfillable = [...skip, "p" + price[0]].slice(-20);
     filled = true;

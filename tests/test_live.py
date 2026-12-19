@@ -28,8 +28,9 @@ DISPATCH_CSV = "\r\n".join([
     'D,DISPATCH,REGIONSUM,9,"2026/12/18 09:05:00",1,VIC1,20261218107,0,5000,9000,512.34',
     "I,DISPATCH,CONSTRAINT,5,SETTLEMENTDATE,RUNNO,CONSTRAINTID,DISPATCHINTERVAL,INTERVENTION,RHS",
     'D,DISPATCH,CONSTRAINT,5,"2026/12/18 09:05:00",1,"N>>N-NIL_A",20261218107,0,"1,234"',
-    "I,DISPATCH,INTERCONNECTORRES,3,SETTLEMENTDATE,RUNNO,INTERCONNECTORID,DISPATCHINTERVAL,INTERVENTION,METEREDMWFLOW,MWFLOW",
-    'D,DISPATCH,INTERCONNECTORRES,3,"2026/12/18 09:05:00",1,VIC1-NSW1,20261218107,0,500,512.34',
+    "I,DISPATCH,INTERCONNECTORRES,3,SETTLEMENTDATE,RUNNO,INTERCONNECTORID,DISPATCHINTERVAL,INTERVENTION,METEREDMWFLOW,MWFLOW,EXPORTLIMIT,IMPORTLIMIT",
+    'D,DISPATCH,INTERCONNECTORRES,3,"2026/12/18 09:05:00",1,VIC1-NSW1,20261218107,0,500,512.34,1350.04,-400',
+    'D,DISPATCH,INTERCONNECTORRES,3,"2026/12/18 09:05:00",1,VIC1-NSW1,20261218107,1,500,999,1350,-400',
     'C,"END OF REPORT",14',
 ]) + "\r\n"
 
@@ -105,13 +106,16 @@ const units = JSON.stringify({ units: job.units });
 // Normal running: run 1 lists and fetches the dispatch file and lists unit output; run 2 finds no new
 // dispatch file and fetches the unit output file the listing named.
 {
-  const B = bucket({ "live/units.json": units, "live/day/nsw/2026-11-17.json": "{}", "live/day/nsw/2026-11-18.json": "{}" }), calls = [];
+  const index = JSON.stringify({ links: { "vic1-nsw1": { id: "VIC1-NSW1", from: "VIC1", to: "NSW1" }, "t-v-mnsp1": { id: "T-V-MNSP1", from: "TAS1", to: "VIC1" } } });
+  const B = bucket({ "live/units.json": units, "live/day/nsw/2026-11-17.json": "{}", "live/day/nsw/2026-11-18.json": "{}", "index.json": index,
+                     "live/link/vic1-nsw1/2026-11-17.json": "{}" }), calls = [];
   const s1 = await tick({ SITE: B }, T0, nemweb(ok, calls));
   const c1 = calls.length;
   const days = (B2) => Object.fromEntries([...B2.m.keys()].filter((k) => k.startsWith("live/day/")).sort().map((k) => [k, JSON.parse(B2.m.get(k))]));
   const after1 = days(B);
   const s2 = await tick({ SITE: B }, T0 + 300000, nemweb(ok, calls));
-  out.kept = { after1: Object.keys(after1), after2: days(B) };
+  out.kept = { after1: Object.keys(after1), after2: days(B),
+    links: Object.fromEntries([...B.m.keys()].filter((k) => k.startsWith("live/link/")).sort().map((k) => [k, JSON.parse(B.m.get(k))])) };
   out.normal = { calls, c1, s1, s2, now: JSON.parse(B.m.get("live/now.json")),
     served: serveNow(JSON.parse(B.m.get("live/now.json")), JSON.parse(B.m.get("live/status.json")), T0 + 300000) };
 }
@@ -179,6 +183,7 @@ class Live(unittest.TestCase):
         self.assertEqual(d["regions"]["nsw"], {"price": 95.12, "demand": 8123.5, "net_imports": 512.3}, "intervention rows left out")
         self.assertEqual(d["regions"]["vic"]["price"], -12.5)
         self.assertEqual(d["links"], {"vic1-nsw1": 512.3})
+        self.assertEqual(d["limits"], {"vic1-nsw1": [1350.0, -400.0]}, "the export and import limits, intervention rows left out")
 
     def test_reading_unit_output_by_the_day_files_rules(self):
         s = self.r["scada"]
@@ -217,6 +222,20 @@ class Live(unittest.TestCase):
         qld = days["live/day/qld/2026-12-18.json"]
         self.assertEqual(sum(v is not None for v in qld["price"]), 0, "no price for Queensland in the made-up file")
         self.assertIn("AEMO", nsw["credit"])
+
+    def test_each_links_day_kept_from_the_same_dispatch_file(self):
+        links = self.r["kept"]["links"]
+        self.assertEqual(sorted(links), ["live/link/vic1-nsw1/2026-12-18.json"],
+                         "only the link in the file; the file from 31 days before is removed; no extra request")
+        f = links["live/link/vic1-nsw1/2026-12-18.json"]
+        self.assertEqual((f["link"], f["from"], f["to"], f["date"], f["first_interval_end"], len(f["flow"])),
+                         ("VIC1-NSW1", "VIC1", "NSW1", "2026-12-18", "2026-12-18T00:05", 288))
+        self.assertEqual((f["flow"][108], f["export_limit"][108], f["import_limit"][108], f["price_from"][108], f["price_to"][108]),
+                         (512.3, 1350.0, -400.0, -12.5, 95.12), "the price at each end from the same file")
+        self.assertEqual(sum(v is not None for v in f["flow"]), 1, "every other slot stays empty, never zero")
+        self.assertTrue(f["live"])
+        self.assertIn("replaced by AEMO's final figures", f["label"])
+        self.assertEqual(len(self.r["normal"]["calls"]), 5, "still at most three requests a run")
 
     def test_figures_written_and_served(self):
         n = self.r["normal"]
