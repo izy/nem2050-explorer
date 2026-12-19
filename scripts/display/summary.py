@@ -47,6 +47,13 @@ METHOD = (
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
 
 
+MONTHLY_METHOD = ("From the price files, a month at a time: days, the days with prices; weighted, the price weighted by native demand "
+                  "(AEMO's INITIALSUPPLY plus TOTALINTERMITTENTGENERATION) over the days that have it, and energy, that native demand; "
+                  "average, the plain average of the days' plain averages of 5-minute prices; highest and lowest, the month's highest and "
+                  "lowest 5-minute price; below_0 and at_or_below_0, 5-minute intervals below $0 and at or below $0 (before rounding), "
+                  "counted on counted_days; pending, days with prices whose weighted price waits for AEMO's native demand figures.")
+
+
 def day_figures(d: dict, caps: list) -> dict:
     """One day file's figures."""
     start = datetime.fromisoformat(d["first_interval_end"])
@@ -112,6 +119,41 @@ def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> d
             "mwh": {k: col(f"mwh.{k}") for k in MWH_KEYS}}
 
 
+def monthly(prices: dict[str, dict]) -> dict:
+    """Each month's price figures for one region, from its price files ({YYYY-MM: file}), for questions over many
+    months (one file instead of one a month): the days with prices; the price weighted by native demand over the days
+    that have it, with that energy; the plain average of the daily averages; the highest and lowest 5-minute price;
+    intervals below $0 and at or below $0, and the days those were counted on. Days without prices (not yet in) are
+    left out; days with prices but not yet native demand are listed as pending."""
+    keys = ("months", "days", "weighted", "energy", "average", "highest", "lowest", "below_0", "at_or_below_0", "counted_days")
+    out = {k: [] for k in keys}
+    pending = {}
+    for m in sorted(prices):
+        f = prices[m]
+        n = f.get("days") or 0
+        have = [i for i in range(n) if f["avg5"][i] is not None]
+        if not have:
+            continue
+        w = [i for i in have if f["weighted"][i] is not None and f["energy"][i]]
+        e = sum(f["energy"][i] for i in w)
+        counted = [i for i in have if (f.get("below_0") or [None] * n)[i] is not None]
+        out["months"].append(m)
+        out["days"].append(len(have))
+        out["weighted"].append(round(sum(f["weighted"][i] * f["energy"][i] for i in w) / e, 2) if e else None)
+        out["energy"].append(round(e, 1) if e else None)
+        out["average"].append(round(sum(f["avg5"][i] for i in have) / len(have), 2))
+        out["highest"].append(max(f["max5"][i] for i in have))
+        out["lowest"].append(min(f["min5"][i] for i in have))
+        out["below_0"].append(sum(f["below_0"][i] for i in counted) if counted else None)
+        out["at_or_below_0"].append(sum(f["at_or_below_0"][i] for i in counted) if counted and f.get("at_or_below_0") else None)
+        out["counted_days"].append(len(counted))
+        late = [i for i in have if i not in set(w)]
+        if late:
+            pending[m] = [(date.fromisoformat(f["first_day"]) + timedelta(days=i)).isoformat() for i in late]
+    out["pending"] = pending
+    return out
+
+
 def years_for(months: list[str]) -> list[int]:
     return sorted({int(m[:4]) for m in months})
 
@@ -149,6 +191,18 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
             rec["files"] += 1
             rec["bytes_written"] += len(blob)
         print(f"  {short}: {len(todo)} years", flush=True)
+    # Each region's months in one file (monthly/<region>.json), from every price file on hand.
+    for region_id, short in build.REGIONS.items():
+        pk = [k for k in price_keys if k.startswith(f"price/{short}/")]
+        prices = {k.split("/")[2][:-5]: p for k, p in zip(pk, pool.map(lambda k: ask.get_json(site_bucket, k), pk)) if p}
+        if not prices:
+            continue
+        doc = {"region": region_id, "time": build.TIME_NOTE, "units": "$/MWh for prices, MWh for energy, counts of 5-minute intervals",
+               **monthly(prices), "method": MONTHLY_METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": LICENCE, "built_at": built_at}
+        blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+        site_bucket.put_bytes(f"monthly/{short}.json", blob)
+        rec["monthly"] = rec.get("monthly", 0) + 1
+        rec["bytes_written"] += len(blob)
     pool.shutdown()
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

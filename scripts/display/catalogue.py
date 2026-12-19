@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE, ROOT / "nemdata" / "public" / "publish.html")  # both list the same files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
     ("2026-12-19", "1.1.0", "Added /data/generation.json, which changes whenever a build writes files, so a program can tell at a glance whether anything has been rebuilt or corrected."),
+    ("2026-12-19", "1.2.0", "Added /data/monthly/<region>.json: every month's prices for a region in one file, for questions over many months."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -43,6 +44,8 @@ FILES = [
      "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
     ("Prices", "/data/price/<region>/<month>.json", "/data/price/sa/2026-11.json", "One region's month of daily prices: the plain average, highest and lowest 5-minute price, the price weighted by native demand with the energy it weights by, and how often prices were below $0 or at or below $0.",
      "first_day, days; avg5, max5, min5, weighted ($/MWh, weighted by native demand as the AER and AEMO weight it); energy (native demand, MWh); below_0, at_or_below_0 (5-minute intervals, counted before rounding)", "July 2009", DAILY, "2 KB", True),
+    ("Prices", "/data/monthly/<region>.json", "/data/monthly/sa.json", "Every month's prices for a region in one file: the price weighted by demand, the plain average, the highest and lowest 5-minute price, and how often prices were below $0.",
+     "months, days; weighted, average, highest, lowest ($/MWh); energy (native demand, MWh); below_0, at_or_below_0 (5-minute intervals), counted_days; pending (days whose weighted price is still to come)", "July 2009", DAILY, "30 KB", True),
     ("Power flows", "/data/link/<interconnector>/<date>.json", "/data/link/v-sa/2026-12-17.json", "One interconnector's market day in 5-minute steps: AEMO's flow, its export and import limits, and the price at each end.",
      "from, to; flow (MW, above zero from the first region to the second); export_limit, import_limit (MW); price_from, price_to ($/MWh)", "July 2009", DAILY, "10 KB", True),
     ("Live", "/data/live/now.json", "/data/live/now.json", "The grid right now: each region's latest 5-minute price, demand and net imports, and output by fuel about every 10 minutes. Without figures once they're too old.",

@@ -33,7 +33,10 @@ const objects = {
     avg5: arr(30, () => 90), max5: arr(30, (i) => (i === 4 ? 15000 : 300)), min5: arr(30, (i) => (i === 7 ? -1000 : -10)), below_0: arr(30, () => 2.88 * 10), at_or_below_0: arr(30, () => 30) },
   "price/sa/2026-10.json": { first_day: "2026-10-01", days: 31, built_at: "b0", weighted: arr(31, () => 50), energy: arr(31, () => 1000),
     avg5: arr(31, () => 50), max5: arr(31, () => 100), min5: arr(31, () => 0), below_0: arr(31, () => 0), at_or_below_0: arr(31, () => 0) },
-  // The yearly summary holds the same daily prices as the month files (for periods over three years).
+  // The monthly file holds each month's figures from the price files (for periods over a month).
+  "monthly/sa.json": { built_at: "m1", months: ["2026-10", "2026-11"], days: [31, 30], weighted: [50, Math.round(((29 * 100 * 1000 + 200 * 3000) / 32000) * 100) / 100],
+    energy: [31000, 32000], average: [50, 90], highest: [100, 15000], lowest: [0, -1000], below_0: [0, 864], at_or_below_0: [0, 900], counted_days: [31, 30], pending: {} },
+  // The yearly summary holds the same daily prices as the month files.
   "summary/sa/2026.json": { built_at: "y1", dates: [...arr(31, (i) => `2026-10-${String(i + 1).padStart(2, "0")}`), ...arr(30, (i) => `2026-11-${String(i + 1).padStart(2, "0")}`)],
     price_weighted: [...arr(31, () => 50), ...arr(30, (i) => (i === 1 ? 200 : 100))], price_energy: [...arr(31, () => 1000), ...arr(30, (i) => (i === 1 ? 3000 : 1000))],
     price_avg: [...arr(31, () => 50), ...arr(30, () => 90)], price_high: [...arr(31, () => 100), ...arr(30, (i) => (i === 4 ? 15000 : 300))],
@@ -104,6 +107,7 @@ out.calls = {
   prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
   prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
   prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
+  prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" }),
   prices_so_far: await call("prices", { region: "sa", from: "2026-12" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
   prices_today: await call("prices", { region: "sa", from: today }),
@@ -121,6 +125,10 @@ out.calls = {
 };
 out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
+// A question the words alone rule out reads no file.
+const r1_ = reads;
+out.checkAnswer = await call("search", { query: "h" });
+out.checkReads = reads - r1_;
 // A repeated question reads no files.
 const r0 = reads;
 out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
@@ -242,9 +250,19 @@ class Mcp(unittest.TestCase):
         t = self.c["prices_today"]["answer"]
         self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"]), (None, 80, "08:20", "pending"),
                          "today so far from the live figures, labelled")
+        self.assertTrue(self.c["prices_today"]["page"].startswith("https://nemdata.gencost2050.au/#sa/"), "today alone: the grid page's today")
         y = self.c["prices_years"]["answer"]
-        self.assertEqual(y["rows"], m["rows"], "over three years, from the yearly summaries: the same figures")
-        self.assertIn("/data/summary/sa/2026.json", [f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]])
+        self.assertEqual(y["rows"], m["rows"], "whole months from the monthly file: the same figures as from the price files")
+        read_years = [f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]]
+        self.assertIn("/data/monthly/sa.json", read_years)
+        self.assertFalse([f for f in read_years if f.startswith("/data/price/")], "no price file for whole months")
+        months_read = [f["file"] for f in self.c["prices_months"]["data_version"]["files_read"]]
+        self.assertIn("/data/monthly/sa.json", months_read)
+        self.assertFalse([f for f in months_read if f.startswith("/data/price/")], "two whole months: one read")
+        part = self.c["prices_part"]["answer"]
+        self.assertEqual([r["period"] for r in part["rows"]], ["2026-10", "2026-11"])
+        self.assertEqual(part["rows"][1]["days"], 10, "a month the period ends part way through comes from its own file")
+        self.assertIn("/data/price/sa/2026-11.json", [f["file"] for f in self.c["prices_part"]["data_version"]["files_read"]])
 
     def test_a_day_on_the_grid(self):
         d = self.c["day"]["answer"]
@@ -260,6 +278,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(t["energy_mwh"], {"gas": round(700 * 100 / 12, 1), "wind": round(700 * 100 / 12, 1)},
                          "the mix read every 10 minutes: its average over the time so far, not half of it")
         self.assertTrue(any("comes later" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
+        self.assertEqual(len(t["hourly_averages"]), 9, "only the hours that have begun (to 08:20)")
 
     def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
         g = self.c["gap_day"]["answer"]
@@ -325,6 +344,26 @@ class Mcp(unittest.TestCase):
     def test_the_same_per_address_limit(self):
         self.assertEqual([x["status"] for x in self.r["limited"]], [200, 429])
         self.assertEqual(self.r["limited"][1]["retry"], "60")
+
+    def test_definitions_only_for_what_the_answer_holds(self):
+        self.assertNotIn("weighted_pending", self.c["prices_days"]["definitions"], "no day pending in November")
+        self.assertIn("weighted_pending", self.c["prices_so_far"]["definitions"])
+        self.assertNotIn("today_so_far", self.c["prices_days"]["definitions"])
+        self.assertIn("source_price", self.c["prices_days"]["definitions"], "the source is always said")
+        for k, c in self.c.items():
+            for field in ("weighted", "average", "energy_mwh", "share_pct"):
+                if field in json.dumps(c["answer"]):
+                    pass
+            self.assertTrue(c["definitions"], k)
+
+    def test_a_question_that_cant_be_answered_reads_nothing(self):
+        self.assertEqual(self.r["checkReads"], 0)
+        self.assertTrue(self.r["checkAnswer"]["isError"])
+
+    def test_bid_gap_named(self):
+        g = json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"]
+        self.assertIn("except 1 month)", g)
+        self.assertIn("no final bids from March 2021 to July 2024", g)
 
     def test_server_timing(self):
         for k in ("timingCold", "timingWarm"):

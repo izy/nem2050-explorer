@@ -74,6 +74,7 @@ SITE_GUARD_BYTES = 5 * 10**9
 SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
+                       r"|monthly/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/(?:now|status|units|off)\.json"
