@@ -106,4 +106,11 @@ class Recomputed(unittest.TestCase):
             site.put_bytes(key, json.dumps(doc).encode())
             rec = audit.recompute(raw, site, os.path.join(t, "audit"), random.Random(1), months_n=1, days_n=30, skip_newest=0)
             self.assertEqual(rec["fields"].get("price"), 1)
+            self.assertEqual(rec["differ"][0][1]["price"]["positions"], 1)
+            self.assertEqual(rec["differ"][0][1]["price"]["largest"], 1.0)
             self.assertFalse(rec["pass"])
+
+    def test_a_field_added_later_counts_as_its_default(self):
+        self.assertEqual(audit.differences({"price": [1]}, {"price": [1], "provisional": False}), [])
+        self.assertEqual(audit.differences({"price": [1]}, {"price": [1], "provisional": True}), ["provisional"])
+        self.assertEqual(audit.detail({"coal": [1, 2], "gas": [3]}, {"coal": [1, 5], "gas": [3]}), {"coal": {"positions": 1, "largest": 3, "length": [2, 2]}})

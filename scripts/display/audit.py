@@ -183,13 +183,32 @@ def agree_built(doc: dict) -> list[str]:
 
 
 # ---- recomputed from AEMO's raw tables ----
+# Fields added to the build after some files were written, with the value an older file means by leaving them out.
+ADDED_LATER = {"provisional": False}
+
+
 def differences(published: dict | None, rebuilt: dict) -> list[str]:
-    """The top-level fields that differ, leaving out when each was built."""
+    """The top-level fields that differ, leaving out when each was built (a field added later counts as its default)."""
     if published is None:
         return ["not published"]
     skip = {"built_at", "credit"}
     keys = (set(published) | set(rebuilt)) - skip
-    return sorted(k for k in keys if json.dumps(published.get(k), sort_keys=True) != json.dumps(rebuilt.get(k), sort_keys=True))
+    get = lambda d, k: d.get(k, ADDED_LATER.get(k))  # noqa: E731
+    return sorted(k for k in keys if json.dumps(get(published, k), sort_keys=True) != json.dumps(get(rebuilt, k), sort_keys=True))
+
+
+def detail(a, b) -> dict | None:
+    """How two values differ: for lists of numbers, how many positions and by how much at most; for a dict of
+    lists, the same for each key that differs. Counts and sizes only, never the figures themselves."""
+    def lists(x, y):
+        if not isinstance(x, list) or not isinstance(y, list):
+            return {"kind": "value"}
+        n = sum(1 for u, v in zip(x, y) if u != v) + abs(len(x) - len(y))
+        gaps = [abs(u - v) for u, v in zip(x, y) if isinstance(u, (int, float)) and isinstance(v, (int, float)) and u != v]
+        return {"positions": n, "largest": round(max(gaps), 3) if gaps else None, "length": [len(x), len(y)]}
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {k: lists(a.get(k), b.get(k)) for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)}
+    return lists(a, b)
 
 
 def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, months_n: int = 2, days_n: int = 3, skip_newest: int = 2) -> dict:
@@ -218,10 +237,11 @@ def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, mont
         pfiles, _ = build.build_prices(root, all_days, "audit")
         out["months"].append(m)
         for key, doc in {**files, **lfiles, **pfiles}.items():
-            diff = differences(get_json(site_bucket, key), json.loads(json.dumps(doc)))
+            pub, new = get_json(site_bucket, key), json.loads(json.dumps(doc))
+            diff = differences(pub, new)
             out["compared"] += 1
             if diff:
-                out["differ"].append([key, diff])
+                out["differ"].append([key, {f: detail((pub or {}).get(f), new.get(f)) for f in diff}])
                 for f in diff:
                     out["fields"][f] += 1
         shutil.rmtree(root, ignore_errors=True)
@@ -267,7 +287,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
         caps_by_region[short] = caps
         months = sorted({k.split("/")[2][:7] for k in keys})
         pfiles = dict(zip(months, pool.map(lambda m: get_json(site_bucket, f"price/{short}/{m}.json"), months)))
-        gaps_all, n_out, n_capped, nul = [], 0, 0, defaultdict(int)
+        gaps_all, n_out, n_capped, nul, by_year = [], 0, 0, defaultdict(int), defaultdict(list)
         t = (tol.get("balance_mw") or {}).get(short)
         over = 0
         for k, d in zip(keys, pool.map(lambda k: get_json(site_bucket, k), keys)):
@@ -275,6 +295,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
                 continue
             c = day_checks(d, caps, gap_days)
             gaps_all += c["gaps"]
+            by_year[d["date"][:4]] += c["gaps"]
             n_out += c["price_outside"]
             n_capped += c["capped"]
             for kk, v in c["nulls"].items():
@@ -291,6 +312,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
                 if diff:
                     agree[short].append([d["date"], diff])
         balance[short] = spread(gaps_all)
+        balance[short]["by_year"] = {y: {k: v for k, v in spread(g).items() if k in ("n", "mean_signed", "p99", "p999")} for y, g in sorted(by_year.items())}
         if t is not None:
             beyond_tol[short] = {"tolerance_mw": t, "beyond": over, "share": round(over / max(1, len(gaps_all)), 5)}
         limits_p[short] = {"days": len(keys), "days_with_cap": n_capped, "prices_outside": n_out}
