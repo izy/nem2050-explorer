@@ -30,6 +30,19 @@ out.validate = {
   notObject: m.validate("measure: price", today), nothing: m.validate(null, today), array: m.validate([{ measure: "price" }], today),
 };
 out.text = m.replyObject({ response: 'Sure! {"measure": "price", "regions": ["sa"]} Hope that helps' });
+out.openai = m.replyObject({ choices: [{ message: { content: '{"measure": "demand_max", "regions": ["qld"]}' } }], usage: { prompt_tokens: 1 } });
+// Trial runs: a candidate by name, a test date of up to 30 days ago; anything else is ignored.
+let asked = null;
+const spy = { AI: { async run(model, input) { asked = { model, input }; return { response: { measure: "price" } }; } } };
+out.trial = await post({ question: "price", model: "@cf/zai-org/glm-4.7-flash", today: "2026-12-10" }, spy);
+out.trialAsked = { model: asked.model, kwargs: asked.input.chat_template_kwargs, max: asked.input.max_tokens, today: /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1] };
+asked = null;
+out.notCandidate = await post({ question: "price", model: "@cf/openai/gpt-oss-120b" }, spy);
+out.notCandidateCalled = asked !== null;
+await post({ question: "price", model: "@cf/google/gemma-4-26b-a4b-it", today: "2025-01-01" }, spy);
+out.oldToday = /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1];
+out.gemmaKwargs = asked.input.chat_template_kwargs === undefined;
+out.candidates = Object.keys(m.CANDIDATES);
 // The endpoint
 out.noAi = await post({ question: "wind in sa last winter" }, {});
 out.get = (await m.serveRead(new Request("https://x/api/read"), {}, now)).status;
@@ -156,6 +169,16 @@ class ChartRead(unittest.TestCase):
         self.assertEqual(v["array"], {"choices": {}, "dropped": ["reply"]})
         self.assertEqual(v["nothing"], {"choices": {}, "dropped": []})
         self.assertEqual(self.r["text"], {"measure": "price", "regions": ["sa"]}, "JSON found in a text reply")
+        self.assertEqual(self.r["openai"], {"measure": "demand_max", "regions": ["qld"]}, "an OpenAI-style reply")
+
+    def test_trial_runs_take_only_the_candidates(self):
+        r = self.r
+        self.assertEqual((r["trial"]["body"]["ai"], r["trial"]["body"]["model"]), (True, "@cf/zai-org/glm-4.7-flash"))
+        self.assertEqual(r["trialAsked"], {"model": "@cf/zai-org/glm-4.7-flash", "kwargs": {"enable_thinking": False}, "max": 300, "today": "2026-12-10"})
+        self.assertEqual((r["notCandidate"]["body"]["ai"], r["notCandidateCalled"]), (False, False), "a model not on the list isn't called")
+        self.assertEqual(r["oldToday"], "2026-12-19", "a test date more than 30 days back is ignored")
+        self.assertTrue(r["gemmaKwargs"], "options only for the models that take them")
+        self.assertEqual(len(r["candidates"]), 4)
 
     def test_the_endpoint(self):
         r = self.r

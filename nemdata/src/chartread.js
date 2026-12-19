@@ -16,6 +16,17 @@ export const READ_PATH = "/api/read";
 // The pinned model (audit part B requirement 10): none until the model tests choose one; the tests rerun whenever it
 // changes. Without it, or without the AI binding, the endpoint answers that the fixed rules' reading stands.
 export const READ_MODEL = null;
+// The models on trial until one is pinned (docs/chart-generator-plan.md, "Models and cost": choose on accuracy, then
+// cost), with Workers AI's published prices (US$ a million tokens, in and out) and any options each needs. While no
+// model is pinned, a request may name one of these, and only these, for the trial runs; each call still goes through
+// the budget and limits. TRIAL goes, with the `model` and `today` fields, when the model is pinned.
+export const TRIAL = true;
+export const CANDIDATES = {
+  "@cf/zai-org/glm-4.7-flash": { in: 0.06, out: 0.4, extra: { chat_template_kwargs: { enable_thinking: false } } },
+  "@cf/qwen/qwen3-30b-a3b-fp8": { in: 0.051, out: 0.335, extra: { chat_template_kwargs: { enable_thinking: false } } },
+  "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3 },
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": { in: 0.293, out: 2.253 },
+};
 export const FIRST_DAY = "2009-07-01";  // the first day of AEMO's records on the data site
 
 // The page's own lists (nemdata/public/assets/chart.js MEASURES, REGIONS, FUELS, TIMES, GROUPS, TYPES; a test checks
@@ -108,9 +119,11 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 const nemDate = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
 
-// The model's reply as an object: Workers AI gives `response` as an object (with a JSON schema) or as text.
+// The model's reply as an object: Workers AI gives `response` as an object (with a JSON schema) or as text, or, for
+// models with an OpenAI-style reply, choices[0].message.content.
 export function replyObject(out) {
-  const r = out && typeof out === "object" && "response" in out ? out.response : out;
+  let r = out && typeof out === "object" && "response" in out ? out.response : out;
+  if (r && typeof r === "object" && Array.isArray(r.choices)) r = r.choices[0] && r.choices[0].message ? r.choices[0].message.content : null;
   if (r && typeof r === "object") return r;
   if (typeof r !== "string") return null;
   const m = r.match(/\{[\s\S]*\}/);
@@ -133,22 +146,28 @@ export async function serveRead(request, env, now = Date.now(), note = {}, optio
   const question = body && typeof body === "object" && typeof body.question === "string" ? scrub(body.question).replace(/\s+/g, " ").trim() : "";
   if (!question) return json(400, { error: "No question", ai: false });
   if (question.length > 300) return json(400, { error: "A question of up to 300 characters, please.", ai: false });
-  const today = nemDate(now);
+  let today = nemDate(now), model = options.model;
+  // Trial runs only, while no model is pinned: one of the candidates by name, and a test date of up to 30 days ago.
+  if (!model && TRIAL && typeof body.model === "string" && CANDIDATES[body.model]) {
+    model = body.model;
+    if (typeof body.today === "string" && realDate(body.today) && body.today <= today && body.today >= nemDate(now - 30 * 864e5)) today = body.today;
+  }
   note.what = "read";
-  if (!env.AI || !options.model) return json(200, { choices: {}, dropped: [], ai: false, why: "The AI isn't switched on: the fixed rules' reading stands." });
-  if (options.budget) {
-    const ok = await options.budget.allow(env, now);
+  if (!env.AI || !model) return json(200, { choices: {}, dropped: [], ai: false, why: "The AI isn't switched on: the fixed rules' reading stands." });
+  const budget = options.budgetFor ? options.budgetFor(model) : options.budget;
+  if (budget) {
+    const ok = await budget.allow(env, now);
     if (!ok.ok) return json(200, { choices: {}, dropped: [], ai: false, why: ok.why });
   }
   let out;
   try {
-    out = await env.AI.run(options.model, { messages: messages(question, today), response_format: { type: "json_schema", json_schema: schema() },
-      max_tokens: 200, temperature: 0 });
+    out = await env.AI.run(model, { messages: messages(question, today), response_format: { type: "json_schema", json_schema: schema() },
+      max_tokens: 300, temperature: 0, ...((CANDIDATES[model] && CANDIDATES[model].extra) || {}) });
   } catch {
     return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer: the fixed rules' reading stands." });
   }
-  if (options.budget) await options.budget.spend(env, now, out && out.usage);
+  if (budget) await budget.spend(env, now, out && out.usage);
   const { choices, dropped } = validate(replyObject(out), today);
   note.ai = 1;
-  return json(200, { choices, dropped, ai: true, model: options.model });
+  return json(200, { choices, dropped, ai: true, model });
 }
