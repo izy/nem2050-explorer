@@ -1,0 +1,65 @@
+{
+ "about": "Sweep 1, batch P16: Slider batch P16 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year and the first nuclear plants at CSIRO's premiums, so the wind build pace slider can be checked with nuclear built; two held back",
+ "scenario": "Ren70",
+ "status": "solved and judged 20 December 2026 (pyomo-sem run 50484793335), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50501274540), stored in data/results/batch-p16-2/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50484793335",
+  "runs": "pyomo-sem run 50484793335: model 3e36a63, dispatched by the ops batch workflow (run 50484763467) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "50234097767",
+  "base": "Renewable 70% solve of pyomo-sem run 50234097767"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50484799064",
+  "date": "20 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C19:wind_1_3_nuc",
+   "C19:wind_1_3_nuc_r3",
+   "C19:wind_1_5_nuc",
+   "C19:wind_1_5_nuc_r3",
+   "C19:wind_1_3_nuc_r10",
+   "C19:wind_1_3_nuc_cost_6700",
+   "C19:wind_1_5_nuc_cost_24000",
+   "C19:wind_1_3_nuc_r5",
+   "C19:wind_1_5_nuc_cost_15000"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C19",
+   "name": "How fast we can build",
+   "low": null,
+   "high": null,
+   "extra": [
+    "wind_1_3_nuc",
+    "wind_1_3_nuc_r3",
+    "wind_1_5_nuc",
+    "wind_1_5_nuc_r3",
+    "wind_1_3_nuc_r10",
+    "wind_1_3_nuc_cost_6700",
+    "wind_1_5_nuc_cost_24000",
+    "wind_1_3_nuc_r5",
+    "wind_1_5_nuc_cost_15000"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
