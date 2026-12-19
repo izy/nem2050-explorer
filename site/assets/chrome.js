@@ -21,7 +21,9 @@
   if (!el.dataset.audit) return;
   const LABELS = { coverage: "Every day accounted for", balance: "Output, imports and charging balance with demand",
     limits: "Prices and flows within their limits", nulls: "Missing figures only where AEMO's records have none",
-    agreement: "The files agree with each other", recomputed: "Random days rebuilt from AEMO's raw files match" };
+    agreement: "The files agree with each other", recomputed: "Random days rebuilt from AEMO's raw files match",
+    change: "What AEMO's files did, recorded each day" };
+  const RECORDED = new Set(["change"]);  // kept as a record, not passed or failed
   fetch(el.dataset.audit).then((r) => (r.ok ? r.json() : null)).then((a) => {
     if (!a || !a.checks) return;
     const when = a.built_at && !Number.isNaN(Date.parse(a.built_at)) ? day(nem(a.built_at)) : "";
@@ -38,7 +40,7 @@
     list.textContent = "";
     for (const [name, c] of Object.entries(a.checks)) {
       const li = document.createElement("li");
-      li.textContent = `${LABELS[name] || name}: ${c.pass ? "passed" : "not passed"}`;
+      li.textContent = `${LABELS[name] || name}: ${RECORDED.has(name) ? "recorded" : c.pass ? "passed" : "not passed"}`;
       if (!c.pass) li.className = "failed";
       list.appendChild(li);
     }
