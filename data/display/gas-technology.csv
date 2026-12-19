@@ -1,84 +1,97 @@
-# Each gas unit's technology, from AEMO's NEM Registration and Exemption List (sheet 'PU and Scheduled Loads'),
-# the copy downloaded on 19 Dec 2026 (the workbook says it was last saved on 20 Dec 2024, so units registered
-# since aren't in it). Source: AEMO, used under AEMO's copyright permission. Used by scripts/display/record.py.
-duid,station,region,technology,aemo_fuel,aemo_technology
-AGLHAL,Hallett Power Station,SA1,open_cycle,Natural Gas / Diesel,Open Cycle Gas turbines (OCGT)
-AGLSOM,Somerton Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-APPIN,Appin Power Plant,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-BARCALDN,Barcaldine Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-BARKIPS1,Barker Inlet Power Station,SA1,engine,Natural Gas,Compression Reciprocating Engine
-BBASEHOS,Ballarat Base Hospital Plant,VIC1,engine,Natural Gas,Compression Reciprocating Engine
-BBTHREE1,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-BBTHREE2,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-BBTHREE3,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-BDL01,Bairnsdale Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-BDL02,Bairnsdale Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-BOLIVPS1,Bolivar Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-CG1,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-CG2,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-CG3,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-CG4,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-CPSA,Condamine Power Station A,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-DDPS1,Darling Downs Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-DRYCGT1,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-DRYCGT2,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-DRYCGT3,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-GERMCRK,German Creek Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-GLENNCRK,Glennies Creek Power Station,NSW1,engine,Waste Coal Mine Gas,Compression Reciprocating Engine
-GROSV1,Grosvenor 1 Waste Coal Mine Gas Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-GROSV2,Grosvenor 2,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-JLA01,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLA02,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLA03,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLA04,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLB01,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLB02,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-JLB03,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-LADBROK1,Ladbroke Grove Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-LADBROK2,Ladbroke Grove Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-LNGS1,Laverton North Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-LNGS2,Laverton North Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-MBAHNTH,Moranbah North Waste Coal Mine Gas Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-MINTARO,Mintaro Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-MORTLK11,Mortlake Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-MORTLK12,Mortlake Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-NPS,Newport Power Station,VIC1,steam,Natural Gas,Steam Sub-Critical
-OAKEY1,Oakey Power Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-OAKEY2,Oakey Power Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-OAKY2,Oaky Creek 2,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-OSB-AG,Osborne Power Station,SA1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-PPCCGT,Pelican Point Power Station,SA1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-QPS1,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-QPS2,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-QPS3,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-QPS4,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-QPS5,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-ROMA_7,Roma Gas Turbine Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-ROMA_8,Roma Gas Turbine Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-SHOAL1,Shoalhaven Starches Cogeneration Plant,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-SITHE01,Smithfield Energy Facility,NSW1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-SWAN_E,Swanbank E Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-TAHMOOR1,Tahmoor Waste Coal Mine Gas Power Station,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-TALWA1,Tallawarra Power Station,NSW1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-TALWB1,Tallawarra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas Turbine (OCGT)
-TGNSS1,Traralgon Network Support Station,VIC1,engine,Natural Gas,Spark Ignition Reciprocating Engine
-TORRB1,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical
-TORRB2,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical
-TORRB3,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical
-TORRB4,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical
-TOWER,Tower Power Plant,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine
-TVCC201,Tamar Valley Combined Cycle Power Station,TAS1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-TVPP104,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-URANQ11,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-URANQ12,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-URANQ13,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-URANQ14,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS1,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS2,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS3,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS4,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS5,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-VPGS6,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT)
-YABULU,Townsville Gas Turbine,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-YABULU2,Townsville Gas Turbine,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
-YARWUN_1,Yarwun Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT)
+# Each gas unit's technology, from AEMO's NEM Registration and Exemption List (sheet 'PU and Scheduled Loads'):
+# the copy dated 17 Dec 2026 on AEMO's registration page, and for units closed before then, the copy last saved on
+# 20 Dec 2024 (list_date says which). Source: AEMO, used under AEMO's copyright permission. Used by scripts/display/record.py.
+duid,station,region,technology,aemo_fuel,aemo_technology,list_date
+AGLHAL,Hallett Power Station,SA1,open_cycle,Natural Gas / Diesel,Open Cycle Gas turbines (OCGT),2026-12-17
+AGLSOM,Somerton Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+APPIN,Appin Power Plant,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+BARCALDN,Barcaldine Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+BARKIPS1,Barker Inlet Power Station,SA1,engine,Natural Gas,Compression Reciprocating Engine,2026-12-17
+BBASEHOS,Ballarat Base Hospital Plant,VIC1,engine,Natural Gas,Compression Reciprocating Engine,2024-12-20
+BBTHREE1,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BBTHREE2,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BBTHREE3,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BDL01,Bairnsdale Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BDL02,Bairnsdale Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BOLIVPS1,Bolivar Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR1,Braemar Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR2,Braemar Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR3,Braemar Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR5,Braemar 2 Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR6,Braemar 2 Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+BRAEMAR7,Braemar 2 Power Station,QLD1,open_cycle,Coal Seam Methane,Open Cycle Gas turbines (OCGT),2026-12-17
+CG1,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+CG2,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+CG3,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+CG4,Colongra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+CPSA,Condamine Power Station A,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+DDPS1,Darling Downs Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+DRYCGT1,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+DRYCGT2,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+DRYCGT3,Dry Creek Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+GERMCRK,German Creek Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+GLENNCRK,Glennies Creek Power Station,NSW1,engine,Waste Coal Mine Gas,Compression Reciprocating Engine,2026-12-17
+GROSV1,Grosvenor 1 Waste Coal Mine Gas Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+GROSV2,Grosvenor 2,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+HUNTER1,Hunter Power Station,NSW1,open_cycle,Natrual Gas/ Diesel,OCGT,2026-12-17
+HUNTER2,Hunter Power Station,NSW1,open_cycle,Natrual Gas/ Diesel,OCGT,2026-12-17
+JLA01,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLA02,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLA03,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLA04,"Jeeralang ""A"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLB01,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLB02,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+JLB03,"Jeeralang ""B"" Power Station",VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+LADBROK1,Ladbroke Grove Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+LADBROK2,Ladbroke Grove Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+LNGS1,Laverton North Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+LNGS2,Laverton North Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+LONGFORD,Longford Plant,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+MBAHNTH,Moranbah North Waste Coal Mine Gas Power Station,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+MINTARO,Mintaro Gas Turbine Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+MORANBAH,Moranbah Generation Project,QLD1,engine,Coal Seam Methane,Compression Reciprocating Engine,2026-12-17
+MORTLK11,Mortlake Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+MORTLK12,Mortlake Power Station,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+NPS,Newport Power Station,VIC1,steam,Natural Gas,Steam Sub-Critical,2026-12-17
+OAKEY1,Oakey Power Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+OAKEY2,Oakey Power Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+OAKY2,Oaky Creek 2,QLD1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+OAKYCREK,Oaky Creek Power Station,QLD1,engine,Coal Seam Methane,Compression Reciprocating Engine,2026-12-17
+OSB-AG,Osborne Power Station,SA1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+PPCCGT,Pelican Point Power Station,SA1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+QPS1,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+QPS2,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+QPS3,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+QPS4,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+QPS5,Quarantine Power Station,SA1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+ROMA_7,Roma Gas Turbine Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+ROMA_8,Roma Gas Turbine Station,QLD1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+SHOAL1,Shoalhaven Starches Cogeneration Plant,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+SITHE01,Smithfield Energy Facility,NSW1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+SWAN_E,Swanbank E Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+TAHMOOR1,Tahmoor Waste Coal Mine Gas Power Station,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+TALWA1,Tallawarra Power Station,NSW1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+TALWB1,Tallawarra Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas Turbine (OCGT),2026-12-17
+TGNSS1,Traralgon Network Support Station,VIC1,engine,Natural Gas,Spark Ignition Reciprocating Engine,2026-12-17
+TORRB1,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical,2024-12-20
+TORRB2,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical,2026-12-17
+TORRB3,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical,2026-12-17
+TORRB4,Torrens Island Power Station,SA1,steam,Natural Gas / Fuel Oil,Steam Sub-Critical,2026-12-17
+TOWER,Tower Power Plant,NSW1,engine,Waste Coal Mine Gas,Spark Ignition Reciprocating Engine,2026-12-17
+TVCC201,Tamar Valley Combined Cycle Power Station,TAS1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
+TVPP104,Bell Bay Three Power Station,TAS1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+URANQ11,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+URANQ12,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+URANQ13,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+URANQ14,Uranquinty Power Station,NSW1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS1,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS2,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS3,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS4,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS5,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+VPGS6,Valley Power Peaking Facility,VIC1,open_cycle,Natural Gas,Open Cycle Gas turbines (OCGT),2026-12-17
+WILGAPK,Wilga Park Power Station,NSW1,engine,Coal Seam Methane,Spark Ignition Reciprocating Engine,2026-12-17
+WILGB01,Wilga Park B,NSW1,engine,Coal Seam Methane,Spark Ignition Reciprocating Engine,2026-12-17
+YABULU,Townsville Gas Turbine,QLD1,open_cycle,Natural Gas,OCGT,2026-12-17
+YABULU2,Townsville Gas Turbine,QLD1,open_cycle,Natural Gas,OCGT,2026-12-17
+YARWUN_1,Yarwun Power Station,QLD1,combined_cycle,Natural Gas,Combined Cycle Gas Turbine (CCGT),2026-12-17
