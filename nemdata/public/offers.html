@@ -99,7 +99,7 @@
             <tbody id="hour-rows"></tbody>
           </table>
         </div>
-        <p class="muted">Megawatts offered to generate in each price range, on average for each hour of the month's days, up to each unit's maximum availability. Prices are as each unit bid them, at its own connection point, sorted into ranges set in regional terms, so an offer close to a boundary can fall in the neighbouring range. Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
+        <p class="muted">Average megawatts offered in each price range for each hour of the month, up to each unit's availability. Prices are as each unit bid them at its own connection point, so an offer near a boundary can fall in the next range. NEM time (AEST, no daylight saving).</p>
       </figcaption>
     </figure>
     <details class="howto" id="hours-howto" data-summary="hours-summary">
@@ -149,9 +149,10 @@
       </table>
     </div>
     <p class="download"><a id="table-csv" href="#table">Download this table (CSV)</a></p>
-    <p class="muted">The company is the participant AEMO lists for each unit at the end of the month. It may trade the unit for its owners, so this isn't a statement of who owns it.</p>
+    <p class="muted">The company is the participant AEMO lists for the unit at month end; it may trade the unit for its owners rather than own it.</p>
     <details>
       <summary>Data and method</summary>
+      <p>Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
       <p>From AEMO's final daily bids: for each unit and 5-minute interval, the megawatts in each of its ten price bands, taken cheapest first up to its maximum availability, then grouped by the band's price as the unit bid it (at its own connection point). Averages count every interval of the month, so an interval with no offer counts as zero. Offers to consume (batteries charging, pumps) aren't included here. Companies are the participants AEMO lists for each unit at the end of the month.</p>
       <p class="muted">Download the figures: <a id="download" href="/data/bids/stats/series.json">every month</a> and <a id="download-month" href="/data/bids/stats/index.json">the month chosen</a> (JSON).</p>
     </details>
