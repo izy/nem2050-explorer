@@ -24,11 +24,11 @@
   const MEASURES = [
     ["setters", /\b(set(s|ting)? the price|price[- ]setters?|who set|marginal (unit|generator|fuel)s?)\b/],
     ["built", /\b(built|new (capacity|plants?|farms?|generators?)|capacity added|installed|came online|commissioned|first sent power|how much .* (was|were|got|has been) (added|built))\b/],
-    ["cap_share", /\b(market price cap|price cap|at the cap|hit the cap)\b/],
+    ["cap_share", /\b((hit|hits|reach|reached|hitting|at) the (market )?(price )?cap|market price cap|price cap)\b/],
     ["zero_share", /\b(at or below|zero or (below|less|negative)|or less than) (zero|\$?0)\b/],
     ["neg_share", /\b(negative|below (zero|\$?0)|under (zero|\$?0)|less than (zero|\$?0)|minus)\b/],
     ["high_share", /\b(above|over|more than) \$?300\b|\b(price )?spikes?\b|\bvery (high|expensive)\b/],
-    ["price_high", /\b(highest|max(imum)?|peak|top) (5[- ]minute )?prices?\b|\bprice peaks?\b/],
+    ["price_high", /\b(highest|max(imum)?|(?<!(evening|morning|daily) )peak|top) (5[- ]minute )?prices?\b|\bprice peaks?\b/],
     ["price_low", /\b(lowest|min(imum)?) prices?\b/],
     ["price_avg", /\b(plain|simple|unweighted|straight) (average )?(prices?|average)\b/],
     ["demand_max", /\b(peak|highest|maximum|max|record) (demand|load|consumption)\b/],
@@ -38,6 +38,11 @@
     ["demand_avg", /\b(demand|load|consumption|usage)\b/],
     ["price", /\b(prices?|cost(s|ly)?|wholesale|spot|expensive|cheap(er|est)?|\$\/mwh)\b/],
   ];
+  // What Make a chart can't draw yet, and where on the site it is: named, nothing else is drawn in its place.
+  const CANT = [
+    [/\bcurtail(ed|ment|ing|s)?\b|\boffload(ed|ing)?\b|\bspill(ed|ing)?\b/, "curtailment", "What's built", "/record#curtailed"],
+    [/\b(flow(s|ing|ed)? (between|from|to|into|across|out of)|interconnectors?|power flows?)\b/, "flows between states", "Power flows", "/links"],
+  ];
   const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
   const MON = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
   const monthOf = (w) => MONTHS.findIndex((m) => m.startsWith(w.slice(0, 3))) + 1;
@@ -46,6 +51,8 @@
   const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
   const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const SEASONS = { summer: [12, 2], autumn: [3, 5], fall: [3, 5], winter: [6, 8], spring: [9, 11] };
+  const HOLIDAYS = [[/\bchristmas eve\b/, 12, 24], [/\bchristmas(?: day)?\b/, 12, 25], [/\bboxing day\b/, 12, 26],
+    [/\bnew year'?s eve\b/, 12, 31], [/\bnew year'?s(?: day)?\b/, 1, 1], [/\baustralia day\b/, 1, 26]];
 
   // A season: the newest whole one before `today`, or with "this", the one under way (to yesterday). Summer runs
   // December to February and is named by the year it ends in.
@@ -65,7 +72,38 @@
     const ty = Number(today.slice(0, 4)), tm = Number(today.slice(5, 7));
     const yesterday = addDays(today, -1);
     const fy = (y) => ({ from: iso(y - 1, 7, 1), to: iso(y, 6, 30) });
+    const fyNow = tm >= 7 ? ty + 1 : ty;  // the financial year under way, by the year it ends in
     let m;
+    // A season named with a split year ("summer 2024-25"): summer runs December to February, so the second year.
+    if ((m = t.match(/\bsummer (?:of )?(20\d{2})[-–/](?:20)?(\d{2})\b/)) || (m = t.match(/\b(20\d{2})[-–/](?:20)?(\d{2}) summer\b/))) {
+      const endY = 2000 + (Number(m[2]) % 100);
+      return { from: iso(endY - 1, 12, 1), to: iso(endY, 2, lastDay(endY, 2)), label: m[0] };
+    }
+    if ((m = t.match(/\b(last|previous|this|current) (financial year|fy)\b/))) {
+      if (m[1] === "last" || m[1] === "previous") return { ...fy(fyNow - 1), label: m[0] };
+      return { from: fy(fyNow).from, to: yesterday, label: m[0] };
+    }
+    // A holiday: the year given, or the newest one before today.
+    for (const [re, hm, hd] of HOLIDAYS) {
+      const h = t.match(new RegExp(`${re.source}(?:,? (?:in |of )?(20\\d{2}))?`));
+      if (!h) continue;
+      let y = h[1] ? Number(h[1]) : ty;
+      if (!h[1] && iso(y, hm, hd) >= today) y -= 1;
+      return { from: iso(y, hm, hd), to: iso(y, hm, hd), label: h[0] };
+    }
+    // Two seasons named ("winter vs summer"): the newest whole one of each, month by month.
+    const two = [...new Set((t.match(/\b(summer|autumn|fall|winter|spring)\b/g) || []))];
+    if (two.length >= 2) {
+      const got = two.map((n) => season(n, today, "last")).filter(Boolean);
+      if (got.length >= 2) {
+        return { from: got.map((g) => g.from).sort()[0], to: got.map((g) => g.to).sort().slice(-1)[0], label: two.join(" and "), group: "month" };
+      }
+    }
+    // "now compared to 10 years ago": from that year to yesterday, year by year.
+    if ((m = t.match(/\b(\d+|two|three|five|ten|twenty) years ago\b/))) {
+      const n = { two: 2, three: 3, five: 5, ten: 10, twenty: 20 }[m[1]] || Number(m[1]);
+      return { from: iso(ty - n, 1, 1), to: yesterday, label: m[0], group: "year" };
+    }
     if ((m = t.match(/\b(?:fy|financial year)\s*(?:20)?(\d{2})[-–/](?:20)?(\d{2})\b/)) || (m = t.match(/\b(20\d{2})[-–/](\d{2})\b(?! ?\d)/))) {
       const end = 2000 + (Number(m[2]) % 100);
       return { ...fy(end), label: m[0] };
@@ -143,7 +181,7 @@
     "what how much many which where who whats there it its this that these those i want see give tell about over during per each " +
     "every last past since than then all any some much more most less most often time times often between like as up down please " +
     "can could would has have had get got make made year years month months day days week weeks grid power electricity market " +
-    "whole across total").split(" "));
+    "whole across total now output generation generate generates generated produce produced burn burns burned compared").split(" "));
 
   function read(text, today) {
     const t = ` ${String(text || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim()} `;
@@ -169,24 +207,32 @@
     }
     const p = period(t, today);
     if (p) hit("period", { from: p.from, to: p.to }, p.label);
+    if (p && p.group && !GROUPS.some(([, re]) => re.test(t))) hit("group", p.group, p.label);
     const time = TIMES.find(([, re]) => re.test(t));
     if (time) hit("time", time[0], t.match(time[1])[0].trim());
     const group = GROUPS.find(([, re]) => re.test(t));
     if (group) hit("group", group[0], t.match(group[1])[0].trim());
     const type = TYPES.find(([, re]) => re.test(t));
-    if (type) hit("type", type[0], t.match(type[1])[0].trim());
+    // "How often" with a measure that is already how often (below $0, at the cap, who set the price) isn't a distribution.
+    const often = ["neg_share", "zero_share", "high_share", "cap_share", "setters"].includes(choices.measure) && /\bhow often\b/.test(t);
+    if (type && !(type[0] === "hist" && often)) hit("type", type[0], t.match(type[1])[0].trim());
+    const cant = CANT.find(([re]) => re.test(t));
     // What wasn't used: conditions ("when the wind was low") can't be read by rules; places outside the NEM aren't in
     // AEMO's records here; and any other word left over once every matched phrase is taken out is listed.
     const missed = [];
     if (/\b(when|while|whenever|if) (the )?\w+ (was|were|is|are)\b/.test(t)) missed.push("conditions such as \"when the wind was low\"");
+    if (/\bwhy\b/.test(t)) missed.push("reasons: a chart shows what AEMO's records say, not why");
     const outside = t.match(/\b(wa|western australia|perth|nt|northern territory|darwin|new zealand)\b/);
     let rest = t;
     if (matched.period) rest = rest.replace(String(matched.period).toLowerCase(), " ");
     const used = [...REGIONS.map(([, r]) => r), ALL_REGIONS, NEM, ...FUELS.map(([, r]) => r), ...MEASURES.map(([, r]) => r),
-      ...TIMES.map(([, r]) => r), ...GROUPS.map(([, r]) => r), ...TYPES.map(([, r]) => r), /\b(share|percent(age)?|proportion|%|how much of)\b/];
+      ...TIMES.map(([, r]) => r), ...GROUPS.map(([, r]) => r), ...TYPES.map(([, r]) => r), ...CANT.map(([r]) => r), ...HOLIDAYS.map(([r]) => r),
+      /\b(share|percent(age)?|proportion|%|how much of)\b/, /\b(\d+|two|three|five|ten|twenty) years ago\b/, /\b(financial year|fy)\b/,
+      /\b(average|avg)\b/, ...(matched.period ? [/\b(summer|autumn|fall|winter|spring)\b/] : []), ...(choices.measure === "built" ? [/\bnew\b/] : [])];
     for (const re of used) rest = rest.replace(new RegExp(re.source, "g"), " ");
     const unused = rest.replace(/[^a-z0-9$' -]/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w));
-    return { choices, matched, missed, unused: [...new Set(unused)], outside: outside ? outside[0] : null };
+    return { choices, matched, missed, unused: [...new Set(unused)], outside: outside ? outside[0] : null,
+      cant: cant ? { what: cant[1], page: cant[2], href: cant[3] } : null };
   }
 
   const api = { read, period };
