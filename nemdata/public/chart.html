@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a chart · NEM 2050 explorer</title>
+<!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
+<meta name="description" content="Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.">
+<meta property="og:site_name" content="NEM 2050 explorer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Make a chart · NEM 2050 explorer">
+<meta property="og:description" content="Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.">
+<meta property="og:url" content="https://nemdata.gencost2050.au/chart">
+<meta property="og:image" content="https://nemdata.gencost2050.au/data/img/day/latest.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Output by fuel across the NEM on the latest complete day, from AEMO's records">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /shared meta -->
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
+<script src="/assets/chart-read.js" defer></script>
+<script src="/assets/chart.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<!-- shared header: written by scripts/shared_chrome.py; edit it there -->
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="https://gencost2050.au/">The 2050 answer</a></li>
+          <li><a href="https://gencost2050.au/sliders.html">Try it</a></li>
+          <li><a href="https://gencost2050.au/reality-check.html">Against the real world</a></li>
+          <li><a href="https://nemdata.gencost2050.au/" aria-current="page">Today's grid</a></li>
+          <li><a href="https://gencost2050.au/#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <nav class="grid-nav" aria-label="Today's grid">
+    <ul class="wrap">
+        <li><a href="/">Right now</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links">Power flows</a></li>
+        <li><a href="/bids">Bids</a></li>
+        <li><a href="/record">What's built</a></li>
+    </ul>
+  </nav>
+</header>
+<!-- /shared header -->
+<main class="wrap">
+  <section class="makechart">
+    <h1>Make a chart</h1>
+    <p class="lead">Type what you'd like to see, or set the choices below. Charts are drawn from AEMO's records as the rest of this site publishes them.</p>
+    <form id="ask-form" class="askform" role="search">
+      <label for="ask">What would you like to see?</label>
+      <div class="askrow">
+        <input type="text" id="ask" maxlength="200" autocomplete="off" placeholder="For example: wind in South Australia each year">
+        <button type="submit">Draw it</button>
+      </div>
+      <p class="muted" id="read-as" role="status">What you type is read in your browser by fixed rules and isn't sent anywhere.</p>
+    </form>
+    <fieldset class="choices">
+      <legend>Read as</legend>
+      <label>Measure <select id="c-measure"></select></label>
+      <label>Region <select id="c-region"></select></label>
+      <label id="c-fuel-row">Fuel or kind <select id="c-fuel"></select></label>
+      <label>From <input type="date" id="c-from"></label>
+      <label>To <input type="date" id="c-to"></label>
+      <label>Time of day <select id="c-time"></select></label>
+      <label>Grouping <select id="c-group"></select></label>
+      <label>Chart type <select id="c-type"></select></label>
+      <p class="muted" id="c-last"></p>
+    </fieldset>
+    <p class="datenote" id="chart-notes" role="status" hidden></p>
+    <p class="muted" id="chart-status" role="status">Loading…</p>
+    <noscript><p>This page needs JavaScript to draw its charts. The data files are under <a href="/publish">What we publish</a>.</p></noscript>
+    <figure class="daychart" id="figure" hidden>
+      <figcaption class="charttitle" id="chart-title"></figcaption>
+      <svg id="chart" viewBox="0 0 960 400" role="img" aria-labelledby="chart-summary"></svg>
+      <div class="chartfoot">
+        <ul class="legend" id="key"></ul>
+        <div class="timepick">
+          <label for="point-t">Point</label>
+          <input type="range" id="point-t" min="0" max="0" step="1" value="0">
+        </div>
+        <div class="pointbox">
+          <table class="pointtable">
+            <caption id="point-caption"></caption>
+            <thead><tr><th scope="col">Series</th><th scope="col" class="num">Figure</th></tr></thead>
+            <tbody id="point-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </figure>
+    <details class="howto" id="chart-howto">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="chart-howto-now"></span></li>
+      </ol>
+    </details>
+    <p class="muted" id="chart-summary"></p>
+    <p class="download"><a id="chart-csv" href="#chart">Download these figures (CSV)</a></p>
+    <div class="sharebox">
+      <label for="share">Link to this chart</label>
+      <div class="askrow"><input type="text" id="share" readonly><button type="button" id="copy-link">Copy link</button></div>
+    </div>
+    <details>
+      <summary>Data and method</summary>
+      <p>Charts over days, months and years come from daily summaries of the data site's price and day files (<span class="mono">/data/summary/&lt;region&gt;/&lt;year&gt;.json</span>), so they match its other charts. 5-minute and hour-by-hour detail, and times of day, come from the day files themselves, for 31 days at most; today's from AEMO's first figures. Who set the price comes from the monthly records on the price-setter page, and what's built from the record page. Prices go back to July 2009; output and demand to November 2010; rooftop solar to August 2016. The NEM's figures add up the five regions, with prices weighted by demand.</p>
+      <p>Fixed rules read the words you type; they can't yet use conditions such as "when the wind was low". Nothing you type is sent anywhere or kept.</p>
+    </details>
+  </section>
+</main>
+
+<!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <p class="updated" id="updated" data-src="/data/status.json"></p>
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+    <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
+  </div>
+</footer>
+<!-- /shared footer -->
+</div>
+</body>
+</html>
