@@ -109,15 +109,16 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html", "publish.html",
-                                                   "record.html", "setters.html", "stats.html"])
+        self.assertEqual([p.name for p in pages], ["404.html", "ask.html", "bids.html", "index.html", "links.html", "offers.html", "prices.html",
+                                                   "publish.html", "record.html", "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
             self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
-                   "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"]}.get(p.name, [])
+                   "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"],
+                   "ask.html": ["names.js", "ask-core.js", "ask.js"]}.get(p.name, [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in ["nav.js"] + own], p.name)
             # The explorer's phone menu: one Menu button that controls the site menu.
             self.assertIn('<button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">', html, p.name)
@@ -146,8 +147,8 @@ class Pages(unittest.TestCase):
             self.assertNotIn('id="credit"', html, p.name)
 
     def test_every_page_has_the_same_menu(self):
-        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/bids"', 'href="/publish"', 'href="https://gencost2050.au/"']
-        labels = ["Right now", "Prices", "Power flows", "Bids", "What we publish", "The explorer"]
+        menu = ['href="/"', 'href="/prices"', 'href="/links"', 'href="/bids"', 'href="/ask"', 'href="/publish"', 'href="https://gencost2050.au/"']
+        labels = ["Right now", "Prices", "Power flows", "Bids", "Ask", "What we publish", "The explorer"]
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
@@ -276,7 +277,8 @@ process.stdout.write(JSON.stringify([
         for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
                      "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json",
                      "/data/setters/&lt;month&gt;.json", "/data/setters/series.json", "/data/record/built.json", "/data/record/running.json",
-                     "/data/record/stopped.json"):
+                     "/data/record/stopped.json", "/data/ask/region/", "/data/ask/link/", "/data/ask/stations/", "/data/ask/fleet.json",
+                     "/data/ask/index.json"):
             self.assertIn(name, html)
         for words in ("raw tables", "Bids", "no cookies", "120 files a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)

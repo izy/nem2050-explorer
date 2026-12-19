@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask a question · NEM 2050 explorer</title>
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/names.js" defer></script>
+<script src="/assets/ask-core.js" defer></script>
+<script src="/assets/ask.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="/">NEM 2050 explorer<span class="brand-note">AEMO data</span></a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="/">Right now</a></li>
+          <li><a href="/prices">Prices</a></li>
+          <li><a href="/links">Power flows</a></li>
+          <li><a href="/bids">Bids</a></li>
+          <li><a href="/ask" aria-current="page">Ask</a></li>
+          <li><a href="/publish">What we publish</a></li>
+          <li><a href="https://gencost2050.au/">The explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h1>Ask a question</h1>
+    <p class="lead">Six questions about the grid, answered from AEMO's records.</p>
+    <p class="muted">Pick a question and its settings. The answer is worked out in your browser from our ready-made tables of AEMO's figures; nothing you pick is sent anywhere or kept.</p>
+    <noscript><p>This page needs JavaScript to work out its answers. The tables are under <a href="/data/ask/index.json">/data/ask/</a>.</p></noscript>
+
+    <form class="askform" id="ask" novalidate>
+      <div class="askfield askwide"><label for="q-type">Question</label><select id="q-type"></select></div>
+      <div class="askfield" id="f-region"><label for="q-region">Region</label><select id="q-region"></select></div>
+      <div class="askfield" id="f-source"><label for="q-source">Output of</label><select id="q-source"></select></div>
+      <div class="askfield" id="f-dir"><label for="q-dir">was</label><select id="q-dir"><option value="below">below</option><option value="above">at or above</option></select></div>
+      <div class="askfield" id="f-pct"><label for="q-pct">Share (0 to 100%)</label><input type="number" id="q-pct" min="0" max="100" step="1" value="10" inputmode="numeric"></div>
+      <div class="askfield" id="f-base"><label for="q-base">of</label><select id="q-base"><option value="capacity">their capacity</option><option value="demand">the region's demand</option></select></div>
+      <div class="askfield" id="f-link"><label for="q-link">Interconnector</label><select id="q-link"></select></div>
+      <div class="askfield" id="f-sregion"><label for="q-sregion">Region</label><select id="q-sregion"></select></div>
+      <div class="askfield askwide" id="f-station"><label for="q-station">Power station</label><select id="q-station"></select></div>
+      <div class="askfield" id="f-year"><label for="q-year">Year</label><select id="q-year"></select></div>
+      <div class="askfield" id="f-pkind"><label for="q-pkind">Period</label><select id="q-pkind"><option value="year">A calendar year</option><option value="fy">A financial year</option><option value="month">A month</option><option value="last12">The last 12 months</option></select></div>
+      <div class="askfield" id="f-period"><label for="q-period">Which</label><select id="q-period"></select></div>
+    </form>
+
+    <div class="answer" id="answer">
+      <p class="lead" id="a-sentence" aria-live="polite">Loading…</p>
+      <table class="pointtable" id="a-table" hidden>
+        <caption>The figures</caption>
+        <tbody id="a-rows"></tbody>
+      </table>
+      <p class="pointnote muted" id="a-note" hidden></p>
+      <p class="muted" id="a-data"></p>
+      <p id="a-linkp" hidden><a id="a-link" href="/">See the chart</a></p>
+      <details id="a-how">
+        <summary>How it's worked out</summary>
+        <p id="a-def"></p>
+        <p class="muted" id="a-files"></p>
+        <p class="muted" id="a-credit"></p>
+      </details>
+    </div>
+
+    <details>
+      <summary>What this can and can't answer</summary>
+      <p>Six fixed questions for now. Each is answered from tables we work out each morning from AEMO's records, so any setting you pick gives an answer at once, and the figures match the site's charts. The day-by-day figures begin in November 2010, when AEMO's 5-minute records of each power station's output begin; prices go back to July 2009.</p>
+      <p>A figure shown beside a price says nothing about what caused either. Times are NEM time (AEST, no daylight saving).</p>
+      <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</div>
+</body>
+</html>

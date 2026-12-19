@@ -440,10 +440,34 @@ def main(argv=None) -> int:
     p.add_argument("--stats", action="store_true", help="build the unit and company statistics from the bid files instead")
     p.add_argument("--setters", action="store_true", help="add up who set the price (scripts/display/setters.py) instead")
     p.add_argument("--record", action="store_true", help="build the record for the reality check (scripts/display/record.py) instead")
+    p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.ask:
+        from display import ask
+
+        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+        if not key or not secret:
+            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        site = r2.R2Bucket(key, secret, bucket=build.SITE_BUCKET)
+        if a.check:
+            from display import ask_check
+
+            seed = a.seed or int(datetime.now().timestamp())
+            res = ask_check.check(read, site, a.store, a.check, seed)
+            print(f"the question box: {res['checked']} random questions answered from the tables and from AEMO's raw tables (seed {seed}): "
+                  f"{res['matched']} give the same answer" + (f"; differing: {', '.join(res['differing'])}" if res["differing"] else ""))
+            os.makedirs(a.out, exist_ok=True)
+            with open(os.path.join(a.out, "ask-check.json"), "w") as fh:
+                json.dump(res, fh, indent=1)
+            return 0 if res["checked"] and res["matched"] == res["checked"] else 2
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = ask.run(read, site, a.store, a.out, months)
+        print(f"the question box: {len(rec['months'])} months; {rec['region_files']} region-years and {rec['link_files']} link-years written "
+              f"({rec['bytes_written'] / 1e6:.2f} MB); {rec['caps']} price caps; index: {rec['index']}")
+        return 0
     if a.check:
         from display import bids_check
 
