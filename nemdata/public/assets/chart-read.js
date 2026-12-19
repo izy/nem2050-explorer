@@ -13,6 +13,7 @@
   const NEM = /\b(nem|national(?: electricity market)?|australia(?:-wide)?|the (whole )?grid|east coast|all regions combined|overall)\b/;
   // Fuels: the summaries' keys, with the everyday words for each.
   const FUELS = [
+    ["renewables", /\b(renewables?|renewable energy|clean energy|green energy)\b/],
     ["rooftop", /\b(rooftop|roof-top|home|household|small[- ]scale|residential) solar\b|\bsolar (on|from) (roofs|rooftops|homes)\b|\brooftop\b/],
     ["solar", /\b(solar farms?|grid[- ]scale solar|utility[- ]scale solar|large[- ]scale solar|solar)\b/],
     ["wind", /\bwind( farms?| power| generation| output)?\b/], ["coal", /\b(coal|black coal|brown coal)\b/],
@@ -32,7 +33,7 @@
     ["price_avg", /\b(plain|simple|unweighted|straight) (average )?(prices?|average)\b/],
     ["demand_max", /\b(peak|highest|maximum|max|record) (demand|load|consumption)\b/],
     ["demand_mwh", /\b(energy|electricity|power) (used|consumed|use|consumption)\b|\bhow much (electricity|power|energy) (did|was|is|does)\b.*\b(use|used|consume)/],
-    ["imports", /\b(imports?|exports?|imported|exported|net imports?)\b/],
+    ["imports", /\b(import|export)(s|ed|ing|er|ers)?\b|\bnet imports?\b/],
     ["mix", /\b(mix|generation mix|fuel mix|energy mix|where .* (power|electricity) comes? from|sources? of (power|electricity)|by fuel|each fuel|every fuel|all fuels)\b/],
     ["demand_avg", /\b(demand|load|consumption|usage)\b/],
     ["price", /\b(prices?|cost(s|ly)?|wholesale|spot|expensive|cheap(er|est)?|\$\/mwh)\b/],
@@ -71,6 +72,9 @@
     }
     if ((m = t.match(/\bfy\s*(?:20)?(\d{2})\b/))) return { ...fy(2000 + Number(m[1])), label: m[0] };
     if ((m = t.match(/\b(?:from|between|since)\s+(20\d{2}|19\d{2})\s*(?:to|and|until|-|–)\s*(20\d{2})\b/))) {
+      return { from: iso(Number(m[1]), 1, 1), to: iso(Number(m[2]), 12, 31) > today ? yesterday : iso(Number(m[2]), 12, 31), label: m[0] };
+    }
+    if ((m = t.match(/\b(20\d{2})\s*(?:to|until|through|-|–)\s*(20\d{2})\b/)) && Number(m[2]) > Number(m[1])) {
       return { from: iso(Number(m[1]), 1, 1), to: iso(Number(m[2]), 12, 31) > today ? yesterday : iso(Number(m[2]), 12, 31), label: m[0] };
     }
     if ((m = t.match(/\bsince\s+(20\d{2}|19\d{2})\b/))) return { from: iso(Number(m[1]), 1, 1), to: yesterday, label: m[0] };
@@ -134,6 +138,13 @@
   ];
   const TYPES = [["hist", /\b(how often|distribution|histogram|spread|frequency)\b/], ["compare", /\b(compare|comparison|versus|vs\.?|against)\b/]];
 
+  // Words that carry no choice of their own.
+  const STOP = new Set(("a an the of in on at to for by from and or with is was were are be been do does did show me chart graph plot draw " +
+    "what how much many which where who whats there it its this that these those i want see give tell about over during per each " +
+    "every last past since than then all any some much more most less most often time times often between like as up down please " +
+    "can could would has have had get got make made year years month months day days week weeks grid power electricity market " +
+    "whole across total").split(" "));
+
   function read(text, today) {
     const t = ` ${String(text || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim()} `;
     const matched = {}, choices = {};
@@ -164,10 +175,18 @@
     if (group) hit("group", group[0], t.match(group[1])[0].trim());
     const type = TYPES.find(([, re]) => re.test(t));
     if (type) hit("type", type[0], t.match(type[1])[0].trim());
-    // What wasn't used: conditions ("when the wind was low") can't be read by rules.
+    // What wasn't used: conditions ("when the wind was low") can't be read by rules; places outside the NEM aren't in
+    // AEMO's records here; and any other word left over once every matched phrase is taken out is listed.
     const missed = [];
     if (/\b(when|while|whenever|if) (the )?\w+ (was|were|is|are)\b/.test(t)) missed.push("conditions such as \"when the wind was low\"");
-    return { choices, matched, missed };
+    const outside = t.match(/\b(wa|western australia|perth|nt|northern territory|darwin|new zealand)\b/);
+    let rest = t;
+    if (matched.period) rest = rest.replace(String(matched.period).toLowerCase(), " ");
+    const used = [...REGIONS.map(([, r]) => r), ALL_REGIONS, NEM, ...FUELS.map(([, r]) => r), ...MEASURES.map(([, r]) => r),
+      ...TIMES.map(([, r]) => r), ...GROUPS.map(([, r]) => r), ...TYPES.map(([, r]) => r), /\b(share|percent(age)?|proportion|%|how much of)\b/];
+    for (const re of used) rest = rest.replace(new RegExp(re.source, "g"), " ");
+    const unused = rest.replace(/[^a-z0-9$' -]/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w));
+    return { choices, matched, missed, unused: [...new Set(unused)], outside: outside ? outside[0] : null };
   }
 
   const api = { read, period };
