@@ -46,6 +46,7 @@ const isMonth = (s) => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s
 const lastOfMonth = (m) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
 const nextMonth = (m) => { const d = new Date(`${m}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 7); };
 // The time an interval ends, from its number in the day (0 is the 5 minutes ending 00:05).
+const lastWith = (a) => { for (let i = (a || []).length - 1; i >= 0; i--) if (a[i] != null) return i; return -1; };
 const ending = (i, minutes = 5) => { const t = (i + 1) * minutes; return t >= 1440 ? "24:00" : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
 class AskError extends Error {}
@@ -120,8 +121,20 @@ tool("prices", "Wholesale prices",
     const months = [];
     for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonth(m)) months.push(m);
     if (months.length > 240) throw new AskError("Ask for at most 20 years at a time.");
-    const files = await Promise.all(months.map((m) => read(env, `price/${r}/${m}.json`, seen)));
     const daily = [];
+    if (months.length > 36) {  // over three years: the yearly summaries, one file a year, hold the same daily figures
+      const years = [...new Set(months.map((m) => m.slice(0, 4)))];
+      const docs = await Promise.all(years.map((y) => read(env, `summary/${r}/${y}.json`, seen)));
+      docs.forEach((f) => {
+        if (!f) return;
+        f.dates.forEach((d, i) => {
+          if (d < from || d > to || f.price_weighted[i] == null) return;
+          daily.push({ date: d, weighted: f.price_weighted[i], energy: f.price_energy[i], average: f.price_avg[i], highest: f.price_high[i], lowest: f.price_low[i],
+            below_0: f.below_0 ? f.below_0[i] : null, at_or_below_0: f.at_or_below_0 ? f.at_or_below_0[i] : null });
+        });
+      });
+    }
+    const files = months.length > 36 ? [] : await Promise.all(months.map((m) => read(env, `price/${r}/${m}.json`, seen)));
     files.forEach((f) => {
       if (!f) return;
       for (let i = 0; i < f.days; i++) {
@@ -184,7 +197,7 @@ tool("day_on_the_grid", "A day on the grid",
     }
     const prices = d.price.filter((v) => v != null);
     return {
-      answer: { region: REGIONS[r], date, live_so_far: live ? `to ${ending(n - 1)}, as AEMO first publishes it` : false,
+      answer: { region: REGIONS[r], date, live_so_far: live ? `to ${ending(lastWith(d.price))}, as AEMO first publishes it` : false,
         energy_mwh: { ...fuels, ...(roof != null ? { rooftop: roof } : {}) }, share_of_generation_pct: share,
         price: { average: r2(sum(prices) / prices.length), highest: at(d.price, (a, b) => a > b), lowest: at(d.price, (a, b) => a < b) },
         demand: { average: r1(sum(d.demand.filter((v) => v != null)) / d.demand.filter((v) => v != null).length), highest: at(d.demand, (a, b) => a > b) },
@@ -235,7 +248,7 @@ tool("power_flows", "Power flows between regions",
       hours.push({ hour_ending: ending(h * 12 + 11), flow: s(f), export_limit: s(d.export_limit), import_limit: s(d.import_limit), price_from: s(d.price_from), price_to: s(d.price_to) });
     }
     return {
-      answer: { interconnector: key, from, to, date, live_so_far: live ? `to ${ending(n - 1)}, as AEMO first publishes it` : false,
+      answer: { interconnector: key, from, to, date, live_so_far: live ? `to ${ending(lastWith(f))}, as AEMO first publishes it` : false,
         [`hours_${d.from}_to_${d.to}`]: hrs(fwd.length), [`hours_${d.to}_to_${d.from}`]: hrs(back.length),
         [`mwh_${d.from}_to_${d.to}`]: r1(sum(fwd) / 12), [`mwh_${d.to}_to_${d.from}`]: r1(-sum(back) / 12),
         largest_flow_mw: { [`${d.from}_to_${d.to}`]: fwd.length ? Math.max(...fwd) : 0, [`${d.to}_to_${d.from}`]: back.length ? -Math.min(...back) : 0 },
@@ -252,7 +265,8 @@ tool("power_flows", "Power flows between regions",
   });
 
 tool("search", "Find a unit, station or company",
-  "Find generating and storage units by AEMO unit code, station name or the company AEMO lists for them. Returns each unit's code, station, "
+  "Find units that make offers in AEMO's market (generators, batteries and some loads) by AEMO unit code, station name or the company AEMO "
+  + "lists for them; small units that don't make offers aren't listed. Returns each unit's code, station, "
   + "region, fuel, kind and months of bids on hand, in alphabetical order (no ranking). Use a unit code from here with unit_bids.",
   { query: { type: "string", description: "Part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01'." } },
   ["query"], async (env, args, seen) => {

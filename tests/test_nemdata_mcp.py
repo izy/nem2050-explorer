@@ -33,12 +33,19 @@ const objects = {
     avg5: arr(30, () => 90), max5: arr(30, (i) => (i === 4 ? 15000 : 300)), min5: arr(30, (i) => (i === 7 ? -1000 : -10)), below_0: arr(30, () => 2.88 * 10), at_or_below_0: arr(30, () => 30) },
   "price/sa/2026-10.json": { first_day: "2026-10-01", days: 31, built_at: "b0", weighted: arr(31, () => 50), energy: arr(31, () => 1000),
     avg5: arr(31, () => 50), max5: arr(31, () => 100), min5: arr(31, () => 0), below_0: arr(31, () => 0), at_or_below_0: arr(31, () => 0) },
+  // The yearly summary holds the same daily prices as the month files (for periods over three years).
+  "summary/sa/2026.json": { built_at: "y1", dates: [...arr(31, (i) => `2026-10-${String(i + 1).padStart(2, "0")}`), ...arr(30, (i) => `2026-11-${String(i + 1).padStart(2, "0")}`)],
+    price_weighted: [...arr(31, () => 50), ...arr(30, (i) => (i === 1 ? 200 : 100))], price_energy: [...arr(31, () => 1000), ...arr(30, (i) => (i === 1 ? 3000 : 1000))],
+    price_avg: [...arr(31, () => 50), ...arr(30, () => 90)], price_high: [...arr(31, () => 100), ...arr(30, (i) => (i === 4 ? 15000 : 300))],
+    price_low: [...arr(31, () => 0), ...arr(30, (i) => (i === 7 ? -1000 : -10))], below_0: [...arr(31, () => 0), ...arr(30, () => 28.8)] },
   "day/sa/2026-12-17.json": { built_at: "d1", price: arr(288, (i) => (i === 200 ? 500 : 100)), demand: arr(288, (i) => (i === 220 ? 2500 : 1500)),
     net_imports: arr(288, () => 120), charging: arr(288, () => -24),
     output: { coal: arr(288, () => 0), gas: arr(288, () => 600), hydro: arr(288, () => 0), wind: arr(288, () => 600), solar: arr(288, () => 0), battery: arr(288, () => 0), other: arr(288, () => 0) },
     rooftop_solar: { interval_minutes: 30, mw: arr(48, () => 240) }, notes: [] },
-  [`live/day/sa/${today}.json`]: { built_at: "l1", price: arr(100, () => 80), demand: arr(100, () => 1400), net_imports: arr(100, () => 0), charging: arr(100, () => 0),
-    output: { gas: arr(100, () => 700), wind: arr(100, () => 700) }, rooftop_solar: null, notes: [] },
+  // Today so far: the day's 288 places, figures in the first 100.
+  [`live/day/sa/${today}.json`]: { built_at: "l1", price: arr(288, (i) => (i < 100 ? 80 : null)), demand: arr(288, (i) => (i < 100 ? 1400 : null)),
+    net_imports: arr(288, (i) => (i < 100 ? 0 : null)), charging: arr(288, (i) => (i < 100 ? 0 : null)),
+    output: { gas: arr(288, (i) => (i < 100 ? 700 : null)), wind: arr(288, (i) => (i < 100 ? 700 : null)) }, rooftop_solar: null, notes: [] },
   // Flow 300 MW towards SA for the first 12 hours (at the 300 MW limit for 6 of them), 200 MW back for the rest.
   "link/v-sa/2026-12-17.json": { built_at: "k1", from: "VIC1", to: "SA1", flow: arr(288, (i) => (i < 144 ? 300 : -200)),
     export_limit: arr(288, (i) => (i < 72 ? 300 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
@@ -81,6 +88,7 @@ out.calls = {
   whats_available: await call("whats_available", {}),
   prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
   prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
+  prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
@@ -173,6 +181,9 @@ class Mcp(unittest.TestCase):
         m = self.c["prices_months"]["answer"]
         self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
         self.assertEqual(m["rows"][0]["weighted"], 50)
+        y = self.c["prices_years"]["answer"]
+        self.assertEqual(y["rows"], m["rows"], "over three years, from the yearly summaries: the same figures")
+        self.assertEqual([f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]][-1], "/data/summary/sa/2026.json")
 
     def test_a_day_on_the_grid(self):
         d = self.c["day"]["answer"]
