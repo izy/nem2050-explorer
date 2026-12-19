@@ -3,6 +3,12 @@
   "corrections": [
     {
       "date": "2026-12-19",
+      "page": "The grid, Units and companies, Who set the price, What's built, Make a chart",
+      "what": "One 44 MW Queensland station is now counted as gas rather than other: AEMO's genset record gives its fuel as landfill biogas methane, but AEMO's registration list gives waste coal mine gas and AEMO's quarterly reports count it as gas. Queensland's gas output rises, and its other output falls, by about 12 to 15 MW on average; every month has been rebuilt.",
+      "why": "Found by the independent review of the data before launch: NEM gas output ran about 14 MW below AEMO's quarterly report."
+    },
+    {
+      "date": "2026-12-19",
       "page": "The grid, Power flows, A unit's bids, Units and companies, What's built",
       "what": "During AEMO's interventions in the market (54,182 five-minute intervals since 2009, most of them from September 2017 to February 2020), net imports, interconnector flows and limits, units' dispatch targets on the bid pages, the statistics added up from those targets, and curtailment now come from AEMO's physical (intervention) run, which is what was dispatched. Prices still come from AEMO's pricing run. The 46 months with an intervention have been rebuilt.",
       "why": "Found by the independent review of the data before launch: these figures came from the pricing run, which during an intervention describes a dispatch that didn't take place."
