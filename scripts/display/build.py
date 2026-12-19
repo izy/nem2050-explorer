@@ -94,7 +94,7 @@ WITHHELD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", 
 TIME_NOTE = "NEM time (AEST, no daylight saving)"
 SOURCE = ("AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM, DISPATCH_UNIT_SCADA, ROOFTOP_PV_ACTUAL; "
           "registration: DUDETAILSUMMARY, DUALLOC, GENUNITS")
-PRICE_SOURCE = "AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM; before 1 October 2021 also TRADINGPRICE, TRADINGREGIONSUM"
+PRICE_SOURCE = "AEMO NEMWEB: DISPATCHPRICE, DISPATCHREGIONSUM"
 LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES, DISPATCHPRICE; MARKET_CONFIG INTERCONNECTOR"
 PRICE_LICENCE = ("Prices and demand are AEMO's figures as published; the daily averages and the prices weighted by "
                  "demand are our sums of them, under CC BY 4.0.")
@@ -634,11 +634,10 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
     root = os.path.abspath(store_dir)
     if not (has_table(root, "DISPATCHPRICE") and has_table(root, "DISPATCHREGIONSUM")):
         return {}, []
-    trading = has_table(root, "TRADINGPRICE") and has_table(root, "TRADINGREGIONSUM")
     con = duckdb.connect()
     con.execute("CREATE TABLE days (day DATE)")
     con.executemany("INSERT INTO days VALUES (?)", [(d,) for d in days])
-    rows = con.execute(price_sql(root, trading)).fetchall()
+    rows = con.execute(price_sql(root, False)).fetchall()  # the half-hourly settlement sums aren't used (see below)
     cols = [d[0] for d in con.description]
     got = {(r[cols.index("region")], r[cols.index("day")]): dict(zip(cols, r)) for r in rows}
     files, skipped = {}, []
@@ -652,16 +651,15 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
             complete = 0
             for d in mdays:
                 rec = got.get((region, d))
-                before = d < FIVE_MINUTE_SETTLEMENT
                 why = None
                 if not rec or rec["n5"] != 288:
                     why = f"{rec['n5'] if rec else 0} of 288 price and demand intervals"
-                elif before and rec["n30"] != 48:
-                    why = f"{rec['n30'] or 0} of 48 half-hourly settlement intervals"
                 if why:
                     skipped.append({"kind": "price", "region": short, "day": d.isoformat(), "why": why})
                     continue
-                pe, e = (rec["pe30"], rec["e30"]) if before else (rec["pe5"], rec["e5"])
+                # Each 5-minute price weighted by that interval's native demand, as the AER weights it, throughout (its
+                # monthly figures before five-minute settlement match these to the cent, not the half-hourly ones).
+                pe, e = rec["pe5"], rec["e5"]
                 i = d.day - 1
                 arr["avg5"][i], arr["max5"][i], arr["min5"][i] = r2(rec["avg5"]), r2(rec["max5"]), r2(rec["min5"])
                 arr["weighted"][i], arr["energy"][i] = (r2(pe / e) if e else None), r1(e)
@@ -673,8 +671,10 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
                 "region": region, "month": month, "first_day": first.isoformat(), "days": n, "time": TIME_NOTE, **arr,
                 "units": "$/MWh, except energy in MWh and below_0 and at_or_below_0 in 5-minute intervals",
                 "method": ("avg5, max5 and min5: the day's plain average, highest and lowest 5-minute price. weighted: the day's "
-                           "settlement price weighted by native demand, as the AER and AEMO weight it (AEMO's INITIALSUPPLY plus "
-                           "TOTALINTERMITTENTGENERATION; half-hourly price and demand before 1 October 2021, 5-minute after); "
+                           "price weighted by native demand, as the AER and AEMO weight it (AEMO's INITIALSUPPLY plus "
+                           "TOTALINTERMITTENTGENERATION): each 5-minute price by that interval's demand, before 1 October 2021 too, as the "
+                           "AER does (the market then settled on half-hourly prices, which give a figure usually within a few tenths of a "
+                           "per cent of this); "
                            "energy: the native demand it weights by, in MWh. Over any run of days, the sum of weighted times energy "
                            "divided by the sum of energy is that run's price weighted by demand. below_0 and at_or_below_0: how many "
                            "5-minute prices were below $0, and at or below $0 (AEMO's QED counts the second), on the prices as "

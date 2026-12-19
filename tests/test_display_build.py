@@ -82,7 +82,7 @@ def make_raw(root: str) -> None:
               v(INTERCONNECTORID, REGIONFROM, REGIONTO, LASTCHANGED)""", "INTERCONNECTOR", "snapshot=2026-11")
 
 
-OLD_DAY = "2021-09-30"  # before five-minute settlement: the weighted price uses half-hourly settlement figures
+OLD_DAY = "2021-09-30"  # before five-minute settlement: the weighted price still weights each 5-minute price, as the AER does
 
 
 def make_raw_before_5ms(root: str) -> None:
@@ -96,12 +96,12 @@ def make_raw_before_5ms(root: str) -> None:
         con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
 
     lc = "TIMESTAMP '2021-10-20 00:00:00' AS LASTCHANGED"
-    ivals = f"SELECT TIMESTAMP '{OLD_DAY} 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288) r(i)"
     halfs = f"SELECT i, TIMESTAMP '{OLD_DAY} 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48) r(i)"
     regions = "(VALUES ('NSW1'), ('QLD1'), ('SA1'), ('TAS1'), ('VIC1')) v(reg)"
-    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, 50.0 AS RRP, {lc} FROM ({ivals}), {regions}",
+    ivals = f"SELECT i, TIMESTAMP '{OLD_DAY} 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288) r(i)"
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, CASE WHEN i < 144 THEN 20.0 ELSE 80.0 END AS RRP, {lc} FROM ({ivals}), {regions}",
           "DISPATCHPRICE", "month=2021-09")
-    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, 1000.0 AS TOTALDEMAND, 0.0 AS NETINTERCHANGE, {lc} FROM ({ivals}), {regions}",
+    write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, 0::BIGINT AS INTERVENTION, CASE WHEN i < 144 THEN 1000.0 ELSE 3000.0 END AS TOTALDEMAND, 0.0 AS NETINTERCHANGE, {lc} FROM ({ivals}), {regions}",
           "DISPATCHREGIONSUM", "month=2021-09")
     write(f"SELECT t AS SETTLEMENTDATE, reg AS REGIONID, CASE WHEN i < 24 THEN 10.0 ELSE 30.0 END AS RRP, {lc} FROM ({halfs}), {regions}",
           "TRADINGPRICE", "month=2021-09")
@@ -341,7 +341,7 @@ class EarlyDay(unittest.TestCase):
 
 
 class BeforeFiveMinuteSettlement(unittest.TestCase):
-    def test_weighted_price_uses_half_hourly_settlement_figures(self):
+    def test_weighted_price_weights_each_5_minute_price_before_five_minute_settlement_too(self):
         with tempfile.TemporaryDirectory() as t:
             raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
             make_raw_before_5ms(raw.root)
@@ -349,8 +349,9 @@ class BeforeFiveMinuteSettlement(unittest.TestCase):
                             now=datetime(2021, 10, 2, 0, 0, tzinfo=timezone.utc))
             p = json.loads(site.get_bytes("price/nsw/2021-09.json"))
             self.assertEqual(p["avg5"][29], 50.0, "the plain average is of the 5-minute price")
-            # (10 x 1000 x 24 + 30 x 3000 x 24) / (1000 x 24 + 3000 x 24) = 25; energy (24 x 1000 + 24 x 3000) / 2 MWh
-            self.assertEqual((p["weighted"][29], p["energy"][29]), (25.0, 48000.0))
+            # 5-minute: (20 x 1000 x 144 + 80 x 3000 x 144) / (1000 x 144 + 3000 x 144) = 65, as the AER weights it (the
+            # half-hourly settlement tables here would give 25); energy (144 x 1000 + 144 x 3000) / 12 MWh
+            self.assertEqual((p["weighted"][29], p["energy"][29]), (65.0, 48000.0))
             self.assertEqual(rec["written"]["day"], 0, "no unit output, so no day views")
 
     def test_raw_files_leave_out_settlement_tables_after_five_minute_settlement(self):
