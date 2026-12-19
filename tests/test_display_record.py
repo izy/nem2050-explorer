@@ -82,7 +82,13 @@ class Record(unittest.TestCase):
         raw = os.path.join(cls.tmp.name, "raw")
         make_record_raw(raw)
         cls.site = r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
-        cls.rec = record.run(r2.LocalBucket(raw), cls.site, os.path.join(cls.tmp.name, "store"), os.path.join(cls.tmp.name, "out"))
+        seen, add_up = {}, record.add_up
+        record.add_up = lambda *a, **k: seen.setdefault("args", a) and add_up(*a, **k)
+        try:
+            cls.rec = record.run(r2.LocalBucket(raw), cls.site, os.path.join(cls.tmp.name, "store"), os.path.join(cls.tmp.name, "out"))
+        finally:
+            record.add_up = add_up
+        cls.inputs = seen["args"][:4]
         cls.files = {k: json.loads(cls.site.get_bytes(k)) for k in cls.site.list("")}
 
     @classmethod
@@ -125,6 +131,19 @@ class Record(unittest.TestCase):
         fy = r["by_financial_year"]["2011-12"]
         self.assertEqual(fy["brown_coal"]["capacity_factor_pct"], 100.0, "to February 2012, the month before it stopped")
         self.assertEqual(r["by_year"]["2012"]["black_coal"]["capacity_factor_pct"], 60.0, "to August 2012, the last complete month")
+
+    def test_gas_by_technology(self):
+        g = self.files["record/running.json"]["gas_by_technology"]
+        self.assertEqual(g["by_year"]["2012"]["not_listed"]["units"], 1, "the test's peaker isn't in AEMO's list")
+        self.assertEqual(g["by_year"]["2012"]["not_listed"]["capacity_factor_pct"],
+                         self.files["record/running.json"]["by_year"]["2012"]["gas"]["capacity_factor_pct"], "the same figures as gas together")
+        self.assertEqual(g["labels"]["combined_cycle"], "Combined cycle")
+        with_tech = record.add_up(*self.inputs, tech={"PEAK1": "open_cycle"})
+        self.assertEqual(set(with_tech["gas_running"]["year"]["2012"]) - {"_months"}, {"open_cycle"})
+        tech = record.gas_technology()
+        self.assertGreater(len(tech), 50)
+        self.assertEqual(tech.get("AGLSOM"), "open_cycle")
+        self.assertTrue(set(tech.values()) <= set(record.GAS_KINDS))
 
     def test_units_that_stopped(self):
         s = self.files["record/stopped.json"]["units"]

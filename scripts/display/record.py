@@ -121,8 +121,27 @@ def fy(m: str) -> str:
     return f"{start}-{(start + 1) % 100:02d}"
 
 
-def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: datetime, complete: set[str]) -> dict:
-    """The three tables from each unit's months: months[m][duid] = (mwh_out, mwh_in, first_on, last_on, n_on, n)."""
+GAS_TECH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "gas-technology.csv")
+GAS_KINDS = ("combined_cycle", "open_cycle", "steam", "engine", "not_listed")
+GAS_LABELS = {"combined_cycle": "Combined cycle", "open_cycle": "Open cycle (peaking)", "steam": "Gas-fired steam", "engine": "Gas engines",
+              "not_listed": "Not in AEMO's list"}
+
+
+def gas_technology(path: str = GAS_TECH) -> dict[str, str]:
+    """Each gas unit's technology, from AEMO's registration list (data/display/gas-technology.csv)."""
+    import csv
+
+    if not os.path.exists(path):
+        return {}
+    with open(path, newline="") as fh:
+        return {r["duid"].upper(): r["technology"] for r in csv.DictReader(line for line in fh if not line.startswith("#"))}
+
+
+def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: datetime, complete: set[str],
+           tech: dict[str, str] | None = None) -> dict:
+    """The three tables from each unit's months: months[m][duid] = (mwh_out, mwh_in, first_on, last_on, n_on, n). tech: each
+    gas unit's technology (gas_technology()), for the same figures for each gas technology."""
+    tech = tech or {}
     ms = sorted(months)
     first_on, last_on = {}, {}
     for m in ms:
@@ -171,6 +190,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
         hi = None if still else f"{last.year:04d}-{last.month:02d}"
         return [m for m in ms if m > lo and (hi is None or m < hi) and m in complete]
     acc = {per: defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0, 0, set()])) for per in ("year", "fy")}
+    gas_acc = {per: defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0, 0, set()])) for per in ("year", "fy")}
     months_in = {per: defaultdict(set) for per in ("year", "fy")}  # the complete months each period covers
     for d in gens:
         u = units[d]
@@ -183,12 +203,15 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
             hours = month_hours(m)
             for per, key in (("year", m[:4]), ("fy", fy(m))):
                 months_in[per][key].add(m)
-                a = acc[per][key][u["kind"]]
-                a[0] += mwh_out
-                a[1] += cap * hours
-                a[2] += n_on
-                a[3] += int(hours * 12)
-                a[4].add(d)
+                targets = [acc[per][key][u["kind"]]]
+                if u["kind"] == "gas":
+                    targets.append(gas_acc[per][key][tech.get(d.upper(), "not_listed")])
+                for a in targets:
+                    a[0] += mwh_out
+                    a[1] += cap * hours
+                    a[2] += n_on
+                    a[3] += int(hours * 12)
+                    a[4].add(d)
     running = {}
     for per in ("year", "fy"):
         running[per] = {}
@@ -201,6 +224,18 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                                      "units": len(a[4])}
                                  for k, a in sorted(acc[per][key].items(), key=lambda kv: KINDS.index(kv[0]))}
             running[per][key]["_months"] = len(months_in[per][key])
+    gas_running = {}
+    for per in ("year", "fy"):
+        gas_running[per] = {}
+        for key in sorted(gas_acc[per]):
+            hours = sum(month_hours(m) for m in months_in[per][key])
+            gas_running[per][key] = {k: {"capacity_factor_pct": round(100 * a[0] / a[1], 1) if a[1] else None,
+                                         "share_of_time_generating_pct": round(100 * a[2] / a[3], 1) if a[3] else None,
+                                         "energy_gwh": round(a[0] / 1000, 1),
+                                         "average_capacity_mw": round(a[1] / hours, 1) if hours else None,
+                                         "units": len(a[4])}
+                                     for k, a in sorted(gas_acc[per][key].items(), key=lambda kv: GAS_KINDS.index(kv[0]))}
+            gas_running[per][key]["_months"] = len(months_in[per][key])
 
     # The fleet from day to day (the question box's "share of capacity"): each unit from the day it first sent out
     # ON_MW or more until the day after it last did if it has stopped, or until a unit taking over from it starts.
@@ -243,7 +278,7 @@ def add_up(units: dict[str, dict], months: dict[str, dict[str, tuple]], newest: 
                         **({"first_generated": first_on[d].date().isoformat()} if is_new(d) else {})})
     return {"built": {y: {k: round(v, 1) for k, v in sorted(by.items(), key=lambda kv: KINDS.index(kv[0])) if v > 0}
                       for y, by in sorted(built.items())},
-            "built_units": built_units, "running": running, "stopped": stopped, "fleet": dict(fleet),
+            "built_units": built_units, "running": running, "gas_running": gas_running, "stopped": stopped, "fleet": dict(fleet),
             "counts": {"units": len(gens), "took_over": len(took_over), "built": len(built_units), "stopped": len(stopped)}}
 
 
@@ -330,7 +365,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
         print(f"  {m}: {len(rows)} units", flush=True)
     # A month is complete when the newest reading is past its end.
     complete = {m for m in months if newest and datetime.fromisoformat(f"{m}-01") + timedelta(hours=month_hours(m)) <= newest}
-    out = add_up(units, months, newest, complete)
+    out = add_up(units, months, newest, complete, gas_technology())
     first_full = min(complete) if complete else None
     common = {"source": SOURCE, "words": WORDS, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0",
               "time": "NEM time (AEST, no daylight saving)", "kinds": list(KINDS), "labels": LABELS, "built_at": built_at,
@@ -345,7 +380,11 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, now: datetime | 
             "Capacity factor: the energy each kind of plant sent out over its registered capacity times the hours. Share of the "
             "time generating: the share of 5-minute intervals in which a unit sent out 1 MW or more. Only full months of operation "
             "count, from the month after a unit first generated to the month before it last did. Gas is every gas technology "
-            "together."), "first_full_month": first_full, "by_year": out["running"]["year"], "by_financial_year": out["running"]["fy"]},
+            "together; gas_by_technology splits it by each unit's technology in AEMO's registration list (the copy of 19 Dec 2026, "
+            "last saved by AEMO on 20 Dec 2024), and units registered since, or closed before, are 'not in AEMO's list'."),
+            "first_full_month": first_full, "by_year": out["running"]["year"], "by_financial_year": out["running"]["fy"],
+            "gas_by_technology": {"labels": GAS_LABELS, "kinds": list(GAS_KINDS), "source": "AEMO, NEM Registration and Exemption List",
+                                  "by_year": out["gas_running"]["year"], "by_financial_year": out["gas_running"]["fy"]}},
         "record/stopped.json": {**common, "method": (
             f"Units that last sent 1 MW or more to the grid more than {STOPPED_DAYS} days before the newest reading and weren't "
             "taken over by another unit. A unit may be stored away rather than closed. AEMO's records don't say when a plant was "
