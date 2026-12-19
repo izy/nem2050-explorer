@@ -67,7 +67,7 @@ const objects = {
   // towards SA and a zero: 4 hours at the 100 MW limit towards SA, 8 hours held towards Vic, the rest 50 MW towards Vic.
   "link/v-sa/2026-12-16.json": { built_at: "k0", from: "VIC1", to: "SA1",
     flow: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 144 ? 0.3 : i === 145 ? 0 : -50)),
-    export_limit: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
+    export_limit: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 145 ? 0 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
   "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
     hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
     aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] } } },
@@ -172,6 +172,7 @@ out.parse = await rpc("{not json");
 out.get = await rpc(null, { method: "GET" });
 out.batch = await rpc([{ jsonrpc: "2.0", id: 92, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
 out.badParams = await rpc({ jsonrpc: "2.0", id: 94, method: "tools/list", params: [1, 2] });
+out.initNoVersion = await rpc({ jsonrpc: "2.0", id: 95, method: "initialize", params: { capabilities: {} } });
 // The modern era (2026-07-28): no handshake; the version in the header and in _meta; Mcp-Method and Mcp-Name mirrored.
 const M = "2026-07-28", meta = { "io.modelcontextprotocol/protocolVersion": M, "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
 const modern = (method, params, h = {}) => rpc({ jsonrpc: "2.0", id: 100, method, params: { ...params, _meta: { ...meta, ...(params._meta || {}) } } },
@@ -212,12 +213,12 @@ const env2 = { SITE, ASSETS, SCRAPE: SCRAPE2, MCP_ADDRESS, MCP_SESSION, USAGE };
 const ip = { "CF-Connecting-IP": "198.51.100.7" };
 const opened = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { env: env2, headers: ip });
 const sid = opened.session;
-out.sessions = { first: sid, second: (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, { env: env2, headers: ip })).session,
+out.sessions = { first: sid, second: (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }, { env: env2, headers: ip })).session,
   inSession: [] };
 for (let i = 0; i < 3; i++) out.sessions.inSession.push((await rpc({ jsonrpc: "2.0", id: 2, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": sid } })).status);
 out.sessions.limitedBody = (await rpc({ jsonrpc: "2.0", id: 9, method: "ping" }, { env: { ...env2, MCP_ADDRESS: { async limit() { return { success: true }; } } }, headers: { ...ip, "Mcp-Session-Id": sid } })).body;
 out.sessions.newSession = (await rpc({ jsonrpc: "2.0", id: 3, method: "ping" }, { env: env2, headers: { ...ip, "Mcp-Session-Id": out.sessions.second } })).status;
-out.sessions.addressAfter = (await rpc({ jsonrpc: "2.0", id: 4, method: "initialize", params: {} }, { env: env2, headers: ip })).status;
+out.sessions.addressAfter = (await rpc({ jsonrpc: "2.0", id: 4, method: "initialize", params: { protocolVersion: "2025-11-25" } }, { env: env2, headers: ip })).status;
 out.sessions.unknown = await rpc({ jsonrpc: "2.0", id: 5, method: "ping" }, { headers: { "Mcp-Session-Id": "another-session-0001" } });
 out.sessions.forged = (await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { headers: { "Mcp-Session-Id": sid.slice(0, -1) + (sid.endsWith("0") ? "1" : "0") } })).status;
 out.sessions.scrapeUsed = used.scrape;
@@ -261,7 +262,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.r["initOld"]["body"]["result"]["protocolVersion"], "2024-11-05", "an older client's version is kept")
         self.assertEqual(self.r["initOdd"]["body"]["result"]["protocolVersion"], "2025-11-25", "else the newest of the handshake era")
         self.assertEqual((self.r["notified"]["status"], self.r["notified"]["raw"]), (202, ""), "a notification gets 202 and no body")
-        self.assertEqual(self.r["ping"]["body"]["result"], {"resultType": "complete"})
+        self.assertEqual(self.r["ping"]["body"]["result"], {}, "no resultType for clients before 2026-07-28")
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
@@ -364,6 +365,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(h["hours_at_a_limit"], {"towards_SA1": 4, "towards_VIC1": 0}, "never more than the time power flowed that way")
         self.assertEqual(h["hours_held_by_a_limit"], {"towards_SA1": 0, "towards_VIC1": 8}, "a limit below zero: power made to flow towards Vic")
         self.assertIn("within 1 MW of that limit, or past it", self.c["flows_held"]["definitions"]["hours_at_a_limit"])
+        # the zero-flow interval sits at a limit of 0 too, but counts once, as no flow (and not as at a limit)
 
     def test_search_in_alphabetical_order(self):
         s = self.c["search"]["answer"]
@@ -420,6 +422,10 @@ class Mcp(unittest.TestCase):
         self.assertEqual(d["body"]["result"]["supportedVersions"], ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"])
         self.assertEqual(d["body"]["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "nemdata")
         self.assertEqual(m["list"]["body"]["result"]["resultType"], "complete")
+        self.assertEqual((m["list"]["body"]["result"]["ttlMs"], m["list"]["body"]["result"]["cacheScope"]), (3600000, "public"))
+        self.assertNotIn("ttlMs", self.r["list"]["body"]["result"], "earlier clients get the list as before")
+        self.assertNotIn("resultType", self.r["list"]["body"]["result"])
+        self.assertEqual((self.r["initNoVersion"]["status"], self.r["initNoVersion"]["body"]["error"]["code"]), (200, -32602))
         self.assertTrue(all("outputSchema" in t for t in m["list"]["body"]["result"]["tools"]))
         c = m["call"]["body"]["result"]
         self.assertEqual((c["resultType"], c["isError"], c["structuredContent"]["tool"]), ("complete", False, "who_set_the_price"))
@@ -597,3 +603,52 @@ class Purge(unittest.TestCase):
             b.delete(["monthly/sa.json"])
             b.bump()
         self.assertEqual(b.puts, ["price/sa/2026-12.json", "generation.json", ("delete", ("monthly/sa.json",)), "generation.json"])
+
+
+BURST = r"""
+const cache = await import(process.argv[1]);
+const mcp = await import(process.argv[2]);
+const edge = new Map();
+globalThis.caches = { default: { async match(k) { const r = edge.get(k); return r ? r.clone() : undefined; }, async put(k, r) { edge.set(k, r.clone()); } } };
+const reads = {};
+const files = { "generation.json": JSON.stringify({ generation: "g9" }), "version.json": JSON.stringify({ version: "1.3.0" }),
+  "status.json": JSON.stringify({ latest_day: "2026-12-17", built_at: "s" }),
+  "price/sa/2026-11.json": JSON.stringify({ first_day: "2026-11-01", days: 30, avg5: Array(30).fill(90), weighted: Array(30).fill(95), energy: Array(30).fill(1000), max5: Array(30).fill(300), min5: Array(30).fill(-5), below_0: Array(30).fill(10), built_at: "p" }) };
+const env = { SITE: { async get(k) { reads[k] = (reads[k] || 0) + 1; await new Promise((r) => setTimeout(r, 60)); return files[k] ? { text: async () => files[k] } : null; } } };
+const ask = () => mcp.serveMcp(new Request("https://x/mcp", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "prices", arguments: { region: "sa", from: "2026-11-02", to: "2026-11-20" } } }) }), env);
+const t0 = Date.now();
+const answers = await Promise.all(Array.from({ length: 20 }, ask));
+const out = { ms: Date.now() - t0, statuses: [...new Set(answers.map((r) => r.status))], reads };
+// A read that fails: each waiting request then reads for itself.
+cache.forget();
+let calls = 0;
+const flaky = () => cache.shared("k", async () => { calls += 1; await new Promise((r) => setTimeout(r, 30)); if (calls === 1) throw new Error("x"); return "ok"; });
+out.flaky = await Promise.allSettled([flaky(), flaky(), flaky()]).then((rs) => rs.map((r) => r.status === "fulfilled" ? r.value : "failed"));
+out.flakyCalls = calls;
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class ColdBurst(unittest.TestCase):
+    """Twenty requests at once on a fresh Worker read each file once."""
+
+    def test_a_burst_reads_each_file_once(self):
+        run = subprocess.run(["node", "--input-type=module", "-e", BURST, (ROOT / "nemdata" / "src" / "cache.js").as_uri(),
+                              (ROOT / "nemdata" / "src" / "mcp.js").as_uri()], capture_output=True, text=True, timeout=60)
+        self.assertFalse(run.returncode, run.stderr)
+        r = json.loads(run.stdout)
+        self.assertEqual(r["statuses"], [200])
+        self.assertTrue(r["reads"], "the bucket was read")
+        self.assertEqual(set(r["reads"].values()), {1}, f"one read per file for 20 requests: {r['reads']}")
+        self.assertEqual(r["flaky"], ["failed", "ok", "ok"], "when the shared read fails, the others read for themselves")
+        self.assertEqual(r["flakyCalls"], 3)
+
+    def test_the_server_version_is_the_newest_release(self):
+        run = subprocess.run(["node", "--input-type=module", "-e",
+                              "const m = await import(process.argv[1]); process.stdout.write(JSON.stringify([m.SERVER.version, m.RELEASES.at(-1)[0], m.RELEASES.length]));",
+                              (ROOT / "nemdata" / "src" / "mcp.js").as_uri()], capture_output=True, text=True, timeout=60)
+        v, last, n = json.loads(run.stdout)
+        self.assertEqual(v, last)
+        self.assertGreaterEqual(n, 3)
