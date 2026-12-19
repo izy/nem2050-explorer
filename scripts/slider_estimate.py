@@ -24,6 +24,14 @@ collect  copies each stored system's quantities.csv into data/sliders/quantities
 check    the tests: each stored system priced at its own setting gives its solved total cost (to 1e-6),
          the page's sums give the same cost as pricing row by row, and the error on every held-back run.
 page     the estimator's data for the slider page.
+
+Two sliders that aren't prices (batch P14):
+  wind_cap  a limit on new onshore wind (MW, C19's build pace). A stored system is a candidate only if it
+            built no more onshore wind than the limit, so every candidate stays feasible; grids built under
+            each limit are stored for this.
+  weather   another year's weather (C08). The estimate at CSIRO's 2011 weather is scaled by that year's
+            own published change (site.json's C08 cards); held-back runs of other years with other
+            settings measure how far that is from a full run.
 """
 from __future__ import annotations
 
@@ -47,6 +55,30 @@ CANDIDATE_SETS = {"S0": ["S0"], "S1": ["S0", "S1"], "S2": ["S2"], "S3": ["S2", "
 NUCLEAR_TESTED_LOW = 6700000.0   # the nuclear cost slider's tested ends before batch P5 ($/MW)
 NUCLEAR_TESTED_HIGH = 24000000.0
 LIFE_STEPS = ["cap25", "csiro", "by_record", "plus5", "plus10"]
+
+
+WIND_TOLERANCE_MW = 1.0
+
+
+def feasible(sy: dict, setting: dict) -> bool:
+    """A stored system can stand at this setting: under a wind limit, only if it built no more onshore wind."""
+    cap = setting.get("wind_cap")
+    return cap is None or sy["sums"]["regcap"].get("WindOn", 0.0) <= float(cap) + WIND_TOLERANCE_MW
+
+
+def weather_changes() -> dict:
+    """Each weather year's published change from CSIRO's 2011 weather, as a fraction (site.json's C08 cards)."""
+    site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+    c08 = next(a for a in site["assumptions"] if a["id"] == "C08")
+    return {c["case"]: round(c["change_pct"] / 100, 6) for c in c08["cases"] if c["case"].isdigit() and c.get("change_pct") is not None}
+
+
+def weather_factor(setting: dict, changes: dict | None = None) -> float:
+    y = setting.get("weather")
+    if not y or y == "2011":
+        return 1.0
+    changes = changes if changes is not None else weather_changes()
+    return 1.0 + changes[str(y)]
 
 
 def set_of(setting: dict) -> str:
@@ -156,7 +188,7 @@ def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = N
     """The lowest total cost of any stored candidate system at this setting, and which system it is."""
     best, which = None, None
     for cid, sy in systems.items():
-        if sy["role"] != "stored" or cid == leave_out or sy["set"] not in CANDIDATE_SETS[set_of(setting)]:
+        if sy["role"] != "stored" or cid == leave_out or sy["set"] not in CANDIDATE_SETS[set_of(setting)] or not feasible(sy, setting):
             continue
         c = price_sums(book, setting, sy["sums"])
         if best is None or c < best:
@@ -167,7 +199,10 @@ def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = N
 def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, float, str]:
     """The estimate as the page shows it: the cheapest system's total cost, and its cost as CSIRO reports it."""
     total, which = estimate(book, systems, setting, leave_out)
-    return total, reported(book, setting, systems[which]["sums"], total), which
+    if which is None:  # no stored grid stands under this wind limit
+        return None, None, None
+    f = weather_factor(setting)
+    return total * f, reported(book, setting, systems[which]["sums"], total) * f, which
 
 
 def load():
@@ -181,7 +216,12 @@ def cmd_collect(args) -> int:
     book = json.loads(BOOK.read_text())
     QDIR.mkdir(parents=True, exist_ok=True)
     systems, missing = {}, []
+    if args.add:
+        # Keep every system already collected; add only the plan's settings not yet in systems.json.
+        systems = json.loads(SYSTEMS.read_text())["systems"]
     for cid, d in plan["settings"].items():
+        if cid in systems:
+            continue
         if d["role"] == "held_back_published":
             systems[cid] = {k: d[k] for k in ("set", "role", "setting", "source")}
             continue
@@ -269,6 +309,10 @@ def cmd_check(args) -> int:
         # New steps and ends show only once held-back runs on them pass
         if st.get("life") == "by_record":
             by_lever.setdefault("life_by_record", []).append(e)
+        if st.get("wind_cap"):
+            by_lever.setdefault("wind_cap", []).append(e)
+        if st.get("weather"):
+            by_lever.setdefault("weather", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] < NUCLEAR_TESTED_LOW:
             by_lever.setdefault("nuclear_cost_low", []).append(e)
         if st.get("nuclear_cost") and st["nuclear_cost"] > NUCLEAR_TESTED_HIGH:
@@ -409,6 +453,7 @@ def cmd_page(args) -> int:
                           "mix": mix_gwh(read_quantities(DIR / sy["quantities"]))}
                     for cid, sy in data["systems"].items() if sy["role"] == "stored"},
         "real_world": real_world_marks(),
+        "weather": weather_changes(),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
@@ -439,6 +484,7 @@ def main() -> int:
     c = sub.add_parser("collect")
     c.add_argument("--plan", type=Path, default=PLAN)
     c.add_argument("--records", nargs="+", required=True, help="pyomo-records folders, newest first")
+    c.add_argument("--add", action="store_true", help="keep the systems already in systems.json and add the plan's new ones")
     k = sub.add_parser("check")
     k.add_argument("--md", type=Path)
     k.add_argument("--json", type=Path)

@@ -110,6 +110,18 @@
         <div class="sl-track"><input type="range" id="sl-ren" min="-1" max="1" step="0.05"><span class="sl-mark" data-for="sl-ren">CSIRO</span></div>
         <p class="sl-help" id="sl-ren-help"></p>
       </div>
+      <div class="sl-row" id="sl-wind-row" hidden>
+        <label for="sl-wind">How fast wind farms are built</label>
+        <output id="sl-wind-out" for="sl-wind"></output>
+        <div class="sl-track"><input type="range" id="sl-wind" min="0" max="2" step="1"><span class="sl-mark" data-for="sl-wind">CSIRO</span></div>
+        <p class="sl-help">New onshore wind by 2050. CSIRO sets no limit; Renewable 70% builds about 1.8 GW a year.</p>
+      </div>
+      <div class="sl-row" id="sl-weather-row" hidden>
+        <label for="sl-weather">Which year's weather</label>
+        <output id="sl-weather-out" for="sl-weather"></output>
+        <div class="sl-track"><input type="range" id="sl-weather" min="0" max="14" step="1"><span class="sl-mark" data-for="sl-weather">CSIRO</span></div>
+        <p class="sl-help">The sun, wind and demand of one year on record, 2011 to 2025. Another year's effect, measured on its own, is applied to the estimate.</p>
+      </div>
       <p><button type="button" class="button sl-reset" id="sl-reset">Back to CSIRO's settings</button></p>
     </form>
 

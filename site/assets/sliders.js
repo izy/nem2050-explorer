@@ -86,12 +86,21 @@
     return noTarget ? (s.nuclear ? "S3" : "S1") : (s.nuclear ? "S2" : "S0");
   }
 
+  // Under a limit on new onshore wind, a stored grid is a candidate only if it built no more (slider_estimate.feasible).
+  function feasible(sy, s) {
+    return s.wind_cap == null || (sy.sums.regcap.WindOn || 0) <= s.wind_cap + 1;
+  }
+  // Another year's weather scales the estimate by that year's own published change (slider_estimate.weather_factor).
+  function weatherFactor(D, s) {
+    return s.weather && s.weather !== "2011" && D.weather && D.weather[s.weather] != null ? 1 + D.weather[s.weather] : 1;
+  }
+
   function estimate(D, s) {
     const allowed = CANDIDATES[setOf(s)];
     let best = null, which = null;
     for (const id in D.systems) {
       const sy = D.systems[id];
-      if (!allowed.includes(sy.set)) continue;
+      if (!allowed.includes(sy.set) || !feasible(sy, s)) continue;
       const c = price(D, s, sy.sums);
       if (best === null || c < best) { best = c; which = id; }
     }
@@ -105,20 +114,24 @@
 
   function estimateReported(D, s) {
     const e = estimate(D, s);
-    return { cost: e.cost, reported: reported(D, s, D.systems[e.from].sums, e.cost), from: e.from };
+    if (e.from === null) return { cost: null, reported: null, from: null };
+    const f = weatherFactor(D, s);
+    return { cost: e.cost * f, reported: reported(D, s, D.systems[e.from].sums, e.cost) * f, from: e.from };
   }
 
   function sameSetting(a, b) {
     const n = (x) => ({ rate: x.rate != null ? x.rate : 0.07, gas: x.gas != null ? x.gas : null, life: JSON.stringify(x.life || "csiro"),
       carbon: x.carbon != null ? x.carbon : null, nuclear: x.nuclear || null, nuclear_cost: x.nuclear_cost || null,
-      tx: x.tx && x.tx !== 1 ? x.tx : null, renewables: x.renewables || null });
+      tx: x.tx && x.tx !== 1 ? x.tx : null, renewables: x.renewables || null,
+      wind_cap: x.wind_cap || null, weather: x.weather && x.weather !== "2011" ? String(x.weather) : null });
     const p = n(a), q = n(b);
     const close = (u, v) => (u === null || v === null) ? u === v : Math.abs(u - v) <= 1e-9 * Math.max(1, Math.abs(u));
     return close(p.rate, q.rate) && close(p.gas, q.gas) && p.life === q.life && close(p.carbon, q.carbon)
-      && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables);
+      && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables)
+      && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting };
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -128,6 +141,10 @@
     plus5: [{ plus: 5 }, "Every life 5 years longer"], plus10: [{ plus: 10 }, "Every life 10 years longer"] };
   let LIFE = [];  // [setting, words, address key], from the steps the page data allows
   const NUC = { none: null, low: "low", csiro: "csiro", high: "high" };
+  // Wind build pace: no limit (CSIRO), or new onshore wind held to 1.5 or 1.3 GW a year (36 or 31.2 GW by 2050).
+  const WIND = [[null, "No limit", ""], [36000, "1.5 GW a year (36 GW by 2050)", "1.5"], [31200, "1.3 GW a year (31.2 GW by 2050), about the 2021 to 2025 average", "1.3"]];
+  const YEARS = [];
+  for (let y = 2011; y <= 2025; y++) YEARS.push(String(y));
   const CARBON = [];
   for (let c = 0; c <= 510; c += 10) CARBON.push(c);
   for (const c of [35, 40, 316, 517]) if (!CARBON.includes(c)) CARBON.push(c);
@@ -154,10 +171,14 @@
     const base = site.base.average_cost;
     const groups = site.mix_groups.map((g) => g.name);
     const csiro = { "sl-rate": D.scalars.DiscountRate * 100, "sl-gas": gasCsiro, "sl-life": 1, "sl-emis": 0, "sl-nuccost": nucCsiro,
-      "sl-tx": 1, "sl-ren": 0 };
+      "sl-tx": 1, "sl-ren": 0, "sl-wind": 0, "sl-weather": 0 };
     const ready = D.ready || {};
     el("sl-tx-row").hidden = !ready.tx;
     el("sl-ren-row").hidden = !ready.renewables;
+    el("sl-wind-row").hidden = !ready.wind_cap;
+    el("sl-weather-row").hidden = !ready.weather;
+    el("sl-wind").max = WIND.length - 1;
+    el("sl-weather").max = YEARS.length - 1;
     el("sl-emis").min = 0;
     el("sl-emis").max = CARBON.length;
     el("sl-emis").step = 1;
@@ -186,6 +207,10 @@
       if (ready.tx && Math.abs(tx - 1) > 1e-9) s.tx = tx;
       const ren = Number(el("sl-ren").value);
       if (ready.renewables && Math.abs(ren) > 1e-9) s.renewables = ren;
+      const w = WIND[Number(el("sl-wind").value)][0];
+      if (ready.wind_cap && w != null) s.wind_cap = w;
+      const yr = YEARS[Number(el("sl-weather").value)];
+      if (ready.weather && yr !== "2011") s.weather = yr;
       return s;
     }
 
@@ -205,6 +230,8 @@
       if (nucValue() !== "none") { q.set("nuclear", nucValue()); put("nuclear_cost", "sl-nuccost", 0); }
       if (ready.tx) put("tx", "sl-tx", 2);
       if (ready.renewables) put("renewables", "sl-ren", 2);
+      if (ready.wind_cap && Number(el("sl-wind").value) > 0) q.set("wind", WIND[Number(el("sl-wind").value)][2]);
+      if (ready.weather && Number(el("sl-weather").value) > 0) q.set("weather", YEARS[Number(el("sl-weather").value)]);
       const str = q.toString();
       try { history.replaceState(null, "", str ? `?${str}` : location.pathname); } catch (err) { /* a preview frame may refuse */ }
     }
@@ -228,6 +255,10 @@
         if (Number.isFinite(c)) el("sl-emis").value = best + 1;
       }
       if (NUC[q.get("nuclear")] !== undefined && q.get("nuclear")) nucInput(q.get("nuclear")).checked = true;
+      const wi = WIND.findIndex((x) => x[2] && x[2] === q.get("wind"));
+      if (ready.wind_cap && wi > 0) el("sl-wind").value = wi;
+      const yi = YEARS.indexOf(q.get("weather") || "");
+      if (ready.weather && yi > 0) el("sl-weather").value = yi;
     }
 
     function drawMix(mix) {
@@ -265,6 +296,8 @@
       el("sl-emis-out").textContent = s.carbon == null ? "CSIRO's rule: fossil fuels make 30% of power" : `No 30% rule; carbon price $${fmt(s.carbon, 0)} a tonne`;
       el("sl-nuccost-out").textContent = `$${fmt(Number(el("sl-nuccost").value), 0)} per kW`;
       el("sl-tx-out").textContent = `${fmt(Number(el("sl-tx").value), 2)} times CSIRO's`;
+      el("sl-wind-out").textContent = WIND[Number(el("sl-wind").value)][1];
+      el("sl-weather-out").textContent = `${YEARS[Number(el("sl-weather").value)]} weather`;
       const rx = Number(el("sl-ren").value);
       el("sl-ren-out").textContent = Math.abs(rx) < 1e-9 ? "CSIRO's" : rx <= -1 ? "GenCost's lowest" : rx >= 1 ? "GenCost's highest"
         : `${fmt(Math.abs(rx) * 100, 0)}% of the way to GenCost's ${rx < 0 ? "lowest" : "highest"}`;
@@ -276,13 +309,17 @@
         : "Only matters if the first nuclear plants are built.";
       toAddress();
       el("sl-exact").hidden = true;
-      const open = !D.sets_ready || D.sets_ready[setOf(s)] !== false;
+      // The wind pace and weather sliders are checked without nuclear; with it they aren't shown yet.
+      const untested = s.nuclear && (s.wind_cap != null || s.weather);
+      const est0 = untested ? null : estimateReported(D, s);
+      const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
       el("sl-mix-box").hidden = !open;
       if (!open) {
-        show("—", NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
+        show("—", untested ? "The wind build pace and weather year sliders together with the first nuclear plants aren't available yet: they are still being checked."
+          : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }
-      const est = estimateReported(D, s);
+      const est = est0;
       const avg = base * est.reported / D.base_reported;
       const d = avg - base;
       const pct = (est.reported / D.base_reported - 1) * 100;

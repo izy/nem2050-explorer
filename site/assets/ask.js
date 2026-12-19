@@ -73,7 +73,10 @@
     plus10: "every life 10 years longer" };
   const LABEL = { rate: "Cost of borrowing (discount rate)", gas: "Gas price", life: "How long power plants are paid off over",
     carbon: "How emissions are limited", nuclear: "The first nuclear plants", nuclear_cost: "Nuclear build cost",
-    tx: "Cost of new transmission lines", renewables: "Solar, wind and battery build costs" };
+    tx: "Cost of new transmission lines", renewables: "Solar, wind and battery build costs",
+    wind_cap: "How fast wind farms are built", weather: "Which year's weather" };
+  // The wind pace slider's steps (sliders.js WIND), by their address value.
+  const WIND_STEPS = { "1.5": 36000, "1.3": 31200 };
   const NUCLEAR_TESTED_HIGH = 24000;  // $/kW; dearer than this has its own held-back check (slider_estimate.py)
 
   function carbonSteps() {
@@ -88,7 +91,7 @@
     return {
       D, base: site.base.average_cost,
       csiro: { rate: D.scalars.DiscountRate * 100, gas: D.gen[D.levers.gas_technologies[0]].fuel_price, life: "csiro", carbon: null,
-        nuclear: "none", nuclear_cost: D.levers.nuclear_cost_csiro / 1000, tx: 1, renewables: 0 },
+        nuclear: "none", nuclear_cost: D.levers.nuclear_cost_csiro / 1000, tx: 1, renewables: 0, wind_cap: null, weather: "2011" },
       range: { rate: [3, 10, 0.5], gas: [9.34, 17.45, 0.01], nuclear_cost: [nr[0], nr[1], 1], tx: [0.75, 2, 0.05], renewables: [-1, 1, 0.05] },
       carbon: carbonSteps(),
       life: D.life_steps || ["cap25", "csiro", "plus5", "plus10"],
@@ -391,7 +394,7 @@
   }
 
   function same(key, a, b) {
-    if (key === "life" || key === "nuclear") return a === b;
+    if (key === "life" || key === "nuclear" || key === "weather") return a === b;
     if (a === null || b === null) return a === b;
     return Math.abs(a - b) <= (key === "gas" ? 0.005 : key === "nuclear_cost" ? 1 : 1e-9);
   }
@@ -411,6 +414,8 @@
     }
     if (C.ready.tx && !same("tx", s.tx, 1)) q.set("tx", s.tx.toFixed(2));
     if (C.ready.renewables && !same("renewables", s.renewables, 0)) q.set("renewables", s.renewables.toFixed(2));
+    if (C.ready.wind_cap && s.wind_cap != null) q.set("wind", Object.keys(WIND_STEPS).find((k) => WIND_STEPS[k] === s.wind_cap));
+    if (C.ready.weather && s.weather !== "2011") q.set("weather", s.weather);
     return q.toString();
   }
 
@@ -429,11 +434,13 @@
     }
     if (C.ready.tx && n("tx") != null) s.tx = clamp("tx", n("tx"));
     if (C.ready.renewables && n("renewables") != null) s.renewables = clamp("renewables", n("renewables"));
+    if (C.ready.wind_cap && WIND_STEPS[q.get("wind")]) s.wind_cap = WIND_STEPS[q.get("wind")];
+    if (C.ready.weather && /^20(1[1-9]|2[0-5])$/.test(q.get("weather") || "")) s.weather = q.get("weather");
     return s;
   }
 
   function changedKeys(s, C) {
-    return ["rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables"]
+    return ["rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables", "wind_cap", "weather"]
       .filter((k) => !same(k, s[k], C.csiro[k]) && !(k === "nuclear_cost" && s.nuclear === "none"));
   }
 
@@ -448,13 +455,17 @@
     if (e.nuclear && Math.abs(s.nuclear_cost - C.csiro.nuclear_cost) > 1) e.nuclear_cost = s.nuclear_cost * 1000;
     if (C.ready.tx && Math.abs(s.tx - 1) > 1e-9) e.tx = s.tx;
     if (C.ready.renewables && Math.abs(s.renewables) > 1e-9) e.renewables = s.renewables;
+    if (C.ready.wind_cap && s.wind_cap != null) e.wind_cap = s.wind_cap;
+    if (C.ready.weather && s.weather && s.weather !== "2011") e.weather = s.weather;
     return e;
   }
 
   function answer(SE, C, s) {
     const D = C.D, e = estSetting(s, C), set = SE.setOf(e);
     if (D.sets_ready && D.sets_ready[set] === false) return { ready: false, set };
+    if (e.nuclear && (e.wind_cap != null || e.weather)) return { ready: false, set };  // checked without nuclear only
     const est = SE.estimateReported(D, e);
+    if (est.from === null) return { ready: false, set };
     const avg = C.base * est.reported / D.base_reported;
     return { ready: true, set, avg, d: avg - C.base, pct: (est.reported / D.base_reported - 1) * 100 };
   }
@@ -536,6 +547,8 @@
       case "nuclear_cost": return `$${fmt(v, 0)} per kW`;
       case "tx": return `${fmt(v, 2)} times CSIRO's`;
       case "renewables": return renWords(C, v);
+      case "wind_cap": return v == null ? "No limit" : `${fmt(v / 24000, 1)} GW a year (${fmt(v / 1000, 1)} GW by 2050)`;
+      case "weather": return `${v} weather`;
       default: return String(v);
     }
   }
@@ -544,7 +557,7 @@
     return { rate: `${fmt(cs.rate, 1)}%`, gas: `$${fmt(cs.gas, 2)}`, life: "20 to 40 years", carbon: "fossil fuels make 30% of power",
       nuclear: "not built", nuclear_cost: `$${fmt(cs.nuclear_cost, 0)}`, tx: "1.00 times",
       // CSIRO's own costs, without a second "CSIRO's" after the row's "CSIRO:".
-      renewables: renWords(C, 0).replace(/^CSIRO's \((.*)\)$/, "$1") }[key];
+      renewables: renWords(C, 0).replace(/^CSIRO's \((.*)\)$/, "$1"), wind_cap: "no limit", weather: "2011" }[key];
   }
   function lines(C, s, keys) {
     return keys.map((k) => ({ key: k, label: LABEL[k], value: valueWords(C, k, s[k], s), csiro: csiroWords(C, k) }));
