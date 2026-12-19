@@ -465,6 +465,7 @@
     if (D.sets_ready && D.sets_ready[set] === false) return { ready: false, set };
     const nsr = D.new_sets_ready || {};  // the newest sliders, ready by combination of limits
     if ((e.wind_cap != null && !(nsr.wind_cap || {})[set]) || (e.weather && !(nsr.weather || {})[set])) return { ready: false, set };
+    if (e.wind_cap != null && e.weather && !(nsr["wind_cap+weather"] || {})[set]) return { ready: false, set };  // judged as a pair
     if (SE.weatherMeasured && !SE.weatherMeasured(D, e)) return { ready: false, set };  // a year not solved at every carbon price measured
     const est = SE.estimateReported(D, e);
     if (est.from === null) return { ready: false, set };

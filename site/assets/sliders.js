@@ -97,8 +97,7 @@
     const wc = D.weather_carbon, pts = [[0, D.weather[y]]];
     for (const p of (wc && wc.prices) || []) {
       const ch = ((wc[basis] || {})[String(p)] || {})[y];
-      if (ch == null) return null;
-      pts.push([p, ch]);
+      if (ch != null) pts.push([p, ch]);
     }
     return pts;
   }
@@ -106,7 +105,8 @@
   // A carbon price with a weather year that wasn't solved at every measured price: still being checked.
   function weatherMeasured(D, s) {
     if (!s.weather || s.weather === "2011" || s.carbon == null) return true;
-    return !!(D.weather_carbon && D.weather_carbon.prices && D.weather_carbon.prices.length && weatherPoints(D, s.weather, "reported"));
+    const wc = D.weather_carbon;
+    return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
   function weatherFactor(D, s, basis) {
@@ -114,7 +114,6 @@
     const w0 = D.weather[s.weather], wc = D.weather_carbon;
     if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
     const pts = weatherPoints(D, s.weather, basis || "reported");
-    if (!pts) return 1 + w0;
     const c = s.carbon, last = pts[pts.length - 1];
     if (c >= last[0]) return 1 + last[1];
     for (let i = 1; i < pts.length; i++) {
@@ -341,8 +340,11 @@
       // The wind pace and weather sliders show where their own held-back runs pass (new_sets_ready, by
       // combination of limits); elsewhere the page says they are still being checked.
       const nsr = D.new_sets_ready || {};
-      const windUntested = s.wind_cap != null && !(nsr.wind_cap || {})[setOf(s)];
-      const weatherUntested = !!s.weather && (!(nsr.weather || {})[setOf(s)] || !weatherMeasured(D, s));
+      // Both together are judged as a pair (new_sets_ready["wind_cap+weather"]): they interact.
+      const both = s.wind_cap != null && !!s.weather && s.weather !== "2011";
+      const bothUntested = both && !(nsr["wind_cap+weather"] || {})[setOf(s)];
+      const windUntested = (s.wind_cap != null && !(nsr.wind_cap || {})[setOf(s)]) || bothUntested;
+      const weatherUntested = (!!s.weather && (!(nsr.weather || {})[setOf(s)] || !weatherMeasured(D, s))) || bothUntested;
       const untested = windUntested || weatherUntested;
       const est0 = untested ? null : estimateReported(D, s);
       const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
@@ -351,7 +353,11 @@
         const limits = s.carbon != null && s.nuclear ? "a carbon price and the first nuclear plants" : s.carbon != null ? "a carbon price" : "the first nuclear plants";
         const which = windUntested && weatherUntested ? "The wind build pace and weather year sliders aren't"
           : windUntested ? "The wind build pace slider isn't" : "The weather year slider isn't";
-        show("—", untested ? `${which} available yet with ${limits}: still being checked.`
+        const inS0 = s.carbon == null && !s.nuclear;
+        const msg = !inS0 ? `${which} available yet with ${limits}: still being checked.`
+          : bothUntested ? "The wind build pace and weather year sliders aren't available together yet: still being checked."
+          : `${which} available yet: still being checked.`;
+        show("—", untested ? msg
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }
