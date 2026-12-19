@@ -62,6 +62,10 @@ class Curtailment(unittest.TestCase):
         self.assertRegex("record/curtailment.json", build.SITE_KEYS)
         self.assertEqual((self.doc["first_month"], self.doc["last_month"]), ("2023-12", "2024-01"), "from October 2021 only")
         self.assertIn("total curtailment", self.doc["method"])
+        self.assertIn("(December 2023)", self.doc["method"], "the first month with the forecast, in words")
+        self.assertEqual(self.doc["by_year"]["2024"]["_to"], "2024-01-01", "the last day each period covers")
+        self.assertEqual(sorted(self.doc["nem_by_month"]), ["2023-12", "2024-01"])
+        self.assertEqual(self.doc["nem_by_month"]["2024-01"]["NEM"]["wind"]["curtailed_pct"], 25.0)
 
     def test_forecast_less_target(self):
         y = self.doc["by_year"]["2024"]
