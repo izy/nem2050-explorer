@@ -25,8 +25,18 @@
     { "binding": "SITE", "bucket_name": "nemdata-site" }
   ],
   // At most 120 data requests a minute from each visitor's address (src/index.js): a page needs a few.
+  // The MCP server (src/mcp.js): 120 a minute for each conversation (its session number), and 1,200 a
+  // minute from one address, the real protection, since AI services send many people's questions from
+  // the same addresses and anyone can start a new conversation.
   "ratelimits": [
-    { "name": "SCRAPE", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }
+    { "name": "SCRAPE", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } },
+    { "name": "MCP_ADDRESS", "namespace_id": "4202", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "MCP_SESSION", "namespace_id": "4203", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // One data point per /data/ and /mcp request (src/index.js): the path, answered or refused, and the MCP
+  // tool asked for. Never a visitor's address. Read by the ops repo's morning watchdog for STATUS.
+  "analytics_engine_datasets": [
+    { "binding": "USAGE", "dataset": "nemdata_requests" }
   ],
   // The live panel's timer (src/live.js): two minutes after each 5-minute mark, when AEMO has usually
   // published. Processing is capped per run so a fault can't run up time (Workers Paid).

@@ -91,7 +91,10 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 50})
 
     def test_rate_limit_for_the_data_route(self):
-        self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}}])
+        self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
+                                                      {"name": "MCP_ADDRESS", "namespace_id": "4202", "simple": {"limit": 1200, "period": 60}},
+                                                      {"name": "MCP_SESSION", "namespace_id": "4203", "simple": {"limit": 120, "period": 60}}])
+        self.assertEqual(self.cfg.get("analytics_engine_datasets"), [{"binding": "USAGE", "dataset": "nemdata_requests"}], "usage counts, no addresses")
 
     def test_no_wrangler_file_names_the_raw_bucket(self):
         names = ("wrangler.json", "wrangler.jsonc", "wrangler.toml")
