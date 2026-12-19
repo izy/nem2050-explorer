@@ -95,8 +95,10 @@
     const name = REGIONS[region], when = fmtDate(d.date);
     $("headline").textContent = headline(pct, ws, hasRoof, name, when);
     const early = d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
+    // Why rooftop solar is missing: the day file says (not yet out, AEMO's records lack it, or part of it).
+    const fileNote = (d.notes || []).find((n) => /rooftop/i.test(n) && /isn't included|missing|no rooftop/.test(n));
     const roof = hasRoof ? "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."
-      : "AEMO's rooftop solar estimate for this day isn't out yet, so rooftop solar isn't included.";
+      : fileNote || "AEMO's rooftop solar estimate for this day isn't out yet, so rooftop solar isn't included.";
     const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);

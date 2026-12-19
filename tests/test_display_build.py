@@ -461,3 +461,15 @@ class FuelOverride(unittest.TestCase):
         from display import record
         self.assertEqual(record.kind_of("Landfill biogas methane", "GERMCRK"), "gas")
         self.assertEqual(record.kind_of("Landfill biogas methane", "OTHER1"), "other")
+
+
+class RooftopNote(unittest.TestCase):
+    def test_why_a_day_has_no_rooftop_solar(self):
+        from datetime import datetime as dt
+        built = "2026-12-19T09:35:44+00:00"
+        part = [(dt(2024, 9, 5, 0, 0) + build.timedelta(minutes=30 * k), 1.0) for k in range(1, 49) if k not in (26, 27)]
+        self.assertEqual(build.rooftop_note(date(2024, 9, 5), part, built),
+                         "AEMO's rooftop solar estimate for this day is missing the half-hours ending 13:00 and 13:30, so rooftop solar isn't included.")
+        self.assertIn("isn't stored yet", build.rooftop_note(date(2026, 12, 17), [], built), "a recent day: not yet in")
+        self.assertEqual(build.rooftop_note(date(2020, 1, 1), [], built), "AEMO's records have no rooftop solar estimate for this day, so rooftop solar isn't included.")
+        self.assertEqual(build.rooftop_note(date(2015, 1, 1), [], built), "AEMO's rooftop solar estimates begin in August 2016.")

@@ -45,7 +45,15 @@ const objects = {
   // Today so far: the day's 288 places, figures in the first 100.
   [`live/day/sa/${today}.json`]: { built_at: "l1", price: arr(288, (i) => (i < 100 ? 80 : null)), demand: arr(288, (i) => (i < 100 ? 1400 : null)),
     net_imports: arr(288, (i) => (i < 100 ? 0 : null)), charging: arr(288, (i) => (i < 100 ? 0 : null)),
-    output: { gas: arr(288, (i) => (i < 100 ? 700 : null)), wind: arr(288, (i) => (i < 100 ? 700 : null)) }, rooftop_solar: null, notes: [] },
+    // the mix read every other interval (about every 10 minutes), as the live panel reads it
+    output: { gas: arr(288, (i) => (i < 100 && i % 2 === 0 ? 700 : null)), wind: arr(288, (i) => (i < 100 && i % 2 === 0 ? 700 : null)) }, rooftop_solar: null, notes: [] },
+  // December so far: two days with every figure, a third with prices but not yet the weighted price, the rest not in.
+  "price/sa/2026-12.json": { first_day: "2026-12-01", days: 31, built_at: "b2", weighted: arr(31, (i) => (i < 2 ? 80 : null)), energy: arr(31, (i) => (i < 2 ? 1000 : null)),
+    avg5: arr(31, (i) => (i < 3 ? 70 : null)), max5: arr(31, (i) => (i < 3 ? 200 : null)), min5: arr(31, (i) => (i < 3 ? 5 : null)), below_0: arr(31, (i) => (i < 3 ? 0 : null)), at_or_below_0: arr(31, (i) => (i < 3 ? 0 : null)) },
+  // A day when AEMO's records lack unit output for 9 intervals (13:30 to 14:10), and its rooftop estimate two half-hours.
+  "day/sa/2024-09-05.json": { built_at: "g1", price: arr(288, () => 50), demand: arr(288, () => 1500), net_imports: arr(288, () => 0), charging: arr(288, () => 0),
+    output: { gas: arr(288, (i) => (i >= 161 && i <= 169 ? null : 600)), wind: arr(288, (i) => (i >= 161 && i <= 169 ? null : 600)) },
+    rooftop_solar: { interval_minutes: 30, mw: arr(48, (k) => (k === 30 || k === 31 ? null : 120)) }, notes: ["AEMO's own records have no output figures for some intervals."] },
   // Flow 300 MW towards SA for the first 12 hours (at the 300 MW limit for 6 of them), 200 MW back for the rest.
   "link/v-sa/2026-12-17.json": { built_at: "k1", from: "VIC1", to: "SA1", flow: arr(288, (i) => (i < 144 ? 300 : -200)),
     export_limit: arr(288, (i) => (i < 72 ? 300 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
@@ -96,6 +104,8 @@ out.calls = {
   prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
   prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
   prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
+  prices_so_far: await call("prices", { region: "sa", from: "2026-12" }),
+  gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
@@ -221,6 +231,9 @@ class Mcp(unittest.TestCase):
         m = self.c["prices_months"]["answer"]
         self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
         self.assertEqual(m["rows"][0]["weighted"], 50)
+        so = self.c["prices_so_far"]["answer"]["whole_period"]
+        self.assertEqual((so["days"], so["weighted"], so["lowest"], so["average"]), (3, 80, 5, 70), "days not yet in are left out, never counted as $0")
+        self.assertEqual(so["weighted_leaves_out"], ["2026-12-03"], "a day with prices but not yet the weighted price is named")
         y = self.c["prices_years"]["answer"]
         self.assertEqual(y["rows"], m["rows"], "over three years, from the yearly summaries: the same figures")
         self.assertEqual([f["file"] for f in self.c["prices_years"]["data_version"]["files_read"]][-1], "/data/summary/sa/2026.json")
@@ -236,6 +249,19 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.c["day_default"]["answer"]["date"], "2026-12-17", "the newest complete day by default")
         t = self.c["today"]["answer"]
         self.assertTrue(t["live_so_far"].startswith("to 08:20"), "today from the live figures, to the last interval on hand")
+        self.assertEqual(t["energy_mwh"], {"gas": round(700 * 100 / 12, 1), "wind": round(700 * 100 / 12, 1)},
+                         "the mix read every 10 minutes: its average over the time so far, not half of it")
+        self.assertTrue(any("comes later" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
+
+    def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
+        g = self.c["gap_day"]["answer"]
+        kept = 288 - 9
+        self.assertEqual(g["energy_mwh"]["gas"], round(600 * kept / 12, 1), "of the intervals with figures")
+        # rooftop counted at the same intervals, and only in the half-hours it has (two half-hours missing: 12 intervals, 3 of them blank anyway)
+        with_roof = [i for i in range(288) if not (161 <= i <= 169) and i // 6 not in (30, 31)]
+        self.assertEqual(g["energy_mwh"]["rooftop"], round(120 * len(with_roof) / 12, 1))
+        self.assertTrue(any("279" not in n and "9 of the day's 288 intervals" in n for n in g["notes"]))
+        self.assertTrue(any("missing for some half-hours" in n for n in g["notes"]))
 
     def test_power_flows(self):
         f = self.c["flows"]["answer"]

@@ -137,7 +137,7 @@ tool("prices", "Wholesale prices",
       docs.forEach((f) => {
         if (!f) return;
         f.dates.forEach((d, i) => {
-          if (d < from || d > to || f.price_weighted[i] == null) return;
+          if (d < from || d > to || f.price_avg[i] == null) return;  // a day with no price figures (not yet in, or a gap) is left out, never counted as $0
           daily.push({ date: d, weighted: f.price_weighted[i], energy: f.price_energy[i], average: f.price_avg[i], highest: f.price_high[i], lowest: f.price_low[i],
             below_0: f.below_0 ? f.below_0[i] : null, at_or_below_0: f.at_or_below_0 ? f.at_or_below_0[i] : null });
         });
@@ -148,17 +148,22 @@ tool("prices", "Wholesale prices",
       if (!f) return;
       for (let i = 0; i < f.days; i++) {
         const d = addDays(f.first_day, i);
-        if (d < from || d > to) continue;
+        if (d < from || d > to || f.avg5[i] == null) continue;  // a day with no price figures (not yet in, or a gap) is left out, never counted as $0
         daily.push({ date: d, weighted: f.weighted[i], energy: f.energy[i], average: f.avg5[i], highest: f.max5[i], lowest: f.min5[i],
           below_0: f.below_0 ? f.below_0[i] : null, at_or_below_0: f.at_or_below_0 ? f.at_or_below_0[i] : null });
       }
     });
     if (!daily.length) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices begin in July 2009 and end with the newest complete day.`);
+    // The weighted price needs AEMO's native demand, which comes a day or two after the prices themselves: days without it
+    // are left out of the weighted figure (and named), but kept in the average, highest and lowest.
     const roll = (rows, label) => {
-      const e = sum(rows.map((x) => x.energy)), n = rows.length * PER_DAY, b = rows.every((x) => x.below_0 != null) ? sum(rows.map((x) => x.below_0)) : null;
-      return { period: label, days: rows.length, weighted: e ? r2(sum(rows.map((x) => x.weighted * x.energy)) / e) : null,
+      const w = rows.filter((x) => x.weighted != null && x.energy != null), e = sum(w.map((x) => x.energy));
+      const withB = rows.filter((x) => x.below_0 != null), b = sum(withB.map((x) => x.below_0));
+      const out = { period: label, days: rows.length, weighted: e ? r2(sum(w.map((x) => x.weighted * x.energy)) / e) : null,
         average: r2(sum(rows.map((x) => x.average)) / rows.length), highest: Math.max(...rows.map((x) => x.highest)), lowest: Math.min(...rows.map((x) => x.lowest)),
-        below_0_share_pct: b == null ? null : r2((100 * b) / n), native_demand_mwh: r1(e) };
+        below_0_share_pct: withB.length ? r2((100 * b) / (withB.length * PER_DAY)) : null, native_demand_mwh: e ? r1(e) : null };
+      if (w.length < rows.length) out.weighted_leaves_out = rows.filter((x) => !(x.weighted != null && x.energy != null)).map((x) => x.date);
+      return out;
     };
     const byDay = daily.length <= 31;
     const groups = new Map();
@@ -170,7 +175,8 @@ tool("prices", "Wholesale prices",
         weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it",
         average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
         below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
-        native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with figures in the row",
+        native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
+        weighted_leaves_out: "days with prices but not yet AEMO's native demand figures, left out of the weighted price only; they fill in a day or two later",
         source_price: "AEMO's pricing run (the regional reference price)",
       },
       page: `${SITE_URL}/prices#${r}/${daily[daily.length - 1].date}`,
@@ -190,11 +196,29 @@ tool("day_on_the_grid", "A day on the grid",
     const d = await read(env, live ? `live/day/${r}/${date}.json` : `day/${r}/${date}.json`, seen);
     if (!d) throw new AskError(`No figures for ${REGIONS[r]} on ${date}. Days run from 1 November 2010 to the newest complete day, and today from the live figures; whats_available lists AEMO's gaps.`);
     const n = d.price.length, mwh = (a) => r1(sum(a) / 12);
+    // Intervals with output figures: in today's live file the mix is read about every 10 minutes, and on a few days
+    // AEMO's own records have no unit output for some intervals (left blank). Energy and shares are of those intervals,
+    // as on the grid page; today's energy is their average over the time so far.
+    const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
+    const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
+    const covered = live ? lastWith(d.price) + 1 : n;
+    const withFigures = [];
+    for (let i = 0; i < covered; i++) if (has(i)) withFigures.push(i);
+    const scale = live && withFigures.length ? covered / withFigures.length : 1;
+    const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
+    const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
+    const roofCovered = roofMw ? withFigures.every((i) => roofAt(i) != null) : false;
     const fuels = {};
-    FUELS.forEach((f) => { if (d.output && d.output[f]) fuels[f] = mwh(d.output[f]); });
-    const roof = d.rooftop_solar && d.rooftop_solar.mw ? r1(sum(d.rooftop_solar.mw) / 2) : null;
+    fuelsIn.forEach((f) => { fuels[f] = r1((sum(withFigures.map((i) => d.output[f][i])) * scale) / 12); });
+    const roof = roofMw ? r1(sum(withFigures.map((i) => roofAt(i))) * scale / 12) : null;
     const gen = sum(Object.values(fuels)) + (roof || 0);
     const share = Object.fromEntries(Object.entries({ ...fuels, ...(roof != null ? { rooftop: roof } : {}) }).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
+    const notes = [...(d.notes || [])];
+    if (!live && withFigures.length < n) notes.push(`AEMO's own records have no unit output for ${n - withFigures.length} of the day's 288 intervals: energy and shares are of the rest of the day.`);
+    if (live) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
+    if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today comes later.");
+    if (roofMw && !roofCovered) notes.push("AEMO's rooftop solar estimate is missing for some half-hours of this day; rooftop solar is counted only where it is there.");
+    const charging = d.charging ? r1((sum(withFigures.map((i) => d.charging[i])) * scale) / 12) : null;
     const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };
     const hours = [];
     for (let h = 0; h < Math.ceil(n / 12); h++) {
@@ -210,8 +234,8 @@ tool("day_on_the_grid", "A day on the grid",
         energy_mwh: { ...fuels, ...(roof != null ? { rooftop: roof } : {}) }, share_of_generation_pct: share,
         price: { average: r2(sum(prices) / prices.length), highest: at(d.price, (a, b) => a > b), lowest: at(d.price, (a, b) => a < b) },
         demand: { average: r1(sum(d.demand.filter((v) => v != null)) / d.demand.filter((v) => v != null).length), highest: at(d.demand, (a, b) => a > b) },
-        net_imports_mwh: mwh(d.net_imports), charging_mwh: d.charging ? mwh(d.charging) : null,
-        hourly_averages: hours, notes: d.notes || [] },
+        net_imports_mwh: mwh(d.net_imports), charging_mwh: charging,
+        hourly_averages: hours, notes },
       definitions: {
         energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate",
         share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %",
