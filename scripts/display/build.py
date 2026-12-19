@@ -67,6 +67,7 @@ ROOFTOP_FROM = "2016-08"  # AEMO's rooftop solar estimates begin here
 SITE_BUCKET = "nemdata-site"
 SITE_GUARD_BYTES = 5 * 10**9
 SITE_KEYS = re.compile(r"^(?:day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
+                       r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/(?:now|status|units|off)\.json"
@@ -693,19 +694,32 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     site_bucket.put_bytes("index.json", (json.dumps(index, separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("status.json", (json.dumps(status, separators=(",", ":")) + "\n").encode())
     image = day_image(site_bucket, status["latest_day"])
+    summaries = summaries_for(read_bucket, site_bucket, store_dir, months, now)
 
     extra = sorted(k for k in site_bucket.list("") if not SITE_KEYS.match(k))
     record = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
               "days_written": counts["day"], "written": counts, "bytes_written": sum(len(b) for b in blobs.values()),
               "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand),
               "files_on_hand": status["files_on_hand"],
-              "site_bytes_before": sum(site_before.values()), "extra_files": extra, "image": image}
+              "site_bytes_before": sum(site_before.values()), "extra_files": extra, "image": image, "summaries": summaries}
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "record.json"), "w") as fh:
         json.dump(record, fh, indent=1, default=str)
     if extra:
         raise SystemExit(f"the public bucket holds {len(extra)} file(s) the build doesn't make: {extra[:10]}")
     return record
+
+
+def summaries_for(read_bucket, site_bucket, store_dir: str, months: list[str], now: datetime) -> str:
+    """The daily summaries (scripts/display/summary.py) for the years of the months built. Returns what happened; a failure
+    here is recorded and never stops the build, as the day files are what the site's pages read."""
+    try:
+        from . import summary
+
+        rec = summary.run(read_bucket, site_bucket, os.path.join(store_dir, "summary"), None, summary.years_for(months), now)
+        return f"{rec['files']} summary files for {', '.join(map(str, rec['years']))}"
+    except Exception as e:  # noqa: BLE001
+        return f"no summaries: {type(e).__name__}"
 
 
 def day_image(site_bucket, day: str | None) -> str:
@@ -745,7 +759,7 @@ def main(argv=None) -> int:
     print(f"months {', '.join(months)}: read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "
           f"wrote {w['day']} region-days, {w['price']} region-months of prices, {w['link']} interconnector-days "
           f"({rec['bytes_written'] / 1e6:.2f} MB); skipped {len(rec['skipped'])}; latest complete day {rec['latest_day']}; "
-          f"on hand: {h['day']} region-days, {h['price']} price months, {h['link']} interconnector-days")
+          f"on hand: {h['day']} region-days, {h['price']} price months, {h['link']} interconnector-days; {rec['summaries']}")
     for s in rec["skipped"][-20:]:
         print(f"  skipped {s.get('kind', 'day')} {s.get('region') or s.get('link')} {s['day']}: {s['why']}")
     return 0
