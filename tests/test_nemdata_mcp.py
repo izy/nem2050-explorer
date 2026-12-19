@@ -1,0 +1,253 @@
+"""The data site's MCP server (nemdata/src/mcp.js), run in Node against a small made-up bucket: the protocol
+(initialize, tools/list, tools/call, notifications, errors), what every answer carries (definitions, the data
+version, NEM time, the AEMO credit and the what-not-why line), each tool's figures, the wording rules, and the
+per-address limit."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from display import build  # noqa: E402
+
+HARNESS = r"""
+const worker = (await import(process.argv[1])).default;
+const mcp = await import(process.argv[2]);
+const today = new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+const arr = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const objects = {
+  "version.json": { version: "1.0.0" },
+  "status.json": { latest_day: "2026-12-17", built_at: "2026-12-18T20:45:00+00:00" },
+  "index.json": { built_at: "2026-12-18T20:45:00+00:00",
+    regions: { sa: { first: "2010-11-01", last: "2026-12-17", missing: [] } }, prices: { sa: { first: "2009-07", last: "2026-12", missing: [] } },
+    links: { "v-sa": { id: "V-SA", from: "VIC1", to: "SA1", first: "2009-07-01", last: "2026-12-17", missing: [] } },
+    gaps: { "2024-09-05": "AEMO's own records have no output figures for some units." } },
+  "setters/index.json": { months: ["2026-10", "2026-11"], newest: "2026-11", built_at: "x" },
+  "bids/stats/index.json": { months: ["2009-07", "2026-12"], built_at: "x" },
+  // November: 30 days at $100 weighted on 1,000 MWh, except day 2 at $200 on 3,000 MWh; October: 31 days at $50.
+  "price/sa/2026-11.json": { first_day: "2026-11-01", days: 30, built_at: "b1", weighted: arr(30, (i) => (i === 1 ? 200 : 100)), energy: arr(30, (i) => (i === 1 ? 3000 : 1000)),
+    avg5: arr(30, () => 90), max5: arr(30, (i) => (i === 4 ? 15000 : 300)), min5: arr(30, (i) => (i === 7 ? -1000 : -10)), below_0: arr(30, () => 2.88 * 10), at_or_below_0: arr(30, () => 30) },
+  "price/sa/2026-10.json": { first_day: "2026-10-01", days: 31, built_at: "b0", weighted: arr(31, () => 50), energy: arr(31, () => 1000),
+    avg5: arr(31, () => 50), max5: arr(31, () => 100), min5: arr(31, () => 0), below_0: arr(31, () => 0), at_or_below_0: arr(31, () => 0) },
+  "day/sa/2026-12-17.json": { built_at: "d1", price: arr(288, (i) => (i === 200 ? 500 : 100)), demand: arr(288, (i) => (i === 220 ? 2500 : 1500)),
+    net_imports: arr(288, () => 120), charging: arr(288, () => -24),
+    output: { coal: arr(288, () => 0), gas: arr(288, () => 600), hydro: arr(288, () => 0), wind: arr(288, () => 600), solar: arr(288, () => 0), battery: arr(288, () => 0), other: arr(288, () => 0) },
+    rooftop_solar: { interval_minutes: 30, mw: arr(48, () => 240) }, notes: [] },
+  [`live/day/sa/${today}.json`]: { built_at: "l1", price: arr(100, () => 80), demand: arr(100, () => 1400), net_imports: arr(100, () => 0), charging: arr(100, () => 0),
+    output: { gas: arr(100, () => 700), wind: arr(100, () => 700) }, rooftop_solar: null, notes: [] },
+  // Flow 300 MW towards SA for the first 12 hours (at the 300 MW limit for 6 of them), 200 MW back for the rest.
+  "link/v-sa/2026-12-17.json": { built_at: "k1", from: "VIC1", to: "SA1", flow: arr(288, (i) => (i < 144 ? 300 : -200)),
+    export_limit: arr(288, (i) => (i < 72 ? 300 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
+  "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
+    hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
+    aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] } } },
+  // HPR1 in December: 100 MW available all month; 60 MW in band 1 and 40 in band 10 until 06:00 on the 17th, then 100 in band 10.
+  "bids/unit/hpr1/2026-12.json": { built_at: "h1", duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL",
+    company: "An Example Pty Ltd", first_day: "2026-12-01", days: 31,
+    bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
+      runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [16 * 288 + 72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] } },
+    target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
+  "setters/2026-11.json": { built_at: "s1", month: "2026-11", labels: { coal: "Coal", gas: "Gas", battery: "Batteries" }, words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
+    regions: { all: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { coal: 50, gas: 30, battery: 20 }, by_hour: { coal: arr(24, () => 50) }, avg_offer: { coal: 80, gas: 120, battery: 150 } },
+               SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 } } } },
+  "record/built.json": { built_at: "r1", first_year: 2011, kinds: ["black_coal", "gas", "wind", "solar", "battery"], method: "A unit counts in the calendar year it first sent 1 MW or more.",
+    labels: { black_coal: "Black coal", gas: "Gas", wind: "Wind", solar: "Solar farms", battery: "Batteries" }, newest_reading: "2026-12-17T04:00",
+    units: [{ duid: "W1", station: "One Wind Farm", region: "SA1", kind: "wind", capacity_mw: 100, added_mw: 100, first_generated: "2015-03-01" },
+            { duid: "W2", station: "Two Wind Farm", region: "VIC1", kind: "wind", capacity_mw: 200, added_mw: 200, first_generated: "2020-03-01" },
+            { duid: "S1", station: "Sun Farm", region: "SA1", kind: "solar", capacity_mw: 50, added_mw: 50, first_generated: "2020-06-01" }] },
+};
+const SITE = { async get(k) { return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
+const ASSETS = { fetch: async () => new Response("static", { status: 200 }) };
+let n = 0;
+async function rpc(body, { method = "POST", env = { SITE, ASSETS }, headers = {} } = {}) {
+  const res = await worker.fetch(new Request("https://nemdata.test/mcp", { method, headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
+    body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }), env, { waitUntil() {} });
+  const text = await res.text();
+  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
+}
+const call = async (name, args) => (await rpc({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } })).body.result;
+const out = {};
+out.init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+out.initOld = await rpc({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2024-11-05" } });
+out.initOdd = await rpc({ jsonrpc: "2.0", id: 3, method: "initialize", params: { protocolVersion: "1999-01-01" } });
+out.notified = await rpc({ jsonrpc: "2.0", method: "notifications/initialized" });
+out.ping = await rpc({ jsonrpc: "2.0", id: 4, method: "ping" });
+out.list = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/list" });
+out.calls = {
+  whats_available: await call("whats_available", {}),
+  prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
+  prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
+  day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
+  day_default: await call("day_on_the_grid", { region: "sa" }),
+  today: await call("day_on_the_grid", { region: "sa", date: today }),
+  flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
+  search: await call("search", { query: "farm" }),
+  search_company: await call("search", { query: "example" }),
+  bids: await call("unit_bids", { unit: "hpr1", date: "2026-12-17" }),
+  setters: await call("who_set_the_price", {}),
+  setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
+  built: await call("whats_been_built", { kind: "wind" }),
+  built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
+};
+out.errors = {
+  region: await call("prices", { region: "wa", from: "2026-11" }),
+  date: await call("day_on_the_grid", { region: "sa", date: "2026-02-30" }),
+  missing: await call("day_on_the_grid", { region: "sa", date: "2026-12-01" }),
+  link: await call("power_flows", { link: "nowhere" }),
+  unit: await call("unit_bids", { unit: "NOPE1" }),
+  gap: await call("unit_bids", { unit: "HPR1", date: "2021-03-10" }),
+};
+out.unknownTool = await rpc({ jsonrpc: "2.0", id: 90, method: "tools/call", params: { name: "drop_tables", arguments: {} } });
+out.unknownMethod = await rpc({ jsonrpc: "2.0", id: 91, method: "sampling/createMessage" });
+out.parse = await rpc("{not json");
+out.get = await rpc(null, { method: "GET" });
+out.batch = await rpc([{ jsonrpc: "2.0", id: 92, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
+const counts = {};
+const SCRAPE = { async limit({ key }) { counts[key] = (counts[key] || 0) + 1; return { success: counts[key] <= 1 }; } };
+out.limited = [];
+for (let i = 0; i < 2; i++) out.limited.push(await rpc({ jsonrpc: "2.0", id: 93, method: "ping" }, { env: { SITE, ASSETS, SCRAPE }, headers: { "CF-Connecting-IP": "203.0.113.5" } }));
+out.credit = mcp.CREDIT; out.whatNotWhy = mcp.WHAT_NOT_WHY; out.today = today;
+process.stdout.write(JSON.stringify(out));
+"""
+
+BANNED = re.compile(r"\b(gaming|withholding|manipulat\w*|gouging|strategic|exploit\w*|collusion|rort\w*|profiteer\w*|suspicious|deliberately)\b"
+                    r"|in order to|to drive up prices", re.I)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Mcp(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        site = ROOT / "nemdata" / "src"
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (site / "index.js").as_uri(), (site / "mcp.js").as_uri()],
+                             capture_output=True, text=True, timeout=60)
+        if run.returncode:
+            raise AssertionError(run.stderr)
+        cls.r = json.loads(run.stdout)
+        cls.c = {k: (v["structuredContent"] if v and "structuredContent" in v else json.loads(v["content"][0]["text"])) for k, v in cls.r["calls"].items()}
+
+    def test_initialize(self):
+        res = self.r["init"]["body"]["result"]
+        self.assertEqual(res["protocolVersion"], "2025-06-18")
+        self.assertEqual(res["serverInfo"]["name"], "nemdata")
+        self.assertIn("tools", res["capabilities"])
+        self.assertIn("nothing about why", res["instructions"])
+        self.assertEqual(self.r["initOld"]["body"]["result"]["protocolVersion"], "2024-11-05", "an older client's version is kept")
+        self.assertEqual(self.r["initOdd"]["body"]["result"]["protocolVersion"], "2025-06-18", "else the newest")
+        self.assertEqual((self.r["notified"]["status"], self.r["notified"]["raw"]), (202, ""), "a notification gets 202 and no body")
+        self.assertEqual(self.r["ping"]["body"]["result"], {})
+
+    def test_eight_read_only_tools(self):
+        tools = self.r["list"]["body"]["result"]["tools"]
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "power_flows", "search", "unit_bids",
+                                                       "who_set_the_price", "whats_been_built"])
+        for t in tools:
+            self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
+            self.assertEqual(t["inputSchema"]["type"], "object")
+            self.assertTrue(t["description"])
+
+    def test_every_answer_carries_definitions_version_time_credit_and_what_not_why(self):
+        self.assertEqual(self.r["credit"], build.CREDIT, "the same credit as the files")
+        for k, raw in self.r["calls"].items():
+            self.assertFalse(raw["isError"], f"{k}: {raw['content'][0]['text'][:200]}")
+            c = self.c[k]
+            self.assertTrue(c["definitions"], k)
+            self.assertEqual(c["data_version"]["version"], "1.0.0", k)
+            self.assertTrue(c["data_version"]["files_read"], k)
+            self.assertEqual(c["time"], "NEM time (AEST, no daylight saving)", k)
+            self.assertEqual(c["credit"], build.CREDIT, k)
+            self.assertEqual(c["note"], "This shows what happened, as AEMO records it. It says nothing about why.", k)
+            self.assertTrue(c["page"].startswith("https://nemdata.gencost2050.au/"), k)
+            self.assertEqual(json.loads(raw["content"][0]["text"]), c, "the text and the structured answer are the same")
+
+    def test_prices(self):
+        d = self.c["prices_days"]["answer"]
+        self.assertEqual((d["rows_by"], len(d["rows"])), ("day", 30))
+        self.assertEqual(d["whole_period"]["weighted"], round((29 * 100 * 1000 + 200 * 3000) / (29 * 1000 + 3000), 2), "weighted by native demand")
+        self.assertEqual((d["whole_period"]["highest"], d["whole_period"]["lowest"]), (15000, -1000))
+        self.assertEqual(d["whole_period"]["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
+        m = self.c["prices_months"]["answer"]
+        self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
+        self.assertEqual(m["rows"][0]["weighted"], 50)
+
+    def test_a_day_on_the_grid(self):
+        d = self.c["day"]["answer"]
+        self.assertEqual(d["energy_mwh"], {"coal": 0, "gas": 14400, "hydro": 0, "wind": 14400, "solar": 0, "battery": 0, "other": 0, "rooftop": 5760})
+        self.assertEqual(d["share_of_generation_pct"]["rooftop"], round(100 * 5760 / 34560, 1))
+        self.assertEqual(d["price"]["highest"], {"value": 500, "interval_ending": "16:45"})
+        self.assertEqual(d["demand"]["highest"]["interval_ending"], "18:25")
+        self.assertEqual((d["net_imports_mwh"], d["charging_mwh"]), (2880, -576))
+        self.assertEqual(len(d["hourly_averages"]), 24)
+        self.assertEqual(self.c["day_default"]["answer"]["date"], "2026-12-17", "the newest complete day by default")
+        t = self.c["today"]["answer"]
+        self.assertTrue(t["live_so_far"].startswith("to 08:20"), "today from the live figures, to the last interval on hand")
+
+    def test_power_flows(self):
+        f = self.c["flows"]["answer"]
+        self.assertEqual((f["from"], f["to"]), ("Victoria", "South Australia"))
+        self.assertEqual((f["hours_VIC1_to_SA1"], f["hours_SA1_to_VIC1"]), (12, 12))
+        self.assertEqual((f["mwh_VIC1_to_SA1"], f["mwh_SA1_to_VIC1"]), (3600, 2400))
+        self.assertEqual(f["hours_at_a_limit"], {"towards_SA1": 6, "towards_VIC1": 0})
+
+    def test_search_in_alphabetical_order(self):
+        s = self.c["search"]["answer"]
+        self.assertEqual([u["unit"] for u in s["units"]], ["AAA1"], "station names containing the words")
+        self.assertEqual([u["unit"] for u in self.c["search_company"]["answer"]["units"]], ["HPR1"], "the company AEMO lists for the unit")
+
+    def test_a_units_bids(self):
+        b = self.c["bids"]["answer"]
+        g = b["bids"]["GEN"]
+        self.assertEqual(sorted(g["band_prices_by_trading_day"]), ["2026-12-16", "2026-12-17"], "a calendar day uses two trading days' prices")
+        h = g["hourly_averages"]
+        self.assertEqual(h[0]["mw_by_band"][0], 60)
+        self.assertEqual(h[6]["mw_by_band"], [0, 0, 0, 0, 0, 0, 0, 0, 0, 100], "from the change point at 06:00 (interval ending 06:05)")
+        self.assertEqual(h[5]["max_availability"], 100)
+        self.assertEqual((b["energy_dispatched_mwh"], b["energy_consumed_mwh"]), (60, 30), "60 MW for an hour, then 30 MW charging for an hour")
+        self.assertEqual(b["company"], "An Example Pty Ltd")
+        self.assertIn("says nothing about why", self.c["bids"]["words"])
+
+    def test_who_set_the_price_names_fuels_not_companies(self):
+        s = self.c["setters"]["answer"]
+        self.assertEqual((s["month"], s["region"]), ("2026-11", "the NEM (all five regions)"))
+        self.assertEqual(s["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
+        self.assertEqual(self.c["setters_sa"]["answer"]["share_pct"], {"Gas": 70, "Batteries": 30})
+        text = json.dumps(self.c["setters"])
+        self.assertNotIn("Example", text)
+
+    def test_whats_been_built(self):
+        self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"Wind": 100}, "2020": {"Wind": 200}})
+        sa = self.c["built_sa"]["answer"]
+        self.assertEqual((sa["total_mw_added"], [u["unit"] for u in sa["units"]]), (50, ["S1"]))
+
+    def test_a_wrong_question_says_why_it_cant_be_answered(self):
+        for k, raw in self.r["errors"].items():
+            self.assertTrue(raw["isError"], k)
+            body = json.loads(raw["content"][0]["text"])
+            self.assertTrue(body["error"], k)
+            self.assertEqual(body["credit"], build.CREDIT, k)
+        self.assertIn("nsw, qld, sa, tas, vic", json.loads(self.r["errors"]["region"]["content"][0]["text"])["error"])
+        self.assertIn("2021-03", json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"])
+
+    def test_protocol_errors(self):
+        self.assertEqual(self.r["unknownTool"]["body"]["error"]["code"], -32602)
+        self.assertEqual(self.r["unknownMethod"]["body"]["error"]["code"], -32601)
+        self.assertEqual((self.r["parse"]["status"], self.r["parse"]["body"]["error"]["code"]), (400, -32700))
+        self.assertEqual((self.r["get"]["status"], self.r["get"]["allow"]), (405, "POST, OPTIONS"), "no event stream")
+        self.assertEqual([m["id"] for m in self.r["batch"]["body"]], [92], "a list of messages, the notification unanswered")
+
+    def test_the_same_per_address_limit(self):
+        self.assertEqual([x["status"] for x in self.r["limited"]], [200, 429])
+        self.assertEqual(self.r["limited"][1]["retry"], "60")
+
+    def test_wording_rules(self):
+        texts = [json.dumps(self.r["list"]), json.dumps(self.r["init"])] + [json.dumps(v) for v in self.r["calls"].values()]
+        for t in texts:
+            self.assertIsNone(BANNED.search(t), BANNED.search(t) and BANNED.search(t).group(0))
+
+
+if __name__ == "__main__":
+    unittest.main()
