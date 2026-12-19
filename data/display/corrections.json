@@ -4,7 +4,7 @@
     {
       "date": "2026-12-19",
       "page": "Prices, Make a chart",
-      "what": "Prices weighted by demand before 1 October 2021 now weight each 5-minute price by that interval's native demand, as the AER does, instead of each half-hour's settlement price by that half-hour's demand. They change by about −0.1% to +0.7% (a median of about +0.1%), and the four months that differed from the AER's monthly figures by more than 0.5% now match them to the cent. Every month from July 2009 to September 2021 has been rebuilt. Plain averages, highs and lows are unchanged.",
+      "what": "Prices weighted by demand before 1 October 2021 now weight each 5-minute price by that interval's native demand, as the AER does, instead of each half-hour's settlement price by that half-hour's demand. Across the 735 region-months they change by −0.3% to +1.0% (a median of +0.05%; 201 moved by more than 0.1%), and the four months that differed from the AER's monthly figures by more than 0.5% now match them to the cent. Every month from July 2009 to September 2021 has been rebuilt. Plain averages, highs and lows are unchanged.",
       "why": "Found by an independent test of the data before launch: 4 of 240 region-months, all before October 2021, differed from the AER's monthly figures by just over 0.5%."
     },
     {
