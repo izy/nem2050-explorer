@@ -1,5 +1,6 @@
 """Audit part A (scripts/display/audit.py): coverage, balance, limits, nulls and agreement over the public files."""
 import json
+from datetime import date
 import os
 import sys
 import tempfile
@@ -126,11 +127,12 @@ class Change(unittest.TestCase):
     def test_the_daily_records_are_summed_up(self):
         with tempfile.TemporaryDirectory() as t:
             raw = r2.LocalBucket(os.path.join(t, "raw"))
-            raw.put_bytes("runs/daily/2026-12-18/1.json", json.dumps({"exit_code": 0, "surprises": [{"table": "DISPATCHLOAD"}], "problems": [1, 2],
+            raw.put_bytes("runs/daily/2026-12/101.json", json.dumps({"market_date": "2026-12-18", "exit_code": 0, "surprises": [{"table": "DISPATCHLOAD"}], "problems": [1, 2],
                                                                      "monthly": [{"month": "2026-11", "summary": "2026-11: archive replaced daily files", "problems": []}]}).encode())
-            raw.put_bytes("runs/daily/2026-12-19/1.json", json.dumps({"exit_code": 3, "refused": {"code": 403}}).encode())
-            c = audit.change(raw)
-            self.assertEqual((c["days"], c["runs"], c["problems"]), (2, 2, 2))
+            raw.put_bytes("runs/daily/2026-12/102.json", json.dumps({"market_date": "2026-12-19", "exit_code": 3, "refused": {"code": 403}}).encode())
+            raw.put_bytes("runs/daily/2026-10/50.json", json.dumps({"market_date": "2026-10-01", "exit_code": 3}).encode())
+            c = audit.change(raw, today=date(2026, 12, 19))
+            self.assertEqual((c["runs"], c["problems"]), (2, 2), "the October run is older than 31 days")
             self.assertEqual(c["surprises"], [["2026-12-18", "DISPATCHLOAD"]])
             self.assertEqual(c["refusals"], ["2026-12-19"])
             self.assertEqual(c["failed_runs"], [["2026-12-19", 3]])
