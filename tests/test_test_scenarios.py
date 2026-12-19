@@ -208,7 +208,9 @@ class CombinedRealWorld(unittest.TestCase):
         # If a verdict changes, this list changes and the case must be looked at again. C06 (time steps) stays at
         # CSIRO's 2-hour steps in the combined case: the grid's 5-minute steps can't be solved here, and the combined
         # answer's text says so and gives the hourly result on its own.
-        self.assertEqual(differs, ["C04", "C05", "C06", "C11", "C13", "C16", "C19"])
+        self.assertEqual(differs, ["C04", "C05", "C06", "C10", "C11", "C13", "C16", "C19"]
+                         if any(a["id"] == "C10" and a["size"]["basis"] != "not_measured" for a in self.rc["assumptions"])
+                         else ["C04", "C05", "C06", "C11", "C13", "C16", "C19"])
         what = json.loads((ROOT / "data" / "site" / "content.json").read_text())["site"]["what_matters"]["combined"]["what"]
         self.assertIn("2-hour time steps", what)
         self.assertIn("hourly steps on their own add 0.5%", what)
@@ -240,7 +242,8 @@ class CombinedRealWorld(unittest.TestCase):
         want = (t["C11"]["cases"]["rez_record_2026"]["changes"] + t["C05"]["cases"]["tx_4"]["changes"]
                 + t["C04"]["cases"]["by_record"]["changes"]
                 + [{"param": "ElecStoCapCost", "index": "HydPump24", "scale": round(self.items["borumba"]["aud_2026"] / 196, 3)},
-                   {"param": "ElecStoCapCost", "index": "HydPump10", "scale": round(self.items["kidston"]["aud_2026"] / 3280, 3)}])
+                   {"param": "ElecStoCapCost", "index": "HydPump10", "scale": round(self.items["kidston"]["aud_2026"] / 3280, 3)}]
+                + t["C10"]["cases"]["network_record"]["changes"])
         self.assertEqual(c["changes"], want)
         self.assertEqual(t["C11"]["cases"]["rez_record_2026"]["changes"],
                          [{"param": "TxCapCost", "index": "*", "scale": link}, {"param": "REZTxCost", "index": "*", "scale": zone}])
