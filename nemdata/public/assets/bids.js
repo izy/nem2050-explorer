@@ -293,6 +293,22 @@
     return k;
   };
 
+  // What a unit had on offer through a day, in words: the hours it had megawatts on offer, the average
+  // then and across the day, and the shares offered below $0 and at $0 to $50. `on` is each interval's MW
+  // on offer by price range, cheapest first (RANGES). Says what was offered, never why.
+  function offerWords(on, to, num, span) {
+    const total = (a) => a.reduce((x, v) => x + (v || 0), 0);
+    const mw = on.map(total), all = total(mw), n = mw.filter((v) => v >= 0.5).length;
+    if (all / on.length < 0.5) return `had no megawatts on offer ${to}`;
+    const pct = (v) => { const x = (100 * v) / all; return x > 0 && x < 0.5 ? "under 1%" : `${num(x)}%`; };
+    const below = total(on.map((r) => r[0])), low = total(on.map((r) => r[1]));
+    const when = n === on.length ? `all day, ${num(all / on.length)} MW on average`
+      : `for ${span(n)} of the day, ${num(all / n)} MW on average in those hours (${num(all / on.length)} MW across the whole day)`;
+    const price = below >= 0.5 && low >= 0.5 ? `${pct(below)} of it below $0 and ${pct(low)} at $0 to $50 per MWh`
+      : below >= 0.5 ? `${pct(below)} of it below $0` : low >= 0.5 ? `${pct(low)} of it at $0 to $50 per MWh` : "none of it under $50 per MWh";
+    return `had megawatts on offer ${to} ${when}, ${price}`;
+  }
+
   // The automatic sentences: the unit, its fuel and region, what it had on offer and how AEMO dispatched it.
   function describe(s) {
     const u = units.units[unit];
@@ -300,8 +316,7 @@
     const what = FUEL[u.fuel] ? `a ${FUEL[u.fuel]} unit` : "a unit";
     const where = REGIONS[u.region] || u.region, when = fmtDate(day);
     const gen = s.filter((r) => r.GEN), load = s.filter((r) => r.LOAD);
-    const genOn = gen.map((r) => sum(r.GEN.on)), loadOn = load.map((r) => sum(r.LOAD.on));
-    const cheap = sum(gen.map((r) => r.GEN.on[0] + r.GEN.on[1])), all = sum(genOn);
+    const loadOn = load.map((r) => sum(r.LOAD.on));
     const generating = s.filter((r) => r.target != null && r.target >= 0.5).length;
     const consuming = s.filter((r) => r.target != null && r.target <= -0.5).length;
     const dr = file.demand_response, to = dr ? "to reduce demand" : "to generate";
@@ -309,11 +324,7 @@
       consuming && `consuming for ${span(consuming)}`].filter(Boolean);
     const told = dispatch.length ? `AEMO's dispatch targets had it ${dispatch.join(" and ")}.` : "AEMO didn't dispatch it that day.";
     const parts = [];
-    if (gen.length) {
-      const avg = all / gen.length;
-      parts.push(avg < 0.5 ? `had no megawatts on offer ${to}`
-        : `had on average ${num(avg)} MW on offer ${to}, ${num((100 * cheap) / all)}% of it at under $50 per MWh (5 cents a kWh)`);
-    }
+    if (gen.length) parts.push(offerWords(gen.map((r) => r.GEN.on), to, num, span));
     if (load.length) {
       const avg = sum(loadOn) / load.length;
       parts.push(avg >= 0.5 ? `bid to consume on average ${num(avg)} MW` : gen.length ? "none bid to consume" : "had no megawatts bid to consume");
