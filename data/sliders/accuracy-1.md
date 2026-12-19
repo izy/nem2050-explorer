@@ -81,20 +81,22 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C19:wind_1_3_r5_tx_1_5 | 28,789.2 | 28,890.9 | +0.353% | 28,453.7 | 28,590.4 | +0.480% | C19:wind_1_3_ren_low |
 | C19:wind_1_5_gas_15_5_ren_m0_5 | 32,472.6 | 32,556.7 | +0.259% | 32,120.1 | 32,244.8 | +0.388% | C19:wind_1_5_ren_low |
 | C19:wind_1_3_price_75_life | 35,588.3 | 35,606.4 | +0.051% | 33,521.3 | 33,669.0 | +0.441% | C19:wind_1_3_price_75 |
-| C19:wind_1_5_price_50 | 34,957.1 | 35,125.4 | +0.482% | 33,178.4 | 34,002.0 | +2.483% | C19:wind_1_5_price_100 |
+| C19:wind_1_5_price_50 | 34,957.1 | 34,975.3 | +0.052% | 33,178.4 | 32,986.0 | -0.580% | C19:wind_1_5_price_40 |
 | C08:2019_r5 | 26,058.6 | 26,055.4 | -0.012% | 25,693.0 | 25,720.9 | +0.109% | C05:rate_5 |
 | C08:2015_tx_1_5 | 32,401.5 | 32,404.5 | +0.009% | 32,123.2 | 32,133.2 | +0.031% | C11:tx_1_5 |
 | C08:2017_price_100 | 35,284.0 | 35,432.3 | +0.420% | 33,114.4 | 33,491.4 | +1.138% | C20:price_80_gas_15_5 |
-| C19:wind_1_3_price_40 | 34,987.8 | 35,061.8 | +0.212% | 33,214.5 | 32,751.9 | -1.393% | C19:wind_1_3_price_25 |
+| C19:wind_1_3_price_40 | 34,987.8 | 35,005.7 | +0.051% | 33,214.5 | 33,413.3 | +0.599% | C19:wind_1_3_price_50 |
 | C19:wind_1_5_price_120_gas_15_5 | 37,405.9 | 37,406.5 | +0.002% | 35,067.0 | 35,044.0 | -0.066% | C19:wind_1_5_price_150 |
 | C19:wind_1_3_nuc_r5 | 30,273.8 | 30,361.5 | +0.290% | 29,893.6 | 29,956.7 | +0.211% | C19:wind_1_3_nuc_r3 |
 | C19:wind_1_5_nuc_cost_15000 | 38,616.1 | 38,616.1 | -0.000% | 38,291.6 | 38,291.6 | -0.000% | C19:wind_1_5_nuc_cost_24000 |
+| C19:wind_1_3_price_175 | 38,401.4 | 38,417.1 | +0.041% | 34,879.1 | 34,685.1 | -0.556% | C19:wind_1_3_price_150 |
+| C19:wind_1_5_price_85 | 35,904.7 | 35,909.4 | +0.013% | 33,916.7 | 33,848.6 | -0.201% | C19:wind_1_5_price_75 |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,653.4 | -0.515% | C20:low |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C02:cost_25000 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,728.9 | -0.000% | C02:cost_25000 |
 
-Held back: 83 runs, mean error 0.222%, worst 2.483%: NOT under 1% of total cost. Lowest signed error: total -0.012%, reported -1.393%.
+Held back: 85 runs, mean error 0.194%, worst 1.138%: NOT under 1% of total cost. Lowest signed error: total -0.012%, reported -0.834%.
 
 By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 13 held back, worst 0.182%, shown; S1 32 held back, worst 0.834%, shown; S2 13 held back, worst 0.140%, shown; S3 17 held back, worst 0.406%, shown. The page shows the combinations that pass: 75 runs held back, worst 0.834%.
 
-The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 4 held back, worst 2.483%, NOT shown; S2 2 held back, worst 0.290%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 1 held back, worst 1.138%, NOT shown.
+The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 1 held back, worst 1.138%, NOT shown.
