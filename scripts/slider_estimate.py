@@ -73,12 +73,70 @@ def weather_changes() -> dict:
     return {c["case"]: round(c["change_pct"] / 100, 6) for c in c08["cases"] if c["case"].isdigit() and c.get("change_pct") is not None}
 
 
-def weather_factor(setting: dict, changes: dict | None = None) -> float:
+def weather_grid(sy: dict) -> bool:
+    """A system solved in another year's weather: it measures that year's change, and never stands in for 2011's."""
+    w = (sy.get("setting") or {}).get("weather")
+    return bool(w) and str(w) != "2011"
+
+
+def weather_carbon(book: dict, systems: dict) -> dict:
+    """Each weather year's change under a carbon price, at every price where that year was solved with nothing else
+    changed (batches P18 and on): its solve against the estimate for 2011's weather at that price, on both bases
+    (total cost, and cost as CSIRO reports it). {"prices": [...], "total": {price: {year: change}}, "reported": ...}"""
+    by_price: dict = {}
+    for cid, sy in systems.items():
+        st = sy.get("setting") or {}
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "carbon"}:
+            by_price.setdefault(float(st["carbon"]), []).append(sy)
+    out = {"prices": [], "total": {}, "reported": {}}
+    for price in sorted(by_price):
+        ref = {"carbon": price}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{price:g}"
+        out["prices"].append(price)
+        out["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
+        out["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
+    return out
+
+
+def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list | None:
+    """(price, change) points for one year: the published change at no carbon price, then each measured price.
+    None when the year is missing at any measured price (that combination is still being checked)."""
+    pts = [(0.0, w0)]
+    for price in at_carbon.get("prices", []):
+        ch = at_carbon[basis].get(f"{price:g}", {}).get(y)
+        if ch is None:
+            return None
+        pts.append((price, ch))
+    return pts
+
+
+def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported") -> float:
+    """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
+    published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
+    price, and stays at the last one above it."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
+    y = str(y)
     changes = changes if changes is not None else weather_changes()
-    return 1.0 + changes[str(y)]
+    w0 = changes[y]
+    c = setting.get("carbon")
+    if c is None or not at_carbon or not at_carbon.get("prices"):
+        return 1.0 + w0
+    pts = weather_points(y, w0, at_carbon, basis)
+    if pts is None:
+        return 1.0 + w0
+    c = float(c)
+    if c >= pts[-1][0]:
+        return 1.0 + pts[-1][1]
+    for (p0, v0), (p1, v1) in zip(pts, pts[1:]):
+        if c <= p1:
+            return 1.0 + v0 + (v1 - v0) * (c - p0) / (p1 - p0)
+    return 1.0 + pts[-1][1]
 
 
 def set_of(setting: dict) -> str:
@@ -189,7 +247,8 @@ def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = N
     """The lowest total cost of any stored candidate system at this setting, and which system it is."""
     best, which = None, None
     for cid, sy in systems.items():
-        if sy["role"] != "stored" or cid == leave_out or sy["set"] not in CANDIDATE_SETS[set_of(setting)] or not feasible(sy, setting):
+        if (sy["role"] != "stored" or cid == leave_out or weather_grid(sy)
+                or sy["set"] not in CANDIDATE_SETS[set_of(setting)] or not feasible(sy, setting)):
             continue
         c = price_sums(book, setting, sy["sums"])
         if best is None or c < best:
@@ -202,8 +261,20 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
     total, which = estimate(book, systems, setting, leave_out)
     if which is None:  # no stored grid stands under this wind limit
         return None, None, None
-    f = weather_factor(setting)
-    return total * f, reported(book, setting, systems[which]["sums"], total) * f, which
+    wc = _weather_carbon_cached(book, systems) if setting.get("weather") and setting.get("carbon") is not None else None
+    f_total = weather_factor(setting, at_carbon=wc, basis="total")
+    f_rep = weather_factor(setting, at_carbon=wc, basis="reported")
+    return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
+
+
+_WC_CACHE: dict = {}
+
+
+def _weather_carbon_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WC_CACHE:
+        _WC_CACHE[k] = weather_carbon(book, systems)
+    return _WC_CACHE[k]
 
 
 def load():
@@ -222,6 +293,8 @@ def cmd_collect(args) -> int:
         systems = json.loads(SYSTEMS.read_text())["systems"]
     for cid, d in plan["settings"].items():
         if cid in systems:
+            # the plan can move a collected run between roles (a held-back run that becomes stored)
+            systems[cid]["role"], systems[cid]["source"] = d["role"], d["source"]
             continue
         if d["role"] == "held_back_published":
             systems[cid] = {k: d[k] for k in ("set", "role", "setting", "source")}
@@ -482,9 +555,10 @@ def cmd_page(args) -> int:
         "foak": book["foak"], "levers": book["levers"],
         "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"],
                           "mix": mix_gwh(read_quantities(DIR / sy["quantities"]))}
-                    for cid, sy in data["systems"].items() if sy["role"] == "stored"},
+                    for cid, sy in data["systems"].items() if sy["role"] == "stored" and not weather_grid(sy)},
         "real_world": real_world_marks(),
         "weather": weather_changes(),
+        "weather_carbon": weather_carbon(book, data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
