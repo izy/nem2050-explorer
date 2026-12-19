@@ -236,7 +236,17 @@
   const REGION_NAME = { NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria", NEM: "All regions" };
   let curtail = null, curtailAt = null;
   const cell = (r) => (!r || r.curtailed_pct == null ? "–" : `${num(r.curtailed_pct, 1)}% (${num(r.curtailed_gwh, r.curtailed_gwh < 10 ? 1 : 0)} GWh)`);
-  const fullYears = () => Object.keys(curtail.by_year).filter((y) => curtail.by_year[y]._months === 12).sort();
+  // A full year has all 12 months to 31 December; any other year is labelled with what it covers.
+  const fullYears = () => Object.keys(curtail.by_year).filter((y) => curtail.by_year[y]._months === 12 && (curtail.by_year[y]._to || "").endsWith("-12-31")).sort();
+  const shortDay = (iso) => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
+  const yearLabel = (y) => {
+    const r = curtail.by_year[y];
+    if (fullYears().includes(y)) return y;
+    const fromMonth = (n) => new Intl.DateTimeFormat("en-AU", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, n - 1, 1)));
+    if (r._to && r._months === Number(r._to.slice(5, 7))) return `${y} (to ${shortDay(r._to)})`;             // January onwards, part way through
+    if ((r._to || "").endsWith("-12-31")) return `${y} (from ${fromMonth(13 - r._months)})`;                  // starts part way, ends in December
+    return `${y} (${r._months} months)`;
+  };
   function drawCurtail() {
     const by = curtail.by_year, ys = Object.keys(by).sort(), full = fullYears();
     if (!curtailAt || !by[curtailAt]) curtailAt = full[full.length - 1] || ys[ys.length - 1];
@@ -256,7 +266,7 @@
         body.appendChild(tr);
       }
     };
-    rows($("curtail-years"), ys.map((y) => [by[y]._months === 12 ? y : `${y} (${by[y]._months} months)`, by[y].NEM]));
+    rows($("curtail-years"), ys.map((y) => [yearLabel(y), by[y].NEM]));
     const tabs = $("curtail-tabs");
     tabs.textContent = "";
     for (const y of ys) {
@@ -265,7 +275,7 @@
       b.addEventListener("click", () => { curtailAt = y; drawCurtail(); });
       tabs.appendChild(b);
     }
-    $("curtail-caption").textContent = `By region, ${curtailAt}${by[curtailAt]._months === 12 ? "" : ` (${by[curtailAt]._months} months)`}`;
+    $("curtail-caption").textContent = `By region, ${yearLabel(curtailAt)}`;
     rows($("curtail-regions"), Object.keys(by[curtailAt]).filter((k) => k !== "_months" && k !== "NEM").map((k) => [REGION_NAME[k] || k, by[curtailAt][k]]));
     const n = by[full[full.length - 1]] && by[full[full.length - 1]].NEM;
     $("curtail-lead").textContent = n ? `In ${full[full.length - 1]}, wind farms across the NEM had ${cell(n.wind)} of the output AEMO forecast they could produce `
