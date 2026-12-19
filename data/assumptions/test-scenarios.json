@@ -9835,6 +9835,131 @@
      "note": "The combined real-world case: every measured assumption set to what has actually happened, all at once, no nuclear. Defined from data/assumptions/reality-check.json: the assumptions whose verdict differs from the record and whose effect is measured, each at the record: C11 (record in 2026 money against CSIRO's model, which uses AEMO's 2024-25 costs unchanged), C05 (C05 tx_4's scaling), C04 (C04 by_record's lives), C19 (C19 wind_cap_1_3's cap), C13 (C13 supply_cap's cap) and C16 (pumped hydro where there is a record; Renewable 70% builds none on its own, so this matters only if the other changes make it build some). In line or no record: CSIRO's settings (weather 2011, coal limits, gas price, reliability, the fixed fossil share, technology costs, demand, rooftop solar, grid stability, hydrogen). Not yet measured (C06 time steps, C10 regions): CSIRO's settings. No nuclear (C01 to C03). Built-in check: tests/test_test_scenarios.py rebuilds this case from its parts. Run at the median weather year (2015), the cheapest (2019) and CSIRO's 2011; this is the 2011 run",
      "real_world_combined": "2011"
     },
+    "real_world_2011_hourly": {
+     "label": "Combined real-world case, weather year 2011, in hourly steps: every measured assumption that differs from the record set at the record, all at once, no nuclear",
+     "intent": {
+      "label": "The combined real-world case (every measured assumption that differs from what has actually happened, set to the record, all at once, weather year 2011, no nuclear) solved in hourly steps instead of 2-hour steps, to check how the combined answer moves with finer time steps.",
+      "expected_cost": "either",
+      "rule": "makes some things dearer and others cheaper and adds limits: so either direction",
+      "kinds": [
+       "cost scaling",
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.1867
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.126
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "scale": 2.105
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "scale": 1.184
+      }
+     ],
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "gas_generation_cap_mwh": 13200000.0
+     },
+     "requires": [],
+     "note": "C11 real_world_2011 with C06 low's hourly steps (8,760 a year, each hour's last half-hour as SEM samples): a check on the combined answer, which uses CSIRO's 2-hour steps.",
+     "traces": {
+      "step_hours": 1,
+      "method": "sample"
+     }
+    },
     "tx_2_price_100": {
      "label": "Interconnector and renewable zone transmission costs x2; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e",
      "intent": {
