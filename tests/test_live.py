@@ -180,10 +180,10 @@ class Live(unittest.TestCase):
     def test_reading_the_dispatch_file(self):
         d = self.r["dispatch"]
         self.assertEqual(d["interval"], "2026-12-18T09:05")
-        self.assertEqual(d["regions"]["nsw"], {"price": 95.12, "demand": 8123.5, "net_imports": 512.3}, "intervention rows left out")
+        self.assertEqual(d["regions"]["nsw"], {"price": 95.12, "demand": 8123.5, "net_imports": 512.3}, "the price from the pricing run, not the intervention run")
         self.assertEqual(d["regions"]["vic"]["price"], -12.5)
-        self.assertEqual(d["links"], {"vic1-nsw1": 512.3})
-        self.assertEqual(d["limits"], {"vic1-nsw1": [1350.0, -400.0]}, "the export and import limits, intervention rows left out")
+        self.assertEqual(d["links"], {"vic1-nsw1": 999}, "flow from AEMO's physical (intervention) run when there is one")
+        self.assertEqual(d["limits"], {"vic1-nsw1": [1350.0, -400.0]}, "the export and import limits, from the physical run")
 
     def test_reading_unit_output_by_the_day_files_rules(self):
         s = self.r["scada"]
@@ -231,7 +231,7 @@ class Live(unittest.TestCase):
         self.assertEqual((f["link"], f["from"], f["to"], f["date"], f["first_interval_end"], len(f["flow"])),
                          ("VIC1-NSW1", "VIC1", "NSW1", "2026-12-18", "2026-12-18T00:05", 288))
         self.assertEqual((f["flow"][108], f["export_limit"][108], f["import_limit"][108], f["price_from"][108], f["price_to"][108]),
-                         (512.3, 1350.0, -400.0, -12.5, 95.12), "the price at each end from the same file")
+                         (999, 1350.0, -400.0, -12.5, 95.12), "flow from the physical run, the price at each end from the pricing run")
         self.assertEqual(sum(v is not None for v in f["flow"]), 1, "every other slot stays empty, never zero")
         self.assertTrue(f["live"])
         self.assertIn("replaced by AEMO's final figures", f["label"])

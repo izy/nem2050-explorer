@@ -186,6 +186,16 @@ def columns(root: str, table: str) -> set[str]:
     return _COLUMNS[key]
 
 
+def physical(root: str, table: str) -> str:
+    """ORDER BY that keeps AEMO's physical run of an interval: during an intervention AEMO runs dispatch twice, the
+    pricing run (INTERVENTION 0) setting prices and the physical (intervention, outturn) run (INTERVENTION 1) setting
+    what plant and links actually did; without an intervention both are INTERVENTION 0 (AEMO's MMS data model).
+    Physical quantities (net imports, flows, limits, dispatch targets) come from the physical run; prices from the
+    pricing run. Then the newest copy, as newest()."""
+    rest = ", LASTCHANGED DESC" if "LASTCHANGED" in columns(root, table) else ""
+    return f"ORDER BY INTERVENTION DESC{rest}"
+
+
 def newest(root: str, table: str) -> str:
     """ORDER BY for keeping the newest copy of a row: by LASTCHANGED where the files have it (some older ones don't)."""
     return "ORDER BY LASTCHANGED DESC" if "LASTCHANGED" in columns(root, table) else ""
@@ -207,7 +217,7 @@ WITH price AS (
 rs AS (
   SELECT SETTLEMENTDATE AS t, REGIONID AS region, TOTALDEMAND AS demand, -NETINTERCHANGE AS net_imports
   FROM {p('DISPATCHREGIONSUM')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {newest(root, 'DISPATCHREGIONSUM')}) = 1),
+  WHERE INTERVENTION IN (0, 1) QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {physical(root, 'DISPATCHREGIONSUM')}) = 1),
 scada AS (
   SELECT SETTLEMENTDATE AS t, DUID, SCADAVALUE AS mw FROM {p('DISPATCH_UNIT_SCADA')}
   QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {newest(root, 'DISPATCH_UNIT_SCADA')}) = 1),
@@ -361,7 +371,7 @@ def link_sql(root: str) -> str:
 WITH ic AS (
   SELECT SETTLEMENTDATE AS t, INTERCONNECTORID AS id, MWFLOW AS flow, EXPORTLIMIT AS export_limit, IMPORTLIMIT AS import_limit
   FROM {p('DISPATCHINTERCONNECTORRES')}
-  WHERE INTERVENTION = 0 QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID {newest(root, 'DISPATCHINTERCONNECTORRES')}) = 1),
+  WHERE INTERVENTION IN (0, 1) QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, INTERCONNECTORID {physical(root, 'DISPATCHINTERCONNECTORRES')}) = 1),
 ends AS (
   SELECT INTERCONNECTORID AS id, REGIONFROM AS rfrom, REGIONTO AS rto FROM {p('INTERCONNECTOR')}
   QUALIFY row_number() OVER (PARTITION BY INTERCONNECTORID {newest(root, 'INTERCONNECTOR')}) = 1),
@@ -525,7 +535,7 @@ def build_prices(store_dir: str, days: list[date], built_at: str) -> tuple[dict[
                            "divided by the sum of energy is that run's price weighted by demand. below_0 and at_or_below_0: how many "
                            "5-minute prices were below $0, and at or below $0 (AEMO's QED counts the second), on the prices as "
                            "published, before rounding; before 1 October 2021 the market settled on half-hourly prices, so these "
-                           "count dispatch prices, not settlement prices. Intervention pricing runs are left out; null marks an "
+                           "count dispatch prices, not settlement prices. Prices and the native demand come from AEMO's pricing run; null marks an "
                            "incomplete day."),
                 "source": PRICE_SOURCE, "credit": credit(first.year), "licence": PRICE_LICENCE, "built_at": built_at,
             }

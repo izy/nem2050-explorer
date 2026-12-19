@@ -116,15 +116,17 @@ export function readDispatch(text) {
     out.interval = nemTime(r.SETTLEMENTDATE);
     (out.regions[k] = out.regions[k] || {}).price = r2(num(r.RRP));
   }
-  for (const r of t["DISPATCH,REGIONSUM"]) {
+  // Prices from AEMO's pricing run (INTERVENTION 0); net imports and flows from the physical run, which is
+  // INTERVENTION 1 during an intervention and 0 otherwise (AEMO's MMS data model), so 1 rows are read last.
+  const physical = (rows) => rows.filter((r) => ["0", "1"].includes(String(r.INTERVENTION))).sort((a, b) => Number(a.INTERVENTION) - Number(b.INTERVENTION));
+  for (const r of physical(t["DISPATCH,REGIONSUM"])) {
     const k = REGIONS[r.REGIONID];
-    if (!k || String(r.INTERVENTION) !== "0") continue;
+    if (!k) continue;
     const o = (out.regions[k] = out.regions[k] || {});
     o.demand = r1(num(r.TOTALDEMAND));
     o.net_imports = r1(-num(r.NETINTERCHANGE));
   }
-  for (const r of t["DISPATCH,INTERCONNECTORRES"]) {
-    if (String(r.INTERVENTION) !== "0") continue;
+  for (const r of physical(t["DISPATCH,INTERCONNECTORRES"])) {
     const k = linkKey(r.INTERCONNECTORID);
     out.links[k] = r1(num(r.MWFLOW));
     out.limits[k] = [r1(num(r.EXPORTLIMIT)), r1(num(r.IMPORTLIMIT))];

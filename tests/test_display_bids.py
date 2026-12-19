@@ -169,7 +169,7 @@ class Month(unittest.TestCase):
 
     def test_targets_with_consumption_below_zero(self):
         c = self.files["bids/unit/coal1/2026-11.json"]["target"]
-        self.assertEqual((len(c), c[0], c[-1]), (8640, 500, 500), "intervention run left out")
+        self.assertEqual((len(c), c[0], c[-1]), (8640, 999, 500), "the first interval's target from AEMO's physical (intervention) run")
         b = self.files["bids/unit/batt1/2026-11.json"]
         self.assertEqual((b["target"][0], b["target"][95], b["target"][96]), (-40, -40, 80), "two-way units as AEMO signs them")
         self.assertEqual(sorted(b["bids"]), ["GEN", "LOAD"])
