@@ -192,7 +192,7 @@
   const atLimit = (d, i) => {
     if (!d.export_limit) return null;
     const v = d.flow[i], e = d.export_limit[i], m = d.import_limit[i];
-    if (v == null) return "";
+    if (v == null || v === 0) return "";  // no flow at all: counted once, as no flow
     if (e != null && v >= e - 1) return e >= 0 ? "to" : "held-from";
     if (m != null && v <= m + 1) return m <= 0 ? "from" : "held-to";
     return "";

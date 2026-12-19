@@ -40,12 +40,39 @@ const memory = new Map();
 export async function remembered(key, ms, load, now = Date.now()) {
   const m = memory.get(key);
   if (m && now - m.at < ms) return m.value;
-  const value = await load();
+  const value = await shared(key, load);
   if (memory.size > 256) memory.clear();  // entries under earlier generations would otherwise pile up
   memory.set(key, { at: now, value });
   return value;
 }
-export function forget() { memory.clear(); }
+export function forget() { memory.clear(); loading.clear(); landed.clear(); }
+
+// One read per key at a time in this instance: when many requests arrive at once on a fresh Worker, the first reads
+// and the rest wait for what it gets, so a burst costs one read, not one each. The others wait on timers of their own
+// and then pick the result up from landed: Workers can't safely await a promise made by another request (it can be
+// cancelled as never able to finish). If that read fails, or takes longer than waitMs, each reads for itself.
+const loading = new Map(), landed = new Map();
+let ticket = 0;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function shared(key, load, waitMs = 2500) {
+  const t = loading.get(key);
+  if (t) {
+    const until = Date.now() + waitMs;
+    while (loading.get(key) === t && Date.now() < until) await pause(5);
+    const got = landed.get(key);
+    if (got && got.ticket === t) return got.value;
+  }
+  const mine = ++ticket;
+  loading.set(key, mine);
+  try {
+    const value = await load();
+    if (landed.size > 512) landed.clear();
+    landed.set(key, { ticket: mine, value });
+    return value;
+  } finally {
+    if (loading.get(key) === mine) loading.delete(key);
+  }
+}
 
 // The data generation (generation.json): kept 55 seconds at the edge, which every Worker instance in a data centre
 // shares, so a new instance doesn't wait on the bucket (on the far side of the world from some visitors) before it

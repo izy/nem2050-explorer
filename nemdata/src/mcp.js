@@ -29,10 +29,17 @@
 // records, never why; name fuels and regions in summaries, never rank companies (a unit's own answer gives
 // the company AEMO lists for it, as the bid pages do).
 
-import { cachePolicy, edgeKey, generation, remembered } from "./cache.js";
+import { cachePolicy, edgeKey, generation, remembered, shared } from "./cache.js";
 
 export const MCP_PATH = "/mcp";
-export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: "0.1.0" };
+// Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
+// answers or protocol handling.
+export const RELEASES = [
+  ["0.1.0", "2026-12-19", "Eight read-only tools over the published files"],
+  ["1.0.0", "2026-12-19", "Both protocol eras (2026-07-28 and 2025-11-25 back to 2024-11-05), arguments checked against each schema, output schemas, the data version on errors, search paging"],
+  ["1.1.0", "2026-12-20", "A burst of first requests reads each file once; a zero flow counts once, as no flow; resultType only for 2026-07-28 clients; initialize needs protocolVersion; tools/list carries ttlMs and cacheScope for 2026-07-28"],
+];
+export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
 export const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const PROTOCOLS = [...MODERN, ...LEGACY];
@@ -98,10 +105,15 @@ const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json
 // One file, parsed, with a note of its build time for the answer's data version. Data files come from the edge
 // copy the data route keeps (same key, with the data generation) or else the bucket, kept at the edge for next
 // time. Time spent waiting is added up for the Server-Timing header: metadata (the small files above) and storage.
+// A file, from the edge copy or the bucket; one read at a time per file in this instance (shared), so a burst of
+// first requests on a fresh Worker reads each file once.
 async function fetchDoc(env, key, seen) {
+  const k = edgeKey(SITE_URL, key, (seen && seen.gen) || "0");
+  return shared(k, () => fetchDocOnce(env, key, seen, k));
+}
+async function fetchDocOnce(env, key, seen, k) {
   const edge = typeof caches !== "undefined" ? caches.default : null;
   const policy = cachePolicy(key);
-  const k = edgeKey(SITE_URL, key, (seen && seen.gen) || "0");
   if (edge && policy) {
     const hit = await edge.match(k);
     if (hit) return hit.json();
@@ -424,7 +436,7 @@ tool("power_flows", "Power flows between regions",
     // way: those intervals are counted as held by a limit, towards the way the power was made to flow.
     const lim = { at: { to: 0, from: 0 }, held: { to: 0, from: 0 } };
     f.forEach((v, i) => {
-      if (v == null || !d.export_limit) return;
+      if (v == null || v === 0 || !d.export_limit) return;  // no flow at all counts once, as no flow
       const e = d.export_limit[i], m = d.import_limit[i];
       if (e != null && v >= e - 1) { if (e >= 0) lim.at.to += 1; else lim.held.from += 1; }
       else if (m != null && v <= m + 1) { if (m <= 0) lim.at.from += 1; else lim.held.to += 1; }
@@ -448,7 +460,7 @@ tool("power_flows", "Power flows between regions",
         export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero`,
         hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
         hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
-        hours_no_flow: "hours with a flow of exactly zero; with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
+        hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit); with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
         hourly_averages: "average in each hour",
       },
       page: `${SITE_URL}/links#${key}/${date}`,
@@ -699,7 +711,8 @@ const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, 
 // One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
 async function handle(env, msg, now, note, ctx, modern) {
   const id = msg && Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : undefined;
-  const reply = (result) => [200, { jsonrpc: "2.0", id, result: { resultType: "complete", ...result } }];
+  // resultType is part of the 2026-07-28 protocol; earlier clients get the results they expect (ping's is {}).
+  const reply = (result) => [200, { jsonrpc: "2.0", id, result: modern ? { resultType: "complete", ...result } : result }];
   const fail = (code, message, status = 200, data) => [status, { jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message, ...(data ? { data } : {}) } }];
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request", 400);
   if (msg.params !== undefined && (msg.params === null || typeof msg.params !== "object" || Array.isArray(msg.params))) return fail(-32602, "params must be an object", 400);
@@ -711,6 +724,7 @@ async function handle(env, msg, now, note, ctx, modern) {
   switch (msg.method) {
     case "initialize": {
       const asked = msg.params && msg.params.protocolVersion;
+      if (typeof asked !== "string" || !asked) return fail(-32602, "initialize needs params.protocolVersion, the protocol version the client speaks");
       return reply({ protocolVersion: LEGACY.includes(asked) ? asked : LEGACY[0], capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER, instructions: INSTRUCTIONS });
     }
@@ -718,7 +732,7 @@ async function handle(env, msg, now, note, ctx, modern) {
       return reply({ supportedVersions: PROTOCOLS, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER,
         _meta: { "io.modelcontextprotocol/serverInfo": SERVER }, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: "public" });
     case "ping": return reply({});
-    case "tools/list": return reply({ tools: toolList() });
+    case "tools/list": return reply(modern ? { tools: toolList(), ttlMs: 3600000, cacheScope: "public" } : { tools: toolList() });
     case "tools/call": {
       const p = msg.params || {};
       if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}. Tools: ${TOOLS.map((t) => t.name).join(", ")}.`);
