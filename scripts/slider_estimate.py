@@ -395,9 +395,11 @@ def cmd_check(args) -> int:
     by_new = {}
     for x, e in zip(out["held_back"], errs):
         st = systems[x["system"]]["setting"]
-        for lev in NEW:
-            if st.get(lev):
-                by_new.setdefault(lev, {}).setdefault(systems[x["system"]]["set"], []).append(e)
+        # A run that moves both is judged as the pair: the wind limit and the weather year interact, so passing
+        # one at a time doesn't vouch for both together (batch P19), and a failing pair doesn't hide either alone.
+        levs = [lev for lev in NEW if st.get(lev)]
+        if levs:
+            by_new.setdefault("+".join(levs), {}).setdefault(systems[x["system"]]["set"], []).append(e)
     out["new_levers"] = {lev: {k: {"count": len(v), "worst": max(v), "ready": max(v) < 0.01} for k, v in sorted(sets.items())}
                          for lev, sets in by_new.items()}
     for x, e in zip(out["held_back"], errs):
@@ -436,7 +438,7 @@ def cmd_check(args) -> int:
                       "under_1pct": bool(errs) and max(errs) < 0.01,
                       "shown_count": len(shown), "shown_worst": max(shown) if shown else None,
                       "page_ok": out["sets"].get("S0", {}).get("ready", False) and bool(shown) and max(shown) < 0.01}
-    new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year'}[lev] }: " + "; ".join(
+    new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year', 'wind_cap+weather': 'Both together'}[lev] }: " + "; ".join(
         f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
         for lev, sets in out.get("new_levers", {}).items()]
     lines = ["# Slider estimator: checks", "",
