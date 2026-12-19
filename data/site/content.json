@@ -12,10 +12,10 @@
         "pending": "being worked out",
         "case": {
           "case": "C11:real_world_2011",
-          "result": "data/results/slider-p6/results.json"
+          "result": "data/results/batch-combined-net/results.json"
         },
         "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
-        "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}) and gas power to its 2022 level ({C13/supply_cap}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
+        "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}), gas power to its 2022 level ({C13/supply_cap}) and output lost to network limits inside regions ({C10/network_record}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
         "included_lead": "What's set to the record",
         "included": [
           "Transmission lines at what recent projects have cost, in today's money",
@@ -23,7 +23,8 @@
           "Coal and gas plants paid off over 40 years and pumped hydro over 60, as such plants have actually run",
           "New wind farms held to 1.3 GW a year, about their average over 2021 to 2025",
           "Gas power held to its 2022 level",
-          "Pumped hydro at what recent schemes are costing"
+          "Pumped hydro at what recent schemes are costing",
+          "Wind and solar farms losing output to network limits inside regions, as recorded in 2024"
         ],
         "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record."
       }
