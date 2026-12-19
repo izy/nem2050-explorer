@@ -276,7 +276,7 @@
       tabs.appendChild(b);
     }
     $("curtail-caption").textContent = `By region, ${yearLabel(curtailAt)}`;
-    rows($("curtail-regions"), Object.keys(by[curtailAt]).filter((k) => k !== "_months" && k !== "NEM").map((k) => [REGION_NAME[k] || k, by[curtailAt][k]]));
+    rows($("curtail-regions"), Object.keys(by[curtailAt]).filter((k) => !k.startsWith("_") && k !== "NEM").map((k) => [REGION_NAME[k] || k, by[curtailAt][k]]));
     const n = by[full[full.length - 1]] && by[full[full.length - 1]].NEM;
     $("curtail-lead").textContent = n ? `In ${full[full.length - 1]}, wind farms across the NEM had ${cell(n.wind)} of the output they could have produced `
       + `curtailed, and solar farms ${cell(n.solar)}: by network limits and by their own offers together.` : "";
