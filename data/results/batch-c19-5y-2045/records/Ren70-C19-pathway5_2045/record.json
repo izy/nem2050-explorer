@@ -1,0 +1,271 @@
+{
+ "test": "C19",
+ "case": "pathway5_2045",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "65058320c8cf54c572382456be8f08ece84a2f18f259eedb85e2a429eb13bb17"
+ },
+ "test_file_blob": "d652779af928bef129ed226f9a83bff4a30e50f8",
+ "model_commit": "74dc836f741a8a3a50b31f902341f0c1b2b85a74",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "The five-year pathway's 2045 step: CSIRO's model for 2045 with today's plants still open then and what the earlier steps built, at 62.6% renewable, with new wind and solar capped at the 2021-25 build rate.",
+  "expected_cost": "either",
+  "rule": "swaps data, adds existing plant and changes limits: so either direction",
+  "kinds": [
+   "swapping data",
+   "adding an option",
+   "changing a limit"
+  ],
+  "written": "2026-12-19"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "CSIRO's own 2045 demand, wind and solar traces in place of 2050's (weather year 2011, the same 2 h steps; structural: 91,532 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  },
+  {
+   "kind": "data:swapped",
+   "text": "CSIRO's own 2045 costs in place of its 2050 ones: build costs of plant, storage and transmission, fuel prices and inverter remediation (58 values; brown coal's fuel price in its slot, below)",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapCost",
+    "ElecStoCapCost",
+    "FuelPrice",
+    "IBRRemediationCost",
+    "TxCapCost"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "what the earlier step (pathway5_2040) and those before it built, still within its life, stands as existing plant: 28,805 MW of plant, 11,830 MWh of storage and 4,372 MW of lines; their yearly charges at their own steps' prices ($11,361m) are added to the total",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapExisting",
+    "ElecStoCapExisting",
+    "TxCapExisting"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "today's power stations still open in 2044-45 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: brown coal 1,160 MW, combined-cycle gas 632 MW, open-cycle gas 4,891 MW, gas engines 123 MW, solar 14,956 MW, black coal 2,061 MW, wind 10,683 MW; batteries 25,539 MWh",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapExisting",
+    "ElecStoCapExisting"
+   ]
+  },
+  {
+   "kind": "option:removed",
+   "text": "customer batteries (virtual power plants) scaled to 2044-45 by AEMO's forecast growth: 5,680 MWh in place of CSIRO's 2050 8,384 MWh",
+   "count": 1,
+   "inputs": [
+    "ElecStoCapExisting",
+    "ExistingCustBatt"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "renewable zone limits less the wind and solar already standing (40,769 MW used in 23 places)",
+   "count": 23,
+   "inputs": [
+    "RenCapMax"
+   ]
+  },
+  {
+   "kind": "data:swapped",
+   "text": "brown coal (1,160 MW, Loy Yang B) in the coal-with-carbon-capture slot, which Renewable 70% may not build: AEMO's fuel cost, heat rate (13.63 GJ/MWh), running cost and emissions, no capture or carbon storage, and black coal's yearly output cap",
+   "count": 1,
+   "inputs": [
+    "CaptureRate",
+    "CarbStoCost",
+    "ElecConvVariableOM",
+    "FuelEfficiency",
+    "FuelEmissionFactor",
+    "MaxAvailability"
+   ]
+  },
+  {
+   "kind": "limit:mixed",
+   "text": "fossil share target set to 37.38% (a 62.62% renewable share)",
+   "count": 1,
+   "inputs": [
+    "model.fossil_share"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind, large-scale solar capped at 16.1 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  }
+ ],
+ "plain": [
+  "what the earlier step (pathway5_2040) and those before it built, still within its life, stands as existing plant: 28,805 MW of plant, 11,830 MWh of storage and 4,372 MW of lines; their yearly charges at their own steps' prices ($11,361m) are added to the total [adding an option]",
+  "today's power stations still open in 2044-45 (AEMO 2025 IASR, closure years applied) as existing plant with no build cost: brown coal 1,160 MW, combined-cycle gas 632 MW, open-cycle gas 4,891 MW, gas engines 123 MW, solar 14,956 MW, black coal 2,061 MW, wind 10,683 MW; batteries 25,539 MWh [adding an option]",
+  "customer batteries (virtual power plants) scaled to 2044-45 by AEMO's forecast growth: 5,680 MWh in place of CSIRO's 2050 8,384 MWh [removing an option]",
+  "renewable zone limits less the wind and solar already standing (40,769 MW used in 23 places) [adding or tightening a limit]",
+  "new onshore wind, large-scale solar capped at 16.1 GW in total [adding or tightening a limit]",
+  "fossil share target set to 37.38% (a 62.62% renewable share) [changing limits both ways]",
+  "CSIRO's own 2045 demand, wind and solar traces in place of 2050's (weather year 2011, the same 2 h steps; structural: 91,532 values) [structural; swapping data]",
+  "CSIRO's own 2045 costs in place of its 2050 ones: build costs of plant, storage and transmission, fuel prices and inverter remediation (58 values; brown coal's fuel price in its slot, below) [structural; swapping data]",
+  "brown coal (1,160 MW, Loy Yang B) in the coal-with-carbon-capture slot, which Renewable 70% may not build: AEMO's fuel cost, heat rate (13.63 GJ/MWh), running cost and emissions, no capture or carbon storage, and black coal's yearly output cap [structural; swapping data]"
+ ],
+ "kinds": [
+  "data:swapped",
+  "limit:mixed",
+  "limit:tightened",
+  "option:added",
+  "option:removed"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "CaptureRate": 1,
+  "CarbStoCost": 1,
+  "ElecConvCapCost": 13,
+  "ElecConvCapExisting": 91,
+  "ElecConvVariableOM": 1,
+  "ElecDemand": 65700,
+  "ElecStoCapCost": 3,
+  "ElecStoCapExisting": 90,
+  "ExistingCustBatt": 30,
+  "FuelEfficiency": 1,
+  "FuelEmissionFactor": 15,
+  "FuelPrice": 6,
+  "IBRRemediationCost": 4,
+  "MaxAvailability": 1,
+  "PeakDemand": 15,
+  "RenCapMax": 23,
+  "TxCapCost": 32,
+  "TxCapExisting": 32,
+  "VREprofile": 25817
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993629,
+   "cols": 3351210,
+   "nnz": 14199526
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 60,
+    "down": 135
+   },
+   "ElecStoCap": {
+    "up": 45,
+    "down": 0
+   },
+   "ElecEnergyProd": {
+    "up": 65700,
+    "down": 328500
+   },
+   "TxCap": {
+    "up": 0,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 36852,
+    "down": 28848
+   },
+   "ConVREGenDefinition": {
+    "up": 0,
+    "down": 74437
+   },
+   "ConMaxFuelElecProd": {
+    "up": 289080,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 96360
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 66,
+    "down": 0
+   },
+   "ConMaxElecStateOfCharge": {
+    "up": 389820,
+    "down": 4380
+   },
+   "ConMaxElecDischarPower": {
+    "up": 389820,
+    "down": 4380
+   },
+   "ConMaxElecCharPower": {
+    "up": 389820,
+    "down": 4380
+   },
+   "ConMaxElecTx": {
+    "up": 140160,
+    "down": 0
+   },
+   "ConMaxRen": {
+    "up": 0,
+    "down": 23
+   },
+   "ConReserveMargin": {
+    "up": 5,
+    "down": 0
+   },
+   "ConMaxFossil": {
+    "up": 1,
+    "down": 0
+   },
+   "ConMinFossil": {
+    "up": 0,
+    "down": 1
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 25817,
+    "ConMaxAnnFuelElecProd": 15
+   },
+   "entries": 25948
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "costs changed: generating capacity 60 up and 135 down, hourly generation 65,700 up and 328,500 down, storage capacity 45 up, transmission capacity 32 down",
+  "right-hand sides changed: hourly demand balances 36,852 up and 28,848 down, annual capacity factor limits 66 up, ConMaxElecCharPower 389,820 up and 4,380 down, ConMaxElecDischarPower 389,820 up and 4,380 down, ConMaxElecStateOfCharge 389,820 up and 4,380 down, transmission flow limits 140,160 up, fossil share ceiling 1 up, hourly output limits 289,080 up, resource limits 23 down, fossil share floor 1 down, hourly minimum output rows 96,360 down, reserve margins 5 up, wind and solar output rows 74,437 down",
+  "25,948 coefficients changed, in wind and solar output rows (25,817 rows), annual capacity factor limits (15 rows)"
+ ]
+}
