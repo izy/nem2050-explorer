@@ -99,6 +99,8 @@
     {"name": "C10-finer", "about": "C10 the finer way: wind and solar output lost to network limits inside regions, at the record (AEMO 2024), everywhere and spread by state",
      "cases": ["C10 network_record", "C10 network_by_state"]},
     {"name": "P15", "about": "Slider batch P15 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year under a carbon price, so the wind build pace slider can be checked with a carbon price; two more held back",
-     "cases": ["C19 wind_1_3_price_25", "C19 wind_1_3_price_75", "C19 wind_1_3_price_100", "C19 wind_1_3_price_250", "C19 wind_1_5_price_0", "C19 wind_1_5_price_25", "C19 wind_1_5_price_100", "C19 wind_1_5_price_250", "C19 wind_1_3_price_40", "C19 wind_1_5_price_120_gas_15_5"]}
+     "cases": ["C19 wind_1_3_price_25", "C19 wind_1_3_price_75", "C19 wind_1_3_price_100", "C19 wind_1_3_price_250", "C19 wind_1_5_price_0", "C19 wind_1_5_price_25", "C19 wind_1_5_price_100", "C19 wind_1_5_price_250", "C19 wind_1_3_price_40", "C19 wind_1_5_price_120_gas_15_5"]},
+    {"name": "P16", "about": "Slider batch P16 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year and the first nuclear plants at CSIRO's premiums, so the wind build pace slider can be checked with nuclear built; two held back",
+     "cases": ["C19 wind_1_3_nuc", "C19 wind_1_3_nuc_r3", "C19 wind_1_5_nuc", "C19 wind_1_5_nuc_r3", "C19 wind_1_3_nuc_r10", "C19 wind_1_3_nuc_cost_6700", "C19 wind_1_5_nuc_cost_24000", "C19 wind_1_3_nuc_r5", "C19 wind_1_5_nuc_cost_15000"]}
   ]
 }

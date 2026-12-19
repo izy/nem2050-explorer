@@ -511,6 +511,22 @@
     "C19:wind_1_3_price_40",
     "C19:wind_1_5_price_120_gas_15_5"
    ]
+  },
+  "batch_p16": {
+   "about": "Slider batch P16 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year and the first nuclear plants at CSIRO's premiums, so the wind build pace slider can be checked with nuclear built; two held back",
+   "stored": [
+    "C19:wind_1_3_nuc",
+    "C19:wind_1_3_nuc_r3",
+    "C19:wind_1_5_nuc",
+    "C19:wind_1_5_nuc_r3",
+    "C19:wind_1_3_nuc_r10",
+    "C19:wind_1_3_nuc_cost_6700",
+    "C19:wind_1_5_nuc_cost_24000"
+   ],
+   "held_back": [
+    "C19:wind_1_3_nuc_r5",
+    "C19:wind_1_5_nuc_cost_15000"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -2761,6 +2777,94 @@
     "gas": 15.5
    },
    "source": "batch P15"
+  },
+  "C19:wind_1_3_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro"
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_3_nuc_r3": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "rate": 0.03
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_5_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro"
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_5_nuc_r3": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "rate": 0.03
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_3_nuc_r10": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "rate": 0.1
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_3_nuc_cost_6700": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "nuclear_cost": 6700000.0
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_5_nuc_cost_24000": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "nuclear_cost": 24000000.0
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_3_nuc_r5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "rate": 0.05
+   },
+   "source": "batch P16"
+  },
+  "C19:wind_1_5_nuc_cost_15000": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "nuclear_cost": 15000000.0
+   },
+   "source": "batch P16"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
