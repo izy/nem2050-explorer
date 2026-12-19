@@ -199,6 +199,13 @@
     if (v.quarter != null && v.quarterN < v.quarterAll) notes.push(`The quarter's figure uses the ${v.quarterN} of its ${v.quarterAll} days so far with complete figures.`);
     $("price-note").textContent = notes.join(" ");
     $("price-note").hidden = !notes.length;
+    // "How to read this chart", its last step: the chosen day's three lines in words.
+    if (window.howto) {
+      const at = (val) => (val == null ? "not drawn (figures not complete)" : `at ${money(val)}`);
+      window.howto("price-howto-now", v.avg == null ? `${fmtDate(v.d)}: this day's figures aren't complete, so it has no points.`
+        : `On ${fmtDate(v.d)}, the grey line is ${at(v.avg)}, the gold line ${at(v.week)} and the blue line ${at(v.quarter)} per MWh; `
+          + `that day's 5-minute prices ran from ${money(v.lo)} to ${money(v.hi)}.`);
+    }
   }
 
   function select(i) {

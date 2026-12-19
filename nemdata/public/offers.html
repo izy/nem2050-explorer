@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
 <script src="/assets/offers.js" defer></script>
 </head>
 <body>
@@ -101,6 +102,16 @@
         <p class="muted">Megawatts offered to generate in each price range, on average for each hour of the month's days, up to each unit's maximum availability. Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
       </figcaption>
     </figure>
+    <details class="howto" id="hours-howto" data-summary="hours-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Each bar is an hour of the day (NEM time), on average over the month's days.</li>
+        <li>A bar's height is the megawatts (MW) offered to generate in that hour, up to each unit's maximum availability, split by the price asked: darkest for the cheapest, lightest for the dearest.</li>
+        <li>A deep dark base means much of the power on offer was priced low; the pale top is power offered at high prices.</li>
+        <li>Move the Hour of the day slider, or tap Most on offer, to see one hour's figures in the table.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="hours-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="hours-summary"></p>
 
     <h2 class="now-h2">Month by month</h2>
@@ -117,6 +128,15 @@
         <p class="muted">The month chosen above is marked. AEMO's monthly archive has no final bids for March 2021 to July 2024, so those months are left blank.</p>
       </figcaption>
     </figure>
+    <details class="howto" id="months-howto" data-summary="months-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Each bar is a month, from July 2009; the grey gap is the months AEMO's archive has no final bids for.</li>
+        <li>A bar's height is the megawatts (MW) offered to generate, on average over the month, split by the price asked: darkest for the cheapest, lightest for the dearest.</li>
+        <li>The dashed line marks the month chosen above; the table gives its figures.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="months-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="months-summary"></p>
 
     <h2 class="now-h2" id="company-title">By company</h2>

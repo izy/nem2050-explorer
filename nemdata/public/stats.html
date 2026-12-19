@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
 <script src="/assets/names.js" defer></script>
 <script src="/assets/stats.js" defer></script>
 </head>
@@ -89,6 +90,15 @@
       <svg id="chart" viewBox="0 0 960 300" role="img" aria-labelledby="chart-summary"></svg>
       <figcaption><p class="muted">Energy dispatched by fuel in the month, with the average price each fuel's units received. Units with bids only; rooftop solar and smaller stations without bids aren't included.</p></figcaption>
     </figure>
+    <details class="howto" id="stats-howto" data-summary="chart-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Each bar is the energy a fuel's units were dispatched to produce in the month, in gigawatt-hours (GWh). One GWh is a million kilowatt-hours.</li>
+        <li>Beside each bar: that energy, and the average price the fuel's units received for it, in dollars per megawatt-hour ($/MWh).</li>
+        <li>Only units with bids count: rooftop solar and smaller stations without bids aren't included.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="stats-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="chart-summary"></p>
     <h2 class="now-h2" id="table-title">Units</h2>
     <p class="muted">Tap a column heading to sort by it; tap again to reverse.</p>

@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/howto.js" defer></script>
 <script src="/assets/setters.js" defer></script>
 </head>
 <body>
@@ -82,6 +83,15 @@
       <svg id="share-chart" viewBox="0 0 960 300" role="img" aria-labelledby="share-summary"></svg>
       <figcaption><p class="muted">How often each fuel set the price, as a share of the times any did. When offers of two fuels set the price together, each counts.</p></figcaption>
     </figure>
+    <details class="howto" id="share-howto" data-summary="share-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Every 5 minutes, AEMO records which offers set each region's price. Each bar is the share of those times a fuel's offers set it in the month.</li>
+        <li>When offers of two fuels set the price together, each counts, so the bars can add up to more than 100%.</li>
+        <li>Striped bars are bids to take power: batteries charging and pumped hydro pumping, or other loads.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="share-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="share-summary"></p>
     <div class="tablewrap">
       <table class="now-table setters-table" id="table">
@@ -111,6 +121,15 @@
         <p class="muted">The share of the times each fuel set the price in each hour of the month's days. Hours are NEM time (AEST, no daylight saving): the hour from 6 pm is the 5-minute intervals ending 6:05 to 7:00 pm.</p>
       </figcaption>
     </figure>
+    <details class="howto" id="hours-howto" data-summary="hours-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Each bar is an hour of the day (NEM time), over the month's days.</li>
+        <li>A bar is split by how often each fuel's offers set the price in that hour, in the day chart's colours; striped parts are bids to take power.</li>
+        <li>Move the Hour of the day slider to see one hour's shares in the table.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="hours-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="hours-summary"></p>
 
     <h2 class="now-h2">Month by month</h2>
@@ -131,6 +150,15 @@
         <p class="muted">Every month since July 2009, the earliest AEMO's archive holds. The month chosen is marked; moving the slider chooses it for the whole page.</p>
       </figcaption>
     </figure>
+    <details class="howto" id="months-howto" data-summary="months-summary">
+      <summary>How to read this chart</summary>
+      <ol>
+        <li>Each thin bar is a month, from July 2009, split by how often each fuel's offers set the price.</li>
+        <li>Watch the colours change over the years: a layer that grows set the price more often.</li>
+        <li>Move the Month slider to choose a month for the whole page; the dashed line marks it.</li>
+        <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="months-howto-now"></span></li>
+      </ol>
+    </details>
     <p class="visually-hidden" id="months-summary"></p>
 
     <details>

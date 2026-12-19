@@ -261,3 +261,12 @@ summary { cursor: pointer; color: var(--brand); }
 .curtailed { padding: 0; }
 .curtailtable { max-width: 560px; margin: 8px 0 14px; }
 .curtailtable .gwh { display: block; font-size: 0.85em; color: var(--text-secondary); }
+/* "How to read this chart": one closed line under each chart */
+details.howto { margin: 10px 0 0; }
+details.howto summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--brand); list-style: none; }
+details.howto summary::-webkit-details-marker { display: none; }
+details.howto summary::before { content: ""; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: transform .15s; }
+details.howto[open] summary::before { transform: rotate(90deg); }
+details.howto ol { margin: 4px 0 0; padding-left: 1.4em; }
+details.howto li { margin: 0 0 6px; }
+details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); }

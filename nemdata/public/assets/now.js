@@ -130,7 +130,7 @@
       b.onclick = () => { region = k; drawToday(true); };
       $("now-regions").appendChild(b);
     }
-    today = window.DayChart.create({ chart: "today-chart", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
+    today = window.DayChart.create({ chart: "today-chart", howto: "today-howto-now", slider: "today-t", peak: "today-peak", latest: "today-latest", time: "today-time",
       rows: "today-rows", price: "today-price", demand: "today-demand", imports: "today-imports", charging: "today-charging", note: "today-note", fuelkey: "today-fuelkey" },
     { step: 3, back: 3, notYet: true });
     // "Earlier days, below": the day view for the same region.
