@@ -302,3 +302,6 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .filetable td { vertical-align: top; }
 @media (max-width: 600px) { .filetable, .filetable tbody, .filetable tr, .filetable th, .filetable td { display: block; } .filetable thead { display: none; } .filetable th[scope=row] { max-width: none; padding-bottom: 2px; } .filetable td { padding-top: 0; text-align: left; } }
 .filetable th[scope=row] a { display: inline-flex; align-items: center; min-height: 44px; }
+.auditnote { color: #f5b841; }
+.checklist { padding-left: 1.2em; }
+.checklist .failed { color: #f5b841; }

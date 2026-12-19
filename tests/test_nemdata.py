@@ -181,7 +181,7 @@ class Pages(unittest.TestCase):
             html = p.read_text(encoding="utf-8")
             foot = html[html.index('<footer class="site-footer">'):html.index("</footer>")]
             self.assertIn('href="mailto:corrections@gencost2050.au"', foot, p.name)
-            self.assertIn('<p class="updated" id="updated" data-src="/data/status.json"></p>', foot, p.name)
+            self.assertIn('<p class="updated" id="updated" data-src="/data/status.json" data-audit="/data/audit/latest.json"></p>', foot, p.name)
             self.assertIn("not affiliated with or endorsed by CSIRO or AEMO", foot, p.name)
             head = html[:html.index("</head>")]
             for tag in ('<meta name="description" content="', '<meta property="og:title" content="', '<meta property="og:image" content="https://',

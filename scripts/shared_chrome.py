@@ -108,7 +108,7 @@ def footer(site: str) -> str:
     return f"""<footer class="site-footer">
   <div class="wrap">
     <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
-    <p class="updated" id="updated" data-src="{UPDATED_SRC[site]}"></p>
+    <p class="updated" id="updated" data-src="{UPDATED_SRC[site]}"{' data-audit="/data/audit/latest.json"' if site == "data" else ""}></p>
     <p>{DISCLAIMER}</p>
     <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
     <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="{DATA}/publish">What the data site publishes</a></p>
