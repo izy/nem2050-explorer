@@ -1,0 +1,484 @@
+{
+ "model": "@cf/zai-org/glm-4.7-flash",
+ "recorded": "2026-12-20",
+ "note": "The live AI's readings (after the server's checks) for every question in the three sets that the page sends to it; tests/test_chart_read.py replays them through the page's combining rule.",
+ "replies": {
+  "Why were prices so high in Queensland in June 2022?": {
+   "measure": "price_high",
+   "group": "day",
+   "type": "line",
+   "regions": [
+    "qld"
+   ],
+   "period": {
+    "from": "2022-06-01",
+    "to": "2022-06-30"
+   }
+  },
+  "how much juice did the sunshine state's solar farms make in 2025": {
+   "measure": "fuel",
+   "group": "month",
+   "regions": [
+    "qld"
+   ],
+   "fuels": [
+    "solar"
+   ],
+   "period": {
+    "from": "2025-01-01",
+    "to": "2025-12-31"
+   }
+  },
+  "what did a megawatt hour cost in the apple isle during 2024": {
+   "measure": "price_avg",
+   "group": "month",
+   "type": "bars",
+   "regions": [
+    "tas"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2024-12-31"
+   }
+  },
+  "how often did wholesale power go negative in the festival state in 2025": {
+   "measure": "neg_share",
+   "time": "all",
+   "group": "day",
+   "type": "hist",
+   "regions": [
+    "sa"
+   ],
+   "period": {
+    "from": "2025-12-01",
+    "to": "2025-12-31"
+   }
+  },
+  "garden state electricity demand at its highest in 2023": {
+   "measure": "demand_max",
+   "group": "day",
+   "type": "bars",
+   "regions": [
+    "vic"
+   ],
+   "period": {
+    "from": "2023-01-01",
+    "to": "2023-12-31"
+   }
+  },
+  "premier state coal burn by month in 2024": {
+   "measure": "fuel",
+   "time": "all",
+   "group": "month",
+   "type": "bars",
+   "regions": [
+    "nsw"
+   ],
+   "fuels": [
+    "coal"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2024-12-19"
+   }
+  },
+  "how much breeze-powered electricity did SA get in 2025": {
+   "measure": "fuel",
+   "group": "fy",
+   "regions": [
+    "sa"
+   ],
+   "fuels": [
+    "wind"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-06-30"
+   }
+  },
+  "electricity spot rates for Brisvegas over 2024": {
+   "measure": "price",
+   "group": "day",
+   "type": "line",
+   "regions": [
+    "qld"
+   ],
+   "period": {
+    "from": "2024-01-01",
+    "to": "2024-12-31"
+   }
+  },
+  "how much of the mix was water power in Tasmania in 2025": {
+   "measure": "mix",
+   "group": "day",
+   "type": "stacked",
+   "regions": [
+    "tas"
+   ],
+   "fuels": [
+    "hydro"
+   ],
+   "period": {
+    "from": "2025-12-01",
+    "to": "2025-12-31"
+   }
+  },
+  "price ceiling hits in Queensland during 2022": {
+   "measure": "price_high",
+   "type": "hist",
+   "regions": [
+    "qld"
+   ],
+   "period": {
+    "from": "2022-01-01",
+    "to": "2022-12-31"
+   }
+  },
+  "how much energy got gobbled up in Victoria in 2024": {
+   "measure": "demand_mwh",
+   "group": "fy",
+   "regions": [
+    "vic"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2025-06-30"
+   }
+  },
+  "how pricey was electricity in adelaide in the first half of 2025": {
+   "measure": "price_avg",
+   "group": "day",
+   "regions": [
+    "sa"
+   ],
+   "period": {
+    "from": "2025-01-01",
+    "to": "2025-06-30"
+   }
+  },
+  "the dearest five-minute price in Tasmania in 2024": {
+   "measure": "price_high",
+   "group": "slot",
+   "type": "line",
+   "regions": [
+    "tas"
+   ],
+   "period": {
+    "from": "2024-01-01",
+    "to": "2024-12-31"
+   }
+  },
+  "the cheapest five-minute price in SA in 2025": {
+   "measure": "price_low",
+   "group": "slot",
+   "type": "line",
+   "regions": [
+    "sa"
+   ],
+   "period": {
+    "from": "2025-01-01",
+    "to": "2025-12-31"
+   }
+  },
+  "a breakdown of where Tasmania's electricity came from in 2025": {
+   "measure": "mix",
+   "group": "fy",
+   "type": "stacked",
+   "regions": [
+    "tas"
+   ],
+   "fuels": [
+    "coal",
+    "gas",
+    "hydro",
+    "other",
+    "battery",
+    "wind",
+    "solar",
+    "rooftop",
+    "renewables"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-06-30"
+   }
+  },
+  "average spot price in the sunshine state each financial year": {
+   "measure": "price_avg",
+   "group": "fy",
+   "type": "line",
+   "regions": [
+    "qld"
+   ],
+   "period": {
+    "from": "2009-07-01",
+    "to": "2026-12-19"
+   }
+  },
+  "how green was SA's grid-scale generation in 2025": {
+   "measure": "mix",
+   "group": "year",
+   "type": "stacked",
+   "regions": [
+    "sa"
+   ],
+   "fuels": [
+    "renewables",
+    "hydro",
+    "wind",
+    "solar"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-06-30"
+   }
+  },
+  "coal's slice of Victoria's output in 2024": {
+   "measure": "fuel_share",
+   "group": "fy",
+   "regions": [
+    "vic"
+   ],
+   "fuels": [
+    "coal"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2024-12-19"
+   }
+  },
+  "the demand peak in South Australia in 2024": {
+   "measure": "demand_max",
+   "group": "day",
+   "type": "bars",
+   "regions": [
+    "sa"
+   ],
+   "period": {
+    "from": "2024-01-01",
+    "to": "2024-12-31"
+   }
+  },
+  "what fraction of NSW generation was coal-fired in 2025": {
+   "measure": "fuel_share",
+   "group": "fy",
+   "regions": [
+    "nsw"
+   ],
+   "fuels": [
+    "coal"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-06-30"
+   }
+  },
+  "how much did turbines spinning in the wind make in Victoria in 2023": {
+   "measure": "fuel",
+   "group": "year",
+   "regions": [
+    "vic"
+   ],
+   "fuels": [
+    "wind"
+   ],
+   "period": {
+    "from": "2023-01-01",
+    "to": "2023-12-31"
+   }
+  },
+  "mean electricity price in the NEM in 2024, not weighted": {
+   "measure": "price_avg",
+   "group": "fy",
+   "regions": [
+    "nem"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2025-06-30"
+   }
+  },
+  "how often prices went through the roof (over $300) in NSW in 2022": {
+   "measure": "high_share",
+   "group": "day",
+   "regions": [
+    "nsw"
+   ],
+   "period": {
+    "from": "2022-01-01",
+    "to": "2022-12-31"
+   }
+  },
+  "what's the typical megawatt draw in Queensland in 2025": {
+   "measure": "demand_avg",
+   "group": "month",
+   "type": "bars",
+   "regions": [
+    "qld"
+   ],
+   "period": {
+    "from": "2025-01-01",
+    "to": "2025-12-31"
+   }
+  },
+  "sunshine generation from farms versus homes in Queensland 2025": {
+   "measure": "fuel",
+   "time": "all",
+   "group": "day",
+   "type": "stacked",
+   "regions": [
+    "qld"
+   ],
+   "fuels": [
+    "solar",
+    "rooftop"
+   ],
+   "period": {
+    "from": "2025-12-01",
+    "to": "2025-12-31"
+   }
+  },
+  "gas-fired output in the city of churches' state in winter 2025": {
+   "measure": "fuel",
+   "time": "all",
+   "group": "day",
+   "type": "bars",
+   "regions": [
+    "sa"
+   ],
+   "fuels": [
+    "gas"
+   ],
+   "period": {
+    "from": "2025-06-01",
+    "to": "2025-08-31"
+   }
+  },
+  "how much did dams generate in Tasmania each month in 2024": {
+   "measure": "fuel",
+   "time": "all",
+   "group": "month",
+   "type": "bars",
+   "regions": [
+    "tas"
+   ],
+   "fuels": [
+    "hydro"
+   ],
+   "period": {
+    "from": "2024-07-01",
+    "to": "2024-12-19"
+   }
+  },
+  "did Victoria buy or sell electricity across its borders in 2025": {
+   "measure": "imports",
+   "type": "line",
+   "regions": [
+    "vic"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-06-30"
+   }
+  },
+  "how often electricity was free or cheaper in SA in 2025": {
+   "measure": "price",
+   "time": "all",
+   "group": "day",
+   "type": "hist",
+   "regions": [
+    "sa"
+   ],
+   "period": {
+    "from": "2025-12-01",
+    "to": "2025-12-31"
+   }
+  },
+  "tell me a joke about coal": {
+   "measure": "fuel",
+   "type": "hist",
+   "fuels": [
+    "coal"
+   ]
+  },
+  "how much coal did Victoria use each year": {
+   "measure": "fuel",
+   "group": "year",
+   "regions": [
+    "vic"
+   ],
+   "fuels": [
+    "coal"
+   ],
+   "period": {
+    "from": "2009-07-01",
+    "to": "2026-12-19"
+   }
+  },
+  "wholesale price in Victoria in the evening peak last week": {
+   "measure": "price",
+   "time": "evening",
+   "group": "day",
+   "type": "line",
+   "regions": [
+    "vic"
+   ]
+  },
+  "what share of NSW power comes from coal": {
+   "measure": "fuel_share",
+   "group": "auto",
+   "regions": [
+    "nsw"
+   ],
+   "fuels": [
+    "coal"
+   ]
+  },
+  "energy prices in every state by financial year": {
+   "measure": "price_avg",
+   "group": "fy",
+   "type": "line",
+   "regions": [
+    "nsw",
+    "qld",
+    "sa",
+    "tas",
+    "vic"
+   ],
+   "period": {
+    "from": "2009-07-01",
+    "to": "2026-12-19"
+   }
+  },
+  "Victoria's wind share in the last 5 years": {
+   "measure": "fuel_share",
+   "group": "year",
+   "regions": [
+    "vic"
+   ],
+   "fuels": [
+    "wind"
+   ],
+   "period": {
+    "from": "2021-12-19",
+    "to": "2026-12-19"
+   }
+  },
+  "prices in South Australia when the wind was low last winter": {
+   "measure": "price",
+   "time": "all",
+   "group": "day",
+   "type": "compare",
+   "regions": [
+    "sa"
+   ],
+   "fuels": [
+    "wind"
+   ],
+   "period": {
+    "from": "2025-07-01",
+    "to": "2026-02-28"
+   }
+  }
+ }
+}

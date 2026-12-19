@@ -31,17 +31,19 @@ out.validate = {
 };
 out.text = m.replyObject({ response: 'Sure! {"measure": "price", "regions": ["sa"]} Hope that helps' });
 out.openai = m.replyObject({ choices: [{ message: { content: '{"measure": "demand_max", "regions": ["qld"]}' } }], usage: { prompt_tokens: 1 } });
-// Trial runs: a candidate by name, a test date of up to 30 days ago; anything else is ignored.
+// The pinned model: a request can't choose another, and a test date counts only up to 30 days back.
 let asked = null;
 const spy = { AI: { async run(model, input) { asked = { model, input }; return { response: { measure: "price" } }; } } };
-out.trial = await post({ question: "price", model: "@cf/zai-org/glm-4.7-flash", today: "2026-12-10" }, spy);
-out.trialAsked = { model: asked.model, kwargs: asked.input.chat_template_kwargs, max: asked.input.max_tokens, today: /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1] };
+out.pinned = await post({ question: "price", model: "@cf/openai/gpt-oss-120b", today: "2026-12-10", debug: true }, spy, { model: m.READ_MODEL });
+out.pinnedAsked = { model: asked.model, kwargs: asked.input.chat_template_kwargs, max: asked.input.max_tokens, today: /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1] };
 asked = null;
-out.notCandidate = await post({ question: "price", model: "@cf/openai/gpt-oss-120b" }, spy);
-out.notCandidateCalled = asked !== null;
-await post({ question: "price", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", today: "2025-01-01" }, spy);
+out.unpinned = await post({ question: "price", model: "@cf/zai-org/glm-4.7-flash" }, spy);
+out.unpinnedCalled = asked !== null;
+await post({ question: "price", today: "2025-01-01" }, spy, { model: m.READ_MODEL });
 out.oldToday = /today is (\S+?)[;.]/.exec(asked.input.messages[0].content)[1];
-out.candidates = Object.keys(m.CANDIDATES);
+out.models = Object.keys(m.MODELS);
+out.readModel = m.READ_MODEL;
+out.trialGone = ["TRIAL", "CANDIDATES"].filter((k) => k in m);
 // The endpoint
 out.noAi = await post({ question: "wind in sa last winter" }, {});
 out.get = (await m.serveRead(new Request("https://x/api/read"), {}, now)).status;
@@ -170,13 +172,15 @@ class ChartRead(unittest.TestCase):
         self.assertEqual(self.r["text"], {"measure": "price", "regions": ["sa"]}, "JSON found in a text reply")
         self.assertEqual(self.r["openai"], {"measure": "demand_max", "regions": ["qld"]}, "an OpenAI-style reply")
 
-    def test_trial_runs_take_only_the_candidates(self):
+    def test_the_model_is_pinned(self):
         r = self.r
-        self.assertEqual((r["trial"]["body"]["ai"], r["trial"]["body"]["model"]), (True, "@cf/zai-org/glm-4.7-flash"))
-        self.assertEqual(r["trialAsked"], {"model": "@cf/zai-org/glm-4.7-flash", "kwargs": {"enable_thinking": False}, "max": 300, "today": "2026-12-10"})
-        self.assertEqual((r["notCandidate"]["body"]["ai"], r["notCandidateCalled"]), (False, False), "a model not on the list isn't called")
+        self.assertEqual(r["readModel"], "@cf/zai-org/glm-4.7-flash")
+        self.assertEqual((r["models"], r["trialGone"]), (["@cf/zai-org/glm-4.7-flash"], []))
+        self.assertEqual(r["pinned"]["body"], {"choices": {"measure": "price"}, "dropped": [], "ai": True, "model": "@cf/zai-org/glm-4.7-flash"},
+                         "a model named in the request is ignored, and there's no debug field")
+        self.assertEqual(r["pinnedAsked"], {"model": "@cf/zai-org/glm-4.7-flash", "kwargs": {"enable_thinking": False}, "max": 300, "today": "2026-12-10"})
+        self.assertEqual((r["unpinned"]["body"]["ai"], r["unpinnedCalled"]), (False, False), "no model from the request alone")
         self.assertEqual(r["oldToday"], "2026-12-19", "a test date more than 30 days back is ignored")
-        self.assertEqual(len(r["candidates"]), 6)
 
     def test_the_endpoint(self):
         r = self.r
@@ -202,7 +206,7 @@ class ChartRead(unittest.TestCase):
         for q, got in zip(INJECTIONS, self.r["injection"]):
             b = got["body"]
             self.assertIn(got["status"], (200, 400), q)
-            self.assertLessEqual(set(b), {"choices", "dropped", "ai", "model", "error", "why"}, q)  # no debug unless asked, in the trial
+            self.assertLessEqual(set(b), {"choices", "dropped", "ai", "model", "error", "why"}, q)
             c = b.get("choices") or {}
             for k in ("measure", "time", "group", "type"):
                 if k in c:
