@@ -50,8 +50,9 @@ export function forget() { memory.clear(); }
 // The data generation (generation.json): kept 55 seconds at the edge, which every Worker instance in a data centre
 // shares, so a new instance doesn't wait on the bucket (on the far side of the world from some visitors) before it
 // can look up a kept answer, and 5 seconds in this instance's memory. So a new generation shows everywhere within
-// 60 seconds of a build writing it, at the most. Each build also purges the edge copies in every data centre by their
-// Cache-Tag (build.py purge_generation), and then it shows within about 5 seconds. "0" before any build has written one.
+// 60 seconds of a build writing it, at the most (and browsers keep files five minutes). The edge copy carries a
+// Cache-Tag so a build could purge it everywhere (build.py purge_generation); that is switched off, with no purge token
+// set. "0" before any build has written one.
 export const GENERATION_EDGE = "https://nemdata.gencost2050.au/data/generation.json?edge=generation";
 export const GENERATION_TAG = "nemdata-generation";
 export const GENERATION_MEMORY_MS = 5e3, GENERATION_EDGE_S = 55;
