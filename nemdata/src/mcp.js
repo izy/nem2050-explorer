@@ -298,29 +298,38 @@ tool("day_on_the_grid", "A day on the grid",
     const d = await read(env, live ? `live/day/${r}/${date}.json` : `day/${r}/${date}.json`, seen);
     if (!d) throw new AskError(`No figures for ${REGIONS[r]} on ${date}. Days run from 1 November 2010 to the newest complete day, and today from the live figures; whats_available lists AEMO's gaps.`);
     const n = d.price.length, mwh = (a) => r1(sum(a) / 12);
-    // Intervals with output figures: in today's live file the mix is read about every 10 minutes, and on a few days
-    // AEMO's own records have no unit output for some intervals (left blank). Energy and shares are of those intervals,
-    // as on the grid page; today's energy is their average over the time so far.
+    // On a day with gaps in AEMO's records each figure counts the intervals it has, as the daily summaries do: unit
+    // output (each fuel, and charging) the 5-minute intervals with unit output; rooftop solar the half-hours with
+    // AEMO's estimate; net imports every interval. Shares of generation are of the intervals with both unit output and
+    // rooftop solar, as on the grid page. In today's live file the mix is read about every 10 minutes: each fuel's
+    // energy is the average of those readings over the time so far.
     const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
     const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
     const covered = live ? lastWith(d.price) + 1 : n;
-    const withFigures = [];
-    const roofKnown = (i) => !(d.rooftop_solar && d.rooftop_solar.mw) || d.rooftop_solar.mw[Math.floor(i / 6)] != null;
-    for (let i = 0; i < covered; i++) if (has(i) && roofKnown(i)) withFigures.push(i);
-    const scale = live && withFigures.length ? covered / withFigures.length : 1;
     const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
     const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
+    const roofKnown = (i) => !roofMw || roofAt(i) != null;
+    const withOutput = [], withBoth = [];
+    for (let i = 0; i < covered; i++) if (has(i)) { withOutput.push(i); if (roofKnown(i)) withBoth.push(i); }
+    const scale = live && withOutput.length ? covered / withOutput.length : 1;
     const fuels = {};
-    fuelsIn.forEach((f) => { fuels[f] = r1((sum(withFigures.map((i) => d.output[f][i])) * scale) / 12); });
-    const roof = roofMw ? r1(sum(withFigures.map((i) => roofAt(i))) * scale / 12) : null;
-    const gen = sum(Object.values(fuels)) + (roof || 0);
-    const share = Object.fromEntries(Object.entries({ ...fuels, ...(roof != null ? { rooftop: roof } : {}) }).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
+    fuelsIn.forEach((f) => { fuels[f] = r1((sum(withOutput.map((i) => d.output[f][i])) * scale) / 12); });
+    const roofHalves = roofMw ? roofMw.filter((v) => v != null) : [];
+    const roof = roofMw ? r1(sum(roofHalves) / 2) : null;
+    const both = Object.fromEntries(fuelsIn.map((f) => [f, sum(withBoth.map((i) => d.output[f][i]))]));
+    if (roofMw) both.rooftop = sum(withBoth.map((i) => roofAt(i)));
+    const gen = sum(Object.values(both));
+    const share = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
     const notes = [...(d.notes || [])];
-    if (!live && withFigures.length < n) notes.push(`AEMO's own records lack unit output or rooftop solar for ${n - withFigures.length} of the day's 288 intervals: energy and shares are of the rest of the day.`);
+    const lackOut = n - withOutput.length, lackRoof = roofMw ? 48 - roofHalves.length : 0;
+    if (!live && (lackOut || lackRoof)) {
+      notes.push(`AEMO's own records lack ${[lackOut ? `unit output for ${lackOut} of the day's 288 intervals` : "", lackRoof ? `rooftop solar for ${lackRoof} of its 48 half-hours` : ""].filter(Boolean).join(" and ")}: `
+        + `each figure counts the intervals it has, and the shares of generation are of the ${withBoth.length} intervals with both.`);
+    }
     if (live) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
     if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today comes later.");
 
-    const charging = d.charging ? r1((sum(withFigures.map((i) => d.charging[i])) * scale) / 12) : null;
+    const charging = d.charging ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null;
     const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };
     const hours = [];
     for (let h = 0; h < Math.ceil((live ? covered : n) / 12); h++) {  // today: only the hours that have begun
@@ -339,8 +348,8 @@ tool("day_on_the_grid", "A day on the grid",
         net_imports_mwh: mwh(d.net_imports), charging_mwh: charging,
         hourly_averages: hours, notes },
       definitions: {
-        energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate",
-        share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %",
+        energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
+        share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %; on a day with gaps, of the intervals with both unit output and rooftop solar (as on the grid page)",
         price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals",
         demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
@@ -369,12 +378,16 @@ tool("power_flows", "Power flows between regions",
     if (!d) throw new AskError(`No figures for ${key} on ${date} (on hand: ${links[key].first} to ${links[key].last}).`);
     const from = REGIONS[RID[d.from]] || d.from, to = REGIONS[RID[d.to]] || d.to;
     const f = d.flow, n = f.length;
-    const fwd = f.filter((v) => v != null && v > 0), back = f.filter((v) => v != null && v < 0);
-    let atTo = 0, atFrom = 0;
+    const fwd = f.filter((v) => v != null && v > 0), back = f.filter((v) => v != null && v < 0), still = f.filter((v) => v === 0);
+    // At a limit: the flow within 1 MW of a limit or past it, as on the power-flows page. A limit on the far side of
+    // zero (the most towards the second region below zero, say) means AEMO's dispatch required power to flow the other
+    // way: those intervals are counted as held by a limit, towards the way the power was made to flow.
+    const lim = { at: { to: 0, from: 0 }, held: { to: 0, from: 0 } };
     f.forEach((v, i) => {
       if (v == null || !d.export_limit) return;
-      if (d.export_limit[i] != null && v >= d.export_limit[i] - 1) atTo += 1;
-      else if (d.import_limit[i] != null && v <= d.import_limit[i] + 1) atFrom += 1;
+      const e = d.export_limit[i], m = d.import_limit[i];
+      if (e != null && v >= e - 1) { if (e >= 0) lim.at.to += 1; else lim.held.from += 1; }
+      else if (m != null && v <= m + 1) { if (m <= 0) lim.at.from += 1; else lim.held.to += 1; }
     });
     const hrs = (k) => r2(k / 12);
     const hours = [];
@@ -384,15 +397,18 @@ tool("power_flows", "Power flows between regions",
     }
     return {
       answer: { interconnector: key, from, to, date, live_so_far: live ? `to ${ending(lastWith(f))}, as AEMO first publishes it` : false,
-        [`hours_${d.from}_to_${d.to}`]: hrs(fwd.length), [`hours_${d.to}_to_${d.from}`]: hrs(back.length),
+        [`hours_${d.from}_to_${d.to}`]: hrs(fwd.length), [`hours_${d.to}_to_${d.from}`]: hrs(back.length), hours_no_flow: hrs(still.length),
         [`mwh_${d.from}_to_${d.to}`]: r1(sum(fwd) / 12), [`mwh_${d.to}_to_${d.from}`]: r1(-sum(back) / 12),
         largest_flow_mw: { [`${d.from}_to_${d.to}`]: fwd.length ? Math.max(...fwd) : 0, [`${d.to}_to_${d.from}`]: back.length ? -Math.min(...back) : 0 },
-        hours_at_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(atTo), [`towards_${d.from}`]: hrs(atFrom) } : null,
+        hours_at_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(lim.at.to), [`towards_${d.from}`]: hrs(lim.at.from) } : null,
+        hours_held_by_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(lim.held.to), [`towards_${d.from}`]: hrs(lim.held.from) } : null,
         hourly_averages: hours, notes: d.notes || [] },
       definitions: {
         flow: `AEMO's dispatch target for the interconnector, MW: above zero from ${from} to ${to}, below zero the other way; from AEMO's physical run during an intervention`,
         export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero`,
-        hours_at_a_limit: "hours with the flow within 1 MW of its limit that way", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
+        hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
+        hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
+        hours_no_flow: "hours with a flow of exactly zero; with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
         hourly_averages: "average in each hour",
       },
       page: `${SITE_URL}/links#${key}/${date}`,

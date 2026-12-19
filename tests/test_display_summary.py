@@ -107,8 +107,8 @@ class Summaries(unittest.TestCase):
         self.assertEqual(m["wind"][0], round(60 * 287 / 12))
         self.assertEqual(m["solar"][0], round(120 * 144 / 12))
         self.assertEqual(m["charging"][0], round(24 * 287 / 12), "charging as a positive number")
-        self.assertEqual(m["net_imports"][0], round((12 * 144 - 36 * 143) / 12), "below zero: sent out")
-        self.assertEqual(m["rooftop"], [round(100 * 48 / 2), None], "rooftop solar only where AEMO's estimate covers the day")
+        self.assertEqual(m["net_imports"][0], round((12 * 144 - 36 * 144) / 12), "below zero: sent out; every interval, as AEMO's regional figures have them all")
+        self.assertEqual(m["rooftop"], [round(100 * 48 / 2), None], "rooftop solar over the half-hours with AEMO's estimate")
 
     def test_prices_before_the_day_files(self):
         y = json.loads(self.site.get_bytes("summary/nsw/2009.json"))

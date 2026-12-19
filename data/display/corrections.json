@@ -3,6 +3,12 @@
   "corrections": [
     {
       "date": "2026-12-19",
+      "page": "Power flows, Make a chart",
+      "what": "Power flows: the time each way now counts every 5-minute interval, so the two directions (and any interval with no flow at all) add up to the whole day; before, a flow under half a megawatt either way wasn't counted. Time at a limit now counts only power flowing that way at the most allowed; when a limit was on the far side of zero, so the link had to carry power the other way, the page says so. Daily summaries: on a day with gaps in AEMO's records, net imports now count every interval and rooftop solar the half-hours with AEMO's estimate (before, the intervals with unit output, and none on a day missing any half-hour).",
+      "why": "Found by an independent test of the data before launch: the two directions added to 23 hours 55 minutes on one day, and time at the limit towards South Australia ran longer than power flowed that way."
+    },
+    {
+      "date": "2026-12-19",
       "page": "The grid, Make a chart",
       "what": "Rooftop solar on 11 days between March 2018 and August 2025, and one half-hour (ending 14:00) on 5 September 2024: where AEMO's measurement-based rooftop estimate has an entry with no figure, the site now uses AEMO's satellite estimate for that half-hour, as it already did where the entry is missing altogether. Those half-hours were blank before. The months concerned have been rebuilt.",
       "why": "Found by an independent test of the data before launch: on 5 September 2024 the note named two missing half-hours but the day had three blanks."

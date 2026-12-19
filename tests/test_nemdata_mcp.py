@@ -63,6 +63,11 @@ const objects = {
   // Flow 300 MW towards SA for the first 12 hours (at the 300 MW limit for 6 of them), 200 MW back for the rest.
   "link/v-sa/2026-12-17.json": { built_at: "k1", from: "VIC1", to: "SA1", flow: arr(288, (i) => (i < 144 ? 300 : -200)),
     export_limit: arr(288, (i) => (i < 72 ? 300 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
+  // A day with the limit towards SA below zero for 8 hours (AEMO's dispatch made power flow towards Vic), a tiny flow
+  // towards SA and a zero: 4 hours at the 100 MW limit towards SA, 8 hours held towards Vic, the rest 50 MW towards Vic.
+  "link/v-sa/2026-12-16.json": { built_at: "k0", from: "VIC1", to: "SA1",
+    flow: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 144 ? 0.3 : i === 145 ? 0 : -50)),
+    export_limit: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
   "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
     hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
     aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] } } },
@@ -118,6 +123,7 @@ out.calls = {
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
+  flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
   search_company: await call("search", { query: "example" }),
   bids: await call("unit_bids", { unit: "hpr1", date: "2026-12-17" }),
@@ -304,11 +310,16 @@ class Mcp(unittest.TestCase):
 
     def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
         g = self.c["gap_day"]["answer"]
-        # AEMO's gaps: unit output in 161-169, rooftop solar in half-hours 30 and 31 (intervals 180-191); the rest of the day counts
-        kept = [i for i in range(288) if not (161 <= i <= 169) and i // 6 not in (30, 31)]
-        self.assertEqual(g["energy_mwh"]["gas"], round(600 * len(kept) / 12, 1), "of the intervals with every figure")
-        self.assertEqual(g["energy_mwh"]["rooftop"], round(120 * len(kept) / 12, 1), "rooftop solar at the same intervals")
-        self.assertTrue(any(f"{288 - len(kept)} of the day's 288 intervals" in n for n in g["notes"]))
+        # AEMO's gaps: unit output in 161-169, rooftop solar in half-hours 30 and 31 (intervals 180-191). Each figure counts
+        # the intervals it has, as /data/summary does; the shares are of the intervals with both, as on the grid page.
+        both = [i for i in range(288) if not (161 <= i <= 169) and i // 6 not in (30, 31)]
+        self.assertEqual(g["energy_mwh"]["gas"], round(600 * 279 / 12, 1), "unit output: the 279 intervals that have it")
+        self.assertEqual(g["energy_mwh"]["rooftop"], round(120 * 46 / 2, 1), "rooftop solar: the 46 half-hours with an estimate")
+        gen = (600 + 600 + 120) * len(both)
+        self.assertEqual(g["share_of_generation_pct"]["rooftop"], round(100 * 120 * len(both) / gen, 1))
+        self.assertTrue(any(f"unit output for 9 of the day's 288 intervals and rooftop solar for 2 of its 48 half-hours" in n
+                            and f"of the {len(both)} intervals with both" in n for n in g["notes"]), g["notes"])
+        self.assertIn("each figure counts the intervals it has", self.c["gap_day"]["definitions"]["energy_mwh"])
 
     def test_power_flows(self):
         f = self.c["flows"]["answer"]
@@ -316,6 +327,12 @@ class Mcp(unittest.TestCase):
         self.assertEqual((f["hours_VIC1_to_SA1"], f["hours_SA1_to_VIC1"]), (12, 12))
         self.assertEqual((f["mwh_VIC1_to_SA1"], f["mwh_SA1_to_VIC1"]), (3600, 2400))
         self.assertEqual(f["hours_at_a_limit"], {"towards_SA1": 6, "towards_VIC1": 0})
+        h = self.c["flows_held"]["answer"]
+        self.assertEqual((h["hours_VIC1_to_SA1"], h["hours_SA1_to_VIC1"], h["hours_no_flow"]), (round(49 / 12, 2), round(238 / 12, 2), round(1 / 12, 2)))
+        self.assertAlmostEqual(h["hours_VIC1_to_SA1"] + h["hours_SA1_to_VIC1"] + h["hours_no_flow"], 24, delta=0.02, msg="the whole day, a small flow included")
+        self.assertEqual(h["hours_at_a_limit"], {"towards_SA1": 4, "towards_VIC1": 0}, "never more than the time power flowed that way")
+        self.assertEqual(h["hours_held_by_a_limit"], {"towards_SA1": 0, "towards_VIC1": 8}, "a limit below zero: power made to flow towards Vic")
+        self.assertIn("within 1 MW of that limit, or past it", self.c["flows_held"]["definitions"]["hours_at_a_limit"])
 
     def test_search_in_alphabetical_order(self):
         s = self.c["search"]["answer"]
