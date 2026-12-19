@@ -3209,18 +3209,176 @@
       "test_file_version": "81ec8946be6f0c3ec6b18287289f8fefa1bac348",
       "test_id": "C10/aggregated"
      }
+    },
+    {
+     "annual_change_m": 276.0,
+     "annual_change_pct": 0.859,
+     "average_cost_from_published": 128.49,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "network_record",
+     "change_pct": 0.859,
+     "change_per_mwh": 1.095,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "large-scale solar and onshore wind output lowered (× 0.955 to 0.989 of the data's) in 78,806 hours and places"
+       }
+      ],
+      "model_plain": [
+       "78,806 coefficients changed, in wind and solar output rows (78,806 rows)"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 1.09,
+     "emissions_mt": 55.47,
+     "intent": {
+      "expected_cost": "up",
+      "label": "Network limits inside regions, which CSIRO's 15-region model doesn't have, taken at the record: every onshore wind farm's output reduced by 1.1% and every large solar farm's by 4.5%, the shares AEMO reports were lost to network limits in 2024."
+     },
+     "label": "Wind and solar farms lose output to network limits inside regions, as recorded in 2024",
+     "mix_moves": [
+      [
+       "Wind",
+       0.9
+      ],
+      [
+       "Solar",
+       -0.9
+      ],
+      [
+       "Coal",
+       -0.2
+      ],
+      [
+       "Gas",
+       0.2
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.41,
+      "Gas": 9.99,
+      "Hydro": 6.31,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.73,
+      "Wind": 51.56
+     },
+     "note": "The other way: the real grid has network limits inside its regions that CSIRO's 15 regions leave out. In 2024 they cost large wind farms about 1.1% of their output and large solar farms about 4.5% (AEMO). Taking that much off every farm, the model builds about 1.2 GW more onshore wind, a little less solar and a little more gas peaking capacity.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 0.000114,
+      "nuc_run_id": "50470124002",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c10-finer-2/results.json#C10/network_record",
+     "short": "Limits inside regions, as recorded",
+     "trace": {
+      "model_version": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "test_file_version": "17f6d847c3bf2cd64a24279c13d04101af1f0f1c",
+      "test_id": "C10/network_record"
+     }
+    },
+    {
+     "annual_change_m": 251.0,
+     "annual_change_pct": 0.78,
+     "average_cost_from_published": 128.39,
+     "base_emissions_mt": 55.55,
+     "base_mix_share_pct": {
+      "Coal": 17.58,
+      "Gas": 9.79,
+      "Hydro": 6.3,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 15.66,
+      "Wind": 50.67
+     },
+     "case": "network_by_state",
+     "change_pct": 0.78,
+     "change_per_mwh": 0.994,
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "text": "large-scale solar and onshore wind output lowered (× 0.913 to 0.999 of the data's) in 76,603 hours and places"
+       }
+      ],
+      "model_plain": [
+       "76,603 coefficients changed, in wind and solar output rows (76,603 rows)"
+      ],
+      "structural": false
+     },
+     "confidence": "checked",
+     "effect_per_mwh": 0.99,
+     "emissions_mt": 55.34,
+     "intent": {
+      "expected_cost": "up",
+      "label": "As network_record, with AEMO's NEM-wide 2024 network curtailment shares (wind 1.1%, solar 4.5%) spread across the states in proportion to each state's recorded total curtailment in 2024 (the data site's record: AEMO's dispatch records, network limits and offers together), so Victoria and South Australia lose most."
+     },
+     "label": "The same, spread across the states as recorded curtailment is",
+     "mix_moves": [
+      [
+       "Solar",
+       -1.1
+      ],
+      [
+       "Wind",
+       1.0
+      ],
+      [
+       "Gas",
+       0.5
+      ],
+      [
+       "Coal",
+       -0.4
+      ]
+     ],
+     "mix_share_pct": {
+      "Coal": 17.15,
+      "Gas": 10.26,
+      "Hydro": 6.31,
+      "Hydrogen": 0.0,
+      "Nuclear": 0.0,
+      "Solar": 14.56,
+      "Wind": 51.72
+     },
+     "note": "The same total loss, spread across the states in proportion to how much wind and solar output AEMO's dispatch records show was curtailed in each in 2024 (most in Victoria and South Australia). Those records can't separate network limits from farms' own offers, so only their pattern across states is used.",
+     "record": {
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 1.2e-05,
+      "nuc_run_id": "50470124002",
+      "summary": "NUC answer: Optimal"
+     },
+     "run": "data/results/batch-c10-finer-2/results.json#C10/network_by_state",
+     "short": "Limits inside regions, by state",
+     "trace": {
+      "model_version": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "test_file_version": "17f6d847c3bf2cd64a24279c13d04101af1f0f1c",
+      "test_id": "C10/network_by_state"
+     }
     }
    ],
    "csiro": "15 regions.",
-   "detail": "15 regions, so limits on power flows inside each state are counted.",
+   "detail": "15 regions, so limits on power flows between the regions are counted, but not limits inside them.",
    "id": "C10",
    "lead": null,
    "range_pct": [
     -6.361,
-    -5.422
+    0.859
    ],
    "short_title": "Number of regions",
-   "tested": 2,
+   "tested": 4,
    "title": "How many regions the model uses",
    "why_it_matters": null
   },
@@ -8404,6 +8562,15 @@
    "Wind": 0.021
   },
   "data/results/batch-c06-mean-2h/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
+  "data/results/batch-c10-finer-2/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
    "Hydro": 0.03,

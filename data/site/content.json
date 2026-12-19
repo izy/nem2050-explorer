@@ -738,9 +738,25 @@
           "result": "data/results/batch-n1-g1-s1-w1/results.json",
           "short": "One region per state, pooled",
           "note": "Pooling each state also drops the limits and losses on the power lines inside it, so any wind farm, solar farm or gas peaker in a state can serve the whole state. That is most of why the cost falls: the savings are in wind and solar (about $0.7 billion a year) and peaking plants (about $0.6 billion), much as when only the lines inside each state are freed (−6.4%). So this is a simpler picture of the grid, not a better estimate of its cost."
+        },
+        {
+          "case": "network_record",
+          "label": "Wind and solar farms lose output to network limits inside regions, as recorded in 2024",
+          "short": "Limits inside regions, as recorded",
+          "confidence": "checked",
+          "result": "data/results/batch-c10-finer-2/results.json",
+          "note": "The other way: the real grid has network limits inside its regions that CSIRO's 15 regions leave out. In 2024 they cost large wind farms about 1.1% of their output and large solar farms about 4.5% (AEMO). Taking that much off every farm, the model builds about 1.2 GW more onshore wind, a little less solar and a little more gas peaking capacity."
+        },
+        {
+          "case": "network_by_state",
+          "label": "The same, spread across the states as recorded curtailment is",
+          "short": "Limits inside regions, by state",
+          "confidence": "checked",
+          "result": "data/results/batch-c10-finer-2/results.json",
+          "note": "The same total loss, spread across the states in proportion to how much wind and solar output AEMO's dispatch records show was curtailed in each in 2024 (most in Victoria and South Australia). Those records can't separate network limits from farms' own offers, so only their pattern across states is used."
         }
       ],
-      "detail": "15 regions, so limits on power flows inside each state are counted.",
+      "detail": "15 regions, so limits on power flows between the regions are counted, but not limits inside them.",
       "short_title": "Number of regions"
     },
     {
