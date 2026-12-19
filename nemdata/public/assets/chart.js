@@ -168,6 +168,8 @@
     if (d === marketToday()) return getJSON(`/data/live/day/${r}/${d}.json`);
     return getJSON(`/data/day/${r}/${d}.json`);
   }
+  const daysIn = (g, k) => (g === "month" ? new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0)).getUTCDate()
+    : g === "year" ? daysBetween(`${k}-01-01`, `${k}-12-31`) + 1 : g === "fy" ? daysBetween(`${k.slice(0, 4)}-07-01`, `${Number(k.slice(0, 4)) + 1}-06-30`) + 1 : 1);
   const groupKey = (g, d) => (g === "month" ? d.slice(0, 7) : g === "year" ? d.slice(0, 4) : g === "fy" ? fyOf(d) : d);
   const groupLabel = (g, k) => (g === "month" ? monthWords(k) : g === "fy" ? `Financial year ${k}` : g === "year" ? k : g === "hour" ? `${hourWords(Number(k))} to ${hourWords((Number(k) + 1) % 24)}` : g === "slot" ? clock(Number(k)) : longDay(k));
   const tickLabel = (g, k) => (g === "month" ? new Intl.DateTimeFormat("en-AU", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(k + "-01T00:00:00Z"))
@@ -310,6 +312,15 @@
     }
     keys.sort();
     const series = seriesOf.map((x) => ({ ...x, values: keys.map((k) => (groups.get(k)[x.key] ? fromDays(m, groups.get(k)[x.key], x.fuel, x.regs.length > 1) : null)) }));
+    // A month, year or financial year with fewer days than the calendar's (the period's ends, or AEMO's records) is a part period.
+    const part = new Set();
+    if (["month", "year", "fy"].includes(s.group)) {
+      for (const k of keys) {
+        const days = new Set(Object.values(groups.get(k)).flat().map((r) => r.date)).size;
+        if (days < daysIn(s.group, k) - 1) part.add(k);
+      }
+    }
+    s.part = part;
     // How often: the distribution of daily values (one region or the NEM).
     if (s.type === "hist") {
       const daily = [];
@@ -491,7 +502,7 @@
       row("Days", num(b.n));
       row("Share of the days", `${num((100 * b.n) / md.daily.length, 1)}%`);
     } else {
-      $("point-caption").textContent = groupLabel(md.group, md.keys[sel]);
+      $("point-caption").textContent = labelOf(md, md.keys[sel]);
       for (const s of md.series) row(s.name, fmt(md.unit, s.values[sel]), s.colour);
       if (md.type === "stacked" && md.series.length > 1) row("Total", fmt(md.unit, md.series.reduce((a, s) => a + (s.values[sel] || 0), 0)));
     }
@@ -527,15 +538,20 @@
       return `${head} ${num(v.length)} days; half were below ${fmt(md.unit, mid)} and half above.`;
     }
     if (md.series.length !== 1) return head;
-    const vals = md.series[0].values.map((v, i) => [v, i]).filter(([v]) => v != null);
+    let vals = md.series[0].values.map((v, i) => [v, i]).filter(([v]) => v != null);
     if (!vals.length) return `${head} No figures for these choices.`;
+    // Highest and lowest among whole periods, where there are any: a part year isn't compared with whole ones.
+    const whole = vals.filter(([, i]) => !(md.s.part && md.s.part.has(md.keys[i])));
+    if (whole.length) vals = whole;
     const hiP = vals.reduce((a, b) => (b[0] > a[0] ? b : a)), loP = vals.reduce((a, b) => (b[0] < a[0] ? b : a));
-    return `${head} Highest: ${fmt(md.unit, hiP[0])} (${groupLabel(md.group, md.keys[hiP[1]])}); lowest: ${fmt(md.unit, loP[0])} (${groupLabel(md.group, md.keys[loP[1]])}).`;
+    const among = whole.length && md.s.part && md.s.part.size ? " Part periods, marked in the table, are left out of the highest and lowest." : "";
+    return `${head} Highest: ${fmt(md.unit, hiP[0])} (${labelOf(md, md.keys[hiP[1]])}); lowest: ${fmt(md.unit, loP[0])} (${labelOf(md, md.keys[loP[1]])}).${among}`;
   }
+  const labelOf = (md, k) => `${groupLabel(md.group, k)}${md.s.part && md.s.part.has(k) ? " (part)" : ""}`;
   function nowWords() {
     const md = model;
     if (md.type === "hist") { const b = md.bins[sel]; return `The bar for ${binLabel(b, md.unit)} is ${num(b.n)} days high: ${num((100 * b.n) / md.daily.length, 1)}% of the ${num(md.daily.length)} days.`; }
-    const at = groupLabel(md.group, md.keys[sel]);
+    const at = labelOf(md, md.keys[sel]);
     const parts = md.series.filter((s) => s.values[sel] != null && !(md.type === "stacked" && Math.abs(s.values[sel]) < 0.05)).map((s) => `${s.name} ${fmt(md.unit, s.values[sel])}`);
     return parts.length ? `${at}: ${parts.join("; ")}.` : `${at}: no figures.`;
   }
