@@ -305,3 +305,4 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .auditnote { color: #f5b841; }
 .checklist { padding-left: 1.2em; }
 .checklist .failed { color: #f5b841; }
+.corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }

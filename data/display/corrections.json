@@ -1,0 +1,7 @@
+{
+  "note": "The data site's corrections: each fix to something already published, with the date, what changed and why. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py.",
+  "corrections": [
+    {"date": "2026-12-19", "page": "What's built", "what": "Wind and solar curtailment: the method said AEMO's dispatch records carry the forecast from October 2021; the copies we hold carry it from August 2023, so the figures start there. The method now names the first month from the data, and part years are labelled.", "why": "Found in the first build's own record: months before August 2023 had no forecast column."},
+    {"date": "2026-12-19", "page": "What's built", "what": "Gas split by technology: rebuilt from AEMO's registration list of 17 December 2026 instead of its December 2024 copy (93 gas units, the Hunter units added, two Townsville units now counted as open cycle).", "why": "The list first used was an older copy of AEMO's file."}
+  ]
+}
