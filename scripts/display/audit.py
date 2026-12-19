@@ -25,6 +25,7 @@ import json
 import math
 import os
 import random
+import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -287,16 +288,22 @@ def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, mont
 
 
 # ---- what changed: the daily update's own records ----
-def change(read_bucket, days: int = 31) -> dict:
-    keys = sorted(k for k in read_bucket.list("runs/daily/") if k.endswith(".json"))
-    dates = sorted({k.split("/")[2] for k in keys if len(k.split("/")) > 3})[-days:]
-    out = {"days": len(dates), "runs": 0, "failed_runs": [], "refusals": [], "surprises": [], "problems": 0, "monthly": []}
-    for k in [k for k in keys if k.split("/")[2] in dates]:
+def change(read_bucket, days: int = 31, today: date | None = None) -> dict:
+    """The daily update's records (runs/daily/<YYYY-MM>/<run id>.json) for runs whose market day is in the last `days`."""
+    keys = [k for k in read_bucket.list("runs/daily/") if k.endswith(".json") and len(k.split("/")) == 4]
+    order = lambda k: (k.split("/")[2], int(re.sub(r"\D", "", k.split("/")[3]) or 0))  # noqa: E731
+    keys = sorted(keys, key=order)[-4 * days:]  # a few runs a day at most
+    today = today or (datetime.now(timezone.utc) + timedelta(hours=10)).date()
+    since = (today - timedelta(days=days)).isoformat()
+    out = {"days": days, "runs": 0, "failed_runs": [], "refusals": [], "surprises": [], "problems": 0, "monthly": []}
+    for k in keys:
         r = get_json(read_bucket, k)
         if not isinstance(r, dict):
             continue
+        day = r.get("market_date") or k.split("/")[2]
+        if day < since:
+            continue
         out["runs"] += 1
-        day = k.split("/")[2]
         if r.get("exit_code") not in (0, None):
             out["failed_runs"].append([day, r.get("exit_code")])
         if r.get("refused"):
