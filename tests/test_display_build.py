@@ -226,6 +226,9 @@ class LivePanel(unittest.TestCase):
         # The only differences: MOVER changed region at noon. The panel uses each unit's newest registration;
         # the day files use the one in force at the time, so its 10 MW sits in the other region before noon.
         self.assertEqual((rec["over_tolerance"]["mix"], rec["largest_difference"]["mix"]), (143 * 2, 10.0))
+        # Each interconnector's flow, limits and end prices, as the link files have them.
+        self.assertGreater(rec["link_intervals_compared"], 0)
+        self.assertEqual(rec["links_over_tolerance"], {"link_flow": 0, "link_limit": 0, "link_price": 0}, rec["link_examples"])
 
     def test_switch_off_and_on(self):
         sys.path.insert(0, str(ROOT / "scripts"))
