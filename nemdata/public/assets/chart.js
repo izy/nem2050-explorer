@@ -226,6 +226,7 @@
         const a = v((q) => q.p); if (!a.length) return null;
         // The cap: AEMO's market price cap in force on the day (from the summaries), as the summaries count it.
         const ok = pts.filter((q) => q.p != null);
+        if (m === "cap_share" && !ok.some((q) => q.cap != null)) return null;  // no cap on hand for these days: no figure, never 0%
         const hit = ok.filter((q) => (m === "neg_share" ? q.p < 0 : m === "high_share" ? q.p > 300 : q.cap != null && q.p >= q.cap - 0.005));
         return (100 * hit.length) / ok.length;
       }
