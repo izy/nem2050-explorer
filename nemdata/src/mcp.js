@@ -2,15 +2,22 @@
 // figures and get answers from the same ready-made files the pages read. No AI runs here, no key is needed,
 // nothing is written, and the private store of AEMO's raw files isn't reachable from this Worker at all.
 //
-// Transport: MCP's streamable HTTP, stateless. A POST carries one JSON-RPC message (or, for older clients, a
-// list of them) and gets JSON back; notifications get 202 with no body. There is no server-sent event stream,
-// so GET and DELETE get 405, as the specification allows.
+// Transport: MCP's streamable HTTP, for both eras of the protocol on the one endpoint. A POST carries one JSON-RPC
+// message and gets JSON back; notifications get 202 with no body; batches are refused. There is no server-sent event
+// stream, so GET and DELETE get 405, as the specifications allow.
+//  - Modern (2026-07-28): no handshake and no sessions; every request carries its protocol version in _meta and in the
+//    MCP-Protocol-Version header, with Mcp-Method (and Mcp-Name for tools/call) mirrored from the body, and each is
+//    checked (400 and HeaderMismatch, -32020, if they differ). server/discover says what's supported; an unknown method
+//    gets 404 with -32601.
+//  - Legacy (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05): initialize, then requests with the session number it gave
+//    (Mcp-Session-Id, made up on the spot with a check of its own, not stored). A session number this server didn't
+//    give gets 404, so the client starts again.
+// A protocol version the server doesn't support, in the header or _meta, gets 400 and UnsupportedProtocolVersionError
+// (-32022) listing the versions it does.
 //
-// Limits: each conversation gets a session number when it connects (Mcp-Session-Id, made up on the spot and
-// not stored), which clients send back; 120 requests a minute per session (MCP_SESSION). Anyone can start a
-// new session, so the real protection is 1,200 a minute from one address (MCP_ADDRESS; the data route's
-// SCRAPE where that isn't bound). AI services send many people's questions from the same addresses, which is
-// why the address limit is higher than the data route's.
+// Limits: 1,200 requests a minute from one address (MCP_ADDRESS; the data route's SCRAPE where that isn't bound), as
+// AI services send many people's questions from the same addresses; and, for legacy sessions, 120 a minute per session
+// (MCP_SESSION). A refusal is a JSON-RPC error with the request's id, retry_after_seconds in its data, and Retry-After.
 //
 // Answers are kept at Cloudflare's edge, keyed by the tool and its arguments, so a repeated question reads
 // no files: for an hour when every file read is a finished month, a minute when it read today's live
@@ -26,7 +33,10 @@ import { cachePolicy, edgeKey, generation, remembered } from "./cache.js";
 
 export const MCP_PATH = "/mcp";
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: "0.1.0" };
-export const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+export const MODERN = ["2026-07-28"];
+export const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+export const PROTOCOLS = [...MODERN, ...LEGACY];
+const META_VERSION = "io.modelcontextprotocol/protocolVersion";
 export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. "
   + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
@@ -132,9 +142,39 @@ async function dataVersion(env, seen) {
 
 // ---- the tools ----
 const TOOLS = [];
+// What every tool's structuredContent holds (the answer itself differs by tool).
+export const OUTPUT_SCHEMA = { type: "object", required: ["tool", "asked", "answer", "definitions", "time", "note", "data_version", "credit"],
+  properties: {
+    tool: { type: "string" }, asked: { type: "object", description: "the arguments as given" },
+    answer: { type: "object", description: "the figures; see definitions for what each field means" },
+    definitions: { type: "object", additionalProperties: { type: "string" }, description: "what each field in the answer means" },
+    page: { type: "string", description: "the data site's page with the same figures" }, time: { type: "string" },
+    note: { type: "string", description: "what the figures show and don't" },
+    data_version: { type: "object", required: ["version", "generation"], properties: { version: { type: ["string", "null"] }, changelog: { type: "string" },
+      generation: { type: "string", description: "changes whenever a build writes files" },
+      files_read: { type: "array", items: { type: "object", properties: { file: { type: "string" }, built_at: { type: ["string", "null"] } } } } } },
+    credit: { type: "string" }, developers: { type: "string" } } };
 function tool(name, title, description, properties, required, run, check = null) {
   TOOLS.push({ name, title, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
+    outputSchema: OUTPUT_SCHEMA,
     annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run, check });
+}
+
+// The arguments against the tool's schema, before anything else: unknown or misspelt ones, missing required ones and
+// the wrong kind of value are refused, naming them.
+function checkArguments(t, args) {
+  const props = t.inputSchema.properties, names = Object.keys(props);
+  const takes = names.length ? `${t.name} takes: ${names.join(", ")}.` : `${t.name} takes no arguments.`;
+  const unknown = Object.keys(args).filter((k) => !names.includes(k));
+  if (unknown.length) throw new AskError(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. ${takes}`);
+  const missing = t.inputSchema.required.filter((k) => args[k] == null || String(args[k]).trim() === "");
+  if (missing.length) throw new AskError(`Missing ${missing.map((k) => `${k} (${props[k].description.replace(/\.$/, "")})`).join("; ")}.`);
+  for (const [k, v] of Object.entries(args)) {
+    if (v == null) continue;
+    const want = props[k].type;
+    const ok = want === "integer" ? Number.isInteger(v) : want === "string" ? typeof v === "string" : true;
+    if (!ok) throw new AskError(`${k} must be ${want === "integer" ? "a whole number" : "text"}.`);
+  }
 }
 // Checks of the words of a question that need no file, run before anything is read or looked up.
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
@@ -142,10 +182,10 @@ const CHECK = {
   prices: (a) => { region(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  search: (a) => { if (String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for."); },
+  search: (a) => { if (String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
   unit_bids: (a) => { if (!String(a.unit || "").trim()) throw new AskError("Give AEMO's unit code, for example HPR1; search finds codes."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   who_set_the_price: (a) => { if (a.month != null && !isMonth(a.month)) throw new AskError("Give the month as YYYY-MM."); if (a.region && String(a.region).toLowerCase() !== "all") region(a.region); },
-  whats_been_built: (a) => { if (a.region) region(a.region); },
+  whats_been_built: (a) => { if (a.region) region(a.region); if (a.from_year != null && a.to_year != null && a.from_year > a.to_year) throw new AskError("from_year is after to_year: give from_year no later than to_year."); },
 };
 const REGION_ARG = { type: "string", description: "A NEM region: nsw, qld, sa, tas or vic (names such as Victoria work too)." };
 
@@ -419,7 +459,8 @@ tool("search", "Find a unit, station or company",
   "Find units that make offers in AEMO's market (generators, batteries and some loads) by AEMO unit code, station name or the company AEMO "
   + "lists for them; small units that don't make offers aren't listed. Returns each unit's code, station, "
   + "region, fuel, kind and months of bids on hand, in alphabetical order (no ranking). Use a unit code from here with unit_bids.",
-  { query: { type: "string", description: "Part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01'." } },
+  { query: { type: "string", description: "Part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01'." },
+    offset: { type: "integer", description: "Optional: how many matches to skip, to see the next 40 (next_offset in an answer gives it)." } },
   ["query"], async (env, args, seen) => {
     const q = String(args.query || "").trim().toLowerCase();
     if (q.length < 2) throw new AskError("Give at least two letters to search for.");
@@ -427,13 +468,17 @@ tool("search", "Find a unit, station or company",
     if (!u) throw new AskError("The unit list isn't on hand right now.");
     const hits = Object.values(u.units).filter((x) => [x.duid, x.station, x.company].some((v) => String(v || "").toLowerCase().includes(q)))
       .sort((a, b) => String(a.station).localeCompare(String(b.station)) || a.duid.localeCompare(b.duid));
+    const offset = Math.max(0, args.offset || 0), page = hits.slice(offset, offset + 40);
+    const after = hits.length - offset - page.length;
     return {
-      answer: { query: args.query, found: hits.length, units: hits.slice(0, 40).map((x) => ({ unit: x.duid, station: x.station,
+      answer: { query: args.query, found: hits.length, offset, units: page.map((x) => ({ unit: x.duid, station: x.station,
         region: REGIONS[RID[x.region]] || x.region, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, company: x.company, bids_from: x.first, bids_to: x.last })),
-        more: hits.length > 40 ? `${hits.length - 40} more: narrow the search.` : null },
+        next_offset: after > 0 ? offset + page.length : null,
+        more: after > 0 ? `${after} more: ask again with offset ${offset + page.length}, or narrow the search.` : null },
       definitions: { unit: "AEMO's unit code (DUID)", fuel: "the fuel group the unit is counted under, from AEMO's newest registration records",
         kind: "AEMO's dispatch type: generator, load or bidirectional (a battery)", company: "the participant AEMO lists for the unit in its newest month, which may trade the unit for its owners",
-        bids_from: "first month with bids on hand", bids_to: "last month with bids on hand" },
+        bids_from: "first month with bids on hand", bids_to: "last month with bids on hand",
+        found: "how many units match", offset: "how many matches were skipped", next_offset: "the offset that gives the next 40 matches, or null" },
       page: `${SITE_URL}/stats`,
     };
   });
@@ -583,7 +628,7 @@ const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(",")}]` :
 const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
 
 export function toolList() {
-  return TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+  return TOOLS.map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
 }
 
 async function callTool(env, name, args, now, ctx, note = {}) {
@@ -591,11 +636,15 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   const timing = { metadata: 0, storage: 0, cache: "miss" };
   note.timing = timing;
   try {
+    checkArguments(TOOL_BY_NAME[name], args || {});
     if (CHECK[name]) CHECK[name](args || {});
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
-    timing.cache = "none"; timing.total = Date.now() - started;
-    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, credit: CREDIT };
+    timing.cache = "none";
+    // The generation and version come from memory or the edge (no file from the bucket in most cases).
+    const g = await generation(env, now);
+    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
+    timing.total = Date.now() - started; settle(timing);
     return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
   const g0 = Date.now();
@@ -623,7 +672,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     ttl = keepFor(seen, now);
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
-    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, credit: CREDIT };
+    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY,
+      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
   if (edge) {
@@ -646,12 +696,14 @@ const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, 
   + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. When you "
   + "pass figures on, give the credit line.";
 
-async function handle(env, msg, now, note, ctx) {
+// One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
+async function handle(env, msg, now, note, ctx, modern) {
   const id = msg && Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : undefined;
-  const reply = (result) => ({ jsonrpc: "2.0", id, result });
-  const fail = (code, message) => ({ jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message } });
-  if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request");
-  if (id === undefined) return null;  // a notification (initialized, cancelled): nothing to answer
+  const reply = (result) => [200, { jsonrpc: "2.0", id, result: { resultType: "complete", ...result } }];
+  const fail = (code, message, status = 200, data) => [status, { jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message, ...(data ? { data } : {}) } }];
+  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return fail(-32600, "Invalid request", 400);
+  if (msg.params !== undefined && (msg.params === null || typeof msg.params !== "object" || Array.isArray(msg.params))) return fail(-32602, "params must be an object", 400);
+  if (id === undefined) return [202, null];  // a notification (initialized, cancelled): nothing to answer
   if (note) {
     note.what = msg.method === "tools/call" && msg.params && TOOL_BY_NAME[msg.params.name] ? msg.params.name : msg.method;
     if (msg.method === "tools/call" && msg.params) note.args = msg.params.arguments || {};
@@ -659,20 +711,23 @@ async function handle(env, msg, now, note, ctx) {
   switch (msg.method) {
     case "initialize": {
       const asked = msg.params && msg.params.protocolVersion;
-      return reply({ protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: { listChanged: false } },
+      return reply({ protocolVersion: LEGACY.includes(asked) ? asked : LEGACY[0], capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER, instructions: INSTRUCTIONS });
     }
+    case "server/discover":
+      return reply({ supportedVersions: PROTOCOLS, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER,
+        _meta: { "io.modelcontextprotocol/serverInfo": SERVER }, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: "public" });
     case "ping": return reply({});
     case "tools/list": return reply({ tools: toolList() });
     case "tools/call": {
       const p = msg.params || {};
-      if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}`);
+      if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}. Tools: ${TOOLS.map((t) => t.name).join(", ")}.`);
       if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
       return reply(await callTool(env, p.name, p.arguments, now, ctx, note || {}));
     }
     case "resources/list": return reply({ resources: [] });
     case "prompts/list": return reply({ prompts: [] });
-    default: return fail(-32601, `Method not found: ${msg.method}`);
+    default: return fail(-32601, `Method not found: ${msg.method}`, modern ? 404 : 200);
   }
 }
 
@@ -680,38 +735,77 @@ function json(status, body, extra = {}) {
   return new Response(body == null ? null : JSON.stringify(body), { status, headers: { ...COMMON, ...(body == null ? {} : { "Content-Type": "application/json" }), ...extra } });
 }
 
-const SESSION = /^[A-Za-z0-9._:-]{8,100}$/;
+// Legacy session numbers: "nem1-" and a random UUID, then a check worked out from them, so a number this server didn't
+// give is recognised (and gets 404) without anything being stored. Not a secret: anyone can start a session anyway.
+async function sessionCheck(u) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`nemdata-session:${u}`));
+  return [...new Uint8Array(h)].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function newSession() { const u = crypto.randomUUID(); return `nem1-${u}-${await sessionCheck(u)}`; }
+export async function knownSession(sid) {
+  const m = /^nem1-([0-9a-f-]{36})-([0-9a-f]{12})$/.exec(sid || "");
+  return !!m && (await sessionCheck(m[1])) === m[2];
+}
+
+// A Base64 header value in MCP's sentinel form (=?base64?...?=), decoded; others as they are.
+function headerValue(v) {
+  const m = /^=\?base64\?(.*)\?=$/.exec(v || "");
+  if (!m) return v;
+  try { return new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))); } catch { return null; }
+}
 
 export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = null) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
   if (request.method !== "POST") return new Response("This MCP server answers POST requests (streamable HTTP, no event stream).\n",
     { status: 405, headers: { ...COMMON, Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" } });
+  const rpcError = (status, id, code, message, data, extra = {}) => json(status, { jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message, ...(data ? { data } : {}) } }, extra);
+  const text = await request.text();
+  if (text.length > 64 * 1024) return rpcError(413, null, -32600, "Request too large");
+  let msg;
+  try { msg = JSON.parse(text); } catch { return rpcError(400, null, -32700, "Parse error"); }
+  if (Array.isArray(msg)) { note.what = "batch"; return rpcError(400, null, -32600, "Batches aren't supported: send one JSON-RPC message per request."); }
+  const id = msg && typeof msg === "object" ? msg.id : undefined;
+
+  // Which era of the protocol, and whether its version is one this server supports.
+  const hv = request.headers.get("MCP-Protocol-Version");
+  const meta = msg && msg.params && typeof msg.params === "object" && msg.params._meta && typeof msg.params._meta === "object" ? msg.params._meta : null;
+  const mv = meta ? meta[META_VERSION] : undefined;
+  const unsupported = (v) => rpcError(400, id, -32022, "Unsupported protocol version", { supported: PROTOCOLS, requested: v });
+  if (hv != null && !PROTOCOLS.includes(hv)) return unsupported(hv);
+  if (mv != null && !PROTOCOLS.includes(mv)) return unsupported(mv);
+  const modern = msg && msg.method !== "initialize" && (MODERN.includes(hv) || MODERN.includes(mv));
+  if (modern) {
+    const mismatch = (why) => rpcError(400, id, -32020, `Header mismatch: ${why}`);
+    if (hv == null) return mismatch("the MCP-Protocol-Version header is missing");
+    if (mv !== hv) return mismatch(`MCP-Protocol-Version header ${hv} does not match _meta's ${mv == null ? "(none)" : mv}`);
+    const mh = request.headers.get("Mcp-Method");
+    if (mh !== msg.method) return mismatch(mh == null ? "the Mcp-Method header is missing" : `Mcp-Method header '${mh}' does not match body value '${msg.method}'`);
+    if (msg.method === "tools/call") {
+      const nh = request.headers.get("Mcp-Name"), name = msg.params && msg.params.name;
+      if (nh == null) return mismatch("the Mcp-Name header is missing");
+      if (headerValue(nh) !== name) return mismatch(`Mcp-Name header value '${nh}' does not match body value '${name}'`);
+    }
+  }
+  // The limits: the address first, then (legacy) whether the session is one this server gave, and its own limit.
+  const slow = (why) => rpcError(429, id, -32000, `Too many requests ${why}: please wait a minute and try again.`, { retry_after_seconds: 60 }, { "Retry-After": "60" });
   const address = env.MCP_ADDRESS || env.SCRAPE;
   if (address) {
     const { success } = await address.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
-    if (!success) { note.limit = "address"; return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests from this address: please slow down." } }, { "Retry-After": "60" }); }
+    if (!success) { note.limit = "address"; return slow("from this address"); }
   }
-  const session = request.headers.get("Mcp-Session-Id");
-  if (session && SESSION.test(session) && env.MCP_SESSION) {
+  const session = modern || !msg || msg.method === "initialize" ? null : request.headers.get("Mcp-Session-Id");
+  if (session && !(await knownSession(session))) return rpcError(404, id, -32001, "Session not found: start a new one with initialize.");
+  if (session && env.MCP_SESSION) {
     const { success } = await env.MCP_SESSION.limit({ key: session });
-    if (!success) { note.limit = "session"; return json(429, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests in this conversation: please slow down." } }, { "Retry-After": "60" }); }
+    if (!success) { note.limit = "session"; return slow("in this session"); }
   }
-  if (!env.SITE) return json(503, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "The data isn't reachable right now." } });
-  const text = await request.text();
-  if (text.length > 64 * 1024) return json(413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } });
-  let msg;
-  try { msg = JSON.parse(text); } catch { return json(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); }
-  if (Array.isArray(msg)) {
-    if (!msg.length || msg.length > 20) return json(400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } });
-    const out = (await Promise.all(msg.map((m) => handle(env, m, now, null, ctx)))).filter(Boolean);
-    note.what = "batch";
-    return out.length ? json(200, out) : json(202, null);
-  }
-  const out = await handle(env, msg, now, note, ctx);
+  if (!env.SITE) return rpcError(503, id, -32000, "The data isn't reachable right now.");
+
+  const [status, out] = await handle(env, msg, now, note, ctx, modern);
   const tm = note.timing;
   const timingHeader = tm ? { "Server-Timing": [`cache;desc="${tm.cache}"`, `metadata;dur=${tm.metadata}`, `storage;dur=${tm.storage}`,
     `compute;dur=${Math.max(0, (tm.total || 0) - tm.metadata - tm.storage)}`, `total;dur=${tm.total || 0}`].join(", ") } : {};
-  // A conversation's session number, given when it connects; clients send it back with every request.
-  const fresh = msg && msg.method === "initialize" && out && out.result ? { "Mcp-Session-Id": crypto.randomUUID() } : {};
-  return out ? json(200, out, { ...fresh, ...timingHeader }) : json(202, null);
+  // A legacy conversation's session number, given when it connects; clients send it back with every request.
+  const fresh = !modern && msg.method === "initialize" && out && out.result ? { "Mcp-Session-Id": await newSession() } : {};
+  return out ? json(status, out, { ...fresh, ...timingHeader }) : json(status, null);
 }
