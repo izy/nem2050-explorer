@@ -105,3 +105,14 @@ class Gate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProfileLimit(unittest.TestCase):
+    """Wind and solar output scaled down in a case's own changes is named as a tighter limit (C10's network limits)."""
+
+    def test_lower_output_is_a_tighter_limit(self):
+        src = (ROOT / "scripts" / "change_record.py").read_text()
+        i = src.index('if p == "VREprofile" and not (case.get("weather_year")')
+        block = src[i:i + 900]
+        self.assertIn('"limit:tightened"', block)
+        self.assertIn('"limit:relaxed"', block)

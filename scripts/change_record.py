@@ -368,6 +368,17 @@ def describe(case: dict, diff: dict, pd1: dict) -> list[dict]:
                 len(d), [p])
             continue
         kind, name = info
+        if p == "VREprofile" and not (case.get("weather_year") or case.get("traces") or case.get("weather_years")):
+            # Wind and solar output scaled in the case's own changes (C10's network limits): lower output
+            # everywhere it changed is a tighter limit on what the farms produce; higher, a looser one.
+            ratios = [b / a for a, b in d.values() if a]
+            techs = _techs(d)
+            if ratios and max(ratios) <= 1:
+                add("limit:tightened", f"{techs} output lowered ({_ratio(ratios)} of the data's) in {len(d):,} hours and places", len(d), [p])
+                continue
+            if ratios and min(ratios) >= 1:
+                add("limit:relaxed", f"{techs} output raised ({_ratio(ratios)} of the data's) in {len(d):,} hours and places", len(d), [p])
+                continue
         if kind in ("weather", "time"):
             add("unknown", f"{name} changed without a weather year or time step in the case (check)", len(d), [p])
             continue
