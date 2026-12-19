@@ -14,7 +14,7 @@
           "case": "C11:real_world_2011",
           "result": "data/results/slider-p6/results.json"
         },
-        "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011), with everything else at CSIRO's settings and no nuclear.",
+        "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
         "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}) and gas power to its 2022 level ({C13/supply_cap}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
         "included_lead": "What's set to the record",
         "included": [
@@ -26,29 +26,6 @@
           "Pumped hydro at what recent schemes are costing"
         ],
         "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record."
-      },
-      "tabs": {
-        "real_world": "Against the real world",
-        "tests": "How far our tests moved it"
-      },
-      "most": {
-        "ids": [
-          "C05",
-          "C20",
-          "C01",
-          "C02"
-        ],
-        "lead": "Moved it most:",
-        "line": "the cost of borrowing, how emissions are limited, and nuclear (whether the first plants are built, and what they cost). Each moved it by a fifth or more."
-      },
-      "least": {
-        "ids": [
-          "C17",
-          "C18",
-          "C07"
-        ],
-        "lead": "Moved it least:",
-        "line": "hydrogen and long-term storage, how reliable the grid must be, and keeping the grid stable. Each moved it by about 1% or less."
       }
     }
   },
@@ -221,6 +198,7 @@
         },
         {
           "case": "pathway_2050_after_target",
+          "flag": "not like for like",
           "label": "Built in two steps: 82% renewable in 2035 (the national target, set for 2030), then 2050",
           "short": "Two steps, 82% by 2035",
           "confidence": "checked",
@@ -229,6 +207,7 @@
         },
         {
           "case": "pathway_2050_after_line",
+          "flag": "not like for like",
           "label": "Built in two steps: 48% renewable by 2035 (a straight line to 70% in 2050), then 2050",
           "short": "Two steps, 48% by 2035",
           "confidence": "checked",

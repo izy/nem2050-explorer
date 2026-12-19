@@ -6,7 +6,7 @@ The aim: point out where CSIRO's assumptions don't align with reality, whichever
 
 ## In short
 
-Of the 20 assumptions the site tests, **7 are in line with the real-world record**. **7 differ from it**: 5 make CSIRO's 2050 cost look lower than the record suggests (renewable zone transmission, how fast wind is built, no network limits inside regions, unlimited gas, and pumped hydro costs, which don't touch Renewable 70%) and 2 make it look higher (finance for transmission, and how long plants are paid off over). **1 differs in a way not yet measured** (time steps), and **5 have no record to compare** because they are forecasts for 2050 or accounting choices.
+Of the 20 assumptions the site tests, **7 are in line with the real-world record**. **8 differ from it**: 6 make CSIRO's 2050 cost look lower than the record suggests (renewable zone transmission, how fast wind is built, no network limits inside regions, unlimited gas, two-hour time steps, and pumped hydro costs, which don't touch Renewable 70%) and 2 make it look higher (finance for transmission, and how long plants are paid off over). **0 differs in a way not yet measured** (time steps now has its hourly result), and **5 have no record to compare** because they are forecasts for 2050 or accounting choices.
 
 The three biggest differences, by their effect on Renewable 70%'s 2050 cost:
 
@@ -36,7 +36,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C03 | How much nuclear runs | In line, high end | 90%, between the world average (83%) and the US (92%) | +0.3% at the world average (on top of the first plants) |
 | C04 | How long plants are paid off over | Looks higher | Coal, gas, nuclear and pumped hydro paid off well short of their record lives; wind in line | See table above |
 | C05 | Cost of finance | Looks higher (transmission); no record (power stations) | 7% after inflation, above the regulated return for transmission | See table above |
-| C06 | Time steps | Differs; not yet measured | 2-hour steps; the grid runs every 5 minutes | Not yet measured against the record. Averaging each 2 hours instead of a snapshot: -1.1% (published), but no closer to 5-minute steps |
+| C06 | Time steps | Looks lower | 2-hour steps; the grid runs every 5 minutes | +0.5% with hourly steps (published), the finest we could run; half-hourly needs more memory than our computer has. Averaging each 2 hours instead of a snapshot: -1.1% (published), but no closer to 5-minute steps |
 | C07 | Grid stability cost | No record in the same terms | $60.5 per kW; projects are priced per project, not per kW | -1.1% to +1.1% |
 | C08 | Weather year | In line, costly end | 2011, the costliest of 15 observed years | Other years -0.7% to -5.4%, median -2.8% |
 | C09 | Coal and gas limits | In line | Coal at most 64%; the fleet has averaged 60% to 62% | Nil |
@@ -44,7 +44,7 @@ Two in-line assumptions still move the answer a lot, because the record itself i
 | C11 | Transmission costs | Looks lower | Zone lines about half the contracted record, like for like | See table above |
 | C12 | Technology costs in 2050 | No record (forecast) | — | -3.3% to +3.5% |
 | C13 | Gas price and supply | Price in line; supply looks lower | $13.39 per GJ against $12 to $15 contracts; unlimited supply against tight winters | +0.8% with gas power capped at the 2022 level |
-| C14 | Demand in 2050 | No record (forecast) | — | Not run yet |
+| C14 | Demand in 2050 | No record (forecast) | — | -3.8% to +2.5% across AEMO's other forecasts (published) |
 | C15 | Rooftop solar and home batteries | No record for 2050 | Few home batteries are in virtual power plants yet; car batteries barely feed the grid | -2.4% to +1.1% |
 | C16 | Storage costs | Batteries in line; pumped hydro looks lower | Borumba costs twice CSIRO's 24-hour figure; Kidston, close at the time, is about a fifth above it in 2026 money | Nil: Renewable 70% builds no new pumped hydro |
 | C17 | Hydrogen backup | No record (forecast) | Cheapest renewable hydrogen today is 1.5 to 1.7 times CSIRO's 2050 price | Nil: Renewable 70% uses none |
@@ -124,7 +124,7 @@ A one-off check (STATUS.md step 4) that the 20 tests cover the arguments made mo
 | Home batteries, virtual power plants and car batteries | those who say CSIRO's answer favours nuclear or gas | C15 |
 | A price on emissions | those who say CSIRO's answer favours nuclear or gas | C20 |
 | The weather year is the worst one | those who say CSIRO's answer favours nuclear or gas | C08 |
-| Demand, regions, time steps, finance | neither in particular | C14 (not run), C10, C06, C05 |
+| Demand, regions, time steps, finance | neither in particular | C14, C10, C06, C05 |
 
 **Not covered, two from each side (first check):** from those who say CSIRO's answer favours nuclear or gas, no nuclear before about 2040, and nuclear waste and decommissioning costs; from those who say CSIRO's answer favours renewables, coal life extension, and limits on building wind and transmission beyond a total cap. A wind-only build cap was added (batch R, published 17 December 2026).
 
@@ -150,9 +150,8 @@ Every ratio quoted in the text is listed with the figures it comes from (`ratios
 | Case | Why |
 |---|---|
 | C08 several weather years in one run | What it costs to cope with bad years while paying for typical ones |
-| C06 hourly and half-hourly | Which way the 2-hour steps move the cost |
+| C06 half-hourly | Needs more memory than our computer has (hourly is published) |
 | C19 build caps on Renewable 90% to 97%, and a pathway model | Wind is the slow part of the record; the wind caps are measured on Renewable 70% only |
 | C16 pumped hydro at twice CSIRO's cost, C17 hydrogen, on Renewable 90% to 97% | Only those systems build them |
 | C13 a winter gas limit; C10 limits inside regions; C07 a stability limit | Need model changes |
-| C14 AEMO's other demand forecasts | Need AEMO's traces loaded |
 | C02 $15,000 per kW | Run for the sliders, not yet a published result |

@@ -200,56 +200,39 @@ class InputChecks(unittest.TestCase):
 
 
 class WhatMattersMost(unittest.TestCase):
-    """The home page's three lines name what moves the cost most and least; they must match the results."""
+    """The answer at the top and one ranked chart: what moves CSIRO's figure, ranked by the real-world comparison."""
 
     def setUp(self):
         self.site = json.loads((SITE / "data" / "site.json").read_text())
         self.wm = self.site["site"]["what_matters"]
-        self.size = {}
-        for a in self.site["assumptions"]:
-            shown = [abs(c["change_pct"]) for c in a["cases"] if c["confidence"] == "checked"]
-            if shown:
-                self.size[a["id"]] = max(shown)
+        self.html = (SITE / "index.html").read_text()
+        self.app = (SITE / "assets" / "app.js").read_text()
 
-    def test_the_named_biggest_are_the_biggest(self):
-        # Nuclear (C01 to C03) counts as one: the line names it once.
-        group = lambda i: "nuclear" if i in ("C01", "C02", "C03") else i
-        by_group = {}
-        for i, v in self.size.items():
-            by_group[group(i)] = max(v, by_group.get(group(i), 0))
-        named = {group(i) for i in self.wm["most"]["ids"]}
-        top = sorted(by_group, key=by_group.get, reverse=True)[:len(named)]
-        self.assertEqual(set(top), named)
-        for g in named:
-            self.assertGreaterEqual(by_group[g], 20.0, g)  # "a fifth or more"
-
-    def test_the_named_smallest_moved_it_least(self):
-        # Nothing is said to "barely matter" unless it has been measured against the
-        # record; the tests tab names what moved it least in our tests, leaving out what isn't measured yet (C06).
+    def test_the_answer_comes_first(self):
+        hero = self.html[self.html.index('<div class="wrap hero-band">'):self.html.index("</header>")]
+        order = [hero.index(k) for k in ("CSIRO's answer", "With what has actually happened swapped in", 'id="answer-swings"')]
+        self.assertEqual(order, sorted(order))
+        # The two biggest single swings come from the reality check's own ranking, not from a list kept by hand.
         rc = json.loads((SITE / "data" / "reality.json").read_text())
-        unmeasured = {c["id"] for c in rc["cards"] if c["size"]["basis"] == "not_measured"}
-        small = {i for i, v in self.size.items() if v <= 1.2} - unmeasured  # "about 1% or less"
-        self.assertEqual(small, set(self.wm["least"]["ids"]))
-        self.assertIn("C06", unmeasured)
-        html = (SITE / "index.html").read_text()
-        section = html[html.index('<section id="matters"'):html.index('<section id="start"')]
-        self.assertNotIn("barely", (json.dumps(self.wm) + section).lower())
+        main = next(x for x in rc["sections"] if x["key"] == "main")
+        self.assertEqual(main["ids"][:2], ["C11", "C08"])
+        self.assertIn('rw.sections.find((x) => x.key === "main")', self.app)
 
-    def test_two_tabs_real_world_first(self):
-        html = (SITE / "index.html").read_text()
-        section = html[html.index('<section id="matters"'):html.index('<section id="start"')]
-        self.assertNotIn("Ranked by our widest tests", html)
-        tabs = self.wm["tabs"]
-        self.assertIn(f'aria-selected="true">{tabs["real_world"]}</button>', section)
-        self.assertIn(f'aria-selected="false" tabindex="-1">{tabs["tests"]}</button>', section)
-        rw, tests = section.index('id="panel-rw"'), section.index('id="panel-tests"')
-        self.assertLess(rw, tests)
-        self.assertIn('id="rw-matters"', section[rw:tests])
-        self.assertIn('id="matters-chart"', section[tests:])
-        self.assertIn('id="key-lines"', section[tests:])
-        self.assertIn("hidden>", section[tests:section.index(">", tests) + 8])
-        # The combined answer comes before both tabs.
-        self.assertLess(section.index('id="combined"'), section.index('role="tablist"'))
+    def test_one_ranked_chart(self):
+        self.assertNotIn('role="tablist"', self.html)
+        self.assertNotIn('id="matters-chart"', self.html)
+        section = self.html[self.html.index('<section id="assumptions"'):self.html.index('<section id="start"')]
+        self.assertIn('id="cards"', section)
+        self.assertIn('id="matters"', section)  # old links to #matters still land here
+        self.assertIn("what has actually happened", section)  # "the record" explained once, in plain words
+        for jargon in ("at the record", "across the record's range", "GenCost's own range", "on top of first plants"):
+            self.assertNotIn(jargon, self.html + self.app)
+
+    def test_not_like_for_like_is_flagged_on_the_bar(self):
+        flagged = {(a["id"], c["case"]) for a in self.site["assumptions"] for c in a["cases"] if c.get("flag")}
+        self.assertEqual(flagged, {("C19", "pathway_2050_after_target"), ("C19", "pathway_2050_after_line")})
+        self.assertIn('"not like for like"', self.app)
+        self.assertIn("filter((c) => !c.flag)", self.app)  # left out of the grey range
 
     def test_the_combined_answer(self):
         # Every measured real-world assumption at once, at CSIRO's own weather year (2011, the base's year), so it
@@ -313,7 +296,7 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_the_chart_is_on_the_page(self):
         html = (SITE / "index.html").read_text()
-        self.assertIn('id="matters-chart"', html)
+        self.assertIn('id="cards"', html)
         self.assertIn('href="#mixes">Why start at 70%?', html)
 
 
@@ -426,10 +409,11 @@ class Page(unittest.TestCase):
         for words in ("existing network", "poles and wires", "retailers", "aren't counted"):
             self.assertIn(words, line)
 
-    def test_phone_rows_name_their_two_biggest_results(self):
+    def test_progress_line_never_says_all_checked_while_some_are_being_checked(self):
         js = (SITE / "assets/app.js").read_text()
-        self.assertIn(".slice(0, 2)", js[js.index("const named"):js.index("const named") + 200])
-        self.assertIn('class: `tname', js)
+        line = js[js.index("function progress(rows)"):js.index("function progress(rows)") + 700]
+        self.assertIn("waiting ?", line)
+        self.assertIn("all double-checked", line[line.index(":", line.index("waiting ?")):])
 
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):

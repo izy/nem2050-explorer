@@ -86,7 +86,12 @@ class RealityPage(unittest.TestCase):
         higher = [c for c in self.page["cards"] if c["verdict"] == "looks_higher"]
         self.assertTrue(lower and higher)
         for c in lower + higher:
-            self.assertTrue(c["arrow"].startswith("Going by the record would"), c["id"])
+            # No direction is shown where the effect is nil or not yet worked out.
+            lo, hi = c["size"]["low_pct"], c["size"]["high_pct"]
+            if lo is None or round(max(abs(lo), abs(hi)), 1) == 0:
+                self.assertEqual(c["arrow"], "", c["id"])
+            else:
+                self.assertTrue(c["arrow"].startswith("Going by the record would"), c["id"])
 
     def test_linked_from_the_menu_and_open_to_search_engines(self):
         # The page is linked from the menu.
@@ -117,7 +122,7 @@ class RealityPage(unittest.TestCase):
         for g in self.page["groups"]:
             self.assertEqual(g["ids"], [i for i in order if i in g["ids"]], g["title"])
         for c in self.page["cards"]:
-            self.assertRegex(c["size_text"], r"^(about )?(nil|[+\u2212]\d+\.\d%)( to (about )?([+\u2212]\d+\.\d%))?$|^not measured yet$", c["id"])
+            self.assertRegex(c["size_text"], r"^(about )?(no change|[+\u2212]\d+\.\d%)( to (about )?([+\u2212]\d+\.\d%))?$|^not yet compared$", c["id"])
             # "about" marks a slider estimate, and only an estimated end carries it.
             self.assertEqual(c["size_text"].count("about "), len(c["size"]["about_ends"]), c["id"])
             self.assertTrue(c["verdict_label"], c["id"])
@@ -127,8 +132,7 @@ class RealityPage(unittest.TestCase):
         index = (SITE / "index.html").read_text()
         app = (SITE / "assets" / "app.js").read_text()
         self.assertNotIn("Ranked by our widest tests", index)
-        self.assertIn('aria-selected="true">Against the real world</button>', index)
-        self.assertIn("rw.sections.forEach", app)
+        self.assertIn("rw.sections.map", app)
         self.assertIn('fetch("data/reality.json"', app)
 
     def test_plain_words_for_the_public(self):

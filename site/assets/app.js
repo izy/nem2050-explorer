@@ -176,7 +176,7 @@ function effect(c, base) {
 // How a case measured from another names its reference: nuclear cases sit on top of the first plants;
 // C14's forecasts are measured from AEMO's final central forecast.
 function refWords(c) {
-  return c.on_top_of.kind === "demand" ? `, from ${c.on_top_of.short}` : `, on top of ${c.on_top_of.short || "first plants"}`;
+  return c.on_top_of.kind === "demand" ? `, from ${c.on_top_of.short}` : ", with the first nuclear plants built";
 }
 function caseName(c) {
   return c.on_top_of ? `${c.short || c.label}${refWords(c)}` : (c.short || c.label);
@@ -199,8 +199,8 @@ function progress(rows) {
   const m = rows.filter((r) => r.checked.length).length;
   const waiting = rows.reduce((t, r) => t + (r.a.being_checked || 0), 0);
   const of = m === rows.length ? `${m} assumptions` : `${m} of the ${rows.length} assumptions`;
-  let text = `${n} results across ${of}, all double-checked.`;
-  if (waiting) text += ` ${waiting} more being checked.`;
+  const text = waiting ? `${n} results across ${of}; ${waiting} more ${waiting === 1 ? "is" : "are"} being checked.`
+    : `${n} results across ${of}, all double-checked.`;
   return el("p", { class: "progress-line" }, text);
 }
 
@@ -214,13 +214,6 @@ function realWorld(data, id) {
   const group = rw.groups.find((g) => g.ids.includes(id));
   return card && group ? { card, group } : null;
 }
-function rowVerdict(v, id) {
-  const a = el("a", { class: "rw-row", href: `reality-check.html#rc-${id}`, title: `Against the real world: ${v.card.verdict_label}` });
-  const b = el("span", { class: "rc-badge" }, v.group.title);
-  if (RW_ARROW[v.card.verdict]) b.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, ` ${RW_ARROW[v.card.verdict]}`));
-  a.append(b);
-  return a;
-}
 function bodyVerdict(v, id) {
   const p = el("p", { class: "rw-body" });
   p.append(el("span", { class: "rw-k" }, "Against the real world"), el("span", { class: "rc-badge" }, v.card.verdict_label));
@@ -233,104 +226,142 @@ function bodyVerdict(v, id) {
   return p;
 }
 
-// 2b. One short card per assumption, detail behind "More".
+// 2b. One ranked chart: a row per assumption, ordered as the reality-check page ranks them (how far going
+// by what has actually happened moves the cost), the detail behind a tap. Each row draws two things on one
+// scale, in per cent of CSIRO's cost: the real-world bar (coloured), and every setting we tested (grey).
+// Results that aren't like for like (flagged in the content file) are drawn hatched, named on the bar,
+// and left out of the grey range.
+const BASIS_TAG = { record_range: "in line", gencost_range: "a forecast" };
+function pctText(v) {
+  const r = Number(v.toFixed(1));
+  return r === 0 ? "no change" : `${r > 0 ? "+" : "\u2212"}${fmt(Math.abs(r), 1)}%`;
+}
+function rankOrder(data) {
+  const rw = data.reality;
+  const byId = Object.fromEntries(data.assumptions.map((a) => [a.id, a]));
+  if (!rw) return [{ key: "main", ids: effectRows(data).map((r) => r.a.id) }];
+  const seen = new Set();
+  const secs = rw.sections.map((sec) => ({ key: sec.key, title: sec.title, note: sec.note, ids: sec.ids.filter((i) => byId[i] && !seen.has(i) && seen.add(i)) }));
+  const rest = data.assumptions.map((a) => a.id).filter((i) => !seen.has(i));
+  if (rest.length) secs.push({ key: "rest", title: "", ids: rest });
+  return secs.filter((sec) => sec.ids.length);
+}
+function testRange(r, base) {
+  const like = r.checked.filter((c) => !c.flag).map((c) => c.change_pct);
+  const unlike = r.checked.filter((c) => c.flag).map((c) => c.change_pct);
+  return { lo: Math.min(0, ...like), hi: Math.max(0, ...like), unlike };
+}
 function drawCards(data) {
   const box = document.getElementById("cards");
   box.textContent = "";
   const groups = data.mix_groups.map((g) => g.name);
-  const rows = effectRows(data);
+  const rows = Object.fromEntries(effectRows(data).map((r) => [r.a.id, r]));
   const base = data.base.average_cost;
-  const deltas = rows.flatMap((r) => r.checked.map((c) => effect(c, base)));
-  // Leave room beside the longest bar for its label; more room on a narrow screen. On a phone the row's
-  // title sits above its bars, which then use the full width.
   const narrow = window.innerWidth < 600;
   box.dataset.narrow = narrow ? "1" : "0";
-  const room = narrow ? 1.6 : 1.7;
-  const ext = Math.max(4, Math.ceil(Math.max(0, ...deltas.map(Math.abs)) * room));
-  const pos = (v) => `${(v + ext) / (2 * ext) * 100}%`;
-  box.before(progress(rows));
-  // Header row: which way is cheaper.
-  const head = el("div", { class: "trow thead", "aria-hidden": "true" });
-  head.append(el("span"), el("span", { class: "track" }));
-  head.lastChild.append(el("span", { class: "dir left" }, "← cheaper"), el("span", { class: "dir mid" }, `$${fmt(base, 1)}`), el("span", { class: "dir right" }, "dearer →"));
-  box.append(head);
-  rows.forEach((r) => {
-    const a = r.a;
-    const card = el("details", { class: "card", id: `a-${a.id}` });
-    const sum = el("summary", { class: "trow" });
-    const headCell = el("span", { class: "row-head" });
-    headCell.append(el("span", { class: "card-title" }, a.short_title || a.title));
-    const rw = realWorld(data, a.id);
-    if (rw) headCell.append(rowVerdict(rw, a.id));
-    sum.append(headCell);
-    const track = el("span", { class: "track" });
-    if (r.checked.length) {
-      // One lane per tested case, so two ends on the same side never hide each other.
-      const cs = [...r.checked].sort((p, q) => (p.change_per_mwh || 0) - (q.change_per_mwh || 0));
-      // On a phone the two biggest results in each row get a short name under their bar.
-      const named = new Set(narrow ? [...cs].sort((p, q) => Math.abs(effect(q, base)) - Math.abs(effect(p, base))).slice(0, 2) : []);
-      const laneH = (c) => (narrow ? (named.has(c) ? 32 : 18) : 19);
-      track.style.height = `${8 + cs.reduce((t, c) => t + laneH(c), 0)}px`;
-      let top = 5;
-      cs.forEach((c) => {
-        const v = effect(c, base);
-        const bar = el("span", { class: `tbar ${v < 0 ? "down" : "up"}`, title: `${caseName(c)}: ${money(v, 1)} per MWh` });
-        bar.style.left = pos(Math.min(0, v));
-        bar.style.width = `${Math.max(0.4, Math.abs(v) / (2 * ext) * 100)}%`;
-        bar.style.top = `${top}px`;
-        track.append(bar);
-        const lab = el("span", { class: `tval ${v < 0 ? "down" : "up"}` });
-        const nm = el("span", { class: "nm" }, ` ${c.short || c.label}`);
-        if (c.on_top_of) nm.append(el("span", { class: "ot" }, refWords(c)));
-        lab.append(el("strong", {}, money(v, 1)), nm);
-        lab.style.top = `${top - 3}px`;
-        lab.style[v < 0 ? "right" : "left"] = `calc(${v < 0 ? (100 - parseFloat(pos(v))) : parseFloat(pos(v))}% + 6px)`;
-        lab.dataset.zero = parseFloat(pos(0));
-        track.append(lab);
-        if (named.has(c)) {
-          const z = parseFloat(pos(0));
-          const tn = el("span", { class: `tname ${v < 0 ? "down" : "up"}`, title: caseName(c) }, clip(c.short || c.label, 30));
-          tn.style.top = `${top + 13}px`;
-          tn.style[v < 0 ? "right" : "left"] = v < 0 ? `calc(${100 - z}% + 4px)` : `calc(${z}% + 4px)`;
-          track.append(tn);
-        }
-        top += laneH(c);
-      });
-    } else {
-      track.append(el("span", { class: "tstatus" }, CONF[r.status].toLowerCase()));
-    }
-    sum.append(track);
-    card.append(sum);
-    const outer = el("div", { class: "card-body" });
-    const sceneBox = el("div", { class: "scene-box" });
-    const body = el("div", { class: "card-text" });
-    outer.append(sceneBox, body);
-    card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
-    body.append(el("p", { class: "card-head" }, a.title));
-    body.append(el("p", {}, `CSIRO: ${a.csiro}`));
-    if (rw) body.append(bodyVerdict(rw, a.id));
-    r.checked.forEach((c) => body.append(caseResult(c, groups, a.lead, data.base.average_cost)));
-    const more = el("details", { class: "more" });
-    more.append(el("summary", {}, "More"));
-    if (a.detail) more.append(el("p", {}, a.detail));
-    if (a.why_it_matters) more.append(el("p", {}, a.why_it_matters));
-    const ul = el("ul", { class: "cases" });
-    a.cases.forEach((c) => {
-      const li = el("li", {}, c.label + " ");
-      li.append(badge(c.confidence));
-      // A case without a result says why, under its line.
-      if (c.confidence !== "checked" && c.note) li.append(el("span", { class: "case-why" }, c.note));
-      ul.append(li);
-    });
-    more.append(ul);
-    body.append(more);
-    card.append(outer);
-    box.append(card);
+  // One scale for every row: wide enough for the largest real-world bar and the largest like-for-like test,
+  // capped so the main story's bars stay readable; a grey range past the cap ends in an arrow and its number.
+  const rwCards = data.reality ? Object.fromEntries(data.reality.cards.map((c) => [c.id, c])) : {};
+  const vals = [];
+  Object.values(rows).forEach((r) => {
+    const t = testRange(r, base);
+    vals.push(Math.abs(t.lo), Math.abs(t.hi), ...t.unlike.map(Math.abs));
+    const c = rwCards[r.a.id];
+    if (c && c.size.low_pct != null) vals.push(Math.abs(c.size.low_pct), Math.abs(c.size.high_pct));
   });
-  if (!deltas.length) box.append(el("p", { class: "tnote" }, "No result is double-checked yet. Bars appear as each one is."));
-  // A label that would run past the edge of the chart goes on the other side of the centre line instead,
-  // which is empty in its lane (one lane per case).
-  requestAnimationFrame(() => fitLabels(box));
+  const ext = Math.min(22, Math.max(4, ...vals)) * 1.04;
+  const pos = (v) => (Math.max(-ext, Math.min(ext, v)) + ext) / (2 * ext) * 100;
+  box.before(progress(Object.values(rows)));
+  const head = el("div", { class: "rrow rhead", "aria-hidden": "true" });
+  const ht = el("span", { class: "rtrack" });
+  ht.append(el("span", { class: "dir left" }, "\u2190 cheaper"), el("span", { class: "dir mid" }, `$${fmt(base, 1)}`), el("span", { class: "dir right" }, "dearer \u2192"));
+  head.append(ht);
+  box.append(head);
+  const tableRows = [];
+  rankOrder(data).forEach((sec) => {
+    if (sec.key !== "main" && sec.title) {
+      const gh = el("div", { class: "rgroup" });
+      gh.append(el("p", { class: "rgroup-h" }, sec.title));
+      if (sec.note && sec.key !== "small") gh.append(el("p", { class: "rgroup-note" }, sec.note));
+      box.append(gh);
+    }
+    sec.ids.forEach((id) => {
+      const r = rows[id];
+      const a = r.a;
+      const rc = rwCards[id];
+      const card = el("details", { class: "card rcard", id: `a-${a.id}` });
+      const sum = el("summary", { class: "rrow" });
+      const line = el("span", { class: "rline" });
+      line.append(el("span", { class: "card-title" }, a.short_title || a.title));
+      const val = el("span", { class: "rval" });
+      if (rc) {
+        val.append(document.createTextNode(rc.size_text === "not yet compared" ? "not yet compared" : rc.size_text));
+        if (BASIS_TAG[rc.size.basis] && rc.size_text !== "no change" && rc.size.low_pct != null) val.append(el("span", { class: "rtag" }, ` ${BASIS_TAG[rc.size.basis]}`));
+      } else if (!r.checked.length) {
+        val.append(document.createTextNode(CONF[r.status].toLowerCase()));
+      }
+      line.append(val);
+      sum.append(line);
+      const track = el("span", { class: "rtrack" });
+      const t = testRange(r, base);
+      const bar = (lo, hi, cls) => {
+        const b = el("span", { class: cls });
+        b.style.left = `${pos(lo)}%`;
+        b.style.width = `${Math.max(0.6, pos(hi) - pos(lo))}%`;
+        track.append(b);
+        return b;
+      };
+      if (r.checked.length) {
+        bar(t.lo, t.hi, "rtests");
+        [[t.lo, "left"], [t.hi, "right"]].forEach(([v, side]) => {
+          if (Math.abs(v) <= ext) return;
+          const lab = el("span", { class: `rclip ${side}` }, `${side === "left" ? "\u2190 " : ""}${pctText(v)}${side === "right" ? " \u2192" : ""}`);
+          track.append(lab);
+        });
+        if (t.unlike.length) {
+          const ulo = Math.min(...t.unlike), uhi = Math.max(...t.unlike);
+          const from = ulo < t.lo ? ulo : t.hi, to = ulo < t.lo ? t.lo : uhi;
+          const nb = bar(from, to, "rnlfl");
+          nb.append(el("span", { class: "rnlfl-t" }, "not like for like"));
+        }
+      }
+      if (rc && rc.size.low_pct != null) {
+        rwPieces(rc).forEach((pc) => bar(pc.a, pc.b, `rrw ${pc.side}${pc.pale ? " pale" : ""}`));
+      }
+      sum.append(track);
+      card.append(sum);
+      const outer = el("div", { class: "card-body" });
+      const sceneBox = el("div", { class: "scene-box" });
+      const body = el("div", { class: "card-text" });
+      outer.append(sceneBox, body);
+      card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
+      body.append(el("p", { class: "card-head" }, a.title));
+      body.append(el("p", {}, `CSIRO: ${a.csiro}`));
+      const rw = realWorld(data, a.id);
+      if (rw) body.append(bodyVerdict(rw, a.id));
+      r.checked.forEach((c) => body.append(caseResult(c, groups, a.lead, base)));
+      const more = el("details", { class: "more" });
+      more.append(el("summary", {}, "More"));
+      if (a.detail) more.append(el("p", {}, a.detail));
+      if (a.why_it_matters) more.append(el("p", {}, a.why_it_matters));
+      const ul = el("ul", { class: "cases" });
+      a.cases.forEach((c) => {
+        const li = el("li", {}, c.label + " ");
+        li.append(badge(c.confidence));
+        // A case without a result says why, under its line.
+        if (c.confidence !== "checked" && c.note) li.append(el("span", { class: "case-why" }, c.note));
+        ul.append(li);
+      });
+      more.append(ul);
+      body.append(more);
+      card.append(outer);
+      box.append(card);
+      tableRows.push([a.short_title || a.title, rc ? rc.size_text : "", r.checked.length ? `${pctText(t.lo)} to ${pctText(t.hi)}` : CONF[r.status].toLowerCase(),
+        t.unlike.length ? t.unlike.map(pctText).join(", ") : ""]);
+    });
+  });
+  box.append(el("p", { class: "tnote" }, "Bars are in per cent of CSIRO's cost. A dashed end is an estimate until a run backs it."));
+  box.append(tableView("Show as a table", ["Assumption", "Going by what has happened", "Our tests, lowest to highest", "Not like for like"], tableRows));
 }
 function fitLabels(box) {
   box.querySelectorAll(".track .tval").forEach((lab) => {
@@ -366,13 +397,15 @@ function caseResult(c, groups, lead, base) {
     if (c.note) box.append(el("p", { class: "case-note" }, c.note));
     return caseDetails(box, c, groups);
   }
-  p.append(el("strong", {}, `${signed(c.change_pct, 1)}%`));
+  if (c.flag) box.append(el("p", { class: "flag" }, "Not like for like"));
+  const nil = Number(c.change_pct.toFixed(1)) === 0;
+  p.append(el("strong", {}, nil ? "No change" : `${signed(c.change_pct, 1)}%`));
   if (c.on_top_of) {
     const t = c.on_top_of;
     p.append(document.createTextNode(` ${c.label}, on top of ${t.label} (${signed(t.change_pct, 1)}%): ` +
       `$${fmt(c.average_cost_from_published, 1)} per MWh in all, against $${fmt(t.average_cost_from_published, 1)} from ${t.label} alone${yr}.`));
   } else {
-    p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${yr}`));
+    p.append(document.createTextNode(` ${c.short || c.label}: $${fmt(c.average_cost_from_published, 1)} per MWh${nil ? "" : yr}`));
   }
   box.append(p);
   // A hand-written note on what the result does and doesn't mean sits right under it.
@@ -442,51 +475,50 @@ function caseDetails(box, c, groups) {
   return box;
 }
 
-// 0. What matters most: the combined real-world answer first, then
-// two tabs. "Against the real world" ranks the assumptions by the reality-check page's own sizes and
-// sections; "How far our tests moved it" keeps the widest-tests chart and its two lines.
+// 0. The answer, at the top: CSIRO's figure, the figure with what has actually happened swapped in, and the
+// two biggest single swings from the reality check's ranking.
+function swingText(c) {
+  const lo = c.size.low_pct, hi = c.size.high_pct;
+  const name = lowerFirst(c.title);
+  if (lo >= 0 && hi > 0) return `${name}, up to ${fmt(Math.abs(hi), 1)}% dearer`;
+  if (hi <= 0 && lo < 0) return `${name}, up to ${fmt(Math.abs(lo), 1)}% cheaper`;
+  return `${name}, ${pctText(lo)} to ${pctText(hi)}`;
+}
 function drawCombined(data) {
   const cm = data.site.what_matters && data.site.what_matters.combined;
-  const v = document.getElementById("combined-v");
+  const v = document.getElementById("answer-rw-v");
   if (!cm || !v) return;
-  fill("combined-lead", cm.lead);
   const res = data.combined || { status: "being_worked_out" };
-  const base = data.base.average_cost;
   v.textContent = "";
   const why = document.getElementById("combined-why");
   if (res.status === "worked_out") {
-    const sign = res.change_pct < 0 ? "\u2212" : "+";
-    v.append(el("strong", {}, `$${fmt(res.average_cost, 1)} per MWh`),
-      document.createTextNode(`, ${sign}${fmt(Math.abs(res.change_pct), 1)}% on CSIRO's $${fmt(base, 1)}`));
-    v.classList.remove("pending");
+    v.append(el("strong", {}, `$${fmt(res.average_cost, 1)}`), document.createTextNode(` per MWh (${pctText(res.change_pct)})`));
     why.textContent = res.why;
     why.hidden = false;
   } else {
     v.append(document.createTextNode(cm.pending));
-    v.classList.add("pending");
     why.hidden = true;
   }
-  document.getElementById("combined-what").textContent = res.status === "worked_out" ? cm.what : `${cm.what} CSIRO's own figure is $${fmt(base, 1)} per MWh.`;
-  document.getElementById("combined-inc-h").textContent = cm.included_lead;
+  document.getElementById("combined-what").textContent = cm.what;
   const ul = document.getElementById("combined-inc");
   ul.textContent = "";
   cm.included.forEach((t) => ul.append(el("li", {}, t)));
   const w = document.getElementById("combined-weather");
   w.textContent = res.weather || "";
   w.hidden = !res.weather;
+  const rw = data.reality;
+  const sw = document.getElementById("answer-swings");
+  if (rw && sw) {
+    const main = rw.sections.find((x) => x.key === "main");
+    const byId = Object.fromEntries(rw.cards.map((c) => [c.id, c]));
+    const top = (main ? main.ids : []).map((i) => byId[i]).filter((c) => c && c.size.low_pct != null).slice(0, 2);
+    if (top.length) {
+      sw.textContent = "";
+      sw.append(el("span", { class: "answer-k" }, "Biggest single swings"), document.createTextNode(` ${top.map(swingText).join("; ")}.`));
+      sw.hidden = false;
+    }
+  }
 }
-function drawKeyLines(data) {
-  const wm = data.site.what_matters;
-  const ul = document.getElementById("key-lines");
-  if (!ul || !wm) return;
-  ul.textContent = "";
-  [wm.most, wm.least].forEach((k) => {
-    const li = el("li");
-    li.append(el("strong", {}, k.lead), document.createTextNode(` ${k.line}`));
-    ul.append(li);
-  });
-}
-const RW_BASIS = { at_record: "at the record", record_range: "across the record's range", gencost_range: "GenCost's own range" };
 // One bar per assumption, from CSIRO's cost (0) to the furthest effect, as a share of the 70% grid's cost.
 // An end that is a slider estimate (labelled "about" on the reality page) is drawn dashed.
 function rwPieces(c) {
@@ -504,155 +536,6 @@ function rwPieces(c) {
     out.push({ a, b, side: b <= 0 ? "down" : "up", pale: a < smin || b > smax });
   }
   return out;
-}
-function rwBlock(cards, data, label) {
-  const ext = Math.max(0.5, ...cards.map((c) => Math.max(Math.abs(c.size.low_pct), Math.abs(c.size.high_pct)))) * 1.08;
-  const pos = (v) => (v + ext) / (2 * ext) * 100;
-  const box = el("div", { class: "matters rw", role: "img",
-    "aria-label": `${label}: ` + cards.map((c) => `${c.title} ${c.size_text}, ${RW_BASIS[c.size.basis]}`).join("; ") });
-  const head = el("div", { class: "mrow mhead", "aria-hidden": "true" });
-  const ht = el("span", { class: "mtrack" });
-  ht.append(el("span", { class: "dir left" }, "\u2190 cheaper"), el("span", { class: "dir mid" }, `$${fmt(data.base.average_cost, 1)}`), el("span", { class: "dir right" }, "dearer \u2192"));
-  head.append(el("span"), ht);
-  box.append(head);
-  let pale = false;
-  cards.forEach((c) => {
-    const row = el("a", { class: "mrow", href: `reality-check.html#rc-${c.id}` });
-    const name = el("span", { class: "mname" });
-    name.append(el("span", { class: "mt" }, c.title), document.createTextNode(" "), el("span", { class: "msize" }, c.size_text),
-      document.createTextNode(" "), el("span", { class: "mbasis" }, RW_BASIS[c.size.basis]));
-    row.append(name);
-    const tr = el("span", { class: "mtrack" });
-    rwPieces(c).forEach((p) => {
-      const b = el("span", { class: `tbar ${p.side}${p.pale ? " pale" : ""}` });
-      b.style.left = `${pos(p.a)}%`; b.style.width = `${pos(p.b) - pos(p.a)}%`;
-      tr.append(b);
-      pale = pale || p.pale;
-    });
-    row.append(tr);
-    box.append(row);
-  });
-  return { box, pale };
-}
-function drawRealWorld(host, data) {
-  const rw = data.reality;
-  if (!rw) {
-    host.append(el("p", { class: "notice" }, "The comparison with the real world could not be loaded. Try reloading the page."));
-    return;
-  }
-  const byId = Object.fromEntries(rw.cards.map((c) => [c.id, c]));
-  rw.sections.forEach((sec) => {
-    const cards = sec.ids.map((i) => byId[i]).filter(Boolean);
-    if (!cards.length) return;
-    if (sec.key === "main" || sec.key === "nuclear") {
-      const fig = el("figure", { class: "chart rw-sec" });
-      if (sec.key !== "main") fig.append(el("h3", { class: "rw-h" }, sec.title));
-      fig.append(el("p", { class: "rw-note" }, sec.note));
-      const { box, pale } = rwBlock(cards, data, sec.title);
-      fig.append(box);
-      const notes = ["Each bar runs from CSIRO's cost to the furthest effect, as a share of the 70% grid's cost. Tap one for its record."];
-      if (pale) notes.push("A dashed end is an estimate until a run backs it.");
-      fig.append(el("figcaption", {}, notes.join(" ")));
-      fig.append(tableView("Show as a table", ["Assumption", "Effect", "Measured"],
-        cards.map((c) => [c.title, c.size_text, RW_BASIS[c.size.basis]])));
-      host.append(fig);
-    } else if (sec.key === "small") {
-      const d = el("details", { class: "more rw-fold" });
-      d.append(el("summary", {}, `${sec.title}: ${cards.length} assumptions`));
-      d.append(el("p", { class: "rw-note" }, sec.note));
-      const ul = el("ul", { class: "rw-list" });
-      cards.forEach((c) => {
-        const li = el("li");
-        li.append(el("a", { href: `reality-check.html#rc-${c.id}` }, c.title), document.createTextNode(" "), el("span", { class: "msize" }, c.size_text));
-        ul.append(li);
-      });
-      d.append(ul);
-      host.append(d);
-    } else {
-      const div = el("div", { class: "rw-sec" });
-      div.append(el("h3", { class: "rw-h" }, sec.title), el("p", { class: "rw-note" }, sec.note));
-      const ul = el("ul", { class: "rw-list" });
-      cards.forEach((c) => {
-        const li = el("li");
-        li.append(el("a", { href: `reality-check.html#rc-${c.id}` }, c.title), document.createTextNode(" "), el("span", { class: "mbasis" }, c.size_text));
-        ul.append(li);
-      });
-      div.append(ul);
-      host.append(div);
-    }
-  });
-}
-function setupTabs() {
-  const tabs = [...document.querySelectorAll('#matters [role="tab"]')];
-  const show = (t, focus) => {
-    tabs.forEach((x) => {
-      const on = x === t;
-      x.setAttribute("aria-selected", on ? "true" : "false");
-      x.tabIndex = on ? 0 : -1;
-      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
-    });
-    if (focus) t.focus();
-  };
-  tabs.forEach((t, i) => {
-    t.addEventListener("click", () => show(t, false));
-    t.addEventListener("keydown", (e) => {
-      const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-      if (k === undefined) return;
-      e.preventDefault();
-      show(tabs[(k + tabs.length) % tabs.length], true);
-    });
-  });
-}
-function drawMatters(fig, data) {
-  const base = data.base.average_cost;
-  const top = effectRows(data).filter((r) => r.status === "checked").slice(0, 8).map((r) => {
-    const v = r.checked.map((c) => effect(c, base));
-    return { a: r.a, lo: Math.min(0, ...v), hi: Math.max(0, ...v),
-      onTop: r.checked.some((c) => c.on_top_of && c.on_top_of.kind !== "demand"),
-      fromRef: r.checked.some((c) => c.on_top_of && c.on_top_of.kind === "demand") };
-  });
-  if (!top.length) return;
-  const narrow = window.innerWidth < 600;
-  const ext = Math.max(...top.map((t) => Math.max(-t.lo, t.hi))) * (narrow ? 1.6 : 1.35);
-  const pos = (v) => (v + ext) / (2 * ext) * 100;
-  const box = el("div", { class: "matters", role: "img",
-    "aria-label": "The eight assumptions that move the cost most, from the lowest to the highest result: " +
-      top.map((t) => `${t.a.short_title} ${money(t.lo, 1)} to ${money(t.hi, 1)} per MWh`).join("; ") });
-  const head = el("div", { class: "mrow mhead", "aria-hidden": "true" });
-  const ht = el("span", { class: "mtrack" });
-  ht.append(el("span", { class: "dir left" }, "← cheaper"), el("span", { class: "dir mid" }, `$${fmt(base, 1)}`), el("span", { class: "dir right" }, "dearer →"));
-  head.append(el("span"), ht);
-  box.append(head);
-  top.forEach((t) => {
-    const row = el("a", { class: "mrow", href: `#a-${t.a.id}` });
-    row.append(el("span", { class: "mname" }, t.a.short_title + (t.onTop ? " *" : "") + (t.fromRef ? " \u2020" : "")));
-    const tr = el("span", { class: "mtrack" });
-    if (t.lo < 0) {
-      const b = el("span", { class: "tbar down" });
-      b.style.left = `${pos(t.lo)}%`; b.style.width = `${pos(0) - pos(t.lo)}%`;
-      tr.append(b);
-      const l = el("span", { class: "mval" }, money(t.lo, 1));
-      l.style.right = `calc(${100 - pos(t.lo)}% + 6px)`;
-      tr.append(l);
-    }
-    if (t.hi > 0) {
-      const b = el("span", { class: "tbar up" });
-      b.style.left = `${pos(0)}%`; b.style.width = `${pos(t.hi) - pos(0)}%`;
-      tr.append(b);
-      const l = el("span", { class: "mval" }, money(t.hi, 1));
-      l.style.left = `calc(${pos(t.hi)}% + 6px)`;
-      tr.append(l);
-    }
-    row.append(tr);
-    box.append(row);
-  });
-  fig.append(box);
-  const notes = ["Each bar runs from the cheapest to the dearest double-checked result for that assumption, in dollars per MWh."];
-  if (top.some((t) => t.onTop)) notes.push("* Its nuclear results are measured on top of building the first nuclear plants.");
-  if (top.some((t) => t.fromRef)) notes.push("\u2020 Its higher and lower forecasts are measured from AEMO's final central forecast.");
-  fig.append(el("figcaption", {}, notes.join(" ")));
-  fig.append(tableView("Show as a table", ["Assumption", "Cheapest, $ per MWh", "Dearest, $ per MWh"],
-    top.map((t) => [t.a.short_title + (t.onTop ? " *" : "") + (t.fromRef ? " \u2020" : ""), money(t.lo, 1), money(t.hi, 1)])));
 }
 
 // Open the assumption a link points at.
@@ -764,8 +647,6 @@ function render(data) {
   document.getElementById("repo-link").href = site.repository;
   document.querySelectorAll(".repo-link").forEach((a) => { a.href = site.repository; });
   drawCombined(data);
-  drawKeyLines(data);
-  setupTabs();
   drawCards(data);
   drawCharts(data);
   openFromHash();
@@ -798,10 +679,19 @@ function render(data) {
   } else if (jump) jump.classList.add("shown");
 }
 function drawCharts(data) {
-  const figs = [["rw-matters", drawRealWorld], ["matters-chart", drawMatters], ["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
+  const figs = [["mix-chart", drawMix], ["curve-chart", drawCurve], ["mixes-chart", drawMixes]];
   figs.forEach(([id, draw]) => {
     const f = document.getElementById(id);
     if (!f) return;
+    // A chart inside a closed fold is drawn when it opens, at the width it then has.
+    const fold = f.closest("details");
+    if (fold && !fold.open) {
+      if (!fold.dataset.drawOnOpen) {
+        fold.dataset.drawOnOpen = "1";
+        fold.addEventListener("toggle", () => { if (fold.open) drawCharts(data); });
+      }
+      return;
+    }
     const open = [...f.querySelectorAll("details")].map((d) => d.open);
     f.textContent = "";
     draw(f, data);

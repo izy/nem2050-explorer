@@ -34,10 +34,10 @@ ARROW = {
 }
 # What each card's number measures.
 BASIS = {
-    "at_record": "at the record",
-    "record_range": "across the record's range",
-    "gencost_range": "GenCost's own range",
-    "not_measured": "not measured yet",
+    "at_record": "going by what has happened",
+    "record_range": "in line with what has happened",
+    "gencost_range": "a forecast",
+    "not_measured": "not yet compared with the real world",
 }
 GROUPS = [
     ("differs", "Differs from the record", ("looks_lower", "looks_higher")),
@@ -89,10 +89,10 @@ def money_lines(items: list) -> list:
 
 
 def pct(x: float) -> str:
-    """One figure as the page shows it: nil, or a signed percentage with a true minus sign."""
+    """One figure as the page shows it: no change, or a signed percentage with a true minus sign."""
     r = round(x, 1)
     if r == 0:
-        return "nil"
+        return "no change"
     return ("+" if r > 0 else "\u2212") + f"{abs(r):.1f}%"
 
 
@@ -101,7 +101,7 @@ def size_text(size: dict) -> str:
     (negative first where the ends differ in sign), so "\u22120.7% to \u22125.4%" and "\u22123.3% to +3.5%"."""
     lo, hi = size["low_pct"], size["high_pct"]
     if lo is None:
-        return "not measured yet"
+        return "not yet compared"
     est = {e["pct"] for e in size.get("estimates", [])}
     show = lambda x: ("about " if x in est else "") + pct(x)
     if pct(lo) == pct(hi):
@@ -134,13 +134,13 @@ def sections(cards: list, ranking: dict, base: dict, first_plants_pct: float) ->
     measured = [c for c in cards if magnitude(c["size"]) is not None]
     per_mwh = base["average_cost"] * small / 100
     notes = {
-        "main": "The number by each title is how far going by the real world moves the 70% grid's 2050 cost: at the "
-                "record where CSIRO's choice differs from it, the widest effect across the record's range where it is in "
-                "line, and GenCost's own range where there is no record. Bigger moves come first, whichever way they go.",
+        "main": "The number by each title is how far going by what has actually happened moves the 70% grid's 2050 cost. "
+                "Where CSIRO's choice already matches what has happened, it is the widest spread of what has happened; "
+                "where the assumption is a forecast, the spread of the forecasts. Bigger moves come first, whichever way they go.",
         "nuclear": f"The 70% grid builds no nuclear. Building the first plants adds {first_plants_pct:.1f}% at CSIRO's costs; "
                    "the other nuclear effects are measured on top of that.",
         "small": f"Under {small:g}% either way: about ${per_mwh:.2f} per MWh, or {per_mwh / 10:.2f} cents a kWh.",
-        "unmeasured": "How far these move the cost hasn't been worked out yet, so they aren't ranked.",
+        "unmeasured": "Our tests have results for these, but they haven't yet been set against what has actually happened, so they aren't ranked.",
     }
     out = [
         {"key": "main", "title": "Largest effects first",
@@ -149,7 +149,7 @@ def sections(cards: list, ranking: dict, base: dict, first_plants_pct: float) ->
          "ids": [c["id"] for c in sorted(measured, key=key) if c["id"] in nuclear]},
         {"key": "small", "title": f"Small effects (under {small:g}%)",
          "ids": [c["id"] for c in sorted(measured, key=key) if c["id"] not in nuclear and magnitude(c["size"]) < small]},
-        {"key": "unmeasured", "title": "Not measured yet",
+        {"key": "unmeasured", "title": "Not yet compared with the real world",
          "ids": [c["id"] for c in sorted(cards, key=lambda c: int(c["id"][1:])) if magnitude(c["size"]) is None]},
     ]
     for sec in out:
@@ -174,13 +174,14 @@ def build() -> dict:
         cards.append({
             "id": a["id"], "title": s.get("short_title") or s["title"], "heading": s["title"],
             "csiro": s["csiro"], "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
-            "arrow": ARROW.get(a["verdict"], ""), "record": a["card"]["record_line"],
+            # No arrow where the effect is nil or not yet worked out: a direction with no effect reads wrong.
+            "arrow": ARROW.get(a["verdict"], "") if round(magnitude(a["size"]) or 0, 1) else "", "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],
             "size": dict({k: a["size"][k] for k in ("basis", "low_pct", "high_pct")},
                          about_ends=[e["end"] for e in a["size"].get("estimates", [])]),
             "money": money_lines(a.get("in_2026_money", [])),
             "size_text": size_text(a["size"]),
-            "basis_text": BASIS[a["size"]["basis"]] + (", on top of the first plants" if a["size"].get("on_top_of_first_plants") else "")
+            "basis_text": BASIS[a["size"]["basis"]] + (", with the first nuclear plants built" if a["size"].get("on_top_of_first_plants") else "")
                           + estimate_text(a["size"]),
         })
     # The page's order: biggest move first whichever way, nuclear on its own,

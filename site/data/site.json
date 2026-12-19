@@ -1822,6 +1822,7 @@
      "confidence": "checked",
      "effect_per_mwh": -17.29,
      "emissions_mt": 56.17,
+     "flag": "not like for like",
      "intent": {
       "expected_cost": "either",
       "label": "The pathway's 2050 step after the 2035 step at the 82% national target: CSIRO's 2050 model with what that step built, and today's plants still open in 2050, standing as existing plant, and the 2035 builds' yearly charges added to the total."
@@ -1909,6 +1910,7 @@
      "confidence": "checked",
      "effect_per_mwh": -21.35,
      "emissions_mt": 51.16,
+     "flag": "not like for like",
      "intent": {
       "expected_cost": "either",
       "label": "The pathway's 2050 step after the 2035 step at a straight line from 2025 to Renewable 70% (47.9%): CSIRO's 2050 model with what that step built, and today's plants still open in 2050, standing as existing plant, and the 2035 builds' yearly charges added to the total."
@@ -8568,31 +8570,8 @@
     "lead": "Going by the real world, all at once",
     "pending": "being worked out",
     "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
-    "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011), with everything else at CSIRO's settings and no nuclear.",
+    "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
     "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}) and gas power to its 2022 level ({C13/supply_cap}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to."
-   },
-   "least": {
-    "ids": [
-     "C17",
-     "C18",
-     "C07"
-    ],
-    "lead": "Moved it least:",
-    "line": "hydrogen and long-term storage, how reliable the grid must be, and keeping the grid stable. Each moved it by about 1% or less."
-   },
-   "most": {
-    "ids": [
-     "C05",
-     "C20",
-     "C01",
-     "C02"
-    ],
-    "lead": "Moved it most:",
-    "line": "the cost of borrowing, how emissions are limited, and nuclear (whether the first plants are built, and what they cost). Each moved it by a fifth or more."
-   },
-   "tabs": {
-    "real_world": "Against the real world",
-    "tests": "How far our tests moved it"
    }
   }
  }
