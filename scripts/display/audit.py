@@ -289,6 +289,126 @@ def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, mont
     return out
 
 
+# ---- recalculated independently: the key price figures from AEMO's raw tables by separate code ----
+INDEPENDENT_SQL = """
+WITH p AS (
+  SELECT SETTLEMENTDATE AS ts, REGIONID AS reg, RRP AS rrp, row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY {p_order}) AS k
+  FROM read_parquet('{root}/parquet/DISPATCHPRICE/*/*/*.parquet', union_by_name=true) WHERE INTERVENTION = 0),
+r AS (
+  SELECT SETTLEMENTDATE AS ts, REGIONID AS reg, INITIALSUPPLY + coalesce(TOTALINTERMITTENTGENERATION, 0) AS nd,
+         row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID ORDER BY {r_order}) AS k
+  FROM read_parquet('{root}/parquet/DISPATCHREGIONSUM/*/*/*.parquet', union_by_name=true) WHERE INTERVENTION = 0)
+SELECT p.reg, CAST(p.ts - INTERVAL 5 MINUTE AS DATE) AS d,
+       sum(p.rrp * r.nd) / sum(r.nd) AS vwap, avg(p.rrp) AS mean, sum(CASE WHEN p.rrp < 0 THEN 1 ELSE 0 END) AS neg, count(*) AS n
+FROM p JOIN r ON p.ts = r.ts AND p.reg = r.reg AND r.k = 1
+WHERE p.k = 1
+GROUP BY 1, 2
+"""
+SHORT = {"NSW1": "nsw", "QLD1": "qld", "SA1": "sa", "TAS1": "tas", "VIC1": "vic"}
+
+
+def independent(read_bucket, site_bucket, store_dir: str, rng: random.Random, skip_newest: int = 2) -> dict:
+    """For one random month since five-minute settlement, each region's daily price weighted by native demand, plain
+    average and count below $0, worked out here from the raw tables with code written apart from the build's, against
+    the published price files (to the cent; counts exactly). A method error in the build shows here; the recomputation
+    with the build's own code can't catch one."""
+    import shutil
+
+    import duckdb
+
+    listing = {}
+    for t in ("DISPATCHPRICE", "DISPATCHREGIONSUM"):
+        listing.update(read_bucket.list(f"parquet/{t}/"))
+    months = sorted({k.split("/")[3].removeprefix("month=") for k in listing if len(k.split("/")) == 5 and k.split("/")[3].startswith("month=")})
+    months = [m for m in months if m >= "2021-10"]
+    months = months[:len(months) - skip_newest]
+    if not months:
+        return {"pass": True, "note": "no whole month on hand to recalculate"}
+    m = rng.choice(months)
+    root = os.path.join(store_dir, "independent")
+    for k, size in listing.items():
+        if f"/month={m}/" in k and size:
+            read_bucket.download(k, os.path.join(root, *k.split("/")))
+    con = duckdb.connect()
+    def order(table):
+        cols = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{root}/parquet/{table}/*/*/*.parquet', union_by_name=true)").fetchall()}
+        return "LASTCHANGED DESC" if "LASTCHANGED" in cols else "SETTLEMENTDATE"
+    rows = con.execute(INDEPENDENT_SQL.format(root=root, p_order=order("DISPATCHPRICE"), r_order=order("DISPATCHREGIONSUM"))).fetchall()
+    shutil.rmtree(root, ignore_errors=True)
+    out = {"month": m, "region_days": 0, "differ": []}
+    files = {}
+    for reg, d, vwap, mean, neg, n in rows:
+        if d.strftime("%Y-%m") != m or n != 288 or reg not in SHORT:
+            continue
+        key = f"price/{SHORT[reg]}/{m}.json"
+        if key not in files:
+            files[key] = get_json(site_bucket, key)
+        f = files[key]
+        if not f:
+            continue
+        i = d.day - 1
+        out["region_days"] += 1
+        got = (f["weighted"][i], f["avg5"][i], (f.get("below_0") or [None] * 31)[i])
+        bad = []
+        if got[0] is None or abs(got[0] - vwap) > 0.006:
+            bad.append("weighted")
+        if got[1] is None or abs(got[1] - mean) > 0.006:
+            bad.append("plain average")
+        if got[2] is not None and got[2] != neg:
+            bad.append("below $0")
+        if bad:
+            out["differ"].append([f"{SHORT[reg]} {d.isoformat()}", bad])
+    out["differ"] = out["differ"][:20]
+    out["pass"] = out["region_days"] > 0 and not out["differ"]
+    return out
+
+
+# ---- AEMO's quarterly report: fuel by fuel ----
+QED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "qed-reference.csv")
+
+
+def qed_check(site_bucket, path: str = QED, tolerance: float = 0.005) -> dict:
+    """Each quarter's average output by fuel and region from the summaries against AEMO's Quarterly Energy Dynamics
+    figures written into data/display/qed-reference.csv (quarter, region, fuel, average_mw, source). Passes when every
+    figure is within 0.5% or 1 MW. Recorded only while the file holds no figures."""
+    import csv
+
+    try:
+        refs = list(csv.DictReader(open(path, newline="")))
+    except FileNotFoundError:
+        refs = []
+    refs = [r for r in refs if r.get("average_mw")]
+    if not refs:
+        return {"pass": True, "note": "no QED figures written in yet", "compared": 0}
+    out = {"compared": 0, "outside": []}
+    cache = {}
+    for r in refs:
+        y, q = int(r["quarter"][:4]), int(r["quarter"][-1])
+        months = [f"{y}-{mm:02d}" for mm in range(3 * q - 2, 3 * q + 1)]
+        regions = list(SHORT.values()) if r["region"].lower() == "nem" else [r["region"].lower()]
+        total_mwh, hours = 0.0, 0
+        for reg in regions:
+            key = f"summary/{reg}/{y}.json"
+            if key not in cache:
+                cache[key] = get_json(site_bucket, key)
+            sdoc = cache[key]
+            if not sdoc:
+                continue
+            for i, d in enumerate(sdoc["dates"]):
+                if d[:7] in months:
+                    v = (sdoc["mwh"].get(r["fuel"]) or [None] * (i + 1))[i]
+                    total_mwh += v or 0.0
+                    if reg == regions[0]:
+                        hours += 24
+        ours = total_mwh / hours if hours else None
+        out["compared"] += 1
+        want = float(r["average_mw"])
+        if ours is None or abs(ours - want) > max(1.0, tolerance * abs(want)):
+            out["outside"].append([r["quarter"], r["region"], r["fuel"], round(ours, 1) if ours is not None else None, want])
+    out["pass"] = not out["outside"]
+    return out
+
+
 # ---- what changed: the daily update's own records ----
 def change(read_bucket, days: int = 31, today: date | None = None) -> dict:
     """The daily update's records (runs/daily/<YYYY-MM>/<run id>.json) for runs whose market day is in the last `days`."""
@@ -422,10 +542,12 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
                                   "record": agree_rec, "pass": not agree and not any(agree_rec.values())}
     if read_bucket is not None and store_dir:
         rec["checks"]["recomputed"] = recompute(read_bucket, site_bucket, store_dir, rng)
+        rec["checks"]["independent"] = independent(read_bucket, site_bucket, store_dir, rng)
         try:
             rec["checks"]["change"] = change(read_bucket)
         except Exception as e:  # noqa: BLE001 - the record is a nicety; the checks above are what pass or fail
             rec["checks"]["change"] = {"pass": True, "note": f"no record read: {type(e).__name__}"}
+    rec["checks"]["qed"] = qed_check(site_bucket)
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
     rec["proposed_tolerance_mw"] = {r: int(math.ceil(v["p999"] / 50.0) * 50) for r, v in balance.items() if v.get("n")}
     blob = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
