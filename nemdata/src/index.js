@@ -3,10 +3,11 @@
 //   /health      a small "ok" answer for checks;
 //   /data/...    the ready-made data files, read from the public bucket once it is bound as SITE;
 //   /mcp         the MCP server for AI tools (src/mcp.js), answering from the same files;
-//   /log/chart   Make a chart's record of a question (src/log.js).
+//   /log/chart   Make a chart's record of a question (src/log.js);
+//   /admin/...   the private usage page (src/admin.js), behind Cloudflare Access and its own token check.
 // Every other address goes to the static files (env.ASSETS). wrangler.jsonc runs this code first for every
 // request, so each one is counted and logged (below).
-// No static file can stand in for any of the four. Every
+// No static file can stand in for any of these. Every
 // other address goes to the static files and their 404 page.
 //
 // The data route serves a file only if its name matches KEY: lower-case letters, digits and hyphens,
@@ -38,6 +39,7 @@
 import { tick, serveNow } from "./live.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
 import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
+import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -206,6 +208,7 @@ export function routeOf(pathname) {
   if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
   if (pathname === MCP_PATH) return "mcp";
   if (pathname === CHART_LOG) return "chart";
+  if (pathname === ADMIN_PREFIX || pathname.startsWith(`${ADMIN_PREFIX}/`)) return "admin";
   if (pathname.startsWith("/assets/") || /\.(?:css|js|png|svg|ico|woff2?|txt|xml|webmanifest)$/.test(pathname)) return "asset";
   return "page";
 }
@@ -228,6 +231,7 @@ export default {
     else if (route === "data") res = await serveData(request, env, pathname, ctx);
     else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
     else if (route === "chart") res = await chartRecord(request, env, note);
+    else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
     else res = await env.ASSETS.fetch(request);
     const parts = requestParts(request, url);
     if (route !== "health") count(env, route, pathname.slice(0, 200), res.status, note.what || (route === "mcp" ? request.method : ""), parts);
