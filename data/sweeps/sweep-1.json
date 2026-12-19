@@ -93,6 +93,8 @@
     {"name": "C19-5y-2050-pair", "about": "The five-year pathway's 2050 step at the 13,600 MW limit (C19 high) and with no limit in any step",
      "cases": ["C19 high", "C19 pathway5_2050_uncapped"]},
     {"name": "C11-real-world-hourly", "about": "The combined real-world case in hourly steps: a check on the combined answer (2-hour steps)",
-     "cases": ["C11 real_world_2011_hourly"]}
+     "cases": ["C11 real_world_2011_hourly"]},
+    {"name": "P14", "about": "Slider batch P14 (19 December 2026, standard tolerance): grids built with onshore wind held to 1.3 or 1.5 GW a year across the other sliders, for a wind build pace slider, with four held back; and three held-back runs of other weather years with other settings, to test a weather year slider",
+     "cases": ["C19 wind_1_3", "C19 wind_1_3_r3", "C19 wind_1_3_r10", "C19 wind_1_3_ren_low", "C19 wind_1_3_price_150", "C19 wind_1_5", "C19 wind_1_5_r3", "C19 wind_1_5_r10", "C19 wind_1_5_ren_low", "C19 wind_1_5_price_150", "C19 wind_1_3_tx_2", "C19 wind_1_3_ren_high", "C19 wind_1_3_price_0", "C19 wind_1_3_gas_17_45", "C19 wind_1_3_r5_tx_1_5", "C19 wind_1_5_gas_15_5_ren_m0_5", "C19 wind_1_3_price_75_life", "C19 wind_1_5_price_50", "C08 2019_r5", "C08 2015_tx_1_5", "C08 2017_price_100"]}
   ]
 }

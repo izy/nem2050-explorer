@@ -8958,6 +8958,78 @@
       "2017",
       "2019"
      ]
+    },
+    "2019_r5": {
+     "label": "Weather year 2019 instead of 2011; everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2019 instead of 2011; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data and changes costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2019"
+    },
+    "2015_tx_1_5": {
+     "label": "Weather year 2015 instead of 2011; interconnector and renewable zone transmission costs x1.5",
+     "intent": {
+      "label": "Weather year 2015 instead of 2011; interconnector and renewable zone transmission costs x1.5.",
+      "expected_cost": "either",
+      "rule": "swaps data and changes costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2015"
+    },
+    "2017_price_100": {
+     "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e",
+     "intent": {
+      "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     },
+     "weather_year": "2017"
     }
    }
   },
@@ -13286,6 +13358,727 @@
       "step_hours": 2,
       "method": "sample",
       "year": 2045
+     }
+    },
+    "wind_1_3": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050)",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050).",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_r3": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 3% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_r10": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_ren_low": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_price_150": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "wind_1_5": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050)",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050).",
+      "expected_cost": "up",
+      "rule": "adds a limit",
+      "kinds": [
+       "changing a limit"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     }
+    },
+    "wind_1_5_r3": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); everything new is paid off at 3% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); everything new is paid off at 3% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.03
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     }
+    },
+    "wind_1_5_r10": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     }
+    },
+    "wind_1_5_ren_low": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 807000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2218000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4716000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4311000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 206000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 148000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 116000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     }
+    },
+    "wind_1_5_price_150": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 150 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 150.0
+     }
+    },
+    "wind_1_3_tx_2": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); interconnector and renewable zone transmission costs x2",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); interconnector and renewable zone transmission costs x2.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 2
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_ren_high": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); solar, wind and battery build costs 100% of the way from CSIRO's to GenCost's Current policies values.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 1092000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2464000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 5189000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 5683000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 358000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 246000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 188000.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_price_0": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 0 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 0 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 0.0
+     }
+    },
+    "wind_1_3_gas_17_45": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); gas costs 17.45 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); gas costs 17.45 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 17.45
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_3_r5_tx_1_5": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 5% a year instead of 7%; interconnector and renewable zone transmission costs x1.5",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); everything new is paid off at 5% a year instead of 7%; interconnector and renewable zone transmission costs x1.5.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     }
+    },
+    "wind_1_5_gas_15_5_ren_m0_5": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); gas costs 15.50 $/GJ instead of 13.39 $/GJ; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); gas costs 15.50 $/GJ instead of 13.39 $/GJ; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.5
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     }
+    },
+    "wind_1_3_price_75_life": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 75 $ a tonne of CO2e; coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run (wind, solar and batteries keep CSIRO's lives)",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 75 $ a tonne of CO2e; coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run (wind, solar and batteries keep CSIRO's lives).",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 75.0
+     }
+    },
+    "wind_1_5_price_50": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-19"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 50.0
      }
     }
    }
