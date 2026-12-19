@@ -2,12 +2,15 @@
 // shows one region's day with the shared day chart (daychart.js): price on top, output by fuel stacked
 // below with rooftop solar on top, charging and pumping below zero, demand and net imports as lines, and
 // a "Time of day" slider with a table of one interval's figures, opening on the peak-demand interval.
-// A banner shows when the newest day is more than 3 days old. No other site is contacted.
+// A banner shows when the newest day is more than 3 days old. Where AEMO's price-setter records for the
+// day are on hand, the chart's strip and table say which fuel's offers set the price. No other site is contacted.
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
   const { STACK, num, money, mixAt, gapsOf } = window.DayChart;
   const $ = (id) => document.getElementById(id);
-  let index = null, region = "nsw", day = null, data = null, dateNote = "", chart = null;
+  let index = null, region = "nsw", day = null, data = null, dateNote = "", chart = null, setterIndex = null;
+  // A trading month's records reach 4 am on the next month's first day, so that month's file exists too.
+  const nextMonth = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
 
   const fmtDate = (iso) => new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(iso + "T00:00:00Z"));
@@ -73,7 +76,19 @@
     return `${LEAD[top]} made ${num(pct[top])}% and ${wsName}${together} ${num(ws)}% of the power generated in ${name} on ${when}.`;
   }
 
-  function describe() {
+  // Which groups set the price most often in the day, in words for the chart summary (fuels only).
+  function setWords(setby) {
+    const s = window.DayChart.setters(setby);
+    if (!s) return " Which fuel set the price each 5 minutes isn't published yet for this day (AEMO's records come 2 to 6 weeks after each month).";
+    const count = new Map(), n = s.filter((v) => Array.isArray(v) && v.length).length;
+    for (const v of s) if (Array.isArray(v)) for (const k of v) count.set(k, (count.get(k) || 0) + 1);
+    const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (!n || !top.length) return "";
+    return ` The strip under the price shows which fuel's offers set it each 5 minutes: most often ${top.map(([k, c]) =>
+      `${window.DayChart.SETBY[k][1].toLowerCase()} (${num((100 * c) / n)}% of intervals)`).join(", ")}.`;
+  }
+
+  function describe(setby) {
     const d = data, hasRoof = !!d.rooftop_solar, { pct, ws } = shares(d);
     const name = REGIONS[region], when = fmtDate(d.date);
     $("headline").textContent = headline(pct, ws, hasRoof, name, when);
@@ -87,7 +102,8 @@
     $("chart-summary").textContent = `${name}, ${when}. Average price ${money(avg)}/MWh (lowest ${money(Math.min(...d.price))}, `
       + `highest ${money(Math.max(...d.price))}). Demand peaked at ${num(d.demand[peak])} MW at ${window.DayChart.clock(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`
-      + (gaps ? ` Output by fuel is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "");
+      + (gaps ? ` Output by fuel is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "")
+      + setWords(setby);
     const words = [dateNote, early, roof, gaps ? d.output_missing_note || "" : ""].filter(Boolean).join(" ");
     $("datenote").textContent = words;
     $("datenote").hidden = !words;
@@ -130,21 +146,31 @@
     if (!day) { $("headline").textContent = `No days for ${REGIONS[region]} yet.`; return; }
     history.replaceState(null, "", `#${region}/${day}`);
     data = await getJSON(`/data/day/${region}/${day}.json`);
-    describe();
-    chart.show(data, { open: "peak" });
+    // Who set the price, where AEMO's price-setter records for the day's month are on hand (they come 2 to
+    // 6 weeks after a month ends, so the newest days have none yet).
+    let setby = null;
+    const month = day.slice(0, 7), newest = setterIndex && setterIndex.newest;
+    if (newest && month <= nextMonth(newest)) {
+      try { setby = ((await getJSON(`/data/setters/day/${region}/${month}.json`)).days || {})[day] || null; } catch (e) { setby = null; }
+    }
+    describe(setby);
+    chart.show(data, { open: "peak", setters: setby });
   }
 
   async function start() {
     chart = window.DayChart.create({ chart: "chart", slider: "day-t", peak: "day-peak", latest: "day-latest", time: "day-time",
-      rows: "day-rows", price: "day-price", demand: "day-demand", imports: "day-imports", charging: "day-charging", note: "day-note", fuelkey: "day-fuelkey" });
+      rows: "day-rows", price: "day-price", demand: "day-demand", imports: "day-imports", charging: "day-charging", note: "day-note", fuelkey: "day-fuelkey",
+      setby: "day-setby" });
     for (const [k, name] of Object.entries(REGIONS)) {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.dataset.region = k; b.textContent = k.toUpperCase(); b.title = name;
       b.onclick = () => show(k, day);
       $("regions").appendChild(b);
     }
-    const [status, idx] = await Promise.all([getJSON("/data/status.json"), getJSON("/data/index.json")]);
+    const [status, idx, sidx] = await Promise.all([getJSON("/data/status.json"), getJSON("/data/index.json"),
+      getJSON("/data/setters/index.json").catch(() => null)]);
     index = idx;
+    setterIndex = sidx;
     const age = status.latest_day ? daysBetween(status.latest_day, marketToday()) : null;
     if (age === null || age > 3) {
       const b = $("stale");

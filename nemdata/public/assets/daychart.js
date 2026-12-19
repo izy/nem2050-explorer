@@ -6,7 +6,9 @@
 // the arrow keys) and two buttons move a dashed line, and a table under the chart gives that 5-minute
 // interval's figures in stacking order, top of the stack first, with sources at zero kept in grey. A
 // missing figure is a gap, never zero: a known gap in AEMO's records is shaded, and the live chart shades
-// the rest of the day as "not yet". Used as window.DayChart; no other site is contacted.
+// the rest of the day as "not yet". Where AEMO's price-setter records are on hand for the day, a thin
+// strip under the price shows which fuel's offers set the price each 5 minutes (split where more than one
+// did), and the table names them. Used as window.DayChart; no other site is contacted.
 (() => {
   // Fuel colours, bottom of the stack first. Every pair of neighbours stays clearly apart for normal vision
   // and for red-, green- and blue-blind readers. Charging and pumping is the batteries colour with stripes.
@@ -18,6 +20,26 @@
   const CHARGE = { label: "Charging and pumping", colour: "#5a64c8", ground: "#0d0f10" };
   const SLOTS = 288;
   const NS = "http://www.w3.org/2000/svg";
+  // Who set the price: the groups of /data/setters/day/ in their order (bit 0 first); loads striped.
+  const SETBY = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
+    ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["basslink", "Basslink", "#d87ab4"],
+    ["charging", "Charging and pumping", "#5a64c8", true], ["loads", "Other loads", "#8a8f93", true]];
+  const B32 = "0123456789abcdefghijklmnopqrstuv";
+  // A day's string of 288 two-character codes, as the groups (indexes into SETBY) that set each interval's
+  // price: [] none recorded, "adjusted" left out (price changed after dispatch, or market suspended), null unknown.
+  function setters(day) {
+    if (typeof day !== "string" || day.length !== SLOTS * 2) return null;
+    return Array.from({ length: SLOTS }, (_, i) => {
+      const c = day.slice(2 * i, 2 * i + 2);
+      if (c === "--") return null;
+      if (c === "zz") return "adjusted";
+      const v = B32.indexOf(c[0]) * 32 + B32.indexOf(c[1]);
+      return SETBY.map((_, k) => k).filter((k) => (v >> k) & 1);
+    });
+  }
+  const setText = (s) => (s === undefined ? "Not published yet" : s === null ? "Not in AEMO's records"
+    : s === "adjusted" ? "None: AEMO changed the price after dispatch" : !s.length ? "No energy offer recorded"
+      : s.map((k) => SETBY[k][1]).join(" and "));
 
   const num = (v, dp = 0) => (v == null ? "–"
     : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }).replace("-", "−"));
@@ -164,20 +186,25 @@
 
   // Draws day d up to slot `last`; `step` is how many slots apart readings of output by fuel may be and
   // still be joined; `notYet` shades the rest of the day. Returns a function that moves the dashed line.
-  function draw(svg, d, { last = SLOTS - 1, step = 1, notYet = false } = {}) {
+  function draw(svg, d, { last = SLOTS - 1, step = 1, notYet = false, setby = null } = {}) {
     svg.textContent = "";
     // Drawn at the width it's shown at, so text stays readable on a phone.
     const W = Math.max(320, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
     const small = W < 600, H = small ? 470 : 520;
-    const L = small ? 52 : 64, R = 12, P0 = 30, P1 = small ? 100 : 120, M0 = P1 + 50, M1 = H - 36;
+    const L = small ? 52 : 64, R = 12, P0 = 30, P1 = small ? 100 : 120, M0 = P1 + (setby ? 64 : 50), M1 = H - 36;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const x = (i) => L + (i * (W - L - R)) / (SLOTS - 1);
     const gaps = gapsOf(d), roof = hasRoof(d);
     // Charging and pumping's stripes: a 6 px tile at 45 degrees with a 2 px stripe in the page colour.
     const stripes = `${svg.id || "chart"}-stripes`;
-    const pat = el("pattern", { id: stripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, el("defs", {}, svg));
+    const defs = el("defs", {}, svg);
+    const pat = el("pattern", { id: stripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     el("rect", { width: 6, height: 6, fill: CHARGE.colour }, pat);
     el("rect", { width: 2, height: 6, fill: CHARGE.ground }, pat);
+    const greyStripes = `${svg.id || "chart"}-grey`;
+    const gpat = el("pattern", { id: greyStripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+    el("rect", { width: 6, height: 6, fill: "#8a8f93" }, gpat);
+    el("rect", { width: 2, height: 6, fill: CHARGE.ground }, gpat);
     const pSlots = [], mix = new Map();
     for (let i = 0; i <= last; i += 1) {
       if (d.price[i] != null) pSlots.push(i);
@@ -199,6 +226,22 @@
     for (const v of pt) {
       el("line", { x1: L, x2: W - R, y1: py(v), y2: py(v), class: v === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: py(v) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(v);
+    }
+
+    // Who set the price: a strip under the price panel, each interval split among the groups that set it.
+    if (setby) {
+      const y0 = P1 + 16, h = 9, cw = (W - L - R) / (SLOTS - 1);
+      el("text", { x: L - 6, y: y0 + 8, class: "tick", "text-anchor": "end" }, svg).textContent = "Set by";
+      el("rect", { x: L - cw / 2, y: y0, width: W - L - R + cw, height: h, class: "setby-ground" }, svg);
+      for (let i = 0; i <= last; i += 1) {
+        const s = setby[i];
+        if (!Array.isArray(s) || !s.length) continue;
+        s.forEach((k, j) => {
+          const [, , colour, striped] = SETBY[k];
+          el("rect", { x: (x(i) - cw / 2).toFixed(2), y: (y0 + (j * h) / s.length).toFixed(2), width: (cw + 0.3).toFixed(2), height: (h / s.length).toFixed(2),
+            fill: striped ? `url(#${k === "charging" ? stripes : greyStripes})` : colour }, svg);
+        });
+      }
     }
 
     // Main panel
@@ -277,7 +320,7 @@
   // rows, price, demand, imports, charging, note and (optional) fuelkey.
   function create(ids, { step = 1, back = 0, notYet = false } = {}) {
     const $ = (k) => document.getElementById(ids[k]);
-    let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {};
+    let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {}, setby = null;
     const slider = $("slider");
 
     function table() {
@@ -306,6 +349,7 @@
       $("charging").textContent = p.charging == null ? "–" : `${num(p.charging)} MW`;
       $("note").textContent = p.note;
       $("note").hidden = !p.note;
+      if (ids.setby) $("setby").textContent = setText(setby ? setby[sel] : undefined);
     }
 
     function select(i) {
@@ -332,7 +376,7 @@
 
     function redraw() {
       if (!data) return;
-      moveLine = draw($("chart"), data, { last, step, notYet });
+      moveLine = draw($("chart"), data, { last, step, notYet, setby });
       moveLine(sel);
     }
 
@@ -344,8 +388,8 @@
 
     return {
       // A new day: opens on the peak-demand interval, or the latest.
-      show(d, { open = "peak", upTo = SLOTS - 1 } = {}) {
-        data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo));
+      show(d, { open = "peak", upTo = SLOTS - 1, setters: day = null } = {}) {
+        data = d; last = Math.max(0, Math.min(SLOTS - 1, upTo)); setby = setters(day);
         slider.max = String(last);
         redraw();
         key();
@@ -364,5 +408,6 @@
     };
   }
 
-  window.DayChart = { STACK, CHARGE, SLOTS, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, csvOf, offerCsv, draw, create };
+  window.DayChart = { STACK, CHARGE, SLOTS, SETBY, setters, setText, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, csvOf,
+    offerCsv, draw, create };
 })();
