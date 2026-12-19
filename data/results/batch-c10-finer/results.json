@@ -1,0 +1,404 @@
+{
+ "trial": "batch-c10-finer.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50470128105), stored in data/results/batch-c10-finer/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "50234097767",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C10",
+   "name": "How many regions the model uses",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "network_record",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32426.5,
+      "average_cost_per_mwh": 128.5688,
+      "generation_share_pct": {
+       "Coal": 17.405,
+       "Gas": 9.989,
+       "Hydrogen": 0.0,
+       "Hydro": 6.311,
+       "Solar": 14.734,
+       "Wind": 51.561,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.603,
+       "Gas": 16.705,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.61,
+       "Wind": 43.637,
+       "Nuclear": 0.0,
+       "Batteries": 22.052,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.468
+     },
+     "total_cost_musd": 32720.569,
+     "change_vs_base": {
+      "annual_cost_musd": 276.092,
+      "annual_cost_pct": 0.859,
+      "average_cost_per_mwh": 1.0946,
+      "generation_share_pp": {
+       "Coal": -0.173,
+       "Gas": 0.202,
+       "Hydrogen": 0.0,
+       "Hydro": 0.012,
+       "Solar": -0.931,
+       "Wind": 0.89,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.095,
+       "Gas": 0.264,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.352,
+       "Wind": 1.166,
+       "Nuclear": 0.0,
+       "Batteries": -0.421,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 272.85,
+      "total_cost_pct": 0.8409
+     },
+     "checks": {
+      "run_id": "50470124002",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.000114,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "Network limits inside regions, which CSIRO's 15-region model doesn't have, taken at the record: every onshore wind farm's output reduced by 1.1% and every large solar farm's by 4.5%, the shares AEMO reports were lost to network limits in 2024.",
+      "expected_cost": "up",
+      "rule": "lowers what wind and solar farms can produce, a tighter limit: so dearer or the same",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "unknown",
+        "kind_name": "unknown",
+        "text": "wind and solar output changed without a weather year or time step in the case (check)",
+        "count": 78806
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "78,806 coefficients changed, in wind and solar output rows (78,806 rows)"
+      ],
+      "model_commit": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "test_file_version": "7274f6dbed472c5f12dadf622372c654f29c8c5d"
+     },
+     "gate": "held",
+     "held_reason": [
+      "the record has changes it cannot name: wind and solar output changed without a weather year or time step in the case (check)",
+      "the label says what the record doesn't do: changing a limit",
+      "the label expects cost up, but the record's changes make it either (not certain)"
+     ],
+     "trace": {
+      "test_id": "C10/network_record",
+      "test_file_version": "6113b171039c5f34a04aff55d50cc6528fb3adab",
+      "model_version": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "run_test_file_sha256": "9054fc5812825572e2f3d2f18933735915f58f79da6de2314503e9e2cc81fb8b",
+      "nuc_run": "50470124002"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.17,
+       "Gas": 0.2,
+       "Solar": -0.93,
+       "Wind": 0.89
+      },
+      "text": "generation share: solar −0.9 points, wind +0.9 points, gas +0.2 points, coal −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)",
+       "held",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": false,
+     "publish": "held",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "network_by_state",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32401.108,
+      "average_cost_per_mwh": 128.4682,
+      "generation_share_pct": {
+       "Coal": 17.151,
+       "Gas": 10.257,
+       "Hydrogen": 0.0,
+       "Hydro": 6.309,
+       "Solar": 14.563,
+       "Wind": 51.72,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.473,
+       "Gas": 16.88,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 20.382,
+       "Wind": 43.61,
+       "Nuclear": 0.0,
+       "Batteries": 22.019,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 55.342
+     },
+     "total_cost_musd": 32690.738,
+     "change_vs_base": {
+      "annual_cost_musd": 250.7,
+      "annual_cost_pct": 0.78,
+      "average_cost_per_mwh": 0.994,
+      "generation_share_pp": {
+       "Coal": -0.427,
+       "Gas": 0.47,
+       "Hydrogen": 0.0,
+       "Hydro": 0.01,
+       "Solar": -1.102,
+       "Wind": 1.049,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.225,
+       "Gas": 0.439,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": -0.58,
+       "Wind": 1.139,
+       "Nuclear": 0.0,
+       "Batteries": -0.454,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": 243.02,
+      "total_cost_pct": 0.749
+     },
+     "checks": {
+      "run_id": "50470124002",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.2e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "As network_record, with AEMO's NEM-wide 2024 network curtailment shares (wind 1.1%, solar 4.5%) spread across the states in proportion to each state's recorded total curtailment in 2024 (the data site's record: AEMO's dispatch records, network limits and offers together), so Victoria and South Australia lose most.",
+      "expected_cost": "up",
+      "rule": "lowers what wind and solar farms can produce, a tighter limit: so dearer or the same",
+      "kinds": [
+       "changing a limit"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "unknown",
+        "kind_name": "unknown",
+        "text": "wind and solar output changed without a weather year or time step in the case (check)",
+        "count": 76603
+       }
+      ],
+      "structural": false,
+      "model_plain": [
+       "76,603 coefficients changed, in wind and solar output rows (76,603 rows)"
+      ],
+      "model_commit": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "test_file_version": "7274f6dbed472c5f12dadf622372c654f29c8c5d"
+     },
+     "gate": "held",
+     "held_reason": [
+      "the record has changes it cannot name: wind and solar output changed without a weather year or time step in the case (check)",
+      "the label says what the record doesn't do: changing a limit",
+      "the label expects cost up, but the record's changes make it either (not certain)"
+     ],
+     "trace": {
+      "test_id": "C10/network_by_state",
+      "test_file_version": "6113b171039c5f34a04aff55d50cc6528fb3adab",
+      "model_version": "4634655460611a4e3537b2545f76a06175d84d1b",
+      "run_test_file_sha256": "9054fc5812825572e2f3d2f18933735915f58f79da6de2314503e9e2cc81fb8b",
+      "nuc_run": "50470124002"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.43,
+       "Gas": 0.47,
+       "Solar": -1.1,
+       "Wind": 1.05
+      },
+      "text": "generation share: solar −1.1 points, wind +1.1 points, gas +0.5 points, coal −0.4 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "held",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": false,
+     "publish": "held",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50470128037",
+  "date": "19 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C10:network_record",
+   "C10:network_by_state"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C10 network_record": {
+   "why": [
+    "covers its kind (changing a limit)",
+    "held",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C10 network_by_state": {
+   "why": [
+    "held",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [
+   {
+    "case": "C10 network_record",
+    "why": [
+     "the record has changes it cannot name: wind and solar output changed without a weather year or time step in the case (check)",
+     "the label says what the record doesn't do: changing a limit",
+     "the label expects cost up, but the record's changes make it either (not certain)"
+    ]
+   },
+   {
+    "case": "C10 network_by_state",
+    "why": [
+     "the record has changes it cannot name: wind and solar output changed without a weather year or time step in the case (check)",
+     "the label says what the record doesn't do: changing a limit",
+     "the label expects cost up, but the record's changes make it either (not certain)"
+    ]
+   }
+  ],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C10 network_record",
+    "total_cost_pct": 0.8409
+   },
+   {
+    "case": "C10 network_by_state",
+    "total_cost_pct": 0.749
+   }
+  ]
+ }
+}
