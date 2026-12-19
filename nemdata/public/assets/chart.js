@@ -35,6 +35,7 @@
     fuel_share: { label: "A fuel's share of grid-scale output", unit: "%" },
     imports: { label: "Net imports (below zero: sent out)", unit: "GWh", unit5: "MW" },
     neg_share: { label: "How often the price was below $0", unit: "% of the time" },
+    zero_share: { label: "How often the price was at or below $0 (AEMO's count)", unit: "% of the time" },
     high_share: { label: "How often the price was above $300", unit: "% of the time" },
     cap_share: { label: "How often the price was at the cap", unit: "% of the time" },
     setters: { label: "Who set the price", unit: "% of the time" },
@@ -202,8 +203,8 @@
         const tot = sum((r) => (r.mwh.coal == null ? null : GRID_FUELS.reduce((a, k) => a + (r.mwh[k] || 0), 0)));
         return tot ? (100 * sum((r) => (r.mwh.coal == null ? null : r.mwh[fuel] || 0))) / tot : null;
       }
-      case "neg_share": case "high_share": case "cap_share": {
-        const col = { neg_share: "below_0", high_share: "above_300", cap_share: "at_cap" }[m], n = sum((r) => (r[col] == null ? null : r.intervals));
+      case "neg_share": case "zero_share": case "high_share": case "cap_share": {
+        const col = { neg_share: "below_0", zero_share: "at_or_below_0", high_share: "above_300", cap_share: "at_cap" }[m], n = sum((r) => (r[col] == null ? null : r.intervals));
         return n ? (100 * sum((r) => r[col])) / n : null;
       }
       default: return null;
@@ -224,12 +225,12 @@
       case "fuel": case "mix": return mean(v((q) => (q.f ? q.f[fuel] : null)));
       case "imports": return mean(v((q) => q.imp));
       case "fuel_share": { const ok = pts.filter((q) => q.f && q.f.coal != null); const t = ok.reduce((a, q) => a + GRID_FUELS.reduce((s, k) => s + (q.f[k] || 0), 0), 0); return t ? (100 * ok.reduce((a, q) => a + (q.f[fuel] || 0), 0)) / t : null; }
-      case "neg_share": case "high_share": case "cap_share": {
+      case "neg_share": case "zero_share": case "high_share": case "cap_share": {
         const a = v((q) => q.p); if (!a.length) return null;
         // The cap: AEMO's market price cap in force on the day (from the summaries), as the summaries count it.
         const ok = pts.filter((q) => q.p != null);
         if (m === "cap_share" && !ok.some((q) => q.cap != null)) return null;  // no cap on hand for these days: no figure, never 0%
-        const hit = ok.filter((q) => (m === "neg_share" ? q.p < 0 : m === "high_share" ? q.p > 300 : q.cap != null && q.p >= q.cap - 0.005));
+        const hit = ok.filter((q) => (m === "neg_share" ? q.p < 0 : m === "zero_share" ? q.p <= 0 : m === "high_share" ? q.p > 300 : q.cap != null && q.p >= q.cap - 0.005));
         return (100 * hit.length) / ok.length;
       }
       default: return null;
@@ -569,15 +570,16 @@
       if (md.type === "compare") steps.push("Each line is a region, in the colours of the key.");
     }
     const what = {
-      price: "Weighted by demand: each price counts by how much power was used then, as on the prices page. $100/MWh is 10 cents a kilowatt-hour, before network and retail costs.",
+      price: "Weighted by demand: each price counts by the region's native demand then, as the AER and AEMO weight it and as on the prices page. $100/MWh is 10 cents a kilowatt-hour, before network and retail costs.",
       price_avg: "The plain average of the 5-minute prices; over several days, the average of each day's plain average.",
       price_high: "The highest single 5-minute price in each period.", price_low: "The lowest single 5-minute price in each period; below zero, generators paid to send power out.",
-      demand_avg: "Demand is the power drawn from the grid, as AEMO measures it; it leaves out what rooftop solar supplies directly.",
+      demand_avg: "Demand is AEMO's scheduled demand: what scheduled and semi-scheduled generators and imports supply. It leaves out smaller non-scheduled generators and rooftop solar, so it runs a little under the operational demand in AEMO's reports.",
       demand_max: "The highest 5-minute demand in each period.", demand_mwh: "The energy drawn from the grid in each period; a gigawatt-hour (GWh) is a million kilowatt-hours.",
       mix: "Energy each fuel sent out; rooftop solar as AEMO estimates it, from August 2016.", fuel: "Energy the fuel sent out in each period.",
       fuel_share: "The fuel's share of what grid-scale plants sent out; rooftop solar isn't counted.",
       imports: "Power coming in from other regions, less power going out; below zero, the region sent out more than it took in.",
-      neg_share: "The share of 5-minute intervals with a price below $0.", high_share: "The share of 5-minute intervals with a price above $300 per MWh.",
+      neg_share: "The share of 5-minute intervals with a price below $0, counted on AEMO's prices before rounding.",
+      zero_share: "The share of 5-minute intervals with a price at or below $0, as AEMO's quarterly reports count it.", high_share: "The share of 5-minute intervals with a price above $300 per MWh.",
       cap_share: "The share of 5-minute intervals with the price at the market price cap.",
       setters: "The share of 5-minute intervals in which each fuel's offers set the price, as AEMO records them. It says nothing about why.",
       built: "The capacity of units that first sent power to the grid each year, at their registered capacity, across the NEM.",

@@ -118,7 +118,7 @@
         <li>The top panel is the wholesale price, in dollars per megawatt-hour ($/MWh). $100/MWh is 10 cents a kilowatt-hour. Below zero, generators pay to send power out for those 5 minutes.</li>
         <li>The coloured layers are the power each kind of station was sending out, in megawatts (MW), stacked on top of each other: a layer's thickness is that fuel's output, and the top of the stack is all of them together. The key under the chart names the layers, top first.</li>
         <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid.</li>
-        <li>The two lines: demand, the power drawn from the grid in the region, and net imports, the power coming in from other regions (below zero, going out).</li>
+        <li>The two lines: demand, AEMO's scheduled demand for the region (what scheduled and semi-scheduled generators and imports supply; it leaves out what smaller non-scheduled generators and rooftop solar supply), and net imports, the power coming in from other regions (below zero, going out).</li>
         <li>Rooftop solar isn't in "Today so far": AEMO estimates it later, and it appears in "A day on the grid" the next morning.</li>
         <li>Move the Time of day slider, or tap Peak demand or Now, to see one 5-minute interval's figures in the table.</li>
         <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="today-howto-now"></span></li>
@@ -188,7 +188,7 @@
         <li>The top panel is the wholesale price, in dollars per megawatt-hour ($/MWh). $100/MWh is 10 cents a kilowatt-hour. Below zero, generators pay to send power out for those 5 minutes.</li>
         <li>The coloured layers are the power each kind of station was sending out, in megawatts (MW), stacked on top of each other: a layer's thickness is that fuel's output, and the top of the stack is all of them together. The key under the chart names the layers, top first.</li>
         <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid.</li>
-        <li>The two lines: demand, the power drawn from the grid in the region, and net imports, the power coming in from other regions (below zero, going out).</li>
+        <li>The two lines: demand, AEMO's scheduled demand for the region (what scheduled and semi-scheduled generators and imports supply; it leaves out what smaller non-scheduled generators and rooftop solar supply), and net imports, the power coming in from other regions (below zero, going out).</li>
         <li>Rooftop solar, as AEMO estimates it, sits on top of the stack in pale yellow, on days AEMO's estimate is on hand.</li>
         <li>Where AEMO's records of who set the price are on hand, a thin strip under the price shows which fuel's offers set it in each 5 minutes.</li>
         <li>Move the Time of day slider, or tap Peak demand or Latest, to see one 5-minute interval's figures in the table.</li>
@@ -199,7 +199,7 @@
     <p class="download"><a id="day-csv" href="#day-view">Download this day (CSV)</a></p>
     <details>
       <summary>What this shows</summary>
-      <p>The top panel is the region's wholesale price for each 5-minute interval. The main panel stacks the power each kind of power station was producing, measured at each unit, with rooftop solar (AEMO's half-hourly estimate) on top. Batteries charging and hydro pumping show below zero. The white line is AEMO's operational demand for the region; the dashed line is net imports from neighbouring regions (below zero when the region is exporting).</p>
+      <p>The top panel is the region's wholesale price for each 5-minute interval. The main panel stacks the power each kind of power station was producing, measured at each unit, with rooftop solar (AEMO's half-hourly estimate) on top. Batteries charging and hydro pumping show below zero. The white line is AEMO's scheduled demand for the region (its total demand, which leaves out what smaller non-scheduled generators and rooftop solar supply, so it runs a little under the operational demand AEMO reports elsewhere); the dashed line is net imports from neighbouring regions (below zero when the region is exporting).</p>
       <p>Output includes smaller non-scheduled stations where AEMO publishes their output, so the stack can sit a little above AEMO's demand figure, which counts them differently.</p>
       <p>Where AEMO's records of which offers set the price are on hand (they come 2 to 6 weeks after each month ends), a thin strip under the price shows which fuel's offers set it each 5 minutes, split where more than one did, and the table names them. This shows what AEMO records, not why; <a href="/setters">who set the price</a> adds them up by month.</p>
     </details>

@@ -37,7 +37,8 @@ def make(tmp: str):
     d2["charging"], d2["net_imports"] = [0.0] * 288, [0.0] * 288
     put("day/nsw/2025-07-02.json", d2)
     put("price/nsw/2025-07.json", {"first_day": "2025-07-01", "days": 3, "avg5": [180.004, 80.0, None], "weighted": [200.0, 80.0, None],
-                                   "max5": [18600.0, 80.0, None], "min5": [-10.0, 80.0, None], "energy": [10.0, 30.0, None]})
+                                   "max5": [18600.0, 80.0, None], "min5": [-10.0, 80.0, None], "energy": [10.0, 30.0, None],
+                                   "below_0": [None, 2, None], "at_or_below_0": [None, 3, None]})
     put("price/nsw/2009-07.json", {"first_day": "2009-07-01", "days": 2, "avg5": [40.0, 41.0], "weighted": [42.0, 43.0],
                                    "max5": [90.0, 91.0], "min5": [10.0, 11.0], "energy": [1.0, 1.0]})
     return r2.LocalBucket(raw), site
@@ -75,6 +76,10 @@ class Summaries(unittest.TestCase):
 
     def test_counts_of_low_high_and_capped_prices(self):
         self.assertEqual((self.y["intervals"][0], self.y["below_0"][0], self.y["above_300"][0], self.y["at_cap"][0]), (288, 24, 13, 1))
+
+    def test_below_zero_from_the_price_files_where_they_count_it(self):
+        self.assertEqual(self.y["below_0"], [24, 2], "the first day's price file has no count, so the day file's")
+        self.assertEqual(self.y["at_or_below_0"], [None, 3])
 
     def test_demand(self):
         self.assertEqual(self.y["demand_max"][0], 1200.0)
