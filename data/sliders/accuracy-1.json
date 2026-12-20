@@ -1345,6 +1345,22 @@
    "error_reported": 2.330371025837431e-12
   },
   {
+   "system": "C19:wind_1_3_w2019",
+   "solved": 30787031925.51764,
+   "repriced": 30787031925.001575,
+   "error_total": -1.6762372268754194e-11,
+   "error_sums_vs_rows": 4.956239074838722e-16,
+   "error_reported": -3.2894138713033606e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2015",
+   "solved": 31529601698.71352,
+   "repriced": 31529601699.463314,
+   "error_total": 2.3780636796888227e-11,
+   "error_sums_vs_rows": -1.088890234576271e-15,
+   "error_reported": 2.156379725647978e-11
+  },
+  {
    "system": "C08:2019_nuc",
    "solved": 34714278062.87779,
    "repriced": 34714278062.79881,
@@ -1599,6 +1615,214 @@
    "error_total": -1.5929563838875706e-11,
    "error_sums_vs_rows": -4.2973316533254536e-16,
    "error_reported": -2.325106099237845e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2012",
+   "solved": 31883331019.994473,
+   "repriced": 31883331019.98888,
+   "error_total": -1.7540031146366774e-13,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": 4.526297251852328e-12
+  },
+  {
+   "system": "C19:wind_1_3_w2013",
+   "solved": 31765631358.24298,
+   "repriced": 31765631358.39675,
+   "error_total": 4.840780434777705e-12,
+   "error_sums_vs_rows": 4.803552899780969e-16,
+   "error_reported": 1.5419713417922502e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2014",
+   "solved": 30939961542.31403,
+   "repriced": 30939961542.65505,
+   "error_total": 1.1021948953990437e-11,
+   "error_sums_vs_rows": 1.2329353610753227e-16,
+   "error_reported": 1.632401308293694e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2015",
+   "solved": 31682361940.88304,
+   "repriced": 31682361939.30045,
+   "error_total": -4.995183166744472e-11,
+   "error_sums_vs_rows": -1.2040444689488416e-16,
+   "error_reported": -5.850134411262888e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2016",
+   "solved": 32242905347.13256,
+   "repriced": 32242905346.763668,
+   "error_total": -1.144104930080505e-11,
+   "error_sums_vs_rows": 2.3662242745180493e-16,
+   "error_reported": -2.398394247276735e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2017",
+   "solved": 32312084286.58289,
+   "repriced": 32312084287.790802,
+   "error_total": 3.7382684272395483e-11,
+   "error_sums_vs_rows": -1.1805791392622706e-16,
+   "error_reported": 3.278668334436332e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2018",
+   "solved": 30866371810.55132,
+   "repriced": 30866371810.815975,
+   "error_total": 8.574252539913408e-12,
+   "error_sums_vs_rows": -3.707624552382552e-16,
+   "error_reported": -6.489003552747724e-12
+  },
+  {
+   "system": "C19:wind_1_3_w2020",
+   "solved": 31219121674.45112,
+   "repriced": 31219121674.37431,
+   "error_total": -2.4603167970038605e-12,
+   "error_sums_vs_rows": 4.887642010449295e-16,
+   "error_reported": 1.1181836800287916e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2021",
+   "solved": 31684084508.84768,
+   "repriced": 31684084508.193928,
+   "error_total": -2.0633431056165047e-11,
+   "error_sums_vs_rows": -4.815916034611596e-16,
+   "error_reported": -1.2961646803136194e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2022",
+   "solved": 31687451892.58761,
+   "repriced": 31687451892.218693,
+   "error_total": -1.1642323248706078e-11,
+   "error_sums_vs_rows": 2.407702126759996e-16,
+   "error_reported": -2.175203884687586e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2023",
+   "solved": 32424476374.86712,
+   "repriced": 32424476374.600693,
+   "error_total": -8.216820014163547e-12,
+   "error_sums_vs_rows": 3.5294607890228216e-16,
+   "error_reported": -9.330113452031865e-12
+  },
+  {
+   "system": "C19:wind_1_3_w2024",
+   "solved": 32050131031.18176,
+   "repriced": 32050131031.99993,
+   "error_total": 2.5527897344256708e-11,
+   "error_sums_vs_rows": -1.0712054611054944e-15,
+   "error_reported": 2.2896250232317833e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2025",
+   "solved": 31784082562.42176,
+   "repriced": 31784082561.883743,
+   "error_total": -1.6927255077839345e-11,
+   "error_sums_vs_rows": -2.400382177587016e-16,
+   "error_reported": -2.3138762307467932e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2012",
+   "solved": 31595687997.44714,
+   "repriced": 31595687997.26031,
+   "error_total": -5.9131047659524086e-12,
+   "error_sums_vs_rows": 1.207347428533848e-16,
+   "error_reported": -1.3032195202640092e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2013",
+   "solved": 31541146598.382713,
+   "repriced": 31541146596.10321,
+   "error_total": -7.227076737816584e-11,
+   "error_sums_vs_rows": 1.2094351909503162e-16,
+   "error_reported": -7.736166894518262e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2014",
+   "solved": 30743035826.70821,
+   "repriced": 30743035828.785286,
+   "error_total": 6.756248699575336e-11,
+   "error_sums_vs_rows": 2.481665953141314e-16,
+   "error_reported": 5.374371997484859e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2016",
+   "solved": 32062282235.44839,
+   "repriced": 32062282235.64257,
+   "error_total": 6.056322924430578e-12,
+   "error_sums_vs_rows": 5.948886042466946e-16,
+   "error_reported": 2.0735757570892853e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2017",
+   "solved": 32182754293.213272,
+   "repriced": 32182754294.60081,
+   "error_total": 4.3114361725239744e-11,
+   "error_sums_vs_rows": 8.297263998891123e-16,
+   "error_reported": 3.670346601613172e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2018",
+   "solved": 30772466101.151352,
+   "repriced": 30772466100.96045,
+   "error_total": -6.203685766796405e-12,
+   "error_sums_vs_rows": 1.2396462646540826e-16,
+   "error_reported": 5.82041690043293e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2019",
+   "solved": 30677305679.16255,
+   "repriced": 30677305680.614,
+   "error_total": 4.731336409993185e-11,
+   "error_sums_vs_rows": 2.486983247707854e-16,
+   "error_reported": 4.199233064101547e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2020",
+   "solved": 31162950638.35193,
+   "repriced": 31162950638.208504,
+   "error_total": -4.602420016558287e-12,
+   "error_sums_vs_rows": -1.2241129891428981e-16,
+   "error_reported": 4.709423939129931e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2021",
+   "solved": 31514207010.028732,
+   "repriced": 31514207008.77723,
+   "error_total": -3.971234276415052e-11,
+   "error_sums_vs_rows": -2.420938127722867e-16,
+   "error_reported": -4.2625272011899746e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2022",
+   "solved": 31446555114.53295,
+   "repriced": 31446555114.2766,
+   "error_total": -8.15197308619644e-12,
+   "error_sums_vs_rows": -6.065365906952943e-16,
+   "error_reported": 5.2622210939030965e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2023",
+   "solved": 32179439789.616802,
+   "repriced": 32179439789.045982,
+   "error_total": -1.773865109113901e-11,
+   "error_sums_vs_rows": 1.185445517582795e-16,
+   "error_reported": -1.7395578875897324e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2024",
+   "solved": 31947205386.54913,
+   "repriced": 31947205385.636967,
+   "error_total": -2.855219321142157e-11,
+   "error_sums_vs_rows": 1.1940628983278883e-16,
+   "error_reported": -1.465769468096011e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2025",
+   "solved": 31618097095.888058,
+   "repriced": 31618097096.480892,
+   "error_total": 1.8749846673516234e-11,
+   "error_sums_vs_rows": 2.412983459431262e-16,
+   "error_reported": 1.4223416613428235e-11
   }
  ],
  "held_back": [
@@ -2463,26 +2687,6 @@
    "error_reported": -0.001719785706970882
   },
   {
-   "system": "C19:wind_1_3_w2019",
-   "solved": 30787031925.51764,
-   "estimate": 31154449780.22563,
-   "from": "C19:wind_1_3",
-   "error": 0.011934175908768281,
-   "reported": 30496343093.0,
-   "estimate_reported": 30876183407.976883,
-   "error_reported": 0.012455274188729529
-  },
-  {
-   "system": "C19:wind_1_5_w2015",
-   "solved": 31529601698.71352,
-   "estimate": 31696540573.89247,
-   "from": "C19:wind_1_5",
-   "error": 0.005294671235436595,
-   "reported": 31232729483.0,
-   "estimate_reported": 31405660389.13665,
-   "error_reported": 0.005536848972190423
-  },
-  {
    "system": "C08:2015_nuc_r5",
    "solved": 29593422495.00199,
    "estimate": 29573959317.411785,
@@ -2541,6 +2745,26 @@
    "reported": 44196306298.0,
    "estimate_reported": 44078120519.80015,
    "error_reported": -0.002674109854406548
+  },
+  {
+   "system": "C19:wind_1_3_w2023_r5",
+   "solved": 27518624673.394432,
+   "estimate": 27511850181.654957,
+   "from": "C19:wind_1_3_gas_17_45",
+   "error": -0.00024617842715173797,
+   "reported": 27151445429.0,
+   "estimate_reported": 27131852033.317436,
+   "error_reported": -0.0007216336137168007
+  },
+  {
+   "system": "C19:wind_1_5_w2017_r10",
+   "solved": 39631977183.73715,
+   "estimate": 39479586835.97603,
+   "from": "C19:wind_1_5_r10",
+   "error": -0.0038451361398052207,
+   "reported": 39522792660.0,
+   "estimate_reported": 39510495872.216606,
+   "error_reported": -0.0003111315510818931
   }
  ],
  "held_back_published": [
@@ -2609,8 +2833,8 @@
   "wind_cap+weather": {
    "S0": {
     "count": 2,
-    "worst": 0.012455274188729529,
-    "ready": false
+    "worst": 0.0038451361398052207,
+    "ready": true
    }
   }
  },
@@ -2656,12 +2880,12 @@
  },
  "summary": {
   "self_worst": 1.505965612606885e-10,
-  "held_back_worst": 0.012455274188729529,
-  "held_back_mean": 0.002185392645902832,
+  "held_back_worst": 0.009346145679198952,
+  "held_back_mean": 0.002042569737313492,
   "held_back_count": 94,
   "lowest_total_error": -0.005868999577827825,
   "lowest_reported_error": -0.008337791100941263,
-  "under_1pct": false,
+  "under_1pct": true,
   "shown_count": 75,
   "shown_worst": 0.008337791100941263,
   "page_ok": true

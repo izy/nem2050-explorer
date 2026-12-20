@@ -1,0 +1,195 @@
+{
+ "test": "C19",
+ "case": "wind_1_5_w2017_r10",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362"
+ },
+ "test_file_blob": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1",
+ "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; everything new is paid off at 10% a year instead of 7%.",
+  "expected_cost": "either",
+  "rule": "adds a limit, swaps data and scales costs: so either direction",
+  "kinds": [
+   "changing a limit",
+   "swapping data",
+   "cost scaling"
+  ],
+  "written": "2026-12-20"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "discount rate 7% → 10%",
+   "count": 1,
+   "inputs": [
+    "DiscountRate"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+   "count": 6,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+   "count": 7,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+   "count": 7,
+   "inputs": [
+    "ElecStoCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "transmission annual capital charge × 1.47",
+   "count": 1,
+   "inputs": [
+    "TxCapCostConversion"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 36 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  }
+ ],
+ "plain": [
+  "annual capital charge of 7 technologies × 1.32 to 1.39 [making something dearer]",
+  "storage annual capital charge of 7 technologies × 1.28 to 1.61 [making something dearer]",
+  "transmission annual capital charge × 1.47 [making something dearer]",
+  "new onshore wind capped at 36 GW in total [adding or tightening a limit]",
+  "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values) [structural; swapping data]",
+  "discount rate 7% → 10% [input]",
+  "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "cost:dearer",
+  "data:swapped",
+  "limit:tightened"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecConvCapCostConversion": 13,
+  "ElecDemand": 65700,
+  "ElecStoCapCostConversion": 7,
+  "HydroChar": 8760,
+  "PeakDemand": 15,
+  "VREprofile": 109125,
+  "DiscountRate": 1,
+  "TxCapCostConversion": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993629,
+   "cols": 3351210,
+   "nnz": 14199533
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 195,
+    "down": 0
+   },
+   "ElecStoCap": {
+    "up": 90,
+    "down": 0
+   },
+   "TxCap": {
+    "up": 32,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 29305,
+    "down": 36395
+   },
+   "ConHydroInitSoC": {
+    "up": 1,
+    "down": 1
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 1476,
+    "down": 7284
+   },
+   "ConReserveMargin": {
+    "up": 2,
+    "down": 3
+   },
+   "ConMaxFossil": {
+    "up": 0,
+    "down": 1
+   },
+   "ConMinFossil": {
+    "up": 1,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 109125
+   },
+   "entries": 111677
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up",
+  "right-hand sides changed: hourly demand balances 29,305 up and 36,395 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+  "111,677 coefficients changed, in wind and solar output rows (109,125 rows)"
+ ]
+}

@@ -658,13 +658,14 @@
     "C19:wind_1_5_w2022",
     "C19:wind_1_5_w2023",
     "C19:wind_1_5_w2024",
-    "C19:wind_1_5_w2025"
+    "C19:wind_1_5_w2025",
+    "C19:wind_1_3_w2019",
+    "C19:wind_1_5_w2015"
    ],
    "held_back": [
     "C19:wind_1_3_w2023_r5",
     "C19:wind_1_5_w2017_r10"
-   ],
-   "note": "C19:wind_1_3_w2019 and C19:wind_1_5_w2015 move to stored when this batch is collected"
+   ]
   },
   "batch_p23": {
    "about": "Slider batch P23 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with both a $100 carbon price and the first nuclear plants, and two more held back, for the weather year slider with both",
@@ -3245,21 +3246,21 @@
   },
   "C19:wind_1_3_w2019": {
    "set": "S0",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "weather": "2019"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P22)"
   },
   "C19:wind_1_5_w2015": {
    "set": "S0",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "weather": "2015"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P22)"
   },
   "C08:2019_nuc": {
    "set": "S2",
