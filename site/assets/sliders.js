@@ -108,6 +108,12 @@
     // With the first nuclear plants (and CSIRO's rule): the year's change measured with them (batch P21); with a
     // wind build limit: the change measured with that limit (batch P22).
     if (s.carbon == null && s.nuclear) return !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null);
+    // With both a carbon price and nuclear: the change with nuclear alone, and with both at every solved price (P23 on).
+    if (s.carbon != null && s.nuclear) {
+      const wb = D.weather_both;
+      return !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null && wb && wb.prices && wb.prices.length
+        && wb.prices.every((p) => ((wb.reported || {})[String(p)] || {})[s.weather] != null));
+    }
     if (s.carbon == null && s.wind_cap != null) return windWeather(D, s, "reported") != null;
     if (s.carbon == null) return true;
     const wc = D.weather_carbon;
@@ -119,10 +125,35 @@
     return t && t[s.weather] != null ? t[s.weather] : null;
   }
 
+  // (price, change) points: the change at no carbon price, then each solved price for that year.
+  function pointsFrom(w0, table, basis, y) {
+    const pts = [[0, w0]];
+    for (const p of table.prices) {
+      const ch = ((table[basis] || {})[String(p)] || {})[y];
+      if (ch != null) pts.push([p, ch]);
+    }
+    return pts;
+  }
+  function through(c, pts) {
+    const last = pts[pts.length - 1];
+    if (c >= last[0]) return 1 + last[1];
+    for (let i = 1; i < pts.length; i++) {
+      const [p0, v0] = pts[i - 1], [p1, v1] = pts[i];
+      if (c <= p1) return 1 + v0 + (v1 - v0) * (c - p0) / (p1 - p0);
+    }
+    return 1 + last[1];
+  }
+
   function weatherFactor(D, s, basis) {
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
     const w0 = D.weather[s.weather], wc = D.weather_carbon, wn = D.weather_nuclear;
     if (s.carbon == null && !s.nuclear && s.wind_cap != null && windWeather(D, s, basis || "reported") != null) return 1 + windWeather(D, s, basis || "reported");
+    if (s.carbon != null && s.nuclear) {
+      const b = basis || "reported", wb = D.weather_both;
+      const n = ((wn || {})[b] || {})[s.weather];
+      if (n == null || !wb || !wb.prices || !wb.prices.length) return 1 + w0;
+      return through(s.carbon, pointsFrom(n, wb, b, s.weather));
+    }
     if (s.carbon == null && s.nuclear && wn && (wn[basis || "reported"] || {})[s.weather] != null) return 1 + wn[basis || "reported"][s.weather];
     if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
     const pts = weatherPoints(D, s.weather, basis || "reported");
