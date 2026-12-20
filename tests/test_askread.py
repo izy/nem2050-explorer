@@ -26,7 +26,7 @@ const out = { ranges: m.RANGES, choices: Object.fromEntries(Object.entries(m.CHO
 const post = (body, env, opts = {}) => m.serveAsk(new Request("https://x/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
   body: typeof body === "string" ? body : JSON.stringify(body) }), env, now, opts).then(async (r) => ({ status: r.status, cache: r.headers.get("cache-control"), body: await r.json() }));
 out.validate = {
-  good: m.validate({ rate: 5, gas: "15", carbon: 100, nuclear: "low", nuclear_cost: 9000, tx: 1.5, renewables: -0.5, life: "plus10", wind_cap: "1.3", weather: 2019 }),
+  good: m.validate({ rate: 5, gas: "15", carbon: 100, nuclear: "low", nuclear_cost: 9000, tx: 1.5, renewables: "lowest", life: "plus10", wind_cap: "1.3", weather: 2019 }),
   bad: m.validate({ rate: 12, gas: "cheap", carbon: -5, nuclear: "smr", nuclear_cost: 99, tx: "2x", renewables: 3, life: "forever", wind_cap: "2", weather: "2030", colour: "red", answer: 120 }),
   costOnly: m.validate({ nuclear_cost: 12000 }), costNone: m.validate({ nuclear: "none", nuclear_cost: 12000 }),
   topicAlone: m.validate({ topic: "coal" }), topicWithSetting: m.validate({ topic: "coal", life: "plus10" }),
@@ -73,7 +73,13 @@ out.page = {
   noAi: show(A.combine(A.read("hello there", C), { ai: false, choices: {}, why: "x" }, C)),
   failed: show(A.combine(A.read("hello there", C), null, C)),
   wind: show(A.combine(A.read("a cap on building wind farms", C), ai({ wind_cap: "1.5" }), C)),
+  cheaper: show(A.combine(A.read("hello there", C), ai({ renewables: "lowest" }), C)),
+  dearer: show(A.combine(A.read("hello there", C), ai({ renewables: "highest" }), C)),
+  signed: show(A.combine(A.read("hello there", C), ai({ renewables: 1 }), C)),
+  nothing: show(A.combine(A.read("hello there", C), ai({ weather: "2011" }), C)),
 };
+const sys = m.messages("x")[0].content;
+out.told = ["no carbon price", "never a carbon price", "no new transmission", "only a year the question names", "get cheaper or cost less"].map((w) => sys.includes(w));
 console.log(JSON.stringify(out));
 """
 
@@ -89,8 +95,11 @@ class AskReader(unittest.TestCase):
 
     def test_ranges_and_choices_match_the_ask_box(self):
         o = self.o
-        for k in ("rate", "gas", "nuclear_cost", "tx", "renewables"):
+        for k in ("rate", "gas", "nuclear_cost", "tx"):
             self.assertEqual(o["ranges"][k][:2], o["context"]["range"][k][:2], k)
+        # Solar, wind and battery costs go by word, never a signed number a model can flip.
+        self.assertNotIn("renewables", o["ranges"])
+        self.assertEqual(o["choices"]["renewables"], ["lowest", "highest"])
         self.assertEqual(o["ranges"]["carbon"][:2], [0, o["context"]["carbonTop"]])
         self.assertEqual(sorted(o["choices"]["life"]), sorted(set(o["context"]["life"]) | {"by_record", "csiro"}))
         self.assertEqual(o["choices"]["weather"], [str(y) for y in range(2011, 2026)])
@@ -102,7 +111,7 @@ class AskReader(unittest.TestCase):
     def test_validate_keeps_only_slider_settings(self):
         v = self.o["validate"]
         self.assertEqual(v["good"]["choices"], {"rate": 5, "gas": 15, "carbon": 100, "nuclear": "low", "nuclear_cost": 9000, "tx": 1.5,
-                                                "renewables": -0.5, "life": "plus10", "wind_cap": "1.3", "weather": "2019"})
+                                                "renewables": "lowest", "life": "plus10", "wind_cap": "1.3", "weather": "2019"})
         self.assertEqual(v["good"]["dropped"], [])
         self.assertEqual(v["bad"]["choices"], {})
         self.assertEqual(sorted(v["bad"]["dropped"]), sorted(["rate", "gas", "carbon", "nuclear", "nuclear_cost", "tx", "renewables", "life",
@@ -171,6 +180,12 @@ class AskReader(unittest.TestCase):
         for k in ("noAi", "failed"):
             self.assertEqual((p[k]["kind"], p[k]["reply"], p[k]["ai"]), ("reply", "unread", False), k)
         self.assertEqual(p["wind"]["settings"], {"wind_cap": 36000})
+        self.assertEqual(p["cheaper"]["settings"], {"renewables": -1})
+        self.assertEqual(p["dearer"]["settings"], {"renewables": 1})
+        self.assertEqual((p["signed"]["kind"], p["signed"]["reply"], p["signed"]["ai"]), ("reply", "unread", False))
+        # An AI reading that changes nothing isn't shown as read: the rules' reading stands.
+        self.assertEqual((p["nothing"]["kind"], p["nothing"]["reply"], p["nothing"]["ai"]), ("reply", "unread", False))
+        self.assertEqual(self.o["told"], [True] * 5)
         self.assertFalse(any(n.get("missing") for n in p["wind"]["notes"]))
 
 

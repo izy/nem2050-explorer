@@ -84,7 +84,7 @@ CASES = [
     ("is nuclear better than renewables?", ("reply", "view")),
     ("hello there", ("reply", "unread")),
     ("", ("reply", "empty")),
-    ("cheaper renewables", ("reply", "unread")),
+    ("cheaper renewables", {"renewables": -1}),
     # Read wrongly before (20 Dec 2026): a vague cost said back, not chosen quietly; the plant lives reply for coal;
     # the weather year and wind build pace sliders; plain numbers after a slider's name.
     ("cheap nuclear", {"nuclear": "low", "nuclear_cost": 6700}),
@@ -101,6 +101,20 @@ CASES = [
     ("wind at 2 GW a year", ("outside", ["wind_cap"])),
     ("discount rate 5", {"rate": 5}),
     ("gas price 11", {"gas": 11}),
+    # Read wrongly in the 48-question check on the development site (20 Dec 2026, 1:30 pm).
+    ("cheap solar", {"renewables": -1}),
+    ("solar and wind get cheaper", {"renewables": -1}),
+    ("batteries cheaper", {"renewables": -1}),
+    ("5% rate with cheap solar", {"rate": 5, "renewables": -1}),
+    ("renewables cost more than expected", {"renewables": 1}),
+    ("no new transmission", ("reply", "untested")),
+    ("no carbon price", ("reply", "nocarbon")),
+    ("no carbon price and a 5% discount rate", {"rate": 5}),
+    ("stricter emissions limit", ("reply", "target")),
+    ("a looser emissions cap", ("reply", "target")),
+    ("a bad wind year", ("reply", "weather")),
+    ("snowy 2.0 delayed", ("reply", "untested")),
+    ("the first nuclear plants cost more", {"nuclear": "high"}),
 ]
 
 RUN = r"""
