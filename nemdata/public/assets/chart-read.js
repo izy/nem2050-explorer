@@ -28,10 +28,10 @@
     ["zero_share", /\b(at or below|zero or (below|less|negative)|or less than) (zero|\$?0)\b/],
     ["neg_share", /\b(negative|below (zero|\$?0)|under (zero|\$?0)|less than (zero|\$?0)|minus)\b/],
     ["high_share", /\b(above|over|more than) \$?300\b|\b(price )?spikes?\b|\bvery (high|expensive)\b/],
-    ["price_high", /\b(highest|max(imum)?|(?<!(evening|morning|daily) )peak|top) (5[- ]minute )?prices?\b|\bprice peaks?\b/],
-    ["price_low", /\b(lowest|min(imum)?) prices?\b/],
+    ["price_high", /\b(highest|max(imum)?|(?<!(evening|morning|daily) )peak|top|record( high)?) (ever |all[- ]time )?(5[- ]minute )?prices?\b|\bprice (peaks?|records?)\b/],
+    ["price_low", /\b(lowest|min(imum)?|record low) (ever |all[- ]time )?prices?\b/],
     ["price_avg", /\b(plain|simple|unweighted|straight) (average )?(prices?|average)\b/],
-    ["demand_max", /\b(peak|highest|maximum|max|record) (demand|load|consumption)\b/],
+    ["demand_max", /\b(peak|highest|maximum|max|record( high)?) (ever |all[- ]time )?(demand|load|consumption)\b|\b(demand|load|consumption) (records?|peaks?)\b/],
     ["demand_mwh", /\b(energy|electricity|power) (used|consumed|use|consumption)\b|\bhow much (electricity|power|energy) (did|was|is|does)\b.*\b(use|used|consume)/],
     ["imports", /\b(import|export)(s|ed|ing|er|ers)?\b|\bnet imports?\b/],
     ["mix", /\b(mix|generation mix|fuel mix|energy mix|where .* (power|electricity) comes? from|sources? of (power|electricity)|by fuel|each fuel|every fuel|all fuels)\b/],
@@ -140,6 +140,10 @@
       return { from: addDays(today, -n), to: yesterday, label: m[0] };
     }
     if (/\b(last|past|previous) week\b/.test(t)) return { from: addDays(today, -7), to: yesterday, label: "the last 7 days" };
+    if ((m = t.match(/\b(so far )?this week( so far)?\b/))) {
+      const back = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;  // days since Monday
+      return back ? { from: addDays(today, -back), to: yesterday, label: m[0] } : { from: today, to: today, label: m[0] };
+    }
     if (/\bthis month\b/.test(t)) return { from: iso(ty, tm, 1), to: yesterday, label: "this month" };
     if (/\b(last|previous) month\b/.test(t)) {
       const y = tm === 1 ? ty - 1 : ty, mo = tm === 1 ? 12 : tm - 1;
@@ -156,7 +160,7 @@
       const y = Number(m[1]);
       return { from: iso(y, 1, 1), to: iso(y, 12, 31) > today ? yesterday : iso(y, 12, 31), label: String(y) };
     }
-    if (/\b(ever|all time|all years|history|historically|over the years|since records began|since 2009|long[- ]term|every year)\b/.test(t)) return { from: "2009-07-01", to: yesterday, label: "all years" };
+    if ((m = t.match(/\b(ever|all[- ]time|all years|history|historically|over the years|since records began|since 2009|long[- ]term|every year|records?|record[- ](high|low|breaking))\b|\bwhen did\b.*\b(start|starts|started|begin|began|first)\b/))) return { from: "2009-07-01", to: yesterday, label: m[0] };
     return null;
   }
 
@@ -208,14 +212,24 @@
     const p = period(t, today);
     if (p) hit("period", { from: p.from, to: p.to }, p.label);
     if (p && p.group && !GROUPS.some(([, re]) => re.test(t))) hit("group", p.group, p.label);
-    const time = TIMES.find(([, re]) => re.test(t));
-    if (time) hit("time", time[0], t.match(time[1])[0].trim());
+    // One time of day narrows the chart to it; two or more (morning against evening) are compared through the
+    // day, hour by hour, unless another grouping was asked for.
+    const times = TIMES.filter(([, re]) => re.test(t));
+    if (times.length === 1) hit("time", times[0][0], t.match(times[0][1])[0].trim());
     const group = GROUPS.find(([, re]) => re.test(t));
     if (group) hit("group", group[0], t.match(group[1])[0].trim());
+    else if (times.length > 1) hit("group", "hour", times.map(([, re]) => t.match(re)[0].trim()).join(", "));
     const type = TYPES.find(([, re]) => re.test(t));
     // "How often" with a measure that is already how often (below $0, at the cap, who set the price) isn't a distribution.
     const often = ["neg_share", "zero_share", "high_share", "cap_share", "setters"].includes(choices.measure) && /\bhow often\b/.test(t);
     if (type && !(type[0] === "hist" && often)) hit("type", type[0], t.match(type[1])[0].trim());
+    // A price threshold other than $300 ("above $1000"): prices above $300 are the nearest the page has.
+    const over = t.match(/\b(above|over|more than|exceeding|higher than|beyond) \$ ?(\d[\d,]*)(\.\d+)?\b/);
+    let near = null;
+    if (over && Number(over[2].replace(/,/g, "")) > 0 && Number(over[2].replace(/,/g, "")) !== 300 && (!choices.measure || ["price", "high_share", "price_avg"].includes(choices.measure))) {
+      hit("measure", "high_share", over[0]);
+      near = { asked: `above $${Number(over[2].replace(/,/g, "")).toLocaleString("en-AU")}`, shown: "above $300" };
+    }
     const cant = CANT.find(([re]) => re.test(t));
     // What wasn't used: conditions ("when the wind was low") can't be read by rules; places outside the NEM aren't in
     // AEMO's records here; and any other word left over once every matched phrase is taken out is listed.
@@ -223,15 +237,24 @@
     if (/\b(when|while|whenever|if) (the )?\w+ (was|were|is|are)\b/.test(t)) missed.push("conditions such as \"when the wind was low\"");
     if (/\bwhy\b/.test(t)) missed.push("reasons: a chart shows what AEMO's records say, not why");
     const outside = t.match(/\b(wa|western australia|perth|nt|northern territory|darwin|new zealand)\b/);
-    let rest = t;
-    if (matched.period) rest = rest.replace(String(matched.period).toLowerCase(), " ");
+    // Leftover words, found twice: with the period's own words taken out before the other phrases and after them
+    // (a period phrase can overlap one: "record low prices", "financial year 2023-24"); a word is unused only if both
+    // ways leave it.
+    const left = (periodFirst) => {
+      let rest = t;
+      if (periodFirst && matched.period) rest = rest.replace(String(matched.period).toLowerCase(), " ");
     const used = [...REGIONS.map(([, r]) => r), ALL_REGIONS, NEM, ...FUELS.map(([, r]) => r), ...MEASURES.map(([, r]) => r),
       ...TIMES.map(([, r]) => r), ...GROUPS.map(([, r]) => r), ...TYPES.map(([, r]) => r), ...CANT.map(([r]) => r), ...HOLIDAYS.map(([r]) => r),
       /\b(share|percent(age)?|proportion|%|how much of)\b/, /\b(\d+|two|three|five|ten|twenty) years ago\b/, /\b(financial year|fy)\b/,
-      /\b(average|avg)\b/, ...(matched.period ? [/\b(summer|autumn|fall|winter|spring)\b/] : []), ...(choices.measure === "built" ? [/\bnew\b/] : [])];
-    for (const re of used) rest = rest.replace(new RegExp(re.source, "g"), " ");
-    const unused = rest.replace(/[^a-z0-9$' -]/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w));
-    return { choices, matched, missed, unused: [...new Set(unused)], outside: outside ? outside[0] : null,
+      /\b(average|avg)\b/, ...(matched.period ? [/\b(summer|autumn|fall|winter|spring)\b/] : []), ...(choices.measure === "built" ? [/\bnew\b/] : []),
+      ...(over && near ? [new RegExp(over[0].replace(/[$.]/g, "\\$&"))] : [])];
+      for (const re of used) rest = rest.replace(new RegExp(re.source, "g"), " ");
+      if (!periodFirst && matched.period) rest = rest.replace(String(matched.period).toLowerCase(), " ");
+      return rest.replace(/[^a-z0-9$' -]/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w) && !/^\d+$/.test(w));
+    };
+    const after = new Set(left(false)), unused = left(true).filter((w) => after.has(w));
+    return { choices, matched, missed, unused: [...new Set(unused)], outside: outside ? outside[0] : null, near,
+      times: times.length > 1 ? times.map(([k, re]) => [k, t.search(re)]).sort((x, y) => x[1] - y[1]).map(([k]) => k) : null,
       cant: cant ? { what: cant[1], page: cant[2], href: cant[3] } : null };
   }
 

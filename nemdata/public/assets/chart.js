@@ -738,7 +738,15 @@
     // "Compare" with no state named compares the states; with one named, it compares fuels or periods there.
     if (c.type === "compare" && !c.regions) s.regions = [...REGIONS];
     if (["fuel", "fuel_share"].includes(c.measure) && (!c.fuels || !c.fuels.length)) s.fuels = ["wind"];
-    $("read-as").textContent = `${ai ? "Read with the AI's help" : "Read"} as the choices below; change any of them.${noState}${missedWords}${notUsed}`;
+    const near = got.near ? ` The nearest the page has to ${got.near.asked} is ${got.near.shown}, so that's shown.` : "";
+    let times = "";
+    if (got.times) {
+      const named = got.times.join(" and ").replace(/^./, (x) => x.toUpperCase());
+      const days = Math.round((Date.parse(s.to) - Date.parse(s.from)) / 864e5) + 1;
+      times = days <= MAX_DETAIL_DAYS ? ` ${named} are both shown: the chart goes through the day, hour by hour.`
+        : ` ${named} can be compared hour by hour over ${MAX_DETAIL_DAYS} days or fewer, so whole days are shown; choose a shorter period to compare them.`;
+    }
+    $("read-as").textContent = `${ai ? "Read with the AI's help" : "Read"} as the choices below; change any of them.${noState}${near}${times}${missedWords}${notUsed}`;
     state = s;
     fillChoices();
     show();
