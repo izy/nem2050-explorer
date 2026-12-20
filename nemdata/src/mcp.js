@@ -39,6 +39,7 @@ export const RELEASES = [
   ["1.0.0", "2026-12-19", "Both protocol eras (2026-07-28 and 2025-11-25 back to 2024-11-05), arguments checked against each schema, output schemas, the data version on errors, search paging"],
   ["1.1.0", "2026-12-20", "A burst of first requests reads each file once; a zero flow counts once, as no flow; resultType only for 2026-07-28 clients; initialize needs protocolVersion; tools/list carries ttlMs and cacheScope for 2026-07-28"],
   ["1.2.0", "2026-12-20", "The finest detail by default: day_on_the_grid, power_flows and unit_bids give every 5-minute interval (intervals); detail: hourly gives hourly averages as before"],
+  ["1.2.1", "2026-12-20", "Output schemas describe the answers of day_on_the_grid, power_flows and unit_bids, their intervals and hourly rows included; an optional argument given as null counts as not given, as the input schemas now say"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -167,12 +168,58 @@ export const OUTPUT_SCHEMA = { type: "object", required: ["tool", "asked", "answ
       generation: { type: "string", description: "changes whenever a build writes files" },
       files_read: { type: "array", items: { type: "object", properties: { file: { type: "string" }, built_at: { type: ["string", "null"] } } } } } },
     credit: { type: "string" }, developers: { type: "string" } } };
+// What's inside the answer, for the tools that give a day's 5-minute intervals (or hourly averages if asked).
+const NUM = { type: ["number", "null"] }, CLOCK = { type: "string", pattern: "^[0-2][0-9]:[0-5][0-9]$" };
+const rows = (time, fields, max, extra = {}) => ({ type: "array", maxItems: max, items: { type: "object", required: [time, ...Object.keys(fields)],
+  properties: { [time]: CLOCK, ...fields, ...extra }, additionalProperties: false } });
+const PEAK = { type: ["object", "null"], required: ["value", "interval_ending"], properties: { value: { type: "number" }, interval_ending: CLOCK } };
+const DAY_ROW = { price: NUM, demand: NUM, net_imports: NUM, charging: NUM };
+const FUEL_COLS = Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"].map((f) => [f, NUM]));
+const FLOW_ROW = { flow: NUM, export_limit: NUM, import_limit: NUM, price_from: NUM, price_to: NUM };
+const BANDS = { type: ["array", "null"], minItems: 10, maxItems: 10, items: NUM };
+const BID_SIDE = { type: "object", required: ["band_prices_by_trading_day"], properties: {
+  band_prices_by_trading_day: { type: "object", additionalProperties: { type: "array", items: NUM } },
+  intervals: rows("interval_ending", { max_availability: NUM, mw_by_band: BANDS }, 288),
+  hourly_averages: rows("hour_ending", { max_availability: NUM, mw_by_band: BANDS }, 24) } };
+const DAY = { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, SO_FAR = { type: ["string", "boolean"], description: "false for a whole day; for today, how far it goes" };
+const ANSWERS = {
+  day_on_the_grid: { type: "object", required: ["region", "date", "live_so_far", "energy_mwh", "price", "demand"], properties: {
+    region: { type: "string" }, date: DAY, live_so_far: SO_FAR,
+    energy_mwh: { type: "object", additionalProperties: NUM }, share_of_generation_pct: { type: ["object", "null"], additionalProperties: NUM },
+    price: { type: "object", properties: { average: NUM, highest: PEAK, lowest: PEAK } }, demand: { type: "object", properties: { average: NUM, highest: PEAK } },
+    net_imports_mwh: NUM, charging_mwh: NUM, notes: { type: "array" },
+    intervals: { ...rows("interval_ending", DAY_ROW, 288, FUEL_COLS), description: "every 5-minute interval (the default)" },
+    hourly_averages: { ...rows("hour_ending", DAY_ROW, 24, FUEL_COLS), description: "hourly averages, with detail: hourly" } } },
+  power_flows: { type: "object", required: ["interconnector", "from", "to", "date", "live_so_far"], properties: {
+    interconnector: { type: "string" }, from: { type: "string" }, to: { type: "string" }, date: DAY, live_so_far: SO_FAR,
+    largest_flow_mw: { type: "object", additionalProperties: NUM }, hours_no_flow: NUM,
+    hours_at_a_limit: { type: ["object", "null"], additionalProperties: NUM }, hours_held_by_a_limit: { type: ["object", "null"], additionalProperties: NUM }, notes: { type: "array" },
+    intervals: { ...rows("interval_ending", FLOW_ROW, 288), description: "every 5-minute interval (the default)" },
+    hourly_averages: { ...rows("hour_ending", FLOW_ROW, 24), description: "hourly averages, with detail: hourly" } },
+    additionalProperties: { description: "hours and MWh each way, named by the two regions, for example hours_VIC1_to_SA1 and mwh_VIC1_to_SA1" } },
+  unit_bids: { type: "object", required: ["unit", "date", "bids", "energy_dispatched_mwh", "energy_consumed_mwh"], properties: {
+    unit: { type: "string" }, station: { type: ["string", "null"] }, region: { type: ["string", "null"] }, fuel: { type: ["string", "null"] },
+    kind: { type: ["string", "null"] }, company: { type: ["string", "null"] }, date: DAY,
+    bids: { type: "object", properties: { GEN: BID_SIDE, LOAD: BID_SIDE }, additionalProperties: BID_SIDE },
+    dispatch_target: { ...rows("interval_ending", { mw: NUM }, 288), description: "every 5-minute interval (the default)" },
+    dispatch_target_hourly: { ...rows("hour_ending", { mw: NUM }, 24), description: "hourly averages, with detail: hourly" },
+    energy_dispatched_mwh: NUM, energy_consumed_mwh: NUM, trading_day_note: { type: "string" } } },
+};
+const outputFor = (name) => (ANSWERS[name]
+  ? { ...OUTPUT_SCHEMA, properties: { ...OUTPUT_SCHEMA.properties, answer: { ...ANSWERS[name], description: OUTPUT_SCHEMA.properties.answer.description } } }
+  : OUTPUT_SCHEMA);
 function tool(name, title, description, properties, required, run, check = null) {
   TOOLS.push({ name, title, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
-    outputSchema: OUTPUT_SCHEMA,
+    outputSchema: outputFor(name),
     annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, run, check });
 }
 
+// As listed: an optional argument may also be null, which counts as not given (checkArguments skips it).
+function listed(schema) {
+  const props = Object.fromEntries(Object.entries(schema.properties).map(([k, p]) => [k, schema.required.includes(k) ? p
+    : { ...p, type: [p.type, "null"], ...(p.enum ? { enum: [...p.enum, null] } : {}) }]));
+  return { ...schema, properties: props };
+}
 // The arguments against the tool's schema, before anything else: unknown or misspelt ones, missing required ones and
 // the wrong kind of value are refused, naming them.
 function checkArguments(t, args) {
@@ -682,7 +729,7 @@ const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(",")}]` :
 const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
 
 export function toolList() {
-  return TOOLS.map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema, outputSchema, annotations }));
+  return TOOLS.map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema: listed(inputSchema), outputSchema, annotations }));
 }
 
 async function callTool(env, name, args, now, ctx, note = {}) {
