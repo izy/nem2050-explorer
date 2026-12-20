@@ -108,6 +108,12 @@
     // With the first nuclear plants (and CSIRO's rule): the year's change measured with them (batch P21); with a
     // wind build limit: the change measured with that limit (batch P22).
     if (s.carbon == null && s.nuclear) return !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null);
+    // With a wind build limit and a carbon price: the change with that limit alone, and with both at every solved price (P24 on).
+    if (s.carbon != null && !s.nuclear && s.wind_cap != null) {
+      const t = (D.weather_wind_carbon || {})[String(s.wind_cap)];
+      return windWeather(D, s, "reported") != null && !!(t && t.prices && t.prices.length
+        && t.prices.every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
+    }
     // With both a carbon price and nuclear: the change with nuclear alone, and with both at every solved price (P23 on).
     if (s.carbon != null && s.nuclear) {
       const wb = D.weather_both;
@@ -148,6 +154,11 @@
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
     const w0 = D.weather[s.weather], wc = D.weather_carbon, wn = D.weather_nuclear;
     if (s.carbon == null && !s.nuclear && s.wind_cap != null && windWeather(D, s, basis || "reported") != null) return 1 + windWeather(D, s, basis || "reported");
+    if (s.carbon != null && !s.nuclear && s.wind_cap != null) {
+      const b = basis || "reported", t = (D.weather_wind_carbon || {})[String(s.wind_cap)], w = windWeather(D, s, b);
+      if (w == null || !t || !t.prices || !t.prices.length) return 1 + w0;
+      return through(s.carbon, pointsFrom(w, t, b, s.weather));
+    }
     if (s.carbon != null && s.nuclear) {
       const b = basis || "reported", wb = D.weather_both;
       const n = ((wn || {})[b] || {})[s.weather];
