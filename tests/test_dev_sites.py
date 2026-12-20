@@ -165,5 +165,56 @@ class DevCode(unittest.TestCase):
         self.assertFalse(sv["started"], "no workflow started from development")
 
 
+class DevelopmentBucket(unittest.TestCase):
+    """The build's development target: reads take nemdata-site-dev's file first, else production's; every write and
+    deletion goes to the development bucket only."""
+
+    def test_overlay(self):
+        import os
+        import sys
+        import tempfile
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "scripts" / "display"))
+        import build
+        from aemo import r2
+        with tempfile.TemporaryDirectory() as t:
+            dev, prod = r2.LocalBucket(os.path.join(t, "dev")), r2.LocalBucket(os.path.join(t, "prod"))
+            prod.put_bytes("bids/units.json", b"prod")
+            prod.put_bytes("bids/stats/2025-01.json", b"stats")
+            dev.put_bytes("bids/units.json", b"dev")
+            o = build.Overlay(dev, prod)
+            self.assertEqual(o.get_bytes("bids/units.json"), b"dev")
+            self.assertEqual(o.get_bytes("bids/stats/2025-01.json"), b"stats")
+            self.assertEqual(sorted(o.list("bids/")), ["bids/stats/2025-01.json", "bids/units.json"])
+            o.put_bytes("bids/stats/2025-01.json", b"new")
+            self.assertEqual((prod.get_bytes("bids/stats/2025-01.json"), dev.get_bytes("bids/stats/2025-01.json")), (b"stats", b"new"))
+            o.delete(["bids/units.json"])
+            self.assertEqual(prod.get_bytes("bids/units.json"), b"prod", "production is never touched")
+            out = os.path.join(t, "x.json")
+            o.download("bids/units.json", out)
+            self.assertEqual(open(out, "rb").read(), b"prod")
+            os.environ["NEMDATA_TARGET"] = "elsewhere"
+            try:
+                with self.assertRaises(SystemExit):
+                    build.site_bucket("k", "s")
+            finally:
+                del os.environ["NEMDATA_TARGET"]
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_development_generation_moves_with_either_bucket(self):
+        src = """
+import { devBucket } from "%s";
+const obj = (t) => ({ text: async () => t, body: t });
+const b = (files) => ({ get: async (k) => files[k] ? obj(files[k]) : null, head: async (k) => files[k] ? obj(files[k]) : null });
+const both = devBucket(b({ "generation.json": JSON.stringify({ generation: "p7" }) }), b({ "generation.json": JSON.stringify({ generation: "d2" }) }));
+const prodOnly = devBucket(b({ "generation.json": JSON.stringify({ generation: "p7" }) }), b({}));
+process.stdout.write(JSON.stringify({ both: JSON.parse(await (await both.get("generation.json")).text()).generation,
+  prod: JSON.parse(await (await prodOnly.get("generation.json")).text()).generation }));
+""" % (ROOT / "nemdata/src/dev.js").as_uri()
+        out = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), {"both": "p7+dev.d2", "prod": "p7"})
+
+
 if __name__ == "__main__":
     unittest.main()
