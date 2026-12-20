@@ -107,9 +107,12 @@ class Admin(unittest.TestCase):
         self.assertIn("default-src 'none'", p["csp"])
         self.assertNotIn("<script>", p["body"], "visitors' words are escaped, and the page has no scripts")
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", p["body"])
-        for title in ("Calls by day", "Calls by hour of day", "Pages", "Data files", "MCP tools", "Make a chart questions", "Countries", "Cities",
-                      "Networks", "Busiest addresses", "Refused requests (429)", "MCP clients by user agent", "US$10 cap"):
+        for title in ("Last 24 hours", "real visitors", "AI services, last 24 hours", "Daily summaries", "Who it came from", "Calls by day", "Calls by hour of day",
+                      "Pages", "Data files", "AI connection tools", "Make a chart questions", "Countries", "Networks", "Busiest addresses",
+                      "Errors and refusals", "AI connection clients by user agent", "Our own traffic", "US$10 cap"):
             self.assertIn(title, p["body"], title)
+        # AI services are named instead of a city; real visitors keep their place.
+        self.assertIn("<td>via Claude</td>", p["body"])
         self.assertIn("203.0.113.1", p["body"])
         self.assertIn("Claude-User", p["body"])
         self.assertIn("refused: curtailment", p["body"])

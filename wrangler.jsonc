@@ -19,12 +19,31 @@
   },
   // 6:41 am Brisbane: start aemo-daily
   "triggers": {
-    "crons": ["41 20 * * *", "17 23 * * *", "47 */2 * * *"]
+    "crons": ["41 20 * * *", "17 23 * * *", "47 */2 * * *", "4-59/10 * * * *"]
   },
   // Keeps the timers' log lines (GitHub's answer) in Workers Logs
   "observability": {
     "enabled": true
   },
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  // The development site, dev.gencost2050.au (Worker nem2050-explorer-dev): Workers Builds deploys the dev branch
+  // with `npx wrangler deploy --env dev`. No timers (it never starts workflows); every request goes through the
+  // code, which adds the development banner and noindex header and turns crawlers away (nemdata/src/dev.js).
+  "env": {
+    "dev": {
+      "routes": [
+        { "pattern": "dev.gencost2050.au", "custom_domain": true }
+      ],
+      "vars": { "SITE_ENV": "dev" },
+      "assets": {
+        "directory": "./site",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": true
+      },
+      "triggers": { "crons": [] },
+      "workers_dev": false
+    }
+  }
 }

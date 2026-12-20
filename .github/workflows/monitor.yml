@@ -1,0 +1,43 @@
+# The outside check (scripts/monitor.py), every 10 minutes: gencost2050.au, nemdata.gencost2050.au and the AI
+# connection (/mcp) answer from outside Cloudflare; the data site's alerts (server or tool errors well above normal,
+# one source far above its normal use, the AI spending past US$5); and the latest daily data update didn't fail.
+# Each alert opens one issue, "Alert: ...", saying what happened and linking the page, so the owner gets an email;
+# it is commented on and closed when the alert clears. A run that can't make its checks fails, which emails too.
+#
+# Started every 10 minutes by the Cloudflare timer in the site's Worker (worker/index.js, wrangler.jsonc), because
+# GitHub's own schedules don't start in this repository; the schedule below stays in case they do. No secrets: the
+# job's own token reads Actions and writes issues. Public logs: alerts say kinds and counts, never an address.
+name: monitor
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test only: open and close a 'Test:' issue for this alert (main_site, data_site, mcp, errors, tool_errors, hot_source, daily_update, ai_spend, or all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read   # the checkout
+  actions: read    # aemo-daily's runs
+  issues: write    # the alert issues
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Check the sites, the AI connection, the data site's alerts and the daily update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.test }}
+        run: python3 -I scripts/monitor.py --test "$TEST"

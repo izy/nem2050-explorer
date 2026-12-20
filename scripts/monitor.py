@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""The outside check, every 10 minutes (.github/workflows/monitor.yml, started by the Cloudflare timer in the site's
+Worker): from a GitHub runner, outside Cloudflare, it checks that gencost2050.au, nemdata.gencost2050.au and the AI
+connection (/mcp) answer; reads the data site's alerts (/health/alerts: server or tool errors well above normal, one
+source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail.
+
+Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, so the
+repository owner gets an email; the issue is commented on and closed when the alert clears, and stays open (no new
+emails) while it lasts. If this script itself breaks, the run fails, which emails too.
+
+Every request carries the X-Nemdata-Test header and a nemdata- user agent, so the usage page counts it as ours.
+
+    GITHUB_TOKEN=... GITHUB_REPOSITORY=izy/nem2050-explorer python3 -I scripts/monitor.py [--test KIND|all]
+
+--test opens and at once closes a "Test: ..." issue for each alert named (or all of them), going through the same
+checks with a page that can't answer, so each kind of email can be seen once. Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+MAIN, DATA = "https://gencost2050.au", "https://nemdata.gencost2050.au"
+HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
+BRISBANE = timezone(timedelta(hours=10))
+MARK = "<!-- alert:{kind} -->"
+KINDS = ["main_site", "data_site", "mcp", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend"]
+TITLES = {
+    "main_site": "gencost2050.au isn't answering",
+    "data_site": "nemdata.gencost2050.au isn't answering",
+    "mcp": "The AI connection (/mcp) isn't answering",
+    "errors": "Server errors well above normal on the data site",
+    "tool_errors": "AI connection tool errors well above normal",
+    "hot_source": "One source far above its normal use",
+    "daily_update": "The daily data update failed",
+    "ai_spend": "Make a chart's AI spending has passed US$5 this month",
+}
+
+
+def now_words() -> str:
+    t = datetime.now(BRISBANE)
+    return t.strftime("%-I:%M %p, %-d %b %Y").replace("AM", "am").replace("PM", "pm") + " Brisbane time"
+
+
+def fetch(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 20):
+    req = urllib.request.Request(url, data=data, headers={**HEADERS, **(headers or {})}, method="POST" if data else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8", "replace"), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace"), dict(e.headers)
+    except Exception as e:  # noqa: BLE001 - a network failure is an answer here
+        return None, f"{type(e).__name__}: {e}", {}
+
+
+def twice(check) -> str | None:
+    """A check that fails twice, 20 seconds apart, is down; once is a blip."""
+    first = check()
+    if first is None:
+        return None
+    time.sleep(20)
+    return check()
+
+
+def site(url: str, must: str):
+    def check():
+        status, body, _ = fetch(url)
+        if status == 200 and must in body:
+            return None
+        return f"{url} answered {status if status else 'nothing'}" + (f" ({body[:120]})" if status is None else "")
+    return check
+
+
+def data_site(base: str = DATA, path: str = "/data/status.json"):
+    def check():
+        bad = site(f"{base}/", "NEM 2050 explorer")()
+        if bad:
+            return bad
+        status, body, _ = fetch(f"{base}{path}")
+        if status != 200:
+            return f"{base}{path} answered {status if status else 'nothing'}"
+        try:
+            json.loads(body)
+        except ValueError:
+            return f"{base}{path} didn't hold JSON"
+        return None
+    return check
+
+
+def mcp(url: str = f"{DATA}/mcp"):
+    def check():
+        msg = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+               "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "nemdata-monitor", "version": "1.0"}}}
+        status, body, _ = fetch(url, json.dumps(msg).encode(), {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+        if status != 200:
+            return f"{url} answered {status if status else 'nothing'} to initialize"
+        try:
+            got = json.loads(body[body.index("{"):]) if "data:" in body else json.loads(body)
+        except ValueError:
+            return f"{url} didn't answer initialize with JSON"
+        if not (got.get("result") or {}).get("serverInfo"):
+            return f"{url} answered initialize without server details"
+        return None
+    return check
+
+
+def usage_alerts(url: str = f"{DATA}/health/alerts") -> tuple[list[dict], str | None]:
+    status, body, _ = fetch(url)
+    if status != 200:
+        return [], f"{url} answered {status if status else 'nothing'}"
+    try:
+        return list(json.loads(body).get("alerts") or []), None
+    except ValueError:
+        return [], f"{url} didn't hold JSON"
+
+
+def gh(method: str, path: str, token: str, body: dict | None = None):
+    req = urllib.request.Request(f"https://api.github.com{path}", data=json.dumps(body).encode() if body is not None else None, method=method,
+                                 headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                                          "X-GitHub-Api-Version": "2022-11-28", "User-Agent": HEADERS["User-Agent"]})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        text = r.read().decode()
+        return json.loads(text) if text else None
+
+
+def daily_update(repo: str, token: str) -> dict | None:
+    """The newest finished aemo-daily run, if it failed: what and where."""
+    runs = gh("GET", f"/repos/{repo}/actions/workflows/aemo-daily.yml/runs?per_page=10&status=completed", token).get("workflow_runs") or []
+    runs = [r for r in runs if r.get("conclusion") not in ("skipped", None)]
+    if not runs:
+        return None
+    newest = runs[0]
+    if newest["conclusion"] in ("success", "neutral"):
+        return None
+    when = datetime.fromisoformat(newest["updated_at"].replace("Z", "+00:00")).astimezone(BRISBANE)
+    how = {"failure": "failed", "cancelled": "was cancelled", "timed_out": "ran out of time"}.get(newest["conclusion"], f"ended {newest['conclusion']}")
+    at = when.strftime("%-I:%M %p").lower() + when.strftime(", %-d %b")
+    return {"kind": "daily_update", "text": f"The daily data update (aemo-daily) {how} at {at}. "
+            "Until it succeeds, the data site's newest day stays where it is.", "page": newest["html_url"]}
+
+
+def open_alert_issues(repo: str, token: str) -> dict:
+    found = {}
+    for page in (1, 2, 3):
+        got = gh("GET", f"/repos/{repo}/issues?state=open&per_page=100&page={page}", token)
+        for i in got:
+            for k in KINDS:
+                if "pull_request" not in i and MARK.format(kind=k) in (i.get("body") or ""):
+                    found[k] = i
+        if len(got) < 100:
+            break
+    return found
+
+
+def body_for(alert: dict, test: bool = False) -> str:
+    lines = [f"**{TITLES[alert['kind']]}.** {alert['text']}", "", f"Checked at {now_words()}.", "", f"Look: {alert['page']}"]
+    if test:
+        lines += ["", "This is a test of the alert, to show what the email looks like. Nothing is wrong; it closes at once."]
+    else:
+        lines += ["", "This issue closes by itself, with a comment, once the check passes again."]
+    return "\n".join(lines + ["", MARK.format(kind=alert["kind"]) if not test else f"<!-- test:{alert['kind']} -->"])
+
+
+def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], list[str]]:
+    """Every alert firing now, and any check that couldn't be made (which fails the run, so it emails too)."""
+    firing, broken = [], []
+    t = set(test_kinds)
+    # In a test, the site checks look at an address that can't answer, so the failure path itself is what's tested.
+    checks = [("main_site", site(f"{MAIN}/{'no-such-page-monitor-test' if 'main_site' in t else ''}", "NEM 2050 explorer"), f"{MAIN}/"),
+              ("data_site", data_site(DATA, "/data/no-such-file-monitor-test.json" if "data_site" in t else "/data/status.json"), f"{DATA}/"),
+              ("mcp", mcp(f"{DATA}/mcp-monitor-test" if "mcp" in t else f"{DATA}/mcp"), f"{DATA}/developers")]
+    for kind, check, page in checks:
+        what = check() if kind in t else twice(check)
+        if what:
+            firing.append({"kind": kind, "text": f"{what}, twice, 20 seconds apart." if kind not in t else f"{what}.", "page": page})
+    alerts, bad = usage_alerts()
+    if bad:
+        broken.append(f"The data site's alerts couldn't be read: {bad}")
+    firing += [a for a in alerts if a.get("kind") in KINDS]
+    try:
+        d = daily_update(repo, token)
+        if d:
+            firing.append(d)
+    except Exception as e:  # noqa: BLE001
+        broken.append(f"The daily data update's runs couldn't be read: {e}")
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend"):
+        if kind in t and not any(a["kind"] == kind for a in firing):
+            firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": f"{DATA}/admin/usage" if kind != "daily_update" else
+                           f"https://github.com/{repo}/actions/workflows/aemo-daily.yml"})
+    return firing, broken
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--test", default="", help="open and close a Test: issue for this alert kind, or all")
+    a = ap.parse_args(argv)
+    repo, token = os.environ.get("GITHUB_REPOSITORY", "izy/nem2050-explorer"), os.environ.get("GITHUB_TOKEN", "")
+    if not token:
+        print("::error::GITHUB_TOKEN is missing", flush=True)
+        return 2
+    test_kinds = KINDS if a.test == "all" else [k for k in a.test.split(",") if k in KINDS]
+    if a.test and not test_kinds:
+        print(f"::error::--test takes all or one of {', '.join(KINDS)}", flush=True)
+        return 2
+    firing, broken = gather(repo, token, test_kinds)
+    if test_kinds:
+        for alert in [f for f in firing if f["kind"] in test_kinds]:
+            issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Test: {TITLES[alert['kind']]}", "body": body_for(alert, test=True)})
+            gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": "Test over: closed."})
+            gh("PATCH", f"/repos/{repo}/issues/{issue['number']}", token, {"state": "closed", "state_reason": "completed"})
+            print(f"test alert {alert['kind']}: issue #{issue['number']} opened and closed", flush=True)
+        return 0
+    open_now = open_alert_issues(repo, token)
+    kinds_firing = {f["kind"] for f in firing}
+    for alert in firing:
+        if alert["kind"] in open_now:
+            print(f"still firing: {alert['kind']} (issue #{open_now[alert['kind']]['number']})", flush=True)
+            continue
+        issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Alert: {TITLES[alert['kind']]}", "body": body_for(alert)})
+        print(f"::warning::alert {alert['kind']}: issue #{issue['number']}: {alert['text']}", flush=True)
+    for kind, issue in open_now.items():
+        if kind not in kinds_firing:
+            gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": f"Cleared: the check passed at {now_words()}."})
+            gh("PATCH", f"/repos/{repo}/issues/{issue['number']}", token, {"state": "closed", "state_reason": "completed"})
+            print(f"cleared: {kind} (issue #{issue['number']} closed)", flush=True)
+    if not firing:
+        print("all clear", flush=True)
+    for b in broken:
+        print(f"::error::{b}", flush=True)
+    return 1 if broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

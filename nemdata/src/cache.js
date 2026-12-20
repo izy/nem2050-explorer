@@ -80,7 +80,11 @@ export async function shared(key, load, waitMs = 2500) {
 // 60 seconds of a build writing it, at the most (and browsers keep files five minutes). The edge copy carries a
 // Cache-Tag so a build could purge it everywhere (build.py purge_generation); that is switched off, with no purge token
 // set. "0" before any build has written one.
-export const GENERATION_EDGE = "https://nemdata.gencost2050.au/data/generation.json?edge=generation";
+// Edge copies are keyed by the site's own address, so the development site (same zone) never shares one with production.
+export const PROD_ORIGIN = "https://nemdata.gencost2050.au", DEV_ORIGIN = "https://nemdata-dev.gencost2050.au";
+export const edgeOrigin = (env) => (env && env.SITE_ENV === "dev" ? DEV_ORIGIN : PROD_ORIGIN);
+export const generationEdge = (env) => `${edgeOrigin(env)}/data/generation.json?edge=generation`;
+export const GENERATION_EDGE = generationEdge({});
 export const GENERATION_TAG = "nemdata-generation";
 export const GENERATION_MEMORY_MS = 5e3, GENERATION_EDGE_S = 55;
 export async function generation(env, now = Date.now()) {
@@ -88,13 +92,13 @@ export async function generation(env, now = Date.now()) {
   return remembered("generation.json", GENERATION_MEMORY_MS, async () => {
     const edge = typeof caches !== "undefined" ? caches.default : null;
     if (edge) {
-      const hit = await edge.match(GENERATION_EDGE);
+      const hit = await edge.match(generationEdge(env));
       if (hit) return hit.text();
     }
     const o = await env.SITE.get("generation.json");
     let g = "0";
     if (o) { try { g = String(JSON.parse(await o.text()).generation || "0"); } catch { g = "0"; } }
-    if (edge) await edge.put(GENERATION_EDGE, new Response(g, { headers: { "Cache-Control": `public, max-age=${GENERATION_EDGE_S}`, "Cache-Tag": GENERATION_TAG } }));
+    if (edge) await edge.put(generationEdge(env), new Response(g, { headers: { "Cache-Control": `public, max-age=${GENERATION_EDGE_S}`, "Cache-Tag": GENERATION_TAG } }));
     return g;
   }, now);
 }

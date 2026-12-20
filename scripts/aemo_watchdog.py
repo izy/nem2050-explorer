@@ -63,6 +63,7 @@ def gh(path: str, token: str | None = None, method: str = "GET", body: dict | No
     req.add_header("Accept", "application/vnd.github+json")
     req.add_header("X-GitHub-Api-Version", "2022-11-28")
     req.add_header("User-Agent", "nem2050-explorer/aemo-watchdog")
+    req.add_header("X-Nemdata-Test", "aemo-watchdog")  # our own check: kept apart from visitors on the usage page
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     if body is not None:
@@ -116,7 +117,7 @@ def checks(api, repo: str, token, now: datetime) -> tuple[list[dict], datetime |
 
 def get_live(url: str = LIVE_URL) -> dict | None:
     """The live panel's public status file, or None if it can't be read."""
-    req = urllib.request.Request(url, headers={"User-Agent": "nem2050-explorer/aemo-watchdog", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "nem2050-explorer/aemo-watchdog", "Cache-Control": "no-cache", "X-Nemdata-Test": "aemo-watchdog"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())

@@ -51,7 +51,7 @@ for (const model of models) {
       const t0 = Date.now();
       let body = null;
       for (let tries = 0; tries < 3 && !body; tries++) {
-        const r = await fetch(U, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: a.text, model, today: a.today }) });
+        const r = await fetch(U, { method: "POST", headers: { "Content-Type": "application/json", "X-Nemdata-Test": "chart-ai-trial", "User-Agent": "nemdata-chart-ai-trial" }, body: JSON.stringify({ question: a.text, model, today: a.today }) });
         if (r.status === 429) { await sleep(8000); continue; }
         body = await r.json();
       }

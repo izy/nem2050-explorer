@@ -36,6 +36,7 @@
 // scrape is slowed while a person reading the pages never notices; and the cross-site header goes only to
 // our two sites.
 
+import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
@@ -43,6 +44,7 @@ import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js"
 import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
 import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
+import { alerts, summary } from "./sources.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -153,6 +155,57 @@ async function serveLive(request, env, head) {
   });
 }
 
+// The alerts the outside check reads every 10 minutes (scripts/monitor.py, which opens a GitHub issue for each one that
+// fires, so the repository owner gets an email): each a kind, a plain sentence and the page to look at, never an address. Worked out from
+// the private log at most once a minute in each Worker instance.
+export const ALERTS_PATH = "/health/alerts";
+let alertMemo = null;
+async function serveAlerts(request, env, now = Date.now()) {
+  if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
+  if (env.SCRAPE) {
+    const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    if (!success) return plain(429, "Too many requests: please wait a minute.\n", { "Retry-After": "60" });
+  }
+  if (!env.LOG) return plain(503, "The request log isn't bound.\n");
+  if (!alertMemo || now - alertMemo.at > 60e3) {
+    try { alertMemo = { at: now, body: { checked: new Date(now).toISOString(), alerts: await alerts(env, now) } }; }
+    catch (e) { return plain(500, "The alerts couldn't be worked out.\n"); }
+  }
+  return new Response(request.method === "HEAD" ? null : JSON.stringify(alertMemo.body) + "\n", {
+    headers: { ...COMMON, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+// The day's summary (src/sources.js), written at about 6:50 am NEM time for the NEM day before: to the log database for
+// the usage page, and as one data point to the usage counts, where the ops repo's morning watchdog reads it for STATUS
+// with the token it already uses for those counts. Counts only, never an address.
+export async function writeSummary(env, now) {
+  if (!env.LOG) return null;
+  const nemToday = new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
+  const day = new Date(Date.parse(`${nemToday}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  const start = new Date(Date.parse(`${day}T00:00:00Z`) - 10 * 3600e3).toISOString();
+  const end = new Date(Date.parse(`${day}T00:00:00Z`) + 14 * 3600e3).toISOString();
+  const s = { day, ...(await summary(env, start, end)) };
+  const json = JSON.stringify(s);
+  await env.LOG.prepare("INSERT OR REPLACE INTO daily_summary (day, json, made) VALUES (?1, ?2, ?3)").bind(day, json, new Date(now).toISOString()).run();
+  if (env.USAGE) { try { env.USAGE.writeDataPoint({ indexes: ["summary"], blobs: ["summary", day, json.slice(0, 5000)], doubles: [0] }); } catch { /* counting never stops the timer */ } }
+  return s;
+}
+
+// A response's size for the log: its Content-Length, or else counted as it streams (a copy of the body, read in the
+// background), so the bytes column holds what each answer sent.
+function sized(res) {
+  const cl = Number(res.headers.get("Content-Length"));
+  if (cl || !res.body) return { res, size: Promise.resolve(cl || 0) };
+  const [a, b] = res.body.tee();
+  const size = (async () => {
+    let n = 0;
+    const reader = b.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.byteLength; }
+    return n;
+  })().catch(() => null);
+  return { res: new Response(a, { status: res.status, statusText: res.statusText, headers: res.headers }), size };
+}
+
 function health(request) {
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
   const body = JSON.stringify({ ok: true, site: "nemdata" }) + "\n";
@@ -180,6 +233,7 @@ export function count(env, route, path, status, what = "", parts = {}) {
 // Which kind of address a path is, for the records.
 export function routeOf(pathname) {
   if (pathname === "/health") return "health";
+  if (pathname === ALERTS_PATH) return "alerts";
   if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
   if (pathname === MCP_PATH) return "mcp";
   if (pathname === CHART_LOG) return "chart";
@@ -193,17 +247,27 @@ export default {
   // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark. The run just
   // after 3 am NEM time also deletes log rows older than 12 months.
   async scheduled(event, env, ctx) {
+    if (isDev(env)) return;  // the development site never collects data (it has no timers either)
     ctx.waitUntil(tick(env, event.scheduledTime));
     const t = new Date(event.scheduledTime + 10 * 3600e3);
     if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) ctx.waitUntil(prune(env, event.scheduledTime));
+    if (t.getUTCHours() === 6 && t.getUTCMinutes() >= 50 && t.getUTCMinutes() < 55) ctx.waitUntil(writeSummary(env, event.scheduledTime).catch(() => null));
   },
   async fetch(request, env, ctx) {
     const started = Date.now();
     const url = new URL(request.url);
     const { pathname } = url;
     const route = routeOf(pathname), note = {};
+    const dev = isDev(env);
+    if (dev) {
+      // Development: hidden from crawlers, no private pages, and the bucket read-only (src/dev.js).
+      if (pathname === "/robots.txt") return devRobots();
+      if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+      env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    }
     let res;
     if (route === "health") res = health(request);
+    else if (route === "alerts") res = await serveAlerts(request, env);
     else if (route === "data") res = await serveData(request, env, pathname, ctx);
     else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
     else if (route === "chart") res = await chartRecord(request, env, note);
@@ -215,11 +279,13 @@ export default {
     if (route !== "health") count(env, route, pathname.slice(0, 200), res.status, note.what || (route === "mcp" ? request.method : ""), parts);
     if (route !== "asset" && route !== "health") {
       const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
-        arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status, outcome: outcome(res.status),
-        bytes: Number(res.headers.get("Content-Length")) || null, ms: Date.now() - started, ...(note.chart || {}) };
-      const write = writeRow(env, row);
+        arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status,
+        outcome: note.toolError ? "tool_error" : outcome(res.status), ms: Date.now() - started, ...(note.chart || {}), env: dev ? "dev" : null };
+      const s = request.method === "HEAD" ? { res, size: Promise.resolve(0) } : sized(res);
+      res = s.res;
+      const write = s.size.then((bytes) => writeRow(env, { ...row, bytes }));
       if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
     }
-    return res;
+    return dev ? markDev(res) : res;
   },
 };

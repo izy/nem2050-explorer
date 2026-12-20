@@ -314,3 +314,6 @@ main details:not(.howto) > summary { padding: 11px 0; }
 /* The front page's links to Make a chart and Data for developers. */
 .morelist { padding-left: 1.2em; margin: 0 0 8px; max-width: 72ch; }
 .morelist li a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* The development site's banner (nemdata/src/dev.js adds it to every page there). */
+.devbanner { margin: 0; padding: 10px 20px; background: #f2c14e; color: #111; font-weight: 600; text-align: center; font-size: .95rem; }
