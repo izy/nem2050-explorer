@@ -793,6 +793,16 @@
      "primary": true
     },
     {
+     "what": "Market estimates of the cost of finance for new power stations and storage, for AEMO's 2026 ISP",
+     "value": "Real and before tax, like CSIRO's 7%: utility-scale solar 7.0%, onshore wind 7.5%, large batteries 8.0%, pumped hydro 8.5%; gas plants higher (open-cycle 9.0%, combined-cycle 10.5%, low confidence). Built from a survey of market participants. Estimates, not deals: projects don't publish what they pay.",
+     "kind": "market estimate",
+     "source": "Oxford Economics Australia, Discount Rates for Energy Infrastructure, for AEMO (Fig. 19)",
+     "link": "https://aemo.com.au/-/media/files/major-publications/isp/2025/oxford-economics-australia-2024-discount-rate-report.pdf",
+     "primary": false,
+     "date": "December 2024",
+     "basis": "real, pre-tax weighted average cost of capital, central estimates"
+    },
+    {
      "what": "Power stations and storage",
      "value": "No public record: investors' actual rates are private. AEMO's planning rate is also 7%, but that is a forecast, not a record.",
      "kind": "none",
@@ -1779,7 +1789,18 @@
     "source": "GenCost 2026-27 draft, Apx Tables B.1 to B.3",
     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf"
    },
-   "record": [],
+   "record": [
+    {
+     "what": "Today's build costs in GenCost's own draft",
+     "value": "Large-scale solar $1,641 and onshore wind $3,365 per kW (Apx Table B.9, 2026); 2-hour batteries $521 per kWh (Apx Table B.8, total cost). The highest 2050 costs the sliders reach are lower: solar $1,092, wind $2,464 and 2-hour batteries $358, so every setting assumes costs fall from today.",
+     "kind": "current cost estimate",
+     "source": "GenCost 2026-27 draft, Apx Tables B.8 and B.9",
+     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf",
+     "primary": true,
+     "date": "2026",
+     "basis": "2026 dollars, capital cost"
+    }
+   ],
    "record_summary": "These are forecasts for 2050; there is no record to check them against yet.",
    "verdict": "no_record",
    "verdict_text": "No real record to compare: a forecast.",
@@ -2169,6 +2190,16 @@
      "source": "Snowy Hydro",
      "link": "https://www.miragenews.com/snowy-2-0-cost-review-completed-1764903/",
      "primary": true
+    },
+    {
+     "what": "Today's 2-hour battery cost in GenCost's own draft",
+     "value": "$521 per kWh in 2026 (Apx Table B.8, total cost), above the highest 2050 setting the sliders reach ($358).",
+     "kind": "current cost estimate",
+     "source": "GenCost 2026-27 draft, Apx Table B.8",
+     "link": "https://www.csiro.au/-/media/Energy/GenCost-2026-27-Draft/GenCost2026-27ConsultationDraft.pdf",
+     "primary": true,
+     "date": "2026",
+     "basis": "2026 dollars, total cost per kWh"
     }
    ],
    "record_summary": "Battery prices worldwide are already near or below CSIRO's 2050 figures, while Australian projects decided in 2023 cost more. Large new pumped hydro schemes cost about twice CSIRO's figures; Kidston, a reused mine, was close to CSIRO's figure at the time and is about a fifth above it in 2026 money.",
@@ -2737,6 +2768,26 @@
      "source": "Clean Energy Legislation (Carbon Tax Repeal) Act 2014",
      "link": "https://www.legislation.gov.au/C2014A00083/asmade/text",
      "primary": true
+    },
+    {
+     "what": "Australian carbon credit units (generic), spot price",
+     "value": "About A$38 a tonne on 15 December 2026. ACCUs are offsets that big emitters buy under the Safeguard Mechanism, not a price on power stations.",
+     "kind": "observed prices",
+     "source": "DemandManager, certificate prices",
+     "link": "https://www.demandmanager.com.au/certificate-prices",
+     "primary": false,
+     "date": "15 December 2026",
+     "basis": "A$ a tonne of CO2-e, spot"
+    },
+    {
+     "what": "EU emissions allowances, December 2026 contract",
+     "value": "About €84 a tonne in mid-December 2026 (ICE prices), about A$139 at A$1.66 a euro (RBA, 11 December 2026). The EU price applies to power stations directly.",
+     "kind": "observed prices",
+     "source": "GMK Center, citing ICE prices, 17 December 2026",
+     "link": "https://gmk.center/en/news/european-carbon-prices-stand-at-e84-85-t-in-mid-december/",
+     "primary": false,
+     "date": "mid-December 2026",
+     "basis": "€ a tonne of CO2, converted at A$1.66 a euro"
     }
    ],
    "record_summary": "Australia steers its grid with share targets, not a carbon price.",
