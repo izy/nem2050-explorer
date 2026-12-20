@@ -51,6 +51,7 @@ out.seen = seen;
 out.limited = (await post({ question: "x" }, { ASK_LIMIT: { async limit() { return { success: false }; } } })).status;
 out.busy = await post({ question: "x" }, { ASK_ALL: { async limit() { return { success: false }; } }, AI: spy.AI }, { model: m.ASK_MODEL });
 out.down = await post({ question: "x" }, { AI: { async run() { throw new Error("down"); } } }, { model: m.ASK_MODEL });
+out.slow = await post({ question: "x" }, { AI: { run() { return new Promise((ok) => setTimeout(() => ok({ response: { rate: 5 } }), 400)); } } }, { model: m.ASK_MODEL, waitMs: 50 });
 const spent = [];
 out.capped = await post({ question: "x" }, spy, { model: m.ASK_MODEL, budget: { async allow() { return { ok: false, why: "This month's AI budget is used: the fixed rules' reading stands." }; }, async spend() { spent.push(1); } } });
 out.cappedSpent = spent.length;
@@ -79,7 +80,8 @@ out.page = {
   nothing: show(A.combine(A.read("hello there", C), ai({ weather: "2011" }), C)),
 };
 const sys = m.messages("x")[0].content;
-out.told = ["no carbon price", "never a carbon price", "no new transmission", "only a year the question names", "get cheaper or cost less"].map((w) => sys.includes(w));
+out.told = ["no carbon price", "never a carbon price", "no new transmission", "only a year the question names", "get cheaper or cost less",
+  "building wind faster is topic windfaster", "retiring plants early is topic retire"].map((w) => sys.includes(w));
 console.log(JSON.stringify(out));
 """
 
@@ -143,7 +145,8 @@ class AskReader(unittest.TestCase):
         self.assertIn("fixed rules", o["noAi"]["body"]["why"])
         self.assertEqual(o["noAi"]["cache"], "no-store")
         self.assertEqual((o["get"], o["notJson"], o["long"], o["huge"], o["empty"], o["limited"]), (405, 400, 400, 413, 400, 429))
-        for k in ("busy", "down", "capped"):
+        self.assertIn("in time", o["slow"]["body"]["why"])
+        for k in ("busy", "down", "capped", "slow"):
             self.assertEqual(o[k]["status"], 200, k)
             self.assertEqual(o[k]["body"]["ai"], False, k)
             self.assertEqual(o[k]["body"]["choices"], {}, k)
@@ -185,7 +188,7 @@ class AskReader(unittest.TestCase):
         self.assertEqual((p["signed"]["kind"], p["signed"]["reply"], p["signed"]["ai"]), ("reply", "unread", False))
         # An AI reading that changes nothing isn't shown as read: the rules' reading stands.
         self.assertEqual((p["nothing"]["kind"], p["nothing"]["reply"], p["nothing"]["ai"]), ("reply", "unread", False))
-        self.assertEqual(self.o["told"], [True] * 5)
+        self.assertEqual(self.o["told"], [True] * 7)
         self.assertFalse(any(n.get("missing") for n in p["wind"]["notes"]))
 
 
