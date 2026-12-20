@@ -78,13 +78,29 @@ CASES = [
     ("what if Eraring stays open?", ("reply", "untested")),
     ("what about nuclear waste costs?", ("reply", "untested")),
     ("no nuclear before 2040", ("reply", "untested")),
-    ("a cap on building wind farms", ("reply", "untested")),
+    ("a cap on building wind farms", {}),
     ("what about Germany?", ("reply", "places")),
     ("90% renewables", ("reply", "target")),
     ("is nuclear better than renewables?", ("reply", "view")),
     ("hello there", ("reply", "unread")),
     ("", ("reply", "empty")),
     ("cheaper renewables", ("reply", "unread")),
+    # Read wrongly before (20 Dec 2026): a vague cost said back, not chosen quietly; the plant lives reply for coal;
+    # the weather year and wind build pace sliders; plain numbers after a slider's name.
+    ("cheap nuclear", {"nuclear": "low", "nuclear_cost": 6700}),
+    ("what if nuclear was expensive", {"nuclear": "high", "nuclear_cost": 31000}),
+    ("keep coal open longer", ("reply", "coal")),
+    ("what if coal plants stay open 10 years longer", ("reply", "coal")),
+    ("use the 2019 weather", {"weather": "2019"}),
+    ("what about 2015's weather and a carbon price of 50", {"weather": "2015", "carbon": 50}),
+    ("weather year 2030", ("outside", ["weather"])),
+    ("the 2011 weather", {}),
+    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "csiro", "nuclear_cost": 9000}),
+    ("wind farms built at 1.3 GW a year", {"wind_cap": 31200}),
+    ("wind built at the recent pace", {"wind_cap": 31200}),
+    ("wind at 2 GW a year", ("outside", ["wind_cap"])),
+    ("discount rate 5", {"rate": 5}),
+    ("gas price 11", {"gas": 11}),
 ]
 
 RUN = r"""
@@ -157,7 +173,7 @@ class Readings(unittest.TestCase):
 
     def test_the_address_carries_the_reading_and_nothing_else(self):
         # Only the sliders' own keys, each with a number or one of the sliders' fixed choices: no room for words.
-        allowed = {"rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables"}
+        allowed = {"rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables", "wind", "weather"}
         choices = {"cap25", "csiro", "by_record", "plus5", "plus10", "low", "high"}
         for (q, _), got in zip(CASES, self.out["cases"]):
             if "query" not in got:
@@ -248,7 +264,11 @@ class Privacy(unittest.TestCase):
                      "indexedDB", "navigator.clipboard", "postMessage", "import("):
             self.assertNotIn(word, text, word)
         calls = re.findall(r"fetch\(([^)]*)\)", text)
-        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"'])
+        # The page's own data files, and the AI reader (worker/askread.js) when the fixed rules can't read the words:
+        # a POST of the question alone, to this site, never into the address or kept.
+        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"', "AI_PATH, AI_POST(text"])
+        self.assertIn('const AI_PATH = "/api/ask";', text)
+        self.assertIn('const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });', text)
 
     def test_the_page_loads_the_box_and_the_estimator_is_shared(self):
         html = (ROOT / "site" / "sliders.html").read_text()
