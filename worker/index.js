@@ -11,6 +11,7 @@
 // nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
 // keys rule, recorded in the ops repo).
 
+import { isDev, devRobots, markDev } from "../nemdata/src/dev.js";
 import SliderEstimate from "../site/assets/sliders.js";
 import Ask from "../site/assets/ask.js";
 import { ASK_MODEL, ASK_PATH, serveAsk } from "./askread.js";
@@ -29,17 +30,21 @@ export default {
   // the sliders page (run_worker_first in wrangler.jsonc). Everything is handed straight back to the
   // static files, which answer exactly as before; a sliders link with settings in its address gets
   // link-preview tags that give its answer (settingsPreview).
+  // On the development site (env.dev in wrangler.jsonc) every request comes here: the same answer, marked as
+  // development and kept out of search engines (nemdata/src/dev.js).
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (isDev(env) && url.pathname === "/robots.txt") return devRobots();
     // The ask box's AI reader (worker/askread.js); without the AI binding (gencost2050.au itself) it says so and
     // the page's fixed rules' reading stands. Its spending counts in the data site's AI budget.
     if (url.pathname === ASK_PATH) return serveAsk(request, env, Date.now(),
       { model: ASK_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
-    if (/^\/sliders(\.html)?$/.test(url.pathname) && url.search) return settingsPreview(request, env);
-    return env.ASSETS.fetch(request);
+    const res = /^\/sliders(\.html)?$/.test(url.pathname) && url.search ? await settingsPreview(request, env) : await env.ASSETS.fetch(request);
+    return isDev(env) ? markDev(res) : res;
   },
 
   async scheduled(controller, env, ctx) {
+    if (isDev(env)) return;  // the development site never starts workflows (it has no timers either)
     ctx.waitUntil(startWorkflow(env, controller));
   },
 };

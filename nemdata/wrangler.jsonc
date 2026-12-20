@@ -2,8 +2,8 @@
 // (static assets), and src/index.js, which runs first for every request: it answers /health, /data/...,
 // /mcp and /log/chart itself, counts and logs every request, and hands the rest to the static files.
 // Cloudflare's Git integration (Workers Builds, root directory nemdata, build watch paths nemdata/*)
-// runs `npx wrangler deploy` here on every push to main that changes this folder, so merging to main
-// is how the data site deploys, as for the explorer.
+// runs `npx wrangler deploy` here on every push to main that changes this folder, so a release (dev into
+// main) is how the data site changes; the development site deploys from dev (env.dev below).
 // The Custom Domain is the only way in: no workers.dev address and no preview addresses.
 // This Worker has no binding to the private bucket of converted AEMO files, and
 // tests/test_nemdata.py keeps it that way. The public bucket of ready-made files is bound as SITE.
@@ -55,5 +55,38 @@
   "triggers": { "crons": ["2-59/5 * * * *"] },
   "limits": { "cpu_ms": 50 },
   "workers_dev": false,
-  "preview_urls": false
+  "preview_urls": false,
+  // The development site, nemdata-dev.gencost2050.au (Worker nemdata-dev): Workers Builds deploys the dev branch with
+  // `npx wrangler deploy --env dev`. Open but hidden (src/dev.js): a banner on every page, noindex, robots.txt
+  // turning crawlers away. It never collects data or starts work: no timers, and it reads the production bucket
+  // read-only, with nemdata-site-dev in front for figures built there before the audit passes. Its own rate-limit
+  // counts and usage dataset; its log rows go to the same private log tagged "dev"; its AI calls count under the same
+  // monthly cap (the same D1 tables). Bindings aren't inherited, so each is listed again here.
+  "env": {
+    "dev": {
+      "routes": [
+        { "pattern": "nemdata-dev.gencost2050.au", "custom_domain": true }
+      ],
+      "vars": { "SITE_ENV": "dev" },
+      "r2_buckets": [
+        { "binding": "SITE", "bucket_name": "nemdata-site" },
+        { "binding": "SITE_DEV", "bucket_name": "nemdata-site-dev" }
+      ],
+      "ratelimits": [
+        { "name": "SCRAPE", "namespace_id": "5201", "simple": { "limit": 120, "period": 60 } },
+        { "name": "MCP_ADDRESS", "namespace_id": "5202", "simple": { "limit": 1200, "period": 60 } },
+        { "name": "MCP_SESSION", "namespace_id": "5203", "simple": { "limit": 120, "period": 60 } },
+        { "name": "READ_LIMIT", "namespace_id": "5204", "simple": { "limit": 10, "period": 60 } },
+        { "name": "READ_ALL", "namespace_id": "5205", "simple": { "limit": 120, "period": 60 } }
+      ],
+      "analytics_engine_datasets": [
+        { "binding": "USAGE", "dataset": "nemdata_requests_dev" }
+      ],
+      "d1_databases": [
+        { "binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25" }
+      ],
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": [] }
+    }
+  }
 }

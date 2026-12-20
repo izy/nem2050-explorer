@@ -26,5 +26,35 @@
     "enabled": true
   },
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  // The development site, dev.gencost2050.au (Worker nem2050-explorer-dev): Workers Builds deploys the dev branch
+  // with `npx wrangler deploy --env dev`. No timers (it never starts workflows); every request goes through the
+  // code, which adds the development banner and noindex header and turns crawlers away (nemdata/src/dev.js).
+  "env": {
+    "dev": {
+      "routes": [
+        { "pattern": "dev.gencost2050.au", "custom_domain": true }
+      ],
+      "vars": { "SITE_ENV": "dev" },
+      "assets": {
+        "directory": "./site",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": true
+      },
+      // The ask box's AI reader (worker/askread.js), on the development site only: Workers AI (the words never
+      // leave Cloudflare), 10 questions a minute from an address and 120 a minute everyone together, and the
+      // data site's AI budget (nemdata/src/budget.js: its ai_spend and ai_calls tables in nemdata-log), shared.
+      "ai": { "binding": "AI" },
+      "d1_databases": [
+        { "binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25" }
+      ],
+      "ratelimits": [
+        { "name": "ASK_LIMIT", "namespace_id": "5206", "simple": { "limit": 10, "period": 60 } },
+        { "name": "ASK_ALL", "namespace_id": "5207", "simple": { "limit": 120, "period": 60 } }
+      ],
+      "triggers": { "crons": [] },
+      "workers_dev": false
+    }
+  }
 }
