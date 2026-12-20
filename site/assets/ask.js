@@ -17,6 +17,7 @@
     privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. Nothing is kept.",
     reading: "Reading your question…",
     aiLate: "The AI reader didn't answer in time, so this is what the fixed rules read.",
+    aiOff: "The AI reader isn't available just now, so this is what the fixed rules read.",
     aiRead: "An AI read this where the fixed rules couldn't. It can only pick slider settings: check each line before you go on.",
     heading: "Here's how we read your question",
     everythingElse: "Everything else stays at CSIRO's settings.",
@@ -912,7 +913,9 @@
       if (mine !== asking) return;
       const shown = combine(r, ai, C);
       showReading(shown);
-      if (late && !shown.ai) out.append(make("p", { class: "ask-help" }, TEXT.aiLate));
+      // Say when the AI couldn't help (too slow, too many questions from this address, switched off), so the
+      // fixed rules' reading isn't taken for the AI's.
+      if (!shown.ai && (late || !ai || ai.ai === false)) out.append(make("p", { class: "ask-help" }, late ? TEXT.aiLate : TEXT.aiOff));
     }
     el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); readAndShow(input.value); });
     for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; readAndShow(input.value); });
