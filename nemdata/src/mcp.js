@@ -38,6 +38,7 @@ export const RELEASES = [
   ["0.1.0", "2026-12-19", "Eight read-only tools over the published files"],
   ["1.0.0", "2026-12-19", "Both protocol eras (2026-07-28 and 2025-11-25 back to 2024-11-05), arguments checked against each schema, output schemas, the data version on errors, search paging"],
   ["1.1.0", "2026-12-20", "A burst of first requests reads each file once; a zero flow counts once, as no flow; resultType only for 2026-07-28 clients; initialize needs protocolVersion; tools/list carries ttlMs and cacheScope for 2026-07-28"],
+  ["1.2.0", "2026-12-20", "The finest detail by default: day_on_the_grid, power_flows and unit_bids give every 5-minute interval (intervals); detail: hourly gives hourly averages as before"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -186,6 +187,7 @@ function checkArguments(t, args) {
     const want = props[k].type;
     const ok = want === "integer" ? Number.isInteger(v) : want === "string" ? typeof v === "string" : true;
     if (!ok) throw new AskError(`${k} must be ${want === "integer" ? "a whole number" : "text"}.`);
+    if (props[k].enum && !props[k].enum.includes(v)) throw new AskError(`${k} must be one of: ${props[k].enum.join(", ")}.`);
   }
 }
 // Checks of the words of a question that need no file, run before anything is read or looked up.
@@ -337,10 +339,17 @@ tool("prices", "Wholesale prices",
     };
   });
 
+// The finest detail on hand by default: every 5-minute interval; hourly averages only when asked for.
+const DETAIL_ARG = { type: "string", enum: ["5min", "hourly"],
+  description: "Optional: 5min (the default) for every 5-minute interval of the day, or hourly for hourly averages." };
+const hourly = (args) => args.detail === "hourly";
+
 tool("day_on_the_grid", "A day on the grid",
-  "One region's day: energy from each fuel and its share, price, demand, net imports, charging and pumping, and rooftop solar, with hourly "
-  + "averages. Days from November 2010; today is answered from the live figures as AEMO first publishes them.",
-  { region: REGION_ARG, date: { type: "string", description: "The day, YYYY-MM-DD (NEM time). Defaults to the newest complete day." } },
+  "One region's day: energy from each fuel and its share, price, demand, net imports, charging and pumping, and rooftop solar, with every "
+  + "5-minute interval (price, demand, net imports, output by fuel, charging, and rooftop solar for its half-hour), or hourly averages if "
+  + "asked. Days from November 2010; today is answered from the live figures as AEMO first publishes them.",
+  { region: REGION_ARG, date: { type: "string", description: "The day, YYYY-MM-DD (NEM time). Defaults to the newest complete day." },
+    detail: DETAIL_ARG },
   ["region"], async (env, args, seen, now) => {
     const r = region(args.region);
     let date = args.date;
@@ -383,13 +392,26 @@ tool("day_on_the_grid", "A day on the grid",
 
     const charging = d.charging ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null;
     const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };
-    const hours = [];
-    for (let h = 0; h < Math.ceil((live ? covered : n) / 12); h++) {  // today: only the hours that have begun
-      const s = (a) => { const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
-      const row = { hour_ending: ending(h * 12 + 11), price: s(d.price), demand: s(d.demand), net_imports: s(d.net_imports), charging: d.charging ? s(d.charging) : null };
-      FUELS.forEach((f) => { if (d.output && d.output[f]) row[f] = s(d.output[f]); });
-      if (d.rooftop_solar && d.rooftop_solar.mw) { const v = d.rooftop_solar.mw.slice(h * 2, h * 2 + 2).filter((x) => x != null); row.rooftop = v.length ? r1(sum(v) / v.length) : null; }
-      hours.push(row);
+    const hours = [], intervals = [];
+    if (hourly(args)) {
+      for (let h = 0; h < Math.ceil((live ? covered : n) / 12); h++) {  // today: only the hours that have begun
+        const s = (a) => { const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
+        const row = { hour_ending: ending(h * 12 + 11), price: s(d.price), demand: s(d.demand), net_imports: s(d.net_imports), charging: d.charging ? s(d.charging) : null };
+        FUELS.forEach((f) => { if (d.output && d.output[f]) row[f] = s(d.output[f]); });
+        if (d.rooftop_solar && d.rooftop_solar.mw) { const v = d.rooftop_solar.mw.slice(h * 2, h * 2 + 2).filter((x) => x != null); row.rooftop = v.length ? r1(sum(v) / v.length) : null; }
+        hours.push(row);
+      }
+    } else {
+      // Every 5-minute interval as the day file holds it (today: those so far); rooftop solar is AEMO's half-hourly
+      // estimate, given for each 5 minutes in its half-hour.
+      const v = (a, i) => (a && a[i] != null ? a[i] : null);
+      for (let i = 0; i < (live ? covered : n); i++) {
+        const row = { interval_ending: ending(i), price: v(d.price, i), demand: v(d.demand, i), net_imports: v(d.net_imports, i) };
+        fuelsIn.forEach((f) => { row[f] = v(d.output[f], i); });
+        row.charging = v(d.charging, i);
+        if (roofMw) row.rooftop = roofAt(i) == null ? null : roofAt(i);
+        intervals.push(row);
+      }
     }
     const prices = d.price.filter((v) => v != null);
     return {
@@ -398,24 +420,26 @@ tool("day_on_the_grid", "A day on the grid",
         price: { average: r2(sum(prices) / prices.length), highest: at(d.price, (a, b) => a > b), lowest: at(d.price, (a, b) => a < b) },
         demand: { average: r1(sum(d.demand.filter((v) => v != null)) / d.demand.filter((v) => v != null).length), highest: at(d.demand, (a, b) => a > b) },
         net_imports_mwh: mwh(d.net_imports), charging_mwh: charging,
-        hourly_averages: hours, notes },
+        ...(hourly(args) ? { hourly_averages: hours } : { intervals }), notes },
       definitions: {
         energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
         share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %; on a day with gaps, of the intervals with both unit output and rooftop solar (as on the grid page)",
         price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals",
         demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
-        hourly_averages: "average MW in each hour (price in $/MWh)",
+        ...(hourly(args) ? { hourly_averages: "average MW in each hour (price in $/MWh)" }
+          : { intervals: "every 5-minute interval: price $/MWh; demand, net imports (above zero imported), each fuel's output and charging (below zero) in MW, as AEMO measured them; rooftop solar MW is AEMO's estimate for the half-hour the 5 minutes fall in; null where AEMO's records have no figure" }),
       },
       page: `${SITE_URL}/#${r}/${date}`,
     };
   });
 
 tool("power_flows", "Power flows between regions",
-  "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and hourly averages "
-  + "of the flow, its limits and the price at each end. From July 2009; today from the live figures.",
+  "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
+  + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures.",
   { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1)." },
-    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest day (flows run about two days behind)." } },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest day (flows run about two days behind)." },
+    detail: DETAIL_ARG },
   ["link"], async (env, args, seen, now) => {
     const ix = await read(env, "index.json", seen);  // kept in memory: no wait in most cases
     const links = (ix && ix.links) || {};
@@ -442,10 +466,16 @@ tool("power_flows", "Power flows between regions",
       else if (m != null && v <= m + 1) { if (m <= 0) lim.at.from += 1; else lim.held.to += 1; }
     });
     const hrs = (k) => r2(k / 12);
-    const hours = [];
-    for (let h = 0; h < Math.ceil((live ? lastWith(f) + 1 : n) / 12); h++) {  // today: only the hours that have begun
-      const s = (a) => { if (!a) return null; const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
-      hours.push({ hour_ending: ending(h * 12 + 11), flow: s(f), export_limit: s(d.export_limit), import_limit: s(d.import_limit), price_from: s(d.price_from), price_to: s(d.price_to) });
+    const hours = [], intervals = [];
+    const upto = live ? lastWith(f) + 1 : n;
+    if (hourly(args)) {
+      for (let h = 0; h < Math.ceil(upto / 12); h++) {  // today: only the hours that have begun
+        const s = (a) => { if (!a) return null; const v = a.slice(h * 12, h * 12 + 12).filter((x) => x != null); return v.length ? r1(sum(v) / v.length) : null; };
+        hours.push({ hour_ending: ending(h * 12 + 11), flow: s(f), export_limit: s(d.export_limit), import_limit: s(d.import_limit), price_from: s(d.price_from), price_to: s(d.price_to) });
+      }
+    } else {
+      const v = (a, i) => (a && a[i] != null ? a[i] : null);
+      for (let i = 0; i < upto; i++) intervals.push({ interval_ending: ending(i), flow: v(f, i), export_limit: v(d.export_limit, i), import_limit: v(d.import_limit, i), price_from: v(d.price_from, i), price_to: v(d.price_to, i) });
     }
     return {
       answer: { interconnector: key, from, to, date, live_so_far: live ? `to ${ending(lastWith(f))}, as AEMO first publishes it` : false,
@@ -454,14 +484,14 @@ tool("power_flows", "Power flows between regions",
         largest_flow_mw: { [`${d.from}_to_${d.to}`]: fwd.length ? Math.max(...fwd) : 0, [`${d.to}_to_${d.from}`]: back.length ? -Math.min(...back) : 0 },
         hours_at_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(lim.at.to), [`towards_${d.from}`]: hrs(lim.at.from) } : null,
         hours_held_by_a_limit: d.export_limit ? { [`towards_${d.to}`]: hrs(lim.held.to), [`towards_${d.from}`]: hrs(lim.held.from) } : null,
-        hourly_averages: hours, notes: d.notes || [] },
+        ...(hourly(args) ? { hourly_averages: hours } : { intervals }), notes: d.notes || [] },
       definitions: {
         flow: `AEMO's dispatch target for the interconnector, MW: above zero from ${from} to ${to}, below zero the other way; from AEMO's physical run during an intervention`,
         export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero`,
         hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
         hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
         hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit); with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
-        hourly_averages: "average in each hour",
+        ...(hourly(args) ? { hourly_averages: "average in each hour" } : { intervals: "every 5-minute interval, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh; null where AEMO's records have no figure" }),
       },
       page: `${SITE_URL}/links#${key}/${date}`,
     };
@@ -496,11 +526,12 @@ tool("search", "Find a unit, station or company",
   });
 
 tool("unit_bids", "A unit's bids on a day",
-  "One unit's final bids for a day as AEMO records them: the ten band prices for each trading day, and hourly averages of its maximum "
-  + "availability, the megawatts offered in each band and AEMO's dispatch target, with the energy dispatched. From July 2009 (no final bids "
-  + "March 2021 to July 2024). Find unit codes with search.",
+  "One unit's final bids for a day as AEMO records them: the ten band prices for each trading day, and every 5-minute interval of its maximum "
+  + "availability, the megawatts offered in each band and AEMO's dispatch target (or hourly averages if asked), with the energy dispatched. "
+  + "From July 2009 (no final bids March 2021 to July 2024). Find unit codes with search.",
   { unit: { type: "string", description: "AEMO's unit code, for example HPR1 or ER01." },
-    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." } },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." },
+    detail: DETAIL_ARG },
   ["unit"], async (env, args, seen) => {
     const units = await read(env, "bids/units.json", seen);
     const sl = String(args.unit || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -530,26 +561,37 @@ tool("unit_bids", "A unit's bids on a day",
     const directions = {};
     for (const [dir, bd] of Object.entries(b.bids || {})) {
       const per = expand(bd.runs);
-      const hours = [];
-      for (let h = 0; h < 24; h++) {
-        const rows = per.slice(h * 12, h * 12 + 12).filter(Boolean);
-        hours.push({ hour_ending: ending(h * 12 + 11), max_availability: rows.length ? r1(sum(rows.map((x) => x[0])) / rows.length) : null,
-          mw_by_band: rows.length ? Array.from({ length: 10 }, (_, k) => r1(sum(rows.map((x) => x[k + 1])) / rows.length)) : null });
+      const prices = Object.fromEntries([addDays(date, -1), date].filter((t) => bd.prices[t]).map((t) => [t, bd.prices[t]]));
+      if (hourly(args)) {
+        const hours = [];
+        for (let h = 0; h < 24; h++) {
+          const rows = per.slice(h * 12, h * 12 + 12).filter(Boolean);
+          hours.push({ hour_ending: ending(h * 12 + 11), max_availability: rows.length ? r1(sum(rows.map((x) => x[0])) / rows.length) : null,
+            mw_by_band: rows.length ? Array.from({ length: 10 }, (_, k) => r1(sum(rows.map((x) => x[k + 1])) / rows.length)) : null });
+        }
+        directions[dir] = { band_prices_by_trading_day: prices, hourly_averages: hours };
+      } else {
+        directions[dir] = { band_prices_by_trading_day: prices,
+          intervals: per.map((x, i) => ({ interval_ending: ending(i), max_availability: x ? x[0] : null, mw_by_band: x ? x.slice(1, 11) : null })) };
       }
-      directions[dir] = { band_prices_by_trading_day: Object.fromEntries([addDays(date, -1), date].filter((t) => bd.prices[t]).map((t) => [t, bd.prices[t]])), hourly_averages: hours };
     }
     const tgt = b.target.slice(i0, i0 + PER_DAY);
     return {
       answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[b.fuel] || b.fuel, kind: b.type,
         company: b.company, date, bids: directions,
-        dispatch_target_hourly: Array.from({ length: 24 }, (_, h) => { const v = tgt.slice(h * 12, h * 12 + 12).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }),
+        ...(hourly(args)
+          ? { dispatch_target_hourly: Array.from({ length: 24 }, (_, h) => { const v = tgt.slice(h * 12, h * 12 + 12).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }) }
+          : { dispatch_target: tgt.map((x, i) => ({ interval_ending: ending(i), mw: x == null ? null : x })) }),
         energy_dispatched_mwh: r1(sum(tgt.filter((x) => x != null && x > 0)) / 12), energy_consumed_mwh: r1(-sum(tgt.filter((x) => x != null && x < 0)) / 12),
         trading_day_note: "AEMO's trading day runs from 4 am, so a calendar day uses two days' band prices: the earlier until the interval ending 04:00, the later after it." },
       definitions: {
         GEN: "offers to generate", LOAD: "bids to consume (a battery charging, pumped hydro pumping, or a load)",
         band_prices_by_trading_day: "the ten band prices for each trading day, $/MWh, after AEMO's loss factors as AEMO records them",
-        max_availability: "the most the unit offered in the hour on average, MW", mw_by_band: "average MW offered in each of the ten bands, in band order, MW",
-        dispatch_target_hourly: "AEMO's dispatch target, average MW; consumption below zero; from AEMO's physical run during an intervention",
+        ...(hourly(args)
+          ? { max_availability: "the most the unit offered in the hour on average, MW", mw_by_band: "average MW offered in each of the ten bands, in band order, MW",
+              dispatch_target_hourly: "AEMO's dispatch target, average MW; consumption below zero; from AEMO's physical run during an intervention" }
+          : { intervals: "every 5-minute interval, by the time it ends (NEM time)", max_availability: "the most the unit offered in the interval, MW",
+              mw_by_band: "MW offered in each of the ten bands, in band order, MW", dispatch_target: "AEMO's dispatch target for each 5-minute interval, MW; consumption below zero; from AEMO's physical run during an intervention" }),
         company: "the participant AEMO lists for the unit at the end of the month, which may trade the unit for its owners",
       },
       words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
