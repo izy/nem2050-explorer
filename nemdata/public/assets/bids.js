@@ -319,7 +319,7 @@
   function describe(s) {
     const u = units.units[unit];
     const name = u.station ? `${NameCase.station(u.station)} (${u.duid})` : u.duid;
-    const what = FUEL[u.fuel] ? `a ${FUEL[u.fuel]} unit` : "a unit";
+    const what = FUEL[u.fuel] ? `a ${FUEL[u.fuel]} unit` : u.fuel_detail && !/^closed/.test(u.fuel_detail) ? `a unit (${u.fuel_detail.replace(/; no longer listed$/, "")})` : "a unit";
     // A part day (AEMO's newest records end at 4 am, the end of its trading day) says how far it runs.
     const upto = lastWithData(s), part = upto >= 0 && upto < SLOTS - 1;
     const where = REGIONS[u.region] || u.region, when = part ? `${fmtDate(day)} so far, to ${clock(upto)}` : fmtDate(day);
@@ -351,7 +351,8 @@
     const u = units.units[unit], body = $("unit-info");
     body.textContent = "";
     const rows = [["Station", NameCase.station(u.station) || "–"], ["AEMO's unit code", u.duid], ["Region", REGIONS[u.region] || u.region],
-      ["Fuel", (FUEL[u.fuel] || "other").replace(/^./, (c) => c.toUpperCase())],
+      // AEMO's words from its registration list where the group alone says little (other, or a charging half).
+      ["Fuel", `${(FUEL[u.fuel] || "other").replace(/^./, (c) => c.toUpperCase())}${u.fuel_detail ? `: ${u.fuel_detail}` : ""}`],
       ["Type", file.demand_response ? "Demand response (registered as a load)" : TYPE[u.type] || u.type || "–"],
       ["Company", file.company || u.company || "–"]];
     for (const [k, v] of rows) {

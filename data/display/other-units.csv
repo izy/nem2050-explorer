@@ -1,0 +1,163 @@
+# Units outside the site's main fuel groups, with the group and words AEMO's NEM Registration and Exemption List gives them
+# (the copy dated 17 Dec 2026 on AEMO's registration page), or AEMO's GENUNITS energy source for units no longer listed.
+# Source: AEMO, used under AEMO's copyright permission. Written by scripts/display/other_units.py; used by scripts/display/build.py.
+duid,group,detail,source,aemo_fuel,list_date
+ADPBA1L,battery,"charging half of ADPBA1, now one unit",list: ADPBA1,Battery Storage,2026-12-17
+BALBL1,battery,"charging half of BALB1, now one unit",list: BALB1,Battery Storage,2026-12-17
+BBATRYL1,battery,"charging half of BBATTERY1, now one unit",list: BBATTERY1,Battery Storage,2026-12-17
+BOWWBA1L,battery,"charging half of BOWWBA1, now one unit",list: BOWWBA1,Battery Storage,2026-12-17
+BULBESL1,battery,"charging half of BULBES1, now one unit",list: BULBES1,Battery Storage,2026-12-17
+CAPBES1L,battery,"charging half of CAPBES1, now one unit",list: CAPBES1,Battery Storage,2026-12-17
+CBWWBA1L,battery,"charging half of CBWWBA1, now one unit",list: CBWWBA1,Battery Storage,2026-12-17
+CHBESSL1,battery,"charging half of CHBESS1, now one unit",list: CHBESS1,Battery Storage,2026-12-17
+DALNTHL1,battery,"charging half of DALNTH1, now one unit",list: DALNTH1,Battery Storage,2026-12-17
+DPNTBL1,battery,"charging half of DPNTB1, now one unit",list: DPNTB1,Battery Storage,2026-12-17
+GANNBL1,battery,"charging half of GANNB1, now one unit",list: GANNB1,Battery Storage,2026-12-17
+HBESSL1,battery,"charging half of HBESS1, now one unit",list: HBESS1,Battery Storage,2026-12-17
+HPRL1,battery,"charging half of HPR1, now one unit",list: HPR1,Battery Storage,2026-12-17
+HVWWBA1L,battery,"charging half of HVWWBA1, now one unit",list: HVWWBA1,Battery Storage,2026-12-17
+LBBL1,battery,"charging half of LBB1, now one unit",list: LBB1,Battery Storage,2026-12-17
+PIBESSL1,battery,"charging half of PIBESS1, now one unit",list: PIBESS1,Battery Storage,2026-12-17
+QBYNBL1,battery,"charging half of QBYNB1, now one unit",list: QBYNB1,Battery Storage,2026-12-17
+RESS1L,battery,"charging half of RESS1, now one unit",list: RESS1,Battery Storage,2026-12-17
+RIVNBL2,battery,"charging half of RIVNB2, now one unit",list: RIVNB2,Battery Storage,2026-12-17
+TB2BL1,battery,"charging half of TB2B1, now one unit",list: TB2B1,Battery Storage,2026-12-17
+VBBL1,battery,"charging half of VBB1, now one unit",list: VBB1,Battery Storage,2026-12-17
+WALGRVL1,battery,"charging half of WALGRV1, now one unit",list: WALGRV1,Battery Storage,2026-12-17
+WDBESSL1,battery,"charging half of WDBESS1 and WDBESS2, now one unit",list: WDBESS1,Battery Storage,2026-12-17
+KIDSPHL1,hydro,"pumping for KIDSPHG1 (Hydro, Pump Storage)",list: KIDSPHG1,,2026-12-17
+KIDSPHL2,hydro,"pumping for KIDSPHG1 (Hydro, Pump Storage)",list: KIDSPHG1,,2026-12-17
+SNOWYP,hydro,pumping (listed as Hydro),list,Hydro,2026-12-17
+SHPUMP,hydro,pumps at Shoalhaven (no fuel listed; its station is hydro),list: station,-,2026-12-17
+ANGAST1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+BOLIVAR1,other,bioenergy (sewage gas),list,Renewable/ Biomass / Waste / Sewerage / Waste Water,2026-12-17
+BOWWDG1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+BPLANDF1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+BROOKLYN,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+BWTR1,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+CBWWBG1,other,bioenergy (biogas),list,Renewable/ Biomass / Waste / Biogas - sludge,2026-12-17
+CBWWDG1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+CBWWDG2,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+CLAYTON,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+CONDONG1,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+EASTCRK,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+EASTCRK2,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+ERGT01,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+GB01,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+GRANGEAV,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+HALAMRD1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+HEZ1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+ICSM,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+INVICTA,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+JACKSGUL,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+LONSDALE,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+LUCAS2S2,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+LUCASHGT,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+MSTUART1,other,liquid fuel (kerosene),list,Fossil / Kerosene,2026-12-17
+MSTUART2,other,liquid fuel (kerosene),list,Fossil / Kerosene,2026-12-17
+MSTUART3,other,liquid fuel (kerosene),list,Fossil / Kerosene,2026-12-17
+MUGGALG1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+MUGGALG2,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+POR01,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+POR03,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+PTSTAN1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+RACOMIL1,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+RPCG,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+SHEP1,other,bioenergy (sewage gas),list,Renewable/ Biomass / Waste / Sewerage / Waste Water,2026-12-17
+SNAPPER1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+SNUG1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+SNUG2,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+SNUG3,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+SNUGNL1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+STAPYLTON1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+TABMILL2,other,bioenergy (bagasse),list,Renewable/ Biomass / Waste / Bagasse,2026-12-17
+TATIARA1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+TATURA01,other,bioenergy (sewage gas),list,Renewable/ Biomass / Waste / Sewerage / Waste Water,2026-12-17
+TITREE,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+TULLYSM1,other,bioenergy (bagasse and diesel),list,Renewable/ Biomass / Waste and Fossil / Bagasse and Diesel,2026-12-17
+WDLNGN01,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+WESTILL1,other,liquid fuel (diesel),list,Fossil / Diesel,2026-12-17
+WHIT1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+WINGF1_1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+WINGF2_1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+WOLLERT1,other,bioenergy (landfill gas),list,Renewable/ Biomass / Waste / Landfill Methane / Landfill Gas,2026-12-17
+DRVIOT06,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRVIOT07,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRVISB01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNAD01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNAE01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDA01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDA02,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDA03,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDA04,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDB04,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDE01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDJ01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNDW01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNFF01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNFS01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNQX01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNSB01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNSB02,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNSS01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNTM02,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXNVS01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXQDA01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXQFL01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXQQE01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXSQS01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVAE01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVDJ01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVDP01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVDX01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVQP01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVQX01,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+DRXVQX02,other,demand response,list: Wholesale Demand Response Units,,2026-12-17
+AGLNOW1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+AGLSITA1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+AMCORGR,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+ANGAS1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+ANGAS2,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+AWABAREF,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+BANKSPT1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+BBDISEL1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+BLULAKE1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+BROADMDW,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+CATAGUN1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+CORIO1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+EDLRGNRD,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+GEORGTN1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+GEORGTN2,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+HEZ,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+HIGHBRY1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+HVGTS,other,liquid fuel (kerosene); no longer listed,GENUNITS,Kerosene - non aviation,2026-12-17
+KINCUM1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+MACKAYGT,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+MEADOWB2,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+MLLFGEF1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+MORNW,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+NINEWIL1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+PEDLER1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+PIONEER,other,bioenergy (biomass); no longer listed,GENUNITS,Biomass and industrial materials,2026-12-17
+PMATTAEP,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+PORTLAT1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+QUERIVE1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+REMOUNT,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+ROCHEDAL,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+SATGN1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+SATGS1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+STANV1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+STANV2,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+STGEORG1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+STHBKTEC,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+SUNCOAST,other,bioenergy (biomass); no longer listed,GENUNITS,Primary solid biomass fuels,2026-12-17
+SVALE1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+TEATREE1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+TERALBA,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+VICMILL1,other,bioenergy (biomass); no longer listed,GENUNITS,Biomass and industrial materials,2026-12-17
+WESTCBT1,other,liquid fuel (diesel); no longer listed,GENUNITS,Diesel oil,2026-12-17
+WOYWOY1,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+WYNDW,other,bioenergy (landfill gas); no longer listed,GENUNITS,Landfill biogas methane,2026-12-17
+REDBANK1,other,other solid fossil fuels (closed 2015),GENUNITS; Ceasing Registration sheet,Other solid fossil fuels,2026-12-17
+BELLBAY1,other,closed; fuel not recorded by AEMO,Ceasing Registration sheet (closed 2009),,2026-12-17
+BELLBAY2,other,closed; fuel not recorded by AEMO,Ceasing Registration sheet (closed 2009),,2026-12-17
