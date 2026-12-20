@@ -41,7 +41,7 @@ export function requestParts(request, url) {
 }
 
 const COLUMNS = ["ts", "ip", "country", "region", "city", "asn", "network", "user_agent", "referrer", "method", "route", "path", "query",
-  "tool", "arguments", "status", "outcome", "bytes", "ms", "question", "reading", "changed", "ai", "env", "test"];
+  "tool", "arguments", "status", "outcome", "bytes", "ms", "question", "reading", "changed", "ai", "env", "test", "error"];
 const INSERT = `INSERT INTO requests (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`;
 
 export async function writeRow(env, row) {

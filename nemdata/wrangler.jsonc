@@ -54,6 +54,14 @@
   // published. Processing is capped per run so a fault can't run up time (Workers Paid).
   "triggers": { "crons": ["2-59/5 * * * *"] },
   "limits": { "cpu_ms": 50 },
+  // Workers Logs: every request and timer run, with any error and its stack, kept 7 days in Cloudflare (private). About
+  // 2 to 3 million events a month at today's traffic, a few GB, inside the Workers Paid allowance (50 GB ingested a month).
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Alert emails (src/alertmail.js), from alerts@gencost2050.au only, through the gencost2050.au Email Routing setup to its
+  // verified destination address (kept in the private log database, not here).
+  "send_email": [
+    { "name": "ALERT_EMAIL", "allowed_sender_addresses": ["alerts@gencost2050.au"] }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   // The development site, nemdata-dev.gencost2050.au (Worker nemdata-dev): Workers Builds deploys the dev branch with
@@ -68,6 +76,11 @@
         { "pattern": "nemdata-dev.gencost2050.au", "custom_domain": true }
       ],
       "vars": { "SITE_ENV": "dev" },
+      "observability": { "enabled": true, "head_sampling_rate": 1 },
+      // Test alert emails only (src/alertmail.js refuses anything else on the development site).
+      "send_email": [
+        { "name": "ALERT_EMAIL", "allowed_sender_addresses": ["alerts@gencost2050.au"] }
+      ],
       "r2_buckets": [
         { "binding": "SITE", "bucket_name": "nemdata-site" },
         { "binding": "SITE_DEV", "bucket_name": "nemdata-site-dev" }

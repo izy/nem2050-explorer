@@ -149,7 +149,8 @@ class NotPublic(unittest.TestCase):
     def test_no_admin_email_team_or_audience_in_the_repository(self):
         text = (ROOT / "nemdata" / "src" / "admin.js").read_text() + (ROOT / "nemdata" / "wrangler.jsonc").read_text()
         self.assertNotIn("cloudflareaccess.com\"", text.replace("${team}", ""))
-        self.assertNotRegex(text, r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}", "no email address")
+        # The one address allowed is the site's own sender for alert emails (src/alertmail.js); where they go is kept out.
+        self.assertNotRegex(text.replace("alerts@gencost2050.au", ""), r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}", "no email address")
         self.assertNotRegex(text, r"\b[0-9a-f]{64}\b", "no audience tag")
 
 

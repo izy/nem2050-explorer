@@ -5,15 +5,19 @@ connection (/mcp) answer; reads the data site's alerts (/health/alerts: server o
 source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail.
 
 Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, assigned to the
-repository owner so GitHub emails them; the issue is commented on and closed when the alert clears, and stays open (no new
-emails) while it lasts. If this script itself breaks, the run fails, which emails too.
+repository owner; the issue is commented on and closed when the alert clears, and stays open (no new emails) while it lasts.
+The issue is the record. Each alert, and each clearing, is also sent as its own email ("ALERT: gencost2050.au: ..." or
+"Cleared: ...") from alerts@gencost2050.au, through the data site (nemdata/src/alertmail.js), which checks GitHub's signed
+identity token for this run before sending; no stored secret. If the email can't be sent the issue says so. If this script
+itself breaks, the run fails, which emails too.
 
 Every request carries the X-Nemdata-Test header and a nemdata- user agent, so the usage page counts it as ours.
 
     GITHUB_TOKEN=... GITHUB_REPOSITORY=izy/nem2050-explorer python3 -I scripts/monitor.py [--test KIND|all]
 
 --test opens and at once closes a "Test: ..." issue for each alert named (or all of them), going through the same
-checks with a page that can't answer, so each kind of email can be seen once. Standard library only.
+checks with a page that can't answer, and sends a "TEST ALERT" email for each, so each kind can be seen once. Run from the
+dev branch, the test email goes through the development site. Standard library only.
 """
 from __future__ import annotations
 
@@ -23,14 +27,16 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 MAIN, DATA = "https://gencost2050.au", "https://nemdata.gencost2050.au"
+DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend"]
+KINDS = ["main_site", "data_site", "mcp", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"]
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
     "data_site": "nemdata.gencost2050.au isn't answering",
@@ -40,6 +46,7 @@ TITLES = {
     "hot_source": "One source far above its normal use",
     "daily_update": "The daily data update failed",
     "ai_spend": "Make a chart's AI spending has passed US$5 this month",
+    "exceptions": "The data site's code failed (an uncaught error)",
 }
 
 
@@ -195,11 +202,54 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
             firing.append(d)
     except Exception as e:  # noqa: BLE001
         broken.append(f"The daily data update's runs couldn't be read: {e}")
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend"):
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"):
         if kind in t and not any(a["kind"] == kind for a in firing):
             firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": f"{DATA}/admin/usage" if kind != "daily_update" else
                            f"https://github.com/{repo}/actions/workflows/aemo-daily.yml"})
     return firing, broken
+
+
+def identity_token(audience: str) -> str | None:
+    """GitHub's signed identity token for this run (the workflow's id-token permission), for the data site to check."""
+    url, tok = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not url or not tok:
+        return None
+    req = urllib.request.Request(f"{url}&audience={urllib.parse.quote(audience, safe='')}", headers={"Authorization": f"bearer {tok}", "User-Agent": HEADERS["User-Agent"]})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())["value"]
+
+
+def email(state: str, alert: dict, issue: dict | None, post=None) -> tuple[bool, str]:
+    """Send the alert (state alert, cleared or test) as its own email through the data site. (sent, what happened)."""
+    ref = os.environ.get("GITHUB_REF", "")
+    base = DATA if ref == "refs/heads/main" else DEV_DATA if ref == "refs/heads/dev" else None
+    if not base:
+        return False, "no email: the monitor sends them only from the main branch (or tests from dev)"
+    endpoint = f"{base}/health/alert-email"
+    body = {"state": state, "kind": alert["kind"], "title": TITLES[alert["kind"]], "text": alert.get("text", ""), "page": alert.get("page", ""),
+            "issue": issue["number"] if issue else None, "issue_url": issue.get("html_url") if issue else None}
+    try:
+        if post:
+            return post(endpoint, body)
+        token = identity_token(endpoint)
+        if not token:
+            return False, "no email: no identity token for this run"
+        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="POST",
+                                     headers={**HEADERS, "Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return True, f"email sent: {json.loads(r.read()).get('subject')}"
+    except urllib.error.HTTPError as e:
+        return False, f"email not sent: HTTP {e.code} {e.read()[:200].decode(errors='replace')}"
+    except Exception as e:  # noqa: BLE001
+        return False, f"email not sent: {e}"
+
+
+def emailed(repo: str, token: str, state: str, alert: dict, issue: dict, post=None) -> None:
+    """Send the email; if it couldn't go, say so on the issue (the record) and in the run's log."""
+    sent, what = email(state, alert, issue, post)
+    print(f"{'' if sent else '::warning::'}{what}", flush=True)
+    if not sent:
+        gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": f"The alert email couldn't be sent ({what}). This issue is the record."})
 
 
 def main(argv=None) -> int:
@@ -218,6 +268,7 @@ def main(argv=None) -> int:
     if test_kinds:
         for alert in [f for f in firing if f["kind"] in test_kinds]:
             issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Test: {TITLES[alert['kind']]}", "body": body_for(alert, test=True), "assignees": [owner(repo)]})
+            emailed(repo, token, "test", alert, issue)
             gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": "Test over: closed."})
             gh("PATCH", f"/repos/{repo}/issues/{issue['number']}", token, {"state": "closed", "state_reason": "completed"})
             print(f"test alert {alert['kind']}: issue #{issue['number']} opened and closed", flush=True)
@@ -230,11 +281,14 @@ def main(argv=None) -> int:
             continue
         issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Alert: {TITLES[alert['kind']]}", "body": body_for(alert), "assignees": [owner(repo)]})
         print(f"::warning::alert {alert['kind']}: issue #{issue['number']}: {alert['text']}", flush=True)
+        emailed(repo, token, "alert", alert, issue)
     for kind, issue in open_now.items():
         if kind not in kinds_firing:
             gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": f"Cleared: the check passed at {now_words()}."})
             gh("PATCH", f"/repos/{repo}/issues/{issue['number']}", token, {"state": "closed", "state_reason": "completed"})
             print(f"cleared: {kind} (issue #{issue['number']} closed)", flush=True)
+            if kind in TITLES:
+                emailed(repo, token, "cleared", {"kind": kind, "text": f"The check passed at {now_words()}.", "page": ""}, issue)
     if not firing:
         print("all clear", flush=True)
     for b in broken:
