@@ -119,6 +119,29 @@ def weather_nuclear(book: dict, systems: dict) -> dict:
     return out
 
 
+def weather_wind(book: dict, systems: dict) -> dict:
+    """Each weather year's change with each wind build limit (batch P22): its solve with that limit at CSIRO's other
+    settings against the estimate for 2011's weather with the same limit, on both bases.
+    {"total": {"31200": {year: change}, ...}, "reported": ...}"""
+    out = {"total": {}, "reported": {}}
+    caps = sorted({float(sy["setting"]["wind_cap"]) for sy in systems.values()
+                   if sy["role"] == "stored" and weather_grid(sy) and set(sy.get("setting") or {}) == {"weather", "wind_cap"}})
+    for cap in caps:
+        ref = {"wind_cap": cap}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{cap:g}"
+        out["total"][k], out["reported"][k] = {}, {}
+        for sy in systems.values():
+            st = sy.get("setting") or {}
+            if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "wind_cap"} and float(st["wind_cap"]) == cap:
+                out["total"][k][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
+                out["reported"][k][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+    return out
+
+
 def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     """(price, change) points for one year: the published change at no carbon price, then each price at which
     that year was solved. (The page shows a year with a carbon price only once it is solved at every measured
@@ -132,11 +155,11 @@ def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
 
 
 def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported",
-                   at_nuclear: dict | None = None) -> float:
+                   at_nuclear: dict | None = None, at_wind: dict | None = None) -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
     published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
     price, and stays at the last one above it; with the first nuclear plants (and the rule), the change measured
-    with them."""
+    with them; with a wind build limit (and the rule, no nuclear), the change measured with that limit."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
@@ -144,6 +167,11 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     changes = changes if changes is not None else weather_changes()
     w0 = changes[y]
     c = setting.get("carbon")
+    wcap = setting.get("wind_cap")
+    if c is None and not setting.get("nuclear") and wcap is not None and at_wind:
+        ch = at_wind.get(basis, {}).get(f"{float(wcap):g}", {}).get(y)
+        if ch is not None:
+            return 1.0 + ch
     if c is None and setting.get("nuclear") and at_nuclear and y in at_nuclear.get(basis, {}):
         return 1.0 + at_nuclear[basis][y]
     if c is None or not at_carbon or not at_carbon.get("prices"):
@@ -282,8 +310,10 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
         return None, None, None
     wc = _weather_carbon_cached(book, systems) if setting.get("weather") and setting.get("carbon") is not None else None
     wn = _weather_nuclear_cached(book, systems) if setting.get("weather") and setting.get("nuclear") and setting.get("carbon") is None else None
-    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn)
-    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn)
+    ww = (_weather_wind_cached(book, systems) if setting.get("weather") and setting.get("wind_cap") is not None
+          and not setting.get("nuclear") and setting.get("carbon") is None else None)
+    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn, at_wind=ww)
+    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn, at_wind=ww)
     return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
 
 
@@ -295,6 +325,16 @@ def _weather_carbon_cached(book: dict, systems: dict) -> dict:
     if k not in _WC_CACHE:
         _WC_CACHE[k] = weather_carbon(book, systems)
     return _WC_CACHE[k]
+
+
+_WW_CACHE: dict = {}
+
+
+def _weather_wind_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WW_CACHE:
+        _WW_CACHE[k] = weather_wind(book, systems)
+    return _WW_CACHE[k]
 
 
 _WN_CACHE: dict = {}
@@ -592,6 +632,7 @@ def cmd_page(args) -> int:
         "weather": weather_changes(),
         "weather_carbon": weather_carbon(book, data["systems"]),
         "weather_nuclear": weather_nuclear(book, data["systems"]),
+        "weather_wind": weather_wind(book, data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }

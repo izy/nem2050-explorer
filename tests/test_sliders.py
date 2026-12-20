@@ -120,6 +120,8 @@ class Estimator(unittest.TestCase):
                      for y in ("2012", "2013", "2019", "2025") for c in (None, 0.0, 25.0, 50.0, 100.0, 150.0)]
         # And with the first nuclear plants (each year's change measured with them).
         settings += [{"weather": y, "nuclear": n} | ({"rate": 0.05} if n == "low" else {}) for y in ("2012", "2017", "2025") for n in ("csiro", "low", "high")]
+        # And with a wind build limit (each year's change measured with each limit).
+        settings += [{"weather": y, "wind_cap": w} | ({"rate": 0.05} if y == "2017" else {}) for y in ("2012", "2017", "2025") for w in (31200.0, 36000.0)]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
               "console.log(JSON.stringify(S.map((s) => api.estimateReported(D, s))));")
         out = subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(page), json.dumps(settings)],
@@ -139,6 +141,7 @@ class Estimator(unittest.TestCase):
         self.assertEqual(set(page["systems"]), stored)
         self.assertEqual(page["weather_carbon"], se.weather_carbon(self.book, self.systems))
         self.assertEqual(page["weather_nuclear"], se.weather_nuclear(self.book, self.systems))
+        self.assertEqual(page["weather_wind"], se.weather_wind(self.book, self.systems))
         self.assertEqual(page["base_objective"], self.systems["base"]["objective"])
 
 
