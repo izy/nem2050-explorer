@@ -32,6 +32,8 @@ ins.run(at(4), "203.0.113.1", "AU", "Queensland", "Brisbane", 1221, "Telstra", "
   "=HYPERLINK(\"x\") <script>alert(1)</script> prices in sa", JSON.stringify({ choices: { measure: "price", regions: ["sa"] }, refused: null }), 0, 0);
 ins.run(at(4), "203.0.113.1", "AU", "Queensland", "Brisbane", 1221, "Telstra", "Mozilla", "chart", "/log/chart", null, 204, "answered",
   "wind curtailed", JSON.stringify({ choices: {}, refused: "curtailment" }), 0, 0);
+db.prepare("INSERT INTO requests (ts, ip, country, city, user_agent, route, path, status, outcome, question, reading, changed, ai, test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  .run(at(5), "203.0.113.7", "AU", "Brisbane", "Mozilla", "chart", "/log/chart", 204, "answered", "our own question about wind", JSON.stringify({ choices: { measure: "fuel", regions: ["qld"] }, refused: null }), 0, 0, 1);
 ins.run(at(24 * 30), "192.0.2.5", "NZ", "", "Auckland", 9500, "Old", "Mozilla", "page", "/old", null, 200, "answered", null, null, null, null);
 
 // A made-up Access team key, and tokens signed with it.
@@ -116,6 +118,8 @@ class Admin(unittest.TestCase):
         self.assertIn("203.0.113.1", p["body"])
         self.assertIn("Claude-User", p["body"])
         self.assertIn("refused: curtailment", p["body"])
+        self.assertIn("our own question about wind", p["body"], "our questions are listed, marked as ours")
+        self.assertIn("Not ours: 2 questions read", p["body"])
         self.assertIn("price · sa", p["body"])
         self.assertNotIn("/old", p["body"], "outside the range")
         self.assertIn('name="viewport"', p["body"])
@@ -128,8 +132,9 @@ class Admin(unittest.TestCase):
         self.assertTrue(c["type"].startswith("text/csv"))
         self.assertIn("attachment", c["disposition"])
         lines = c["body"].strip().split("\r\n")
-        self.assertEqual(lines[0], "time,question,read_as,changed,ai,place")
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0], "time,question,read_as,changed,ai,ours,place")
+        self.assertEqual(len(lines), 4, "ours are listed too, marked")
+        self.assertTrue(any("our own question about wind" in l and "yes (checks (test header))" in l for l in lines))
         self.assertTrue(any(l.startswith('2026-12-19 16:00,"\'=HYPERLINK') for l in lines), "a formula can't run in a spreadsheet")
         self.assertIn("203.0.113.1", self.r["csvAddresses"]["body"])
 

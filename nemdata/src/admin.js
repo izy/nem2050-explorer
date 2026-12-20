@@ -91,7 +91,8 @@ const SECTIONS = [
   ["pages", "Pages (not ours)", `SELECT path, COUNT(*) AS views, COUNT(DISTINCT ip) AS addresses, SUM(who = 'visitor') AS by_visitors FROM ${T} WHERE ${NOT_OURS} AND route = 'page' GROUP BY path ORDER BY views DESC LIMIT 50`],
   ["data", "Data files (not ours)", `SELECT path, COUNT(*) AS requests, COUNT(DISTINCT ip) AS addresses, SUM(status = 404) AS not_found, coalesce(SUM(bytes), 0) AS bytes FROM ${T} WHERE ${NOT_OURS} AND route = 'data' GROUP BY path ORDER BY requests DESC LIMIT 50`],
   ["tools", "AI connection tools (not ours)", `SELECT coalesce(via, 'not named') AS via, coalesce(tool, '(none)') AS tool, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses, SUM(outcome = 'refused') AS refused, SUM(outcome = 'tool_error') AS tool_errors, SUM(outcome = 'error') AS errors FROM ${T} WHERE ${NOT_OURS} AND route = 'mcp' GROUP BY via, tool ORDER BY calls DESC`],
-  ["questions", "Make a chart questions (not ours)", `SELECT ts, question, reading, changed, ai, coalesce(via, '') AS via, country, city FROM ${T} WHERE ${NOT_OURS} AND route = 'chart' ORDER BY ts DESC LIMIT 300`],
+  // Every question, ours included and marked: they show what people ask, to improve the page (Isaac, 20 Dec 2:39 pm).
+  ["questions", "Make a chart questions (everyone; ours marked)", `SELECT ts, question, reading, changed, ai, coalesce(via, '') AS via, country, city, CASE WHEN who = 'ours' THEN coalesce(ours_label, 'ours') ELSE '' END AS ours FROM ${T} WHERE route = 'chart' ORDER BY ts DESC LIMIT 500`],
   ["addresses", "Busiest addresses (not ours)", `SELECT ${SOURCE} AS source, ip AS address, max(network) AS network, max(country) AS country, max(city) AS city, COUNT(*) AS calls, SUM(route = 'mcp') AS mcp, SUM(status = 429) AS refused, min(ts) AS first, max(ts) AS last FROM ${T} WHERE ${NOT_OURS} GROUP BY ip ORDER BY calls DESC LIMIT 40`],
   ["errors", "Errors and refusals (not ours)", `SELECT status, outcome, route, path, ${SOURCE} AS source, COUNT(*) AS calls, max(ts) AS last FROM ${T} WHERE ${NOT_OURS} AND (status >= 400 OR outcome = 'tool_error') GROUP BY status, outcome, route, path, source ORDER BY calls DESC LIMIT 60`],
   ["networks", "Networks (not ours)", `SELECT coalesce(network, '?') AS network, asn, ${SOURCE} AS source, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY network, asn, source ORDER BY calls DESC LIMIT 40`],
@@ -118,7 +119,7 @@ function range(url, now) {
 }
 
 function shape(key, list) {
-  if (key === "questions") return list.map((r) => ({ time: nemTime(r.ts), question: r.question, read_as: readAs(r.reading), changed: r.changed ? "yes" : "", ai: r.ai ? "yes" : "", place: r.via || [r.city, r.country].filter(Boolean).join(", ") }));
+  if (key === "questions") return list.map((r) => ({ time: nemTime(r.ts), question: r.question, read_as: readAs(r.reading), changed: r.changed ? "yes" : "", ai: r.ai ? "yes" : "", ours: r.ours ? `yes (${r.ours})` : "", place: r.via || [r.city, r.country].filter(Boolean).join(", ") }));
   if (key === "addresses" || key === "ours") return list.map((r) => ({ ...r, first: nemTime(r.first), last: nemTime(r.last) }));
   if (key === "errors") return list.map((r) => ({ ...r, last: nemTime(r.last) }));
   return list;
@@ -185,13 +186,14 @@ export async function serveAdmin(request, env, now = Date.now()) {
   let spend = { usd: 0, calls: 0 };
   try { spend = (await env.LOG.prepare("SELECT usd, calls FROM ai_spend WHERE month = ?1").bind(month).first()) || spend; } catch { /* no table yet */ }
   const qs = got.questions || [];
-  const asked = qs.filter((x) => !x.changed).length, changed = qs.filter((x) => x.changed).length;
-  const refusedQ = qs.filter((x) => x.read_as.startsWith("refused")).length;
-  const misses = qs.filter((x) => x.changed || x.read_as === "refused: no measure");
+  const theirs = qs.filter((x) => !x.ours);
+  const asked = theirs.filter((x) => !x.changed).length, changed = theirs.filter((x) => x.changed).length;
+  const refusedQ = theirs.filter((x) => x.read_as.startsWith("refused")).length;
+  const misses = theirs.filter((x) => x.changed || x.read_as === "refused: no measure");
   const sections = SECTIONS.map(([k, title]) => {
     if (k !== "questions") return table(k, title, got[k], q);
-    const lead = `<p>${num(asked)} questions read; ${num(changed)} changed by the visitor afterwards; ${num(refusedQ)} refused (outside the NEM, something the page can't chart, or no measure). `
-      + `The rules' misses (changed afterwards, or no measure found): ${num(misses.length)}.</p>`;
+    const lead = `<p>Not ours: ${num(asked)} questions read; ${num(changed)} changed by the visitor afterwards; ${num(refusedQ)} refused (outside the NEM, something the page can't chart, or no measure). `
+      + `The rules' misses (changed afterwards, or no measure found): ${num(misses.length)}. Ours, also listed below: ${num(qs.length - theirs.length)}.</p>`;
     return table(k, title, qs, q).replace("</h2>", `</h2>${lead}`);
   });
   const html = `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
