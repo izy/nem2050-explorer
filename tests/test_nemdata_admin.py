@@ -79,6 +79,9 @@ const out = {
   csvAddresses: await get("/admin/usage.csv?section=addresses&from=2026-12-13&to=2026-12-19", good),
   badSection: await get("/admin/usage.csv?section=everything", good),
 };
+// One query failing (here the addresses section and the 24-hour summary) shows as such; the rest of the page still comes.
+const flaky = { prepare(sql) { if (sql.includes("GROUP BY ip ORDER BY calls DESC LIMIT 40") || sql.includes("AS visitor_pages")) { const st = { bind() { return st; }, async all() { throw new Error("D1_ERROR: overloaded"); }, async first() { throw new Error("D1_ERROR: overloaded"); } }; return st; } return LOGW.prepare(sql); } };
+out.flaky = await get("/admin/usage?from=2026-12-13&to=2026-12-19", good, { ...secrets, LOG: flaky, USAGE, ASSETS });
 out.certFetches = certFetches;
 out.points = points.length; out.logged = logged.length;
 process.stdout.write(JSON.stringify(out));
@@ -94,6 +97,13 @@ class Admin(unittest.TestCase):
         if run.returncode:
             raise AssertionError(run.stderr)
         cls.r = json.loads(run.stdout)
+
+    def test_one_failed_query_doesnt_take_the_page_down(self):
+        f = self.r["flaky"]
+        self.assertEqual(f["status"], 200)
+        self.assertIn("Couldn't load this part: D1_ERROR: overloaded", f["body"])
+        self.assertEqual(f["body"].count("Couldn't load this part"), 2, "the addresses section and the 24-hour summary")
+        self.assertIn("Calls by day (not ours)", f["body"], "the other sections still come")
 
     def test_refused_without_a_valid_token_for_the_one_email(self):
         for k in ("none", "noSecrets", "wrongAud", "wrongIss", "wrongEmail", "expired", "otherKey", "unknownKid", "noneAlg", "tampered", "badSection"):
