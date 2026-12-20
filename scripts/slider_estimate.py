@@ -102,6 +102,23 @@ def weather_carbon(book: dict, systems: dict) -> dict:
     return out
 
 
+def weather_nuclear(book: dict, systems: dict) -> dict:
+    """Each weather year's change with the first nuclear plants built (batch P21): its solve with nuclear at CSIRO's
+    settings against the estimate for 2011's weather with the same, on both bases. {"total": {year: change}, ...}"""
+    ref = {"nuclear": "csiro"}
+    out = {"total": {}, "reported": {}}
+    ref_total, which = estimate(book, systems, ref)
+    if which is None:
+        return out
+    ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+    for sy in systems.values():
+        st = sy.get("setting") or {}
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "nuclear"} and st["nuclear"] == "csiro":
+            out["total"][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
+            out["reported"][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+    return out
+
+
 def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     """(price, change) points for one year: the published change at no carbon price, then each price at which
     that year was solved. (The page shows a year with a carbon price only once it is solved at every measured
@@ -114,10 +131,12 @@ def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     return pts
 
 
-def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported") -> float:
+def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported",
+                   at_nuclear: dict | None = None) -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
     published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
-    price, and stays at the last one above it."""
+    price, and stays at the last one above it; with the first nuclear plants (and the rule), the change measured
+    with them."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
@@ -125,6 +144,8 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     changes = changes if changes is not None else weather_changes()
     w0 = changes[y]
     c = setting.get("carbon")
+    if c is None and setting.get("nuclear") and at_nuclear and y in at_nuclear.get(basis, {}):
+        return 1.0 + at_nuclear[basis][y]
     if c is None or not at_carbon or not at_carbon.get("prices"):
         return 1.0 + w0
     pts = weather_points(y, w0, at_carbon, basis)
@@ -260,8 +281,9 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
     if which is None:  # no stored grid stands under this wind limit
         return None, None, None
     wc = _weather_carbon_cached(book, systems) if setting.get("weather") and setting.get("carbon") is not None else None
-    f_total = weather_factor(setting, at_carbon=wc, basis="total")
-    f_rep = weather_factor(setting, at_carbon=wc, basis="reported")
+    wn = _weather_nuclear_cached(book, systems) if setting.get("weather") and setting.get("nuclear") and setting.get("carbon") is None else None
+    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn)
+    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn)
     return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
 
 
@@ -273,6 +295,16 @@ def _weather_carbon_cached(book: dict, systems: dict) -> dict:
     if k not in _WC_CACHE:
         _WC_CACHE[k] = weather_carbon(book, systems)
     return _WC_CACHE[k]
+
+
+_WN_CACHE: dict = {}
+
+
+def _weather_nuclear_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WN_CACHE:
+        _WN_CACHE[k] = weather_nuclear(book, systems)
+    return _WN_CACHE[k]
 
 
 def load():
@@ -559,6 +591,7 @@ def cmd_page(args) -> int:
         "real_world": real_world_marks(),
         "weather": weather_changes(),
         "weather_carbon": weather_carbon(book, data["systems"]),
+        "weather_nuclear": weather_nuclear(book, data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }

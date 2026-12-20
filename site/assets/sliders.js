@@ -104,14 +104,17 @@
 
   // A carbon price with a weather year that wasn't solved at every measured price: still being checked.
   function weatherMeasured(D, s) {
-    if (!s.weather || s.weather === "2011" || s.carbon == null) return true;
+    if (!s.weather || s.weather === "2011") return true;
+    // With the first nuclear plants (and CSIRO's rule): the year's change measured with them (batch P21).
+    if (s.carbon == null) return !s.nuclear || !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null);
     const wc = D.weather_carbon;
     return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
   function weatherFactor(D, s, basis) {
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
-    const w0 = D.weather[s.weather], wc = D.weather_carbon;
+    const w0 = D.weather[s.weather], wc = D.weather_carbon, wn = D.weather_nuclear;
+    if (s.carbon == null && s.nuclear && wn && (wn[basis || "reported"] || {})[s.weather] != null) return 1 + wn[basis || "reported"][s.weather];
     if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
     const pts = weatherPoints(D, s.weather, basis || "reported");
     const c = s.carbon, last = pts[pts.length - 1];

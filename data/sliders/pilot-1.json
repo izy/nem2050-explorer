@@ -622,13 +622,13 @@
     "C08:2022_nuc",
     "C08:2023_nuc",
     "C08:2024_nuc",
-    "C08:2025_nuc"
+    "C08:2025_nuc",
+    "C08:2019_nuc"
    ],
    "held_back": [
     "C08:2023_nuc_r5",
     "C08:2014_nuc_r10"
-   ],
-   "note": "C08:2019_nuc moves to stored when this batch is collected"
+   ]
   },
   "batch_p22": {
    "about": "Slider batch P22 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with onshore wind held to 1.3 and to 1.5 GW a year, and two more held back, for the wind build pace and weather year sliders together",
@@ -3240,12 +3240,12 @@
   },
   "C08:2019_nuc": {
    "set": "S2",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "nuclear": "csiro"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P21)"
   },
   "C08:2015_nuc_r5": {
    "set": "S2",
