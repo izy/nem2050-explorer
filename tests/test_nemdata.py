@@ -122,10 +122,9 @@ class Pages(unittest.TestCase):
                                                    "publish.html", "record.html", "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
-            # Make a chart, Data for developers and Corrections stay out of search results and unlinked until launch; every other page is open to them.
-            if p.name in ("chart.html", "developers.html", "corrections.html"):
+            # Corrections is linked from every footer but stays out of search results; every other page is open to them.
+            if p.name == "corrections.html":
                 self.assertIn('<meta name="robots" content="noindex">', html)
-                self.assertNotIn(f'href="/{p.stem}"', "".join(q.read_text(encoding="utf-8") for q in pages if q.name != p.name), "not linked until launch")
             else:
                 self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
@@ -169,14 +168,16 @@ class Pages(unittest.TestCase):
         """One menu on both sites (scripts/shared_chrome.py): the 2050 site's four items and Today's grid, here the current one,
         with today's grid's own row under it."""
         menu = ['href="https://gencost2050.au/"', 'href="https://gencost2050.au/sliders.html"', 'href="https://gencost2050.au/reality-check.html"',
-                'href="https://nemdata.gencost2050.au/"', 'href="https://gencost2050.au/#about"']
-        labels = ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "About"]
+                'href="https://nemdata.gencost2050.au/"', 'href="https://nemdata.gencost2050.au/chart"', 'href="https://nemdata.gencost2050.au/developers"',
+                'href="https://gencost2050.au/#about"']
+        labels = ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "Make a chart", "Data for developers", "About"]
+        current = {"chart.html": "Make a chart", "developers.html": "Data for developers"}
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
             self.assertEqual(re.findall(r'href="[^"]*"', nav), menu, p.name)
             self.assertEqual(re.findall(r'>([^<>]+)</a>', nav), labels, p.name)
-            self.assertEqual(re.findall(r'<a [^>]*aria-current="page">([^<]+)</a>', nav), ["Today's grid"], p.name)
+            self.assertEqual(re.findall(r'<a [^>]*aria-current="page">([^<]+)</a>', nav), [current.get(p.name, "Today's grid")], p.name)
             grid = html[html.index('<nav class="grid-nav"'):]
             grid = grid[:grid.index("</nav>")]
             self.assertEqual(re.findall(r'>([^<>]+)</a>', grid), ["Right now", "Prices", "Power flows", "Bids", "What's built"], p.name)
@@ -189,6 +190,8 @@ class Pages(unittest.TestCase):
             html = p.read_text(encoding="utf-8")
             foot = html[html.index('<footer class="site-footer">'):html.index("</footer>")]
             self.assertIn('href="mailto:corrections@gencost2050.au"', foot, p.name)
+            self.assertIn('Past fixes: <a href="https://nemdata.gencost2050.au/corrections">Corrections</a>.', foot, p.name)
+            self.assertIn('<a href="https://gencost2050.au/#about">About</a>', foot, p.name)
             self.assertIn('<p class="updated" id="updated" data-src="/data/status.json" data-audit="/data/audit/latest.json"></p>', foot, p.name)
             self.assertIn("not affiliated with or endorsed by CSIRO or AEMO", foot, p.name)
             head = html[:html.index("</head>")]
@@ -331,7 +334,7 @@ process.stdout.write(JSON.stringify([
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
         self.assertEqual(dev.count("<li><code>"), 8, "the eight tools, a line each")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
-        self.assertIn('href="/data/version.json"', html, "the file list, until Data for developers is linked at launch")
+        self.assertIn('href="/developers"', html, "the file list is on Data for developers")
         for words in ("raw tables", "Bids", "no cookies", "120 requests a minute", "CC BY 4.0", "taken down"):
             self.assertIn(words, html)
         for page in ("developers.html", "publish.html", "corrections.html"):
@@ -698,8 +701,8 @@ for (const [name, path] of [["finished", "/data/bids/unit/bw01/2014-08.json"], [
   const head = await call(path, "HEAD");
   caching[name] = { first: [first.status, first.cache, first.etag, first.body], again: [again.status, again.body],
     fresh: [fresh.status, fresh.body, fresh.cache, fresh.etag], weak: weak.status, stale: [stale.status, stale.body], head: [head.status, head.body],
-    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path + "?edge=2-0"),
-    edgeCache: (edgeStore.get("https://nemdata.test" + path + "?edge=2-0") || { headers: new Headers() }).headers.get("Cache-Control") };
+    bucketReads: asked.filter((k) => k === key).length - n0, kept: edgeStore.has("https://nemdata.test" + path + "?edge=3-0"),
+    edgeCache: (edgeStore.get("https://nemdata.test" + path + "?edge=3-0") || { headers: new Headers() }).headers.get("Cache-Control") };
 }
 process.stdout.write(JSON.stringify({ results, unbound, asked, passed, deep: dataKey("/data/" + "a/".repeat(7) + "b.json"),
   origins, limited, otherAddress: other.status, askedWhileLimited, live, caching, thisMonth }));
@@ -795,13 +798,10 @@ class Routes(unittest.TestCase):
     def test_no_bucket_yet_means_404(self):
         self.assertEqual(self.r["unbound"]["status"], 404)
 
-    def test_cross_site_header_for_our_two_sites_only(self):
+    def test_any_site_may_read_the_files(self):
+        # Open to other sites since launch (20 Dec 2026): the same header for every origin, so nothing varies by it.
         o = self.r["origins"]
-        self.assertEqual(o["explorer"]["acao"], "https://gencost2050.au")
-        self.assertEqual(o["itself"]["acao"], "https://nemdata.gencost2050.au")
-        self.assertIsNone(o["other"]["acao"])
-        self.assertIsNone(o["lookalike"]["acao"])
-        self.assertEqual({v["vary"] for v in o.values()}, {"Origin"})
+        self.assertEqual({v["acao"] for v in o.values()}, {"*"})
 
     def test_live_figures_never_cached_and_old_ones_withheld(self):
         x = self.r["live"]

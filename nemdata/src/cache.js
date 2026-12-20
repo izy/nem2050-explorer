@@ -7,7 +7,7 @@
 // generation reads them afresh. How stale the generation itself can be: see generation() below.
 
 // Raising this drops every edge copy at once, for a change in how files are kept rather than in the data.
-export const EDGE_VERSION = 2;
+export const EDGE_VERSION = 3;
 
 // Today's date in NEM time (AEST, no daylight saving), as YYYY-MM-DD.
 export const nemDate = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);

@@ -310,3 +310,7 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .checklist { padding-left: 1.2em; }
 .checklist .failed { color: #f5b841; }
 .corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }
+
+/* The front page's links to Make a chart and Data for developers. */
+.morelist { padding-left: 1.2em; margin: 0 0 8px; max-width: 72ch; }
+.morelist li a { display: inline-flex; align-items: center; min-height: 44px; }

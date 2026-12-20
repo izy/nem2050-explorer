@@ -78,10 +78,9 @@ function readOnly(request) {
   return request.method === "GET" || request.method === "HEAD";
 }
 
-// The cross-site header, for our own two sites only.
-function crossSite(request) {
-  const origin = request.headers.get("Origin");
-  return origin && ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
+// The cross-site header: any site may read the files (open since launch, 20 Dec 2026).
+function crossSite() {
+  return { "Access-Control-Allow-Origin": "*" };
 }
 
 export { cachePolicy, fileMonth, EDGE_VERSION } from "./cache.js";
