@@ -1,0 +1,67 @@
+# Builds the data site's files from the dev branch's code into the development bucket, nemdata-site-dev, which the
+# development site (nemdata-dev.gencost2050.au) reads before production's copy. A change to how figures are worked
+# out is built here first, audited, checked on the development site, and copied to production only with a release.
+# The code comes from dev; NEMDATA_TARGET=development makes every write go to nemdata-site-dev (reads fall back to
+# production's bucket: scripts/display/build.py, Overlay), so this never changes what production serves. Started by
+# hand only. The keys are in the aemo-data environment, which only main may use, so this file lives on main. The log
+# shows counts, months and sizes, never AEMO's figures, because this repository is public.
+name: display-dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "bids (scripts/display_bids.py: bids, --stats, --setters, --record, --audit ...) or build (scripts/display_build.py: day files)"
+        required: true
+        default: bids
+      args:
+        description: "Its options, e.g. --months recent, --stats --months all, --setters --months all, --audit full"
+        required: true
+        default: "--months recent"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: display-dev
+      cancel-in-progress: false
+    environment: aemo-data
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Build from dev into nemdata-site-dev
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          NEMDATA_TARGET: development
+          SCRIPT: ${{ inputs.script }}
+          ARGS: ${{ inputs.args }}
+        run: |
+          case "$SCRIPT" in bids|build) ;; *) echo "script: bids or build"; exit 1;; esac
+          [[ "$ARGS" =~ ^(--[a-z]+( [A-Za-z0-9.,_-]+)?)( --[a-z]+( [A-Za-z0-9.,_-]+)?)*$ ]] || { echo "args: options such as --months recent"; exit 1; }
+          grep -q 'DEV_SITE_BUCKET = "nemdata-site-dev"' scripts/display/build.py || { echo "the dev branch has no development bucket yet"; exit 1; }
+          # shellcheck disable=SC2086
+          python3 -I "scripts/display_${SCRIPT}.py" $ARGS --store "$RUNNER_TEMP/store" --out dev-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: display-dev-record
+          path: dev-out/
+          retention-days: 14
+          if-no-files-found: ignore
