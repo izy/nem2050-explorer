@@ -142,25 +142,26 @@ def weather_wind(book: dict, systems: dict) -> dict:
     return out
 
 
-BOTH_AT = 100.0  # the carbon price at which every weather year was solved with the first nuclear plants (batch P23)
-
-
 def weather_both(book: dict, systems: dict) -> dict:
-    """Each weather year's change with both a carbon price and the first nuclear plants (batch P23): its solve with
-    nuclear at CSIRO's settings and a $100 carbon price against the estimate for 2011's weather with the same, on
-    both bases. {"at": 100, "total": {year: change}, "reported": ...}"""
-    ref = {"nuclear": "csiro", "carbon": BOTH_AT}
-    out = {"at": BOTH_AT, "total": {}, "reported": {}}
-    ref_total, which = estimate(book, systems, ref)
-    if which is None:
-        return out
-    ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+    """Each weather year's change with both a carbon price and the first nuclear plants (batches P23 and on), at every
+    price where that year was solved with nuclear at CSIRO's settings: its solve against the estimate for 2011's
+    weather with the same, on both bases. {"prices": [...], "total": {price: {year: change}}, "reported": ...}"""
+    by_price: dict = {}
     for sy in systems.values():
         st = sy.get("setting") or {}
-        if (sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "nuclear", "carbon"}
-                and st["nuclear"] == "csiro" and float(st["carbon"]) == BOTH_AT):
-            out["total"][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
-            out["reported"][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "nuclear", "carbon"} and st["nuclear"] == "csiro":
+            by_price.setdefault(float(st["carbon"]), []).append(sy)
+    out = {"prices": [], "total": {}, "reported": {}}
+    for price in sorted(by_price):
+        ref = {"nuclear": "csiro", "carbon": price}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{price:g}"
+        out["prices"].append(price)
+        out["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
+        out["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
     return out
 
 
@@ -176,14 +177,24 @@ def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     return pts
 
 
+def _through(c: float, pts: list) -> float:
+    """1 + the change at carbon price c, on straight lines through (price, change) points, held at the last."""
+    if c >= pts[-1][0]:
+        return 1.0 + pts[-1][1]
+    for (p0, v0), (p1, v1) in zip(pts, pts[1:]):
+        if c <= p1:
+            return 1.0 + v0 + (v1 - v0) * (c - p0) / (p1 - p0)
+    return 1.0 + pts[-1][1]
+
+
 def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported",
                    at_nuclear: dict | None = None, at_wind: dict | None = None, at_both: dict | None = None) -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
     published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
     price, and stays at the last one above it; with the first nuclear plants (and the rule), the change measured
     with them; with a wind build limit (and the rule, no nuclear), the change measured with that limit; with both a
-    carbon price and nuclear, a straight line from the change with nuclear alone to the change measured with both
-    at $100, held there above it."""
+    carbon price and nuclear, straight lines from the change with nuclear alone through the changes measured with
+    both at each solved price, held at the last above it."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
@@ -193,10 +204,8 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     c = setting.get("carbon")
     wcap = setting.get("wind_cap")
     if c is not None and setting.get("nuclear"):
-        if at_both and at_nuclear and y in at_both.get(basis, {}) and y in at_nuclear.get(basis, {}):
-            t = min(float(c), at_both["at"]) / at_both["at"]
-            w_n = at_nuclear[basis][y]
-            return 1.0 + w_n + (at_both[basis][y] - w_n) * t
+        if at_both and at_both.get("prices") and at_nuclear and y in at_nuclear.get(basis, {}):
+            return _through(float(c), weather_points(y, at_nuclear[basis][y], at_both, basis))
         return 1.0 + w0
     if c is None and not setting.get("nuclear") and wcap is not None and at_wind:
         ch = at_wind.get(basis, {}).get(f"{float(wcap):g}", {}).get(y)
