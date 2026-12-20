@@ -31,10 +31,26 @@ export function markDev(res) {
 // The production bucket, read-only, with the development bucket in front of it: a file built into nemdata-site-dev
 // (a change to how figures are worked out, before the audit passes) is read first; everything else comes from
 // production. Every way of writing throws, so development can never change what production serves.
+// generation.json is the exception: when both buckets have one, the development site's is the two together, so it moves
+// on when either does (a production update as well as a development build), and edge copies are never stale.
 export function devBucket(prod, dev) {
   const refuse = async () => { throw new Error("The development site never writes to the bucket."); };
   return {
     async get(key, options) {
+      if (key === "generation.json" && dev) {
+        const [d, p] = await Promise.all([dev.get(key), prod.get(key)]);
+        if (d && p) {
+          let a = {}, b = {};
+          try { a = JSON.parse(await d.text()); } catch { a = {}; }
+          try { b = JSON.parse(await p.text()); } catch { b = {}; }
+          const text = JSON.stringify({ ...b, generation: `${b.generation || "0"}+dev.${a.generation || "0"}`,
+            note: "The development site's data generation: production's, then the development bucket's." }) + "\n";
+          return { text: async () => text, json: async () => JSON.parse(text), body: new Response(text).body, size: text.length,
+            httpEtag: `"gen-${text.length}-${(b.generation || "0")}-${a.generation || "0"}"`.replace(/[^\w"+.-]/g, ""),
+            writeHttpMetadata(h) { (h.set ? h.set.bind(h) : (k, v) => { h[k] = v; })("Content-Type", "application/json; charset=utf-8"); } };
+        }
+        return d || p;
+      }
       if (dev) { const o = await dev.get(key, options); if (o) return o; }
       return prod.get(key, options);
     },
