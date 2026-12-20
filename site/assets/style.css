@@ -671,4 +671,7 @@ details.rc-card > summary .rc-verdict { margin: 0 0 4px 18px; }
   .wrap { max-width: 1520px; }
   h1 { font-size: 3rem; max-width: 30ch; }
   .credits li, .site-footer p, .tnote, .ask-eg, .ask-note, .sl-help { max-width: 72ch; }
+  /* The menu on one line beside the name, spaced as on the data site, so the shared header lines up. */
+  .brand { white-space: nowrap; }
+  .site-nav ul { gap: 6px 32px; }
 }
