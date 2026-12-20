@@ -23377,6 +23377,46 @@
       "fossil_share": "off",
       "carbon_price": 300.0
      }
+    },
+    "price_38": {
+     "label": "Carbon price 38 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 38 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-21"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 38.0
+     }
+    },
+    "price_139": {
+     "label": "Carbon price 139 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "A carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 139 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "removes a limit (can lower cost) and adds a charge (can raise it)",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-21"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 139.0
+     }
     }
    }
   }

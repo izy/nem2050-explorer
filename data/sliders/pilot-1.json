@@ -786,6 +786,14 @@
     "C19:wind_1_5_w2014_price_75"
    ],
    "note": "C19:wind_1_3_w2019_price_50 moves to stored when this batch is collected"
+  },
+  "batch_p27": {
+   "about": "Slider batch P27 (21 December 2026, standard tolerance): carbon prices of $38 and $139 a tonne, where the carbon slider's real-world marks sit (generic ACCUs and EU allowances)",
+   "stored": [
+    "C20:price_38",
+    "C20:price_139"
+   ],
+   "held_back": []
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -4853,6 +4861,22 @@
     "carbon": 75.0
    },
    "source": "batch P26"
+  },
+  "C20:price_38": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 38.0
+   },
+   "source": "batch P27"
+  },
+  "C20:price_139": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 139.0
+   },
+   "source": "batch P27"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
