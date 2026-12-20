@@ -737,7 +737,9 @@ async function handle(env, msg, now, note, ctx, modern) {
       const p = msg.params || {};
       if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}. Tools: ${TOOLS.map((t) => t.name).join(", ")}.`);
       if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
-      return reply(await callTool(env, p.name, p.arguments, now, ctx, note || {}));
+      const result = await callTool(env, p.name, p.arguments, now, ctx, note || {});
+      if (note && result && result.isError) note.toolError = true;  // logged as outcome tool_error (the usage page, the alerts)
+      return reply(result);
     }
     case "resources/list": return reply({ resources: [] });
     case "prompts/list": return reply({ prompts: [] });

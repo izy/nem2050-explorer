@@ -23,7 +23,7 @@ TOL = {"mw": 0.051, "price": 0.0051, "target": 0.051}
 
 
 def fetch(path: str) -> dict:
-    req = urllib.request.Request(SITE + path, headers={"User-Agent": UA})
+    req = urllib.request.Request(SITE + path, headers={"User-Agent": UA, "X-Nemdata-Test": "bids-check"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)
 

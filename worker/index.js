@@ -5,7 +5,9 @@
 //   6:41 am Brisbane (20:41 UTC)   aemo-daily, the daily AEMO data update;
 //   9:17 am Brisbane (23:17 UTC)   aemo-watchdog, which checks that update completed and the data site's
 //                                  live panel is updating;
-//   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone.
+//   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone;
+//   every 10 minutes (4, 14 ... 54) monitor, the outside check of both sites and the AI connection, which opens an
+//                                  alert issue (an email to the owner) for anything wrong.
 //
 // The token is a fine-grained GitHub token for this repository only, with Actions read and write and
 // nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
@@ -21,6 +23,7 @@ export const WORKFLOWS = {
   "41 20 * * *": "aemo-daily.yml",
   "17 23 * * *": "aemo-watchdog.yml",
   "47 */2 * * *": ["aemo-watchdog.yml", { live_only: "true" }],
+  "4-59/10 * * * *": "monitor.yml",
 };
 
 export default {

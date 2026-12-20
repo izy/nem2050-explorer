@@ -1,0 +1,122 @@
+// Who a logged request came from, worked out when the private usage page or a summary reads the log (so a new rule
+// applies to old rows too), and the alerts and daily summary built on it.
+//
+//   ours     our own test tools (nemdata-* and nem2050-* user agents), anything sent with the X-Nemdata-Test header
+//            (every chat's checks and every workflow send it; the log's test column), and the private list in the
+//            log database's known_sources table: our addresses and the windows of past benchmark runs. That list
+//            is kept only in the database, never here.
+//   ai       a request through an AI service, named: via Claude, via Grok Bot, via Grok's sandbox, via ChatGPT ...
+//   search   search engines' crawlers
+//   scanner  an address that probed for secrets or admin pages (.env, .git, keys, wp-admin ...) in the range
+//   visitor  everyone else: real visitors
+//
+// The raw fields (address, network, user agent, city) stay in the log and on the page underneath.
+
+const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const like = (col, pats) => pats.map((p) => `${col} LIKE ${quote(p)}`).join(" OR ");
+
+// The AI services, first match wins.
+export const SERVICES = [
+  ["Grok Bot", like("r.user_agent", ["Cursor%GrokBot%", "Cursor/1.0.0%", "%GrokBot%"])],
+  ["Grok's sandbox", "(r.network LIKE 'Fastly%' OR r.network = 'Private Customer' OR r.asn = 394192) AND r.user_agent LIKE 'curl/%'"],
+  ["Claude", `r.network LIKE 'Anthropic%' OR ${like("r.user_agent", ["%Claude-User%", "%ClaudeBot%", "%Claude-SearchBot%", "%anthropic%"])}`],
+  ["ChatGPT", `r.network LIKE '%OpenAI%' OR ${like("r.user_agent", ["%ChatGPT%", "%OAI-SearchBot%", "%GPTBot%", "%openai%"])}`],
+  ["Gemini", like("r.user_agent", ["%Google-Extended%", "%GoogleOther%", "%Gemini%", "%Google-CloudVertexBot%"])],
+  ["Perplexity", like("r.user_agent", ["%Perplexity%"])],
+  ["Copilot", like("r.user_agent", ["%Copilot%", "%BingChat%"])],
+  ["Mistral", like("r.user_agent", ["%MistralAI%"])],
+  ["Meta AI", like("r.user_agent", ["%meta-externalagent%", "%Meta-ExternalFetcher%", "%FacebookBot%"])],
+  ["DuckDuckGo AI", like("r.user_agent", ["%DuckAssistBot%"])],
+  ["Amazon", like("r.user_agent", ["%Amazonbot%"])],
+  ["ByteDance", like("r.user_agent", ["%Bytespider%"])],
+  // A Google Cloud machine with a program's user agent, not a browser: most likely an AI's tool or sandbox.
+  ["Google Cloud (a program)", "r.network LIKE 'Google%' AND NOT coalesce(r.user_agent, '') LIKE 'Mozilla%'"],
+];
+const SEARCH = like("r.user_agent", ["%Googlebot%", "%bingbot%", "%Applebot%", "%DuckDuckBot%", "%YandexBot%", "%Baiduspider%", "%Slurp%", "%SeznamBot%"]);
+const PROBES = like("p.path", ["/.env%", "%/.git%", "%.php%", "/wp-%", "%/wp-%", "%id_rsa%", "%.pem", "%.key", "%/.aws%", "%/.ssh%", "%.sql%",
+  "%/config.json%", "%/.DS_Store%", "%/server-status%", "%/actuator%", "%.bak", "%/cgi-bin%", "%/phpmyadmin%"]);
+
+const MATCH = `(k.ip IS NULL OR k.ip = r.ip) AND (k.network IS NULL OR r.network LIKE k.network)
+  AND (k.user_agent IS NULL OR r.user_agent LIKE k.user_agent) AND (k.from_ts IS NULL OR r.ts >= k.from_ts) AND (k.to_ts IS NULL OR r.ts < k.to_ts)`;
+const TOOLS_UA = "(r.user_agent LIKE 'nemdata-%' OR r.user_agent LIKE 'nem2050-%')";
+export const OURS = `(r.test = 1 OR ${TOOLS_UA} OR EXISTS (SELECT 1 FROM known_sources k WHERE ${MATCH}))`;
+const OURS_LABEL = `CASE WHEN r.test = 1 THEN 'checks (test header)' WHEN ${TOOLS_UA} THEN 'test tools and workflows'
+  ELSE (SELECT k.label FROM known_sources k WHERE ${MATCH} LIMIT 1) END`;
+export const VIA = `CASE ${SERVICES.map(([name, cond]) => `WHEN ${cond} THEN ${quote(`via ${name}`)}`).join(" ")} ELSE NULL END`;
+const SCANNER = `r.ip IN (SELECT p.ip FROM requests p WHERE p.ts >= ?1 AND p.ts < ?2 AND (${PROBES}))`;
+export const WHO = `CASE WHEN ${OURS} THEN 'ours' WHEN (${VIA}) IS NOT NULL THEN 'ai' WHEN ${SEARCH} THEN 'search' WHEN ${SCANNER} THEN 'scanner' ELSE 'visitor' END`;
+
+// Every row in [?1, ?2) with who, via and (for ours) which of ours. Use it as a table: SELECT ... FROM (TAGGED) t.
+export const TAGGED = `SELECT r.*, ${WHO} AS who, ${VIA} AS via, CASE WHEN ${OURS} THEN ${OURS_LABEL} END AS ours_label FROM requests r WHERE r.ts >= ?1 AND r.ts < ?2`;
+// The same with the range written in (for queries that need their own parameters); the instants are ours, never a visitor's.
+const taggedFor = (start, end) => TAGGED.replace(/\?1/g, quote(start)).replace(/\?2/g, quote(end));
+
+async function all(env, sql, ...args) {
+  const r = await env.LOG.prepare(sql).bind(...args).all();
+  return (r && r.results) || [];
+}
+const iso = (ms) => new Date(ms).toISOString();
+
+// The daily summary (usage page, and STATUS through the ops repo's watchdog): real visitors, AI connection users by
+// service, Make a chart questions with misreads and refusals, errors and refusals, and data sent, for [start, end).
+export async function summary(env, start, end) {
+  const t = `(${TAGGED}) t`;
+  const [w] = await all(env, `SELECT
+      COUNT(DISTINCT CASE WHEN who = 'visitor' THEN ip END) AS visitors,
+      coalesce(SUM(who = 'visitor' AND route = 'page'), 0) AS visitor_pages,
+      coalesce(SUM(who = 'visitor' AND route = 'data'), 0) AS visitor_files,
+      COUNT(DISTINCT CASE WHEN who = 'ours' THEN ip END) AS our_addresses, coalesce(SUM(who = 'ours'), 0) AS our_calls,
+      coalesce(SUM(who = 'search'), 0) AS search_calls,
+      COUNT(DISTINCT CASE WHEN who = 'scanner' THEN ip END) AS scanners, coalesce(SUM(who = 'scanner'), 0) AS scanner_calls,
+      coalesce(SUM(who <> 'ours' AND status >= 500), 0) AS errors_5xx, coalesce(SUM(who <> 'ours' AND outcome = 'tool_error'), 0) AS tool_errors,
+      coalesce(SUM(who <> 'ours' AND status = 429), 0) AS refused, coalesce(SUM(who <> 'ours' AND status = 404), 0) AS not_found,
+      coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes_sent, COUNT(*) AS calls
+    FROM ${t}`, start, end);
+  const ai = await all(env, `SELECT via, COUNT(*) AS calls, coalesce(SUM(route = 'mcp'), 0) AS mcp_calls, coalesce(SUM(route = 'data'), 0) AS files,
+      COUNT(DISTINCT ip) AS addresses, coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes,
+      coalesce(SUM(route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ('initialize', 'tools/list', 'ping', 'server/discover', 'batch')), 0) AS tool_calls
+    FROM ${t} WHERE who = 'ai' GROUP BY via ORDER BY calls DESC`, start, end);
+  const [mcpOther] = await all(env, `SELECT COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${t} WHERE who IN ('visitor', 'search', 'scanner') AND route = 'mcp'`, start, end);
+  const q = await all(env, `SELECT reading, changed FROM ${t} WHERE who <> 'ours' AND route = 'chart'`, start, end);
+  let asked = 0, changed = 0, refused = 0, noMeasure = 0;
+  for (const x of q) {
+    if (x.changed) { changed += 1; continue; }
+    asked += 1;
+    let r = null;
+    try { r = JSON.parse(x.reading || "null"); } catch { r = null; }
+    if (r && r.refused) { refused += 1; if (r.refused === "no measure") noMeasure += 1; }
+  }
+  return { from: start, to: end, ...(w || {}), ai_services: ai, mcp_other: mcpOther || { calls: 0, addresses: 0 },
+    chart: { asked, misread: changed + noMeasure, changed_afterwards: changed, refused, no_measure: noMeasure } };
+}
+
+// Alerts, worked out from the log for the outside check (scripts/monitor.py), which opens a GitHub issue for each one
+// that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
+// is left out of every one.
+export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 600, sourceTimes: 10, aiUsd: 5 };
+const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage";
+export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
+  const hour = iso(now - 3600e3), week = iso(now - 7 * 86400e3), end = iso(now);
+  const t = `(${taggedFor(week, end)}) t`;
+  const out = [];
+  const perHour = (n) => (n || 0) / (7 * 24 - 1);
+  const [e] = await all(env, `SELECT coalesce(SUM(ts >= ?1 AND status >= 500), 0) AS e1, coalesce(SUM(ts < ?1 AND status >= 500), 0) AS e7,
+      coalesce(SUM(ts >= ?1 AND route = 'mcp' AND (outcome = 'tool_error' OR status >= 500)), 0) AS t1,
+      coalesce(SUM(ts < ?1 AND route = 'mcp' AND (outcome = 'tool_error' OR status >= 500)), 0) AS t7
+    FROM ${t} WHERE who <> 'ours'`, hour);
+  if (e.e1 >= L.errorsMin && e.e1 > L.errorsTimes * perHour(e.e7) + 2)
+    out.push({ kind: "errors", text: `Server errors (5xx) on the data site: ${e.e1} in the last hour, against about ${perHour(e.e7).toFixed(1)} an hour over the past week.`, page: USAGE_PAGE });
+  if (e.t1 >= L.toolMin && e.t1 > L.toolTimes * perHour(e.t7) + 2)
+    out.push({ kind: "tool_errors", text: `AI connection tool errors: ${e.t1} in the last hour, against about ${perHour(e.t7).toFixed(1)} an hour over the past week.`, page: USAGE_PAGE });
+  // One source: a named AI service, or else a network and user agent together, so a sandbox spread over thousands of
+  // addresses still counts as one.
+  const src = await all(env, `SELECT coalesce(via, coalesce(network, '?') || ' · ' || coalesce(user_agent, '?')) AS source,
+      coalesce(SUM(ts >= ?1), 0) AS h1, coalesce(SUM(ts < ?1), 0) AS h7 FROM ${t} WHERE who <> 'ours' GROUP BY source HAVING h1 >= ?2 ORDER BY h1 DESC LIMIT 5`, hour, L.sourceMin);
+  const hot = src.find((s) => s.h1 > L.sourceTimes * Math.max(perHour(s.h7), 20));
+  if (hot) out.push({ kind: "hot_source", text: `One source is far above its normal use: ${hot.h1.toLocaleString("en-AU")} requests in the last hour, against about ${Math.round(perHour(hot.h7))} an hour over the past week. The usage page names it.`, page: USAGE_PAGE });
+  const month = new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
+  let usd = 0;
+  try { const s = await all(env, "SELECT usd FROM ai_spend WHERE month = ?1", month); usd = s.length ? Number(s[0].usd || 0) : 0; } catch { usd = 0; }
+  if (usd >= L.aiUsd) out.push({ kind: "ai_spend", text: `Make a chart's AI spending has passed US$${L.aiUsd} this month: US$${usd.toFixed(2)} of the US$10 cap.`, page: USAGE_PAGE });
+  return out;
+}

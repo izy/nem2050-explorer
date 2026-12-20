@@ -9,6 +9,8 @@
 // CSV download of the rows it shows (cells that a spreadsheet would read as a formula are prefixed with ').
 // Requests to /admin are neither counted nor logged.
 
+import { TAGGED, summary } from "./sources.js";
+
 export const ADMIN_PREFIX = "/admin";
 const DAY = 864e5;
 let certs = { team: null, at: 0, keys: [] };
@@ -77,20 +79,25 @@ function readAs(json) {
   return [c.measure, (c.fuels || []).join("+"), (c.regions || []).join(","), p, c.time, c.group].filter(Boolean).join(" · ");
 }
 
-// The sections: each a query over the range and the columns it shows.
+// The sections: each a query over the range (src/sources.js TAGGED: every row with who it came from) and the columns it
+// shows. Real visitors and AI services first; our own traffic (tests, checks, our addresses) in its own sections.
+const T = `(${TAGGED}) t`;
+const NOT_OURS = "who <> 'ours'";
+const SOURCE = "CASE who WHEN 'ai' THEN via WHEN 'search' THEN 'search engine' WHEN 'scanner' THEN 'scanner' ELSE 'visitor' END";
 const SECTIONS = [
-  ["days", "Calls by day", "SELECT date(ts, '+10 hours') AS day, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, SUM(route = 'chart') AS chart_records, COUNT(DISTINCT ip) AS addresses, SUM(status = 429) AS refused FROM requests WHERE ts >= ? AND ts < ? GROUP BY day ORDER BY day"],
-  ["hours", "Calls by hour of day (NEM time)", "SELECT CAST(strftime('%H', ts, '+10 hours') AS INTEGER) AS hour, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp FROM requests WHERE ts >= ? AND ts < ? GROUP BY hour ORDER BY hour"],
-  ["pages", "Pages", "SELECT path, COUNT(*) AS views, COUNT(DISTINCT ip) AS addresses FROM requests WHERE ts >= ? AND ts < ? AND route = 'page' GROUP BY path ORDER BY views DESC LIMIT 50"],
-  ["data", "Data files", "SELECT path, COUNT(*) AS requests, COUNT(DISTINCT ip) AS addresses, SUM(status = 404) AS not_found FROM requests WHERE ts >= ? AND ts < ? AND route = 'data' GROUP BY path ORDER BY requests DESC LIMIT 50"],
-  ["tools", "MCP tools", "SELECT coalesce(tool, '(none)') AS tool, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses, SUM(outcome = 'refused') AS refused, SUM(outcome = 'error') AS errors FROM requests WHERE ts >= ? AND ts < ? AND route = 'mcp' GROUP BY tool ORDER BY calls DESC"],
-  ["questions", "Make a chart questions", "SELECT ts, question, reading, changed, ai, country, city FROM requests WHERE ts >= ? AND ts < ? AND route = 'chart' ORDER BY ts DESC LIMIT 300"],
-  ["countries", "Countries", "SELECT coalesce(country, '?') AS country, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM requests WHERE ts >= ? AND ts < ? GROUP BY country ORDER BY calls DESC LIMIT 40"],
-  ["cities", "Cities", "SELECT coalesce(city, '?') AS city, coalesce(region, '') AS region, coalesce(country, '') AS country, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM requests WHERE ts >= ? AND ts < ? GROUP BY city, region, country ORDER BY calls DESC LIMIT 40"],
-  ["networks", "Networks", "SELECT coalesce(network, '?') AS network, asn, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM requests WHERE ts >= ? AND ts < ? GROUP BY network, asn ORDER BY calls DESC LIMIT 40"],
-  ["addresses", "Busiest addresses", "SELECT ip AS address, max(country) AS country, max(city) AS city, max(network) AS network, COUNT(*) AS calls, SUM(route = 'mcp') AS mcp, SUM(status = 429) AS refused, min(ts) AS first, max(ts) AS last FROM requests WHERE ts >= ? AND ts < ? GROUP BY ip ORDER BY calls DESC LIMIT 40"],
-  ["refused", "Refused requests (429)", "SELECT route, path, ip AS address, max(network) AS network, COUNT(*) AS refused, max(ts) AS last FROM requests WHERE ts >= ? AND ts < ? AND status = 429 GROUP BY route, path, ip ORDER BY refused DESC LIMIT 100"],
-  ["clients", "MCP clients by user agent", "SELECT coalesce(user_agent, '(none)') AS user_agent, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM requests WHERE ts >= ? AND ts < ? AND route = 'mcp' GROUP BY user_agent ORDER BY calls DESC LIMIT 40"],
+  ["sources", "Who it came from (not ours)", `SELECT ${SOURCE} AS source, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, max(network) AS a_network, max(user_agent) AS a_user_agent FROM ${T} WHERE ${NOT_OURS} GROUP BY source ORDER BY calls DESC`],
+  ["days", "Calls by day (not ours)", `SELECT date(ts, '+10 hours') AS day, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, SUM(route = 'chart') AS chart_records, COUNT(DISTINCT ip) AS addresses, SUM(status = 429) AS refused, SUM(status >= 500) AS errors, coalesce(SUM(bytes), 0) AS bytes FROM ${T} WHERE ${NOT_OURS} GROUP BY day ORDER BY day`],
+  ["hours", "Calls by hour of day, NEM time (not ours)", `SELECT CAST(strftime('%H', ts, '+10 hours') AS INTEGER) AS hour, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp FROM ${T} WHERE ${NOT_OURS} GROUP BY hour ORDER BY hour`],
+  ["pages", "Pages (not ours)", `SELECT path, COUNT(*) AS views, COUNT(DISTINCT ip) AS addresses, SUM(who = 'visitor') AS by_visitors FROM ${T} WHERE ${NOT_OURS} AND route = 'page' GROUP BY path ORDER BY views DESC LIMIT 50`],
+  ["data", "Data files (not ours)", `SELECT path, COUNT(*) AS requests, COUNT(DISTINCT ip) AS addresses, SUM(status = 404) AS not_found, coalesce(SUM(bytes), 0) AS bytes FROM ${T} WHERE ${NOT_OURS} AND route = 'data' GROUP BY path ORDER BY requests DESC LIMIT 50`],
+  ["tools", "AI connection tools (not ours)", `SELECT coalesce(via, 'not named') AS via, coalesce(tool, '(none)') AS tool, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses, SUM(outcome = 'refused') AS refused, SUM(outcome = 'tool_error') AS tool_errors, SUM(outcome = 'error') AS errors FROM ${T} WHERE ${NOT_OURS} AND route = 'mcp' GROUP BY via, tool ORDER BY calls DESC`],
+  ["questions", "Make a chart questions (not ours)", `SELECT ts, question, reading, changed, ai, coalesce(via, '') AS via, country, city FROM ${T} WHERE ${NOT_OURS} AND route = 'chart' ORDER BY ts DESC LIMIT 300`],
+  ["addresses", "Busiest addresses (not ours)", `SELECT ${SOURCE} AS source, ip AS address, max(network) AS network, max(country) AS country, max(city) AS city, COUNT(*) AS calls, SUM(route = 'mcp') AS mcp, SUM(status = 429) AS refused, min(ts) AS first, max(ts) AS last FROM ${T} WHERE ${NOT_OURS} GROUP BY ip ORDER BY calls DESC LIMIT 40`],
+  ["errors", "Errors and refusals (not ours)", `SELECT status, outcome, route, path, ${SOURCE} AS source, COUNT(*) AS calls, max(ts) AS last FROM ${T} WHERE ${NOT_OURS} AND (status >= 400 OR outcome = 'tool_error') GROUP BY status, outcome, route, path, source ORDER BY calls DESC LIMIT 60`],
+  ["networks", "Networks (not ours)", `SELECT coalesce(network, '?') AS network, asn, ${SOURCE} AS source, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY network, asn, source ORDER BY calls DESC LIMIT 40`],
+  ["clients", "AI connection clients by user agent (not ours)", `SELECT coalesce(via, 'not named') AS via, coalesce(user_agent, '(none)') AS user_agent, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} AND route = 'mcp' GROUP BY via, user_agent ORDER BY calls DESC LIMIT 40`],
+  ["countries", "Countries (not ours)", `SELECT coalesce(country, '?') AS country, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY country ORDER BY calls DESC LIMIT 40`],
+  ["ours", "Our own traffic: tests, checks and our addresses", `SELECT coalesce(ours_label, '?') AS which, coalesce(via, '') AS via, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, min(ts) AS first, max(ts) AS last FROM ${T} WHERE who = 'ours' GROUP BY which, via ORDER BY calls DESC`],
 ];
 
 async function rows(env, sql, from, to) {
@@ -111,9 +118,9 @@ function range(url, now) {
 }
 
 function shape(key, list) {
-  if (key === "questions") return list.map((r) => ({ time: nemTime(r.ts), question: r.question, read_as: readAs(r.reading), changed: r.changed ? "yes" : "", ai: r.ai ? "yes" : "", place: [r.city, r.country].filter(Boolean).join(", ") }));
-  if (key === "addresses") return list.map((r) => ({ ...r, first: nemTime(r.first), last: nemTime(r.last) }));
-  if (key === "refused") return list.map((r) => ({ ...r, last: nemTime(r.last) }));
+  if (key === "questions") return list.map((r) => ({ time: nemTime(r.ts), question: r.question, read_as: readAs(r.reading), changed: r.changed ? "yes" : "", ai: r.ai ? "yes" : "", place: r.via || [r.city, r.country].filter(Boolean).join(", ") }));
+  if (key === "addresses" || key === "ours") return list.map((r) => ({ ...r, first: nemTime(r.first), last: nemTime(r.last) }));
+  if (key === "errors") return list.map((r) => ({ ...r, last: nemTime(r.last) }));
   return list;
 }
 
@@ -126,6 +133,29 @@ function table(key, title, list, q) {
   const body = list.map((r) => `<tr>${cols.map((c) => `<td>${typeof r[c] === "number" ? num(r[c]) : esc(r[c])}</td>`).join("")}</tr>`).join("");
   return `<section><h2>${esc(title)}</h2><p class="muted"><a href="/admin/usage.csv?section=${key}&amp;${q}">CSV of these ${num(list.length)} rows</a></p>`
     + `<div class="wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+}
+
+const mb = (b) => `${(Number(b || 0) / 1e6).toLocaleString("en-AU", { maximumFractionDigits: 1 })} MB`;
+// The last 24 hours at a glance (src/sources.js summary): real visitors first, then AI services, then ours.
+function summaryBlock(d, spend) {
+  const ai = d.ai_services || [];
+  const tile = (n, words, flag) => `<div class="tile${flag ? " flag" : ""}"><b>${n}</b>${esc(words)}</div>`;
+  const aiRows = ai.length ? ai.map((a) => `<tr><td>${esc(a.via)}</td><td>${num(a.addresses)}</td><td>${num(a.tool_calls)}</td><td>${num(a.files)}</td><td>${num(a.calls)}</td><td>${mb(a.bytes)}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="muted">None in the last 24 hours.</td></tr>';
+  return `<h2>Last 24 hours</h2>
+<div class="tiles">${tile(num(d.visitors), "real visitors (addresses)")}${tile(num(d.visitor_pages), "pages they opened")}${tile(num(ai.reduce((n, a) => n + a.addresses, 0)), "AI service addresses")}
+${tile(num(d.chart.asked), "Make a chart questions")}${tile(num(d.chart.misread), "misread (changed after, or no measure)", d.chart.misread)}${tile(num(d.chart.refused), "refused")}
+${tile(num(d.errors_5xx), "server errors (5xx)", d.errors_5xx)}${tile(num(d.tool_errors), "AI tool errors", d.tool_errors)}${tile(num(d.refused), "refused (429)")}${tile(num(d.not_found), "not found (404)")}
+${tile(mb(d.bytes_sent), "sent, not counting ours")}${tile(`US$${Number(spend.usd || 0).toFixed(2)}`, `AI spend this month, of the US$10 cap (${num(spend.calls)} calls)`, Number(spend.usd || 0) >= 5)}</div>
+<p class="muted">Also: ${num(d.scanners)} scanner addresses (${num(d.scanner_calls)} requests), ${num(d.search_calls)} search engine requests; ours: ${num(d.our_calls)} requests from ${num(d.our_addresses)} addresses (tests, checks and our addresses, in their own section at the end).</p>
+<h2>AI services, last 24 hours</h2><div class="wrap"><table><thead><tr><th scope="col">service</th><th scope="col">addresses</th><th scope="col">tool calls</th><th scope="col">data files</th><th scope="col">all requests</th><th scope="col">sent</th></tr></thead><tbody>${aiRows}</tbody></table></div>`;
+}
+function dailyTable(list) {
+  if (!list.length) return '<h2>Daily summaries</h2><p class="muted">The first is written at about 6:50 am NEM time.</p>';
+  const rowsHtml = list.map((x) => { let d = {}; try { d = JSON.parse(x.json); } catch { d = {}; } const c = d.chart || {};
+    const ai = (d.ai_services || []).map((a) => `${a.via.replace(/^via /, "")} ${num(a.addresses)}`).join(", ") || "none";
+    return `<tr><td>${esc(x.day)}</td><td>${num(d.visitors)}</td><td>${esc(ai)}</td><td>${num(c.asked)} / ${num(c.misread)} / ${num(c.refused)}</td><td>${num(d.errors_5xx)} / ${num(d.tool_errors)} / ${num(d.refused)}</td><td>${mb(d.bytes_sent)}</td></tr>`; }).join("");
+  return `<h2>Daily summaries (NEM days)</h2><div class="wrap"><table><thead><tr><th scope="col">day</th><th scope="col">real visitors</th><th scope="col">AI services (addresses)</th><th scope="col">chart questions / misread / refused</th><th scope="col">5xx / tool errors / 429</th><th scope="col">sent</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
 }
 
 export async function serveAdmin(request, env, now = Date.now()) {
@@ -149,7 +179,11 @@ export async function serveAdmin(request, env, now = Date.now()) {
 
   const got = {};
   await Promise.all(SECTIONS.map(async ([k, , sql]) => { got[k] = shape(k, await rows(env, sql, r.start, r.end)); }));
-  const totals = (await rows(env, "SELECT COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses, SUM(status = 429) AS refused, SUM(route = 'mcp' AND status = 429) AS mcp_refused, SUM(ai = 1) AS ai_calls FROM requests WHERE ts >= ? AND ts < ?", r.start, r.end))[0] || {};
+  const day = await summary(env, new Date(now - DAY).toISOString(), new Date(now).toISOString());
+  const daily = ((await env.LOG.prepare("SELECT day, json FROM daily_summary ORDER BY day DESC LIMIT 14").all()) || {}).results || [];
+  const month = nemDay(now).slice(0, 7);
+  let spend = { usd: 0, calls: 0 };
+  try { spend = (await env.LOG.prepare("SELECT usd, calls FROM ai_spend WHERE month = ?1").bind(month).first()) || spend; } catch { /* no table yet */ }
   const qs = got.questions || [];
   const asked = qs.filter((x) => !x.changed).length, changed = qs.filter((x) => x.changed).length;
   const refusedQ = qs.filter((x) => x.read_as.startsWith("refused")).length;
@@ -172,12 +206,11 @@ table{border-collapse:collapse;min-width:100%;font-size:14px}th,td{padding:6px 8
 td:nth-child(2){white-space:normal;min-width:12em}th{color:#9aa0a6;font-weight:500}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
 .tile{background:#1a1c1f;border-radius:8px;padding:10px}.tile b{display:block;font-size:20px}.flag{color:#ff8a80}
 </style></head><body>
-<h1>Usage, nemdata</h1><p class="muted">Private. From the request log, ${esc(r.from)} to ${esc(r.to)} (NEM time). Static files aren't in the log.</p>
+<h1>Usage, nemdata</h1><p class="muted">Private. From the request log. Real visitors and AI services first; our own tests, checks and addresses are kept apart. Static files aren't in the log.</p>
+${summaryBlock(day, spend)}
+${dailyTable(daily)}
+<h2>By range: ${esc(r.from)} to ${esc(r.to)} (NEM time)</h2>
 <form method="get" action="/admin/usage"><label>From<input type="date" name="from" value="${esc(r.from)}"></label><label>To<input type="date" name="to" value="${esc(r.to)}"></label><button type="submit">Show</button></form>
-<div class="tiles"><div class="tile"><b>${num(totals.calls)}</b>calls</div><div class="tile"><b>${num(totals.addresses)}</b>different addresses</div>
-<div class="tile"><b>${num(totals.refused)}</b>refused (429)</div><div class="tile${totals.mcp_refused ? " flag" : ""}"><b>${num(totals.mcp_refused)}</b>MCP refused</div>
-<div class="tile"><b>${num(totals.ai_calls)}</b>AI calls · US$0.00 of the US$10 cap</div></div>
-<p class="muted">AI: Make a chart's AI isn't switched on yet, so there are no AI calls or spend to show.</p>
 ${sections.join("\n")}
 </body></html>`;
   return new Response(request.method === "HEAD" ? null : html, { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
