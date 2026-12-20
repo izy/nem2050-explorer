@@ -85,6 +85,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The ops batch workflow names the commit its batch ran (on dev); by hand, the branch it runs on.
+          ref: ${{ github.event.client_payload.ref || '' }}
           persist-credentials: false
 
       - uses: actions/setup-python@v5
@@ -179,6 +181,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The ops batch workflow names the commit its batch ran (on dev); by hand, the branch it runs on.
+          ref: ${{ github.event.client_payload.ref || '' }}
           persist-credentials: false
 
       - uses: actions/setup-python@v5
