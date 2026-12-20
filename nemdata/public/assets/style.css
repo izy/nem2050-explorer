@@ -48,11 +48,11 @@ a:hover { color: var(--text-primary); }
 .menu-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 h1 { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; margin: 0 0 24px; max-width: 22ch; }
 section { padding: 64px 0 56px; }
-section > p { max-width: 72ch; }
+section > p { max-width: 62ch; }
 .lead { font-size: 1.15rem; color: var(--brand); max-width: 60ch; }
 .muted { color: var(--text-secondary); font-size: .9rem; }
-.banner { margin: 24px 0 0; padding: 10px 14px; border-left: 3px solid #eb6263; background: rgba(235, 98, 99, .12); max-width: 72ch; }
-.datenote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); color: var(--text-primary); font-size: .9rem; max-width: 72ch; }
+.banner { margin: 24px 0 0; padding: 10px 14px; border-left: 3px solid #eb6263; background: rgba(235, 98, 99, .12); max-width: 62ch; }
+.datenote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); color: var(--text-primary); font-size: .9rem; max-width: 62ch; }
 .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin: 24px 0 8px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tabs button, .daynav button { background: transparent; color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: .9rem; padding: 8px 12px; min-width: 44px; min-height: 44px; cursor: pointer; }
@@ -110,7 +110,7 @@ section > p { max-width: 72ch; }
 .pick { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-secondary); }
 .pick input { background: transparent; color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: .9rem; padding: 7px 8px; min-height: 44px; color-scheme: dark; }
 .prose h2 { font-size: 1.35rem; font-weight: 600; margin: 40px 0 10px; }
-.prose ul { max-width: 72ch; padding-left: 1.2rem; }
+.prose ul { max-width: 62ch; padding-left: 1.2rem; }
 .prose li { margin: 6px 0; }
 .table-wrap { overflow-x: auto; max-width: 100%; }
 table.files { border-collapse: collapse; width: 100%; min-width: 560px; font-size: .9rem; }
@@ -193,7 +193,7 @@ h2.big { font-size: clamp(1.7rem, 3.6vw, 2.8rem); font-weight: 300; line-height:
 .now-mix { display: flex; height: 28px; max-width: 720px; margin: 14px 0 8px; background: #1e2529; }
 .now-seg { display: block; height: 100%; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-details { margin: 18px 0 0; max-width: 72ch; }
+details { margin: 18px 0 0; max-width: 62ch; }
 .site-footer { padding: 36px 0 56px; color: var(--text-secondary); font-size: .85rem; background: #08090a; border-top: 1px solid var(--rule); }
 summary { cursor: pointer; color: var(--brand); }
 @media (max-width: 900px) {
@@ -271,7 +271,7 @@ details.howto ol { margin: 4px 0 0; padding-left: 1.4em; }
 details.howto li { margin: 0 0 6px; }
 details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--brand); background: var(--slate-2); }
 /* Make a chart */
-.askform { margin: 14px 0 6px; max-width: 72ch; }
+.askform { margin: 14px 0 6px; max-width: 62ch; }
 .askform label, .sharebox label { display: block; margin: 0 0 6px; color: var(--text-primary); }
 .askrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .askrow input { flex: 1 1 220px; min-width: 0; background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: 1rem; padding: 8px 10px; min-height: 44px; }
@@ -286,7 +286,7 @@ details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 1
 .charttitle { margin: 0 0 6px; font-weight: 600; color: var(--text-primary); }
 .chartfoot { margin-top: 6px; }
 .daychart .bar.striped { fill-opacity: .55; }
-.sharebox { margin: 12px 0 0; max-width: 72ch; }
+.sharebox { margin: 12px 0 0; max-width: 62ch; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
 .makechart .daychart .pline { stroke-width: 2; }
 main details:not(.howto) > summary { padding: 11px 0; }
@@ -294,16 +294,16 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .devpage code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; overflow-wrap: anywhere; }
 .devpage pre.code { background: var(--slate-2); padding: 10px 12px; overflow-x: auto; max-width: 100%; box-sizing: border-box; font-size: .85rem; line-height: 1.45; }
 .devpage pre.code code { overflow-wrap: normal; }
-.devpage .plainlist { padding-left: 1.2em; max-width: 72ch; }
+.devpage .plainlist { padding-left: 1.2em; max-width: 62ch; }
 .devpage .plainlist li { margin: 0 0 8px; }
-.devpage .quote { border-left: 3px solid var(--brand); padding: 6px 12px; background: var(--slate-2); max-width: 72ch; }
+.devpage .quote { border-left: 3px solid var(--brand); padding: 6px 12px; background: var(--slate-2); max-width: 62ch; }
 .filetable { max-width: 100%; }
 .filetable th[scope=row] { font-weight: 400; vertical-align: top; min-width: 12em; max-width: 22em; }
 .filetable td { vertical-align: top; }
 @media (max-width: 600px) { .filetable, .filetable tbody, .filetable tr, .filetable th, .filetable td { display: block; } .filetable thead { display: none; } .filetable th[scope=row] { max-width: none; padding-bottom: 2px; } .filetable td { padding-top: 0; text-align: left; } }
 .filetable th[scope=row] a { display: inline-flex; align-items: center; min-height: 44px; }
 .auditnote { color: #f5b841; }
-.devpage .filelist, .devpage .toollist { padding-left: 1.2em; max-width: 72ch; }
+.devpage .filelist, .devpage .toollist { padding-left: 1.2em; max-width: 62ch; }
 .devpage .filelist li { margin: 0; overflow-wrap: anywhere; }
 .devpage .filelist li a { display: inline-flex; align-items: center; min-height: 44px; }
 .devpage .toollist li { margin: 0 0 4px; }
@@ -312,8 +312,18 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }
 
 /* The front page's links to Make a chart and Data for developers. */
-.morelist { padding-left: 1.2em; margin: 0 0 8px; max-width: 72ch; }
+.morelist { padding-left: 1.2em; margin: 0 0 8px; max-width: 62ch; }
 .morelist li a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* The development site's banner (nemdata/src/dev.js adds it to every page there). */
 .devbanner { margin: 0; padding: 10px 20px; background: #f2c14e; color: #111; font-weight: 600; text-align: center; font-size: .95rem; }
+
+/* Reading width: paragraphs and list items keep to about 75 characters at any screen width, notes under charts included.
+   Wide screens, 1500 px and over: the page grows to about 1,440 px; charts, tables and the live panel use the width, and
+   the headline is a little smaller and runs wider. */
+main p, main li, main dd { max-width: 62ch; }
+@media (min-width: 1500px) {
+  .wrap { max-width: 1520px; }
+  h1 { font-size: 3rem; max-width: 30ch; }
+  .now-table-wrap, .now-mix, .bidtables { max-width: none; }
+}
