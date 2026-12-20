@@ -98,6 +98,8 @@ const SECTIONS = [
   ["networks", "Networks (not ours)", `SELECT coalesce(network, '?') AS network, asn, ${SOURCE} AS source, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY network, asn, source ORDER BY calls DESC LIMIT 40`],
   ["clients", "AI connection clients by user agent (not ours)", `SELECT coalesce(via, 'not named') AS via, coalesce(user_agent, '(none)') AS user_agent, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} AND route = 'mcp' GROUP BY via, user_agent ORDER BY calls DESC LIMIT 40`],
   ["countries", "Countries (not ours)", `SELECT coalesce(country, '?') AS country, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY country ORDER BY calls DESC LIMIT 40`],
+  // Every uncaught error, ours included (src/index.js failed and cronFailed): what threw, where and when.
+  ["exceptions", "Uncaught errors (everyone; requests and timer jobs)", `SELECT ts AS last, route, method, path, coalesce(env, '') AS env, error FROM requests WHERE ts >= ?1 AND ts < ?2 AND outcome = 'exception' ORDER BY ts DESC LIMIT 100`],
   ["ours", "Our own traffic: tests, checks and our addresses", `SELECT coalesce(ours_label, '?') AS which, coalesce(via, '') AS via, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, min(ts) AS first, max(ts) AS last FROM ${T} WHERE who = 'ours' GROUP BY which, via ORDER BY calls DESC`],
 ];
 
@@ -121,7 +123,7 @@ function range(url, now) {
 function shape(key, list) {
   if (key === "questions") return list.map((r) => ({ time: nemTime(r.ts), question: r.question, read_as: readAs(r.reading), changed: r.changed ? "yes" : "", ai: r.ai ? "yes" : "", ours: r.ours ? `yes (${r.ours})` : "", place: r.via || [r.city, r.country].filter(Boolean).join(", ") }));
   if (key === "addresses" || key === "ours") return list.map((r) => ({ ...r, first: nemTime(r.first), last: nemTime(r.last) }));
-  if (key === "errors") return list.map((r) => ({ ...r, last: nemTime(r.last) }));
+  if (key === "errors" || key === "exceptions") return list.map((r) => ({ ...r, last: nemTime(r.last) }));
   return list;
 }
 
@@ -178,10 +180,14 @@ export async function serveAdmin(request, env, now = Date.now()) {
   }
   if (url.pathname !== `${ADMIN_PREFIX}/usage`) return new Response("Not found\n", { status: 404, headers: { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
 
-  const got = {};
-  await Promise.all(SECTIONS.map(async ([k, , sql]) => { got[k] = shape(k, await rows(env, sql, r.start, r.end)); }));
-  const day = await summary(env, new Date(now - DAY).toISOString(), new Date(now).toISOString());
-  const daily = ((await env.LOG.prepare("SELECT day, json FROM daily_summary ORDER BY day DESC LIMIT 14").all()) || {}).results || [];
+  // Each part on its own: a query that fails shows as such, and the rest of the page still comes.
+  const got = {}, broke = {};
+  await Promise.all(SECTIONS.map(async ([k, , sql]) => {
+    try { got[k] = shape(k, await rows(env, sql, r.start, r.end)); } catch (e) { got[k] = []; broke[k] = String((e && e.message) || e).slice(0, 200); }
+  }));
+  let day = null, daily = [];
+  try { day = await summary(env, new Date(now - DAY).toISOString(), new Date(now).toISOString()); } catch (e) { broke.summary = String((e && e.message) || e).slice(0, 200); }
+  try { daily = ((await env.LOG.prepare("SELECT day, json FROM daily_summary ORDER BY day DESC LIMIT 14").all()) || {}).results || []; } catch (e) { broke.daily = String((e && e.message) || e).slice(0, 200); }
   const month = nemDay(now).slice(0, 7);
   let spend = { usd: 0, calls: 0 };
   try { spend = (await env.LOG.prepare("SELECT usd, calls FROM ai_spend WHERE month = ?1").bind(month).first()) || spend; } catch { /* no table yet */ }
@@ -190,7 +196,9 @@ export async function serveAdmin(request, env, now = Date.now()) {
   const asked = theirs.filter((x) => !x.changed).length, changed = theirs.filter((x) => x.changed).length;
   const refusedQ = theirs.filter((x) => x.read_as.startsWith("refused")).length;
   const misses = theirs.filter((x) => x.changed || x.read_as === "refused: no measure");
+  const failedNote = (k, title) => `<section><h2>${esc(title)}</h2><p class="flag">Couldn't load this part: ${esc(broke[k])}</p></section>`;
   const sections = SECTIONS.map(([k, title]) => {
+    if (broke[k]) return failedNote(k, title);
     if (k !== "questions") return table(k, title, got[k], q);
     const lead = `<p>Not ours: ${num(asked)} questions read; ${num(changed)} changed by the visitor afterwards; ${num(refusedQ)} refused (outside the NEM, something the page can't chart, or no measure). `
       + `The rules' misses (changed afterwards, or no measure found): ${num(misses.length)}. Ours, also listed below: ${num(qs.length - theirs.length)}.</p>`;
@@ -209,8 +217,8 @@ td:nth-child(2){white-space:normal;min-width:12em}th{color:#9aa0a6;font-weight:5
 .tile{background:#1a1c1f;border-radius:8px;padding:10px}.tile b{display:block;font-size:20px}.flag{color:#ff8a80}
 </style></head><body>
 <h1>Usage, nemdata</h1><p class="muted">Private. From the request log. Real visitors and AI services first; our own tests, checks and addresses are kept apart. Static files aren't in the log.</p>
-${summaryBlock(day, spend)}
-${dailyTable(daily)}
+${day ? summaryBlock(day, spend) : failedNote("summary", "Last 24 hours")}
+${broke.daily ? failedNote("daily", "Daily summaries") : dailyTable(daily)}
 <h2>By range: ${esc(r.from)} to ${esc(r.to)} (NEM time)</h2>
 <form method="get" action="/admin/usage"><label>From<input type="date" name="from" value="${esc(r.from)}"></label><label>To<input type="date" name="to" value="${esc(r.to)}"></label><button type="submit">Show</button></form>
 ${sections.join("\n")}

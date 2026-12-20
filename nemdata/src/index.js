@@ -45,6 +45,7 @@ import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
 import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
+import { ALERT_EMAIL_PATH, serveAlertEmail } from "./alertmail.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -233,6 +234,7 @@ export function count(env, route, path, status, what = "", parts = {}) {
 // Which kind of address a path is, for the records.
 export function routeOf(pathname) {
   if (pathname === "/health") return "health";
+  if (pathname === ALERT_EMAIL_PATH) return "alertmail";
   if (pathname === ALERTS_PATH) return "alerts";
   if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
   if (pathname === MCP_PATH) return "mcp";
@@ -248,44 +250,97 @@ export default {
   // after 3 am NEM time also deletes log rows older than 12 months.
   async scheduled(event, env, ctx) {
     if (isDev(env)) return;  // the development site never collects data (it has no timers either)
-    ctx.waitUntil(tick(env, event.scheduledTime));
     const t = new Date(event.scheduledTime + 10 * 3600e3);
-    if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) ctx.waitUntil(prune(env, event.scheduledTime));
-    if (t.getUTCHours() === 6 && t.getUTCMinutes() >= 50 && t.getUTCMinutes() < 55) ctx.waitUntil(writeSummary(env, event.scheduledTime).catch(() => null));
+    const jobs = [["tick", () => tick(env, event.scheduledTime)]];
+    if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) jobs.push(["prune", () => prune(env, event.scheduledTime)]);
+    if (t.getUTCHours() === 6 && t.getUTCMinutes() >= 50 && t.getUTCMinutes() < 55) jobs.push(["summary", () => writeSummary(env, event.scheduledTime)]);
+    // Each job's failure is recorded (cronFailed) instead of ending the run unseen.
+    for (const [name, job] of jobs) ctx.waitUntil(Promise.resolve().then(job).catch((e) => cronFailed(env, name, e, event.scheduledTime)));
   },
+  // Every request goes through handle(); anything it throws is answered with a plain 500 and recorded (failed).
   async fetch(request, env, ctx) {
     const started = Date.now();
-    const url = new URL(request.url);
-    const { pathname } = url;
-    const route = routeOf(pathname), note = {};
-    const dev = isDev(env);
-    if (dev) {
-      // Development: hidden from crawlers, no private pages, and the bucket read-only (src/dev.js).
-      if (pathname === "/robots.txt") return devRobots();
-      if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
-      env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    try {
+      return await handle(request, env, ctx, started);
+    } catch (e) {
+      return failed(request, env, ctx, e, started);
     }
-    let res;
-    if (route === "health") res = health(request);
-    else if (route === "alerts") res = await serveAlerts(request, env);
-    else if (route === "data") res = await serveData(request, env, pathname, ctx);
-    else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
-    else if (route === "chart") res = await chartRecord(request, env, note);
-    else if (route === "read") res = await serveRead(request, env, started, note,
-      { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
-    else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
-    else res = await env.ASSETS.fetch(request);
-    const parts = requestParts(request, url);
-    if (route !== "health") count(env, route, pathname.slice(0, 200), res.status, note.what || (route === "mcp" ? request.method : ""), parts);
-    if (route !== "asset" && route !== "health") {
-      const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
-        arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status,
-        outcome: note.toolError ? "tool_error" : outcome(res.status), ms: Date.now() - started, ...(note.chart || {}), env: dev ? "dev" : null };
-      const s = request.method === "HEAD" ? { res, size: Promise.resolve(0) } : sized(res);
-      res = s.res;
-      const write = s.size.then((bytes) => writeRow(env, { ...row, bytes }));
-      if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
-    }
-    return dev ? markDev(res) : res;
   },
 };
+
+async function handle(request, env, ctx, started) {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const route = routeOf(pathname), note = {};
+  const dev = isDev(env);
+  if (dev) {
+    // Development: hidden from crawlers, no private pages, and the bucket read-only (src/dev.js).
+    if (pathname === "/robots.txt") return devRobots();
+    if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+    env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+  }
+  let res;
+  if (route === "health") res = health(request);
+  else if (route === "alerts") res = await serveAlerts(request, env);
+  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev });
+  else if (route === "data") res = await serveData(request, env, pathname, ctx);
+  else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
+  else if (route === "chart") res = await chartRecord(request, env, note);
+  else if (route === "read") res = await serveRead(request, env, started, note,
+    { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
+  else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
+  else res = await env.ASSETS.fetch(request);
+  const parts = requestParts(request, url);
+  if (route !== "health") count(env, route, pathname.slice(0, 200), res.status, note.what || (route === "mcp" ? request.method : ""), parts);
+  if (route !== "asset" && route !== "health") {
+    const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
+      arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status,
+      outcome: note.toolError ? "tool_error" : outcome(res.status), ms: Date.now() - started, ...(note.chart || {}), env: dev ? "dev" : null };
+    const s = request.method === "HEAD" ? { res, size: Promise.resolve(0) } : sized(res);
+    res = s.res;
+    const write = s.size.then((bytes) => writeRow(env, { ...row, bytes }));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
+  }
+  return dev ? markDev(res) : res;
+}
+
+// An exception's message and where it was thrown, for the log: the first lines of the stack, or the name and message.
+export function errorText(e) {
+  const stack = e && e.stack ? String(e.stack).split("\n").slice(0, 4).map((x) => x.trim()).join(" | ") : "";
+  return (stack || `${(e && e.name) || "Error"}: ${(e && e.message) || String(e)}`).slice(0, 1000);
+}
+
+// A request that threw: a plain 500 for the visitor (JSON-RPC for /mcp), the error in Workers Logs, and a row in the
+// private log (status 500, outcome "exception", the message and path), so it counts towards the alerts.
+export async function failed(request, env, ctx, e, started = Date.now()) {
+  let url;
+  try { url = new URL(request.url); } catch { url = new URL("https://nemdata.gencost2050.au/"); }
+  const route = routeOf(url.pathname), error = errorText(e);
+  console.error(JSON.stringify({ exception: error, route, method: request.method, path: url.pathname.slice(0, 300) }));
+  try {
+    const parts = requestParts(request, url);
+    count(env, route, url.pathname.slice(0, 200), 500, "exception", parts);
+    const write = writeRow(env, { ts: new Date(started).toISOString(), ...parts, route, status: 500, outcome: "exception", error,
+      ms: Date.now() - started, env: isDev(env) ? "dev" : null });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
+  } catch { /* the record never stops the answer */ }
+  const headers = { ...COMMON, "Cache-Control": "no-store" };
+  if (route === "mcp") {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error: please try again in a minute." } }) + "\n",
+      { status: 500, headers: { ...headers, "Content-Type": "application/json; charset=utf-8" } });
+  }
+  if (route === "page") {
+    return new Response(`<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title></head>
+<body style="font:17px/1.5 system-ui,sans-serif;max-width:36em;margin:3em auto;padding:0 1em"><h1 style="font-size:1.4em">Something went wrong on our side</h1>
+<p>Please try again in a minute. <a href="/">Back to the front page</a></p></body></html>
+`, { status: 500, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+  }
+  return plain(500, "Something went wrong on our side. Please try again in a minute.\n");
+}
+
+// A timer job that threw (the live panel, the nightly clean-up or the daily summary): in Workers Logs and the private log.
+export async function cronFailed(env, job, e, scheduledTime = Date.now()) {
+  const error = errorText(e);
+  console.error(JSON.stringify({ exception: error, route: "cron", job }));
+  await writeRow(env, { ts: new Date(scheduledTime).toISOString(), route: "cron", method: "CRON", path: `cron:${job}`, status: 500, outcome: "exception", error, ms: Date.now() - scheduledTime });
+}

@@ -1,8 +1,9 @@
 # The outside check (scripts/monitor.py), every 10 minutes: gencost2050.au, nemdata.gencost2050.au and the AI
 # connection (/mcp) answer from outside Cloudflare; the data site's alerts (server or tool errors well above normal,
 # one source far above its normal use, the AI spending past US$5); and the latest daily data update didn't fail.
-# Each alert opens one issue, "Alert: ...", saying what happened and linking the page, so the owner gets an email;
-# it is commented on and closed when the alert clears. A run that can't make its checks fails, which emails too.
+# Each alert opens one issue, "Alert: ...", saying what happened and linking the page (the record), and is sent as its own
+# email from alerts@gencost2050.au through the data site; the issue is commented on and closed when the alert clears,
+# with a "Cleared:" email. A run that can't make its checks fails, which emails too.
 #
 # Started every 10 minutes by the Cloudflare timer in the site's Worker (worker/index.js, wrangler.jsonc), because
 # GitHub's own schedules don't start in this repository; the schedule below stays in case they do. No secrets: the
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "Test only: open and close a 'Test:' issue for this alert (main_site, data_site, mcp, errors, tool_errors, hot_source, daily_update, ai_spend, or all)"
+        description: "Test only: open and close a 'Test:' issue and send a TEST ALERT email for this alert (main_site, data_site, mcp, errors, tool_errors, hot_source, daily_update, ai_spend, exceptions, or all)"
         required: false
         default: ""
 
@@ -22,6 +23,8 @@ permissions:
   contents: read   # the checkout
   actions: read    # aemo-daily's runs
   issues: write    # the alert issues
+  id-token: write  # GitHub's signed identity token for this run, which the data site checks before it sends an alert
+                   # email (nemdata/src/alertmail.js); it lets the job prove who it is, and writes nothing
 
 concurrency:
   group: monitor
