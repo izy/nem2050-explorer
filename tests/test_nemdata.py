@@ -111,7 +111,8 @@ class Settings(unittest.TestCase):
 
 class Pages(unittest.TestCase):
     def test_open_to_search_engines_but_not_the_data_files(self):
-        self.assertEqual((PUBLIC / "robots.txt").read_text(encoding="utf-8").split(), ["User-agent:", "*", "Allow:", "/", "Disallow:", "/data/"])
+        # The files are open to polite tools (an AI's web reader, say); they keep their noindex header, so search engines don't list them.
+        self.assertEqual((PUBLIC / "robots.txt").read_text(encoding="utf-8").split(), ["User-agent:", "*", "Allow:", "/"])
         headers = (PUBLIC / "_headers").read_text(encoding="utf-8")
         self.assertNotIn("X-Robots-Tag", headers, "the pages may be indexed")
         self.assertIn('"X-Robots-Tag": "noindex, nofollow"', (SITE / "src" / "index.js").read_text(encoding="utf-8"), "the data files may not")

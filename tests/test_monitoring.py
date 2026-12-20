@@ -171,7 +171,7 @@ class Monitor(unittest.TestCase):
                 return [i for i in self.issues.values() if i["state"] == "open"]
             if method == "POST" and path.endswith("/issues"):
                 n = len(self.issues) + 1
-                self.issues[n] = {"number": n, "state": "open", "title": body["title"], "body": body["body"], "comments": []}
+                self.issues[n] = {"number": n, "state": "open", "title": body["title"], "body": body["body"], "comments": [], "assignees": body.get("assignees")}
                 return self.issues[n]
             if method == "POST" and path.endswith("/comments"):
                 self.issues[int(path.split("/")[-2])]["comments"].append(body["body"])
@@ -208,6 +208,7 @@ class Monitor(unittest.TestCase):
         data = next(i for i in self.issues.values() if "nemdata.gencost2050.au isn't" in i["title"])
         self.assertIn("twice, 20 seconds apart", data["body"])
         self.assertIn("Look: https://nemdata.gencost2050.au/", data["body"])
+        self.assertTrue(all(i["assignees"] == ["izy"] for i in self.issues.values()), "assigned to the repository's owner, so GitHub emails them")
         self.assertEqual(self.run_once(), 0)
         self.assertEqual(len(self.issues), 3, "no second issue (or email) while it lasts")
         self.down, self.alerts, self.daily = set(), [], "success"

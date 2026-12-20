@@ -72,15 +72,16 @@
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
       <li><strong>To add it in Claude:</strong> Settings, then Connectors, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
+      <li><strong>Detail:</strong> every 5-minute interval by default; add <code>detail: "hourly"</code> for hourly averages.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>
     </ul>
     <ul class="toollist">
       <li><code>whats_available</code>: what's on hand, and how far back.</li>
       <li><code>prices</code>: a region's prices for a day, a month or many years.</li>
-      <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices.</li>
-      <li><code>power_flows</code>: a day's flow between two regions.</li>
+      <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes.</li>
+      <li><code>power_flows</code>: a day's flow between two regions, every 5 minutes.</li>
       <li><code>search</code>: find a unit, station or company.</li>
-      <li><code>unit_bids</code>: a unit's bids on a day.</li>
+      <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
       <li><code>who_set_the_price</code>: which fuels set the price in a month.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
     </ul>
