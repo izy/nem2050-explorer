@@ -599,13 +599,13 @@
     "C08:2023_price_50",
     "C08:2024_price_50",
     "C08:2025_price_50",
-    "C08:2012_price_100"
+    "C08:2012_price_100",
+    "C08:2019_price_50"
    ],
    "held_back": [
     "C08:2016_price_25",
     "C08:2021_price_60"
-   ],
-   "note": "C08:2019_price_50 moves to stored when this batch is collected"
+   ]
   },
   "batch_p21": {
    "about": "Slider batch P21 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with the first nuclear plants built, two more held back (the two $150 wind grids with a carbon price and nuclear from batch P19 run again with them), for the weather year slider with nuclear",
@@ -3195,12 +3195,12 @@
   },
   "C08:2019_price_50": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P18 (held back; stored once batch P20's runs at $50 are collected)"
+   "source": "batch P18 (held back there; stored from batch P20)"
   },
   "C08:2022_price_75": {
    "set": "S1",
