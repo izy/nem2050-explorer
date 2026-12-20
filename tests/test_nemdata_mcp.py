@@ -122,6 +122,10 @@ out.calls = {
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
+  day_hourly: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: "hourly" }),
+  today_hourly: await call("day_on_the_grid", { region: "sa", date: today, detail: "hourly" }),
+  flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
+  bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
   flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
@@ -161,6 +165,7 @@ out.keep = { live: mcp.keepFor([{ file: "/data/live/day/sa/2026-12-19.json" }], 
 out.errors = {
   region: await call("prices", { region: "wa", from: "2026-11" }),
   date: await call("day_on_the_grid", { region: "sa", date: "2026-02-30" }),
+  detail: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: "minute" }),
   missing: await call("day_on_the_grid", { region: "sa", date: "2026-12-01" }),
   link: await call("power_flows", { link: "nowhere" }),
   unit: await call("unit_bids", { unit: "NOPE1" }),
@@ -331,14 +336,30 @@ class Mcp(unittest.TestCase):
         self.assertEqual(d["price"]["highest"], {"value": 500, "interval_ending": "16:45"})
         self.assertEqual(d["demand"]["highest"]["interval_ending"], "18:25")
         self.assertEqual((d["net_imports_mwh"], d["charging_mwh"]), (2880, -576))
-        self.assertEqual(len(d["hourly_averages"]), 24)
+        # The finest detail by default: all 288 five-minute intervals as the day file holds them.
+        iv = d["intervals"]
+        self.assertEqual(len(iv), 288)
+        self.assertNotIn("hourly_averages", d)
+        self.assertEqual((iv[0]["interval_ending"], iv[-1]["interval_ending"]), ("00:05", "24:00"))
+        self.assertEqual(set(iv[0]), {"interval_ending", "price", "demand", "net_imports", "coal", "gas", "hydro", "wind", "solar", "battery", "other", "charging", "rooftop"})
+        self.assertEqual(max(x["price"] for x in iv), 500)
+        self.assertEqual(next(x for x in iv if x["price"] == 500)["interval_ending"], "16:45", "the same interval as the day's highest price")
+        self.assertIn("rooftop solar MW is AEMO's estimate for the half-hour", self.c["day"]["definitions"]["intervals"])
+        h = self.c["day_hourly"]["answer"]
+        self.assertEqual(len(h["hourly_averages"]), 24, "hourly averages when asked for")
+        self.assertNotIn("intervals", h)
+        self.assertEqual({k: v for k, v in h.items() if k not in ("hourly_averages",)}, {k: v for k, v in d.items() if k != "intervals"}, "the rest of the answer is the same")
+        self.assertIn("must be one of: 5min, hourly", json.loads(self.r["errors"]["detail"]["content"][0]["text"])["error"])
         self.assertEqual(self.c["day_default"]["answer"]["date"], "2026-12-17", "the newest complete day by default")
         t = self.c["today"]["answer"]
         self.assertTrue(t["live_so_far"].startswith("to 08:20"), "today from the live figures, to the last interval on hand")
         self.assertEqual(t["energy_mwh"], {"gas": round(700 * 100 / 12, 1), "wind": round(700 * 100 / 12, 1)},
                          "the mix read every 10 minutes: its average over the time so far, not half of it")
         self.assertTrue(any("comes later" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
-        self.assertEqual(len(t["hourly_averages"]), 9, "only the hours that have begun (to 08:20)")
+        self.assertEqual(len(t["intervals"]), 100, "only the intervals so far (to 08:20)")
+        self.assertEqual(t["intervals"][-1]["interval_ending"], "08:20")
+        self.assertNotIn("rooftop", t["intervals"][0], "no rooftop solar in today's figures yet")
+        self.assertEqual(len(self.c["today_hourly"]["answer"]["hourly_averages"]), 9, "hourly: only the hours that have begun (to 08:20)")
 
     def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
         g = self.c["gap_day"]["answer"]
@@ -365,6 +386,12 @@ class Mcp(unittest.TestCase):
         self.assertEqual(h["hours_at_a_limit"], {"towards_SA1": 4, "towards_VIC1": 0}, "never more than the time power flowed that way")
         self.assertEqual(h["hours_held_by_a_limit"], {"towards_SA1": 0, "towards_VIC1": 8}, "a limit below zero: power made to flow towards Vic")
         self.assertIn("within 1 MW of that limit, or past it", self.c["flows_held"]["definitions"]["hours_at_a_limit"])
+        iv = f["intervals"]
+        self.assertEqual(len(iv), 288)
+        self.assertEqual(set(iv[0]), {"interval_ending", "flow", "export_limit", "import_limit", "price_from", "price_to"})
+        self.assertEqual(round(sum(x["flow"] for x in iv if x["flow"] > 0) / 12, 1), f["mwh_VIC1_to_SA1"], "the intervals add up to the day's figures")
+        self.assertEqual(len(self.c["flows_hourly"]["answer"]["hourly_averages"]), 24)
+        self.assertNotIn("intervals", self.c["flows_hourly"]["answer"])
         # the zero-flow interval sits at a limit of 0 too, but counts once, as no flow (and not as at a limit)
 
     def test_search_in_alphabetical_order(self):
@@ -376,10 +403,18 @@ class Mcp(unittest.TestCase):
         b = self.c["bids"]["answer"]
         g = b["bids"]["GEN"]
         self.assertEqual(sorted(g["band_prices_by_trading_day"]), ["2026-12-16", "2026-12-17"], "a calendar day uses two trading days' prices")
-        h = g["hourly_averages"]
+        iv = g["intervals"]
+        self.assertEqual(len(iv), 288)
+        self.assertEqual(iv[0]["mw_by_band"][0], 60)
+        self.assertEqual(iv[71]["interval_ending"], "06:00")
+        self.assertEqual(iv[72]["mw_by_band"], [0, 0, 0, 0, 0, 0, 0, 0, 0, 100], "from the change point: the interval ending 06:05")
+        self.assertEqual(len(b["dispatch_target"]), 288)
+        self.assertEqual(round(sum(x["mw"] for x in b["dispatch_target"] if x["mw"] and x["mw"] > 0) / 12, 1), b["energy_dispatched_mwh"])
+        h = self.c["bids_hourly"]["answer"]["bids"]["GEN"]["hourly_averages"]
         self.assertEqual(h[0]["mw_by_band"][0], 60)
         self.assertEqual(h[6]["mw_by_band"], [0, 0, 0, 0, 0, 0, 0, 0, 0, 100], "from the change point at 06:00 (interval ending 06:05)")
         self.assertEqual(h[5]["max_availability"], 100)
+        self.assertEqual(len(self.c["bids_hourly"]["answer"]["dispatch_target_hourly"]), 24)
         self.assertEqual((b["energy_dispatched_mwh"], b["energy_consumed_mwh"]), (60, 30), "60 MW for an hour, then 30 MW charging for an hour")
         self.assertEqual(b["company"], "An Example Pty Ltd")
         self.assertIn("says nothing about why", self.c["bids"]["words"])
