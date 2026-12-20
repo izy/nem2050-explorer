@@ -29,11 +29,11 @@ jobs:
           P: ${{ inputs.parallel }}
         run: |
           curl -s https://api.ipify.org > /dev/null && echo "one runner, one address"
-          seq "${N:-300}" | xargs -P "${P:-10}" -I{} curl -s -o /dev/null -A "nem2050-explorer rate-limit-check" \
+          seq "${N:-300}" | xargs -P "${P:-10}" -I{} curl -s -o /dev/null -H "X-Nemdata-Test: rate-limit-check" -A "nem2050-explorer rate-limit-check" \
             -w "%{http_code}\n" "https://nemdata.gencost2050.au/data/status.json?n={}" > codes.txt
           echo "status codes:"; sort codes.txt | uniq -c
           echo "Retry-After on a refused request:"
-          curl -s -D - -o /dev/null -A "nem2050-explorer rate-limit-check" https://nemdata.gencost2050.au/data/status.json | grep -i -E "^(HTTP|retry-after)" || true
+          curl -s -D - -o /dev/null -H "X-Nemdata-Test: rate-limit-check" -A "nem2050-explorer rate-limit-check" https://nemdata.gencost2050.au/data/status.json | grep -i -E "^(HTTP|retry-after)" || true
           refused=$(grep -c '^429$' codes.txt || true)
           echo "refused: ${refused} of ${N:-300}"
           if [ "${refused}" -eq 0 ]; then echo "::warning::No request was refused: the limit didn't hold from this address"; fi

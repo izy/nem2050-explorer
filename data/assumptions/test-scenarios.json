@@ -17203,6 +17203,718 @@
       "fossil_share": "off",
       "carbon_price": 100.0
      }
+    },
+    "wind_1_3_w2012": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2012 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2012 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2012"
+    },
+    "wind_1_3_w2013": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2013 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2013 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2013"
+    },
+    "wind_1_3_w2014": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2014 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2014 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2014"
+    },
+    "wind_1_3_w2015": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2015 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2015 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2015"
+    },
+    "wind_1_3_w2016": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2016 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2016 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2016"
+    },
+    "wind_1_3_w2017": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2017 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2017 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2017"
+    },
+    "wind_1_3_w2018": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2018"
+    },
+    "wind_1_3_w2020": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2020"
+    },
+    "wind_1_3_w2021": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2021 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2021 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2021"
+    },
+    "wind_1_3_w2022": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2022 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2022 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2022"
+    },
+    "wind_1_3_w2023": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2023"
+    },
+    "wind_1_3_w2024": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2024"
+    },
+    "wind_1_3_w2025": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2025 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2025 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2025"
+    },
+    "wind_1_5_w2012": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2012 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2012 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2012"
+    },
+    "wind_1_5_w2013": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2013 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2013 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2013"
+    },
+    "wind_1_5_w2014": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2014 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2014 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2014"
+    },
+    "wind_1_5_w2016": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2016"
+    },
+    "wind_1_5_w2017": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2017"
+    },
+    "wind_1_5_w2018": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2018 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2018 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2018"
+    },
+    "wind_1_5_w2019": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2019 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2019 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2019"
+    },
+    "wind_1_5_w2020": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2020 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2020 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2020"
+    },
+    "wind_1_5_w2021": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2021"
+    },
+    "wind_1_5_w2022": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2022 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2022 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2022"
+    },
+    "wind_1_5_w2023": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2023 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2023 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2023"
+    },
+    "wind_1_5_w2024": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2024 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2024 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2024"
+    },
+    "wind_1_5_w2025": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2025 instead of 2011",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2025 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2025"
+    },
+    "wind_1_3_w2023_r5": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data and scales costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      }
+     },
+     "weather_year": "2023"
+    },
+    "wind_1_5_w2017_r10": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data and scales costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-20"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      }
+     },
+     "weather_year": "2017"
     }
    }
   },

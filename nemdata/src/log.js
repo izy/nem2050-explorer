@@ -34,12 +34,14 @@ export function requestParts(request, url) {
     country: cut(cf.country, 8), region: cut(cf.region, 80), city: cut(cf.city, 80),
     asn: Number.isInteger(cf.asn) ? cf.asn : null, network: cut(cf.asOrganization, 120),
     user_agent: cut(request.headers.get("User-Agent"), 400), referrer: cut(request.headers.get("Referer"), 400),
+    // Our own checks send X-Nemdata-Test (every chat's scripts and every workflow), so they're kept apart from visitors.
+    test: request.headers.has("X-Nemdata-Test") ? 1 : null,
     method: cut(request.method, 10), path: cut(url.pathname, 300), query: cut(url.search.replace(/^\?/, ""), 500) || null,
   };
 }
 
 const COLUMNS = ["ts", "ip", "country", "region", "city", "asn", "network", "user_agent", "referrer", "method", "route", "path", "query",
-  "tool", "arguments", "status", "outcome", "bytes", "ms", "question", "reading", "changed", "ai"];
+  "tool", "arguments", "status", "outcome", "bytes", "ms", "question", "reading", "changed", "ai", "env", "test"];
 const INSERT = `INSERT INTO requests (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`;
 
 export async function writeRow(env, row) {

@@ -557,7 +557,7 @@ def mcp_prices(url: str, region: str, frm: str, to: str) -> dict:
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "prices", "arguments": {"region": region, "from": frm, "to": to}}}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                                          "User-Agent": "nemdata-audit"})
+                                          "User-Agent": "nemdata-audit", "X-Nemdata-Test": "audit"})
     with urllib.request.urlopen(req, timeout=30) as r:
         text = r.read().decode()
     if text.lstrip().startswith("event:") or text.lstrip().startswith("data:"):

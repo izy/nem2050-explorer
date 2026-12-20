@@ -5,14 +5,19 @@
 //   6:41 am Brisbane (20:41 UTC)   aemo-daily, the daily AEMO data update;
 //   9:17 am Brisbane (23:17 UTC)   aemo-watchdog, which checks that update completed and the data site's
 //                                  live panel is updating;
-//   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone.
+//   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone;
+//   every 10 minutes (4, 14 ... 54) monitor, the outside check of both sites and the AI connection, which opens an
+//                                  alert issue (an email to the owner) for anything wrong.
 //
 // The token is a fine-grained GitHub token for this repository only, with Actions read and write and
 // nothing else, kept in Cloudflare as the Worker secret GH_AEMO_DISPATCH_TOKEN (an exception to the
 // keys rule, recorded in the ops repo).
 
+import { isDev, devRobots, markDev } from "../nemdata/src/dev.js";
 import SliderEstimate from "../site/assets/sliders.js";
 import Ask from "../site/assets/ask.js";
+import { ASK_MODEL, ASK_PATH, serveAsk } from "./askread.js";
+import { budget } from "../nemdata/src/budget.js";
 
 const REPO = "izy/nem2050-explorer";
 // Each timer: its workflow, or [workflow, inputs].
@@ -20,6 +25,7 @@ export const WORKFLOWS = {
   "41 20 * * *": "aemo-daily.yml",
   "17 23 * * *": "aemo-watchdog.yml",
   "47 */2 * * *": ["aemo-watchdog.yml", { live_only: "true" }],
+  "4-59/10 * * * *": "monitor.yml",
 };
 
 export default {
@@ -27,13 +33,21 @@ export default {
   // the sliders page (run_worker_first in wrangler.jsonc). Everything is handed straight back to the
   // static files, which answer exactly as before; a sliders link with settings in its address gets
   // link-preview tags that give its answer (settingsPreview).
+  // On the development site (env.dev in wrangler.jsonc) every request comes here: the same answer, marked as
+  // development and kept out of search engines (nemdata/src/dev.js).
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (/^\/sliders(\.html)?$/.test(url.pathname) && url.search) return settingsPreview(request, env);
-    return env.ASSETS.fetch(request);
+    if (isDev(env) && url.pathname === "/robots.txt") return devRobots();
+    // The ask box's AI reader (worker/askread.js); without the AI binding (gencost2050.au itself) it says so and
+    // the page's fixed rules' reading stands. Its spending counts in the data site's AI budget.
+    if (url.pathname === ASK_PATH) return serveAsk(request, env, Date.now(),
+      { model: ASK_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
+    const res = /^\/sliders(\.html)?$/.test(url.pathname) && url.search ? await settingsPreview(request, env) : await env.ASSETS.fetch(request);
+    return isDev(env) ? markDev(res) : res;
   },
 
   async scheduled(controller, env, ctx) {
+    if (isDev(env)) return;  // the development site never starts workflows (it has no timers either)
     ctx.waitUntil(startWorkflow(env, controller));
   },
 };
