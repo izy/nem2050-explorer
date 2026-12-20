@@ -9,7 +9,7 @@
 // CSV download of the rows it shows (cells that a spreadsheet would read as a formula are prefixed with ').
 // Requests to /admin are neither counted nor logged.
 
-import { TAGGED, summary } from "./sources.js";
+import { TAGGED, TAGGED_SLIM, summary } from "./sources.js";
 
 export const ADMIN_PREFIX = "/admin";
 const DAY = 864e5;
@@ -103,6 +103,46 @@ const SECTIONS = [
   ["ours", "Our own traffic: tests, checks and our addresses", `SELECT coalesce(ours_label, '?') AS which, coalesce(via, '') AS via, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, min(ts) AS first, max(ts) AS last FROM ${T} WHERE who = 'ours' GROUP BY which, via ORDER BY calls DESC`],
 ];
 
+// The columns a section's query gives, from its SELECT list (each "expr AS name", or a bare column).
+export function columns(sql) {
+  const body = sql.replace(/^\s*SELECT\s+/i, "");
+  let depth = 0, quoted = false, start = 0, end = body.length;
+  const parts = [];
+  for (let i = 0; i < body.length; i += 1) {
+    const c = body[i];
+    if (c === "'") quoted = !quoted;
+    if (quoted) continue;
+    if (c === "(") depth += 1;
+    else if (c === ")") depth -= 1;
+    else if (depth === 0 && c === ",") { parts.push(body.slice(start, i)); start = i + 1; }
+    else if (depth === 0 && /^\sFROM\s/i.test(body.slice(i, i + 6))) { end = i; break; }
+  }
+  parts.push(body.slice(start, end));
+  return parts.map((x) => { const m = x.trim().match(/(?:\bAS\s+)?([A-Za-z_][A-Za-z0-9_]*)$/i); return m[1]; });
+}
+
+// The whole page's sections in one statement: each row of the range tagged once (a materialized CTE), then each
+// section worked out from that, as a JSON array per section. Separate queries tagged every row once per section,
+// about 14 million rows read per page load, which could overload the database ("too many resources consumed").
+// One row, a column per section (not a UNION, which D1 limits to a few terms).
+export const PAGE_SQL = `WITH t AS MATERIALIZED (${TAGGED_SLIM}) SELECT ` + SECTIONS.map(([k, , sql]) =>
+  `(SELECT json_group_array(json_object(${columns(sql).map((c) => `'${c}', ${c}`).join(", ")})) FROM (${sql.replace(T, "t")})) AS ${k}`).join(", ");
+
+// Once more after a short wait if the database says it's busy or overloaded (D1's advice for those errors).
+export async function retried(job, wait = 750) {
+  try { return await job(); } catch (e) {
+    if (!/overloaded|busy|reset|network connection lost|transient/i.test(String((e && e.message) || e))) throw e;
+    await new Promise((ok) => setTimeout(ok, wait));
+    return job();
+  }
+}
+
+async function pageRows(env, from, to) {
+  const r = await retried(() => env.LOG.prepare(PAGE_SQL).bind(from, to).all());
+  const row = ((r && r.results) || [])[0] || {};
+  return Object.fromEntries(SECTIONS.map(([k]) => [k, JSON.parse(row[k] || "[]")]));
+}
+
 async function rows(env, sql, from, to) {
   const r = await env.LOG.prepare(sql).bind(from, to).all();
   return (r && r.results) || [];
@@ -182,11 +222,14 @@ export async function serveAdmin(request, env, now = Date.now()) {
 
   // Each part on its own: a query that fails shows as such, and the rest of the page still comes.
   const got = {}, broke = {};
-  await Promise.all(SECTIONS.map(async ([k, , sql]) => {
-    try { got[k] = shape(k, await rows(env, sql, r.start, r.end)); } catch (e) { got[k] = []; broke[k] = String((e && e.message) || e).slice(0, 200); }
-  }));
+  try {
+    const all = await pageRows(env, r.start, r.end);
+    for (const [k] of SECTIONS) got[k] = shape(k, all[k] || []);
+  } catch (e) {
+    for (const [k] of SECTIONS) { got[k] = []; broke[k] = String((e && e.message) || e).slice(0, 200); }
+  }
   let day = null, daily = [];
-  try { day = await summary(env, new Date(now - DAY).toISOString(), new Date(now).toISOString()); } catch (e) { broke.summary = String((e && e.message) || e).slice(0, 200); }
+  try { day = await retried(() => summary(env, new Date(now - DAY).toISOString(), new Date(now).toISOString())); } catch (e) { broke.summary = String((e && e.message) || e).slice(0, 200); }
   try { daily = ((await env.LOG.prepare("SELECT day, json FROM daily_summary ORDER BY day DESC LIMIT 14").all()) || {}).results || []; } catch (e) { broke.daily = String((e && e.message) || e).slice(0, 200); }
   const month = nemDay(now).slice(0, 7);
   let spend = { usd: 0, calls: 0 };
