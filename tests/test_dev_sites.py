@@ -200,6 +200,53 @@ class DevelopmentBucket(unittest.TestCase):
             finally:
                 del os.environ["NEMDATA_TARGET"]
 
+    def test_a_development_build_uses_its_own_two_keys_and_never_productions_write_key(self):
+        import os
+        import sys
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "scripts" / "display"))
+        import build
+        from aemo import r2
+        made = []
+
+        class Fake:
+            def __init__(self, key, secret, account_id=None, bucket=None):
+                made.append((key, secret, bucket))
+                self.bucket = bucket
+        dev = {"NEMDATA_TARGET": "development", "R2_SITE_DEV_ACCESS_KEY_ID": "dk", "R2_SITE_DEV_SECRET_ACCESS_KEY": "ds",
+               "R2_SITE_READ_ACCESS_KEY_ID": "rk", "R2_SITE_READ_SECRET_ACCESS_KEY": "rs"}
+        with mock.patch.dict(os.environ, dev, clear=False), mock.patch.object(r2, "R2Bucket", Fake):
+            for k in ("R2_SITE_ACCESS_KEY_ID", "R2_SITE_SECRET_ACCESS_KEY"):
+                os.environ.pop(k, None)
+            self.assertEqual(build.site_keys(), ("", ""))
+            b = build.site_bucket(*build.site_keys())
+            self.assertEqual(made, [("dk", "ds", "nemdata-site-dev"), ("rk", "rs", "nemdata-site")], "writes with the development key, reads production with the read-only one")
+            self.assertEqual(b.bucket, "nemdata-site-dev")
+            os.environ["R2_SITE_ACCESS_KEY_ID"] = "production-write"
+            with self.assertRaises(SystemExit) as e:
+                build.site_keys()
+            self.assertIn("must not hold production's write key", str(e.exception))
+            del os.environ["R2_SITE_ACCESS_KEY_ID"]
+            del os.environ["R2_SITE_READ_SECRET_ACCESS_KEY"]
+            with self.assertRaises(SystemExit) as e:
+                build.site_bucket("", "")
+            self.assertIn("R2_SITE_READ_SECRET_ACCESS_KEY", str(e.exception))
+        with mock.patch.dict(os.environ, {"NEMDATA_TARGET": "production", "R2_SITE_ACCESS_KEY_ID": "pk", "R2_SITE_SECRET_ACCESS_KEY": "ps"}):
+            self.assertEqual(build.site_keys(), ("pk", "ps"), "production builds are unchanged")
+
+    def test_productions_file_list_before_and_after(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import display_snapshot as snap
+        before = snap.take(lambda: iter([("bids/units.json", "a", 10, "t1"), ("live/now.json", "x", 5, "t1"), ("day/sa/2026-12-19.json", "b", 7, "t1")]))
+        same = snap.take(lambda: iter([("bids/units.json", "a", 10, "t1"), ("live/now.json", "y", 6, "t2"), ("day/sa/2026-12-19.json", "b", 7, "t1")]))
+        self.assertTrue(snap.compare(before, same)["unchanged"], "live/ is rewritten every 5 minutes by the site itself and left out")
+        moved = snap.take(lambda: iter([("bids/units.json", "c", 11, "t3"), ("day/sa/2026-12-20.json", "d", 7, "t3")]))
+        r = snap.compare(before, moved)
+        self.assertFalse(r["unchanged"])
+        self.assertEqual((r["added"], r["removed"], r["changed"]), ([["day/sa/2026-12-20.json", "t3"]], ["day/sa/2026-12-19.json"], [["bids/units.json", "t3"]]))
+
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_the_development_generation_moves_with_either_bucket(self):
         src = """

@@ -457,9 +457,7 @@ def main(argv=None) -> int:
     if a.audit:
         from display import audit
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         rec = audit.run(build.site_bucket(key, secret), a.out, a.audit, read_bucket=read, store_dir=a.store,
                         mcp_url=os.environ.get("NEMDATA_MCP_URL", "https://nemdata.gencost2050.au/mcp"))
         for name, c in rec["checks"].items():
@@ -469,18 +467,14 @@ def main(argv=None) -> int:
     if a.summary:
         from display import summary
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         rec = summary.run(read, build.site_bucket(key, secret), a.store, a.out)
         print(f"summaries: {rec['files']} region-years ({rec['years'][0]} to {rec['years'][-1]}), {rec['bytes_written'] / 1e6:.2f} MB written")
         return 0
     if a.curtail:
         from display import curtail
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         rec = curtail.run(read, build.site_bucket(key, secret), a.store, a.out)
         print(f"curtailment: {rec['months']} months of dispatch records read, {rec['months_with_forecast']} with AEMO's forecast; "
               f"{rec['bytes_written'] / 1e3:.0f} KB written")
@@ -488,9 +482,7 @@ def main(argv=None) -> int:
     if a.ask:
         from display import ask
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         site = build.site_bucket(key, secret)
         if a.check:
             from display import ask_check
@@ -523,9 +515,7 @@ def main(argv=None) -> int:
     if a.record:
         from display import record
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         site = build.site_bucket(key, secret)
         rec = record.run(read, site, a.store, a.out)
         print(f"the record: {rec['months']} months of unit output ({rec['complete_months']} complete), {rec['counts']['units']} generating units, "
@@ -535,9 +525,7 @@ def main(argv=None) -> int:
     if a.setters:
         from display import setters
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         site = build.site_bucket(key, secret)
         # "all", a month, a range, or a comma list of them (the price-setter load passes the months it loaded).
         months = None if a.months in ("", "all") else sorted({m for part in a.months.split(",") if part.strip()
@@ -549,9 +537,7 @@ def main(argv=None) -> int:
     if a.stats:
         from display import stats
 
-        key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-        if not key or not secret:
-            raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+        key, secret = build.site_keys()
         site = build.site_bucket(key, secret)
         months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
         rec = stats.run(read, site, a.store, a.out, months)
@@ -559,9 +545,7 @@ def main(argv=None) -> int:
               f"registered capacity for {rec['units_with_capacity']} units")
         return 0
     months = build.months_for(a.months, build.market_today())
-    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-    if not key or not secret:
-        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    key, secret = build.site_keys()
     site = build.site_bucket(key, secret)
     rec = run(read, site, a.store, a.out, months)
     print(f"months {', '.join(rec['months']) or '(none outside the archive gap)'}: read {rec['raw_files']} files "

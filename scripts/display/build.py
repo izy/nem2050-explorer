@@ -406,12 +406,47 @@ def site_bucket(key: str, secret: str):
     shows within a minute. purge_generation can drop the edge copy at once, but it is switched off: no purge token is
     set, so it says so and the minute stands (Corrections process in data/display/corrections.json)."""
     from aemo import r2
-    target = os.environ.get("NEMDATA_TARGET", "production") or "production"
-    if target == "development":
-        return counting(Overlay(r2.R2Bucket(key, secret, bucket=DEV_SITE_BUCKET), r2.R2Bucket(key, secret, bucket=SITE_BUCKET)))
-    if target != "production":
-        raise SystemExit(f"NEMDATA_TARGET must be production or development, not {target!r}")
+    if target() == "development":  # key and secret are unused: the development keys come from the environment
+        (dk, ds), (rk, rs) = development_keys()
+        return counting(Overlay(r2.R2Bucket(dk, ds, bucket=DEV_SITE_BUCKET), r2.R2Bucket(rk, rs, bucket=SITE_BUCKET)))
     return counting(r2.R2Bucket(key, secret, bucket=SITE_BUCKET))
+
+
+def target() -> str:
+    """production (the default) or development (NEMDATA_TARGET), anything else refused."""
+    t = os.environ.get("NEMDATA_TARGET", "production") or "production"
+    if t not in ("production", "development"):
+        raise SystemExit(f"NEMDATA_TARGET must be production or development, not {t!r}")
+    return t
+
+
+def site_keys() -> tuple[str, str]:
+    """The site bucket's keys, from the environment (GitHub secrets). Production: R2_SITE_ACCESS_KEY_ID and
+    R2_SITE_SECRET_ACCESS_KEY, which read and write the public bucket. A development build gets none of those (see
+    development_keys) and returns empty ones, which site_bucket doesn't use."""
+    if target() == "development":
+        development_keys()
+        return "", ""
+    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+    if not key or not secret:
+        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    return key, secret
+
+
+DEV_KEYS = ("R2_SITE_DEV_ACCESS_KEY_ID", "R2_SITE_DEV_SECRET_ACCESS_KEY", "R2_SITE_READ_ACCESS_KEY_ID", "R2_SITE_READ_SECRET_ACCESS_KEY")
+
+
+def development_keys() -> tuple[tuple[str, str], tuple[str, str]]:
+    """A development build's two keys: R2_SITE_DEV_* (read and write on nemdata-site-dev only) and R2_SITE_READ_* (read
+    only on production's bucket). It must not hold production's write key, so it refuses to run if that is set: even a
+    fault in the development code can't change what production serves."""
+    if os.environ.get("R2_SITE_ACCESS_KEY_ID") or os.environ.get("R2_SITE_SECRET_ACCESS_KEY"):
+        raise SystemExit("a development build must not hold production's write key (R2_SITE_ACCESS_KEY_ID): it uses R2_SITE_DEV_* and R2_SITE_READ_*")
+    missing = [k for k in DEV_KEYS if not os.environ.get(k)]
+    if missing:
+        raise SystemExit(f"a development build needs {', '.join(missing)} (from GitHub secrets)")
+    e = os.environ
+    return (e["R2_SITE_DEV_ACCESS_KEY_ID"], e["R2_SITE_DEV_SECRET_ACCESS_KEY"]), (e["R2_SITE_READ_ACCESS_KEY_ID"], e["R2_SITE_READ_SECRET_ACCESS_KEY"])
 
 
 def _missing(e: Exception) -> bool:
@@ -1045,9 +1080,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     months = months_for(a.months, market_today())
     read = r2.R2Bucket.from_env()
-    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-    if not key or not secret:
-        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    key, secret = site_keys()
     site = site_bucket(key, secret)
     rec = run(read, site, a.store, a.out, months, only=a.only)
     if a.only:
