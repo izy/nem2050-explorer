@@ -126,6 +126,7 @@ out.calls = {
   today_hourly: await call("day_on_the_grid", { region: "sa", date: today, detail: "hourly" }),
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
+  day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
   flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
@@ -431,6 +432,36 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"Wind": 100}, "2020": {"Wind": 200}})
         sa = self.c["built_sa"]["answer"]
         self.assertEqual((sa["total_mw_added"], [u["unit"] for u in sa["units"]]), (50, ["S1"]))
+
+    def test_every_answer_fits_its_tools_output_schema(self):
+        import jsonschema
+        schemas = {t["name"]: t["outputSchema"] for t in self.r["list"]["body"]["result"]["tools"]}
+        for k, v in self.r["calls"].items():
+            if not v or v.get("isError"):
+                continue
+            sc = self.c[k]
+            jsonschema.Draft202012Validator(schemas[sc["tool"]]).validate(sc)
+        # the answer of each 5-minute tool is described, rows and all
+        for name, rows in (("day_on_the_grid", ("intervals", "hourly_averages")), ("power_flows", ("intervals", "hourly_averages")),
+                           ("unit_bids", ("dispatch_target", "dispatch_target_hourly"))):
+            props = schemas[name]["properties"]["answer"]["properties"]
+            for r in rows:
+                self.assertEqual(props[r]["type"], "array", f"{name} {r}")
+                self.assertIn("interval_ending" if "hour" not in r else "hour_ending", props[r]["items"]["properties"])
+        bid = schemas["unit_bids"]["properties"]["answer"]["properties"]["bids"]["properties"]["GEN"]["properties"]
+        self.assertEqual(bid["intervals"]["items"]["properties"]["mw_by_band"]["maxItems"], 10)
+        # a wrong row is caught: an interval with a figure as text
+        bad = json.loads(json.dumps(self.c["day"]))
+        bad["answer"]["intervals"][0]["price"] = "96"
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.Draft202012Validator(schemas["day_on_the_grid"]).validate(bad)
+
+    def test_an_optional_argument_given_as_null_counts_as_not_given(self):
+        tools = {t["name"]: t["inputSchema"] for t in self.r["list"]["body"]["result"]["tools"]}
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["detail"]["type"], ["string", "null"])
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["detail"]["enum"], ["5min", "hourly", None])
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["region"]["type"], "string", "a required argument can't be null")
+        self.assertEqual(self.c["day_null"]["answer"], self.c["day"]["answer"], "detail: null gives the 5-minute default")
 
     def test_a_wrong_question_says_why_it_cant_be_answered(self):
         for k, raw in self.r["errors"].items():
