@@ -37,7 +37,9 @@ MENU = [("The 2050 answer", f"{MAIN}/", {("main", "index.html")}),
         ("Try it", f"{MAIN}/sliders.html", {("main", "sliders.html")}),
         ("Against the real world", f"{MAIN}/reality-check.html", {("main", "reality-check.html")}),
         ("Today's grid", f"{DATA}/", {("data", p) for p in ("index.html", "prices.html", "setters.html", "links.html", "bids.html",
-                                                            "stats.html", "offers.html", "record.html", "publish.html", "chart.html", "developers.html", "corrections.html", "404.html")}),
+                                                            "stats.html", "offers.html", "record.html", "publish.html", "corrections.html", "404.html")}),
+        ("Make a chart", f"{DATA}/chart", {("data", "chart.html")}),
+        ("Data for developers", f"{DATA}/developers", {("data", "developers.html")}),
         ("About", f"{MAIN}/#about", set())]
 # Today's grid, on nemdata's pages.
 GRID = [("Right now", "/", {"index.html"}), ("Prices", "/prices", {"prices.html", "setters.html"}), ("Power flows", "/links", {"links.html"}),
@@ -108,11 +110,11 @@ def header(site: str, page: str) -> str:
 def footer(site: str) -> str:
     return f"""<footer class="site-footer">
   <div class="wrap">
-    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>.</p>
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>. Past fixes: <a href="{DATA}/corrections">Corrections</a>.</p>
     <p class="updated" id="updated" data-src="{UPDATED_SRC[site]}"{' data-audit="/data/audit/latest.json"' if site == "data" else ""}></p>
     <p>{DISCLAIMER}</p>
     <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
-    <p><a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="{DATA}/publish">What the data site publishes</a></p>
+    <p><a href="{MAIN}/#about">About</a> · <a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="{DATA}/publish">What the data site publishes</a></p>
   </div>
 </footer>"""
 

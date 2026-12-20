@@ -363,8 +363,8 @@ class Page(unittest.TestCase):
             self.assertIn('class="menu-button"', text, path.name)
             self.assertRegex(text, r'<script src="/?assets/nav\.js" defer></script>', path.name)
         # The shared menu (scripts/shared_chrome.py), the same on both sites.
-        self.assertEqual(labels, ["The 2050 answer", "Try it", "Against the real world", "Today&#x27;s grid", "About"]
-                         if "&#x27;" in labels[3] else ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "About"])
+        self.assertEqual(labels, ["The 2050 answer", "Try it", "Against the real world", "Today&#x27;s grid", "Make a chart", "Data for developers", "About"]
+                         if "&#x27;" in labels[3] else ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "Make a chart", "Data for developers", "About"])
 
     def test_shared_header_footer_and_previews_are_current(self):
         import subprocess
@@ -466,6 +466,21 @@ class Page(unittest.TestCase):
         self.assertEqual(cfg["assets"].get("binding"), "ASSETS")
         self.assertEqual(cfg.get("triggers", {}).get("crons"), ["41 20 * * *", "17 23 * * *", "47 */2 * * *"])
         self.assertIn("env.ASSETS.fetch(request)", (ROOT / "worker" / "index.js").read_text())
+
+
+
+class AboutText(unittest.TestCase):
+    def test_the_about_text_word_for_word(self):
+        import html as h
+        text = (SITE / "index.html").read_text(encoding="utf-8")
+        start = text.index('<section id="about"')
+        about = text[start:text.index("</section>", start)]
+        plain = h.unescape(re.sub(r"<[^>]+>", "", about))
+        self.assertIn("An independent one-person project, built with AI tools. Figures are checked against CSIRO's, AEMO's and the AER's "
+                      "published numbers; the work isn't peer-reviewed. Mistakes are listed on the Corrections page. The data site keeps a "
+                      "private log of requests, including addresses and questions typed into it, for 12 months, to run and improve the site. "
+                      "No cookies or tracking.", plain)
+        self.assertIn('<a href="https://nemdata.gencost2050.au/corrections">Corrections page</a>', about)
 
 
 if __name__ == "__main__":
