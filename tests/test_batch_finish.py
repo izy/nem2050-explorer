@@ -177,6 +177,11 @@ class Scope(unittest.TestCase):
         self.assertEqual(self.check([("A", "data/results/batch-x/results.json"), ("A", "data/trials/batch-x.json"),
                                      ("M", "site/data/site.json"), ("M", "data/site/content.json")], after), [])
 
+    def test_the_results_date_is_in_scope(self):
+        # A batch judged after midnight moves the footer's results date (site/data/updated.json, generated and
+        # checked current by tests/test_site.py): that alone mustn't stop its results merging.
+        self.assertEqual(self.check([("M", "site/data/updated.json")], self.edited()), [])
+
     def test_words_are_out_of_scope(self):
         self.assertTrue(self.check([("M", "data/site/content.json")], self.edited(label="Much lower demand")))
         self.assertTrue(self.check([("M", "data/site/content.json")], self.edited(note="A new note")))
