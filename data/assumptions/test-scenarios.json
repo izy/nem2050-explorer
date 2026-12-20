@@ -3773,6 +3773,112 @@
      ],
      "requires": [],
      "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C01 csiro, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+    },
+    "csiro_price_25": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; carbon price 25 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 25 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-21"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 25.0
+     }
+    },
+    "csiro_price_38": {
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums; carbon price 38 $/tCO2e, no fossil share target",
+     "intent": {
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); and a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 38 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds an option and forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-21"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 38.0
+     }
     }
    }
   },
