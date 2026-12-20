@@ -99,6 +99,10 @@ STANDING_TABLES = ("DUDETAILSUMMARY", "DUALLOC", "GENUNITS", "INTERCONNECTOR")
 FIVE_MINUTE_SETTLEMENT = date(2021, 10, 1)
 ROOFTOP_FROM = "2016-08"  # AEMO's rooftop solar estimates begin here
 SITE_BUCKET = "nemdata-site"
+# Development (NEMDATA_TARGET=development, set by the build workflows' target input): files go to nemdata-site-dev,
+# which the development site reads before production's copy; reads fall back to production for everything else.
+# A change to how figures are worked out is built there first and copied to production only after the audit passes.
+DEV_SITE_BUCKET = "nemdata-site-dev"
 SITE_GUARD_BYTES = 5 * 10**9
 SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
@@ -402,7 +406,55 @@ def site_bucket(key: str, secret: str):
     shows within a minute. purge_generation can drop the edge copy at once, but it is switched off: no purge token is
     set, so it says so and the minute stands (Corrections process in data/display/corrections.json)."""
     from aemo import r2
+    target = os.environ.get("NEMDATA_TARGET", "production") or "production"
+    if target == "development":
+        return counting(Overlay(r2.R2Bucket(key, secret, bucket=DEV_SITE_BUCKET), r2.R2Bucket(key, secret, bucket=SITE_BUCKET)))
+    if target != "production":
+        raise SystemExit(f"NEMDATA_TARGET must be production or development, not {target!r}")
     return counting(r2.R2Bucket(key, secret, bucket=SITE_BUCKET))
+
+
+def _missing(e: Exception) -> bool:
+    code = str(getattr(e, "response", {}).get("Error", {}).get("Code", "")) if hasattr(e, "response") else ""
+    return isinstance(e, (FileNotFoundError, KeyError)) or code in ("NoSuchKey", "404", "NotFound")
+
+
+class Overlay:
+    """The development bucket in front of production's: reads take development's file if it has one, else
+    production's; lists are the two together; every write and deletion goes to development only, so a development
+    build can never change what production serves."""
+
+    def __init__(self, dev, prod):
+        self.dev, self.prod = dev, prod
+        self.bucket = getattr(dev, "bucket", "development")
+
+    def list(self, prefix: str = "") -> dict[str, int]:
+        return {**self.prod.list(prefix), **self.dev.list(prefix)}
+
+    def get_bytes(self, key: str) -> bytes:
+        try:
+            return self.dev.get_bytes(key)
+        except Exception as e:  # noqa: BLE001
+            if not _missing(e):
+                raise
+        return self.prod.get_bytes(key)
+
+    def download(self, key: str, path: str) -> None:
+        try:
+            return self.dev.download(key, path)
+        except Exception as e:  # noqa: BLE001
+            if not _missing(e):
+                raise
+        return self.prod.download(key, path)
+
+    def put_bytes(self, key: str, data: bytes) -> None:
+        self.dev.put_bytes(key, data)
+
+    def upload(self, path: str, key: str) -> None:
+        self.dev.upload(path, key)
+
+    def delete(self, keys: list[str]) -> None:
+        self.dev.delete([k for k in keys if k in self.dev.list(k)])
 
 
 def counting(bucket):
