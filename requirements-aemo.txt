@@ -6,3 +6,5 @@ boto3==1.45.2
 matplotlib==3.11.2
 fonttools==4.67.0
 brotli==1.2.1
+# Tests only: the AI connection's answers checked against their output schemas (tests/test_nemdata_mcp.py).
+jsonschema==4.26.0
