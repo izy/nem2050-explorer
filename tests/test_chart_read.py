@@ -137,3 +137,80 @@ class ChartReadWithTheAI(unittest.TestCase):
         self.assertEqual(c["narrower"]["measure"], "price_high")
         self.assertEqual(c["notNarrower"]["measure"], "price", "the question's own words must point to the narrower measure")
         self.assertEqual(c["notOnTheList"]["measure"], "price")
+
+
+FRESH_HARNESS = """
+const R = require(process.argv[1]);
+const out = {};
+for (const [q, today] of JSON.parse(process.argv[2])) {
+  const r = R.read(q, today);
+  out[q + ' @' + today] = { choices: r.choices, unused: r.unused, near: r.near, times: r.times, ai: R.needsAI(r, q) };
+}
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class ChartReadFreshCheck(unittest.TestCase):
+    """The questions an independent fresh check found read wrongly: times of day compared, "this week", records,
+    a price threshold the page doesn't have, and when something started."""
+
+    QUESTIONS = [
+        ("morning vs evening prices in nsw last month", "2026-12-20"),
+        ("electricity prices this week", "2026-12-20"), ("prices so far this week in sa", "2026-12-20"),
+        ("electricity prices this week", "2026-12-21"),
+        ("electricity prices today", "2026-12-20"), ("electricity prices yesterday", "2026-12-20"),
+        ("demand record in queensland", "2026-12-20"), ("record demand in sa", "2026-12-20"),
+        ("highest ever price in vic", "2026-12-20"), ("record low prices in sa", "2026-12-20"),
+        ("price spikes above $1000", "2026-12-20"), ("prices over $5,000 in sa in 2025", "2026-12-20"),
+        ("prices above $300 in sa", "2026-12-20"),
+        ("when did batteries start", "2026-12-20"),
+        ("average price in Queensland financial year 2023-24", "2026-12-20"),
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "-e", FRESH_HARNESS, str(ROOT / "nemdata/public/assets/chart-read.js"), json.dumps(cls.QUESTIONS)],
+                             capture_output=True, text=True, check=True)
+        cls.r = json.loads(run.stdout)
+
+    def get(self, q, today="2026-12-20"):
+        return self.r[f"{q} @{today}"]
+
+    def test_times_of_day_compared_are_both_drawn(self):
+        g = self.get("morning vs evening prices in nsw last month")
+        self.assertEqual(g["times"], ["morning", "evening"])
+        self.assertNotIn("time", g["choices"], "neither time alone")
+        self.assertEqual(g["choices"]["group"], "hour")
+        self.assertEqual(g["choices"]["period"], {"from": "2026-11-01", "to": "2026-11-30"})
+
+    def test_this_week_today_and_yesterday(self):
+        self.assertEqual(self.get("electricity prices this week")["choices"]["period"], {"from": "2026-12-14", "to": "2026-12-19"},
+                         "from Monday to yesterday, as this month runs to yesterday")
+        self.assertEqual(self.get("prices so far this week in sa")["choices"]["period"], {"from": "2026-12-14", "to": "2026-12-19"})
+        self.assertEqual(self.get("electricity prices this week", "2026-12-21")["choices"]["period"], {"from": "2026-12-21", "to": "2026-12-21"},
+                         "on a Monday, this week is today")
+        self.assertEqual(self.get("electricity prices today")["choices"]["period"], {"from": "2026-12-20", "to": "2026-12-20"})
+        self.assertEqual(self.get("electricity prices yesterday")["choices"]["period"], {"from": "2026-12-19", "to": "2026-12-19"})
+        for q in ("electricity prices this week", "prices so far this week in sa"):
+            self.assertEqual((self.get(q)["unused"], self.get(q)["ai"]), ([], False), q)
+
+    def test_a_record_means_the_whole_history(self):
+        whole = {"from": "2009-07-01", "to": "2026-12-19"}
+        for q, measure in (("demand record in queensland", "demand_max"), ("record demand in sa", "demand_max"),
+                           ("highest ever price in vic", "price_high"), ("record low prices in sa", "price_low")):
+            g = self.get(q)
+            self.assertEqual((g["choices"]["measure"], g["choices"]["period"], g["unused"]), (measure, whole, []), q)
+
+    def test_a_threshold_the_page_doesnt_have(self):
+        g = self.get("price spikes above $1000")
+        self.assertEqual((g["choices"]["measure"], g["near"], g["unused"], g["ai"]), ("high_share", {"asked": "above $1,000", "shown": "above $300"}, [], False))
+        self.assertEqual(self.get("prices over $5,000 in sa in 2025")["near"], {"asked": "above $5,000", "shown": "above $300"})
+        self.assertIsNone(self.get("prices above $300 in sa")["near"])
+
+    def test_when_something_started(self):
+        g = self.get("when did batteries start")
+        self.assertEqual((g["choices"]["fuels"], g["choices"]["period"]["from"], g["unused"]), (["battery"], "2009-07-01", []))
+
+    def test_overlapping_period_words_arent_left_over(self):
+        self.assertEqual(self.get("average price in Queensland financial year 2023-24")["unused"], [])
