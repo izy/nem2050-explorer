@@ -115,6 +115,12 @@ CASES = [
     ("a bad wind year", ("reply", "weather")),
     ("snowy 2.0 delayed", ("reply", "untested")),
     ("the first nuclear plants cost more", {"nuclear": "high"}),
+    # A vague cost word for any slider: its cheapest or dearest end, said back.
+    ("what if borrowing is cheap", {"rate": 3}),
+    ("cheap gas", {"gas": GAS_LOW}),
+    ("cheaper transmission", {"tx": 0.75}),
+    ("nuclear priced like a bargain with a carbon price of 100", {"carbon": 100, "nuclear": "low", "nuclear_cost": 6700}),
+    ("what if nuclear plants took 20 years to build", ("reply", "untested")),
 ]
 
 RUN = r"""

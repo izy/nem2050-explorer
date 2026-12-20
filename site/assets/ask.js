@@ -170,7 +170,7 @@
     ["years", new RegExp(String.raw`\b${NUM} (?:more|extra) years\b`, "g"), (m) => ({ value: num(m[1]), more: true })],
     ["year", /\b(19\d\d|20\d\d)\b/g, (m) => ({ value: Number(m[1]) })],
     // "Cheap" or "expensive" with no figure: read only for nuclear, and always said back (TEXT.vague).
-    ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper|low[- ]cost|inexpensive|affordable)\b/g, () => ({ value: -1 })],
+    ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper|cheaply|low[- ]cost|inexpensive|affordable|(a |like a )?bargain)\b/g, () => ({ value: -1 })],
     ["vague", /\b(cost(s|ing)? more( than expected)?)\b/g, () => ({ value: 1 })],
     ["vague", /\b(expensive|costly|dear|high[- ]cost|pricey)\b/g, () => ({ value: 1 })],
     // A plain number after a slider's name ("carbon price 100", "nuclear at 9000"): each slider takes it only
@@ -189,7 +189,7 @@
     ["nuclear", /\b(nuclear(?: power)?(?: plants?| reactors?| stations?)?(?: build)?(?: costs?)?|reactors?)\b/g],
     ["tx", /\b(transmission(?: lines?| costs?| network)?|poles and wires|power lines|new lines|interconnectors?|network costs?|grid lines)\b/g],
     ["wind_cap", /\b((?:onshore )?wind(?: farms?)? (?:build(?:ing)? (?:pace|rate|speed)|build(?:s|ing)? pace|(?:are |is |being )?built|rollout|roll-out|construction|(?:build )?(?:caps?|limits?)|capped|limited|held)|(?:pace|rate|speed) (?:of|for) (?:building )?(?:new )?(?:onshore )?wind(?: farms?)?|build(?:ing)? (?:new )?(?:onshore )?wind(?: farms?)?|how fast (?:new )?wind(?: farms?)?(?: are| is)?(?: built)?|(?:caps?|limits?) on (?:building )?(?:new )?(?:onshore )?wind(?: farms?)?)\b/g],
-    ["weather", /\b(weather(?: years?| patterns?| data)?|(?:windy|calm|still|sunny|cloudy|dry|wet|drought) years?|(?:bad|good|poor|weak|low|strong|high|still|windless|dull) (?:wind|solar|sun(?:shine)?|weather) years?|(?:wind|solar) droughts?|dunkelflaute)\b/g],
+    ["weather", /\b(weather(?: years?| patterns?| data)?|(?:windy|calm|still|sunny|cloudy|dry|wet|drought) years?|(?:bad|good|poor|weak|low|strong|high|still|windless|dull) (?:wind|solar|sun(?:shine)?|weather) years?|(?:wind|solar) droughts?|dunkelflaute|(?:the )?wind (?:is|was) (?:weak|low|poor|light|strong|high)|(?:weak|light|low|poor|strong) winds?)\b/g],
     ["renewables", /\b(solar(?: farms?| panels?| pv)?|wind(?: farms?| turbines?| power)?|batter(?:y|ies)(?: storage)?|renewables?|storage)\b/g],
   ];
 
@@ -197,7 +197,7 @@
     ["smr", /\b(smrs?|small modular)\b/],
     ["target", /\b((strict|tight|tough|strong|low|loose|weak|high)(er)?|looser|more ambitious|less ambitious) (emissions?|fossil|carbon|climate) (limits?|caps?|targets?|rules?|budgets?)\b|\b(emissions?|fossil) (limits?|caps?|targets?|rules?) (stricter|tighter|tougher|lower|looser|weaker|higher)\b/],
     ["coal", /\b(keep(ing|s)? (the )?coal|coal (plants?|power stations?|stations?|generators?)? ?(open|running|going|on) (longer|past|until|to|beyond|for longer)|coal (plants? )?(stay(s|ing)?|kept|remain(s|ing)?) open|extend\w* (the life of |the lives of )?coal|coal life extension|coal (plants? )?(last|lasting|run|running) longer|longer[- ]lasting coal|delay\w* (the )?coal closures?)\b/],
-    ["untested", /\b(waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
+    ["untested", /\b(waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|(take|takes|took|taking) \d+ years to build|years to build|build(ing)? times?|construction times?|lead times?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
     ["bills", /\b(bills?|household|retail|tariffs?|my (power|electricity)|network charges?|electricity prices? (for|at) home)\b/],
     ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|power stations?|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b/],
     ["places", /\b(western australia|northern territory|new zealand|united kingdom|britain|england|the us|the usa|united states|america|china|germany|france|japan|india|canada|korea|europe|the world)\b/],
@@ -226,8 +226,8 @@
   function accepts(lever, tok) {
     const k = tok.kind;
     switch (lever) {
-      case "rate": return ["pct", "points", "change", "times", "csiro"].includes(k) || (k === "bare" && tok.value >= 1 && tok.value <= 20) ? "value" : null;
-      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro"].includes(k)
+      case "rate": return ["pct", "points", "change", "times", "csiro", "vague"].includes(k) || (k === "bare" && tok.value >= 1 && tok.value <= 20) ? "value" : null;
+      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro", "vague"].includes(k)
         || (k === "bare" && tok.value >= 3 && tok.value <= 60) ? "value" : null;
       case "carbon": return (k === "money" && (tok.unit === null || tok.unit === "t")) || (k === "bare" && tok.value <= 2000) ? "value" : k === "no_rule" ? "norule" : null;
       case "rule": return k === "no_rule" ? "norule" : k === "csiro" ? "value" : null;
@@ -238,7 +238,7 @@
         if (k === "change" || k === "times") return "cost";
         if (k === "vague") return "vague";
         return /^nuc_/.test(k) ? "choice" : null;
-      case "tx": return ["times", "change", "csiro"].includes(k) ? "value" : null;
+      case "tx": return ["times", "change", "csiro", "vague"].includes(k) ? "value" : null;
       case "renewables": return ["change", "end", "times", "csiro", "vague"].includes(k) ? "value" : null;
       case "wind_cap": return ["gwyear", "pace", "nolimit", "csiro"].includes(k) ? "value" : null;
       default: return null;
@@ -321,6 +321,11 @@
       else if (v.kind === "points") set("rate", cs.rate + v.value);
       else if (v.kind === "change") set("rate", cs.rate * (1 + v.value / 100));
       else if (v.kind === "times") set("rate", cs.rate * v.value);
+      else if (v.kind === "vague") {
+        const [lo, hi] = C.range.rate;
+        set("rate", v.value < 0 ? lo : hi);
+        r.notes.push({ key: "rate", text: TEXT.vague(v.text, `${v.value < 0 ? "the lowest" : "the highest"} the slider reaches: ${v.value < 0 ? lo : hi}% a year`) });
+      }
       else touched = true;
     }
     if (levers.has("gas")) {
@@ -330,6 +335,10 @@
       else if (v.kind === "change") set("gas", cs.gas * (1 + v.value / 100));
       else if (v.kind === "times") set("gas", cs.gas * v.value);
       else if (v.kind === "end") set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
+      else if (v.kind === "vague") {
+        set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
+        r.notes.push({ key: "gas", text: TEXT.vague(v.text, `GenCost's ${v.value < 0 ? "low" : "high"} 2050 gas price, $${fmt(v.value < 0 ? GAS_LOW : GAS_HIGH, 2)} per GJ`) });
+      }
       else touched = true;
     }
     if (levers.has("carbon") || levers.has("rule")) {
@@ -383,6 +392,11 @@
       if (!v) missing.push("tx");
       else if (v.kind === "times") set("tx", v.value);
       else if (v.kind === "change") set("tx", 1 + v.value / 100);
+      else if (v.kind === "vague") {
+        const [lo, hi] = C.range.tx;
+        set("tx", v.value < 0 ? lo : hi);
+        r.notes.push({ key: "tx", text: TEXT.vague(v.text, `${v.value < 0 ? "the cheapest" : "the dearest"} the slider reaches: ${fmt(v.value < 0 ? lo : hi, 2)} times CSIRO's`) });
+      }
       else touched = true;
     }
     if (levers.has("renewables")) {
