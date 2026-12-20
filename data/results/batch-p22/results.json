@@ -1,0 +1,4166 @@
+{
+ "trial": "batch-p22.json",
+ "scenario": "Ren70",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50566220758), stored in data/results/batch-p22/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "input_checks": "The input checks on a both-ways test result.\n\nThe 1 MW check says whether the solver solved; these say whether the case did what it meant to:\n\n  gate        a result is held if its total cost moves against the case's expected direction, or if\n              its change record (scripts/change_record.py) does something the label doesn't say:\n              a kind of change the intent does not list, a listed kind the record does not show, a\n              record whose kinds make the cost direction certain where the intent says otherwise,\n              an input the record cannot name, an edit that did not reach the built model, or a run\n              whose case definition differs from the test file's. Held results and the three biggest\n              movers go for review; the rest go on the site with label and record side by side.\n  nuc sample  the cases to re-check on the NUC: at least one of each kind of change, every 'either'\n              case, every held result and the three biggest movers.\n  mix         a threshold per technology from GPU and NUC pairs that agree on cost (the largest\n              generation share gap seen); a mix change is stated only above it.\n\nTotal cost is the solve's own objective (result.objective in the run record): every cost at the\ncase's own prices, carbon charges included, not $/MWh or the csiro_reporting view. A move smaller\nthan 1e-4 of the base (the solves' tolerance) is no move and fits any expected direction.",
+ "base": {
+  "gpu": null,
+  "total_cost_musd": null,
+  "gpu_checks": null,
+  "nuc": {
+   "annual_cost_musd": 32150.408,
+   "average_cost_per_mwh": 127.4742,
+   "generation_share_pct": {
+    "Coal": 17.578,
+    "Gas": 9.787,
+    "Hydrogen": 0.0,
+    "Hydro": 6.299,
+    "Solar": 15.665,
+    "Wind": 50.671,
+    "Nuclear": 0.0
+   },
+   "capacity_gw": {
+    "Coal": 8.698,
+    "Gas": 16.441,
+    "Hydrogen": 0.0,
+    "Hydro": 5.385,
+    "Solar": 20.962,
+    "Wind": 42.471,
+    "Nuclear": 0.0,
+    "Batteries": 22.473,
+    "Pumped hydro": 4.704
+   },
+   "emissions_mt": 55.552
+  },
+  "nuc_total_cost_musd": 32447.718,
+  "nuc_checks": {
+   "run_id": "50234097767",
+   "status": "Optimal",
+   "optimal": true,
+   "time_limited_accepted": null,
+   "gap_at_time_limit": null,
+   "model_commit": "66a7bd5a69bc8bbc9716f1cf26c59b358e450bd6",
+   "highs_build": "49424059150",
+   "summary": "NUC answer: Optimal",
+   "hourly_balance_worst_mw": 3e-06,
+   "within_1mw": true,
+   "one_mw_basis": "run_sem.py's check on this answer"
+  },
+  "nuc_agreement": null
+ },
+ "assumptions": [
+  {
+   "test": "C19",
+   "name": "How fast we can build",
+   "cases": [
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2012",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31581.698,
+      "average_cost_per_mwh": 125.3716,
+      "generation_share_pct": {
+       "Coal": 17.487,
+       "Gas": 9.314,
+       "Hydrogen": 0.0,
+       "Hydro": 5.367,
+       "Solar": 29.039,
+       "Wind": 38.794,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.825,
+       "Gas": 11.483,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.878,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 28.369,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.576
+     },
+     "total_cost_musd": 31883.331,
+     "change_vs_base": {
+      "annual_cost_musd": -568.71,
+      "annual_cost_pct": -1.769,
+      "average_cost_per_mwh": -2.1026,
+      "generation_share_pp": {
+       "Coal": -0.091,
+       "Gas": -0.473,
+       "Hydrogen": 0.0,
+       "Hydro": -0.932,
+       "Solar": 13.374,
+       "Wind": -11.877,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.127,
+       "Gas": -4.958,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.916,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 5.896,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -564.387,
+      "total_cost_pct": -1.7394
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2012 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2012 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,741 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,993 up and 35,707 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 4 up and 1 down",
+       "111,661 coefficients changed, in wind and solar output rows (109,266 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2012",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.09,
+       "Gas": -0.47,
+       "Hydro": -0.93,
+       "Solar": 13.37,
+       "Wind": -11.88
+      },
+      "text": "generation share: solar +13.4 points, wind −11.9 points, hydro −0.9 points, gas −0.5 points, coal −0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (changing a limit)",
+       "covers its kind (swapping data)",
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2013",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31469.363,
+      "average_cost_per_mwh": 124.7818,
+      "generation_share_pct": {
+       "Coal": 17.036,
+       "Gas": 9.577,
+       "Hydrogen": 0.0,
+       "Hydro": 4.382,
+       "Solar": 29.953,
+       "Wind": 39.052,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.668,
+       "Gas": 10.634,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.545,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 32.722,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.432
+     },
+     "total_cost_musd": 31765.631,
+     "change_vs_base": {
+      "annual_cost_musd": -681.045,
+      "annual_cost_pct": -2.118,
+      "average_cost_per_mwh": -2.6924,
+      "generation_share_pp": {
+       "Coal": -0.542,
+       "Gas": -0.21,
+       "Hydrogen": 0.0,
+       "Hydro": -1.917,
+       "Solar": 14.288,
+       "Wind": -11.619,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.03,
+       "Gas": -5.807,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.583,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 10.249,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -682.087,
+      "total_cost_pct": -2.1021
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2013 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2013 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,734 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,232 up and 36,468 down, hydro starting level 2 down, hydro storage balances 372 up and 8,388 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,931 coefficients changed, in wind and solar output rows (109,259 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2013",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.54,
+       "Gas": -0.21,
+       "Hydro": -1.92,
+       "Solar": 14.29,
+       "Wind": -11.62
+      },
+      "text": "generation share: solar +14.3 points, wind −11.6 points, hydro −1.9 points, coal −0.5 points, gas −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2014",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30652.391,
+      "average_cost_per_mwh": 121.5496,
+      "generation_share_pct": {
+       "Coal": 16.72,
+       "Gas": 10.008,
+       "Hydrogen": 0.0,
+       "Hydro": 5.891,
+       "Solar": 26.413,
+       "Wind": 40.968,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.413,
+       "Gas": 11.337,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 30.305,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 30.949,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.68
+     },
+     "total_cost_musd": 30939.962,
+     "change_vs_base": {
+      "annual_cost_musd": -1498.017,
+      "annual_cost_pct": -4.659,
+      "average_cost_per_mwh": -5.9246,
+      "generation_share_pp": {
+       "Coal": -0.858,
+       "Gas": 0.221,
+       "Hydrogen": 0.0,
+       "Hydro": -0.408,
+       "Solar": 10.748,
+       "Wind": -9.703,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.285,
+       "Gas": -5.104,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 9.343,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 8.476,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1507.757,
+      "total_cost_pct": -4.6467
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2014 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2014 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,643 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,247 up and 37,453 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 3 up and 2 down",
+       "111,746 coefficients changed, in wind and solar output rows (109,168 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2014",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.86,
+       "Gas": 0.22,
+       "Hydro": -0.41,
+       "Solar": 10.75,
+       "Wind": -9.7
+      },
+      "text": "generation share: solar +10.8 points, wind −9.7 points, coal −0.9 points, hydro −0.4 points, gas +0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2015",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31388.629,
+      "average_cost_per_mwh": 124.4864,
+      "generation_share_pct": {
+       "Coal": 16.991,
+       "Gas": 9.598,
+       "Hydrogen": 0.0,
+       "Hydro": 4.401,
+       "Solar": 29.863,
+       "Wind": 39.147,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.593,
+       "Gas": 11.895,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 34.767,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 29.004,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.823
+     },
+     "total_cost_musd": 31682.362,
+     "change_vs_base": {
+      "annual_cost_musd": -761.779,
+      "annual_cost_pct": -2.369,
+      "average_cost_per_mwh": -2.9878,
+      "generation_share_pp": {
+       "Coal": -0.587,
+       "Gas": -0.189,
+       "Hydrogen": 0.0,
+       "Hydro": -1.898,
+       "Solar": 14.198,
+       "Wind": -11.524,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.105,
+       "Gas": -4.546,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 13.805,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 6.531,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -765.356,
+      "total_cost_pct": -2.3587
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2015 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2015 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,664 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,229 up and 37,471 down, hydro starting level 1 up and 1 down, hydro storage balances 744 up and 8,016 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 3 up and 2 down",
+       "111,996 coefficients changed, in wind and solar output rows (109,189 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2015",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.59,
+       "Gas": -0.19,
+       "Hydro": -1.9,
+       "Solar": 14.2,
+       "Wind": -11.52
+      },
+      "text": "generation share: solar +14.2 points, wind −11.5 points, hydro −1.9 points, coal −0.6 points, gas −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2016",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31966.457,
+      "average_cost_per_mwh": 127.0279,
+      "generation_share_pct": {
+       "Coal": 16.009,
+       "Gas": 10.557,
+       "Hydrogen": 0.0,
+       "Hydro": 4.453,
+       "Solar": 30.772,
+       "Wind": 38.209,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.088,
+       "Gas": 13.358,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.184,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 32.69,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 54.113
+     },
+     "total_cost_musd": 32242.905,
+     "change_vs_base": {
+      "annual_cost_musd": -183.951,
+      "annual_cost_pct": -0.572,
+      "average_cost_per_mwh": -0.4463,
+      "generation_share_pp": {
+       "Coal": -1.569,
+       "Gas": 0.77,
+       "Hydrogen": 0.0,
+       "Hydro": -1.846,
+       "Solar": 15.107,
+       "Wind": -12.462,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.61,
+       "Gas": -3.083,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.222,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 10.217,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -204.813,
+      "total_cost_pct": -0.6312
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2016 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2016 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,798 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,935 up and 36,765 down, hydro starting level 1 up and 1 down, hydro storage balances 1,092 up and 7,668 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,905 coefficients changed, in wind and solar output rows (109,323 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2016",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.57,
+       "Gas": 0.77,
+       "Hydro": -1.85,
+       "Solar": 15.11,
+       "Wind": -12.46
+      },
+      "text": "generation share: solar +15.1 points, wind −12.5 points, hydro −1.9 points, coal −1.6 points, gas +0.8 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2017",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32033.9,
+      "average_cost_per_mwh": 127.1359,
+      "generation_share_pct": {
+       "Coal": 16.078,
+       "Gas": 10.595,
+       "Hydrogen": 0.0,
+       "Hydro": 5.745,
+       "Solar": 30.588,
+       "Wind": 36.994,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.138,
+       "Gas": 12.985,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.296,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 30.812,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.789
+     },
+     "total_cost_musd": 32312.084,
+     "change_vs_base": {
+      "annual_cost_musd": -116.508,
+      "annual_cost_pct": -0.362,
+      "average_cost_per_mwh": -0.3383,
+      "generation_share_pp": {
+       "Coal": -1.5,
+       "Gas": 0.808,
+       "Hydrogen": 0.0,
+       "Hydro": -0.554,
+       "Solar": 14.923,
+       "Wind": -13.677,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.56,
+       "Gas": -3.456,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.334,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 8.339,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -135.634,
+      "total_cost_pct": -0.418
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2017 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,305 up and 36,395 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,677 coefficients changed, in wind and solar output rows (109,125 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2017",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.5,
+       "Gas": 0.81,
+       "Hydro": -0.55,
+       "Solar": 14.92,
+       "Wind": -13.68
+      },
+      "text": "generation share: solar +14.9 points, wind −13.7 points, coal −1.5 points, gas +0.8 points, hydro −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2018",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30568.706,
+      "average_cost_per_mwh": 121.3664,
+      "generation_share_pct": {
+       "Coal": 17.383,
+       "Gas": 9.43,
+       "Hydrogen": 0.0,
+       "Hydro": 5.341,
+       "Solar": 27.162,
+       "Wind": 40.684,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.708,
+       "Gas": 11.153,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 29.982,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 34.416,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.968
+     },
+     "total_cost_musd": 30866.372,
+     "change_vs_base": {
+      "annual_cost_musd": -1581.702,
+      "annual_cost_pct": -4.92,
+      "average_cost_per_mwh": -6.1078,
+      "generation_share_pp": {
+       "Coal": -0.195,
+       "Gas": -0.357,
+       "Hydrogen": 0.0,
+       "Hydro": -0.958,
+       "Solar": 11.497,
+       "Wind": -9.987,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.01,
+       "Gas": -5.288,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 9.02,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 11.943,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1581.346,
+      "total_cost_pct": -4.8735
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.1e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2018 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,717 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,631 up and 37,069 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,897 coefficients changed, in wind and solar output rows (109,242 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2018",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.2,
+       "Gas": -0.36,
+       "Hydro": -0.96,
+       "Solar": 11.5,
+       "Wind": -9.99
+      },
+      "text": "generation share: solar +11.5 points, wind −10.0 points, hydro −1.0 points, gas −0.4 points, coal −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2020",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30920.923,
+      "average_cost_per_mwh": 122.8967,
+      "generation_share_pct": {
+       "Coal": 17.366,
+       "Gas": 9.344,
+       "Hydrogen": 0.0,
+       "Hydro": 5.559,
+       "Solar": 27.863,
+       "Wind": 39.868,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.724,
+       "Gas": 10.815,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 30.835,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 33.787,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.026
+     },
+     "total_cost_musd": 31219.122,
+     "change_vs_base": {
+      "annual_cost_musd": -1229.485,
+      "annual_cost_pct": -3.824,
+      "average_cost_per_mwh": -4.5775,
+      "generation_share_pp": {
+       "Coal": -0.212,
+       "Gas": -0.443,
+       "Hydrogen": 0.0,
+       "Hydro": -0.74,
+       "Solar": 12.198,
+       "Wind": -10.803,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.026,
+       "Gas": -5.626,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 9.873,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 11.314,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1228.596,
+      "total_cost_pct": -3.7864
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2020 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,721 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,249 up and 37,451 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,859 coefficients changed, in wind and solar output rows (109,246 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2020",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.21,
+       "Gas": -0.44,
+       "Hydro": -0.74,
+       "Solar": 12.2,
+       "Wind": -10.8
+      },
+      "text": "generation share: solar +12.2 points, wind −10.8 points, hydro −0.7 points, gas −0.4 points, coal −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2021",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31399.858,
+      "average_cost_per_mwh": 124.7499,
+      "generation_share_pct": {
+       "Coal": 16.436,
+       "Gas": 10.098,
+       "Hydrogen": 0.0,
+       "Hydro": 4.813,
+       "Solar": 29.036,
+       "Wind": 39.616,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.315,
+       "Gas": 11.184,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 33.725,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 34.786,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.624
+     },
+     "total_cost_musd": 31684.085,
+     "change_vs_base": {
+      "annual_cost_musd": -750.55,
+      "annual_cost_pct": -2.334,
+      "average_cost_per_mwh": -2.7243,
+      "generation_share_pp": {
+       "Coal": -1.142,
+       "Gas": 0.311,
+       "Hydrogen": 0.0,
+       "Hydro": -1.486,
+       "Solar": 13.371,
+       "Wind": -11.055,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.383,
+       "Gas": -5.257,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 12.763,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 12.313,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -763.634,
+      "total_cost_pct": -2.3534
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2021 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2021 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,691 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,716 up and 36,984 down, hydro starting level 2 down, hydro storage balances 1,452 up and 7,308 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,877 coefficients changed, in wind and solar output rows (109,216 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2021",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.14,
+       "Gas": 0.31,
+       "Hydro": -1.49,
+       "Solar": 13.37,
+       "Wind": -11.05
+      },
+      "text": "generation share: solar +13.4 points, wind −11.1 points, hydro −1.5 points, coal −1.1 points, gas +0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2022",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31382.633,
+      "average_cost_per_mwh": 124.7106,
+      "generation_share_pct": {
+       "Coal": 17.706,
+       "Gas": 9.119,
+       "Hydrogen": 0.0,
+       "Hydro": 5.766,
+       "Solar": 28.437,
+       "Wind": 38.971,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.918,
+       "Gas": 11.356,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 33.386,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 34.379,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.52
+     },
+     "total_cost_musd": 31687.452,
+     "change_vs_base": {
+      "annual_cost_musd": -767.775,
+      "annual_cost_pct": -2.388,
+      "average_cost_per_mwh": -2.7636,
+      "generation_share_pp": {
+       "Coal": 0.128,
+       "Gas": -0.668,
+       "Hydrogen": 0.0,
+       "Hydro": -0.533,
+       "Solar": 12.772,
+       "Wind": -11.7,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.22,
+       "Gas": -5.085,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 12.424,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 11.906,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -760.266,
+      "total_cost_pct": -2.343
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2022 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2022 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,637 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,151 up and 36,549 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,646 coefficients changed, in wind and solar output rows (109,162 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2022",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.13,
+       "Gas": -0.67,
+       "Hydro": -0.53,
+       "Solar": 12.77,
+       "Wind": -11.7
+      },
+      "text": "generation share: solar +12.8 points, wind −11.7 points, gas −0.7 points, hydro −0.5 points, coal +0.1 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2023",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 32118.706,
+      "average_cost_per_mwh": 127.5101,
+      "generation_share_pct": {
+       "Coal": 17.623,
+       "Gas": 9.019,
+       "Hydrogen": 0.0,
+       "Hydro": 4.198,
+       "Solar": 30.244,
+       "Wind": 38.916,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.946,
+       "Gas": 13.523,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 34.968,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 33.166,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.613
+     },
+     "total_cost_musd": 32424.476,
+     "change_vs_base": {
+      "annual_cost_musd": -31.702,
+      "annual_cost_pct": -0.099,
+      "average_cost_per_mwh": 0.0359,
+      "generation_share_pp": {
+       "Coal": 0.045,
+       "Gas": -0.768,
+       "Hydrogen": 0.0,
+       "Hydro": -2.101,
+       "Solar": 14.579,
+       "Wind": -11.755,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.248,
+       "Gas": -2.918,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.006,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 10.693,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -23.242,
+      "total_cost_pct": -0.0716
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,385 up and 37,315 down, hydro starting level 2 down, hydro storage balances 1,824 up and 6,936 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 down",
+       "111,688 coefficients changed, in wind and solar output rows (109,224 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2023",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.04,
+       "Gas": -0.77,
+       "Hydro": -2.1,
+       "Solar": 14.58,
+       "Wind": -11.76
+      },
+      "text": "generation share: solar +14.6 points, wind −11.8 points, hydro −2.1 points, gas −0.8 points, coal +0.04 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2024",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31762.472,
+      "average_cost_per_mwh": 126.2468,
+      "generation_share_pct": {
+       "Coal": 16.524,
+       "Gas": 9.822,
+       "Hydrogen": 0.0,
+       "Hydro": 4.851,
+       "Solar": 31.501,
+       "Wind": 37.303,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.416,
+       "Gas": 12.088,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 36.045,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 32.306,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.767
+     },
+     "total_cost_musd": 32050.131,
+     "change_vs_base": {
+      "annual_cost_musd": -387.936,
+      "annual_cost_pct": -1.207,
+      "average_cost_per_mwh": -1.2274,
+      "generation_share_pp": {
+       "Coal": -1.054,
+       "Gas": 0.035,
+       "Hydrogen": 0.0,
+       "Hydro": -1.448,
+       "Solar": 15.836,
+       "Wind": -13.368,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.282,
+       "Gas": -4.353,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 15.083,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 9.833,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -397.587,
+      "total_cost_pct": -1.2253
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2024 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 179,397 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,910 up and 36,790 down, hydro starting level 1 up, hydro storage balances 372 up and 4,008 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "112,067 coefficients changed, in wind and solar output rows (109,302 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2024",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.05,
+       "Gas": 0.04,
+       "Hydro": -1.45,
+       "Solar": 15.84,
+       "Wind": -13.37
+      },
+      "text": "generation share: solar +15.8 points, wind −13.4 points, hydro −1.4 points, coal −1.1 points, gas +0.04 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2025",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31478.541,
+      "average_cost_per_mwh": 124.9996,
+      "generation_share_pct": {
+       "Coal": 17.637,
+       "Gas": 8.862,
+       "Hydrogen": 0.0,
+       "Hydro": 4.387,
+       "Solar": 30.152,
+       "Wind": 38.962,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.939,
+       "Gas": 10.191,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 35.017,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 34.263,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.285
+     },
+     "total_cost_musd": 31784.083,
+     "change_vs_base": {
+      "annual_cost_musd": -671.867,
+      "annual_cost_pct": -2.09,
+      "average_cost_per_mwh": -2.4746,
+      "generation_share_pp": {
+       "Coal": 0.059,
+       "Gas": -0.925,
+       "Hydrogen": 0.0,
+       "Hydro": -1.912,
+       "Solar": 14.487,
+       "Wind": -11.709,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.241,
+       "Gas": -6.25,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 14.055,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 11.79,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -663.636,
+      "total_cost_pct": -2.0452
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2025 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2025 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,589 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,021 up and 36,679 down, hydro starting level 1 up and 1 down, hydro storage balances 744 up and 8,016 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,837 coefficients changed, in wind and solar output rows (109,114 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2025",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.06,
+       "Gas": -0.93,
+       "Hydro": -1.91,
+       "Solar": 14.49,
+       "Wind": -11.71
+      },
+      "text": "generation share: solar +14.5 points, wind −11.7 points, hydro −1.9 points, gas −0.9 points, coal +0.06 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2012",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31294.275,
+      "average_cost_per_mwh": 124.2306,
+      "generation_share_pct": {
+       "Coal": 17.665,
+       "Gas": 9.428,
+       "Hydrogen": 0.0,
+       "Hydro": 5.442,
+       "Solar": 22.468,
+       "Wind": 44.997,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.818,
+       "Gas": 11.857,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.482,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 26.938,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.576
+     },
+     "total_cost_musd": 31595.688,
+     "change_vs_base": {
+      "annual_cost_musd": -856.133,
+      "annual_cost_pct": -2.663,
+      "average_cost_per_mwh": -3.2436,
+      "generation_share_pp": {
+       "Coal": 0.087,
+       "Gas": -0.359,
+       "Hydrogen": 0.0,
+       "Hydro": -0.857,
+       "Solar": 6.803,
+       "Wind": -5.674,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.12,
+       "Gas": -4.584,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.52,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 4.465,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -852.03,
+      "total_cost_pct": -2.6259
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2012 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2012 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,741 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,993 up and 35,707 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 4 up and 1 down",
+       "111,661 coefficients changed, in wind and solar output rows (109,266 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2012",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.09,
+       "Gas": -0.36,
+       "Hydro": -0.86,
+       "Solar": 6.8,
+       "Wind": -5.67
+      },
+      "text": "generation share: solar +6.8 points, wind −5.7 points, hydro −0.9 points, gas −0.4 points, coal +0.09 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2013",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31248.58,
+      "average_cost_per_mwh": 123.9064,
+      "generation_share_pct": {
+       "Coal": 17.036,
+       "Gas": 9.734,
+       "Hydrogen": 0.0,
+       "Hydro": 4.437,
+       "Solar": 23.582,
+       "Wind": 45.211,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.559,
+       "Gas": 11.218,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.549,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 31.314,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.007
+     },
+     "total_cost_musd": 31541.147,
+     "change_vs_base": {
+      "annual_cost_musd": -901.828,
+      "annual_cost_pct": -2.805,
+      "average_cost_per_mwh": -3.5678,
+      "generation_share_pp": {
+       "Coal": -0.542,
+       "Gas": -0.053,
+       "Hydrogen": 0.0,
+       "Hydro": -1.862,
+       "Solar": 7.917,
+       "Wind": -5.46,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.139,
+       "Gas": -5.223,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.587,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 8.841,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -906.572,
+      "total_cost_pct": -2.7939
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2013 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2013 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,734 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,232 up and 36,468 down, hydro starting level 2 down, hydro storage balances 372 up and 8,388 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,931 coefficients changed, in wind and solar output rows (109,259 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2013",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.54,
+       "Gas": -0.05,
+       "Hydro": -1.86,
+       "Solar": 7.92,
+       "Wind": -5.46
+      },
+      "text": "generation share: solar +7.9 points, wind −5.5 points, hydro −1.9 points, coal −0.5 points, gas −0.05 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2014",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30455.843,
+      "average_cost_per_mwh": 120.7702,
+      "generation_share_pct": {
+       "Coal": 16.875,
+       "Gas": 10.137,
+       "Hydrogen": 0.0,
+       "Hydro": 5.953,
+       "Solar": 20.023,
+       "Wind": 47.011,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.402,
+       "Gas": 11.781,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.515,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 29.486,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.361
+     },
+     "total_cost_musd": 30743.036,
+     "change_vs_base": {
+      "annual_cost_musd": -1694.565,
+      "annual_cost_pct": -5.271,
+      "average_cost_per_mwh": -6.704,
+      "generation_share_pp": {
+       "Coal": -0.703,
+       "Gas": 0.35,
+       "Hydrogen": 0.0,
+       "Hydro": -0.346,
+       "Solar": 4.358,
+       "Wind": -3.66,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.296,
+       "Gas": -4.66,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.553,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 7.013,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1704.682,
+      "total_cost_pct": -5.2536
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2014 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2014 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,643 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,247 up and 37,453 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 3 up and 2 down",
+       "111,746 coefficients changed, in wind and solar output rows (109,168 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2014",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.7,
+       "Gas": 0.35,
+       "Hydro": -0.35,
+       "Solar": 4.36,
+       "Wind": -3.66
+      },
+      "text": "generation share: solar +4.4 points, wind −3.7 points, coal −0.7 points, gas +0.3 points, hydro −0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2016",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31771.119,
+      "average_cost_per_mwh": 126.2517,
+      "generation_share_pct": {
+       "Coal": 17.002,
+       "Gas": 9.786,
+       "Hydrogen": 0.0,
+       "Hydro": 4.522,
+       "Solar": 24.53,
+       "Wind": 44.159,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.518,
+       "Gas": 13.428,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.683,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 31.403,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 54.83
+     },
+     "total_cost_musd": 32062.282,
+     "change_vs_base": {
+      "annual_cost_musd": -379.289,
+      "annual_cost_pct": -1.18,
+      "average_cost_per_mwh": -1.2225,
+      "generation_share_pp": {
+       "Coal": -0.576,
+       "Gas": -0.001,
+       "Hydrogen": 0.0,
+       "Hydro": -1.777,
+       "Solar": 8.865,
+       "Wind": -6.512,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.18,
+       "Gas": -3.013,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.721,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 8.93,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -385.436,
+      "total_cost_pct": -1.1879
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2016 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,798 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,935 up and 36,765 down, hydro starting level 1 up and 1 down, hydro storage balances 1,092 up and 7,668 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,905 coefficients changed, in wind and solar output rows (109,323 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2016",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.58,
+       "Hydro": -1.78,
+       "Solar": 8.87,
+       "Wind": -6.51
+      },
+      "text": "generation share: solar +8.9 points, wind −6.5 points, hydro −1.8 points, coal −0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2017",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31912.386,
+      "average_cost_per_mwh": 126.6537,
+      "generation_share_pct": {
+       "Coal": 15.779,
+       "Gas": 11.027,
+       "Hydrogen": 0.0,
+       "Hydro": 5.801,
+       "Solar": 24.736,
+       "Wind": 42.656,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 7.91,
+       "Gas": 13.799,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 28.256,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 29.147,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.41
+     },
+     "total_cost_musd": 32182.754,
+     "change_vs_base": {
+      "annual_cost_musd": -238.022,
+      "annual_cost_pct": -0.74,
+      "average_cost_per_mwh": -0.8205,
+      "generation_share_pp": {
+       "Coal": -1.799,
+       "Gas": 1.24,
+       "Hydrogen": 0.0,
+       "Hydro": -0.498,
+       "Solar": 9.071,
+       "Wind": -8.015,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.788,
+       "Gas": -2.642,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 7.294,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 6.674,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -264.964,
+      "total_cost_pct": -0.8166
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,305 up and 36,395 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,677 coefficients changed, in wind and solar output rows (109,125 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2017",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.8,
+       "Gas": 1.24,
+       "Hydro": -0.5,
+       "Solar": 9.07,
+       "Wind": -8.02
+      },
+      "text": "generation share: solar +9.1 points, wind −8.0 points, coal −1.8 points, gas +1.2 points, hydro −0.5 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2018",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30470.17,
+      "average_cost_per_mwh": 120.9752,
+      "generation_share_pct": {
+       "Coal": 17.804,
+       "Gas": 9.238,
+       "Hydrogen": 0.0,
+       "Hydro": 5.398,
+       "Solar": 20.961,
+       "Wind": 46.599,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.844,
+       "Gas": 11.684,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 22.907,
+       "Wind": 35.669,
+       "Nuclear": 0.0,
+       "Batteries": 32.837,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.777
+     },
+     "total_cost_musd": 30772.466,
+     "change_vs_base": {
+      "annual_cost_musd": -1680.238,
+      "annual_cost_pct": -5.226,
+      "average_cost_per_mwh": -6.499,
+      "generation_share_pp": {
+       "Coal": 0.226,
+       "Gas": -0.549,
+       "Hydrogen": 0.0,
+       "Hydro": -0.901,
+       "Solar": 5.296,
+       "Wind": -4.072,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.146,
+       "Gas": -4.757,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 1.945,
+       "Wind": -6.802,
+       "Nuclear": 0.0,
+       "Batteries": 10.364,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1675.252,
+      "total_cost_pct": -5.1629
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2018 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2018 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,717 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,631 up and 37,069 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,897 coefficients changed, in wind and solar output rows (109,242 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2018",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.23,
+       "Gas": -0.55,
+       "Hydro": -0.9,
+       "Solar": 5.3,
+       "Wind": -4.07
+      },
+      "text": "generation share: solar +5.3 points, wind −4.1 points, hydro −0.9 points, gas −0.6 points, coal +0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2019",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30379.802,
+      "average_cost_per_mwh": 120.6324,
+      "generation_share_pct": {
+       "Coal": 17.512,
+       "Gas": 9.511,
+       "Hydrogen": 0.0,
+       "Hydro": 4.992,
+       "Solar": 21.023,
+       "Wind": 46.962,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.704,
+       "Gas": 11.298,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 23.027,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 30.944,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 53.974
+     },
+     "total_cost_musd": 30677.306,
+     "change_vs_base": {
+      "annual_cost_musd": -1770.606,
+      "annual_cost_pct": -5.507,
+      "average_cost_per_mwh": -6.8418,
+      "generation_share_pp": {
+       "Coal": -0.066,
+       "Gas": -0.276,
+       "Hydrogen": 0.0,
+       "Hydro": -1.307,
+       "Solar": 5.358,
+       "Wind": -3.709,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.006,
+       "Gas": -5.143,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 2.065,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 8.471,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1770.412,
+      "total_cost_pct": -5.4562
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2019 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2019 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,748 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,234 up and 37,466 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,894 coefficients changed, in wind and solar output rows (109,273 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2019",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.07,
+       "Gas": -0.28,
+       "Hydro": -1.31,
+       "Solar": 5.36,
+       "Wind": -3.71
+      },
+      "text": "generation share: solar +5.4 points, wind −3.7 points, hydro −1.3 points, gas −0.3 points, coal −0.07 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2020",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 30867.997,
+      "average_cost_per_mwh": 122.6864,
+      "generation_share_pct": {
+       "Coal": 17.298,
+       "Gas": 9.6,
+       "Hydrogen": 0.0,
+       "Hydro": 5.598,
+       "Solar": 22.876,
+       "Wind": 44.627,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.629,
+       "Gas": 11.604,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 25.008,
+       "Wind": 34.961,
+       "Nuclear": 0.0,
+       "Batteries": 32.34,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.975
+     },
+     "total_cost_musd": 31162.951,
+     "change_vs_base": {
+      "annual_cost_musd": -1282.411,
+      "annual_cost_pct": -3.989,
+      "average_cost_per_mwh": -4.7878,
+      "generation_share_pp": {
+       "Coal": -0.28,
+       "Gas": -0.187,
+       "Hydrogen": 0.0,
+       "Hydro": -0.701,
+       "Solar": 7.211,
+       "Wind": -6.044,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.069,
+       "Gas": -4.837,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 4.046,
+       "Wind": -7.51,
+       "Nuclear": 0.0,
+       "Batteries": 9.867,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1284.768,
+      "total_cost_pct": -3.9595
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2020 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2020 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,721 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,249 up and 37,451 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,859 coefficients changed, in wind and solar output rows (109,246 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2020",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.28,
+       "Gas": -0.19,
+       "Hydro": -0.7,
+       "Solar": 7.21,
+       "Wind": -6.04
+      },
+      "text": "generation share: solar +7.2 points, wind −6.0 points, hydro −0.7 points, coal −0.3 points, gas −0.2 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2021",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31230.38,
+      "average_cost_per_mwh": 124.0765,
+      "generation_share_pct": {
+       "Coal": 16.609,
+       "Gas": 10.242,
+       "Hydrogen": 0.0,
+       "Hydro": 4.871,
+       "Solar": 22.587,
+       "Wind": 45.691,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.304,
+       "Gas": 11.86,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 25.627,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 33.335,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 54.621
+     },
+     "total_cost_musd": 31514.207,
+     "change_vs_base": {
+      "annual_cost_musd": -920.028,
+      "annual_cost_pct": -2.862,
+      "average_cost_per_mwh": -3.3977,
+      "generation_share_pp": {
+       "Coal": -0.969,
+       "Gas": 0.455,
+       "Hydrogen": 0.0,
+       "Hydro": -1.428,
+       "Solar": 6.922,
+       "Wind": -4.98,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.394,
+       "Gas": -4.581,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 4.665,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 10.862,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -933.511,
+      "total_cost_pct": -2.877
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 1.3e-05,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2021 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,691 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,716 up and 36,984 down, hydro starting level 2 down, hydro storage balances 1,452 up and 7,308 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,877 coefficients changed, in wind and solar output rows (109,216 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2021",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -0.97,
+       "Gas": 0.46,
+       "Hydro": -1.43,
+       "Solar": 6.92,
+       "Wind": -4.98
+      },
+      "text": "generation share: solar +6.9 points, wind −5.0 points, hydro −1.4 points, coal −1.0 points, gas +0.5 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2022",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31140.453,
+      "average_cost_per_mwh": 123.7482,
+      "generation_share_pct": {
+       "Coal": 17.967,
+       "Gas": 8.959,
+       "Hydrogen": 0.0,
+       "Hydro": 5.834,
+       "Solar": 21.858,
+       "Wind": 45.382,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.955,
+       "Gas": 11.506,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 25.405,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 33.138,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.253
+     },
+     "total_cost_musd": 31446.555,
+     "change_vs_base": {
+      "annual_cost_musd": -1009.955,
+      "annual_cost_pct": -3.141,
+      "average_cost_per_mwh": -3.726,
+      "generation_share_pp": {
+       "Coal": 0.389,
+       "Gas": -0.828,
+       "Hydrogen": 0.0,
+       "Hydro": -0.465,
+       "Solar": 6.193,
+       "Wind": -5.289,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.257,
+       "Gas": -4.935,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 4.443,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 10.665,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -1001.163,
+      "total_cost_pct": -3.0855
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2022 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2022 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,637 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,151 up and 36,549 down, hydro starting level 1 up and 1 down, hydro storage balances 1,488 up and 7,272 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,646 coefficients changed, in wind and solar output rows (109,162 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2022",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.39,
+       "Gas": -0.83,
+       "Hydro": -0.47,
+       "Solar": 6.19,
+       "Wind": -5.29
+      },
+      "text": "generation share: solar +6.2 points, wind −5.3 points, gas −0.8 points, hydro −0.5 points, coal +0.4 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2023",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31868.274,
+      "average_cost_per_mwh": 126.5159,
+      "generation_share_pct": {
+       "Coal": 18.149,
+       "Gas": 8.813,
+       "Hydrogen": 0.0,
+       "Hydro": 4.225,
+       "Solar": 23.786,
+       "Wind": 45.027,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 9.103,
+       "Gas": 13.734,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.072,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 31.78,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.82
+     },
+     "total_cost_musd": 32179.44,
+     "change_vs_base": {
+      "annual_cost_musd": -282.134,
+      "annual_cost_pct": -0.878,
+      "average_cost_per_mwh": -0.9583,
+      "generation_share_pp": {
+       "Coal": 0.571,
+       "Gas": -0.974,
+       "Hydrogen": 0.0,
+       "Hydro": -2.074,
+       "Solar": 8.121,
+       "Wind": -5.644,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.405,
+       "Gas": -2.707,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.11,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 9.307,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -268.278,
+      "total_cost_pct": -0.8268
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2023 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,385 up and 37,315 down, hydro starting level 2 down, hydro storage balances 1,824 up and 6,936 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 down",
+       "111,688 coefficients changed, in wind and solar output rows (109,224 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2023",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.57,
+       "Gas": -0.97,
+       "Hydro": -2.07,
+       "Solar": 8.12,
+       "Wind": -5.64
+      },
+      "text": "generation share: solar +8.1 points, wind −5.6 points, hydro −2.1 points, gas −1.0 points, coal +0.6 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2024",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31663.323,
+      "average_cost_per_mwh": 125.8527,
+      "generation_share_pct": {
+       "Coal": 16.475,
+       "Gas": 10.142,
+       "Hydrogen": 0.0,
+       "Hydro": 4.9,
+       "Solar": 25.497,
+       "Wind": 42.987,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.305,
+       "Gas": 12.277,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 28.896,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 31.371,
+       "Pumped hydro": 4.704
+      },
+      "emissions_mt": 54.688
+     },
+     "total_cost_musd": 31947.205,
+     "change_vs_base": {
+      "annual_cost_musd": -487.085,
+      "annual_cost_pct": -1.515,
+      "average_cost_per_mwh": -1.6215,
+      "generation_share_pp": {
+       "Coal": -1.103,
+       "Gas": 0.355,
+       "Hydrogen": 0.0,
+       "Hydro": -1.399,
+       "Solar": 9.832,
+       "Wind": -7.684,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -0.393,
+       "Gas": -4.164,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 7.934,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 8.898,
+       "Pumped hydro": 0.0
+      },
+      "total_cost_musd": -500.513,
+      "total_cost_pct": -1.5425
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 4e-06,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2024 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2024 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 179,397 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 28,910 up and 36,790 down, hydro starting level 1 up, hydro storage balances 372 up and 4,008 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "112,067 coefficients changed, in wind and solar output rows (109,302 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2024",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -1.1,
+       "Gas": 0.35,
+       "Hydro": -1.4,
+       "Solar": 9.83,
+       "Wind": -7.68
+      },
+      "text": "generation share: solar +9.8 points, wind −7.7 points, hydro −1.4 points, coal −1.1 points, gas +0.3 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2025",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 31315.111,
+      "average_cost_per_mwh": 124.3506,
+      "generation_share_pct": {
+       "Coal": 17.693,
+       "Gas": 9.115,
+       "Hydrogen": 0.0,
+       "Hydro": 4.435,
+       "Solar": 23.554,
+       "Wind": 45.204,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 8.864,
+       "Gas": 11.031,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 26.995,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 32.565,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 55.246
+     },
+     "total_cost_musd": 31618.097,
+     "change_vs_base": {
+      "annual_cost_musd": -835.297,
+      "annual_cost_pct": -2.598,
+      "average_cost_per_mwh": -3.1236,
+      "generation_share_pp": {
+       "Coal": 0.115,
+       "Gas": -0.672,
+       "Hydrogen": 0.0,
+       "Hydro": -1.864,
+       "Solar": 7.889,
+       "Wind": -5.467,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 0.166,
+       "Gas": -5.41,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.033,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 10.092,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -829.621,
+      "total_cost_pct": -2.5568
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2025 instead of 2011.",
+      "expected_cost": "either",
+      "rule": "adds a limit and swaps data: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2025 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,589 values)",
+        "count": 1
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "right-hand sides changed: hourly demand balances 29,021 up and 36,679 down, hydro starting level 1 up and 1 down, hydro storage balances 744 up and 8,016 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 1 up and 4 down",
+       "111,837 coefficients changed, in wind and solar output rows (109,114 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2025",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 0.12,
+       "Gas": -0.67,
+       "Hydro": -1.86,
+       "Solar": 7.89,
+       "Wind": -5.47
+      },
+      "text": "generation share: solar +7.9 points, wind −5.5 points, hydro −1.9 points, gas −0.7 points, coal +0.1 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": false
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_3_w2023_r5",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 27151.445,
+      "average_cost_per_mwh": 107.7903,
+      "generation_share_pct": {
+       "Coal": 20.879,
+       "Gas": 5.407,
+       "Hydrogen": 0.0,
+       "Hydro": 4.169,
+       "Solar": 30.738,
+       "Wind": 38.807,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 10.742,
+       "Gas": 11.074,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 36.128,
+       "Wind": 31.2,
+       "Nuclear": 0.0,
+       "Batteries": 33.883,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 56.36
+     },
+     "total_cost_musd": 27518.625,
+     "change_vs_base": {
+      "annual_cost_musd": -4998.963,
+      "annual_cost_pct": -15.549,
+      "average_cost_per_mwh": -19.6839,
+      "generation_share_pp": {
+       "Coal": 3.301,
+       "Gas": -4.38,
+       "Hydrogen": 0.0,
+       "Hydro": -2.13,
+       "Solar": 15.073,
+       "Wind": -11.864,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 2.044,
+       "Gas": -5.367,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 15.166,
+       "Wind": -11.271,
+       "Nuclear": 0.0,
+       "Batteries": 11.41,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": -4929.093,
+      "total_cost_pct": -15.1909
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data and scales costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 0.777 to 0.811",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 0.694 to 0.834",
+        "count": 7
+       },
+       {
+        "kind": "cost:cheaper",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 0.728",
+        "count": 1
+       },
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 31.2 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values)",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 5%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down",
+       "right-hand sides changed: hourly demand balances 28,385 up and 37,315 down, hydro starting level 2 down, hydro storage balances 1,824 up and 6,936 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 5 down",
+       "111,688 coefficients changed, in wind and solar output rows (109,224 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_3_w2023_r5",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": 3.3,
+       "Gas": -4.38,
+       "Hydro": -2.13,
+       "Solar": 15.07,
+       "Wind": -11.86
+      },
+      "text": "generation share: solar +15.1 points, wind −11.9 points, gas −4.4 points, coal +3.3 points, hydro −2.1 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "covers its kind (cost scaling)",
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    },
+    {
+     "end": "extra",
+     "case": "wind_1_5_w2017_r10",
+     "answer_from": "nuc",
+     "result": {
+      "annual_cost_musd": 39522.793,
+      "average_cost_per_mwh": 156.8578,
+      "generation_share_pct": {
+       "Coal": 6.407,
+       "Gas": 20.726,
+       "Hydrogen": 0.0,
+       "Hydro": 5.833,
+       "Solar": 23.941,
+       "Wind": 43.093,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": 3.194,
+       "Gas": 19.38,
+       "Hydrogen": 0.0,
+       "Hydro": 5.385,
+       "Solar": 27.082,
+       "Wind": 36.0,
+       "Nuclear": 0.0,
+       "Batteries": 28.205,
+       "Pumped hydro": 4.703
+      },
+      "emissions_mt": 50.166
+     },
+     "total_cost_musd": 39631.977,
+     "change_vs_base": {
+      "annual_cost_musd": 7372.385,
+      "annual_cost_pct": 22.931,
+      "average_cost_per_mwh": 29.3836,
+      "generation_share_pp": {
+       "Coal": -11.171,
+       "Gas": 10.939,
+       "Hydrogen": 0.0,
+       "Hydro": -0.466,
+       "Solar": 8.276,
+       "Wind": -7.578,
+       "Nuclear": 0.0
+      },
+      "capacity_gw": {
+       "Coal": -5.504,
+       "Gas": 2.939,
+       "Hydrogen": 0.0,
+       "Hydro": 0.0,
+       "Solar": 6.12,
+       "Wind": -6.471,
+       "Nuclear": 0.0,
+       "Batteries": 5.732,
+       "Pumped hydro": -0.001
+      },
+      "total_cost_musd": 7184.259,
+      "total_cost_pct": 22.141
+     },
+     "checks": {
+      "run_id": "50566216813",
+      "status": "Optimal",
+      "optimal": true,
+      "time_limited_accepted": null,
+      "gap_at_time_limit": null,
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "highs_build": "49424059150",
+      "summary": "NUC answer: Optimal",
+      "hourly_balance_worst_mw": 0.0,
+      "within_1mw": true,
+      "one_mw_basis": "run_sem.py's check on this answer"
+     },
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data and scales costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ]
+     },
+     "change_record": {
+      "items": [
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "annual capital charge of 7 technologies × 1.32 to 1.39",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "storage annual capital charge of 7 technologies × 1.28 to 1.61",
+        "count": 7
+       },
+       {
+        "kind": "cost:dearer",
+        "kind_name": "cost scaling",
+        "text": "transmission annual capital charge × 1.47",
+        "count": 1
+       },
+       {
+        "kind": "limit:tightened",
+        "kind_name": "changing a limit",
+        "text": "new onshore wind capped at 36 GW in total",
+        "count": 1
+       },
+       {
+        "kind": "data:swapped",
+        "kind_name": "swapping data",
+        "text": "weather year 2017 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,600 values)",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "discount rate 7% → 10%",
+        "count": 1
+       },
+       {
+        "kind": "input",
+        "kind_name": "input",
+        "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind, floating offshore wind, large-scale nuclear and small modular nuclear changed, but they are not allowed (no effect)",
+        "count": 6
+       }
+      ],
+      "structural": true,
+      "model_plain": [
+       "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+       "rows added: ConMaxNewBuild 1",
+       "costs changed: generating capacity 195 up, storage capacity 90 up, transmission capacity 32 up",
+       "right-hand sides changed: hourly demand balances 29,305 up and 36,395 down, hydro starting level 1 up and 1 down, hydro storage balances 1,476 up and 7,284 down, fossil share ceiling 1 down, fossil share floor 1 up, reserve margins 2 up and 3 down",
+       "111,677 coefficients changed, in wind and solar output rows (109,125 rows)"
+      ],
+      "model_commit": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "test_file_version": "b58c925c7567cefc6ccc99ead316af5f9f3ef5f1"
+     },
+     "gate": "pass",
+     "held_reason": null,
+     "trace": {
+      "test_id": "C19/wind_1_5_w2017_r10",
+      "test_file_version": "ecee1bd5799c58baf56d10712ad37c841c64065d",
+      "model_version": "b22ac75d7186b013d66125531774d18eec1c89bc",
+      "run_test_file_sha256": "c669aa9e906180eeb2d9df372dff3007ba8c6f4f9f54cc906a2b7dfdca638362",
+      "nuc_run": "50566216813"
+     },
+     "mix": {
+      "moves": {
+       "Coal": -11.17,
+       "Gas": 10.94,
+       "Hydro": -0.47,
+       "Solar": 8.28,
+       "Wind": -7.58
+      },
+      "text": "generation share: coal −11.2 points, gas +10.9 points, solar +8.3 points, wind −7.6 points, hydro −0.5 points"
+     },
+     "nuc_check": {
+      "needed": true,
+      "why": [
+       "expected cost 'either'",
+       "one of the three biggest movers"
+      ],
+      "done": true,
+      "answer_is_nuc": true
+     },
+     "passes": true,
+     "publish": "yes",
+     "biggest_mover": true
+    }
+   ],
+   "nuc_sample": {
+    "case": null,
+    "status": "none"
+   }
+  }
+ ],
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50566221362",
+  "date": "20 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C19:wind_1_3_w2012",
+   "C19:wind_1_3_w2013",
+   "C19:wind_1_3_w2014",
+   "C19:wind_1_3_w2015",
+   "C19:wind_1_3_w2016",
+   "C19:wind_1_3_w2017",
+   "C19:wind_1_3_w2018",
+   "C19:wind_1_3_w2020",
+   "C19:wind_1_3_w2021",
+   "C19:wind_1_3_w2022",
+   "C19:wind_1_3_w2023",
+   "C19:wind_1_3_w2024",
+   "C19:wind_1_3_w2025",
+   "C19:wind_1_5_w2012",
+   "C19:wind_1_5_w2013",
+   "C19:wind_1_5_w2014",
+   "C19:wind_1_5_w2016",
+   "C19:wind_1_5_w2017",
+   "C19:wind_1_5_w2018",
+   "C19:wind_1_5_w2019",
+   "C19:wind_1_5_w2020",
+   "C19:wind_1_5_w2021",
+   "C19:wind_1_5_w2022",
+   "C19:wind_1_5_w2023",
+   "C19:wind_1_5_w2024",
+   "C19:wind_1_5_w2025",
+   "C19:wind_1_3_w2023_r5",
+   "C19:wind_1_5_w2017_r10"
+  ]
+ },
+ "mix_thresholds": {
+  "Coal": 0.007,
+  "Gas": 0.008,
+  "Hydro": 0.03,
+  "Hydrogen": 0.0,
+  "Nuclear": 0.001,
+  "Solar": 0.008,
+  "Wind": 0.021
+ },
+ "mix_thresholds_from": "fixed at trial batch 1's values (config/mix-thresholds.json): the largest generation share gap per technology between GPU and NUC answers that agree on cost, percentage points",
+ "nuc_sample": {
+  "C19 wind_1_3_w2012": {
+   "why": [
+    "covers its kind (changing a limit)",
+    "covers its kind (swapping data)",
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2013": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2014": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2015": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2016": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2017": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2018": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2020": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2021": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2022": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2023": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2024": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2025": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2012": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2013": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2014": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2016": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2017": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2018": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2019": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2020": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2021": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2022": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2023": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2024": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2025": {
+   "why": [
+    "expected cost 'either'"
+   ],
+   "done": true
+  },
+  "C19 wind_1_3_w2023_r5": {
+   "why": [
+    "covers its kind (cost scaling)",
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  },
+  "C19 wind_1_5_w2017_r10": {
+   "why": [
+    "expected cost 'either'",
+    "one of the three biggest movers"
+   ],
+   "done": true
+  }
+ },
+ "for_review": {
+  "held": [],
+  "not_passing": [],
+  "biggest_movers": [
+   {
+    "case": "C19 wind_1_5_w2017_r10",
+    "total_cost_pct": 22.141
+   },
+   {
+    "case": "C19 wind_1_3_w2023_r5",
+    "total_cost_pct": -15.1909
+   },
+   {
+    "case": "C19 wind_1_5_w2019",
+    "total_cost_pct": -5.4562
+   }
+  ]
+ }
+}
