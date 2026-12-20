@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS requests (
   question TEXT,                 -- Make a chart: the words, emails and phone numbers removed
   reading TEXT,                  -- how they were read (JSON)
   changed INTEGER,               -- 1 if the visitor changed the reading
-  ai INTEGER                     -- 1 if the AI was used
+  ai INTEGER,                    -- 1 if the AI was used
+  env TEXT                       -- "dev" for the development site's rows; empty for production
 );
+-- Added 20 Dec 2026 to the live table with: ALTER TABLE requests ADD COLUMN env TEXT;
 CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
