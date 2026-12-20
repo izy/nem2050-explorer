@@ -20,6 +20,7 @@ SITE = ROOT / "site" / "data" / "site.json"
 ACCURACY = ROOT / "data" / "sliders" / "accuracy-1.json"
 
 GAS_LOW = 9.3386865119637
+GAS_HIGH = 17.44741429983381  # GenCost's high 2050 gas price, $ a GJ (ask.js GAS_HIGH)
 
 # (words, expected): a dict of changed settings, or ("reply", key), or ("outside", [keys]).
 CASES = [
@@ -121,6 +122,17 @@ CASES = [
     ("cheaper transmission", {"tx": 0.75}),
     ("nuclear priced like a bargain with a carbon price of 100", {"carbon": 100, "nuclear": "low", "nuclear_cost": 6700}),
     ("what if nuclear plants took 20 years to build", ("reply", "untested")),
+    # Read wrongly in the second 48-question check (20 Dec 2026, 7:35 pm).
+    ("build wind faster", ("reply", "windfaster")),
+    ("plants retire early", ("reply", "retire")),
+    ("coal plants close early", ("reply", "retire")),
+    ("more hydrogen", ("reply", "untested")),
+    ("lots of electric cars", ("reply", "untested")),
+    ("what if demand doubles", ("reply", "untested")),
+    ("high interest rates", {"rate": 10}),
+    ("low interest rates", {"rate": 3}),
+    ("high gas prices", {"gas": GAS_HIGH}),
+    ("net zero by 2050", ("reply", "target")),
 ]
 
 RUN = r"""
@@ -286,7 +298,10 @@ class Privacy(unittest.TestCase):
         calls = re.findall(r"fetch\(([^)]*)\)", text)
         # The page's own data files, and the AI reader (worker/askread.js) when the fixed rules can't read the words:
         # a POST of the question alone, to this site, never into the address or kept.
-        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"', "AI_PATH, AI_POST(text"])
+        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"', "AI_PATH, Object.assign(AI_POST(text"])
+        # The page waits 8 seconds for the AI at most, then shows the rules' reading and says so.
+        self.assertIn("const AI_WAIT_MS = 8000;", text)
+        self.assertIn("stop.abort()", text)
         self.assertIn('const AI_PATH = "/api/ask";', text)
         self.assertIn('const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });', text)
 

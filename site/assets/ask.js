@@ -16,6 +16,7 @@
     examples: "For example:",
     privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. Nothing is kept.",
     reading: "Reading your question…",
+    aiLate: "The AI reader didn't answer in time, so this is what the fixed rules read.",
     aiRead: "An AI read this where the fixed rules couldn't. It can only pick slider settings: check each line before you go on.",
     heading: "Here's how we read your question",
     everythingElse: "Everything else stays at CSIRO's settings.",
@@ -50,6 +51,8 @@
       now: "That's about the grid now. The explorer models the grid in 2050.",
       years: "The model is Australia's main grid in 2050, so other years aren't on the sliders.",
       places: "The model is Australia's main grid (the NEM) in 2050, so other places aren't on the sliders.",
+      windfaster: "Building wind faster isn't on the sliders: CSIRO's settings already put no limit on how fast wind farms are built. The wind build pace slider only slows it, to 1.3 or 1.5 GW a year.",
+      retire: "Retiring plants early isn't tested yet. The nearest slider is how long power plants are paid off over: “25 years at most” pays new plants off sooner, but doesn't close old ones.",
       coal: "Keeping coal plants open longer isn't tested yet. The nearest slider is how long power plants are paid off over (every life 5 or 10 years longer, or real-world lives): it spreads what new plants cost over more years, and doesn't keep old coal running.",
       untested: "The explorer doesn't test that yet. The reality check lists the arguments its tests don't cover yet, two from each side.",
       untestedLink: "See what isn't covered yet",
@@ -172,6 +175,8 @@
     // "Cheap" or "expensive" with no figure: read only for nuclear, and always said back (TEXT.vague).
     ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper|cheaply|low[- ]cost|inexpensive|affordable|(a |like a )?bargain)\b/g, () => ({ value: -1 })],
     ["vague", /\b(cost(s|ing)? more( than expected)?)\b/g, () => ({ value: 1 })],
+    ["level", /\b(high|higher|steep|steeper)\b/g, () => ({ value: 1 })],
+    ["level", /\b(low|lower)\b/g, () => ({ value: -1 })],
     ["vague", /\b(expensive|costly|dear|high[- ]cost|pricey)\b/g, () => ({ value: 1 })],
     // A plain number after a slider's name ("carbon price 100", "nuclear at 9000"): each slider takes it only
     // in its own range (accepts).
@@ -195,9 +200,12 @@
 
   const REFUSALS = [
     ["smr", /\b(smrs?|small modular)\b/],
+    ["windfaster", /\b((?:build(?:ing|s)?|built|roll(?:ing)? ?out|install(?:ing)?) (?:new |more )?(?:onshore )?wind(?: farms?| turbines?)? (?:faster|quicker|more quickly|sooner|at a faster (?:pace|rate))|faster (?:build(?:ing)?|rollout|roll-out|construction) of (?:onshore )?wind|(?:speed(?:ing)?|ramp(?:ing)?) up (?:the )?(?:build(?:ing)? of |construction of )?(?:onshore )?wind|accelerat\w* (?:the )?(?:build(?:ing)? of |rollout of )?(?:onshore )?wind|wind(?: farms?)? (?:built|build(?:ing)?) faster)\b/],
+    ["retire", /\b(retire[ds]? (early|earlier|sooner)|retir(ing|ement)s? (early|earlier|sooner)|early retirements?|retire[ds]? before|clos(e|ed|es|ing|ures?) (early|earlier|sooner)|early clos(ure|ures|ing)|shut (down )?(early|earlier|sooner))\b/],
+    ["target", /\b(net[- ]zero|zero (net )?emissions|carbon[- ]neutral|100 ?% renewables?|fully renewable)\b/],
     ["target", /\b((strict|tight|tough|strong|low|loose|weak|high)(er)?|looser|more ambitious|less ambitious) (emissions?|fossil|carbon|climate) (limits?|caps?|targets?|rules?|budgets?)\b|\b(emissions?|fossil) (limits?|caps?|targets?|rules?) (stricter|tighter|tougher|lower|looser|weaker|higher)\b/],
     ["coal", /\b(keep(ing|s)? (the )?coal|coal (plants?|power stations?|stations?|generators?)? ?(open|running|going|on) (longer|past|until|to|beyond|for longer)|coal (plants? )?(stay(s|ing)?|kept|remain(s|ing)?) open|extend\w* (the life of |the lives of )?coal|coal life extension|coal (plants? )?(last|lasting|run|running) longer|longer[- ]lasting coal|delay\w* (the )?coal closures?)\b/],
-    ["untested", /\b(waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|(take|takes|took|taking) \d+ years to build|years to build|build(ing)? times?|construction times?|lead times?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
+    ["untested", /\b(hydrogen|electric (cars?|vehicles?|trucks?|buses)|evs?|electrification|electrify\w*|heat pumps?|data cent(re|er)s?|(more|higher|extra|lower|less|growing|rising|falling) (electricity |power )?demand|demand (grows|growing|rises|rising|falls|falling|is higher|is lower|doubles)|waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|(take|takes|took|taking) \d+ years to build|years to build|build(ing)? times?|construction times?|lead times?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
     ["bills", /\b(bills?|household|retail|tariffs?|my (power|electricity)|network charges?|electricity prices? (for|at) home)\b/],
     ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|power stations?|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b/],
     ["places", /\b(western australia|northern territory|new zealand|united kingdom|britain|england|the us|the usa|united states|america|china|germany|france|japan|india|canada|korea|europe|the world)\b/],
@@ -226,8 +234,8 @@
   function accepts(lever, tok) {
     const k = tok.kind;
     switch (lever) {
-      case "rate": return ["pct", "points", "change", "times", "csiro", "vague"].includes(k) || (k === "bare" && tok.value >= 1 && tok.value <= 20) ? "value" : null;
-      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro", "vague"].includes(k)
+      case "rate": return ["pct", "points", "change", "times", "csiro", "vague", "level"].includes(k) || (k === "bare" && tok.value >= 1 && tok.value <= 20) ? "value" : null;
+      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro", "vague", "level"].includes(k)
         || (k === "bare" && tok.value >= 3 && tok.value <= 60) ? "value" : null;
       case "carbon": return (k === "money" && (tok.unit === null || tok.unit === "t")) || (k === "bare" && tok.value <= 2000) ? "value" : k === "no_rule" ? "norule" : null;
       case "rule": return k === "no_rule" ? "norule" : k === "csiro" ? "value" : null;
@@ -238,7 +246,7 @@
         if (k === "change" || k === "times") return "cost";
         if (k === "vague") return "vague";
         return /^nuc_/.test(k) ? "choice" : null;
-      case "tx": return ["times", "change", "csiro", "vague"].includes(k) ? "value" : null;
+      case "tx": return ["times", "change", "csiro", "vague", "level"].includes(k) ? "value" : null;
       case "renewables": return ["change", "end", "times", "csiro", "vague"].includes(k) ? "value" : null;
       case "wind_cap": return ["gwyear", "pace", "nolimit", "csiro"].includes(k) ? "value" : null;
       default: return null;
@@ -293,7 +301,7 @@
         const score = gap + (crosses ? 1000 : 0);
         if (!best || score < best.score) best = { m, slot, score };
       }
-      if (!best) { if (!["csiro", "vague"].includes(tok.kind)) r.unread.push(tok.text); continue; }
+      if (!best) { if (!["csiro", "vague", "level"].includes(tok.kind)) r.unread.push(tok.text); continue; }
       const had = best.m.got[best.slot];
       if (!had || best.score < had.score) {
         if (had) r.unread.push(had.tok.text);
@@ -321,7 +329,7 @@
       else if (v.kind === "points") set("rate", cs.rate + v.value);
       else if (v.kind === "change") set("rate", cs.rate * (1 + v.value / 100));
       else if (v.kind === "times") set("rate", cs.rate * v.value);
-      else if (v.kind === "vague") {
+      else if (v.kind === "vague" || v.kind === "level") {
         const [lo, hi] = C.range.rate;
         set("rate", v.value < 0 ? lo : hi);
         r.notes.push({ key: "rate", text: TEXT.vague(v.text, `${v.value < 0 ? "the lowest" : "the highest"} the slider reaches: ${v.value < 0 ? lo : hi}% a year`) });
@@ -335,7 +343,7 @@
       else if (v.kind === "change") set("gas", cs.gas * (1 + v.value / 100));
       else if (v.kind === "times") set("gas", cs.gas * v.value);
       else if (v.kind === "end") set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
-      else if (v.kind === "vague") {
+      else if (v.kind === "vague" || v.kind === "level") {
         set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
         r.notes.push({ key: "gas", text: TEXT.vague(v.text, `GenCost's ${v.value < 0 ? "low" : "high"} 2050 gas price, $${fmt(v.value < 0 ? GAS_LOW : GAS_HIGH, 2)} per GJ`) });
       }
@@ -392,7 +400,7 @@
       if (!v) missing.push("tx");
       else if (v.kind === "times") set("tx", v.value);
       else if (v.kind === "change") set("tx", 1 + v.value / 100);
-      else if (v.kind === "vague") {
+      else if (v.kind === "vague" || v.kind === "level") {
         const [lo, hi] = C.range.tx;
         set("tx", v.value < 0 ? lo : hi);
         r.notes.push({ key: "tx", text: TEXT.vague(v.text, `${v.value < 0 ? "the cheapest" : "the dearest"} the slider reaches: ${fmt(v.value < 0 ? lo : hi, 2)} times CSIRO's`) });
@@ -501,6 +509,7 @@
   // without a value. It can only pick slider settings (or one of the replies above); the page checks them against
   // the sliders as it does the rules' reading (finish), and answers only once the visitor confirms them.
   const AI_PATH = "/api/ask";
+  const AI_WAIT_MS = 8000;  // after this the fixed rules' reading is shown, and says so
   const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
   function needsAI(r) {
     return r.kind === "reply" ? r.reply === "unread" : r.unread.length > 0 || r.notes.some((n) => n.missing);
@@ -773,7 +782,7 @@
       out.textContent = "";
       const p = make("p", { class: "ask-reply" }, TEXT.reply[key]);
       out.append(p);
-      if (key === "untested" || key === "coal") {
+      if (key === "untested" || key === "coal" || key === "retire") {
         const a = make("a", { href: "reality-check.html#coverage" }, TEXT.reply.untestedLink);
         const pa = make("p", { class: "ask-help" });
         pa.append(a);
@@ -892,12 +901,18 @@
       if (!needsAI(r)) return showReading(r);
       out.textContent = "";
       out.append(make("p", { class: "ask-help" }, TEXT.reading));
-      let ai = null;
+      let ai = null, late = false;
+      const stop = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = setTimeout(() => { late = true; if (stop) stop.abort(); }, AI_WAIT_MS);
       try {
-        const res = await fetch(AI_PATH, AI_POST(text));
-        if (res.ok) ai = await res.json();
+        const res = await fetch(AI_PATH, Object.assign(AI_POST(text), stop ? { signal: stop.signal } : {}));
+        if (res.ok && !late) ai = await res.json();
       } catch (err) { ai = null; }
-      if (mine === asking) showReading(combine(r, ai, C));
+      clearTimeout(timer);
+      if (mine !== asking) return;
+      const shown = combine(r, ai, C);
+      showReading(shown);
+      if (late && !shown.ai) out.append(make("p", { class: "ask-help" }, TEXT.aiLate));
     }
     el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); readAndShow(input.value); });
     for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; readAndShow(input.value); });
