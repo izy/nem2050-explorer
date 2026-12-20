@@ -1,0 +1,90 @@
+{
+ "about": "Cases chosen for this batch",
+ "scenario": "Ren70",
+ "status": "solved and judged 20 December 2026 (pyomo-sem run 50547434696), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50547439328), stored in data/results/batch-p21/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50547434696",
+  "runs": "pyomo-sem run 50547434696: model d8dbe23, dispatched by the ops batch workflow (run 50547415249) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "50234097767",
+  "base": "Renewable 70% solve of pyomo-sem run 50234097767"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50547439270",
+  "date": "20 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C08:2012_nuc",
+   "C08:2013_nuc",
+   "C08:2014_nuc",
+   "C08:2015_nuc",
+   "C08:2016_nuc",
+   "C08:2017_nuc",
+   "C08:2018_nuc",
+   "C08:2020_nuc",
+   "C08:2021_nuc",
+   "C08:2022_nuc",
+   "C08:2023_nuc",
+   "C08:2024_nuc",
+   "C08:2025_nuc",
+   "C08:2023_nuc_r5",
+   "C08:2014_nuc_r10",
+   "C19:wind_1_3_nuc_price_150",
+   "C19:wind_1_5_nuc_price_150"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C08",
+   "name": "Which year's weather",
+   "low": null,
+   "high": null,
+   "extra": [
+    "2012_nuc",
+    "2013_nuc",
+    "2014_nuc",
+    "2015_nuc",
+    "2016_nuc",
+    "2017_nuc",
+    "2018_nuc",
+    "2020_nuc",
+    "2021_nuc",
+    "2022_nuc",
+    "2023_nuc",
+    "2024_nuc",
+    "2025_nuc",
+    "2023_nuc_r5",
+    "2014_nuc_r10"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C19",
+   "name": "How fast we can build",
+   "low": null,
+   "high": null,
+   "extra": [
+    "wind_1_3_nuc_price_150",
+    "wind_1_5_nuc_price_150"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
