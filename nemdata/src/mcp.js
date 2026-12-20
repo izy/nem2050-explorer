@@ -29,7 +29,7 @@
 // records, never why; name fuels and regions in summaries, never rank companies (a unit's own answer gives
 // the company AEMO lists for it, as the bid pages do).
 
-import { cachePolicy, edgeKey, generation, remembered, shared } from "./cache.js";
+import { cachePolicy, edgeKey, edgeOrigin, generation, remembered, shared } from "./cache.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -108,7 +108,7 @@ const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json
 // A file, from the edge copy or the bucket; one read at a time per file in this instance (shared), so a burst of
 // first requests on a fresh Worker reads each file once.
 async function fetchDoc(env, key, seen) {
-  const k = edgeKey(SITE_URL, key, (seen && seen.gen) || "0");
+  const k = edgeKey(edgeOrigin(env), key, (seen && seen.gen) || "0");
   return shared(k, () => fetchDocOnce(env, key, seen, k));
 }
 async function fetchDocOnce(env, key, seen, k) {

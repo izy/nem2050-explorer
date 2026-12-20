@@ -36,6 +36,7 @@
 // scrape is slowed while a person reading the pages never notices; and the cross-site header goes only to
 // our two sites.
 
+import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
@@ -193,6 +194,7 @@ export default {
   // The live panel's timer (wrangler.jsonc "triggers"), two minutes after each 5-minute mark. The run just
   // after 3 am NEM time also deletes log rows older than 12 months.
   async scheduled(event, env, ctx) {
+    if (isDev(env)) return;  // the development site never collects data (it has no timers either)
     ctx.waitUntil(tick(env, event.scheduledTime));
     const t = new Date(event.scheduledTime + 10 * 3600e3);
     if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) ctx.waitUntil(prune(env, event.scheduledTime));
@@ -202,6 +204,13 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     const route = routeOf(pathname), note = {};
+    const dev = isDev(env);
+    if (dev) {
+      // Development: hidden from crawlers, no private pages, and the bucket read-only (src/dev.js).
+      if (pathname === "/robots.txt") return devRobots();
+      if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+      env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    }
     let res;
     if (route === "health") res = health(request);
     else if (route === "data") res = await serveData(request, env, pathname, ctx);
@@ -216,10 +225,10 @@ export default {
     if (route !== "asset" && route !== "health") {
       const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
         arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status, outcome: outcome(res.status),
-        bytes: Number(res.headers.get("Content-Length")) || null, ms: Date.now() - started, ...(note.chart || {}) };
+        bytes: Number(res.headers.get("Content-Length")) || null, ms: Date.now() - started, ...(note.chart || {}), env: dev ? "dev" : null };
       const write = writeRow(env, row);
       if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
     }
-    return res;
+    return dev ? markDev(res) : res;
   },
 };
