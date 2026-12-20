@@ -48,6 +48,12 @@ export const WHO = `CASE WHEN ${OURS} THEN 'ours' WHEN (${VIA}) IS NOT NULL THEN
 
 // Every row in [?1, ?2) with who, via and (for ours) which of ours. Use it as a table: SELECT ... FROM (TAGGED) t.
 export const TAGGED = `SELECT r.*, ${WHO} AS who, ${VIA} AS via, CASE WHEN ${OURS} THEN ${OURS_LABEL} END AS ours_label FROM requests r WHERE r.ts >= ?1 AND r.ts < ?2`;
+// The same with only the columns the usage page and summary use (no MCP arguments), for a materialized CTE: the usage
+// page and the summary tag each row once per load (WITH t AS MATERIALIZED), instead of once per section. Tagging is the
+// costly part (the known-sources check per row), and doing it a dozen times at once overloaded the database.
+export const TAGGED_SLIM = `SELECT r.ts, r.ip, r.route, r.method, r.path, r.tool, r.status, r.outcome, r.bytes, r.network, r.asn, r.country, r.city,
+  r.user_agent, r.question, r.reading, r.changed, r.ai, ${WHO} AS who, ${VIA} AS via, CASE WHEN ${OURS} THEN ${OURS_LABEL} END AS ours_label
+  FROM requests r WHERE r.ts >= ?1 AND r.ts < ?2`;
 // The same with the range written in (for queries that need their own parameters); the instants are ours, never a visitor's.
 const taggedFor = (start, end) => TAGGED.replace(/\?1/g, quote(start)).replace(/\?2/g, quote(end));
 
@@ -60,24 +66,24 @@ const iso = (ms) => new Date(ms).toISOString();
 // The daily summary (usage page, and STATUS through the ops repo's watchdog): real visitors, AI connection users by
 // service, Make a chart questions with misreads and refusals, errors and refusals, and data sent, for [start, end).
 export async function summary(env, start, end) {
-  const t = `(${TAGGED}) t`;
-  const [w] = await all(env, `SELECT
-      COUNT(DISTINCT CASE WHEN who = 'visitor' THEN ip END) AS visitors,
-      coalesce(SUM(who = 'visitor' AND route = 'page'), 0) AS visitor_pages,
-      coalesce(SUM(who = 'visitor' AND route = 'data'), 0) AS visitor_files,
-      COUNT(DISTINCT CASE WHEN who = 'ours' THEN ip END) AS our_addresses, coalesce(SUM(who = 'ours'), 0) AS our_calls,
-      coalesce(SUM(who = 'search'), 0) AS search_calls,
-      COUNT(DISTINCT CASE WHEN who = 'scanner' THEN ip END) AS scanners, coalesce(SUM(who = 'scanner'), 0) AS scanner_calls,
-      coalesce(SUM(who <> 'ours' AND status >= 500), 0) AS errors_5xx, coalesce(SUM(who <> 'ours' AND outcome = 'tool_error'), 0) AS tool_errors,
-      coalesce(SUM(who <> 'ours' AND status = 429), 0) AS refused, coalesce(SUM(who <> 'ours' AND status = 404), 0) AS not_found,
-      coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes_sent, COUNT(*) AS calls
-    FROM ${t}`, start, end);
-  const ai = await all(env, `SELECT via, COUNT(*) AS calls, coalesce(SUM(route = 'mcp'), 0) AS mcp_calls, coalesce(SUM(route = 'data'), 0) AS files,
-      COUNT(DISTINCT ip) AS addresses, coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes,
-      coalesce(SUM(route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ('initialize', 'tools/list', 'ping', 'server/discover', 'batch')), 0) AS tool_calls
-    FROM ${t} WHERE who = 'ai' GROUP BY via ORDER BY calls DESC`, start, end);
-  const [mcpOther] = await all(env, `SELECT COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${t} WHERE who IN ('visitor', 'search', 'scanner') AND route = 'mcp'`, start, end);
-  const q = await all(env, `SELECT reading, changed FROM ${t} WHERE who <> 'ours' AND route = 'chart'`, start, end);
+  const [row] = await all(env, `WITH t AS MATERIALIZED (${TAGGED_SLIM}) SELECT
+    (SELECT json_object('visitors', COUNT(DISTINCT CASE WHEN who = 'visitor' THEN ip END),
+      'visitor_pages', coalesce(SUM(who = 'visitor' AND route = 'page'), 0), 'visitor_files', coalesce(SUM(who = 'visitor' AND route = 'data'), 0),
+      'our_addresses', COUNT(DISTINCT CASE WHEN who = 'ours' THEN ip END), 'our_calls', coalesce(SUM(who = 'ours'), 0),
+      'search_calls', coalesce(SUM(who = 'search'), 0),
+      'scanners', COUNT(DISTINCT CASE WHEN who = 'scanner' THEN ip END), 'scanner_calls', coalesce(SUM(who = 'scanner'), 0),
+      'errors_5xx', coalesce(SUM(who <> 'ours' AND status >= 500), 0), 'tool_errors', coalesce(SUM(who <> 'ours' AND outcome = 'tool_error'), 0),
+      'refused', coalesce(SUM(who <> 'ours' AND status = 429), 0), 'not_found', coalesce(SUM(who <> 'ours' AND status = 404), 0),
+      'bytes_sent', coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0), 'calls', COUNT(*)) FROM t) AS w,
+    (SELECT json_group_array(json_object('via', via, 'calls', calls, 'mcp_calls', mcp_calls, 'files', files, 'addresses', addresses, 'bytes', bytes, 'tool_calls', tool_calls))
+      FROM (SELECT via, COUNT(*) AS calls, coalesce(SUM(route = 'mcp'), 0) AS mcp_calls, coalesce(SUM(route = 'data'), 0) AS files,
+        COUNT(DISTINCT ip) AS addresses, coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes,
+        coalesce(SUM(route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ('initialize', 'tools/list', 'ping', 'server/discover', 'batch')), 0) AS tool_calls
+        FROM t WHERE who = 'ai' GROUP BY via ORDER BY calls DESC)) AS ai,
+    (SELECT json_object('calls', COUNT(*), 'addresses', COUNT(DISTINCT ip)) FROM t WHERE who IN ('visitor', 'search', 'scanner') AND route = 'mcp') AS mcp_other,
+    (SELECT json_group_array(json_object('reading', reading, 'changed', changed)) FROM t WHERE who <> 'ours' AND route = 'chart') AS q`, start, end);
+  const parse = (j, empty) => { try { return JSON.parse(j) ?? empty; } catch { return empty; } };
+  const w = parse(row && row.w, {}), ai = parse(row && row.ai, []), mcpOther = parse(row && row.mcp_other, null), q = parse(row && row.q, []);
   let asked = 0, changed = 0, refused = 0, noMeasure = 0;
   for (const x of q) {
     if (x.changed) { changed += 1; continue; }
@@ -86,7 +92,7 @@ export async function summary(env, start, end) {
     try { r = JSON.parse(x.reading || "null"); } catch { r = null; }
     if (r && r.refused) { refused += 1; if (r.refused === "no measure") noMeasure += 1; }
   }
-  return { from: start, to: end, ...(w || {}), ai_services: ai, mcp_other: mcpOther || { calls: 0, addresses: 0 },
+  return { from: start, to: end, ...w, ai_services: ai, mcp_other: mcpOther || { calls: 0, addresses: 0 },
     chart: { asked, misread: changed + noMeasure, changed_afterwards: changed, refused, no_measure: noMeasure } };
 }
 
