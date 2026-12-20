@@ -14,7 +14,9 @@
     placeholder: "What if borrowing cost 5% and transmission lines cost twice as much?",
     read: "Read it",
     examples: "For example:",
-    privacy: "Your words stay in your browser: they're read here and never sent or kept.",
+    privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. Nothing is kept.",
+    reading: "Reading your question…",
+    aiRead: "An AI read this where the fixed rules couldn't. It can only pick slider settings: check each line before you go on.",
     heading: "Here's how we read your question",
     everythingElse: "Everything else stays at CSIRO's settings.",
     nothingChanged: "Everything stays at CSIRO's settings.",
@@ -358,6 +360,9 @@
         else if (v && v.kind === "change") set("nuclear_cost", cs.nuclear_cost * (1 + v.value / 100));
         else if (v && v.kind === "times") set("nuclear_cost", cs.nuclear_cost * v.value);
         else if (mark) { set("nuclear_cost", mark.at); valued = true; r.notes.push({ key: "nuclear_cost", mark: mark.label }); }
+        // Its cost named but not given ("nuclear priced like a bargain"): no value read, rather than CSIRO's quietly.
+        else if (/\b(priced|pricing|bargain|cost(s|ing)?|price)\b/.test(t)
+          && !(levers.has("gas") || levers.has("carbon") || levers.has("tx") || levers.has("renewables")) || /\bnuclear\b[^,.;]*\b(priced|bargain|cost(s|ing)?|price)\b/.test(t)) missing.push("nuclear_cost");
       } else {
         touched = true;
         if (v) r.unread.push(v.text);
@@ -417,7 +422,14 @@
     if (VIEW.test(t) && !valued) return reply("view");
     if (!touched && !r.outside.length) return reply("unread");
     for (const k of missing) r.notes.push({ key: k, missing: true });
+    return finish(r, C);
+  }
 
+  // A reading checked against the sliders (the fixed rules' or the AI's): each setting snapped to its slider's
+  // steps; anything past a slider's ends is outside, never squeezed in; a slider not shown yet is refused.
+  function finish(r, C) {
+    const s = r.settings, cs = C.csiro;
+    const reply = (key) => Object.assign(r, { kind: "reply", reply: key, changed: [], outside: [], notes: [], unread: [] });
     // Snap to each slider's steps; anything past a slider's ends is outside, never squeezed in.
     const fmtRange = { rate: (x) => `${x}%`, gas: (x) => `$${x.toFixed(2)} per GJ`, nuclear_cost: (x) => `$${Math.round(x).toLocaleString("en-AU")} per kW`,
       tx: (x) => `${x.toFixed(2)} times CSIRO's`, renewables: (x) => (x < 0 ? "GenCost's lowest" : "GenCost's highest") };
@@ -449,6 +461,44 @@
     r.changed = r.changed.filter((k) => !same(k, s[k], cs[k]));
     if (s.nuclear === "none") r.changed = r.changed.filter((k) => k !== "nuclear_cost");
     return r;
+  }
+
+  // ------------------------------------------------------------ the AI's reading (worker/askread.js)
+  // The AI is asked only when the fixed rules couldn't read the words, or left part of them unread or a slider
+  // without a value. It can only pick slider settings (or one of the replies above); the page checks them against
+  // the sliders as it does the rules' reading (finish), and answers only once the visitor confirms them.
+  const AI_PATH = "/api/ask";
+  const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+  function needsAI(r) {
+    return r.kind === "reply" ? r.reply === "unread" : r.unread.length > 0 || r.notes.some((n) => n.missing);
+  }
+  const AI_WIND = { "1.3": 31200, "1.5": 36000 };
+  // Only what the rules left is filled from the AI: anything the rules read stands.
+  function combine(rules, ai, C) {
+    const ch = (ai && ai.ai && ai.choices) || {};
+    const keys = Object.keys(ch).filter((k) => k !== "topic");
+    if (!keys.length) {
+      if (ch.topic && TEXT.reply[ch.topic] && (rules.kind === "reply" || !rules.changed.length))
+        return Object.assign({}, rules, { kind: "reply", reply: ch.topic, changed: [], outside: [], notes: [], unread: [], settings: Object.assign({}, C.csiro) });
+      return rules;
+    }
+    const r = rules.kind === "reading"
+      ? Object.assign({}, rules, { settings: Object.assign({}, rules.settings), changed: rules.changed.slice(), outside: rules.outside.slice(), notes: rules.notes.slice() })
+      : { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
+    const has = (k) => r.changed.includes(k) || r.outside.some((o) => o.key === k);
+    const set = (k, v) => { if (has(k)) return; r.settings[k] = v; r.changed.push(k); };
+    for (const k of ["rate", "gas", "tx", "renewables", "carbon"]) if (ch[k] != null) set(k, ch[k]);
+    if (ch.life) set("life", ch.life);
+    if (ch.nuclear && ch.nuclear !== "none") {
+      set("nuclear", ch.nuclear);
+      if (ch.nuclear_cost != null) set("nuclear_cost", ch.nuclear_cost);
+    }
+    if (AI_WIND[ch.wind_cap]) set("wind_cap", AI_WIND[ch.wind_cap]);
+    if (ch.weather) set("weather", ch.weather);
+    r.notes = r.notes.filter((n) => !(n.missing && r.changed.includes(n.key)) && !(n.key === "weather" && n.text && r.changed.includes("weather")));
+    r.unread = [];
+    r.ai = true;
+    return finish(r, C);
   }
 
   function same(key, a, b) {
@@ -634,7 +684,7 @@
     return signed(a.pct);
   }
 
-  const api = { TEXT, EXAMPLES, context, normalise, read, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
+  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
     lines, valueWords, effectWords, pctOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -686,7 +736,7 @@
       out.textContent = "";
       const p = make("p", { class: "ask-reply" }, TEXT.reply[key]);
       out.append(p);
-      if (key === "untested") {
+      if (key === "untested" || key === "coal") {
         const a = make("a", { href: "reality-check.html#coverage" }, TEXT.reply.untestedLink);
         const pa = make("p", { class: "ask-help" });
         pa.append(a);
@@ -716,6 +766,7 @@
         else if (n.missing) out.append(make("p", { class: "ask-help" }, `${LABEL[n.key] || "A setting"}: we couldn't read a value for it.`));
       }
       if (r.unread.length) out.append(make("p", { class: "ask-help" }, TEXT.unread(r.unread.map((x) => `“${x}”`).join(", "))));
+      if (r.ai) out.append(make("p", { class: "ask-help ask-ai" }, TEXT.aiRead));
       const btns = make("p", { class: "ask-btns" });
       if (!r.outside.length) {
         const yes = make("button", { type: "button", class: "button", id: "ask-yes" }, TEXT.yes);
@@ -798,8 +849,21 @@
       for (const i of document.querySelectorAll('input[name="sl-nuc"]')) i.addEventListener("change", stale, { once: true });
     }
 
-    el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); showReading(read(input.value, C)); });
-    for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; showReading(read(input.value, C)); });
+    let asking = 0;
+    async function readAndShow(text) {
+      const r = read(text, C), mine = ++asking;
+      if (!needsAI(r)) return showReading(r);
+      out.textContent = "";
+      out.append(make("p", { class: "ask-help" }, TEXT.reading));
+      let ai = null;
+      try {
+        const res = await fetch(AI_PATH, AI_POST(text));
+        if (res.ok) ai = await res.json();
+      } catch (err) { ai = null; }
+      if (mine === asking) showReading(combine(r, ai, C));
+    }
+    el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); readAndShow(input.value); });
+    for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; readAndShow(input.value); });
     return { C, showAnswer };
   }
 

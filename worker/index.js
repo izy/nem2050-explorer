@@ -13,6 +13,8 @@
 
 import SliderEstimate from "../site/assets/sliders.js";
 import Ask from "../site/assets/ask.js";
+import { ASK_MODEL, ASK_PATH, serveAsk } from "./askread.js";
+import { budget } from "../nemdata/src/budget.js";
 
 const REPO = "izy/nem2050-explorer";
 // Each timer: its workflow, or [workflow, inputs].
@@ -29,6 +31,10 @@ export default {
   // link-preview tags that give its answer (settingsPreview).
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The ask box's AI reader (worker/askread.js); without the AI binding (gencost2050.au itself) it says so and
+    // the page's fixed rules' reading stands. Its spending counts in the data site's AI budget.
+    if (url.pathname === ASK_PATH) return serveAsk(request, env, Date.now(),
+      { model: ASK_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
     if (/^\/sliders(\.html)?$/.test(url.pathname) && url.search) return settingsPreview(request, env);
     return env.ASSETS.fetch(request);
   },

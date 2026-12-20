@@ -264,7 +264,11 @@ class Privacy(unittest.TestCase):
                      "indexedDB", "navigator.clipboard", "postMessage", "import("):
             self.assertNotIn(word, text, word)
         calls = re.findall(r"fetch\(([^)]*)\)", text)
-        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"'])
+        # The page's own data files, and the AI reader (worker/askread.js) when the fixed rules can't read the words:
+        # a POST of the question alone, to this site, never into the address or kept.
+        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"', "AI_PATH, AI_POST(text"])
+        self.assertIn('const AI_PATH = "/api/ask";', text)
+        self.assertIn('const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });', text)
 
     def test_the_page_loads_the_box_and_the_estimator_is_shared(self):
         html = (ROOT / "site" / "sliders.html").read_text()
