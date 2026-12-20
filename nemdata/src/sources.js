@@ -92,7 +92,7 @@ export async function summary(env, start, end) {
 
 // Alerts, worked out from the log for the outside check (scripts/monitor.py), which opens a GitHub issue for each one
 // that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
-// is left out of every one.
+// is left out of every one, and so is the development site's (env dev).
 export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 600, sourceTimes: 10, aiUsd: 5 };
 const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage";
 export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
@@ -103,7 +103,7 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const [e] = await all(env, `SELECT coalesce(SUM(ts >= ?1 AND status >= 500), 0) AS e1, coalesce(SUM(ts < ?1 AND status >= 500), 0) AS e7,
       coalesce(SUM(ts >= ?1 AND route = 'mcp' AND (outcome = 'tool_error' OR status >= 500)), 0) AS t1,
       coalesce(SUM(ts < ?1 AND route = 'mcp' AND (outcome = 'tool_error' OR status >= 500)), 0) AS t7
-    FROM ${t} WHERE who <> 'ours'`, hour);
+    FROM ${t} WHERE who <> 'ours' AND coalesce(env, '') <> 'dev'`, hour);
   if (e.e1 >= L.errorsMin && e.e1 > L.errorsTimes * perHour(e.e7) + 2)
     out.push({ kind: "errors", text: `Server errors (5xx) on the data site: ${e.e1} in the last hour, against about ${perHour(e.e7).toFixed(1)} an hour over the past week.`, page: USAGE_PAGE });
   if (e.t1 >= L.toolMin && e.t1 > L.toolTimes * perHour(e.t7) + 2)
@@ -114,6 +114,10 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
       coalesce(SUM(ts >= ?1), 0) AS h1, coalesce(SUM(ts < ?1), 0) AS h7 FROM ${t} WHERE who <> 'ours' GROUP BY source HAVING h1 >= ?2 ORDER BY h1 DESC LIMIT 5`, hour, L.sourceMin);
   const hot = src.find((s) => s.h1 > L.sourceTimes * Math.max(perHour(s.h7), 20));
   if (hot) out.push({ kind: "hot_source", text: `One source is far above its normal use: ${hot.h1.toLocaleString("en-AU")} requests in the last hour, against about ${Math.round(perHour(hot.h7))} an hour over the past week. The usage page names it.`, page: USAGE_PAGE });
+  // Any uncaught error on the live site, ours included: in answering a request (the visitor got an error page) or in a
+  // timer job. Each one is listed with its message on the usage page.
+  const [x] = await all(env, "SELECT COUNT(*) AS n FROM requests WHERE ts >= ?1 AND outcome = 'exception' AND coalesce(env, '') <> 'dev'", hour);
+  if (x && x.n > 0) out.push({ kind: "exceptions", text: `The data site's code failed ${x.n} time${x.n === 1 ? "" : "s"} in the last hour (an uncaught error, in answering a request or in a timer job). The usage page lists each one with its message.`, page: USAGE_PAGE });
   const month = new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
   let usd = 0;
   try { const s = await all(env, "SELECT usd FROM ai_spend WHERE month = ?1", month); usd = s.length ? Number(s[0].usd || 0) : 0; } catch { usd = 0; }

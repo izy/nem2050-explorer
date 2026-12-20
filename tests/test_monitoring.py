@@ -59,6 +59,9 @@ for (let i = 0; i < 700; i += 1) row(5, "151.101.2." + (i % 250), "Fastly, Inc."
 // Our own burst never alerts.
 for (let i = 0; i < 900; i += 1) row(5, "34.1.1.1", "Anthropic, PBC", 396982, "HeadlessChrome", "page", "/", { test: 1, status: 500, outcome: "error" });
 db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999)").run();
+// Any uncaught error alerts, ours included; the development site's are left out.
+row(3, "192.0.2.50", "Home ISP", 38195, "Mozilla/5.0 (Windows)", "page", "/prices", { status: 500, outcome: "exception" });
+db.prepare("INSERT INTO requests (ts, route, path, status, outcome, env) VALUES (?, 'page', '/', 500, 'exception', 'dev')").run(at(2));
 const loud = await src.alerts(env, now);
 
 // The Worker: the test header and response sizes reach the log; /health/alerts answers with kinds and sentences only.
@@ -77,8 +80,24 @@ const r2 = await worker.fetch(new Request("https://nemdata.gencost2050.au/health
 const alertsBody = await r2.json();
 const summaryWritten = await (await import(process.argv[3])).writeSummary({ LOG, USAGE: { writeDataPoint(p) { summaryPoint.push(p); } } }, now + 5 * 3600e3);
 var summaryPoint = summaryPoint || [];
-process.stdout.write(JSON.stringify({ who, summary, quiet, loud, pageLength: text.length, loggedTest: col(logged[0], "test"), loggedBytes: col(logged[0], "bytes"),
-  alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
+// A request that throws: a plain 500 (JSON-RPC for /mcp), and a row with outcome "exception" and the error.
+const firstLogged = logged.splice(0); waits.length = 0;
+const boom = (what) => { throw new TypeError(`boom in ${what}`); };
+const broken = { ...base, ASSETS: { fetch: async () => boom("assets") }, MCP_ADDRESS: { limit: async () => boom("mcp") }, SCRAPE: { limit: async () => boom("data") } };
+const crashed = {};
+for (const path of ["/prices", "/mcp", "/data/price/sa/2026-11.json"]) {
+  const r = await worker.fetch(new Request("https://nemdata.gencost2050.au" + path, { method: path === "/mcp" ? "POST" : "GET", body: path === "/mcp" ? JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) : undefined }), broken, ctx);
+  crashed[path] = { status: r.status, type: r.headers.get("content-type"), body: await r.text() };
+}
+await Promise.all(waits);
+const crashRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
+// A timer job that throws is recorded too (route cron).
+logged.length = 0; waits.length = 0;
+await worker.scheduled({ scheduledTime: now + 7 * 60e3 }, { LOG: LOGW, SITE: { get: async () => boom("tick"), head: async () => boom("tick") } }, ctx);
+await Promise.all(waits);
+const cronRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
+process.stdout.write(JSON.stringify({ who, summary, quiet, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
+  alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, crashed, crashRows, cronRows, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
 """
 
 
@@ -122,17 +141,49 @@ class Sources(unittest.TestCase):
     def test_alerts(self):
         self.assertEqual(self.r["quiet"], [])
         kinds = [a["kind"] for a in self.r["loud"]]
-        self.assertEqual(kinds, ["errors", "tool_errors", "hot_source", "ai_spend"])
+        self.assertEqual(kinds, ["errors", "tool_errors", "hot_source", "exceptions", "ai_spend"])
         for a in self.r["loud"]:
             self.assertEqual(a["page"], "https://nemdata.gencost2050.au/admin/usage")
             self.assertNotRegex(a["text"], r"\d+\.\d+\.\d+\.\d+", "never an address")
         self.assertIn("30 in the last hour", self.r["loud"][0]["text"], "our own 900 errors left out")
-        self.assertIn("US$5.20", self.r["loud"][3]["text"])
+        self.assertIn("US$5.20", self.r["loud"][4]["text"])
+        self.assertIn("failed 1 time in the last hour", self.r["loud"][3]["text"], "ours counted, the development site's left out")
 
     def test_the_worker_logs_the_test_header_and_sizes(self):
         self.assertEqual((self.r["loggedTest"], self.r["loggedBytes"], self.r["pageLength"]), (1, 1234, 1234))
         self.assertEqual(self.r["alertsStatus"], 200)
         self.assertEqual(set(self.r["alertsBody"]), {"checked", "alerts"})
+
+
+class Exceptions(Sources):
+    """A request or timer job that throws is answered, logged and counted (src/index.js failed and cronFailed)."""
+
+    def test_who_each_request_came_from(self): pass
+    def test_the_daily_summary(self): pass
+    def test_alerts(self): pass
+    def test_the_worker_logs_the_test_header_and_sizes(self): pass
+
+    def test_a_request_that_throws_gets_a_plain_500_and_a_log_row(self):
+        c = self.r["crashed"]
+        self.assertEqual((c["/prices"]["status"], c["/prices"]["type"]), (500, "text/html; charset=utf-8"))
+        self.assertIn("Something went wrong on our side", c["/prices"]["body"])
+        self.assertNotIn("boom", c["/prices"]["body"], "the error stays private")
+        self.assertEqual(c["/mcp"]["status"], 500)
+        self.assertEqual(json.loads(c["/mcp"]["body"])["error"]["code"], -32603)
+        self.assertEqual((c["/data/price/sa/2026-11.json"]["status"], c["/data/price/sa/2026-11.json"]["type"]), (500, "text/plain; charset=utf-8"))
+        rows = {r["path"]: r for r in self.r["crashRows"]}
+        self.assertEqual(set(rows), {"/prices", "/mcp", "/data/price/sa/2026-11.json"})
+        for path, r in rows.items():
+            self.assertEqual((r["status"], r["outcome"]), (500, "exception"))
+        self.assertTrue(rows["/prices"]["error"].startswith("TypeError: boom in assets"))
+        self.assertIn("boom in mcp", rows["/mcp"]["error"])
+        self.assertEqual(rows["/mcp"]["route"], "mcp")
+
+    def test_a_timer_job_that_throws_is_logged(self):
+        self.assertEqual(len(self.r["cronRows"]), 1)
+        r = self.r["cronRows"][0]
+        self.assertEqual((r["route"], r["path"], r["status"], r["outcome"]), ("cron", "cron:tick", 500, "exception"))
+        self.assertIn("boom in tick", r["error"])
 
 
 def load_monitor():
@@ -181,6 +232,12 @@ class Monitor(unittest.TestCase):
                 return {}
             raise AssertionError(path)
         self.m.gh = gh
+        self.emails, self.email_ok = [], True
+
+        def email(state, alert, issue, post=None):
+            self.emails.append((state, alert["kind"], issue["number"] if issue else None))
+            return (True, "email sent") if self.email_ok else (False, "email not sent: HTTP 502")
+        self.m.email = email
         self.env = {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "izy/nem2050-explorer"}
 
     def run_once(self, *args):
@@ -214,6 +271,7 @@ class Monitor(unittest.TestCase):
         self.down, self.alerts, self.daily = set(), [], "success"
         self.assertEqual(self.run_once(), 0)
         self.assertTrue(all(i["state"] == "closed" and i["comments"][0].startswith("Cleared:") for i in self.issues.values()))
+        self.assertEqual(sorted(e[0] for e in self.emails), ["alert"] * 3 + ["cleared"] * 3, "an email when each opens and each clears, none while it lasts")
 
     def test_every_kind_tested_once(self):
         self.assertEqual(self.run_once("--test", "all"), 0)
@@ -223,6 +281,41 @@ class Monitor(unittest.TestCase):
             self.assertEqual((i["state"], i["comments"]), ("closed", ["Test over: closed."]))
             self.assertIn("This is a test", i["body"])
             self.assertNotIn("<!-- alert:", i["body"], "a test issue is never taken for a real one")
+        self.assertEqual(sorted(k for st, k, _ in self.emails if st == "test"), sorted(self.m.KINDS), "a TEST ALERT email for each kind")
+
+    def test_an_email_that_cant_be_sent_is_noted_on_the_issue(self):
+        self.email_ok = False
+        self.alerts = [{"kind": "exceptions", "text": "The data site's code failed 1 time ...", "page": "https://nemdata.gencost2050.au/admin/usage"}]
+        self.assertEqual(self.run_once(), 0)
+        (issue,) = self.issues.values()
+        self.assertEqual(issue["title"], "Alert: The data site's code failed (an uncaught error)")
+        self.assertIn("The alert email couldn't be sent", issue["comments"][0])
+
+    def test_where_the_email_goes(self):
+        import os
+        m = load_monitor()
+        posted = []
+        post = lambda url, body: (posted.append((url, body)) or (True, "email sent"))
+        alert = {"kind": "mcp", "text": "It gave HTTP 500.", "page": "https://nemdata.gencost2050.au/developers"}
+        issue = {"number": 9, "html_url": "https://github.com/izy/nem2050-explorer/issues/9"}
+        old = os.environ.get("GITHUB_REF")
+        try:
+            for ref, want in (("refs/heads/main", "https://nemdata.gencost2050.au/health/alert-email"), ("refs/heads/dev", "https://nemdata-dev.gencost2050.au/health/alert-email")):
+                os.environ["GITHUB_REF"] = ref
+                self.assertEqual(m.email("alert", alert, issue, post), (True, "email sent"))
+                self.assertEqual(posted[-1][0], want)
+            self.assertEqual(posted[-1][1], {"state": "alert", "kind": "mcp", "title": "The AI connection (/mcp) isn't answering", "text": "It gave HTTP 500.",
+                                             "page": "https://nemdata.gencost2050.au/developers", "issue": 9, "issue_url": "https://github.com/izy/nem2050-explorer/issues/9"})
+            os.environ["GITHUB_REF"] = "refs/heads/other"
+            self.assertFalse(m.email("alert", alert, issue, post)[0])
+            os.environ["GITHUB_REF"] = "refs/heads/main"
+            os.environ.pop("ACTIONS_ID_TOKEN_REQUEST_URL", None)
+            self.assertEqual(m.email("alert", alert, issue), (False, "no email: no identity token for this run"))
+        finally:
+            if old is None:
+                os.environ.pop("GITHUB_REF", None)
+            else:
+                os.environ["GITHUB_REF"] = old
 
     def test_a_check_that_cant_be_made_fails_the_run(self):
         self.alerts = None
