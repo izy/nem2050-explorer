@@ -4,8 +4,8 @@ Worker): from a GitHub runner, outside Cloudflare, it checks that gencost2050.au
 connection (/mcp) answer; reads the data site's alerts (/health/alerts: server or tool errors well above normal, one
 source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail.
 
-Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, so the
-repository owner gets an email; the issue is commented on and closed when the alert clears, and stays open (no new
+Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, assigned to the
+repository owner so GitHub emails them; the issue is commented on and closed when the alert clears, and stays open (no new
 emails) while it lasts. If this script itself breaks, the run fails, which emails too.
 
 Every request carries the X-Nemdata-Test header and a nemdata- user agent, so the usage page counts it as ours.
@@ -158,6 +158,12 @@ def open_alert_issues(repo: str, token: str) -> dict:
     return found
 
 
+def owner(repo: str) -> str:
+    """The repository's owner. Each alert issue is assigned to them, because GitHub emails an assignee whatever their
+    watching settings (a new issue alone emails only those watching the repository for all activity)."""
+    return repo.split("/")[0]
+
+
 def body_for(alert: dict, test: bool = False) -> str:
     lines = [f"**{TITLES[alert['kind']]}.** {alert['text']}", "", f"Checked at {now_words()}.", "", f"Look: {alert['page']}"]
     if test:
@@ -211,7 +217,7 @@ def main(argv=None) -> int:
     firing, broken = gather(repo, token, test_kinds)
     if test_kinds:
         for alert in [f for f in firing if f["kind"] in test_kinds]:
-            issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Test: {TITLES[alert['kind']]}", "body": body_for(alert, test=True)})
+            issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Test: {TITLES[alert['kind']]}", "body": body_for(alert, test=True), "assignees": [owner(repo)]})
             gh("POST", f"/repos/{repo}/issues/{issue['number']}/comments", token, {"body": "Test over: closed."})
             gh("PATCH", f"/repos/{repo}/issues/{issue['number']}", token, {"state": "closed", "state_reason": "completed"})
             print(f"test alert {alert['kind']}: issue #{issue['number']} opened and closed", flush=True)
@@ -222,7 +228,7 @@ def main(argv=None) -> int:
         if alert["kind"] in open_now:
             print(f"still firing: {alert['kind']} (issue #{open_now[alert['kind']]['number']})", flush=True)
             continue
-        issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Alert: {TITLES[alert['kind']]}", "body": body_for(alert)})
+        issue = gh("POST", f"/repos/{repo}/issues", token, {"title": f"Alert: {TITLES[alert['kind']]}", "body": body_for(alert), "assignees": [owner(repo)]})
         print(f"::warning::alert {alert['kind']}: issue #{issue['number']}: {alert['text']}", flush=True)
     for kind, issue in open_now.items():
         if kind not in kinds_firing:
