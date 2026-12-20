@@ -59,7 +59,7 @@ PAGES = {
     ("data", "record.html"): ("What's built and how it runs", "How much wind, solar, batteries and other plant has been built each year since 2011, how hard each kind runs, and what has stopped, from AEMO's records.", DAY_IMAGE, DAY_ALT),
     ("data", "publish.html"): ("What we publish", "What the data site publishes from AEMO's figures, when it updates, and the licences.", DAY_IMAGE, DAY_ALT),
     ("main", "index.html"): ("What could Australia's main power grid cost in 2050?", "CSIRO's answer for a 2050 grid with 70% renewables is $127.4 per MWh. An independent rerun of its model tests each contested assumption both ways, against what has actually happened.", MAIN_IMAGE, MAIN_ALT),
-    ("main", "sliders.html"): ("Try your own settings", "Change CSIRO's assumptions for a 2050 grid with 70% renewables, or ask in your own words, and see what it would cost and how sure the answer is.", MAIN_IMAGE, MAIN_ALT),
+    ("main", "sliders.html"): ("Try your own settings", "Change CSIRO's assumptions for a 2050 grid with 70% renewables and see what it would cost and how sure the answer is.", MAIN_IMAGE, MAIN_ALT),
     ("main", "reality-check.html"): ("How CSIRO's assumptions compare with the real world", "For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.", MAIN_IMAGE, MAIN_ALT),
     ("main", "404.html"): ("Page not found", "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?", MAIN_IMAGE, MAIN_ALT),
     ("data", "chart.html"): ("Make a chart", "Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.", DAY_IMAGE, DAY_ALT),
