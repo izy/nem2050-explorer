@@ -2,9 +2,13 @@
 # development site (nemdata-dev.gencost2050.au) reads before production's copy. A change to how figures are worked
 # out is built here first, audited, checked on the development site, and copied to production only with a release.
 # The code comes from dev; NEMDATA_TARGET=development makes every write go to nemdata-site-dev (reads fall back to
-# production's bucket: scripts/display/build.py, Overlay), so this never changes what production serves. Started by
-# hand only. The keys are in the aemo-data environment, which only main may use, so this file lives on main. The log
-# shows counts, months and sizes, never AEMO's figures, because this repository is public.
+# production's bucket: scripts/display/build.py, Overlay), so this never changes what production serves. It holds two
+# keys of its own and never production's write key: R2_SITE_DEV_* reads and writes nemdata-site-dev only, and
+# R2_SITE_READ_* only reads production's bucket (the build refuses to run if production's write key is set). Production's
+# file list is taken before and after the build and compared (scripts/display_snapshot.py; live/ left out), in the log
+# and the run's record. Started by hand only. The keys are in the aemo-data environment, which only main may use, so
+# this file lives on main. The log shows counts, months, sizes and file names, never AEMO's figures, because this
+# repository is public.
 name: display-dev
 
 on:
@@ -42,12 +46,23 @@ jobs:
 
       - run: pip install -q -r requirements-aemo.txt
 
+      - name: Production's file list, before
+        env:
+          R2_SITE_READ_ACCESS_KEY_ID: ${{ secrets.R2_SITE_READ_ACCESS_KEY_ID }}
+          R2_SITE_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_READ_SECRET_ACCESS_KEY }}
+        run: |
+          grep -q 'def development_keys' scripts/display/build.py || { echo "the dev branch doesn't use the development keys yet"; exit 1; }
+          mkdir -p dev-out
+          python3 -I scripts/display_snapshot.py take "$RUNNER_TEMP/production-before.json"
+
       - name: Build from dev into nemdata-site-dev
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
-          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
-          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          R2_SITE_DEV_ACCESS_KEY_ID: ${{ secrets.R2_SITE_DEV_ACCESS_KEY_ID }}
+          R2_SITE_DEV_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_DEV_SECRET_ACCESS_KEY }}
+          R2_SITE_READ_ACCESS_KEY_ID: ${{ secrets.R2_SITE_READ_ACCESS_KEY_ID }}
+          R2_SITE_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_READ_SECRET_ACCESS_KEY }}
           NEMDATA_TARGET: development
           SCRIPT: ${{ inputs.script }}
           ARGS: ${{ inputs.args }}
@@ -57,6 +72,17 @@ jobs:
           grep -q 'DEV_SITE_BUCKET = "nemdata-site-dev"' scripts/display/build.py || { echo "the dev branch has no development bucket yet"; exit 1; }
           # shellcheck disable=SC2086
           python3 -I "scripts/display_${SCRIPT}.py" $ARGS --store "$RUNNER_TEMP/store" --out dev-out
+
+      - name: Production's file list, after (compared with before)
+        if: always()
+        env:
+          R2_SITE_READ_ACCESS_KEY_ID: ${{ secrets.R2_SITE_READ_ACCESS_KEY_ID }}
+          R2_SITE_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_READ_SECRET_ACCESS_KEY }}
+        run: |
+          [ -f "$RUNNER_TEMP/production-before.json" ] || { echo "no list from before the build"; exit 0; }
+          mkdir -p dev-out
+          python3 -I scripts/display_snapshot.py take "$RUNNER_TEMP/production-after.json"
+          python3 -I scripts/display_snapshot.py compare "$RUNNER_TEMP/production-before.json" "$RUNNER_TEMP/production-after.json" --record dev-out/production-check.json
 
       - uses: actions/upload-artifact@v4
         if: always()
