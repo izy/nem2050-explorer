@@ -80,7 +80,7 @@
   const COLUMNS = {
     units: [
       ["station", "Unit", (u) => NameCase.station(u.station) || u.duid, "text"], ["region", "Region", (u) => u.region.replace(/1$/, ""), "text"],
-      ["fuel", "Fuel", (u) => FUEL[u.fuel] || "Other", "text"], ["company", "Company", (u) => u.company || "–", "text"],
+      ["fuel", "Fuel", (u) => `${FUEL[u.fuel] || "Other"}${u.fuel_detail ? `: ${u.fuel_detail}` : ""}`, "text"], ["company", "Company", (u) => u.company || "–", "text"],
       ["energy_mwh", "Energy dispatched, MWh", (u) => u.energy_mwh, "num"], ["ran_pct", "Ran, % of the time", (u) => u.ran_pct, "pct"],
       ["capacity_factor_pct", "Capacity factor, %", (u) => u.capacity_factor_pct, "pct"],
       ["avg_price_received", "Average price received, $/MWh", (u) => u.avg_price_received, "money"],

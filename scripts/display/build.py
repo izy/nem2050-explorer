@@ -44,6 +44,7 @@ The log shows counts, dates and sizes only, never AEMO's figures: this repositor
 """
 from __future__ import annotations
 
+import csv
 import glob
 import json
 import os
@@ -62,7 +63,21 @@ FUEL_GROUP = {
 # (Queensland, 44 MW): its genset record says landfill biogas methane, but AEMO's NEM Registration and Exemption List
 # (data/display/gas-technology.csv) gives waste coal mine gas, and AEMO's Quarterly Energy Dynamics counts it as gas
 # (its gas figures for Q2 and Q3 2026 match ours to within 2 MW only with it counted there).
-FUEL_OVERRIDE = {"GERMCRK": "gas"}
+# Units outside the main groups by their genset record (data/display/other-units.csv, from AEMO's NEM Registration and
+# Exemption List of 17 Dec 2026 and, for units no longer listed, GENUNITS): the batteries' old charging halves go with
+# their batteries and the pumped hydro loads with hydro; the rest stay in "other", each with AEMO's words for it
+# (bioenergy, demand response, liquid fuel, closed), shown wherever a unit's fuel is (FUEL_DETAIL).
+OTHER_UNITS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "other-units.csv")
+
+
+def _other_units() -> dict[str, dict]:
+    with open(OTHER_UNITS_CSV, encoding="utf-8") as f:
+        return {r["duid"]: r for r in csv.DictReader(line for line in f if not line.startswith("#"))}
+
+
+OTHER_UNITS = _other_units()
+FUEL_OVERRIDE = {"GERMCRK": "gas", **{d: r["group"] for d, r in OTHER_UNITS.items() if r["group"] != "other"}}
+FUEL_DETAIL = {d: r["detail"] for d, r in OTHER_UNITS.items() if r["detail"]}
 INTERVAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA", "ROOFTOP_PV_ACTUAL",
                    "DISPATCHINTERCONNECTORRES", "TRADINGPRICE", "TRADINGREGIONSUM")
 TRADING_TABLES = ("TRADINGPRICE", "TRADINGREGIONSUM")  # needed only before five-minute settlement
