@@ -663,3 +663,15 @@ details.rc-card > summary .rc-verdict { margin: 0 0 4px 18px; }
 
 /* The development site's banner (nemdata/src/dev.js adds it to every page there). */
 .devbanner { margin: 0; padding: 10px 20px; background: #f2c14e; color: #111; font-weight: 600; text-align: center; font-size: .95rem; }
+
+/* Wide screens, 1500 px and over: the page grows to about 1,440 px, as the data site's does, so charts, tables and the
+   slider panels use the width; the headline is a little smaller and runs wider. Paragraphs keep to about 75 characters
+   (most already stop at 72ch; the few that followed the page's width stop there too). */
+@media (min-width: 1500px) {
+  .wrap { max-width: 1520px; }
+  h1 { font-size: 3rem; max-width: 30ch; }
+  .credits li, .site-footer p, .tnote, .ask-eg, .ask-note, .sl-help { max-width: 72ch; }
+  /* The menu on one line beside the name, spaced as on the data site, so the shared header lines up. */
+  .brand { white-space: nowrap; }
+  .site-nav ul { gap: 6px 32px; }
+}
