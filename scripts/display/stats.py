@@ -18,7 +18,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from display import bids
+from display import bids, build
 
 RANGES = [(-float("inf"), 0.0, "Below $0"), (0.0, 50.0, "$0 to $50"), (50.0, 100.0, "$50 to $100"), (100.0, 300.0, "$100 to $300"),
           (300.0, 1000.0, "$300 to $1,000"), (1000.0, 5000.0, "$1,000 to $5,000"), (5000.0, float("inf"), "$5,000 and above")]
@@ -128,7 +128,7 @@ def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = No
     hours = (disp_n or n) / 12
     cf = round(100 * gen / (capacity * hours), 1) if capacity and f.get("type") != "LOAD" and hours else None
     return {
-        "slug": f["slug"], "duid": f["duid"], "station": f.get("station"), "region": f["region"], "fuel": f.get("fuel"),
+        "slug": f["slug"], "duid": f["duid"], "station": f.get("station"), "region": f["region"], "fuel": build.FUEL_OVERRIDE.get(f["duid"], f.get("fuel")), "fuel_detail": build.fuel_detail(f["duid"]),
         "type": f.get("type"), "demand_response": bool(f.get("demand_response")), "company": f.get("company"),
         "participant": f.get("participant"),
         "energy_mwh": round(gen), "consumed_mwh": round(con), "ran_pct": round(100 * ran / seen, 1) if seen else None,

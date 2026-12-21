@@ -246,7 +246,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                 root, m, "LASTCHANGED" in build.columns(root, "STATION"), "LASTCHANGED" in build.columns(root, "PARTICIPANT"),
                 fuel_expr)).fetchall():
             info[duid] = {"region": reg, "type": (dtype or "GENERATOR").upper(), "station": station, "participant": pid,
-                          "company": pname, "fuel": grp}
+                          "company": pname, "fuel": grp, "fuel_detail": build.fuel_detail(duid)}
 
     files, skipped = {}, []
     first_day = s.date().isoformat()
@@ -303,7 +303,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
         files[f"bids/unit/{sl}/{m}.json"] = {
             "duid": duid, "slug": sl, "month": m, "first_day": first_day, "days": days, "time": TIME_NOTE,
             "interval_minutes": 5, "first_interval_end": f"{first_day}T00:05",
-            "region": reg, "type": meta.get("type"), "fuel": meta.get("fuel"), "station": meta.get("station"),
+            "region": reg, "type": meta.get("type"), "fuel": meta.get("fuel"), "fuel_detail": meta.get("fuel_detail"), "station": meta.get("station"),
             "company": meta.get("company"), "participant": meta.get("participant"), "demand_response": demand_response,
             "bids": bids, "target": target,
             "price_file": f"/data/bids/price/{REGIONS[reg]}/{m}.json",
@@ -327,6 +327,8 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
 def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None, built_at: str, latest: str | None = None) -> dict:
     """bids/units.json: each unit on hand with its months (first, last, and any missing in between, the
     archive's gap aside) and its newest registration."""
+    from display import build  # the fuel grouping from AEMO's registration list (build.OTHER_UNITS)
+
     months: dict[str, list[str]] = {}
     for k in listing:
         mt = UNIT_KEY.match(k)
@@ -344,8 +346,12 @@ def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None
                 expect.append(cur)
             y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
         meta = known.get(sl, {})
-        out[sl] = {**{k: meta.get(k) for k in ("duid", "station", "region", "fuel", "type", "company")},
-                   "first": ms[0], "last": ms[-1], "missing": [x for x in expect if x not in set(ms)]}
+        row = {k: meta.get(k) for k in ("duid", "station", "region", "fuel", "type", "company")}
+        # The grouping from AEMO's registration list (build.OTHER_UNITS) applies to every unit listed, built this time or not.
+        if row["duid"] in build.FUEL_OVERRIDE:
+            row["fuel"] = build.FUEL_OVERRIDE[row["duid"]]
+        row["fuel_detail"] = build.fuel_detail(row["duid"])
+        out[sl] = {**row, "first": ms[0], "last": ms[-1], "missing": [x for x in expect if x not in set(ms)]}
     latest = max(x for x in (latest, (previous or {}).get("latest_day")) if x) if (latest or (previous or {}).get("latest_day")) else None
     return {"built_at": built_at, "latest_day": latest, "units": out, "gap": list(GAP), "gap_note": GAP_NOTE, "words": WORDS,
             "note": "Each unit with bids on hand: its months, and its station, region, fuel, type and company from AEMO's "
