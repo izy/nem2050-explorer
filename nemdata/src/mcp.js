@@ -41,6 +41,7 @@ export const RELEASES = [
   ["1.2.0", "2026-12-20", "The finest detail by default: day_on_the_grid, power_flows and unit_bids give every 5-minute interval (intervals); detail: hourly gives hourly averages as before"],
   ["1.2.1", "2026-12-20", "Output schemas describe the answers of day_on_the_grid, power_flows and unit_bids, their intervals and hourly rows included; an optional argument given as null counts as not given, as the input schemas now say"],
   ["1.3.0", "2026-12-21", "bid_stack: a region's bid stack for each 5-minute interval of a day, unit by unit (every offer sorted by price, with what was dispatched, each unit's dispatch target, the price and what set it), paged; hourly or grouped by fuel or price step on request. search: filters for region, fuel and kind, so a region's units come in one call. Descriptions say wind farms, solar farms and batteries are included and which tools give 5-minute data"],
+  ["1.3.1", "2026-12-21", "Kept answers are keyed by the server's version as well as the data's, so a new release never answers from an older version's copies. bid_stack pages are about 60 KB, and it says when a month's price-setter records aren't published yet"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -935,7 +936,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   span(timing, "metadata", g0, Date.now());
   const edge = typeof caches !== "undefined" ? caches.default : null;
   // The data generation changes whenever a build writes files, so a rebuilt or corrected answer is never served old.
-  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
+  // The server's version too, so a new release never answers from the old code's copies.
+  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}-${SERVER.version}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
   if (edge) {
     const c0 = Date.now();
     const kept = await edge.match(key);
