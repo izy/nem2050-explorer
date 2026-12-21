@@ -261,7 +261,9 @@
   function snap(v, lo, step) { return lo + Math.round((v - lo) / step) * step; }
   const round = (v, d) => Number(v.toFixed(d));
 
-  const NO_CARBON = /\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b/g;
+  // "No carbon price", and a carbon price of zero said any way ("zero carbon price", "$0 carbon price", "a carbon price of $0"):
+  // CSIRO's settings already have none. Moving off CSIRO's 30% rule is "no 30% rule", or the slider.
+  const NO_CARBON = /\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b|(?<![\w$.,])\$ ?0(\.0+)?( a tonne)? carbon (price|tax|pricing)\b|(?<![\w$.,])0(\.0+)? (dollars? )?carbon (price|tax|pricing)\b|\bcarbon (price|tax|pricing)( of| at| is| set to| =)? (zero|nil|nothing|\$ ?0(\.0+)?(?![\d.,])|0(\.0+)?(?![\d.,]))/g;
   function read(text, C) {
     let t = normalise(text);
     const noCarbon = NO_CARBON.test(t);
