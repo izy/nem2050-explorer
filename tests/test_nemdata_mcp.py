@@ -27,7 +27,12 @@ const objects = {
     links: { "v-sa": { id: "V-SA", from: "VIC1", to: "SA1", first: "2009-07-01", last: "2026-12-17", missing: [] } },
     gaps: { "2024-09-05": "AEMO's own records have no output figures for some units." } },
   "setters/index.json": { months: ["2026-10", "2026-11"], newest: "2026-11", built_at: "x" },
-  "bids/stats/index.json": { months: ["2009-07", "2026-12"], built_at: "x" },
+  "bids/stats/index.json": { months: ["2009-07", "2026-10", "2026-11", "2026-12"], built_at: "x", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"] },
+  "bids/stats/2026-10.json": { built_at: "bs0", month: "2026-10", first_day: "2026-10-01", days: 31, dispatch_to: "2026-11-01T00:00", offers_to: "2026-11-01T00:00", units: [
+    { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 3000, consumed_mwh: 4000, ran_pct: 10, consumed_pct: 15,
+      capacity_mw: 150, capacity_factor_pct: 2.7, avg_price_received: 100, avg_price_paid: 30, revenue: 300000, offered_mw: [30, 0, 0, 5, 20, 30, 15] },
+    { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", type: "GENERATOR", company: "Another Co", fuel: "wind", energy_mwh: 7000, consumed_mwh: 0, ran_pct: 60, consumed_pct: 0,
+      capacity_mw: 240, capacity_factor_pct: 3.9, avg_price_received: 40, avg_price_paid: null, revenue: 280000, offered_mw: [60, 0, 0, 0, 0, 0, 0] }] },
   // November: 30 days at $100 weighted on 1,000 MWh, except day 2 at $200 on 3,000 MWh; October: 31 days at $50.
   "price/sa/2026-11.json": { first_day: "2026-11-01", days: 30, built_at: "b1", weighted: arr(30, (i) => (i === 1 ? 200 : 100)), energy: arr(30, (i) => (i === 1 ? 3000 : 1000)),
     avg5: arr(30, () => 90), max5: arr(30, (i) => (i === 4 ? 15000 : 300)), min5: arr(30, (i) => (i === 7 ? -1000 : -10)), below_0: arr(30, () => 2.88 * 10), at_or_below_0: arr(30, () => 30) },
@@ -89,8 +94,13 @@ const objects = {
     target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
   "bids/price/sa/2026-12.json": { built_at: "bp1", region: "SA1", month: "2026-12", first_day: "2026-12-01", days: 31, price: arr(31 * 288, () => 100) },
   "bids/stats/2026-11.json": { built_at: "bs1", month: "2026-11", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"],
-    units: [{ duid: "HPR1", station: "Hornsdale Power Reserve", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 5000, consumed_mwh: 6000, ran_pct: 20.5, consumed_pct: 25,
-      capacity_mw: 150, capacity_factor_pct: 4.6, avg_price_received: 210.5, avg_price_paid: 40.1, revenue: 1052500, offered_mw: [10, 0, 0, 5, 20, 30, 35] }] },
+    first_day: "2026-11-01", days: 30, dispatch_to: "2026-12-01T00:00", offers_to: "2026-12-01T00:00",
+    units: [{ duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 5000, consumed_mwh: 6000, ran_pct: 20.5, consumed_pct: 25,
+      capacity_mw: 150, capacity_factor_pct: 4.6, avg_price_received: 210.5, avg_price_paid: 40.1, revenue: 1052500, offered_mw: [10, 0, 0, 5, 20, 30, 35] },
+      { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", type: "GENERATOR", company: "Another Co", fuel: "wind", energy_mwh: 9000, consumed_mwh: 0, ran_pct: 70, consumed_pct: 0,
+        capacity_mw: 240, capacity_factor_pct: 5.2, avg_price_received: 30, avg_price_paid: null, revenue: 270000, offered_mw: [50, 10, 0, 0, 0, 0, 0] },
+      { duid: "GAS1", station: "A Gas Station", region: "SA1", type: "GENERATOR", company: "Gas Co", fuel: "gas", energy_mwh: 2000, consumed_mwh: 0, ran_pct: 5, consumed_pct: 0,
+        capacity_mw: 200, capacity_factor_pct: 1.4, avg_price_received: 300, avg_price_paid: null, revenue: 600000, offered_mw: [0, 0, 20, 50, 30, 0, 100] }] },
   // SA's bid stack on the 17th: HPR1 as its unit file (plus bids to consume), a wind farm whose availability is below
   // its offer, and 48 gas units of ten 5 MW bands ($10 to $100) each with 50 MW available and a 20 MW target: 482
   // offer rows an interval, so 4 intervals to a page.
@@ -180,6 +190,11 @@ out.calls = {
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
+  rk: await call("rank_units", { month: "2026-11" }),
+  rk_below: await call("rank_units", { region: "sa", month: "2026-11", by: "share_offered_below_zero" }),
+  rk_two: await call("rank_units", { region: "sa, vic", from: "2026-10", to: "2026-11" }),
+  rk_wind: await call("rank_units", { month: "2026-11", fuel: "wind" }),
+  rk_low: await call("rank_units", { month: "2026-11", by: "capacity", order: "lowest_first" }),
   uh_5: await call("unit_history", { unit: "hpr1", from: "2026-12-16", to: "2026-12-17" }),
   uh_daily: await call("unit_history", { unit: "HPR1", from: "2026-12-16", to: "2026-12-17", detail: "daily" }),
   uh_station: await call("unit_history", { station: "hornsdale", from: "2026-12-17", detail: "daily" }),
@@ -250,6 +265,8 @@ out.errors = {
   missing: await call("day_on_the_grid", { region: "sa", date: "2026-12-01" }),
   link: await call("power_flows", { link: "nowhere" }),
   flLink: await call("interconnector_flows", { link: "v-sa, nowhere", from: "2026-12-16" }),
+  rkLong: await call("rank_units", { from: "2025-01", to: "2026-01" }),
+  rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
   unit: await call("unit_bids", { unit: "NOPE1" }),
   gap: await call("unit_bids", { unit: "HPR1", date: "2021-03-10" }),
 };
@@ -355,7 +372,7 @@ class Mcp(unittest.TestCase):
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
-                                                       "unit_history", "bid_stack", "who_set_the_price", "whats_been_built"])
+                                                       "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -566,6 +583,27 @@ class Mcp(unittest.TestCase):
         self.assertTrue(self.r["answerKeys"])
         for k in self.r["answerKeys"]:
             self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
+
+    def test_units_ranked(self):
+        a = self.c["rk"]["answer"]
+        self.assertEqual((a["by"], a["order"], a["units_ranked"], a["pages"], [(r["rank"], r["unit"], r["energy_mwh"]) for r in a["rows"]]),
+                         ("energy", "highest_first", 3, 1, [(1, "AAA1", 9000), (2, "HPR1", 5000), (3, "GAS1", 2000)]))
+        r = a["rows"][1]
+        self.assertEqual((r["station"], r["company"], r["region"], r["fuel"], r["kind"], r["share_offered_below_zero_pct"], r["mw_offered_below_zero"]),
+                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "Batteries", "BIDIRECTIONAL", 10, 10))
+        self.assertEqual(a["price_ranges"][0], "Below $0")
+        self.assertEqual([(x["unit"], x["share_offered_below_zero_pct"]) for x in self.c["rk_below"]["answer"]["rows"]], [("HPR1", 10), ("GAS1", 0)])
+        two = self.c["rk_two"]["answer"]
+        aaa = two["rows"][0]
+        self.assertEqual((aaa["unit"], aaa["months_counted"], aaa["energy_mwh"], aaa["revenue"]), ("AAA1", 2, 16000, 550000))
+        self.assertEqual(aaa["ran_pct"], round((60 * 8928 + 70 * 8640) / (8928 + 8640), 1), "weighted by each month's intervals")
+        self.assertEqual(aaa["avg_price_received"], round((40 * 7000 + 30 * 9000) / 16000, 2), "weighted by energy")
+        self.assertEqual([x["unit"] for x in self.c["rk_wind"]["answer"]["rows"]], ["AAA1"])
+        self.assertEqual([x["unit"] for x in self.c["rk_low"]["answer"]["rows"]], ["HPR1", "GAS1", "AAA1"])
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        self.assertIn("at most 12 months", err("rkLong"))
+        self.assertIn("no final bids for March 2021 to July 2024", err("rkGap"))
+        self.assertEqual(self.c["rk"]["words"], "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.")
 
     def test_a_unit_over_a_period_at_full_detail(self):
         a = self.c["uh_5"]["answer"]
