@@ -50,6 +50,7 @@ export const RELEASES = [
   ["1.8.0", "2026-12-21", "interconnector_flows: flows over any period, one interconnector, several or all; full detail by default (every 5-minute interval's flow, limits and end prices), paged; daily or monthly rows on request (hours and energy each way, largest flows, hours with no flow, hours at a limit or held by one), with each interconnector's whole period"],
   ["1.9.0", "2026-12-21", "rank_units: every unit in a region, several regions or the NEM ranked by energy, consumption, capacity, capacity factor, share or MW offered below $0, revenue, average price received or how often it ran, over a month or up to 12; every figure for every unit, paged; fuel and kind filters"],
   ["1.9.1", "2026-12-21", "who_set_the_price: 3 region-months a page of monthly counts (about 60 KB with the units and companies named)"],
+  ["1.10.0", "2026-12-21", "price_spikes: every 5-minute interval above a chosen level (default $300/MWh) over any period, one region, several or all five; each day above it with its highest price, the count and each interval's time and price, paged; the count of days above the level for the whole period"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -266,6 +267,7 @@ function checkArguments(t, args) {
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
 const CHECK = {
   interconnector_flows: (a) => { if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
+  price_spikes: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -505,6 +507,100 @@ tool("prices", "Wholesale prices",
         period: "the day or month the row covers (whole period for each region's total)" },
       // Today alone: the grid page, which shows today so far; otherwise the prices page at the period's last day.
       page: link(dates.length ? lastDay : today),
+    };
+  });
+
+export const SPIKE_DAYS_PER_PAGE = 10;  // region-days with a price above the level a page holds (at most 2,880 intervals, about 60 KB)
+const SPIKE_FILES = 25;                 // yearly summary files one answer reads at most to find the days
+const SPIKE_LOWEST = 100;               // the lowest level asked for, $/MWh
+
+tool("price_spikes", "Price spikes",
+  "Every 5-minute interval with a price above a level you choose (default $300/MWh) over any period, for one region, several or all five "
+  + "at once (the default): each day that went above it, with its highest price, how many intervals were above, and each of those "
+  + "intervals' time and price, paged (the first page in full, how many pages there are, and the page to ask for next). The days are found "
+  + "from each day's highest price, so the count of days above the level covers the whole period on every page. From July 2009 to the "
+  + "newest complete day, and today so far from the live figures. who_set_the_price gives which offers set the price in those intervals.",
+  { level: { type: "number", description: "Optional: the price level in $/MWh, $100 or more; intervals above it are listed. Defaults to 300." },
+    region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+    from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen, now) => {
+    const level = args.level == null ? 300 : Number(args.level);
+    if (!Number.isFinite(level) || typeof args.level === "boolean") throw new AskError("level must be a number of dollars per MWh, for example 300.");
+    if (level < SPIKE_LOWEST) throw new AskError(`Give a level of $${SPIKE_LOWEST}/MWh or more (prices gives every 5-minute price for any period).`);
+    const regs = regionList(args.region);
+    let from = args.from, to = args.to || args.from;
+    if (isMonth(from)) from = `${from}-01`;
+    if (isMonth(to)) to = lastOfMonth(to);
+    if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    const page = Math.max(1, args.page || 1);
+    const today = nemToday(now);
+    const st = await read(env, "status.json", seen);
+    const newest = st && st.latest_day;
+    const lo = from < PRICE_FIRST_DAY ? PRICE_FIRST_DAY : from, hi = newest && to > newest ? newest : (to >= today ? addDays(today, -1) : to);
+    const years = [];
+    for (let y = +lo.slice(0, 4); lo <= hi && y <= +hi.slice(0, 4); y++) years.push(y);
+    if (regs.length * years.length > SPIKE_FILES) {
+      throw new AskError(`One answer looks through at most ${SPIKE_FILES} region-years: ask ${Math.floor(SPIKE_FILES / regs.length)} years or fewer for ${regs.length === 5 ? "all five regions" : `${regs.length} regions`}, or fewer regions.`);
+    }
+    const wantToday = from <= today && to >= today;
+    // The days above the level, from each day's highest 5-minute price in the yearly summaries (and today's live figures).
+    const [sums, lives] = await Promise.all([
+      Promise.all(regs.flatMap((r) => years.map(async (y) => [r, await read(env, `summary/${r}/${y}.json`, seen)]))),
+      Promise.all(regs.map(async (r) => [r, wantToday ? await read(env, `live/day/${r}/${today}.json`, seen) : null]))]);
+    const found = [], highest = {};
+    sums.forEach(([r, doc]) => {
+      if (!doc || !doc.dates || !doc.price_high) return;
+      doc.dates.forEach((d, i) => { const h = doc.price_high[i]; if (d >= lo && d <= hi && h != null && h > level) { found.push([d, r]); highest[`${r}/${d}`] = h; } });
+    });
+    lives.forEach(([r, f]) => { const ps = f && f.price ? f.price.filter((v) => v != null) : []; if (ps.length && Math.max(...ps) > level) found.push([today, r]); });
+    const order = Object.fromEntries(Object.keys(REGIONS).map((k, i) => [k, i]));
+    found.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : order[a[1]] - order[b[1]]));
+    const daysAbove = Object.fromEntries(regs.map((r) => [REGIONS[r], found.filter((x) => x[1] === r).length]));
+    const pages = Math.max(1, Math.ceil(found.length / SPIKE_DAYS_PER_PAGE));
+    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
+    const mine = found.slice((page - 1) * SPIKE_DAYS_PER_PAGE, page * SPIKE_DAYS_PER_PAGE);
+    // Each day's 5-minute prices: the region's month file, or the day's own file where the month file lacks it, or today's live file.
+    const months = {}, dayFiles = {};
+    await Promise.all([...new Set(mine.filter(([d]) => d !== today).map(([d, r]) => `${r}/${d.slice(0, 7)}`))]
+      .map(async (k) => { months[k] = await read(env, `bids/price/${k}.json`, seen); }));
+    const fromMonth = (r, d) => {
+      const f = months[`${r}/${d.slice(0, 7)}`];
+      if (!f || !f.price) return null;
+      const i = daysBetween(f.first_day, d);
+      const p = i >= 0 && i < f.days ? f.price.slice(i * PER_DAY, (i + 1) * PER_DAY) : [];
+      return p.length === PER_DAY && p.every((v) => v != null) ? p : null;
+    };
+    await Promise.all(mine.filter(([d, r]) => d === today || !fromMonth(r, d)).map(async ([d, r]) => {
+      dayFiles[`${r}/${d}`] = await read(env, d === today ? `live/day/${r}/${d}.json` : `day/${r}/${d}.json`, seen);
+    }));
+    const days = [], lacking = [];
+    for (const [d, r] of mine) {
+      const f = dayFiles[`${r}/${d}`];
+      const p = (d !== today && fromMonth(r, d)) || (f && f.price) || null;
+      if (!p) { lacking.push(`${d} ${REGIONS[r]}`); continue; }
+      const above = [];
+      p.forEach((v, i) => { if (v != null && v > level) above.push([ending(i), v]); });
+      days.push({ date: d, region: REGIONS[r], ...(d === today ? { so_far: ending(lastWith(p)) } : {}), highest: Math.max(...p.filter((v) => v != null)),
+        intervals_above: above.length, intervals: above });
+    }
+    const lastDay = found.length ? found[found.length - 1][0] : hi;
+    return {
+      answer: { regions: regs.map((r) => REGIONS[r]), level, from: lo, to: wantToday ? today : hi, days_above_level: daysAbove, page, pages, next_page: page < pages ? page + 1 : null,
+        days, ...(lacking.length ? { days_without_prices: lacking } : {}) },
+      definitions: {
+        regions: "the regions asked, in the usual order", level: "the price level asked, $/MWh: intervals with a price above it (not equal to it) are listed",
+        from: "first day looked through", to: "last day looked through", days_above_level: "for each region, the days in the whole period with at least one 5-minute price above the level (the same on every page)",
+        page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
+        days: "each day on this page that went above the level, by date then region", highest: "the day's highest 5-minute price, $/MWh",
+        intervals_above: "how many of the day's 5-minute intervals had a price above the level",
+        intervals: "each of those intervals: [the time it ends (NEM time), the 5-minute regional price in $/MWh]",
+        so_far: "today only: the latest interval with a price, from the live figures as AEMO first publishes them",
+        days_without_prices: "days found above the level whose 5-minute prices aren't on hand (AEMO's own records lack them)",
+        source_price: "AEMO's pricing run (the regional reference price; intervention runs left out)",
+      },
+      page: `${SITE_URL}/prices#${regs[0]}/${lastDay}`,
     };
   });
 
