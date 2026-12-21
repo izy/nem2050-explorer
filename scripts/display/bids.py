@@ -12,6 +12,10 @@ For each month asked for and each unit that offered energy in it, one file, bids
 For each region and month, bids/price/<region>/<YYYY-MM>.json: the 5-minute regional price, and before
 five-minute settlement the half-hourly trading price that estimated market revenue uses. And
 bids/units.json lists the units on hand with their station, region, fuel, type, months and company.
+For each region and day, bids/stack/<region>/<YYYY-MM-DD>.json: every unit in the region with bids that day, its
+band prices for the two trading days the day spans, its bids' change points for the day and its dispatch target
+for each 5-minute interval, with the regional price: everything a region's bid stack for any interval needs, in
+one file, so the AI connection's bid_stack reads one file a day (stack_files).
 
 Days run midnight to midnight in NEM time. Months with no final bids in AEMO's archive (March 2021 to
 July 2024) get no files; the page says why. Slugs are the DUID in lower case with any other characters
@@ -318,6 +322,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                        "which may trade the unit for its owners."),
             "words": WORDS, "units": "MW, except prices in $/MWh", "source": SOURCE, "credit": credit(s.year),
             "licence": LICENCE, "built_at": built_at}
+    files.update(stack_files(files, m, first_day, days, {r: v["price"] for r, v in reg_prices.items()}, built_at, credit(s.year)))
     units = {slug(d): {"duid": d, **{k: v for k, v in i.items() if k != "participant"}} for d, i in info.items() if d in by_unit}
     last = max((max(idx) for idx, _ in targets.values() if idx), default=None)
     latest = (s + timedelta(minutes=5 * last)).date().isoformat() if last is not None else None
@@ -358,6 +363,62 @@ def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None
                     "registration records as at its newest month.", "source": SOURCE}
 
 
+STACK_METHOD = ("units: every unit in the region with bids that day, in unit order. For each: AEMO's unit code, station, company "
+                "(the participant AEMO lists for it at the end of the month), fuel group, kind (AEMO's dispatch type) and, for each "
+                "direction (GEN offers to generate; LOAD bids to consume), prices: the ten band prices in $/MWh for each trading day "
+                "the day spans (AEMO's trading day runs from 4 am, so the intervals ending up to 04:00 use the earlier day's), and "
+                "runs: change points [interval, maximum availability, MW in bands 1 to 10], each holding from its interval until the "
+                "next (the first is the bid in force at midnight), a run of nulls marking intervals with no bid. target: the dispatch "
+                "target in MW for each interval (intervention runs left out), consumption below zero. price: the regional price for "
+                "each interval. Intervals count from 0, the 5 minutes ending 00:05. From the same records as bids/unit/ and bids/price/.")
+
+
+def stack_files(files: dict, m: str, first_day: str, days: int, prices: dict, built_at: str, credit: str) -> dict:
+    """bids/stack/<region>/<day>.json for each region and day of the month, from the month's unit files (already built)."""
+    by_region: dict[str, list[dict]] = {}
+    for k, f in files.items():
+        if k.startswith("bids/unit/"):
+            by_region.setdefault(f["region"], []).append(f)
+    out = {}
+    d0 = date.fromisoformat(first_day)
+    for reg, docs in by_region.items():
+        docs.sort(key=lambda f: f["duid"])
+        for d in range(days):
+            day = (d0 + timedelta(days=d)).isoformat()
+            before = (d0 + timedelta(days=d - 1)).isoformat()
+            i0 = d * 288
+            units = []
+            for f in docs:
+                bids = {}
+                for dr, bd in (f.get("bids") or {}).items():
+                    held, day_runs = None, []
+                    for r in bd.get("runs") or []:
+                        if r[0] <= i0:
+                            held = r
+                        elif r[0] < i0 + 288:
+                            day_runs.append([r[0] - i0] + r[1:])
+                        else:
+                            break
+                    if held is not None and not (day_runs and day_runs[0][0] == 0):
+                        day_runs.insert(0, [0] + held[1:])
+                    pr = {t: bd["prices"][t] for t in (before, day) if t in (bd.get("prices") or {})}
+                    if any(r[1] is not None for r in day_runs):
+                        bids[dr] = {"prices": pr, "runs": day_runs}
+                target = f["target"][i0:i0 + 288]
+                if not bids and all(v is None for v in target):
+                    continue
+                units.append({"unit": f["duid"], "station": f.get("station"), "company": f.get("company"), "fuel": f.get("fuel"),
+                              "fuel_detail": f.get("fuel_detail"), "kind": f.get("type"), "demand_response": f.get("demand_response", False),
+                              "bids": bids, "target": target})
+            if not units:
+                continue
+            out[f"bids/stack/{REGIONS[reg]}/{day}.json"] = {
+                "region": reg, "date": day, "time": TIME_NOTE, "interval_minutes": 5, "first_interval_end": f"{day}T00:05",
+                "price": (prices.get(reg) or [None] * (days * 288))[i0:i0 + 288], "units": units,
+                "method": STACK_METHOD, "words": WORDS, "source": SOURCE, "credit": credit, "licence": LICENCE, "built_at": built_at}
+    return out
+
+
 def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str], now: datetime | None = None) -> dict:
     """Builds the bid files for the months asked for, one month at a time, and rewrites bids/units.json."""
     import json
@@ -373,7 +434,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     for t in BID_TABLES + DISPATCH_TABLES + STANDING_TABLES:
         listing.update(read_bucket.list(f"parquet/{t}/"))
     rec = {"built_at": built_at, "months": months, "raw_files": 0, "raw_bytes": 0,
-           "written": {"unit": 0, "price": 0}, "bytes_written": 0, "skipped": []}
+           "written": {"unit": 0, "price": 0, "stack": 0}, "bytes_written": 0, "skipped": []}
     units: dict[str, dict] = {}
     latest = None
     site_before = site_bucket.list("")
@@ -404,6 +465,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             total_before += new_bytes
             rec["written"]["unit"] += sum(1 for k in blobs if k.startswith("bids/unit/"))
             rec["written"]["price"] += sum(1 for k in blobs if k.startswith("bids/price/"))
+            rec["written"]["stack"] += sum(1 for k in blobs if k.startswith("bids/stack/"))
             rec["bytes_written"] += sum(len(b) for b in blobs.values())
             rec.setdefault("by_month", {})[m] = {"units": sum(1 for k in blobs if k.startswith("bids/unit/")),
                                                   "bytes": sum(len(b) for b in blobs.values())}

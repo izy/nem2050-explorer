@@ -77,6 +77,25 @@ const objects = {
     bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [16 * 288 + 72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] } },
     target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
+  // SA's bid stack on the 17th: HPR1 as its unit file (plus bids to consume), a wind farm whose availability is below
+  // its offer, and 48 gas units of ten 5 MW bands ($10 to $100) each with 50 MW available and a 20 MW target: 482
+  // offer rows an interval, so 4 intervals to a page.
+  "bids/stack/sa/2026-12-17.json": { built_at: "st1", region: "SA1", date: "2026-12-17", price: arr(288, (i) => 100 + i),
+    units: [
+      { unit: "HPR1", station: "Hornsdale Power Reserve", company: "An Example Pty Ltd", fuel: "battery", kind: "BIDIRECTIONAL", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
+                       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] },
+                LOAD: { prices: { "2026-12-16": [-500, -100, 0, 10, 20, 30, 40, 50, 60, 70], "2026-12-17": [-500, -100, 0, 10, 20, 30, 40, 50, 60, 80] },
+                        runs: [[0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 20, 30]] } },
+        target: arr(288, (i) => (i < 12 ? 60 : i < 24 ? -30 : 0)) },
+      { unit: "W1", station: "One Wind Farm", company: "Wind Co", fuel: "wind", kind: "GENERATOR", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": [-40, 0, 0, 0, 0, 0, 0, 0, 0, 20000], "2026-12-17": [-40, 0, 0, 0, 0, 0, 0, 0, 0, 20000] }, runs: [[0, 80, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0]] } },
+        target: arr(288, () => 75) },
+      ...Array.from({ length: 48 }, (_, k) => ({ unit: `G${String(k + 1).padStart(2, "0")}`, station: `Gas ${k + 1}`, company: "Gas Co", fuel: "gas", kind: "GENERATOR", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": arr(10, (b) => 10 * (b + 1)), "2026-12-17": arr(10, (b) => 10 * (b + 1)) }, runs: [[0, 50, ...arr(10, () => 5)]] } },
+        target: arr(288, () => 20) })),
+    ] },
+  "setters/day/sa/2026-12.json": { built_at: "sd1", days: { "2026-12-17": "zz--" + "02".repeat(286) } },
   "setters/2026-11.json": { built_at: "s1", month: "2026-11", labels: { coal: "Coal", gas: "Gas", battery: "Batteries" }, words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
     regions: { all: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { coal: 50, gas: 30, battery: 20 }, by_hour: { coal: arr(24, () => 50) }, avg_offer: { coal: 80, gas: 120, battery: 150 } },
                SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 } } } },
@@ -127,6 +146,16 @@ out.calls = {
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
+  stack: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00" }),
+  stack_p6: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 6 }),
+  stack_night: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "00:00", end: "02:00" }),
+  stack_charging: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "01:00", end: "01:10" }),
+  stack_hourly: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", detail: "hourly" }),
+  stack_fuel: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:10", group_by: "fuel" }),
+  stack_steps: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:05", group_by: "fuel_and_price_step" }),
+  stack_day: await call("bid_stack", { region: "sa", date: "2026-12-17" }),
+  search_region: await call("search", { region: "sa" }),
+  search_fuel: await call("search", { fuel: "wind" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
   flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
@@ -139,6 +168,10 @@ out.calls = {
 };
 out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
+out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 7 }),
+  order: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "18:00", end: "16:00" }),
+  time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
+  missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }) };
 // A question the words alone rule out reads no file.
 const r1_ = reads;
 out.checkAnswer = await call("search", { query: "h" });
@@ -273,7 +306,7 @@ class Mcp(unittest.TestCase):
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "power_flows", "search", "unit_bids",
-                                                       "who_set_the_price", "whats_been_built"])
+                                                       "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -399,6 +432,69 @@ class Mcp(unittest.TestCase):
         s = self.c["search"]["answer"]
         self.assertEqual([u["unit"] for u in s["units"]], ["AAA1"], "station names containing the words")
         self.assertEqual([u["unit"] for u in self.c["search_company"]["answer"]["units"]], ["HPR1"], "the company AEMO lists for the unit")
+
+    def test_search_lists_a_region_fuel_or_kind(self):
+        self.assertEqual([u["unit"] for u in self.c["search_region"]["answer"]["units"]], ["HPR1"])
+        self.assertEqual(self.c["search_region"]["answer"]["region"], "sa")
+        self.assertEqual([u["unit"] for u in self.c["search_fuel"]["answer"]["units"]], ["AAA1"])
+        self.assertIsNone(self.c["search_region"]["answer"]["next_offset"])
+
+    def test_a_regions_bid_stack_unit_by_unit_and_paged(self):
+        a = self.c["stack"]["answer"]
+        self.assertEqual((a["start"], a["end"], a["detail"], a["group_by"]), ("16:00", "18:00", "5min", "unit"))
+        self.assertEqual((a["intervals_in_window"], a["page"], a["pages"], a["next_page"], a["intervals_on_page"]), (24, 1, 6, 2, 4), "482 rows an interval, 2,000 a page")
+        self.assertEqual(a["offer_columns"], ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"])
+        iv = a["intervals"][0]
+        self.assertEqual((iv["interval_ending"], iv["price"], iv["price_set_by"]), ("16:05", 292, ["Gas"]))
+        prices = [o[0] for o in iv["offers"]]
+        self.assertEqual(prices, sorted(prices), "sorted by price")
+        self.assertEqual(len(iv["offers"]), 48 * 10 + 1 + 1)
+        self.assertIn([-40, 200, 80, 75, "W1", 1], iv["offers"], "a wind farm's offer within its availability, dispatched to its target")
+        self.assertEqual([o for o in iv["offers"] if o[4] == "G01"], [[10 * b, 5, 5, 5 if b <= 4 else 0, "G01", b] for b in range(1, 11)], "filled cheapest first up to the 20 MW target")
+        self.assertEqual([o for o in iv["offers"] if o[4] == "HPR1"], [[16000, 100, 100, 0, "HPR1", 10]], "the later trading day's price after 4 am")
+        self.assertEqual((iv["dispatch_targets"]["W1"], iv["dispatch_targets"]["G01"], iv["dispatch_targets"]["HPR1"]), (75, 20, 0))
+        self.assertEqual(iv["bids_to_consume"][0], [80, 30, 30, 0, "HPR1", 10], "bids to consume, dearest first")
+        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "Wind", "kind": "GENERATOR"})
+        last = self.c["stack_p6"]["answer"]
+        self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (6, None, "18:00"))
+        self.assertIn("cheapest first", self.c["stack"]["method"])
+        self.assertIn("imports, exports and network limits", self.c["stack"]["method"])
+
+    def test_the_bid_stack_at_night_and_its_records(self):
+        a = self.c["stack_night"]["answer"]
+        first, second = a["intervals"][0], a["intervals"][1]
+        self.assertEqual((first["price_set_by"], second["price_set_by"]), ("adjusted", None))
+        self.assertEqual([o for o in first["offers"] if o[4] == "HPR1"], [[-1000, 60, 60, 60, "HPR1", 1], [15000, 40, 40, 0, "HPR1", 10]],
+                         "before 4 am the earlier trading day's prices; the battery's 60 MW target from its cheapest band")
+        late = self.c["stack_charging"]["answer"]["intervals"][0]
+        self.assertEqual(late["interval_ending"], "01:05")
+        self.assertEqual(late["dispatch_targets"]["HPR1"], -30)
+        self.assertEqual(late["bids_to_consume"][:2], [[70, 30, 30, 30, "HPR1", 10], [60, 20, 20, 0, "HPR1", 9]], "charging fills the dearest bid to consume first")
+
+    def test_the_bid_stack_summaries_only_on_request(self):
+        h = self.c["stack_hourly"]["answer"]
+        self.assertEqual((h["detail"], h["hours_in_window"], [x["hour_ending"] for x in h["hours"]]), ("hourly", 2, ["17:00", "18:00"]))
+        self.assertIn([-40, 200, 80, 75, "W1", 1], h["hours"][0]["offers"])
+        f = self.c["stack_fuel"]["answer"]
+        self.assertEqual(f["offer_columns"], ["fuel", "mw_offered", "mw_available", "mw_dispatched", "units"])
+        gas = next(r for r in f["intervals"][0]["offers"] if r[0] == "Gas")
+        self.assertEqual(gas, ["Gas", 2400, 2400, 960, 48])
+        steps = self.c["stack_steps"]["answer"]["intervals"][0]["offers"]
+        self.assertIn(["Gas", "$0 to $50", 960, 960, 960, 48], steps)
+        self.assertIn(["Wind", "below $0", 200, 80, 75, 1], steps)
+        self.assertNotIn("units", self.c["stack_fuel"]["answer"])
+
+    def test_a_whole_day_comes_in_pages_not_cut(self):
+        d = self.c["stack_day"]["answer"]
+        self.assertEqual((d["intervals_in_window"], d["pages"], d["intervals_on_page"]), (288, 72, 4))
+
+    def test_the_bid_stack_refuses_clearly(self):
+        e = {k: v["content"][0]["text"] for k, v in self.r["stackErrors"].items()}
+        self.assertIn("are 6 pages", e["page"])
+        self.assertIn("end must be later than start", e["order"])
+        self.assertIn("HH:MM", e["time"])
+        self.assertIn("No bid stack on hand for New South Wales on 2026-12-17", e["missing"])
+        self.assertTrue(all(v["isError"] for v in self.r["stackErrors"].values()))
 
     def test_a_units_bids(self):
         b = self.c["bids"]["answer"]
