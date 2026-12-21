@@ -51,6 +51,7 @@ export const RELEASES = [
   ["1.9.0", "2026-12-21", "rank_units: every unit in a region, several regions or the NEM ranked by energy, consumption, capacity, capacity factor, share or MW offered below $0, revenue, average price received or how often it ran, over a month or up to 12; every figure for every unit, paged; fuel and kind filters"],
   ["1.9.1", "2026-12-21", "who_set_the_price: 3 region-months a page of monthly counts (about 60 KB with the units and companies named)"],
   ["1.10.0", "2026-12-21", "price_spikes: every 5-minute interval above a chosen level (default $300/MWh) over any period, one region, several or all five; each day above it with its highest price, the count and each interval's time and price, paged; the count of days above the level for the whole period"],
+  ["1.10.1", "2026-12-21", "unit_bids: band prices are described as the unit offered them, before AEMO's loss factors (they were wrongly described as after them)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1205,7 +1206,7 @@ tool("unit_bids", "A unit's bids on a day",
         trading_day_note: "AEMO's trading day runs from 4 am, so a calendar day uses two days' band prices: the earlier until the interval ending 04:00, the later after it." },
       definitions: {
         GEN: "offers to generate", LOAD: "bids to consume (a battery charging, pumped hydro pumping, or a load)",
-        band_prices_by_trading_day: "the ten band prices for each trading day, $/MWh, after AEMO's loss factors as AEMO records them",
+        band_prices_by_trading_day: "the ten band prices for each trading day, $/MWh, as the unit offered them (before AEMO's dispatch refers them to the region's reference point with the unit's loss factors)",
         ...(hourly(args)
           ? { max_availability: "the most the unit offered in the hour on average, MW", mw_by_band: "average MW offered in each of the ten bands, in band order, MW",
               dispatch_target_hourly: "AEMO's dispatch target, average MW; consumption below zero; from AEMO's physical run during an intervention" }
