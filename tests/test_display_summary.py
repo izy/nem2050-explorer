@@ -67,10 +67,17 @@ class Summaries(unittest.TestCase):
         for k in self.site.list("summary/"):
             self.assertRegex(k, build.SITE_KEYS)
         self.assertEqual(self.rec["years"], [2009, 2025])
-        self.assertEqual(self.rec["files"], 3, "only regions and interconnectors with files")
-        self.assertEqual(self.rec["link_files"], 1)
+        self.assertEqual(self.rec["files"], 5, "only regions and interconnectors with files, each region-year with its spike file")
+        self.assertEqual((self.rec["link_files"], self.rec["spike_files"]), (1, 2))
         for k in self.site.list("monthly/"):
             self.assertRegex(k, build.SITE_KEYS)
+
+    def test_the_spike_days(self):
+        days = {"2025-07-02": {"price": [100, 301, None, 5000, 300]}, "2025-07-01": {"price": [100, 300]}, "2025-07-03": {"price": [-50, 1000]}}
+        self.assertEqual(summary.spike_days(days), {"dates": ["2025-07-02", "2025-07-03"], "highest": [5000, 1000],
+                                                    "intervals": [[[1, 301], [3, 5000]], [[1, 1000]]]}, "above $300, not at it")
+        doc = json.loads(self.site.get_bytes("summary/spikes/nsw/2025.json"))
+        self.assertEqual((doc["level"], len(doc["dates"]), len(doc["highest"]), len(doc["intervals"])), (300, len(doc["dates"]), len(doc["dates"]), len(doc["dates"])))
 
     def test_an_interconnectors_year(self):
         y = json.loads(self.site.get_bytes("summary/link/v-sa/2025.json"))
