@@ -615,7 +615,8 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.c["pf_named"]["answer"]["interconnector"], "v-sa")
         sf = self.c["setters_fuels"]["answer"]
         self.assertEqual((sf["detail"], sf["pages"], sf["months_in_range"], len(sf["rows"])), ("fuels", 1, 2, 6), "both months on one page (October's file isn't on hand)")
-        self.assertFalse([r for r in sf["rows"] if "units" in r or "companies" in r])
+        self.assertFalse([r for r in sf["rows"] if "units" in r or "companies" in r or "share_by_hour_pct" in r])
+        self.assertEqual(sf["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
         self.assertNotIn("unit_info", sf)
         d = self.c["search_diesel"]["answer"]["units"][0]
         self.assertEqual((d["unit"], d["fuel"], d["fuel_detail"]), ("DIES1", "Other", "liquid fuel (diesel)"))
