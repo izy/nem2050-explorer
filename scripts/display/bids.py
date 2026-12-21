@@ -511,6 +511,7 @@ def main(argv=None) -> int:
     p.add_argument("--audit", choices=("daily", "full"), help="run audit part A (scripts/display/audit.py) instead")
     p.add_argument("--summary", action="store_true", help="build every year's daily summaries (scripts/display/summary.py) instead")
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
+    p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
@@ -540,6 +541,16 @@ def main(argv=None) -> int:
         rec = curtail.run(read, build.site_bucket(key, secret), a.store, a.out)
         print(f"curtailment: {rec['months']} months of dispatch records read, {rec['months_with_forecast']} with AEMO's forecast; "
               f"{rec['bytes_written'] / 1e3:.0f} KB written")
+        return 0
+    if a.emissions:
+        from display import emissions
+
+        key, secret = build.site_keys()
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = emissions.run(read, build.site_bucket(key, secret), a.store, a.out, months)
+        print(f"emissions: {len(rec['months'])} months, {rec['files']} files, {rec['bytes_written'] / 1e6:.1f} MB written; factors {rec['snapshots']}")
+        for k, v in rec["against_aemo"].items():
+            print(f"  {k}: {v['ours_mt']} Mt, AEMO's report {v['aemo_mt']} Mt ({v['difference_pct']:+}%)")
         return 0
     if a.ask:
         from display import ask
