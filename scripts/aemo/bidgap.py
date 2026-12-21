@@ -488,8 +488,9 @@ def write_finals(con, tmp: str, has_dir: bool) -> dict[str, tuple[str, list[str]
     return out
 
 
-def compare_finals(con) -> dict:
-    """validate: the rebuilt fin_per and fin_day against AEMO's own (aemo_per, aemo_day), row by row and column by column."""
+def compare_finals(con, from_day: date | None = None) -> dict:
+    """validate: the rebuilt fin_per and fin_day against AEMO's own (aemo_per, aemo_day), row by row and column by column.
+    from_day: only AEMO's rows whose offer is for that day or later (a month checked without the chain's carry)."""
     out = {}
     num = lambda a, c: f"try_cast({a}.\"{c}\" AS DOUBLE)"
     txt = lambda a, c: f"left(trim({a}.\"{c}\"), 19)"
@@ -506,8 +507,11 @@ def compare_finals(con) -> dict:
         e_sql = lambda c_: _ts("INTERVAL_DATETIME") if "INTERVAL_DATETIME" in c_ else "NULL::TIMESTAMP"
         con.execute(f"""CREATE OR REPLACE TABLE fk AS SELECT *, {_key(fc)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS d,
             {e_sql(fc)} AS e FROM {fin} WHERE NOT __missing""")
+        only = f" WHERE CAST({_ts('BIDSETTLEMENTDATE')} AS DATE) >= DATE '{from_day}'" if from_day else ""
         con.execute(f"""CREATE OR REPLACE TABLE ak AS SELECT *, {_key(ac)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS d,
-            {e_sql(ac)} AS e FROM {aemo}""")
+            {e_sql(ac)} AS e FROM {aemo}{only}""")
+        if from_day:
+            con.execute(f"DELETE FROM fk WHERE CAST({_ts('BIDSETTLEMENTDATE')} AS DATE) < DATE '{from_day}'")
         same = " AND ".join(f"{norm('f', c)} IS NOT DISTINCT FROM {norm('a', c)}" for c in cols)
         per_col = ", ".join(f"count(*) FILTER (WHERE f.k IS NOT NULL AND a.k IS NOT NULL AND {norm('f', c)} IS DISTINCT FROM {norm('a', c)})"
                             for c in cols)
@@ -516,6 +520,7 @@ def compare_finals(con) -> dict:
                 count(*) FILTER (WHERE a.k IS NOT NULL AND f.k IS NOT NULL AND {same}), {per_col}
             FROM fk f FULL JOIN ak a ON {join}""").fetchone()
         res = {"aemo_rows": r[0], "rebuilt_rows": r[1], "both": r[2], "identical": r[3],
+               **({"aemo_rows_all": con.execute(f"SELECT count(*) FROM {aemo}").fetchone()[0]} if from_day else {}),
                "identical_pct": round(100 * r[3] / max(1, r[0]), 3),
                "differ_by_column": {c: n for c, n in zip(cols, r[4:]) if n}}
         res["sample_differences"] = [list(map(str, x)) for x in con.execute(f"""SELECT f.k, f.d, f.e, f.OFFERDATE, a.OFFERDATE
@@ -525,6 +530,52 @@ def compare_finals(con) -> dict:
         res["sample_extra"] = [list(map(str, x)) for x in con.execute(f"""SELECT f.k, f.d, f.e, f.BIDSETTLEMENTDATE, f.OFFERDATE
             FROM fk f ANTI JOIN ak a ON {join} ORDER BY random() LIMIT 8""").fetchall()]
         out[name] = res
+    return out
+
+
+SPOT_TIMES = ("07:30:00", "18:30:00")   # each day's intervals the spot check takes (their ends, NEM time)
+SPOT_MIN_PCT = 90.0                     # gap months: share of sampled price setters whose rebuilt offer must fit
+
+
+def _store_files(store: str, table: str, month: str) -> list[str]:
+    import glob
+    return [f for f in glob.glob(os.path.join(store, "parquet", table, "version=*", f"month={month}", "*.parquet")) if os.path.getsize(f)]
+
+
+def spot_check(con, store: str, month: str, per: str) -> dict:
+    """Does the offer in force fit AEMO's own record of who set the price? For each day's intervals ending at
+    SPOT_TIMES and each region, the unit AEMO's dispatch engine names as setting the energy price (one unit, its
+    band, NemPriceSetter): in the per-interval offers `per`, that band must have MW available, and the unit's
+    dispatch target (DISPATCHLOAD) must fall within that band, filling its offer cheapest first: the fill ends in
+    the band that set the price."""
+    ps, dl = _store_files(store, "PRICESETTER", month), _store_files(store, "DISPATCHLOAD", month)
+    if not ps or not dl:
+        return {"skipped": f"AEMO's price setters or dispatch targets for {month} not in the store copy"}
+    lst = lambda fs: "[" + ", ".join(_q(f) for f in fs) + "]"
+    times = ", ".join(_q(t) for t in SPOT_TIMES)
+    con.execute(f"""CREATE OR REPLACE TABLE spot_setters AS SELECT DISTINCT REGIONID, UNIT, CAST(PERIODID AS TIMESTAMP) AS e, BANDNO, RRNBANDPRICE, PRICE
+        FROM read_parquet({lst(ps)}, union_by_name=true)
+        WHERE MARKET = 'Energy' AND RUNTYPE = 'DISPATCH' AND BANDNO IS NOT NULL AND UNIT NOT LIKE '%,%' AND INCREASE > 0.5
+          AND strftime(CAST(PERIODID AS TIMESTAMP), '%H:%M:%S') IN ({times})""")
+    con.execute(f"""CREATE OR REPLACE TABLE spot_targets AS SELECT DUID, CAST(SETTLEMENTDATE AS TIMESTAMP) AS e, max(CAST(TOTALCLEARED AS DOUBLE)) AS target
+        FROM read_parquet({lst(dl)}, union_by_name=true)
+        WHERE CAST(INTERVENTION AS INTEGER) = 0 AND strftime(CAST(SETTLEMENTDATE AS TIMESTAMP), '%H:%M:%S') IN ({times}) GROUP BY ALL""")
+    cols = set(columns(con, per))
+    bands = [f"coalesce(try_cast(o.BANDAVAIL{i} AS DOUBLE), 0)" for i in range(1, 11)]
+    before = " + ".join(f"CASE WHEN s.BANDNO > {i} THEN {b} ELSE 0 END" for i, b in enumerate(bands, 1))
+    at = " + ".join(f"CASE WHEN s.BANDNO = {i} THEN {b} ELSE 0 END" for i, b in enumerate(bands, 1))
+    dirs = "AND coalesce(nullif(o.DIRECTION, ''), 'GEN') IN ('GEN', 'BIDIRECTIONAL')" if "DIRECTION" in cols else ""
+    r = con.execute(f"""WITH j AS (
+            SELECT s.*, t.target, {before} AS mw_before, {at} AS mw_band, try_cast(o.MAXAVAIL AS DOUBLE) AS maxavail
+            FROM spot_setters s
+            JOIN {per} o ON o.DUID = s.UNIT AND o.BIDTYPE = 'ENERGY' {dirs} AND {_ts('INTERVAL_DATETIME').replace('"INTERVAL_DATETIME"', 'o."INTERVAL_DATETIME"')} = s.e
+            LEFT JOIN spot_targets t ON t.DUID = s.UNIT AND t.e = s.e)
+        SELECT (SELECT count(*) FROM spot_setters), count(*), count(*) FILTER (WHERE mw_band > 0),
+            count(*) FILTER (WHERE target IS NOT NULL),
+            count(*) FILTER (WHERE target IS NOT NULL AND mw_band > 0 AND target >= mw_before - 1 AND target <= least(mw_before + mw_band, coalesce(maxavail, 1e9)) + 1)
+        FROM j""").fetchone()
+    out = {"setters_sampled": r[0], "with_rebuilt_offer": r[1], "band_has_mw": r[2], "with_target": r[3], "fill_ends_in_band": r[4],
+           "fill_ends_in_band_pct": round(100 * r[4] / max(1, r[3]), 2), "band_has_mw_pct": round(100 * r[2] / max(1, r[1]), 2)}
     return out
 
 
