@@ -740,7 +740,7 @@
   }
 
   const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
-    lines, valueWords, effectWords, pctOf };
+    lines, valueWords, csiroWords, effectWords, pctOf, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------ the page

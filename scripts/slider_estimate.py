@@ -771,6 +771,9 @@ def cmd_page(args) -> int:
     ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])
     stored = {cid for cid, sy in data["systems"].items() if sy["role"] == "stored"}
     page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"], stored)
+    # CSIRO's own answer in $/MWh, as the site shows it (site/data/site.json), so the 2050 model module
+    # (site/assets/explorer-model.js) needs only this file.
+    page["base_average_cost"] = json.loads((ROOT / "site" / "data" / "site.json").read_text())["base"]["average_cost"]
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
     return 0
