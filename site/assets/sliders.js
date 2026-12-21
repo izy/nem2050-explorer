@@ -118,6 +118,14 @@
       return windWeather(D, s, "reported") != null && !!(t && t.prices && t.prices.length
         && t.prices.every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
     }
+    // With a wind build limit, nuclear and a carbon price: the change with that limit and nuclear, and with all three at
+    // every solved price (P29 on).
+    if (s.carbon != null && s.nuclear && s.wind_cap != null) {
+      const t = (D.weather_wind_both || {})[String(s.wind_cap)];
+      const n = ((((D.weather_wind_nuclear || {}).reported || {})[String(s.wind_cap)]) || {})[s.weather];
+      return n != null && !!(t && t.prices && t.prices.length
+        && t.prices.every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
+    }
     // With both a carbon price and nuclear: the change with nuclear alone, and with both at every solved price (P23 on).
     if (s.carbon != null && s.nuclear) {
       const wb = D.weather_both;
@@ -162,6 +170,11 @@
       const b = basis || "reported", t = (D.weather_wind_carbon || {})[String(s.wind_cap)], w = windWeather(D, s, b);
       if (w == null || !t || !t.prices || !t.prices.length) return 1 + w0;
       return through(s.carbon, pointsFrom(w, t, b, s.weather));
+    }
+    if (s.carbon != null && s.nuclear && s.wind_cap != null) {  // a wind build limit, nuclear and a carbon price (P29)
+      const b = basis || "reported", t = (D.weather_wind_both || {})[String(s.wind_cap)];
+      const n = (((D.weather_wind_nuclear || {})[b] || {})[String(s.wind_cap)] || {})[s.weather];
+      if (n != null && t && t.prices && t.prices.length) return through(s.carbon, pointsFrom(n, t, b, s.weather));
     }
     if (s.carbon != null && s.nuclear) {
       const b = basis || "reported", wb = D.weather_both;
