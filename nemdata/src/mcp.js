@@ -49,6 +49,7 @@ export const RELEASES = [
   ["1.7.1", "2026-12-21", "fuel_mix: 144 daily or monthly rows a page (about 60 KB)"],
   ["1.8.0", "2026-12-21", "interconnector_flows: flows over any period, one interconnector, several or all; full detail by default (every 5-minute interval's flow, limits and end prices), paged; daily or monthly rows on request (hours and energy each way, largest flows, hours with no flow, hours at a limit or held by one), with each interconnector's whole period"],
   ["1.9.0", "2026-12-21", "rank_units: every unit in a region, several regions or the NEM ranked by energy, consumption, capacity, capacity factor, share or MW offered below $0, revenue, average price received or how often it ran, over a month or up to 12; every figure for every unit, paged; fuel and kind filters"],
+  ["1.9.1", "2026-12-21", "who_set_the_price: 3 region-months a page of monthly counts (about 60 KB with the units and companies named)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1517,7 +1518,7 @@ const monthsFrom = (a, b) => { const out = []; for (let m = a; m <= b && out.len
 const daysIn = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
 const REGION_IDS = Object.keys(RID);  // NSW1 ... VIC1
 export const SETTER_DAYS_PER_PAGE = 4;   // region-days a page of 5-minute price setters holds (about 60 KB)
-export const SETTER_MONTHS_PER_PAGE = 12; // region-months a page of monthly counts holds
+export const SETTER_MONTHS_PER_PAGE = 3;  // region-months a page of monthly counts holds (about 60 KB with the units named)
 
 tool("who_set_the_price", "Who set the price",
   "Which offers set each region's 5-minute price, over any range of months, all regions at once by default. Full detail by default: every "
