@@ -77,6 +77,10 @@ const objects = {
     bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [16 * 288 + 72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] } },
     target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
+  "bids/price/sa/2026-12.json": { built_at: "bp1", region: "SA1", month: "2026-12", first_day: "2026-12-01", days: 31, price: arr(31 * 288, () => 100) },
+  "bids/stats/2026-11.json": { built_at: "bs1", month: "2026-11", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"],
+    units: [{ duid: "HPR1", station: "Hornsdale Power Reserve", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 5000, consumed_mwh: 6000, ran_pct: 20.5, consumed_pct: 25,
+      capacity_mw: 150, capacity_factor_pct: 4.6, avg_price_received: 210.5, avg_price_paid: 40.1, revenue: 1052500, offered_mw: [10, 0, 0, 5, 20, 30, 35] }] },
   // SA's bid stack on the 17th: HPR1 as its unit file (plus bids to consume), a wind farm whose availability is below
   // its offer, and 48 gas units of ten 5 MW bands ($10 to $100) each with 50 MW available and a 20 MW target: 482
   // offer rows an interval, so 4 intervals to a page.
@@ -153,6 +157,11 @@ out.calls = {
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
+  uh_5: await call("unit_history", { unit: "hpr1", from: "2026-12-16", to: "2026-12-17" }),
+  uh_daily: await call("unit_history", { unit: "HPR1", from: "2026-12-16", to: "2026-12-17", detail: "daily" }),
+  uh_station: await call("unit_history", { station: "hornsdale", from: "2026-12-17", detail: "daily" }),
+  uh_monthly: await call("unit_history", { unit: "HPR1", from: "2026-11", detail: "monthly" }),
+  uh_long: await call("unit_history", { unit: "HPR1", from: "2026-12-01", to: "2026-12-17" }),
   stack: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00" }),
   stack_p6: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 12 }),
   stack_night: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "00:00", end: "02:00" }),
@@ -318,7 +327,7 @@ class Mcp(unittest.TestCase):
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "power_flows", "search", "unit_bids",
-                                                       "bid_stack", "who_set_the_price", "whats_been_built"])
+                                                       "unit_history", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -450,6 +459,28 @@ class Mcp(unittest.TestCase):
         self.assertTrue(self.r["answerKeys"])
         for k in self.r["answerKeys"]:
             self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
+
+    def test_a_unit_over_a_period_at_full_detail(self):
+        a = self.c["uh_5"]["answer"]
+        self.assertEqual((a["unit"], a["from"], a["to"], a["detail"], a["page"], a["pages"]), ("HPR1", "2026-12-16", "2026-12-17", "5min", 1, 1))
+        d = a["days"][1]
+        self.assertEqual((d["date"], len(d["intervals"]), d["interval_columns"]), ("2026-12-17", 288, ["interval_ending", "dispatch_target", "price", "gen_max_availability", "gen_mw_by_band"]))
+        self.assertEqual(d["intervals"][0], ["00:05", 60, 100, 100, [60, 0, 0, 0, 0, 0, 0, 0, 0, 40]])
+        self.assertEqual(d["intervals"][72], ["06:05", 0, 100, 100, [0, 0, 0, 0, 0, 0, 0, 0, 0, 100]])
+        self.assertEqual(set(d["band_prices_by_trading_day"]["GEN"]), {"2026-12-16", "2026-12-17"})
+        self.assertEqual(a["units"]["HPR1"]["fuel"], "Batteries")
+        self.assertEqual((self.c["uh_long"]["answer"]["pages"], self.c["uh_long"]["answer"]["next_page"]), (9, 2), "17 days, 2 a page: paged, not cut")
+
+    def test_a_unit_over_a_period_in_daily_and_monthly_summaries(self):
+        r = self.c["uh_daily"]["answer"]["rows"][1]
+        self.assertEqual((r["date"], r["energy_mwh"], r["consumed_mwh"], r["hours_running"], r["hours_consuming"], r["hours_at_zero"]), ("2026-12-17", 60, 30, 1, 1, 22))
+        self.assertEqual((r["avg_price_received"], r["revenue"]), (100, 6000))
+        self.assertEqual((r["intervals_offering_below_zero"], r["share_offered_below_zero_pct"]), (72, 15), "60 MW below $0 until 6 am, of 100 MW available")
+        st = self.c["uh_station"]["answer"]
+        self.assertEqual((st["station"], list(st["units"]), [x["unit"] for x in st["rows"]]), ("Hornsdale Power Reserve", ["HPR1"], ["HPR1"]))
+        m = self.c["uh_monthly"]["answer"]
+        self.assertEqual((m["rows"][0]["month"], m["rows"][0]["energy_mwh"], m["rows"][0]["avg_price_received"], m["rows"][0]["offered_mw_by_range"][0]), ("2026-11", 5000, 210.5, 10))
+        self.assertEqual(m["price_ranges"][0], "Below $0")
 
     def test_search_lists_a_region_fuel_or_kind(self):
         self.assertEqual([u["unit"] for u in self.c["search_region"]["answer"]["units"]], ["HPR1"])

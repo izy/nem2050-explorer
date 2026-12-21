@@ -43,6 +43,7 @@ export const RELEASES = [
   ["1.3.0", "2026-12-21", "bid_stack: a region's bid stack for each 5-minute interval of a day, unit by unit (every offer sorted by price, with what was dispatched, each unit's dispatch target, the price and what set it), paged; hourly or grouped by fuel or price step on request. search: filters for region, fuel and kind, so a region's units come in one call. Descriptions say wind farms, solar farms and batteries are included and which tools give 5-minute data"],
   ["1.3.1", "2026-12-21", "Kept answers are keyed by the server's version as well as the data's, so a new release never answers from an older version's copies. bid_stack pages are about 60 KB, and it says when a month's price-setter records aren't published yet"],
   ["1.4.0", "2026-12-21", "who_set_the_price: any range of months, all regions at once; full detail by default (every 5-minute interval's price-setting offers with unit, station, company, fuel and offer price, paged); detail: monthly gives the AER-style fuel counts as before plus counts by unit and company"],
+  ["1.5.0", "2026-12-21", "unit_history: one unit or a station's units over days or months; full 5-minute detail by default (target, price, availability, MW by band, band prices), paged; daily or monthly summaries on request (energy, hours running and at zero, average price received, revenue, offers below $0, capacity factor)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -262,6 +263,7 @@ const CHECK = {
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   search: (a) => { if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
+  unit_history: (a) => { if (!a.unit && !a.station) throw new AskError("Give a unit code (unit) or part of a station's name (station); search finds them."); const ok = (v) => v == null || isDay(v) || isMonth(v); if (!a.from || !ok(a.from) || !ok(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   bid_stack: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); const f = a.start == null ? 0 : clock(a.start), t = a.end == null ? 1440 : clock(a.end); if (f == null || t == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00."); if (t <= f) throw new AskError("end must be later than start."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   unit_bids: (a) => { if (!String(a.unit || "").trim()) throw new AskError("Give AEMO's unit code, for example HPR1; search finds codes."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   who_set_the_price: (a) => { for (const k of ["month", "from", "to"]) if (a[k] != null && !isMonth(a[k])) throw new AskError("Give month, from and to as YYYY-MM."); if (a.from && a.to && a.to < a.from) throw new AskError("from is after to: give from no later than to."); if (a.region && String(a.region).toLowerCase() !== "all") region(a.region); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
@@ -677,6 +679,128 @@ tool("unit_bids", "A unit's bids on a day",
       words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
       page: `${SITE_URL}/bids#${sl}/${date}`,
     };
+  });
+
+// A unit or a station over a period.
+export const UNIT_DAYS_PER_PAGE = 2;     // unit-days a page of 5-minute rows holds (about 60 KB)
+export const UNIT_DAILY_ROWS = 62;       // unit-days a page of daily rows holds
+export const UNIT_MONTHLY_ROWS = 24;     // unit-months a page of monthly rows holds
+const dayList = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 4000; d = addDays(d, 1)) out.push(d); return out; };
+
+async function unitsFor(env, args, seen) {
+  const u = await read(env, "bids/units.json", seen);
+  if (!u) throw new AskError("The unit list isn't on hand right now.");
+  if (args.unit) {
+    const sl = String(args.unit).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const info = u.units[sl];
+    if (!info) throw new AskError(`No bids on hand for a unit "${args.unit}". Use search to find a unit's code.`);
+    return [{ slug: sl, ...info }];
+  }
+  const q = String(args.station || "").trim().toLowerCase();
+  if (q.length < 3) throw new AskError("Give a unit code (unit) or at least three letters of a station's name (station).");
+  const hits = Object.entries(u.units).filter(([, x]) => String(x.station || "").toLowerCase().includes(q)).map(([slug, x]) => ({ slug, ...x }));
+  const stations = [...new Set(hits.map((x) => x.station))];
+  if (!hits.length) throw new AskError(`No station's name contains "${args.station}". Use search to find it.`);
+  if (stations.length > 1) throw new AskError(`"${args.station}" matches ${stations.length} stations: ${stations.slice(0, 12).join("; ")}${stations.length > 12 ? "; ..." : ""}. Give more of the name, or a unit code.`);
+  return hits.sort((a, b) => a.duid.localeCompare(b.duid));
+}
+
+tool("unit_history", "A unit or station over a period",
+  "One unit, or every unit of a station, over a period of days or months, at full 5-minute detail by default: for each interval its "
+  + "dispatch target, the regional price, its maximum availability and the MW offered in each of its ten bands, with each day's band prices; "
+  + "paged (the first page in full, how many pages there are, and the page to ask for next). Summaries only if asked: detail: daily (energy "
+  + "dispatched and consumed, hours running, at zero and consuming, average price received, estimated revenue, and how often and how much "
+  + "it offered below $0) or monthly (adds capacity factor and capacity offered by price range). Any unit that bids: coal, gas and hydro, "
+  + "wind farms, solar farms, batteries and loads. From July 2009 (no final bids March 2021 to July 2024).",
+  { unit: { type: "string", description: "AEMO's unit code, for example BARRON-1 or ER01 (or give station)." },
+    station: { type: "string", description: "Optional instead of unit: part of a station's name, for every unit at that station." },
+    from: { type: "string", description: "The first day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: the last day or month. Defaults to from (a whole month if from is a month)." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default), or daily or monthly summaries." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen) => {
+    let from = args.from, to = args.to || args.from;
+    if (isMonth(from)) from = `${from}-01`;
+    if (isMonth(to)) to = lastOfMonth(to);
+    if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    const units = await unitsFor(env, args, seen);
+    const st = await read(env, "status.json", seen);
+    const newest = st && st.latest_day;
+    if (newest && to > newest) to = newest;
+    if (from > to) throw new AskError(`No complete days from ${from} yet: the newest is ${newest}.`);
+    const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
+    const info = Object.fromEntries(units.map((x) => [x.duid, { station: x.station, company: x.company, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, region: REGIONS[RID[x.region]] || x.region }]));
+    const head = { unit: args.unit ? units[0].duid : null, station: args.station ? units[0].station : (units[0].station || null), units: info, from, to, detail };
+    const pager = (n, per) => { const pages = Math.max(1, Math.ceil(n / per)); if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { pages, lo: (page - 1) * per, hi: page * per }; };
+    const credit = { words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", page: `${SITE_URL}/bids` };
+    if (detail === "monthly") {
+      const months = monthsFrom(from.slice(0, 7), to.slice(0, 7));
+      const blocks = []; for (const m of months) for (const x of units) blocks.push([m, x]);
+      const { pages, lo, hi } = pager(blocks.length, UNIT_MONTHLY_ROWS);
+      const mine = blocks.slice(lo, hi), files = {};
+      await Promise.all([...new Set(mine.map(([m]) => m))].map(async (m) => { files[m] = await read(env, `bids/stats/${m}.json`, seen); }));
+      let ranges = null;
+      const rows = mine.map(([m, x]) => {
+        const f = files[m]; if (f && f.ranges) ranges = f.ranges;
+        const r = f && (f.units || []).find((y) => y.duid === x.duid);
+        if (!r) return { month: m, unit: x.duid, on_hand: false };
+        return { month: m, unit: x.duid, energy_mwh: r.energy_mwh, consumed_mwh: r.consumed_mwh, ran_pct: r.ran_pct, consumed_pct: r.consumed_pct, capacity_mw: r.capacity_mw,
+          capacity_factor_pct: r.capacity_factor_pct, avg_price_received: r.avg_price_received, avg_price_paid: r.avg_price_paid, revenue: r.revenue, offered_mw_by_range: r.offered_mw, company: r.company };
+      });
+      return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, price_ranges: ranges, rows },
+        definitions: { energy_mwh: "energy dispatched (dispatch target above zero, a twelfth of an hour an interval), MWh", consumed_mwh: "energy consumed (target below zero), MWh",
+          ran_pct: "share of the month's intervals with a dispatch target of 1 MW or more, %", capacity_factor_pct: "energy dispatched over registered capacity for every hour of the month, %",
+          avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", revenue: "estimated market revenue: dispatch target times the regional price, $",
+          offered_mw_by_range: "average MW offered in each price range (price_ranges), within the unit's availability", on_hand: "false where the month's figures aren't on hand for the unit",
+          company: "the participant AEMO listed for the unit at the end of the month" }, ...credit };
+    }
+    const days = dayList(from, to);
+    const blocks = []; for (const d of days) for (const x of units) blocks.push([d, x]);
+    const { pages, lo, hi } = pager(blocks.length, detail === "daily" ? UNIT_DAILY_ROWS : UNIT_DAYS_PER_PAGE);
+    const mine = blocks.slice(lo, hi), files = {}, priceFiles = {};
+    await Promise.all([...new Set(mine.map(([d, x]) => `${x.slug}/${d.slice(0, 7)}`))].map(async (k) => { files[k] = await read(env, `bids/unit/${k}.json`, seen); }));
+    await Promise.all([...new Set(mine.map(([d, x]) => `${RID[x.region]}/${d.slice(0, 7)}`))].map(async (k) => { priceFiles[k] = await read(env, `bids/price/${k}.json`, seen); }));
+    const notes = new Set();
+    const out = mine.map(([d, x]) => {
+      const b = files[`${x.slug}/${d.slice(0, 7)}`], pf = priceFiles[`${RID[x.region]}/${d.slice(0, 7)}`];
+      if (!b) { notes.add(`No bids on hand for ${x.duid} in ${d.slice(0, 7)}.`); return { date: d, unit: x.duid, on_hand: false }; }
+      const i0 = daysBetween(b.first_day, d) * PER_DAY, prev = addDays(d, -1);
+      const runsOf = (dir) => { const rs = (b.bids[dir] || {}).runs || []; const per = new Array(PER_DAY).fill(null); let cur = null, j = 0; for (let i = 0; i < i0 + PER_DAY; i += 1) { while (j < rs.length && rs[j][0] === i) { cur = rs[j][1] == null ? null : rs[j].slice(1); j += 1; } if (i >= i0) per[i - i0] = cur; } return per; };
+      const dirs = Object.keys(b.bids || {});
+      const per = Object.fromEntries(dirs.map((dir) => [dir, runsOf(dir)]));
+      const bandPrices = Object.fromEntries(dirs.map((dir) => [dir, Object.fromEntries([prev, d].filter((t) => b.bids[dir].prices[t]).map((t) => [t, b.bids[dir].prices[t]]))]));
+      const tgt = b.target.slice(i0, i0 + PER_DAY), price = pf ? pf.price.slice(i0, i0 + PER_DAY) : new Array(PER_DAY).fill(null);
+      const pricesAt = (dir, i) => (b.bids[dir].prices[i < 48 ? prev : d]) || null;
+      if (detail === "daily") {
+        let mwh = 0, used = 0, run = 0, zero = 0, consuming = 0, rev = 0, below = 0, belowMw = 0, availSum = 0, n = 0;
+        for (let i = 0; i < PER_DAY; i += 1) {
+          const t = tgt[i], p = price[i];
+          if (t == null) continue;
+          n += 1;
+          if (t > 0) { mwh += t / 12; if (p != null) rev += (t * p) / 12; } else if (t < 0) { used += -t / 12; consuming += 1; }
+          if (t >= 1) run += 1; else if (t === 0) zero += 1;
+          const g = (per.GEN || [])[i], bp = (b.bids.GEN || {}).prices ? pricesAt("GEN", i) : null;
+          if (g && bp) { let left = g[0] == null ? Infinity : g[0], mw = 0; for (let k = 0; k < 10; k += 1) { const a = Math.max(0, Math.min(g[k + 1] || 0, left)); left -= a; if (bp[k] < 0) mw += a; } if (mw > 0) { below += 1; belowMw += mw; } availSum += g[0] || 0; }
+        }
+        return { date: d, unit: x.duid, energy_mwh: r1(mwh), consumed_mwh: r1(used), hours_running: r1(run / 12), hours_at_zero: r1(zero / 12), hours_consuming: r1(consuming / 12),
+          avg_price_received: mwh > 0 ? Math.round((rev / mwh) * 100) / 100 : null, revenue: Math.round(rev), intervals_offering_below_zero: below,
+          share_offered_below_zero_pct: availSum > 0 ? r1((100 * belowMw) / availSum) : null, intervals: n };
+      }
+      return { date: d, unit: x.duid, band_prices_by_trading_day: bandPrices,
+        intervals: tgt.map((t, i) => [ending(i), t, price[i], ...dirs.flatMap((dir) => { const r = per[dir][i]; return [r ? r[0] : null, r ? r.slice(1, 11) : null]; })]),
+        interval_columns: ["interval_ending", "dispatch_target", "price", ...dirs.flatMap((dir) => [`${dir.toLowerCase()}_max_availability`, `${dir.toLowerCase()}_mw_by_band`])] };
+    });
+    return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, [detail === "daily" ? "rows" : "days"]: out, ...(notes.size ? { notes: [...notes] } : {}) },
+      definitions: detail === "daily"
+        ? { energy_mwh: "energy dispatched (dispatch target above zero, a twelfth of an hour an interval), MWh", consumed_mwh: "energy consumed (target below zero), MWh",
+            hours_running: "hours with a dispatch target of 1 MW or more", hours_at_zero: "hours with a dispatch target of exactly zero", hours_consuming: "hours with a target below zero",
+            avg_price_received: "estimated revenue over energy dispatched, $/MWh", revenue: "dispatch target times the regional price, $",
+            intervals_offering_below_zero: "intervals in which some of the unit's offer to generate, within its availability, was priced below $0",
+            share_offered_below_zero_pct: "MW offered below $0 within availability, over its maximum availability, across the day, %", intervals: "intervals with a dispatch target on hand" }
+        : { intervals: "each 5-minute interval, by the time it ends (NEM time), in the order of interval_columns", dispatch_target: "AEMO's dispatch target, MW; consumption below zero",
+            price: "the regional price, $/MWh", gen_mw_by_band: "MW offered to generate in each of the ten bands, in band order", load_mw_by_band: "MW bid to consume in each band",
+            band_prices_by_trading_day: "the ten band prices for each trading day the day spans (AEMO's trading day runs from 4 am), $/MWh" },
+      ...credit };
   });
 
 // The groups of setters/day/ codes, in bit order (scripts/display/setters.py GROUPS), and their names.
