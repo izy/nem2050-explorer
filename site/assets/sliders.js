@@ -437,6 +437,8 @@
           : bothUntested ? "The wind build pace and weather year sliders aren't available together yet: still being checked."
           : `${which} available yet: still being checked.`;
         delete el("sl-answer").dataset.cost;
+        el("sl-how").hidden = true;  // no answer, so no line on how close it is
+        el("sl-exact").hidden = true;
         show("—", untested ? msg
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
