@@ -43,7 +43,13 @@ const objects = {
   "summary/sa/2026.json": { built_at: "y1", dates: [...arr(31, (i) => `2026-10-${String(i + 1).padStart(2, "0")}`), ...arr(30, (i) => `2026-11-${String(i + 1).padStart(2, "0")}`)],
     price_weighted: [...arr(31, () => 50), ...arr(30, (i) => (i === 1 ? 200 : 100))], price_energy: [...arr(31, () => 1000), ...arr(30, (i) => (i === 1 ? 3000 : 1000))],
     price_avg: [...arr(31, () => 50), ...arr(30, () => 90)], price_high: [...arr(31, () => 100), ...arr(30, (i) => (i === 4 ? 15000 : 300))],
-    price_low: [...arr(31, () => 0), ...arr(30, (i) => (i === 7 ? -1000 : -10))], below_0: [...arr(31, () => 0), ...arr(30, () => 28.8)] },
+    price_low: [...arr(31, () => 0), ...arr(30, (i) => (i === 7 ? -1000 : -10))], below_0: [...arr(31, () => 0), ...arr(30, () => 28.8)],
+    // energy by fuel a day: gas 10,000 MWh (12,000 on 2 November), wind 8,000, solar farms 2,000, batteries 500, rooftop 3,000;
+    // charging 600 (stored above zero); unit output lacking for 9 intervals on 3 November
+    intervals: arr(61, () => 288), output_intervals: arr(61, (i) => (i === 33 ? 279 : 288)), demand_avg: arr(61, () => 1000),
+    demand_max: arr(61, (i) => (i === 35 ? 2500 : 1500)), demand_mwh: arr(61, () => 24000),
+    mwh: { coal: arr(61, () => 0), gas: arr(61, (i) => (i === 32 ? 12000 : 10000)), hydro: arr(61, () => 0), wind: arr(61, () => 8000), solar: arr(61, () => 2000),
+      battery: arr(61, () => 500), other: arr(61, () => 0), charging: arr(61, () => 600), net_imports: arr(61, () => 1000), rooftop: arr(61, () => 3000) } },
   "day/sa/2026-12-17.json": { built_at: "d1", price: arr(288, (i) => (i === 200 ? 500 : 100)), demand: arr(288, (i) => (i === 220 ? 2500 : 1500)),
     net_imports: arr(288, () => 120), charging: arr(288, () => -24),
     output: { coal: arr(288, () => 0), gas: arr(288, () => 600), hydro: arr(288, () => 0), wind: arr(288, () => 600), solar: arr(288, () => 0), battery: arr(288, () => 0), other: arr(288, () => 0) },
@@ -153,6 +159,13 @@ out.calls = {
   prices_5_year: await call("prices", { region: "sa", from: "2026-01-01", to: "2026-12-17", page: 2 }),
   prices_daily_two: await call("prices", { region: "sa,vic", from: "2026-10-30", to: "2026-11-02", detail: "daily" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
+  mix_5: await call("fuel_mix", { region: "sa", from: "2026-12-17" }),
+  mix_5_all: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 2 }),
+  mix_today: await call("fuel_mix", { region: "sa", from: today }),
+  mix_daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }),
+  mix_monthly_all: await call("fuel_mix", { from: "2026-10", to: "2026-11", detail: "monthly" }),
+  mix_long_all: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly", page: 3 }),
+  mix_long_first: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly" }),
   prices_today: await call("prices", { region: "sa", from: today, detail: "daily" }),
   prices_today_5: await call("prices", { region: "sa", from: today }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
@@ -332,7 +345,7 @@ class Mcp(unittest.TestCase):
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "power_flows", "search", "unit_bids",
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "fuel_mix", "power_flows", "search", "unit_bids",
                                                        "unit_history", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
@@ -397,6 +410,37 @@ class Mcp(unittest.TestCase):
         self.assertEqual([(r["period"], r["region"]) for r in two["rows"]], [("2026-10-30", "South Australia"), ("2026-10-31", "South Australia"),
                          ("2026-11-01", "South Australia"), ("2026-11-02", "South Australia")], "rows by date then region; Victoria has no figures here")
         self.assertEqual(two["regions"], ["South Australia", "Victoria"])
+
+    def test_fuel_mix_over_a_period(self):
+        a = self.c["mix_5"]["answer"]
+        self.assertEqual((a["detail"], a["pages"], len(a["days"])), ("5min", 1, 1))
+        d = a["days"][0]
+        self.assertEqual((d["date"], d["region"], d["output_mw"]["gas"][0], d["output_mw"]["wind"][287], d["charging_mw"][0], d["demand_mw"][220], d["net_imports_mw"][0], len(d["rooftop_solar_mw"])),
+                         ("2026-12-17", "South Australia", 600, 600, -24, 2500, 120, 48))
+        al = self.c["mix_5_all"]["answer"]
+        self.assertEqual((al["pages"], al["page"], al["next_page"], [x["region"] for x in al["days"]]), (2, 2, None, ["South Australia"]), "all five regions: a day a page")
+        self.assertEqual(len(al["days_without_figures"]), 4)
+        t = self.c["mix_today"]["answer"]["days"][0]
+        self.assertEqual((t["so_far"], len(t["output_mw"]["gas"]), t["output_mw"]["gas"][0], t["output_mw"]["gas"][1]), ("08:20", 100, 700, None), "today: read every other interval")
+        dl = self.c["mix_daily"]["answer"]
+        self.assertEqual((dl["rows_by"], len(dl["rows"]), dl["pages"]), ("day", 30, 1))
+        r = dl["rows"][1]
+        self.assertEqual((r["period"], r["energy_mwh"]["gas"], r["charging_mwh"], r["net_imports_mwh"], r["demand_highest_mw"]), ("2026-11-02", 12000, -600, 1000, 1500))
+        self.assertEqual(r["share_of_generation_pct"]["gas"], round(100 * 12000 / 25500, 1), "share of the fuels and rooftop solar")
+        self.assertEqual(dl["rows"][2]["days_lacking_unit_output"], ["2026-11-03"])
+        w = dl["whole_period"][0]
+        self.assertEqual((w["days"], w["energy_mwh"]["gas"], w["energy_mwh"]["rooftop"], w["demand_highest_mw"]), (30, 29 * 10000 + 12000, 90000, 2500))
+        m = self.c["mix_monthly_all"]["answer"]
+        self.assertEqual([(x["period"], x["region"]) for x in m["rows"]], [("2026-10", "South Australia"), ("2026-10", "the NEM"), ("2026-11", "South Australia"), ("2026-11", "the NEM")])
+        self.assertNotIn("net_imports_mwh", m["rows"][1], "the NEM's imports add up to nothing but losses: not given")
+        self.assertEqual(m["rows"][3]["energy_mwh"], m["rows"][2]["energy_mwh"])
+        self.assertEqual([x["region"] for x in m["whole_period"]], ["South Australia", "the NEM"])
+        lg = self.c["mix_long_all"]["answer"]
+        self.assertEqual((lg["pages"], lg["page"], lg["whole_period"]), (3, 3, None), "12 years, 5 regions: 48 months a page, at most 25 yearly files read")
+        self.assertIn("add up the rows", lg["whole_period_note"])
+        self.assertEqual([x["period"] for x in lg["rows"]], ["2026-10", "2026-10", "2026-11", "2026-11"])
+        self.assertEqual(self.c["mix_long_first"]["answer"]["rows"], [], "an early page with no figures is empty, not refused")
+        self.assertLessEqual(len([f for f in self.c["mix_long_all"]["data_version"]["files_read"] if "/summary/" in f["file"]]), 25)
 
     def test_prices_at_full_detail(self):
         a = self.c["prices_5"]["answer"]
