@@ -142,13 +142,19 @@ out.ping = await rpc({ jsonrpc: "2.0", id: 4, method: "ping" });
 out.list = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/list" });
 out.calls = {
   whats_available: await call("whats_available", {}),
-  prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
-  prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
-  prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
-  prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" }),
-  prices_so_far: await call("prices", { region: "sa", from: "2026-12" }),
+  prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30", detail: "daily" }),
+  prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11", detail: "monthly" }),
+  prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" }),
+  prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10", detail: "monthly" }),
+  prices_so_far: await call("prices", { region: "sa", from: "2026-12", detail: "monthly" }),
+  prices_5: await call("prices", { region: "sa", from: "2026-12-16", to: "2026-12-17" }),
+  prices_5_all: await call("prices", { from: "2026-12-01", to: "2026-12-17" }),
+  prices_5_gap: await call("prices", { region: "sa, vic", from: "2024-09-05" }),
+  prices_5_year: await call("prices", { region: "sa", from: "2026-01-01", to: "2026-12-17", page: 2 }),
+  prices_daily_two: await call("prices", { region: "sa,vic", from: "2026-10-30", to: "2026-11-02", detail: "daily" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
-  prices_today: await call("prices", { region: "sa", from: today }),
+  prices_today: await call("prices", { region: "sa", from: today, detail: "daily" }),
+  prices_today_5: await call("prices", { region: "sa", from: today }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
@@ -198,18 +204,18 @@ out.checkAnswer = await call("search", { query: "h" });
 out.checkReads = reads - r1_;
 // A repeated question reads no files.
 const r0 = reads;
-out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
+out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30", detail: "daily" });
 out.repeatReads = reads - r0;
 // The same long periods with no monthly file (the price files, day by day): exactly the same figures.
 {
   const cache = await import(process.argv[2].replace(/mcp\.js$/, "cache.js"));
   const kept = objects["monthly/sa.json"];
   delete objects["monthly/sa.json"]; edge.clear(); cache.forget();
-  out.calls.prices_years_files = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
-  out.calls.prices_part_files = await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" });
+  out.calls.prices_years_files = await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" });
+  out.calls.prices_part_files = await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10", detail: "monthly" });
   // a monthly file written against another newest day is passed over for the price files
   objects["monthly/sa.json"] = { ...kept, newest_complete_day: "2026-12-16" }; edge.clear(); cache.forget();
-  out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
+  out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" });
   objects["monthly/sa.json"] = kept; edge.clear(); cache.forget();
 }
 out.keep = { live: mcp.keepFor([{ file: "/data/live/day/sa/2026-12-19.json" }], Date.now()),
@@ -251,7 +257,7 @@ out.modern = {
 };
 // Arguments checked against each tool's schema, naming what's wrong; errors carry the data version.
 out.args = {
-  missingRegion: await call("prices", { from: "2026-11" }),
+  missingRegion: await call("day_on_the_grid", { date: "2026-11-01" }),
   missingUnit: await call("unit_bids", {}),
   unknown: await call("whats_available", { foo: 1 }),
   misspelt: await call("prices", { region: "sa", form: "2026-11" }),
@@ -349,20 +355,24 @@ class Mcp(unittest.TestCase):
 
     def test_prices(self):
         d = self.c["prices_days"]["answer"]
-        self.assertEqual((d["rows_by"], len(d["rows"])), ("day", 30))
-        self.assertEqual(d["whole_period"]["weighted"], round((29 * 100 * 1000 + 200 * 3000) / (29 * 1000 + 3000), 2), "weighted by native demand")
-        self.assertEqual((d["whole_period"]["highest"], d["whole_period"]["lowest"]), (15000, -1000))
-        self.assertEqual(d["whole_period"]["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
+        self.assertEqual((d["regions"], d["detail"], d["rows_by"], len(d["rows"]), d["pages"]), (["South Australia"], "daily", "day", 30, 1))
+        w = d["whole_period"][0]
+        self.assertEqual((w["region"], w["period"]), ("South Australia", "whole period"))
+        self.assertEqual(w["weighted"], round((29 * 100 * 1000 + 200 * 3000) / (29 * 1000 + 3000), 2), "weighted by native demand")
+        self.assertEqual((w["highest"], w["lowest"]), (15000, -1000))
+        self.assertEqual(w["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
+        self.assertEqual(round(sum(r["weighted"] * r["native_demand_mwh"] for r in d["rows"]) / sum(r["native_demand_mwh"] for r in d["rows"]), 2), w["weighted"], "the days add up to the whole period")
         m = self.c["prices_months"]["answer"]
         self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
         self.assertEqual(m["rows"][0]["weighted"], 50)
-        so = self.c["prices_so_far"]["answer"]["whole_period"]
+        so = self.c["prices_so_far"]["answer"]["whole_period"][0]
         self.assertEqual((so["days"], so["weighted"], so["lowest"], so["average"]), (3, 80, 5, 70), "days not yet in are left out, never counted as $0")
         self.assertEqual(so["weighted_pending"], ["2026-12-03"], "a day with prices but not yet the weighted price is named as pending")
         self.assertEqual(self.c["prices_so_far"]["answer"]["newest_complete_day"], "2026-12-17")
         t = self.c["prices_today"]["answer"]
-        self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"], t["today_so_far"]["weighted_pending"]),
-                         (None, 80, "08:20", None, [t["today_so_far"]["date"]]), "today so far from the live figures; the weighted price null, named as pending")
+        ts = t["today_so_far"][0]
+        self.assertEqual((t["whole_period"], ts["average"], ts["to"], ts["weighted"], ts["weighted_pending"]),
+                         ([], 80, "08:20", None, [ts["date"]]), "today so far from the live figures; the weighted price null, named as pending")
         self.assertTrue(self.c["prices_today"]["page"].startswith("https://nemdata.gencost2050.au/#sa/"), "today alone: the grid page's today")
         y = self.c["prices_years"]["answer"]
         self.assertEqual(y["rows"], m["rows"], "whole months from the monthly file: the same figures as from the price files")
@@ -383,6 +393,29 @@ class Mcp(unittest.TestCase):
         self.assertEqual([r["period"] for r in part["rows"]], ["2026-10", "2026-11"])
         self.assertEqual(part["rows"][1]["days"], 10, "a month the period ends part way through comes from its own file")
         self.assertIn("/data/price/sa/2026-11.json", [f["file"] for f in self.c["prices_part"]["data_version"]["files_read"]])
+        two = self.c["prices_daily_two"]["answer"]
+        self.assertEqual([(r["period"], r["region"]) for r in two["rows"]], [("2026-10-30", "South Australia"), ("2026-10-31", "South Australia"),
+                         ("2026-11-01", "South Australia"), ("2026-11-02", "South Australia")], "rows by date then region; Victoria has no figures here")
+        self.assertEqual(two["regions"], ["South Australia", "Victoria"])
+
+    def test_prices_at_full_detail(self):
+        a = self.c["prices_5"]["answer"]
+        self.assertEqual((a["detail"], a["from"], a["to"], a["page"], a["pages"], a["next_page"], a["first_interval_ending"]), ("5min", "2026-12-16", "2026-12-17", 1, 1, None, "00:05"))
+        self.assertEqual([(x["date"], x["region"], len(x["prices"])) for x in a["days"]], [("2026-12-16", "South Australia", 288), ("2026-12-17", "South Australia", 288)])
+        self.assertEqual(a["days"][1]["prices"][0], 100)
+        self.assertIn("/data/bids/price/sa/2026-12.json", [f["file"] for f in self.c["prices_5"]["data_version"]["files_read"]], "a month of 5-minute prices in one read")
+        self.assertIn("prices[0] is the 5 minutes ending 00:05", self.c["prices_5"]["definitions"]["prices"])
+        al = self.c["prices_5_all"]["answer"]
+        self.assertEqual((al["regions"], al["pages"], al["next_page"]), (["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"], 4, 2), "17 days, 5 regions, 5 days a page")
+        self.assertEqual([x["region"] for x in al["days"]], ["South Australia"] * 5, "only regions with figures; the rest named")
+        self.assertIn("2026-12-01 New South Wales", al["days_without_prices"])
+        g = self.c["prices_5_gap"]["answer"]
+        self.assertEqual([(x["date"], x["region"], x["prices"][0]) for x in g["days"]], [("2024-09-05", "South Australia", 50)], "a month with no 5-minute price file: the day's own file")
+        self.assertIn("/data/day/sa/2024-09-05.json", [f["file"] for f in self.c["prices_5_gap"]["data_version"]["files_read"]])
+        yr = self.c["prices_5_year"]["answer"]
+        self.assertEqual((yr["pages"], yr["page"], yr["next_page"]), (13, 2, 3), "351 days, 28 a page: paged, not cut")
+        t = self.c["prices_today_5"]["answer"]["days"][0]
+        self.assertEqual((t["so_far"], len(t["prices"]), t["prices"][-1]), ("08:20", 100, 80), "today so far, to the latest interval")
 
     def test_a_day_on_the_grid(self):
         d = self.c["day"]["answer"]
@@ -693,6 +726,7 @@ class Mcp(unittest.TestCase):
 
     def test_definitions_only_for_what_the_answer_holds(self):
         self.assertNotIn("weighted_pending", self.c["prices_days"]["definitions"], "no day pending in November")
+        self.assertNotIn("trading_prices", self.c["prices_5"]["definitions"], "no trading prices after October 2021")
         self.assertIn("weighted_pending", self.c["prices_so_far"]["definitions"])
         self.assertNotIn("today_so_far", self.c["prices_days"]["definitions"])
         self.assertIn("source_price", self.c["prices_days"]["definitions"], "the source is always said")
