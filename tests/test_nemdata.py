@@ -333,7 +333,7 @@ process.stdout.write(JSON.stringify([
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 12, "the twelve tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 13, "the thirteen tools, a line each")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertIn('href="/developers"', html, "the file list is on Data for developers")
         for words in ("raw tables", "Bids", "no cookies", "120 requests a minute", "CC BY 4.0", "taken down"):

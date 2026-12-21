@@ -48,6 +48,7 @@ export const RELEASES = [
   ["1.7.0", "2026-12-21", "fuel_mix: output by fuel over any period, one region, several or all five; full detail by default (every 5-minute interval's output by fuel, charging, demand, net imports and half-hourly rooftop solar), paged; daily or monthly rows on request (energy and share by fuel, charging, net imports, demand), with the whole NEM when all five are asked"],
   ["1.7.1", "2026-12-21", "fuel_mix: 144 daily or monthly rows a page (about 60 KB)"],
   ["1.8.0", "2026-12-21", "interconnector_flows: flows over any period, one interconnector, several or all; full detail by default (every 5-minute interval's flow, limits and end prices), paged; daily or monthly rows on request (hours and energy each way, largest flows, hours with no flow, hours at a limit or held by one), with each interconnector's whole period"],
+  ["1.9.0", "2026-12-21", "rank_units: every unit in a region, several regions or the NEM ranked by energy, consumption, capacity, capacity factor, share or MW offered below $0, revenue, average price received or how often it ran, over a month or up to 12; every figure for every unit, paged; fuel and kind filters"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1243,6 +1244,124 @@ tool("unit_history", "A unit or station over a period",
   });
 
 // The groups of setters/day/ codes, in bit order (scripts/display/setters.py GROUPS), and their names.
+export const RANK_ROWS_PER_PAGE = 150;  // units a page of a ranking holds (about 60 KB)
+const RANK_MONTHS = 12;                 // monthly statistics files one ranking adds up at most (the Worker's time limit)
+const RANK_BY = { energy: "energy_mwh", energy_consumed: "consumed_mwh", capacity: "capacity_mw", capacity_factor: "capacity_factor_pct",
+  share_offered_below_zero: "share_offered_below_zero_pct", mw_offered_below_zero: "mw_offered_below_zero", revenue: "revenue",
+  avg_price_received: "avg_price_received", ran: "ran_pct" };
+// 5-minute intervals from a month's first day to a time in it (NEM time, as the statistics files give it).
+const intervalsTo = (first, upto) => (upto ? Math.max(0, Math.round((Date.parse(`${upto}:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 3e5)) : null);
+// One unit over the months asked: sums for energy, consumption and revenue; the shares and averages weighted by the
+// intervals (or energy) each month covers, so a year adds up as its months do.
+function rankUnit(list) {
+  const last = list[list.length - 1].u;
+  const w = (pick, weight) => { let s = 0, n = 0; list.forEach((x) => { const v = pick(x.u), k = weight(x); if (v != null && k) { s += v * k; n += k; } }); return n ? s / n : null; };
+  const one = list.length === 1;
+  const energy = sum(list.map((x) => x.u.energy_mwh)), consumed = sum(list.map((x) => x.u.consumed_mwh));
+  const offered = Array.from({ length: 7 }, (_, k) => (one ? list[0].u.offered_mw[k] : r1(w((u) => (u.offered_mw ? u.offered_mw[k] : null), (x) => x.offers))));
+  const tot = sum(offered);
+  return { unit: last.duid, station: last.station || null, company: last.company || null, region: REGIONS[RID[last.region]] || last.region || null,
+    fuel: FUEL_NAMES[last.fuel] || last.fuel || null, kind: last.type || null, months_counted: list.length,
+    energy_mwh: energy, consumed_mwh: consumed,
+    ran_pct: one ? last.ran_pct : r1(w((u) => u.ran_pct, (x) => x.disp)), consumed_pct: one ? last.consumed_pct : r1(w((u) => u.consumed_pct, (x) => x.disp)),
+    capacity_mw: last.capacity_mw == null ? null : last.capacity_mw,
+    capacity_factor_pct: one ? last.capacity_factor_pct : r1(w((u) => u.capacity_factor_pct, (x) => x.disp)),
+    avg_price_received: one ? last.avg_price_received : r2(w((u) => u.avg_price_received, (x) => x.u.energy_mwh)),
+    avg_price_paid: one ? last.avg_price_paid : r2(w((u) => u.avg_price_paid, (x) => x.u.consumed_mwh)),
+    revenue: sum(list.map((x) => x.u.revenue)), offered_mw_by_range: offered, mw_offered_below_zero: offered[0],
+    share_offered_below_zero_pct: tot ? r1((100 * offered[0]) / tot) : null };
+}
+
+tool("rank_units", "Units ranked",
+  "Every unit in a region, several regions or the whole NEM (the default), ranked by what you choose over a month or up to 12 months: "
+  + "energy dispatched (the default), energy consumed, registered capacity, capacity factor, share or MW offered below $0, estimated "
+  + "market revenue, average price received, or how often it ran. Every unit is listed with every figure (station, company, fuel, energy, "
+  + "how often it ran, capacity, capacity factor, average price received and paid, revenue, and MW offered in each price range), paged "
+  + "(the first page in full, how many pages there are, and the page to ask for next); filters for fuel and kind. Coal, gas, hydro, wind "
+  + "farms, solar farms, batteries and loads are all included. From July 2009 (AEMO's monthly archive has no final bids for March 2021 to "
+  + "July 2024); the newest month so far is included.",
+  { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+    month: { type: "string", description: "Optional: one month, YYYY-MM (or use from and to). Defaults to the newest on hand." },
+    from: { type: "string", description: "Optional: the first month, YYYY-MM." },
+    to: { type: "string", description: "Optional: the last month, YYYY-MM, at most 12 months after from. Defaults to from." },
+    by: { type: "string", enum: Object.keys(RANK_BY), description: "Optional: what to rank by. Defaults to energy." },
+    order: { type: "string", enum: ["highest_first", "lowest_first"], description: "Optional: highest_first (the default) or lowest_first." },
+    fuel: { type: "string", description: "Optional: only one fuel: coal, gas, hydro, wind, solar, battery or other." },
+    kind: { type: "string", description: "Optional: only generators, loads or bidirectional units (batteries)." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  [], async (env, args, seen) => {
+    const ix = await read(env, "bids/stats/index.json", seen);
+    const on = (ix && ix.months) || [];
+    const newest = on[on.length - 1];
+    let m0 = args.month || args.from, m1 = args.month || args.to || args.from;
+    if (!m0) { m0 = newest; m1 = newest; }
+    if (!isMonth(m0) || !isMonth(m1)) throw new AskError("Give month, from and to as YYYY-MM.");
+    if (m1 < m0) throw new AskError("from is after to: give from no later than to.");
+    const asked = monthsFrom(m0, m1);
+    if (asked.length > RANK_MONTHS) throw new AskError(`A ranking adds up at most ${RANK_MONTHS} months in one answer: ask for a year or less (for example from 2025-01 to 2025-12).`);
+    const months = asked.filter((m) => on.includes(m));
+    const inGap = asked.filter((m) => !on.includes(m) && m >= BID_GAP[0] && m <= BID_GAP[1]);
+    if (!months.length) throw new AskError(inGap.length ? `AEMO's monthly archive has no final bids for March 2021 to July 2024, so there are no unit figures for ${m0}${m1 !== m0 ? ` to ${m1}` : ""}.`
+      : `No unit figures for ${m0}${m1 !== m0 ? ` to ${m1}` : ""}: they run from July 2009 to ${newest || "the newest month"}.`);
+    const regs = regionList(args.region);
+    const ids = new Set(REGION_IDS.filter((k) => regs.includes(RID[k])));
+    const fuel = args.fuel ? FUEL_KEYS[String(args.fuel).toLowerCase()] : null;
+    if (args.fuel && !fuel) throw new AskError(`Unknown fuel "${args.fuel}". Use one of: coal, gas, hydro, wind, solar, battery, other.`);
+    const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/s$/, "")] : null;
+    if (args.kind && !kind) throw new AskError(`Unknown kind "${args.kind}". Use one of: generator, load, bidirectional.`);
+    const by = args.by || "energy", field = RANK_BY[by], low = args.order === "lowest_first", page = Math.max(1, args.page || 1);
+    const docs = await Promise.all(months.map((m) => read(env, `bids/stats/${m}.json`, seen)));
+    const per = new Map(), covers = [];
+    docs.forEach((d, k) => {
+      if (!d || !d.units) return;
+      covers.push({ month: months[k], dispatch_to: d.dispatch_to || null, offers_to: d.offers_to || null });
+      const disp = intervalsTo(d.first_day, d.dispatch_to), offers = intervalsTo(d.first_day, d.offers_to);
+      d.units.forEach((u) => {
+        if (!ids.has(u.region) || (fuel && u.fuel !== fuel) || (kind && u.type !== kind)) return;
+        if (!per.has(u.duid)) per.set(u.duid, []);
+        per.get(u.duid).push({ u, disp, offers });
+      });
+    });
+    const rows = [...per.values()].map(rankUnit);
+    rows.sort((a, b) => {
+      const x = a[field], y = b[field];
+      if (x == null || y == null) return x == null && y == null ? (a.unit < b.unit ? -1 : 1) : x == null ? 1 : -1;  // no figure: last
+      return x === y ? (a.unit < b.unit ? -1 : 1) : low ? x - y : y - x;
+    });
+    rows.forEach((r, i) => { r.rank = i + 1; });
+    const pages = Math.max(1, Math.ceil(rows.length / RANK_ROWS_PER_PAGE));
+    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
+    const mine = rows.slice((page - 1) * RANK_ROWS_PER_PAGE, page * RANK_ROWS_PER_PAGE).map((r) => ({ rank: r.rank, ...r }));
+    const notes = [];
+    if (inGap.length) notes.push(`AEMO's monthly archive has no final bids for March 2021 to July 2024, so ${inGap.length === 1 ? inGap[0] : `${inGap.length} of the months asked`} ${inGap.length === 1 ? "isn't" : "aren't"} counted.`);
+    const part = covers.filter((c) => c.dispatch_to && c.dispatch_to < `${monthAfter(c.month)}-01T00:00`);
+    if (part.length) notes.push(`${part.map((c) => c.month).join(", ")} so far: to ${part.map((c) => c.dispatch_to.replace("T", " ")).join(", ")} (NEM time).`);
+    return {
+      answer: { regions: regs.map((r) => REGIONS[r]), from: months[0], to: months[months.length - 1], months: covers, by, order: low ? "lowest_first" : "highest_first",
+        ...(fuel ? { fuel: FUEL_NAMES[fuel] } : {}), ...(kind ? { kind } : {}), units_ranked: rows.length, page, pages, next_page: page < pages ? page + 1 : null,
+        price_ranges: (ix && ix.ranges) || null, rows: mine, ...(notes.length ? { notes } : {}) },
+      definitions: {
+        regions: "the regions asked, in the usual order", from: "first month counted", to: "last month counted",
+        months: "each month counted, with how far its dispatch figures and its offers go (NEM time)", by: "what the units are ranked by",
+        order: "highest_first or lowest_first", units_ranked: "how many units the whole ranking holds", rank: "the unit's place in the ranking, from 1; units with the same figure are in unit-code order, and units with no figure for it come last",
+        page: "this page, from 1", pages: "how many pages the whole ranking takes", next_page: "the page to ask for next, or null on the last page",
+        unit: "AEMO's unit code (DUID)", station: "the station's name, as AEMO registers it", company: "the participant AEMO lists for the unit at the end of the newest month counted, which may trade the unit for its owners",
+        region: "the unit's region", fuel: "the fuel group the unit is counted under", kind: "AEMO's unit type: GENERATOR, LOAD or BIDIRECTIONAL (most batteries)",
+        months_counted: "months counted for the unit", energy_mwh: "energy dispatched: dispatch targets above zero, a twelfth of an hour an interval, MWh",
+        consumed_mwh: "energy consumed: dispatch targets below zero, MWh", ran_pct: "share of the 5-minute intervals with a dispatch target of 1 MW or more, %",
+        consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW",
+        capacity_factor_pct: "energy dispatched over registered capacity for every hour counted, %",
+        avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", avg_price_paid: "the same for energy consumed, $/MWh",
+        revenue: "estimated market revenue: dispatch target times the regional price (before 1 October 2021, the half-hourly trading price), energy only, before loss factors, fees, frequency-service income and contracts; not a company's income, $",
+        offered_mw_by_range: "average MW offered to generate in each price range (price_ranges, in order) over every interval counted, up to the maximum availability, cheapest first; none offered counts as zero",
+        mw_offered_below_zero: "average MW offered below $0", share_offered_below_zero_pct: "share of the MW offered that was offered below $0, %",
+        price_ranges: "the price ranges of offered_mw_by_range, in order", notes: "what the months counted leave out",
+      },
+      words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
+      page: `${SITE_URL}/bids`,
+    };
+  });
+
 const SETTER_GROUPS = ["coal", "gas", "hydro", "other", "battery", "wind", "solar", "basslink", "charging", "loads"];
 const SETTER_NAMES = { ...FUEL_NAMES, basslink: "Basslink", charging: "Charging and pumping", loads: "Other loads" };
 const B32 = "0123456789abcdefghijklmnopqrstuv";
