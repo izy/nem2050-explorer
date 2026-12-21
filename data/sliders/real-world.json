@@ -1,10 +1,20 @@
 {
- "about": "Real-world marks on the slider page: where the reality check (data/assumptions/reality-check.json) has a record in the slider's own units. Each mark's words are that card's record line, read at build time; the value is the record's figure in the slider's units, with the reason here. No mark where the reality check has no record in those units: the discount rate (the regulator's 5.88% for transmission is before inflation, CSIRO's 7% after, and power stations have no public record) and solar, wind and battery build costs (2050 costs are a forecast). Same neutral style for every mark. Rule: a mark that names a figure sits only where the slider can reach that exact position, and on the slider's own basis; the page leaves out a mark it cannot reach (scripts/slider_estimate.py shown_marks).",
+ "about": "Real-world marks on the slider page. Each names a record in the reality check (data/assumptions/reality-check.json), by its \"what\", on the mark's card or on source_card, and opens that record's link (or link, here). The label is short; the reason is here. Rule: a mark that names a figure sits only where the slider can reach that exact position, and on the slider's own basis; the page leaves out a mark it cannot reach (scripts/slider_estimate.py shown_marks). A carbon mark waits for a stored run at exactly that price (needs), and adds that price as a stop. A pinned mark names no position: today's solar, wind and battery costs are above the slider's highest 2050 setting. No mark for VNI West: the record has interconnectors at 1.12 times, which this slider can't reach (steps of 0.05) and which isn't on its basis (it scales zone lines and interconnectors together). The AER's 5.88% stays in the card's words: it is for transmission, and before inflation. The weather marks come from our own runs of all 15 years, so they open the weather card.",
  "marks": [
+  {
+   "slider": "sl-rate",
+   "card": "C05",
+   "record": "Market estimates of the cost of finance for new power stations and storage, for AEMO's 2026 ISP",
+   "label": "Mkt est. 7–8.5%",
+   "from": 7.0,
+   "to": 8.5,
+   "why": "Oxford Economics Australia's estimates for AEMO's 2026 plan (December 2024, from a survey of market participants), real and before tax like CSIRO's 7%: solar 7.0%, onshore wind 7.5%, batteries 8.0%, pumped hydro 8.5%. Gas plants are higher (open-cycle 9.0%, combined-cycle 10.5%). These are estimates, not deals: projects don't publish what they pay."
+  },
   {
    "slider": "sl-gas",
    "card": "C13",
-   "label": "Contracts since 2022-23",
+   "record": "East coast long-term gas contract prices",
+   "label": "Contracts $12–15",
    "from": 12,
    "to": 15,
    "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC)."
@@ -14,42 +24,115 @@
    "card": "C04",
    "label": "Real-world lives",
    "step": "by_record",
-   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal and gas off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%)."
+   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal and gas off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%).",
+   "record": "Thermal (coal and gas) plants worldwide"
   },
   {
    "slider": "sl-emis",
    "card": "C20",
    "label": "Today: targets",
    "at": 0,
-   "why": "Australia steers its grid with targets, not a carbon price, as CSIRO's fixed share does."
+   "why": "Australia steers its grid with targets, not a carbon price, as CSIRO's fixed share does.",
+   "record": "How Australia sets electricity policy"
+  },
+  {
+   "slider": "sl-emis",
+   "card": "C20",
+   "record": "Australian carbon credit units (generic), spot price",
+   "label": "ACCU $38",
+   "carbon": 38,
+   "needs": [
+    "C20:price_38"
+   ],
+   "why": "Generic Australian carbon credit units traded at about $38 a tonne on 15 December 2026. They are offsets big emitters buy under the Safeguard Mechanism, not a price on power stations."
+  },
+  {
+   "slider": "sl-emis",
+   "card": "C20",
+   "record": "EU emissions allowances, December 2026 contract",
+   "label": "EU $139",
+   "carbon": 139,
+   "needs": [
+    "C20:price_139"
+   ],
+   "why": "EU emissions allowances were about €84 a tonne in mid-December 2026, about $139 at $1.66 a euro (RBA, 11 December). The EU price applies to power stations directly."
+  },
+  {
+   "slider": "sl-nuc",
+   "card": "C01",
+   "record": "Vogtle 3 and 4, USA (first AP1000s built in the US), 2,234 MW, finished 2023-24",
+   "label": "like Vogtle",
+   "step": "high",
+   "why": "Vogtle 3 and 4, the first AP1000s built in the US, cost about US$35 billion against US$14 billion when approved."
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UAE $9.1k",
+   "at": 9100,
+   "why": "Barakah, UAE: the overnight prime contract of 2009, about A$5,800 per kW at today's exchange rate, restated in 2026 money (US consumer prices): about A$9,100. Overnight is the slider's basis: CSIRO's cost leaves out interest during construction, which the model adds.",
+   "source_card": "C01",
+   "record": "Barakah, UAE (the country's first plant, Korean APR-1400 design), 4 × 1,345 MW, finished 2020-24"
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "US $25k",
+   "at": 25000,
+   "why": "Vogtle 3 and 4, USA: about US$15,000 per kW overnight in 2024 dollars (Georgia Power's figures, owner's cost included, financing left out), about A$25,000 in 2026 money. Hinkley Point C in the UK is dearer, about A$31,000 in 2026 money, but that is the owner's estimate during construction, not a final cost.",
+   "source_card": "C01",
+   "record": "Vogtle 3 and 4, USA: overnight cost"
+  },
+  {
+   "slider": "sl-nuccost",
+   "card": "C02",
+   "label": "UK $31k est.",
+   "at": 31000,
+   "why": "Hinkley Point C, UK: £35 billion in 2015 money, construction only (before financing, the slider's basis). It is the owner's estimate during construction (EDF, February 2026), not a final cost. About A$31,000 per kW in 2026 money (UK consumer prices since 2015).",
+   "source_card": "C01",
+   "record": "Hinkley Point C, UK (first EPRs in the UK), 3,260 MW, under construction"
   },
   {
    "slider": "sl-tx",
    "card": "C11",
-   "label": "Zone record",
+   "label": "CWO REZ 2×",
    "at": 2.0,
-   "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like. This slider scales zone lines and interconnectors together, so at x2.0 the cost is +5.6%; the record has zone lines at 2.0 times and interconnectors at 1.12 times (VNI West), which gives +5.0% (C11 rez_record)."
+   "why": "Central-West Orana, NSW's first renewable energy zone with a contract price: about twice CSIRO's figure, like for like. This slider scales zone lines and interconnectors together.",
+   "record": "Central-West Orana renewable energy zone, NSW: the first zone with a contract price"
   },
   {
-   "slider": "sl-nuccost",
-   "card": "C02",
-   "label": "UAE $9,100, overnight, 2026 money",
-   "at": 9100,
-   "why": "Barakah, UAE: the overnight prime contract of 2009, about A$5,800 per kW at today's exchange rate, restated in 2026 money (US consumer prices): about A$9,100. Overnight is the slider's basis: CSIRO's cost leaves out interest during construction, which the model adds."
+   "slider": "sl-ren",
+   "card": "C12",
+   "record": "Today's build costs in GenCost's own draft",
+   "label": "Today: above max",
+   "pin": "end",
+   "why": "In GenCost's own draft, solar costs $1,641 and onshore wind $3,365 a kW today, and 2-hour batteries $521 a kWh. The highest 2050 setting here is solar $1,092, wind $2,464 and batteries $358, so every setting assumes costs fall from today."
   },
   {
-   "slider": "sl-nuccost",
-   "card": "C02",
-   "label": "US $25,000, overnight, 2026 money",
-   "at": 25000,
-   "why": "Vogtle 3 and 4, USA: about US$15,000 per kW overnight in 2024 dollars (Georgia Power's figures, owner's cost included, financing left out), about A$25,000 in 2026 money. Hinkley Point C in the UK is dearer, about A$31,000 in 2026 money, but that is the owner's estimate during construction, not a final cost."
+   "slider": "sl-wind",
+   "card": "C19",
+   "record": "Large wind and solar built in 2025, and large wind built each year from 2020 (annual report)",
+   "label": "Avg 2021–25",
+   "at": 2,
+   "why": "Wind farms went up at about 1.25 GW a year on average from 2021 to 2025 (Clean Energy Council)."
   },
   {
-   "slider": "sl-nuccost",
-   "card": "C02",
-   "label": "UK $31,000, owner's estimate, overnight, 2026 money",
-   "at": 31000,
-   "why": "Hinkley Point C, UK: £35 billion in 2015 money, construction only (before financing, the slider's basis). It is the owner's estimate during construction (EDF, February 2026), not a final cost. About A$31,000 per kW in 2026 money (UK consumer prices since 2015)."
+   "slider": "sl-weather",
+   "card": "C08",
+   "record": "Observed weather and demand, 2011 to 2025, in CSIRO's own data",
+   "label": "Median: 2012",
+   "at": 1,
+   "link": "./#a-C08",
+   "why": "From our runs of all 15 weather years: CSIRO's 2011 is the costliest, and 2012 is the median year, 2.8% cheaper."
+  },
+  {
+   "slider": "sl-weather",
+   "card": "C08",
+   "record": "Observed weather and demand, 2011 to 2025, in CSIRO's own data",
+   "label": "Easiest: 2019",
+   "at": 8,
+   "link": "./#a-C08",
+   "why": "From our runs of all 15 weather years: 2019 is the easiest, 5.4% cheaper than CSIRO's 2011."
   }
  ],
  "held": {

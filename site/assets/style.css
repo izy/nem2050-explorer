@@ -449,6 +449,12 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .sl-real:hover, .sl-real:focus-visible { color: var(--text-primary); border-style: solid; }
 .sl-real::before { content: ""; position: absolute; left: var(--tick, 50%); top: calc(-9px - var(--lift, 0px)); height: calc(8px + var(--lift, 0px)); border-left: 1px dashed var(--text-secondary); }
 .sl-band { position: absolute; top: 19px; height: 4px; background: var(--text-secondary); opacity: .35; }
+/* A pinned mark names no position: it sits at the right end, past the slider's reach, with no tick. */
+.sl-real-pin { left: auto; right: 0; transform: none; }
+.sl-real-pin::before { display: none; }
+/* A real-world word on one of the buttons, e.g. "(like Vogtle)". */
+.sl-real-word { color: var(--text-secondary); text-decoration: underline dashed; text-underline-offset: 3px; font-weight: 400; }
+.sl-real-word:hover, .sl-real-word:focus-visible { color: var(--text-primary); text-decoration-style: solid; }
 .sl-mix { margin: 18px 0 14px; }
 .sl-mixbar { display: flex; gap: 2px; height: 18px; margin: 8px 0 6px; }
 .sl-seg { height: 100%; border-radius: 3px; }
