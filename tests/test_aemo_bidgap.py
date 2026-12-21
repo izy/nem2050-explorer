@@ -24,6 +24,10 @@ REV_DAY = ["DUID", "BIDTYPE", "SETTLEMENTDATE", "OFFERDATE", "VERSIONNO", "PARTI
            *bidgap.PRICES, "MINIMUMLOAD", "T1", "T2", "T3", "T4", "NORMALSTATUS", "LASTCHANGED", "MR_FACTOR", "ENTRYTYPE"]
 REV_PER = ["DUID", "BIDTYPE", "SETTLEMENTDATE", "OFFERDATE", "PERIODID", "VERSIONNO", "MAXAVAIL", "FIXEDLOAD", "ROCUP", "ROCDOWN",
            "ENABLEMENTMIN", "ENABLEMENTMAX", "LOWBREAKPOINT", "HIGHBREAKPOINT", *bidgap.BANDS, "LASTCHANGED", "PASAAVAILABILITY", "MR_CAPACITY"]
+# AEMO's newer layout, filed under the BIDPEROFFER name from March 2021: 288 periods always, its own month's days, not in order.
+NEW_PER = ["DUID", "BIDTYPE", "TRADINGDATE", "OFFERDATETIME", "PERIODID", "MAXAVAIL", "FIXEDLOAD", "RAMPUPRATE", "RAMPDOWNRATE",
+           "ENABLEMENTMIN", "ENABLEMENTMAX", "LOWBREAKPOINT", "HIGHBREAKPOINT", *bidgap.BANDS, "PASAAVAILABILITY"]
+NEW_LAYOUT_FROM = date(2021, 3, 1)
 
 
 def q(v):
@@ -46,6 +50,10 @@ class World:
 
     def periods(self, d):
         return 288 if d >= self.five else 48
+
+    def version_periods(self, v):
+        """A revision's periods as the rebuild reads it: AEMO's newer layout (its own month from March 2021) has 288."""
+        return 288 if v[2] >= NEW_LAYOUT_FROM or v[2] >= self.five else 48
 
     def add(self, duid, bidtype, d, offer, reason, mw):
         self.v.append((duid, bidtype, d, offer, reason, mw))
@@ -70,7 +78,7 @@ class World:
     def month_rows(self, month):
         first, last = bidgap.month_days(month)
         nxt = last + timedelta(days=1)
-        day, per = [], []
+        day, per, new = [], [], []
         for duid, bt, d, offer, reason, mw in sorted(self.v, key=lambda x: (x[0], x[1], x[2], x[3])):
             base = {"DUID": duid, "BIDTYPE": bt, "SETTLEMENTDATE": d.strftime(TS), "OFFERDATE": offer.strftime(TS), "VERSIONNO": 1,
                     "PARTICIPANTID": "P1", "DAILYENERGYCONSTRAINT": 0, "REBIDEXPLANATION": reason, "MINIMUMLOAD": 0, "T1": 0, "T2": 0,
@@ -78,6 +86,15 @@ class World:
             base.update({f"PRICEBAND{i}": 10 * i for i in range(1, 11)})
             if first <= d <= last:
                 day.append(base)
+            if first >= NEW_LAYOUT_FROM:
+                if first <= d <= last:
+                    for p in range(1, 289):
+                        r = {"DUID": duid, "BIDTYPE": bt, "TRADINGDATE": d.strftime(TS), "OFFERDATETIME": offer.strftime(TS), "PERIODID": p,
+                             "MAXAVAIL": mw(p), "FIXEDLOAD": 0, "RAMPUPRATE": 3, "RAMPDOWNRATE": 3, "ENABLEMENTMIN": 0, "ENABLEMENTMAX": 0,
+                             "LOWBREAKPOINT": 0, "HIGHBREAKPOINT": 0, "PASAAVAILABILITY": mw(p)}
+                        r.update({f"BANDAVAIL{i}": (mw(p) if i == 1 else 0) for i in range(1, 11)})
+                        new.append(r)
+                continue
             # AEMO files a trading day's per-period revisions in the month before it ends: days 2 to the next month's 1st.
             if first + timedelta(days=1) <= d <= nxt:
                 for p in range(1, self.periods(d) + 1):
@@ -86,7 +103,9 @@ class World:
                          "LOWBREAKPOINT": 0, "HIGHBREAKPOINT": 0, "LASTCHANGED": offer.strftime(TS), "PASAAVAILABILITY": mw(p), "MR_CAPACITY": 0}
                     r.update({f"BANDAVAIL{i}": (mw(p) if i == 1 else 0) for i in range(1, 11)})
                     per.append(r)
-        return day, per
+        # The newer layout's revisions come in no useful order (here: reversed, each revision's periods reversed too).
+        new.reverse()
+        return day, per, new
 
     def finals(self, month):
         first, last = bidgap.month_days(month)
@@ -98,8 +117,8 @@ class World:
                     v = self.in_force(duid, bt, d, i)
                     if v is None:
                         continue
-                    pid = i if d >= self.five else (i + 5) // 6
-                    vp = (i + 5) // 6 if v[2] < self.five else pid   # a half-hourly offer read for a five-minute day: its half-hour
+                    vp = i if self.version_periods(v) == 288 else (i + 5) // 6   # the revision's own period
+                    pid = vp
                     e = datetime(d.year, d.month, d.day, 4) + timedelta(minutes=5 * i)
                     fper.append({"SETTLEMENTDATE": d.strftime(TS), "DUID": duid, "BIDTYPE": bt, "BIDSETTLEMENTDATE": v[2].strftime(TS),
                                  "OFFERDATE": v[3].strftime(TS), "PERIODID": pid, "VERSIONNO": 1, "MAXAVAIL": v[5](vp), "FIXEDLOAD": 0,
@@ -116,9 +135,10 @@ class World:
         return fday, fper
 
     def files(self, month, with_finals):
-        day, per = self.month_rows(month)
+        day, per, new = self.month_rows(month)
         out = {"BIDDAYOFFER": aemo_text("OFFER", "BIDDAYOFFER", 2, REV_DAY, day),
-               "BIDPEROFFER": aemo_text("OFFER", "BIDPEROFFER", 1, REV_PER, per)}
+               "BIDPEROFFER": (aemo_text("OFFER", "BIDOFFERPERIOD", 1, NEW_PER, new) if new
+                               else aemo_text("OFFER", "BIDPEROFFER", 1, REV_PER, per))}
         if with_finals:
             fday, fper = self.finals(month)
             out["BIDDAYOFFER_D"] = aemo_text("BID", "BIDDAYOFFER_D", 2, bidgap.DAY_COLS, fday)
@@ -235,8 +255,14 @@ class BidGapChain(unittest.TestCase):
         rev = con.execute(f"""SELECT count(*), count(PERIODS), count(*) FILTER (WHERE REBIDEXPLANATION = 'PLANT TRIP' AND INTERVALS_CHANGED > 0)
             FROM read_parquet('{st}/parquet/BIDREVISIONS/*/month=2021-03/*.parquet')""").fetchone()
         n = len([v for v in world.v if v[2].strftime("%Y-%m") == "2021-03"])
-        self.assertEqual(rev[:2], (n, n))
-        self.assertGreater(rev[2], 0)
+        n1 = len([v for v in world.v if v[2] == date(2021, 3, 1)])
+        self.assertEqual(rev[:2], (n, n1), "the newer layout isn't in order: summaries only for the first day (from the older layout's carry)")
+        self.assertIn("left out", recs["2021-03"]["period_summaries"])
+        feb = con.execute(f"""SELECT count(*), count(PERIODS), count(*) FILTER (WHERE REBIDEXPLANATION = 'PLANT TRIP' AND INTERVALS_CHANGED > 0)
+            FROM read_parquet('{st}/parquet/BIDREVISIONS/*/month=2021-02/*.parquet')""").fetchone()
+        nf = len([v for v in world.v if v[2].strftime("%Y-%m") == "2021-02"])
+        self.assertEqual(feb[:2], (nf, nf), "AEMO's older layout, in order: every revision summarised (the first day from the carry)")
+        self.assertGreater(feb[2], 0)
         self.assertEqual(recs["2021-03"]["rebuilt"]["per_missing"], 0)
         self.assertGreater(recs["2021-03"]["rebuilt"]["per_by_source"].get("state", 0), 0)   # U2, carried from January
 
@@ -266,7 +292,7 @@ class BidStream(unittest.TestCase):
         open(os.path.join(d, "w.tsv"), "w").close()
         p = subprocess.run([prog, "BIDPEROFFER", os.path.join(d, "w.tsv"), os.path.join(d, "r.csv"), os.path.join(d, "v.tsv")],
                            input=text, capture_output=True)
-        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.returncode, 0)
         self.assertEqual(json.loads(p.stdout)["order_breaks"], 1)
 
     def test_modes(self):

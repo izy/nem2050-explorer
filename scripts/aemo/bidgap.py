@@ -39,8 +39,11 @@ from datetime import date, datetime, timedelta, timezone
 from . import aemocsv, monthly, nemweb
 
 DAY_REV = "BIDDAYOFFER"
-PER_REV = "BIDPEROFFER"            # per-period revisions to July 2024
-PER_REV_NEW = "BIDOFFERPERIOD"     # from August 2024
+PER_REV = "BIDPEROFFER"            # per-period revisions to July 2024 (the file's name)
+PER_REV_NEW = "BIDOFFERPERIOD"     # from August 2024 (the file's name; inside the BIDPEROFFER files from March 2021 too)
+PER_TABLES = f"{PER_REV},{PER_REV_NEW}"   # the table names inside those files
+# AEMO's newer per-period layout (BIDOFFERPERIOD, from March 2021): its columns under the names the store uses.
+NEW_LAYOUT = {"TRADINGDATE": "SETTLEMENTDATE", "OFFERDATETIME": "OFFERDATE", "RAMPUPRATE": "ROCUP", "RAMPDOWNRATE": "ROCDOWN"}
 FINAL_DAY, FINAL_PER = "BIDDAYOFFER_D", "BIDPEROFFER_D"
 GAP = ("2021-03", "2024-07")
 FIVE_MINUTE_FROM = date(2021, 10, 1)   # trading days from this one have 288 five-minute periods (48 half-hours before)
@@ -187,7 +190,7 @@ def stream_per(month: str, wanted: str, tmp: str, program: str, fetch=None, fetc
     rows_out, vers_out = os.path.join(tmp, f"kept-{month}.csv"), os.path.join(tmp, f"versions-{month}.tsv")
     if not srcs:
         return {"parts": 0, "rows_path": None, "versions_path": None}
-    proc = subprocess.Popen([program, table, wanted, rows_out, vers_out], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    proc = subprocess.Popen([program, PER_TABLES, wanted, rows_out, vers_out], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     got: dict = {}
 
     def get(i):
@@ -283,8 +286,10 @@ def keyed_periods(con, rel_sql: str, name: str, cols: list[str]) -> None:
 
 def read_kept(con, path: str, name: str) -> list[str]:
     src = f"read_csv({_q(path)}, header=true, all_varchar=true, quote='\"', escape='\"', strict_mode=false, null_padding=true)"
-    cols = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
-    keyed_periods(con, src, name, cols)
+    raw = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
+    sel = ", ".join(f'"{c}" AS "{NEW_LAYOUT.get(c, c)}"' for c in raw)
+    cols = [NEW_LAYOUT.get(c, c) for c in raw]
+    keyed_periods(con, f"(SELECT {sel} FROM {src})", name, cols)
     return cols
 
 
@@ -381,8 +386,10 @@ def write_wanted(con, month: str, path: str, chosen_from: date | None = None) ->
     first day (all periods, for the carry)."""
     first, last = month_days(month)
     nxt = last + timedelta(days=1)
-    words = ", ".join(f"bit_or(CASE WHEN (pid - 1) // 64 = {w} THEN CAST(1 AS UBIGINT) << ((pid - 1) % 64) ELSE CAST(0 AS UBIGINT) END)"
-                      for w in range(5))
+    # Each chosen interval wants its 5-minute period and its half-hour: a revision has 288 periods (five-minute bids,
+    # and AEMO's newer layout from March 2021) or 48 (half-hours), which isn't known until the stream is read.
+    bit = lambda e, w: f"CASE WHEN ({e} - 1) // 64 = {w} THEN CAST(1 AS UBIGINT) << (({e} - 1) % 64) ELSE CAST(0 AS UBIGINT) END"
+    words = ", ".join(f"bit_or({bit('idx', w)} | {bit('((idx + 5) // 6)', w)})" for w in range(5))
     where = f" AND d >= DATE '{chosen_from}'" if chosen_from else ""
     con.execute(f"""CREATE OR REPLACE TABLE wanted AS
         SELECT k, day_txt_c AS day_txt, offer_txt_c AS offer_txt, concat_ws(',', {words}) AS mask
@@ -397,10 +404,15 @@ def write_wanted(con, month: str, path: str, chosen_from: date | None = None) ->
 
 def make_pool(con) -> None:
     """Every per-period row to hand: the stream's, the carried first day's and the carried latest offers'."""
-    con.execute("""CREATE OR REPLACE TABLE pool AS SELECT * FROM (
-        SELECT * FROM kept UNION ALL BY NAME SELECT * FROM carry_day1_per UNION ALL BY NAME SELECT * FROM carry_state_per)
+    # A revision's rows come from one source only, the stream's before the carried ones: a month's first day can be
+    # in two files, in the month before's layout (48 half-hours) and its own (288 five-minute periods).
+    con.execute("""CREATE OR REPLACE TABLE pool AS SELECT * EXCLUDE (__src) FROM (
+        SELECT *, 1 AS __src FROM kept UNION ALL BY NAME SELECT *, 2 AS __src FROM carry_day1_per
+        UNION ALL BY NAME SELECT *, 3 AS __src FROM carry_state_per)
         WHERE pid IS NOT NULL
-        QUALIFY row_number() OVER (PARTITION BY k, bday, offer_txt, pid) = 1""")
+        QUALIFY __src = min(__src) OVER (PARTITION BY k, bday, offer_txt)
+            AND row_number() OVER (PARTITION BY k, bday, offer_txt, pid ORDER BY __src) = 1""")
+    con.execute("CREATE OR REPLACE TABLE vperiods AS SELECT k, bday, offer_txt, max(pid) AS vmax FROM pool GROUP BY ALL")
 
 
 def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None = None) -> dict:
@@ -417,7 +429,7 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
         elif c == "OFFERDATE":
             p_sel.append("c.offer_txt_c AS OFFERDATE")
         elif c == "PERIODID":
-            p_sel.append("CAST(c.pid AS VARCHAR) AS PERIODID")
+            p_sel.append("CAST(c.lp AS VARCHAR) AS PERIODID")
         elif c == "INTERVAL_DATETIME":
             p_sel.append(f"strftime(c.e, '{TS}') AS INTERVAL_DATETIME")
         elif c == "DIRECTION":
@@ -425,17 +437,17 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
         elif c in ("DUID", "BIDTYPE"):
             p_sel.append(f"split_part(c.k, '|', {1 if c == 'DUID' else 2}) AS {c}")
         elif c in pool_cols:
-            p_sel.append(f"coalesce(p.\"{c}\", q.\"{c}\") AS \"{c}\"")
+            p_sel.append(f"p.\"{c}\"")
         else:
             p_sel.append(f"NULL AS \"{c}\"")
-    # A carried half-hourly offer read for a five-minute day (only at the change on 1 October 2021): its half-hour.
-    con.execute(f"""CREATE OR REPLACE TABLE fin_per AS SELECT {', '.join(p_sel)}, (p.k IS NULL AND q.k IS NULL) AS __missing, c.src AS __src
-        FROM chosen c
-        LEFT JOIN pool p ON p.k = c.k AND p.bday = c.bday_c AND p.offer_txt = c.offer_txt_c AND p.pid = c.pid
-            AND NOT (c.d >= DATE '{FIVE_MINUTE_FROM}' AND c.bday_c < DATE '{FIVE_MINUTE_FROM}')
-        LEFT JOIN pool q ON c.d >= DATE '{FIVE_MINUTE_FROM}' AND c.bday_c < DATE '{FIVE_MINUTE_FROM}'
-            AND q.k = c.k AND q.bday = c.bday_c AND q.offer_txt = c.offer_txt_c AND q.pid = (c.idx + 5) // 6
-        WHERE c.d BETWEEN DATE '{first}' AND DATE '{last}'""")
+    # Each interval reads its revision's own period: the 5-minute one where the revision has 288 periods, else the
+    # half-hour (a half-hourly revision read for a five-minute day, as at the change on 1 October 2021, included).
+    con.execute(f"""CREATE OR REPLACE TABLE fin_per AS
+        WITH cl AS (SELECT c.*, CASE WHEN v.vmax > 48 THEN c.idx ELSE (c.idx + 5) // 6 END AS lp
+                    FROM chosen c LEFT JOIN vperiods v ON v.k = c.k AND v.bday = c.bday_c AND v.offer_txt = c.offer_txt_c
+                    WHERE c.d BETWEEN DATE '{first}' AND DATE '{last}')
+        SELECT {', '.join(p_sel)}, p.k IS NULL AS __missing, c.src AS __src
+        FROM cl c LEFT JOIN pool p ON p.k = c.k AND p.bday = c.bday_c AND p.offer_txt = c.offer_txt_c AND p.pid = c.lp""")
     day_cols = set(columns(con, "dayrows"))
     d_sel = []
     for c in dcols:
