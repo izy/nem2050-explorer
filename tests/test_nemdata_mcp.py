@@ -254,7 +254,8 @@ out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", para
 out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 13 }),
   order: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "18:00", end: "16:00" }),
   time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
-  missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }) };
+  missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }),
+  gap: await call("bid_stack", { region: "sa", date: "2022-06-13" }) };
 // A question the words alone rule out reads no file.
 const r1_ = reads;
 out.checkAnswer = await call("search", { query: "h" });
@@ -793,6 +794,8 @@ class Mcp(unittest.TestCase):
         self.assertIn("end must be later than start", e["order"])
         self.assertIn("HH:MM", e["time"])
         self.assertIn("No bid stack on hand for New South Wales on 2026-12-17", e["missing"])
+        self.assertIn("No bid stack yet for 2022-06-13", e["gap"])
+        self.assertIn("being rebuilt from AEMO's record of every bid and rebid", e["gap"])
         self.assertTrue(all(v["isError"] for v in self.r["stackErrors"].values()))
 
     def test_a_units_bids(self):
@@ -961,7 +964,7 @@ class Mcp(unittest.TestCase):
     def test_bid_gap_named(self):
         g = json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"]
         self.assertIn("except 1 month)", g)
-        self.assertIn("no final bids from March 2021 to July 2024", g)
+        self.assertIn("doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt", g)
 
     def test_server_timing(self):
         for k in ("timingCold", "timingWarm"):
