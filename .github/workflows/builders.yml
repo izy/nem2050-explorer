@@ -47,6 +47,10 @@ on:
       tag:
         description: "Optional label for the run's name (the batch workflow's tag)"
         default: ""
+      split_fossil:
+        description: "Build both with run_sem.py --split-fossil (the fossil-share band through two defined totals)"
+        type: boolean
+        default: false
   repository_dispatch:
     types: [builders]
 
@@ -248,8 +252,10 @@ jobs:
           SCENARIO: ${{ matrix.item.scenario }}
           TEST: ${{ matrix.item.test }}
           CASE: ${{ matrix.item.case }}
+          SPLIT_FOSSIL: ${{ inputs.split_fossil }}
         run: |
           extra=()
+          [[ "$SPLIT_FOSSIL" == true ]] && extra+=(--split-fossil)
           # run_sem.py checks each trace file's SHA-256 against its manifest when it loads it.
           [[ "$TEST" == C06 || "$TEST" == C19 ]] && export NEM_TRACES="$PWD/traces"
           [[ -n "$TEST" ]] && extra+=(--test "$TEST")

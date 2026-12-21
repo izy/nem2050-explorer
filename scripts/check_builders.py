@@ -7,7 +7,7 @@ files row by row and column by column with scripts/compare_lp.py, after mapping 
 and c<label> names to GAMS's names. Nothing is solved.
 
     python3 scripts/check_builders.py --gdx <DataUpLoad2050.gdx> [--scenario Ren70] --out <dir>
-        [--test T --case low] [--rtol 1e-9]
+        [--test T --case low] [--split-fossil] [--rtol 1e-9]
 
 Writes <dir>/pyomo/, <dir>/linopy/ (each with its LP and run record), <dir>/compare.json and
 <dir>/summary.md. Exit status 0 when the two LPs match, 1 when they differ.
@@ -35,6 +35,8 @@ def main() -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--test", help="a both-ways test case to apply to both builds (run_sem.py --test)")
     ap.add_argument("--case", help="the test's case, such as low or high")
+    ap.add_argument("--split-fossil", action="store_true",
+                    help="build both with run_sem.py --split-fossil (the fossil-share band through two defined totals)")
     ap.add_argument("--rtol", default="1e-9")
     args = ap.parse_args()
 
@@ -48,6 +50,8 @@ def main() -> int:
                "--scenario", args.scenario, "--out", str(dest), "--build-only", "--builder", builder]
         if args.test:
             cmd += ["--test", args.test] + (["--case", args.case] if args.case else [])
+        if args.split_fossil:
+            cmd.append("--split-fossil")
         run(cmd)
         records[builder] = json.loads((dest / "run-record.json").read_text())
 
