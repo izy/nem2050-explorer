@@ -18,13 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
     ("2026-12-19", "1.1.0", "Added /data/generation.json, which changes whenever a build writes files, so a program can tell at a glance whether anything has been rebuilt or corrected."),
     ("2026-12-19", "1.2.0", "Added /data/monthly/<region>.json: every month's prices for a region in one file, for questions over many months."),
     ("2026-12-19", "1.3.0", "/data/monthly/<region>.json gained exact (each month's sums in whole numbers, so any run of months adds up exactly as its days do) and newest_complete_day; it is rewritten by every build. /data/generation.json is kept at most a minute by the data site's own caches."),
+    ("2026-12-21", "1.4.0", "Added /data/bids/stack/<region>/<day>.json: every unit's bids, dispatch targets and the price for one region and day in one file, for a region's bid stack at any interval."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -66,6 +67,8 @@ FILES = [
      "bids (by direction: band prices per trading day, MW per band, availability); target (MW); price_file", "July 2009 (no final bids March 2021 to July 2024)", DAILY, "100 KB", True),
     ("Bids", "/data/bids/price/<region>/<month>.json", "/data/bids/price/sa/2026-11.json", "A region's 5-minute and trading prices for the month.",
      "price, trading_price ($/MWh); first_interval_end", "July 2009", DAILY, "50 KB", True),
+    ("Bids", "/data/bids/stack/<region>/<day>.json", "/data/bids/stack/sa/2026-12-15.json", "Every unit's bids and dispatch targets in a region for a day, with the price.",
+     "units (unit, station, company, fuel, kind, bids by direction: band prices per trading day, change points; target); price", "August 2024 (the days built)", DAILY, "250 KB", True),
     ("Bids", "/data/bids/stats/<month>.json", "/data/bids/stats/2026-11.json", "A month's energy dispatched, prices received and capacity offered, by unit and company.",
      "ranges; units; companies (energy_mwh, avg_price_received, offered_mw by range); offered_by_hour", "July 2009", DAILY, "300 KB", True),
     ("Bids", "/data/bids/stats/index.json", "/data/bids/stats/index.json", "The months on hand.", "months, ranges, newest_covers", "July 2009", DAILY, "1 KB", True),
