@@ -53,6 +53,7 @@ export const RELEASES = [
   ["1.10.0", "2026-12-21", "price_spikes: every 5-minute interval above a chosen level (default $300/MWh) over any period, one region, several or all five; each day above it with its highest price, the count and each interval's time and price, paged; the count of days above the level for the whole period"],
   ["1.10.1", "2026-12-21", "unit_bids: band prices are described as the unit offered them, before AEMO's loss factors (they were wrongly described as after them)"],
   ["1.11.0", "2026-12-21", "price_spikes pages filled to about 60 KB; interconnector_flows and power_flows take common names (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect) and name each interconnector; who_set_the_price detail: fuels (a year of all regions on one page); fuel_detail (AEMO's words for units outside the main fuel groups) in search, unit_bids, unit_history, rank_units, bid_stack and who_set_the_price; bid_stack says its targets cover only units that bid"],
+  ["1.11.1", "2026-12-21", "who_set_the_price detail: fuels gives each fuel's share and average price offered (share by hour stays with detail: monthly), so a year of all regions is about 40 KB"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1667,14 +1668,14 @@ tool("who_set_the_price", "Who set the price",
   + "5-minute interval's price-setting offers, each with its unit (station, company and fuel named once a page) and its offer price, paged "
   + "(the first page in full, how many pages there are, and the page to ask for next). detail: monthly gives, for each month and region and "
   + "the whole NEM, each fuel's share as the AER counts it, its share by hour of day and average price offered, and the intervals in which "
-  + "each unit and each company set the price (alphabetical, no ranking); detail: fuels gives the same without the units and companies, so "
-  + "a year of all regions fits on one page. Coal, gas, hydro, wind farms, solar farms, batteries and loads "
+  + "each unit and each company set the price (alphabetical, no ranking); detail: fuels gives each fuel's share and average price offered "
+  + "alone, so a year of all regions fits on one page. Coal, gas, hydro, wind farms, solar farms, batteries and loads "
   + "are all included. From July 2009, to the newest month AEMO has published (usually 2 to 6 weeks after a month ends).",
   { month: { type: "string", description: "Optional: one month, YYYY-MM (or use from and to). Defaults to the newest on hand." },
     from: { type: "string", description: "Optional: the first month, YYYY-MM." },
     to: { type: "string", description: "Optional: the last month, YYYY-MM. Defaults to from, or the newest on hand." },
     region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic, or all. Defaults to all." },
-    detail: { type: "string", enum: ["5min", "monthly", "fuels"], description: "Optional: 5min (the default) for every interval's price-setting offers, monthly for counts by fuel, unit and company, or fuels for the fuel counts alone." },
+    detail: { type: "string", enum: ["5min", "monthly", "fuels"], description: "Optional: 5min (the default) for every interval's price-setting offers, monthly for counts by fuel (with share by hour), unit and company, or fuels for each fuel's share and average price offered alone." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen) => {
     const ix = await read(env, "setters/index.json", seen);
@@ -1710,7 +1711,7 @@ tool("who_set_the_price", "Who set the price",
         return { month: m, region: id === "all" ? "the NEM" : REGIONS[RID[id]], intervals: g.intervals ?? null,
           share_pct: Object.fromEntries(Object.entries(g.share || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [name(k), v])),
           average_price_offered: Object.fromEntries(Object.entries(g.avg_offer || {}).map(([k, v]) => [name(k), v])),
-          share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])),
+          ...(fuelsOnly ? {} : { share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])) }),
           ...(g.units && !fuelsOnly ? { units: g.units, companies: g.companies } : {}),
           intervals_without_an_offer: g.no_offer ?? null, intervals_adjusted: g.adjusted ?? null, intervals_missing: g.missing ?? null };
       });
