@@ -165,5 +165,103 @@ class DevCode(unittest.TestCase):
         self.assertFalse(sv["started"], "no workflow started from development")
 
 
+class DevelopmentBucket(unittest.TestCase):
+    """The build's development target: reads take nemdata-site-dev's file first, else production's; every write and
+    deletion goes to the development bucket only."""
+
+    def test_overlay(self):
+        import os
+        import sys
+        import tempfile
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "scripts" / "display"))
+        import build
+        from aemo import r2
+        with tempfile.TemporaryDirectory() as t:
+            dev, prod = r2.LocalBucket(os.path.join(t, "dev")), r2.LocalBucket(os.path.join(t, "prod"))
+            prod.put_bytes("bids/units.json", b"prod")
+            prod.put_bytes("bids/stats/2025-01.json", b"stats")
+            dev.put_bytes("bids/units.json", b"dev")
+            o = build.Overlay(dev, prod)
+            self.assertEqual(o.get_bytes("bids/units.json"), b"dev")
+            self.assertEqual(o.get_bytes("bids/stats/2025-01.json"), b"stats")
+            self.assertEqual(sorted(o.list("bids/")), ["bids/stats/2025-01.json", "bids/units.json"])
+            o.put_bytes("bids/stats/2025-01.json", b"new")
+            self.assertEqual((prod.get_bytes("bids/stats/2025-01.json"), dev.get_bytes("bids/stats/2025-01.json")), (b"stats", b"new"))
+            o.delete(["bids/units.json"])
+            self.assertEqual(prod.get_bytes("bids/units.json"), b"prod", "production is never touched")
+            out = os.path.join(t, "x.json")
+            o.download("bids/units.json", out)
+            self.assertEqual(open(out, "rb").read(), b"prod")
+            os.environ["NEMDATA_TARGET"] = "elsewhere"
+            try:
+                with self.assertRaises(SystemExit):
+                    build.site_bucket("k", "s")
+            finally:
+                del os.environ["NEMDATA_TARGET"]
+
+    def test_a_development_build_uses_its_own_two_keys_and_never_productions_write_key(self):
+        import os
+        import sys
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "scripts" / "display"))
+        import build
+        from aemo import r2
+        made = []
+
+        class Fake:
+            def __init__(self, key, secret, account_id=None, bucket=None):
+                made.append((key, secret, bucket))
+                self.bucket = bucket
+        dev = {"NEMDATA_TARGET": "development", "R2_SITE_DEV_ACCESS_KEY_ID": "dk", "R2_SITE_DEV_SECRET_ACCESS_KEY": "ds",
+               "R2_SITE_READ_ACCESS_KEY_ID": "rk", "R2_SITE_READ_SECRET_ACCESS_KEY": "rs"}
+        with mock.patch.dict(os.environ, dev, clear=False), mock.patch.object(r2, "R2Bucket", Fake):
+            for k in ("R2_SITE_ACCESS_KEY_ID", "R2_SITE_SECRET_ACCESS_KEY"):
+                os.environ.pop(k, None)
+            self.assertEqual(build.site_keys(), ("", ""))
+            b = build.site_bucket(*build.site_keys())
+            self.assertEqual(made, [("dk", "ds", "nemdata-site-dev"), ("rk", "rs", "nemdata-site")], "writes with the development key, reads production with the read-only one")
+            self.assertEqual(b.bucket, "nemdata-site-dev")
+            os.environ["R2_SITE_ACCESS_KEY_ID"] = "production-write"
+            with self.assertRaises(SystemExit) as e:
+                build.site_keys()
+            self.assertIn("must not hold production's write key", str(e.exception))
+            del os.environ["R2_SITE_ACCESS_KEY_ID"]
+            del os.environ["R2_SITE_READ_SECRET_ACCESS_KEY"]
+            with self.assertRaises(SystemExit) as e:
+                build.site_bucket("", "")
+            self.assertIn("R2_SITE_READ_SECRET_ACCESS_KEY", str(e.exception))
+        with mock.patch.dict(os.environ, {"NEMDATA_TARGET": "production", "R2_SITE_ACCESS_KEY_ID": "pk", "R2_SITE_SECRET_ACCESS_KEY": "ps"}):
+            self.assertEqual(build.site_keys(), ("pk", "ps"), "production builds are unchanged")
+
+    def test_productions_file_list_before_and_after(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import display_snapshot as snap
+        before = snap.take(lambda: iter([("bids/units.json", "a", 10, "t1"), ("live/now.json", "x", 5, "t1"), ("day/sa/2026-12-19.json", "b", 7, "t1")]))
+        same = snap.take(lambda: iter([("bids/units.json", "a", 10, "t1"), ("live/now.json", "y", 6, "t2"), ("day/sa/2026-12-19.json", "b", 7, "t1")]))
+        self.assertTrue(snap.compare(before, same)["unchanged"], "live/ is rewritten every 5 minutes by the site itself and left out")
+        moved = snap.take(lambda: iter([("bids/units.json", "c", 11, "t3"), ("day/sa/2026-12-20.json", "d", 7, "t3")]))
+        r = snap.compare(before, moved)
+        self.assertFalse(r["unchanged"])
+        self.assertEqual((r["added"], r["removed"], r["changed"]), ([["day/sa/2026-12-20.json", "t3"]], ["day/sa/2026-12-19.json"], [["bids/units.json", "t3"]]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_development_generation_moves_with_either_bucket(self):
+        src = """
+import { devBucket } from "%s";
+const obj = (t) => ({ text: async () => t, body: t });
+const b = (files) => ({ get: async (k) => files[k] ? obj(files[k]) : null, head: async (k) => files[k] ? obj(files[k]) : null });
+const both = devBucket(b({ "generation.json": JSON.stringify({ generation: "p7" }) }), b({ "generation.json": JSON.stringify({ generation: "d2" }) }));
+const prodOnly = devBucket(b({ "generation.json": JSON.stringify({ generation: "p7" }) }), b({}));
+process.stdout.write(JSON.stringify({ both: JSON.parse(await (await both.get("generation.json")).text()).generation,
+  prod: JSON.parse(await (await prodOnly.get("generation.json")).text()).generation }));
+""" % (ROOT / "nemdata/src/dev.js").as_uri()
+        out = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), {"both": "p7+dev.d2", "prod": "p7"})
+
+
 if __name__ == "__main__":
     unittest.main()

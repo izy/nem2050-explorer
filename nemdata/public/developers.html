@@ -72,17 +72,24 @@
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
       <li><strong>To add it in Claude:</strong> Settings, then Connectors, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
-      <li><strong>Detail:</strong> every 5-minute interval by default; add <code>detail: "hourly"</code> for hourly averages.</li>
+      <li><strong>Detail:</strong> full detail by default: every 5-minute interval, unit by unit. Summaries only if asked, such as <code>detail: "hourly"</code>. Long answers come in pages.</li>
+      <li><strong>Units:</strong> coal, gas and hydro, wind farms, solar farms, batteries and loads that bid.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>
     </ul>
     <ul class="toollist">
       <li><code>whats_available</code>: what's on hand, and how far back.</li>
-      <li><code>prices</code>: a region's prices for a day, a month or many years.</li>
+      <li><code>prices</code>: prices for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
+      <li><code>price_spikes</code>: every 5-minute price above a level you choose, for any period, one region or all five.</li>
       <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes.</li>
+      <li><code>fuel_mix</code>: output by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>power_flows</code>: a day's flow between two regions, every 5 minutes.</li>
-      <li><code>search</code>: find a unit, station or company.</li>
+      <li><code>interconnector_flows</code>: flows for any period, one interconnector or all, every 5 minutes; daily or monthly figures on request.</li>
+      <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
       <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
-      <li><code>who_set_the_price</code>: which fuels set the price in a month.</li>
+      <li><code>unit_history</code>: one unit or a station over days or months, every 5 minutes; daily or monthly totals on request.</li>
+      <li><code>rank_units</code>: every unit ranked by output, capacity, offers below $0 and more, over a month or up to a year.</li>
+      <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes.</li>
+      <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
     </ul>
     <h2 class="now-h2" id="files">The files</h2>
@@ -107,6 +114,7 @@
     <h3 class="now-h2">Power flows</h3>
     <ul class="filelist">
       <li><a href="/data/link/v-sa/2026-12-17.json"><code>/data/link/&lt;interconnector&gt;/&lt;date&gt;.json</code></a>: A day&#x27;s flow, limits and end prices in 5-minute steps.</li>
+      <li><a href="/data/summary/link/v-sa/2025.json"><code>/data/summary/link/&lt;interconnector&gt;/&lt;year&gt;.json</code></a>: A value per day for a year: time and energy each way, largest flows, time at a limit.</li>
     </ul>
     <h3 class="now-h2">Live</h3>
     <ul class="filelist">
@@ -121,6 +129,7 @@
       <li><a href="/data/bids/units.json"><code>/data/bids/units.json</code></a>: Every unit with bids: station, region, fuel, company and months on hand.</li>
       <li><a href="/data/bids/unit/adpba1/2026-11.json"><code>/data/bids/unit/&lt;unit&gt;/&lt;month&gt;.json</code></a>: One unit&#x27;s month of final bids and dispatch targets.</li>
       <li><a href="/data/bids/price/sa/2026-11.json"><code>/data/bids/price/&lt;region&gt;/&lt;month&gt;.json</code></a>: A region&#x27;s 5-minute and trading prices for the month.</li>
+      <li><a href="/data/bids/stack/sa/2026-12-15.json"><code>/data/bids/stack/&lt;region&gt;/&lt;day&gt;.json</code></a>: Every unit&#x27;s bids and dispatch targets in a region for a day, with the price.</li>
       <li><a href="/data/bids/stats/2026-11.json"><code>/data/bids/stats/&lt;month&gt;.json</code></a>: A month&#x27;s energy dispatched, prices received and capacity offered, by unit and company.</li>
       <li><a href="/data/bids/stats/index.json"><code>/data/bids/stats/index.json</code></a>: The months on hand.</li>
       <li><a href="/data/bids/stats/series.json"><code>/data/bids/stats/series.json</code></a>: Capacity offered by price range, every month.</li>
@@ -129,6 +138,7 @@
     <ul class="filelist">
       <li><a href="/data/setters/2026-11.json"><code>/data/setters/&lt;month&gt;.json</code></a>: How often each fuel set each region&#x27;s price in a month.</li>
       <li><a href="/data/setters/day/sa/2026-11.json"><code>/data/setters/day/&lt;region&gt;/&lt;month&gt;.json</code></a>: Which fuel set the price in each 5 minutes.</li>
+      <li><a href="/data/setters/units/sa/2026-11.json"><code>/data/setters/units/&lt;region&gt;/&lt;month&gt;.json</code></a>: Which units&#x27; offers set the price in each 5 minutes.</li>
       <li><a href="/data/setters/index.json"><code>/data/setters/index.json</code></a>: The months on hand.</li>
       <li><a href="/data/setters/series.json"><code>/data/setters/series.json</code></a>: Each fuel&#x27;s share of setting the price, every month.</li>
     </ul>

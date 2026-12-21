@@ -27,7 +27,12 @@ const objects = {
     links: { "v-sa": { id: "V-SA", from: "VIC1", to: "SA1", first: "2009-07-01", last: "2026-12-17", missing: [] } },
     gaps: { "2024-09-05": "AEMO's own records have no output figures for some units." } },
   "setters/index.json": { months: ["2026-10", "2026-11"], newest: "2026-11", built_at: "x" },
-  "bids/stats/index.json": { months: ["2009-07", "2026-12"], built_at: "x" },
+  "bids/stats/index.json": { months: ["2009-07", "2026-10", "2026-11", "2026-12"], built_at: "x", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"] },
+  "bids/stats/2026-10.json": { built_at: "bs0", month: "2026-10", first_day: "2026-10-01", days: 31, dispatch_to: "2026-11-01T00:00", offers_to: "2026-11-01T00:00", units: [
+    { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 3000, consumed_mwh: 4000, ran_pct: 10, consumed_pct: 15,
+      capacity_mw: 150, capacity_factor_pct: 2.7, avg_price_received: 100, avg_price_paid: 30, revenue: 300000, offered_mw: [30, 0, 0, 5, 20, 30, 15] },
+    { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", type: "GENERATOR", company: "Another Co", fuel: "wind", energy_mwh: 7000, consumed_mwh: 0, ran_pct: 60, consumed_pct: 0,
+      capacity_mw: 240, capacity_factor_pct: 3.9, avg_price_received: 40, avg_price_paid: null, revenue: 280000, offered_mw: [60, 0, 0, 0, 0, 0, 0] }] },
   // November: 30 days at $100 weighted on 1,000 MWh, except day 2 at $200 on 3,000 MWh; October: 31 days at $50.
   "price/sa/2026-11.json": { first_day: "2026-11-01", days: 30, built_at: "b1", weighted: arr(30, (i) => (i === 1 ? 200 : 100)), energy: arr(30, (i) => (i === 1 ? 3000 : 1000)),
     avg5: arr(30, () => 90), max5: arr(30, (i) => (i === 4 ? 15000 : 300)), min5: arr(30, (i) => (i === 7 ? -1000 : -10)), below_0: arr(30, () => 2.88 * 10), at_or_below_0: arr(30, () => 30) },
@@ -43,7 +48,13 @@ const objects = {
   "summary/sa/2026.json": { built_at: "y1", dates: [...arr(31, (i) => `2026-10-${String(i + 1).padStart(2, "0")}`), ...arr(30, (i) => `2026-11-${String(i + 1).padStart(2, "0")}`)],
     price_weighted: [...arr(31, () => 50), ...arr(30, (i) => (i === 1 ? 200 : 100))], price_energy: [...arr(31, () => 1000), ...arr(30, (i) => (i === 1 ? 3000 : 1000))],
     price_avg: [...arr(31, () => 50), ...arr(30, () => 90)], price_high: [...arr(31, () => 100), ...arr(30, (i) => (i === 4 ? 15000 : 300))],
-    price_low: [...arr(31, () => 0), ...arr(30, (i) => (i === 7 ? -1000 : -10))], below_0: [...arr(31, () => 0), ...arr(30, () => 28.8)] },
+    price_low: [...arr(31, () => 0), ...arr(30, (i) => (i === 7 ? -1000 : -10))], below_0: [...arr(31, () => 0), ...arr(30, () => 28.8)],
+    // energy by fuel a day: gas 10,000 MWh (12,000 on 2 November), wind 8,000, solar farms 2,000, batteries 500, rooftop 3,000;
+    // charging 600 (stored above zero); unit output lacking for 9 intervals on 3 November
+    intervals: arr(61, () => 288), output_intervals: arr(61, (i) => (i === 33 ? 279 : 288)), demand_avg: arr(61, () => 1000),
+    demand_max: arr(61, (i) => (i === 35 ? 2500 : 1500)), demand_mwh: arr(61, () => 24000),
+    mwh: { coal: arr(61, () => 0), gas: arr(61, (i) => (i === 32 ? 12000 : 10000)), hydro: arr(61, () => 0), wind: arr(61, () => 8000), solar: arr(61, () => 2000),
+      battery: arr(61, () => 500), other: arr(61, () => 0), charging: arr(61, () => 600), net_imports: arr(61, () => 1000), rooftop: arr(61, () => 3000) } },
   "day/sa/2026-12-17.json": { built_at: "d1", price: arr(288, (i) => (i === 200 ? 500 : 100)), demand: arr(288, (i) => (i === 220 ? 2500 : 1500)),
     net_imports: arr(288, () => 120), charging: arr(288, () => -24),
     output: { coal: arr(288, () => 0), gas: arr(288, () => 600), hydro: arr(288, () => 0), wind: arr(288, () => 600), solar: arr(288, () => 0), battery: arr(288, () => 0), other: arr(288, () => 0) },
@@ -68,24 +79,69 @@ const objects = {
   "link/v-sa/2026-12-16.json": { built_at: "k0", from: "VIC1", to: "SA1",
     flow: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 144 ? 0.3 : i === 145 ? 0 : -50)),
     export_limit: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 145 ? 0 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
+  // The two link days above, a value per day as the build counts them (scripts/display/summary.py link_day).
+  "summary/link/v-sa/2026.json": { built_at: "sl1", link: "v-sa", year: 2026, from: "VIC1", to: "SA1", dates: ["2026-12-16", "2026-12-17"],
+    intervals: [288, 288], to_intervals: [49, 144], from_intervals: [238, 144], still_intervals: [1, 0], mwh_to: [400, 3600], mwh_from: [1791.7, 2400],
+    max_to: [100, 300], max_from: [150, 200], at_limit_to: [48, 72], at_limit_from: [0, 0], held_to: [0, 0], held_from: [96, 0] },
   "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
     hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
-    aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] } } },
+    aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] },
+    dies1: { duid: "DIES1", station: "A Diesel Station", region: "QLD1", fuel: "other", fuel_detail: "liquid fuel (diesel)", type: "GENERATOR", company: "Diesel Co", first: "2020-01", last: "2026-12", missing: [] } } },
   // HPR1 in December: 100 MW available all month; 60 MW in band 1 and 40 in band 10 until 06:00 on the 17th, then 100 in band 10.
   "bids/unit/hpr1/2026-12.json": { built_at: "h1", duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL",
     company: "An Example Pty Ltd", first_day: "2026-12-01", days: 31,
     bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [16 * 288 + 72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] } },
     target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
+  // November's 5-minute prices: $100, except on the 5th $15,000 from 16:45 to 17:10 and $500 at 17:15.
+  "bids/price/sa/2026-11.json": { built_at: "bp0", region: "SA1", month: "2026-11", first_day: "2026-11-01", days: 30,
+    price: arr(30 * 288, (k) => (k >= 4 * 288 + 200 && k <= 4 * 288 + 205 ? 15000 : k === 4 * 288 + 206 ? 500 : 100)) },
+  "bids/price/sa/2026-12.json": { built_at: "bp1", region: "SA1", month: "2026-12", first_day: "2026-12-01", days: 31, price: arr(31 * 288, () => 100) },
+  "bids/stats/2026-11.json": { built_at: "bs1", month: "2026-11", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"],
+    first_day: "2026-11-01", days: 30, dispatch_to: "2026-12-01T00:00", offers_to: "2026-12-01T00:00",
+    units: [{ duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", fuel: "battery", energy_mwh: 5000, consumed_mwh: 6000, ran_pct: 20.5, consumed_pct: 25,
+      capacity_mw: 150, capacity_factor_pct: 4.6, avg_price_received: 210.5, avg_price_paid: 40.1, revenue: 1052500, offered_mw: [10, 0, 0, 5, 20, 30, 35] },
+      { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", type: "GENERATOR", company: "Another Co", fuel: "wind", energy_mwh: 9000, consumed_mwh: 0, ran_pct: 70, consumed_pct: 0,
+        capacity_mw: 240, capacity_factor_pct: 5.2, avg_price_received: 30, avg_price_paid: null, revenue: 270000, offered_mw: [50, 10, 0, 0, 0, 0, 0] },
+      { duid: "GAS1", station: "A Gas Station", region: "SA1", type: "GENERATOR", company: "Gas Co", fuel: "gas", energy_mwh: 2000, consumed_mwh: 0, ran_pct: 5, consumed_pct: 0,
+        capacity_mw: 200, capacity_factor_pct: 1.4, avg_price_received: 300, avg_price_paid: null, revenue: 600000, offered_mw: [0, 0, 20, 50, 30, 0, 100] },
+      { duid: "DIES1", station: "A Diesel Station", region: "QLD1", type: "GENERATOR", company: "Diesel Co", fuel: "other", fuel_detail: null, energy_mwh: 100, consumed_mwh: 0, ran_pct: 1, consumed_pct: 0,
+        capacity_mw: 50, capacity_factor_pct: 0.3, avg_price_received: 900, avg_price_paid: null, revenue: 90000, offered_mw: [0, 0, 0, 0, 0, 10, 40] }] },
+  // SA's bid stack on the 17th: HPR1 as its unit file (plus bids to consume), a wind farm whose availability is below
+  // its offer, and 48 gas units of ten 5 MW bands ($10 to $100) each with 50 MW available and a 20 MW target: 482
+  // offer rows an interval, so 4 intervals to a page.
+  "bids/stack/sa/2026-12-17.json": { built_at: "st1", region: "SA1", date: "2026-12-17", price: arr(288, (i) => 100 + i),
+    units: [
+      { unit: "HPR1", station: "Hornsdale Power Reserve", company: "An Example Pty Ltd", fuel: "battery", kind: "BIDIRECTIONAL", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
+                       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] },
+                LOAD: { prices: { "2026-12-16": [-500, -100, 0, 10, 20, 30, 40, 50, 60, 70], "2026-12-17": [-500, -100, 0, 10, 20, 30, 40, 50, 60, 80] },
+                        runs: [[0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 20, 30]] } },
+        target: arr(288, (i) => (i < 12 ? 60 : i < 24 ? -30 : 0)) },
+      { unit: "W1", station: "One Wind Farm", company: "Wind Co", fuel: "wind", kind: "GENERATOR", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": [-40, 0, 0, 0, 0, 0, 0, 0, 0, 20000], "2026-12-17": [-40, 0, 0, 0, 0, 0, 0, 0, 0, 20000] }, runs: [[0, 80, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0]] } },
+        target: arr(288, () => 75) },
+      ...Array.from({ length: 48 }, (_, k) => ({ unit: `G${String(k + 1).padStart(2, "0")}`, station: `Gas ${k + 1}`, company: "Gas Co", fuel: "gas", kind: "GENERATOR", demand_response: false,
+        bids: { GEN: { prices: { "2026-12-16": arr(10, (b) => 10 * (b + 1)), "2026-12-17": arr(10, (b) => 10 * (b + 1)) }, runs: [[0, 50, ...arr(10, () => 5)]] } },
+        target: arr(288, () => 20) })),
+    ] },
+  "setters/day/sa/2026-12.json": { built_at: "sd1", days: { "2026-12-17": "zz--" + "02".repeat(286) } },
   "setters/2026-11.json": { built_at: "s1", month: "2026-11", labels: { coal: "Coal", gas: "Gas", battery: "Batteries" }, words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
     regions: { all: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { coal: 50, gas: 30, battery: 20 }, by_hour: { coal: arr(24, () => 50) }, avg_offer: { coal: 80, gas: 120, battery: 150 } },
-               SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 } } } },
+               SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 },
+                      units: { GAS1: 6048, HPR1: 2592 }, companies: { "An Example Pty Ltd": 2592, "Gas Co": 6048 } } },
+    unit_info: { GAS1: ["Gas Town", "Gas Co", "gas"], HPR1: ["Hornsdale Power Reserve", "An Example Pty Ltd", "battery"] } },
+  // SA's 1 November, interval by interval: adjusted, none recorded, a battery, a battery and gas together; the rest not built.
+  "setters/units/sa/2026-11.json": { built_at: "su1", region: "SA1", month: "2026-11",
+    units: { GAS1: ["Gas Town", "Gas Co", "gas"], HPR1: ["Hornsdale Power Reserve", "An Example Pty Ltd", "battery"] },
+    days: { "2026-11-01": ["adjusted", [], [["HPR1", 150.5, "gen"]], [["GAS1", 120, "gen"], ["HPR1", 120, "gen"]], ...arr(284, () => null)] } },
   "record/built.json": { built_at: "r1", first_year: 2011, kinds: ["black_coal", "gas", "wind", "solar", "battery"], method: "A unit counts in the calendar year it first sent 1 MW or more.",
     labels: { black_coal: "Black coal", gas: "Gas", wind: "Wind", solar: "Solar farms", battery: "Batteries" }, newest_reading: "2026-12-17T04:00",
     units: [{ duid: "W1", station: "One Wind Farm", region: "SA1", kind: "wind", capacity_mw: 100, added_mw: 100, first_generated: "2015-03-01" },
             { duid: "W2", station: "Two Wind Farm", region: "VIC1", kind: "wind", capacity_mw: 200, added_mw: 200, first_generated: "2020-03-01" },
             { duid: "S1", station: "Sun Farm", region: "SA1", kind: "solar", capacity_mw: 50, added_mw: 50, first_generated: "2020-06-01" }] },
 };
+objects["bids/stack/sa/2026-12-18.json"] = { ...objects["bids/stack/sa/2026-12-17.json"], date: "2026-12-18" };
 let reads = 0;
 const SITE = { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
 // Cloudflare's edge cache, as a map; and the usage counter, as a list of data points.
@@ -112,13 +168,26 @@ out.ping = await rpc({ jsonrpc: "2.0", id: 4, method: "ping" });
 out.list = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/list" });
 out.calls = {
   whats_available: await call("whats_available", {}),
-  prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30" }),
-  prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11" }),
-  prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11" }),
-  prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" }),
-  prices_so_far: await call("prices", { region: "sa", from: "2026-12" }),
+  prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30", detail: "daily" }),
+  prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11", detail: "monthly" }),
+  prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" }),
+  prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10", detail: "monthly" }),
+  prices_so_far: await call("prices", { region: "sa", from: "2026-12", detail: "monthly" }),
+  prices_5: await call("prices", { region: "sa", from: "2026-12-16", to: "2026-12-17" }),
+  prices_5_all: await call("prices", { from: "2026-12-01", to: "2026-12-17" }),
+  prices_5_gap: await call("prices", { region: "sa, vic", from: "2024-09-05" }),
+  prices_5_year: await call("prices", { region: "sa", from: "2026-01-01", to: "2026-12-17", page: 2 }),
+  prices_daily_two: await call("prices", { region: "sa,vic", from: "2026-10-30", to: "2026-11-02", detail: "daily" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
-  prices_today: await call("prices", { region: "sa", from: today }),
+  mix_5: await call("fuel_mix", { region: "sa", from: "2026-12-17" }),
+  mix_5_all: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 2 }),
+  mix_today: await call("fuel_mix", { region: "sa", from: today }),
+  mix_daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }),
+  mix_monthly_all: await call("fuel_mix", { from: "2026-10", to: "2026-11", detail: "monthly" }),
+  mix_long_all: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly", page: 6 }),
+  mix_long_first: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly" }),
+  prices_today: await call("prices", { region: "sa", from: today, detail: "daily" }),
+  prices_today_5: await call("prices", { region: "sa", from: today }),
   day: await call("day_on_the_grid", { region: "sa", date: "2026-12-17" }),
   day_default: await call("day_on_the_grid", { region: "sa" }),
   today: await call("day_on_the_grid", { region: "sa", date: today }),
@@ -126,37 +195,94 @@ out.calls = {
   today_hourly: await call("day_on_the_grid", { region: "sa", date: today, detail: "hourly" }),
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
+  day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
+  sp: await call("price_spikes", { region: "sa", from: "2026-11" }),
+  fl_named: await call("interconnector_flows", { link: "Heywood", from: "2026-12-17", detail: "daily" }),
+  pf_named: await call("power_flows", { link: "heywood interconnector", date: "2026-12-17", detail: "hourly" }),
+  setters_fuels: await call("who_set_the_price", { from: "2026-10", to: "2026-11", detail: "fuels" }),
+  search_diesel: await call("search", { query: "diesel" }),
+  sp_low: await call("price_spikes", { region: "sa", from: "2026-11", level: 299, page: 3 }),
+  sp_all: await call("price_spikes", { from: "2026-10", to: "2026-11", level: 1000 }),
+  rk: await call("rank_units", { month: "2026-11" }),
+  rk_below: await call("rank_units", { region: "sa", month: "2026-11", by: "share_offered_below_zero" }),
+  rk_two: await call("rank_units", { region: "sa, vic", from: "2026-10", to: "2026-11" }),
+  rk_wind: await call("rank_units", { month: "2026-11", fuel: "wind" }),
+  rk_low: await call("rank_units", { month: "2026-11", by: "capacity", order: "lowest_first" }),
+  uh_5: await call("unit_history", { unit: "hpr1", from: "2026-12-16", to: "2026-12-17" }),
+  uh_daily: await call("unit_history", { unit: "HPR1", from: "2026-12-16", to: "2026-12-17", detail: "daily" }),
+  uh_station: await call("unit_history", { station: "hornsdale", from: "2026-12-17", detail: "daily" }),
+  uh_monthly: await call("unit_history", { unit: "HPR1", from: "2026-11", detail: "monthly" }),
+  uh_long: await call("unit_history", { unit: "HPR1", from: "2026-12-01", to: "2026-12-17" }),
+  stack: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00" }),
+  stack_p6: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 12 }),
+  stack_night: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "00:00", end: "02:00" }),
+  stack_charging: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "01:00", end: "01:10" }),
+  stack_hourly: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", detail: "hourly" }),
+  stack_fuel: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:10", group_by: "fuel" }),
+  stack_steps: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:05", group_by: "fuel_and_price_step" }),
+  stack_day: await call("bid_stack", { region: "sa", date: "2026-12-17" }),
+  stack_nosetters: await call("bid_stack", { region: "sa", date: "2026-12-18", start: "16:00", end: "16:05" }),
+  search_region: await call("search", { region: "sa" }),
+  search_fuel: await call("search", { fuel: "wind" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
+  fl_5: await call("interconnector_flows", { link: "v-sa", from: "2026-12-16", to: "2026-12-17" }),
+  fl_5_all: await call("interconnector_flows", { from: "2026-12-17" }),
+  fl_daily: await call("interconnector_flows", { link: "V-SA", from: "2026-12-16", to: "2026-12-17", detail: "daily" }),
+  fl_monthly: await call("interconnector_flows", { from: "2026-12", detail: "monthly" }),
   flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
   search_company: await call("search", { query: "example" }),
   bids: await call("unit_bids", { unit: "hpr1", date: "2026-12-17" }),
   setters: await call("who_set_the_price", {}),
-  setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
+  setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa", detail: "monthly" }),
+  setters_nem: await call("who_set_the_price", { month: "2026-11", detail: "monthly" }),
+  setters_nem_2: await call("who_set_the_price", { month: "2026-11", detail: "monthly", page: 2 }),
+  setters_range: await call("who_set_the_price", { from: "2026-10", to: "2026-11", detail: "monthly" }),
+  setters_beyond: await call("who_set_the_price", { from: "2026-11", to: "2027-01", detail: "fuels" }),
+  setters_beyond_5: await call("who_set_the_price", { from: "2026-11", to: "2026-12", region: "sa" }),
+  built_p2: await call("whats_been_built", { page: 1 }),
+  setters_sa_5: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
   built: await call("whats_been_built", { kind: "wind" }),
   built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
 };
 out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
+out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 13 }),
+  order: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "18:00", end: "16:00" }),
+  time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
+  missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }) };
 // A question the words alone rule out reads no file.
 const r1_ = reads;
 out.checkAnswer = await call("search", { query: "h" });
 out.checkReads = reads - r1_;
 // A repeated question reads no files.
 const r0 = reads;
-out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30" });
+out.repeat = await call("prices", { from: "2026-11-01", region: "South Australia", to: "2026-11-30", detail: "daily" });
 out.repeatReads = reads - r0;
 // The same long periods with no monthly file (the price files, day by day): exactly the same figures.
 {
   const cache = await import(process.argv[2].replace(/mcp\.js$/, "cache.js"));
   const kept = objects["monthly/sa.json"];
   delete objects["monthly/sa.json"]; edge.clear(); cache.forget();
-  out.calls.prices_years_files = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
-  out.calls.prices_part_files = await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10" });
+  out.calls.prices_years_files = await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" });
+  out.calls.prices_part_files = await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10", detail: "monthly" });
   // a monthly file written against another newest day is passed over for the price files
   objects["monthly/sa.json"] = { ...kept, newest_complete_day: "2026-12-16" }; edge.clear(); cache.forget();
-  out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11" });
+  out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" });
   objects["monthly/sa.json"] = kept; edge.clear(); cache.forget();
+  // a unit file built before a unit was regrouped: the unit list's group is given
+  const unitKept = objects["bids/unit/hpr1/2026-12.json"];
+  objects["bids/unit/hpr1/2026-12.json"] = { ...unitKept, fuel: "other" }; edge.clear(); cache.forget();
+  out.calls.ub_regrouped = await call("unit_bids", { unit: "hpr1", date: "2026-12-17" });
+  objects["bids/unit/hpr1/2026-12.json"] = unitKept; edge.clear(); cache.forget();
+}
+// Spike pages: 40 months of one interval a day fill 36 price files, then a second page; days in the bid archive's gap
+// read a file each; a day that may hold all 288 intervals costs about 5.9 KB.
+{
+  const months = Array.from({ length: 40 }, (_, i) => `${2015 + Math.floor(i / 12)}-${String(1 + (i % 12)).padStart(2, "0")}-01`);
+  out.spikePages = { months: mcp.spikePages(months.map((d) => [d, "sa", 1]), today).map((p) => p.length),
+    gap: mcp.spikePages(Array.from({ length: 40 }, (_, i) => [`2022-01-${String(1 + (i % 28)).padStart(2, "0")}`, i < 28 ? "sa" : "vic", 1]), today).map((p) => p.length),
+    full: mcp.spikePages(Array.from({ length: 25 }, (_, i) => [`2026-11-${String(1 + i).padStart(2, "0")}`, "sa", 288]), today).map((p) => p.length) };
 }
 out.keep = { live: mcp.keepFor([{ file: "/data/live/day/sa/2026-12-19.json" }], Date.now()),
   finished: mcp.keepFor([{ file: "/data/price/sa/2015-06.json" }, { file: "/data/setters/2015-06.json" }], Date.now()),
@@ -168,6 +294,15 @@ out.errors = {
   detail: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: "minute" }),
   missing: await call("day_on_the_grid", { region: "sa", date: "2026-12-01" }),
   link: await call("power_flows", { link: "nowhere" }),
+  flLink: await call("interconnector_flows", { link: "v-sa, nowhere", from: "2026-12-16" }),
+  rkLong: await call("rank_units", { from: "2025-01", to: "2026-01" }),
+  page0: await call("prices", { region: "nsw", from: "2026-12-01", page: 0 }),
+  page0b: await call("bid_stack", { region: "sa", date: "2026-12-17", page: 0 }),
+  pageNeg: await call("rank_units", { month: "2026-11", page: -2 }),
+  setters2026_12: await call("who_set_the_price", { month: "2026-12" }),
+  spLow: await call("price_spikes", { from: "2026-11", level: 50 }),
+  spLong: await call("price_spikes", { from: "2015-01", to: "2026-11" }),
+  rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
   unit: await call("unit_bids", { unit: "NOPE1" }),
   gap: await call("unit_bids", { unit: "HPR1", date: "2021-03-10" }),
 };
@@ -197,7 +332,7 @@ out.modern = {
 };
 // Arguments checked against each tool's schema, naming what's wrong; errors carry the data version.
 out.args = {
-  missingRegion: await call("prices", { from: "2026-11" }),
+  missingRegion: await call("day_on_the_grid", { date: "2026-11-01" }),
   missingUnit: await call("unit_bids", {}),
   unknown: await call("whats_available", { foo: 1 }),
   misspelt: await call("prices", { region: "sa", form: "2026-11" }),
@@ -239,6 +374,7 @@ await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { env: { SITE, ASSETS, USAG
 out.points = points;
 out.waited = [mcp.waited([["storage", 0, 100], ["storage", 50, 150], ["storage", 200, 210], ["metadata", 0, 500]], "storage"), mcp.waited([], "storage")];
 out.credit = mcp.CREDIT; out.whatNotWhy = mcp.WHAT_NOT_WHY; out.today = today;
+out.answerKeys = [...edge.keys()].filter((k) => k.includes("/mcp-answers/")).slice(0, 3);
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -271,8 +407,8 @@ class Mcp(unittest.TestCase):
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "power_flows", "search", "unit_bids",
-                                                       "who_set_the_price", "whats_been_built"])
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
+                                                       "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -294,20 +430,24 @@ class Mcp(unittest.TestCase):
 
     def test_prices(self):
         d = self.c["prices_days"]["answer"]
-        self.assertEqual((d["rows_by"], len(d["rows"])), ("day", 30))
-        self.assertEqual(d["whole_period"]["weighted"], round((29 * 100 * 1000 + 200 * 3000) / (29 * 1000 + 3000), 2), "weighted by native demand")
-        self.assertEqual((d["whole_period"]["highest"], d["whole_period"]["lowest"]), (15000, -1000))
-        self.assertEqual(d["whole_period"]["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
+        self.assertEqual((d["regions"], d["detail"], d["rows_by"], len(d["rows"]), d["pages"]), (["South Australia"], "daily", "day", 30, 1))
+        w = d["whole_period"][0]
+        self.assertEqual((w["region"], w["period"]), ("South Australia", "whole period"))
+        self.assertEqual(w["weighted"], round((29 * 100 * 1000 + 200 * 3000) / (29 * 1000 + 3000), 2), "weighted by native demand")
+        self.assertEqual((w["highest"], w["lowest"]), (15000, -1000))
+        self.assertEqual(w["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
+        self.assertEqual(round(sum(r["weighted"] * r["native_demand_mwh"] for r in d["rows"]) / sum(r["native_demand_mwh"] for r in d["rows"]), 2), w["weighted"], "the days add up to the whole period")
         m = self.c["prices_months"]["answer"]
         self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
         self.assertEqual(m["rows"][0]["weighted"], 50)
-        so = self.c["prices_so_far"]["answer"]["whole_period"]
+        so = self.c["prices_so_far"]["answer"]["whole_period"][0]
         self.assertEqual((so["days"], so["weighted"], so["lowest"], so["average"]), (3, 80, 5, 70), "days not yet in are left out, never counted as $0")
         self.assertEqual(so["weighted_pending"], ["2026-12-03"], "a day with prices but not yet the weighted price is named as pending")
         self.assertEqual(self.c["prices_so_far"]["answer"]["newest_complete_day"], "2026-12-17")
         t = self.c["prices_today"]["answer"]
-        self.assertEqual((t["whole_period"], t["today_so_far"]["average"], t["today_so_far"]["to"], t["today_so_far"]["weighted"], t["today_so_far"]["weighted_pending"]),
-                         (None, 80, "08:20", None, [t["today_so_far"]["date"]]), "today so far from the live figures; the weighted price null, named as pending")
+        ts = t["today_so_far"][0]
+        self.assertEqual((t["whole_period"], ts["average"], ts["to"], ts["weighted"], ts["weighted_pending"]),
+                         ([], 80, "08:20", None, [ts["date"]]), "today so far from the live figures; the weighted price null, named as pending")
         self.assertTrue(self.c["prices_today"]["page"].startswith("https://nemdata.gencost2050.au/#sa/"), "today alone: the grid page's today")
         y = self.c["prices_years"]["answer"]
         self.assertEqual(y["rows"], m["rows"], "whole months from the monthly file: the same figures as from the price files")
@@ -328,6 +468,82 @@ class Mcp(unittest.TestCase):
         self.assertEqual([r["period"] for r in part["rows"]], ["2026-10", "2026-11"])
         self.assertEqual(part["rows"][1]["days"], 10, "a month the period ends part way through comes from its own file")
         self.assertIn("/data/price/sa/2026-11.json", [f["file"] for f in self.c["prices_part"]["data_version"]["files_read"]])
+        two = self.c["prices_daily_two"]["answer"]
+        self.assertEqual([(r["period"], r["region"]) for r in two["rows"]], [("2026-10-30", "South Australia"), ("2026-10-31", "South Australia"),
+                         ("2026-11-01", "South Australia"), ("2026-11-02", "South Australia")], "rows by date then region; Victoria has no figures here")
+        self.assertEqual(two["regions"], ["South Australia", "Victoria"])
+
+    def test_interconnector_flows_over_a_period(self):
+        a = self.c["fl_5"]["answer"]
+        self.assertEqual((a["interconnectors"], a["detail"], a["pages"], [(d["date"], d["interconnector"], d["from"], d["to"]) for d in a["days"]]),
+                         (["v-sa"], "5min", 1, [("2026-12-16", "v-sa", "Victoria", "South Australia"), ("2026-12-17", "v-sa", "Victoria", "South Australia")]))
+        d = a["days"][1]
+        self.assertEqual((d["flow"][0], d["flow"][287], d["export_limit"][0], d["import_limit"][0], d["price_from"][0], d["price_to"][0], len(d["flow"])), (300, -200, 300, -500, 90, 110, 288))
+        self.assertEqual(self.c["fl_5_all"]["answer"]["interconnectors"], ["v-sa"], "all: every interconnector on hand")
+        rows = self.c["fl_daily"]["answer"]["rows"]
+        for row, k in zip(rows, ("flows_held", "flows")):
+            p = self.c[k]["answer"]
+            same = ("hours_VIC1_to_SA1", "hours_SA1_to_VIC1", "hours_no_flow", "mwh_VIC1_to_SA1", "mwh_SA1_to_VIC1", "largest_flow_mw", "hours_at_a_limit", "hours_held_by_a_limit", "direction")
+            self.assertEqual({x: row[x] for x in same}, {x: p[x] for x in same}, f"{k}: the same day, the same names and figures as power_flows")
+        self.assertEqual(rows[0]["direction"], "flow above zero is Victoria (VIC1) to South Australia (SA1); below zero the other way")
+        self.assertIn("hours_SA1_to_VIC1", self.c["fl_daily"]["definitions"])
+        self.assertEqual(a["days"][0]["direction"], rows[0]["direction"], "the 5-minute detail says the direction too")
+        self.assertFalse([k for r in rows for k in r if "towards_to" in k or "towards_from" in k], "no to/from names left")
+        m = self.c["fl_monthly"]["answer"]
+        self.assertEqual((m["rows_by"], len(m["rows"]), m["rows"][0]["period"], m["rows"][0]["days"], m["rows"][0]["hours_at_a_limit"]["towards_SA1"], m["rows"][0]["hours_held_by_a_limit"]["towards_VIC1"]),
+                         ("month", 1, "2026-12", 2, 10, 8))
+        self.assertEqual(m["whole_period"][0]["mwh_VIC1_to_SA1"], 4000)
+        self.assertIn("/data/summary/link/v-sa/2026.json", [f["file"] for f in self.c["fl_monthly"]["data_version"]["files_read"]])
+
+    def test_fuel_mix_over_a_period(self):
+        a = self.c["mix_5"]["answer"]
+        self.assertEqual((a["detail"], a["pages"], len(a["days"])), ("5min", 1, 1))
+        d = a["days"][0]
+        self.assertEqual((d["date"], d["region"], d["output_mw"]["gas"][0], d["output_mw"]["wind"][287], d["charging_mw"][0], d["demand_mw"][220], d["net_imports_mw"][0], len(d["rooftop_solar_mw"])),
+                         ("2026-12-17", "South Australia", 600, 600, -24, 2500, 120, 48))
+        al = self.c["mix_5_all"]["answer"]
+        self.assertEqual((al["pages"], al["page"], al["next_page"], [x["region"] for x in al["days"]]), (2, 2, None, ["South Australia"]), "all five regions: a day a page")
+        self.assertEqual(len(al["days_without_figures"]), 4)
+        t = self.c["mix_today"]["answer"]["days"][0]
+        self.assertEqual((t["so_far"], len(t["output_mw"]["gas"]), t["output_mw"]["gas"][0], t["output_mw"]["gas"][1]), ("08:20", 100, 700, None), "today: read every other interval")
+        dl = self.c["mix_daily"]["answer"]
+        self.assertEqual((dl["rows_by"], len(dl["rows"]), dl["pages"]), ("day", 30, 1))
+        r = dl["rows"][1]
+        self.assertEqual((r["period"], r["energy_mwh"]["gas"], r["charging_mwh"], r["net_imports_mwh"], r["demand_highest_mw"]), ("2026-11-02", 12000, -600, 1000, 1500))
+        self.assertEqual(r["share_of_generation_pct"]["gas"], round(100 * 12000 / 25500, 1), "share of the fuels and rooftop solar")
+        self.assertEqual(dl["rows"][2]["days_lacking_unit_output"], ["2026-11-03"])
+        w = dl["whole_period"][0]
+        self.assertEqual((w["days"], w["energy_mwh"]["gas"], w["energy_mwh"]["rooftop"], w["demand_highest_mw"]), (30, 29 * 10000 + 12000, 90000, 2500))
+        m = self.c["mix_monthly_all"]["answer"]
+        self.assertEqual([(x["period"], x["region"]) for x in m["rows"]], [("2026-10", "South Australia"), ("2026-10", "the NEM"), ("2026-11", "South Australia"), ("2026-11", "the NEM")])
+        self.assertNotIn("net_imports_mwh", m["rows"][1], "the NEM's imports add up to nothing but losses: not given")
+        self.assertEqual(m["rows"][3]["energy_mwh"], m["rows"][2]["energy_mwh"])
+        self.assertEqual([x["region"] for x in m["whole_period"]], ["South Australia", "the NEM"])
+        lg = self.c["mix_long_all"]["answer"]
+        self.assertEqual((lg["pages"], lg["page"], lg["whole_period"]), (6, 6, None), "12 years, 5 regions and the NEM: 24 months a page")
+        self.assertIn("add up the rows", lg["whole_period_note"])
+        self.assertEqual([x["period"] for x in lg["rows"]], ["2026-10", "2026-10", "2026-11", "2026-11"])
+        self.assertEqual(self.c["mix_long_first"]["answer"]["rows"], [], "an early page with no figures is empty, not refused")
+        self.assertLessEqual(len([f for f in self.c["mix_long_all"]["data_version"]["files_read"] if "/summary/" in f["file"]]), 25)
+
+    def test_prices_at_full_detail(self):
+        a = self.c["prices_5"]["answer"]
+        self.assertEqual((a["detail"], a["from"], a["to"], a["page"], a["pages"], a["next_page"], a["first_interval_ending"]), ("5min", "2026-12-16", "2026-12-17", 1, 1, None, "00:05"))
+        self.assertEqual([(x["date"], x["region"], len(x["prices"])) for x in a["days"]], [("2026-12-16", "South Australia", 288), ("2026-12-17", "South Australia", 288)])
+        self.assertEqual(a["days"][1]["prices"][0], 100)
+        self.assertIn("/data/bids/price/sa/2026-12.json", [f["file"] for f in self.c["prices_5"]["data_version"]["files_read"]], "a month of 5-minute prices in one read")
+        self.assertIn("prices[0] is the 5 minutes ending 00:05", self.c["prices_5"]["definitions"]["prices"])
+        al = self.c["prices_5_all"]["answer"]
+        self.assertEqual((al["regions"], al["pages"], al["next_page"]), (["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"], 4, 2), "17 days, 5 regions, 5 days a page")
+        self.assertEqual([x["region"] for x in al["days"]], ["South Australia"] * 5, "only regions with figures; the rest named")
+        self.assertIn("2026-12-01 New South Wales", al["days_without_prices"])
+        g = self.c["prices_5_gap"]["answer"]
+        self.assertEqual([(x["date"], x["region"], x["prices"][0]) for x in g["days"]], [("2024-09-05", "South Australia", 50)], "a month with no 5-minute price file: the day's own file")
+        self.assertIn("/data/day/sa/2024-09-05.json", [f["file"] for f in self.c["prices_5_gap"]["data_version"]["files_read"]])
+        yr = self.c["prices_5_year"]["answer"]
+        self.assertEqual((yr["pages"], yr["page"], yr["next_page"]), (13, 2, 3), "351 days, 28 a page: paged, not cut")
+        t = self.c["prices_today_5"]["answer"]["days"][0]
+        self.assertEqual((t["so_far"], len(t["prices"]), t["prices"][-1]), ("08:20", 100, 80), "today so far, to the latest interval")
 
     def test_a_day_on_the_grid(self):
         d = self.c["day"]["answer"]
@@ -399,6 +615,172 @@ class Mcp(unittest.TestCase):
         self.assertEqual([u["unit"] for u in s["units"]], ["AAA1"], "station names containing the words")
         self.assertEqual([u["unit"] for u in self.c["search_company"]["answer"]["units"]], ["HPR1"], "the company AEMO lists for the unit")
 
+    def test_kept_answers_are_keyed_by_the_servers_version(self):
+        version = self.r["init"]["body"]["result"]["serverInfo"]["version"]
+        self.assertTrue(self.r["answerKeys"])
+        for k in self.r["answerKeys"]:
+            self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
+
+    def test_the_names_and_shapes_fixed_before_release(self):
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        for k in ("page0", "page0b", "pageNeg"):
+            self.assertEqual(err(k), "page starts at 1.", k)
+        self.assertIn("not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11", err("setters2026_12"))
+        b = self.c["setters_beyond"]["answer"]
+        self.assertEqual((b["to"], b["months_in_range"]), ("2026-11", 1))
+        self.assertIn("2026-12, 2027-01: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11.", b["notes"])
+        self.assertIn("2026-12: not published yet", " ".join(self.c["setters_beyond_5"]["answer"]["notes"]))
+        self.assertEqual(self.c["setters_beyond_5"]["answer"]["setter_kinds"], {"battery": "fuel", "gas": "fuel"})
+        self.assertIn("setter_kinds", self.c["setters_beyond_5"]["definitions"])
+        self.assertEqual(self.c["stack"]["answer"]["setter_kinds"], {"gas": "fuel"})
+        bp = self.c["built_p2"]["answer"]
+        self.assertEqual((bp["page"], bp["pages"], bp["next_page"], bp["kind"]), (1, 1, None, "every kind"))
+        self.assertNotIn("more", bp)
+        self.assertIn("the same names in every tool", self.c["search_diesel"]["definitions"]["fuel"])
+
+    def test_the_fixes_of_21_december(self):
+        self.assertEqual(self.c["ub_regrouped"]["answer"]["fuel"], "battery", "the unit list's group, not an older unit file's")
+        self.assertEqual(self.r["spikePages"], {"months": [36, 4], "gap": [36, 4], "full": [10, 10, 5]}, "pages of about 60 KB, at most 36 price files")
+        fl = self.c["fl_named"]["answer"]
+        self.assertEqual((fl["interconnectors"], fl["rows"][0]["name"], fl["rows"][0]["hours_VIC1_to_SA1"]), (["v-sa"], "Heywood", 12), "a common name works")
+        self.assertEqual(self.c["pf_named"]["answer"]["interconnector"], "v-sa")
+        sf = self.c["setters_fuels"]["answer"]
+        self.assertEqual((sf["detail"], sf["pages"], sf["months_in_range"], len(sf["rows"])), ("fuels", 1, 2, 6), "both months on one page (October's file isn't on hand)")
+        self.assertFalse([r for r in sf["rows"] if "units" in r or "companies" in r or "share_by_hour_pct" in r])
+        self.assertEqual(sf["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
+        self.assertEqual(sf["setter_kinds"], {"battery": "fuel", "coal": "fuel", "gas": "fuel"})
+        self.assertNotIn("unit_info", sf)
+        d = self.c["search_diesel"]["answer"]["units"][0]
+        self.assertEqual((d["unit"], d["fuel"], d["fuel_detail"]), ("DIES1", "other", "liquid fuel (diesel)"))
+        self.assertIn("fuel_detail", self.c["search_diesel"]["definitions"])
+        self.assertIn("Units that don't bid", self.c["stack"]["definitions"]["dispatch_targets"])
+
+    def test_price_spikes(self):
+        a = self.c["sp"]["answer"]
+        self.assertEqual((a["level"], a["days_above_level"], a["pages"], len(a["days"])), (300, {"South Australia": 1}, 1, 1), "days found from each day's highest price")
+        d = a["days"][0]
+        self.assertEqual((d["date"], d["region"], d["highest"], d["intervals_above"], d["intervals"][0], d["intervals"][-1]),
+                         ("2026-11-05", "South Australia", 15000, 7, ["16:45", 15000], ["17:15", 500]))
+        lo = self.c["sp_low"]["answer"]
+        self.assertEqual((lo["days_above_level"], lo["pages"], lo["page"], [x["date"] for x in lo["days"]][0]), ({"South Australia": 30}, 3, 3, "2026-11-21"), "10 days a page")
+        al = self.c["sp_all"]["answer"]
+        self.assertEqual(al["days_above_level"], {"New South Wales": 0, "Queensland": 0, "South Australia": 1, "Tasmania": 0, "Victoria": 0})
+        self.assertEqual(al["days"][0]["intervals_above"], 6, "above $1,000: the six at $15,000")
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        self.assertIn("$100/MWh or more", err("spLow"))
+        self.assertIn("at most 25 region-years", err("spLong"))
+
+    def test_units_ranked(self):
+        a = self.c["rk"]["answer"]
+        self.assertEqual((a["by"], a["order"], a["units_ranked"], a["pages"], [(r["rank"], r["unit"], r["energy_mwh"]) for r in a["rows"]]),
+                         ("energy", "highest_first", 4, 1, [(1, "AAA1", 9000), (2, "HPR1", 5000), (3, "GAS1", 2000), (4, "DIES1", 100)]))
+        self.assertEqual((a["rows"][3]["fuel"], a["rows"][3]["fuel_detail"]), ("other", "liquid fuel (diesel)"), "AEMO's words from the unit list")
+        self.assertIn("fuel_detail", self.c["rk"]["definitions"])
+        r = a["rows"][1]
+        self.assertEqual((r["station"], r["company"], r["region"], r["fuel"], r["kind"], r["share_offered_below_zero_pct"], r["mw_offered_below_zero"]),
+                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "battery", "BIDIRECTIONAL", 10, 10))
+        self.assertEqual(a["price_ranges"][0], "Below $0")
+        self.assertEqual([(x["unit"], x["share_offered_below_zero_pct"]) for x in self.c["rk_below"]["answer"]["rows"]], [("HPR1", 10), ("GAS1", 0)])
+        two = self.c["rk_two"]["answer"]
+        aaa = two["rows"][0]
+        self.assertEqual((aaa["unit"], aaa["months_counted"], aaa["energy_mwh"], aaa["revenue"]), ("AAA1", 2, 16000, 550000))
+        self.assertEqual(aaa["ran_pct"], round((60 * 8928 + 70 * 8640) / (8928 + 8640), 1), "weighted by each month's intervals")
+        self.assertEqual(aaa["avg_price_received"], round((40 * 7000 + 30 * 9000) / 16000, 2), "weighted by energy")
+        self.assertEqual([x["unit"] for x in self.c["rk_wind"]["answer"]["rows"]], ["AAA1"])
+        self.assertEqual([x["unit"] for x in self.c["rk_low"]["answer"]["rows"]], ["DIES1", "HPR1", "GAS1", "AAA1"])
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        self.assertIn("at most 12 months", err("rkLong"))
+        self.assertIn("no final bids for March 2021 to July 2024", err("rkGap"))
+        self.assertEqual(self.c["rk"]["words"], "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.")
+
+    def test_a_unit_over_a_period_at_full_detail(self):
+        a = self.c["uh_5"]["answer"]
+        self.assertEqual((a["unit"], a["from"], a["to"], a["detail"], a["page"], a["pages"]), ("HPR1", "2026-12-16", "2026-12-17", "5min", 1, 1))
+        d = a["days"][1]
+        self.assertEqual((d["date"], len(d["intervals"]), d["interval_columns"]), ("2026-12-17", 288, ["interval_ending", "dispatch_target", "price", "gen_max_availability", "gen_mw_by_band"]))
+        self.assertEqual(d["intervals"][0], ["00:05", 60, 100, 100, [60, 0, 0, 0, 0, 0, 0, 0, 0, 40]])
+        self.assertEqual(d["intervals"][72], ["06:05", 0, 100, 100, [0, 0, 0, 0, 0, 0, 0, 0, 0, 100]])
+        self.assertEqual(set(d["band_prices_by_trading_day"]["GEN"]), {"2026-12-16", "2026-12-17"})
+        self.assertEqual(a["units"]["HPR1"]["fuel"], "battery")
+        self.assertEqual((self.c["uh_long"]["answer"]["pages"], self.c["uh_long"]["answer"]["next_page"]), (9, 2), "17 days, 2 a page: paged, not cut")
+
+    def test_a_unit_over_a_period_in_daily_and_monthly_summaries(self):
+        r = self.c["uh_daily"]["answer"]["rows"][1]
+        self.assertEqual((r["date"], r["energy_mwh"], r["consumed_mwh"], r["hours_running"], r["hours_consuming"], r["hours_at_zero"]), ("2026-12-17", 60, 30, 1, 1, 22))
+        self.assertEqual((r["avg_price_received"], r["revenue"]), (100, 6000))
+        self.assertEqual((r["intervals_offering_below_zero"], r["share_offered_below_zero_pct"]), (72, 15), "60 MW below $0 until 6 am, of 100 MW available")
+        st = self.c["uh_station"]["answer"]
+        self.assertEqual((st["station"], list(st["units"]), [x["unit"] for x in st["rows"]]), ("Hornsdale Power Reserve", ["HPR1"], ["HPR1"]))
+        m = self.c["uh_monthly"]["answer"]
+        self.assertEqual((m["rows"][0]["month"], m["rows"][0]["energy_mwh"], m["rows"][0]["avg_price_received"], m["rows"][0]["offered_mw_by_range"][0]), ("2026-11", 5000, 210.5, 10))
+        self.assertEqual(m["price_ranges"][0], "Below $0")
+
+    def test_search_lists_a_region_fuel_or_kind(self):
+        self.assertEqual([u["unit"] for u in self.c["search_region"]["answer"]["units"]], ["HPR1"])
+        self.assertEqual(self.c["search_region"]["answer"]["region"], "sa")
+        self.assertEqual([u["unit"] for u in self.c["search_fuel"]["answer"]["units"]], ["AAA1"])
+        self.assertIsNone(self.c["search_region"]["answer"]["next_offset"])
+
+    def test_a_regions_bid_stack_unit_by_unit_and_paged(self):
+        a = self.c["stack"]["answer"]
+        self.assertEqual((a["start"], a["end"], a["detail"], a["group_by"]), ("16:00", "18:00", "5min", "unit"))
+        self.assertEqual((a["intervals_in_window"], a["page"], a["pages"], a["next_page"], a["intervals_on_page"]), (24, 1, 12, 2, 2), "483 rows an interval, 1,200 a page")
+        self.assertEqual(a["offer_columns"], ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"])
+        iv = a["intervals"][0]
+        self.assertEqual((iv["interval_ending"], iv["price"], iv["price_set_by"]), ("16:05", 292, ["gas"]))
+        prices = [o[0] for o in iv["offers"]]
+        self.assertEqual(prices, sorted(prices), "sorted by price")
+        self.assertEqual(len(iv["offers"]), 48 * 10 + 1 + 1)
+        self.assertIn([-40, 200, 80, 75, "W1", 1], iv["offers"], "a wind farm's offer within its availability, dispatched to its target")
+        self.assertEqual([o for o in iv["offers"] if o[4] == "G01"], [[10 * b, 5, 5, 5 if b <= 4 else 0, "G01", b] for b in range(1, 11)], "filled cheapest first up to the 20 MW target")
+        self.assertEqual([o for o in iv["offers"] if o[4] == "HPR1"], [[16000, 100, 100, 0, "HPR1", 10]], "the later trading day's price after 4 am")
+        self.assertEqual((iv["dispatch_targets"]["W1"], iv["dispatch_targets"]["G01"], iv["dispatch_targets"]["HPR1"]), (75, 20, 0))
+        self.assertEqual(iv["bids_to_consume"][0], [80, 30, 30, 0, "HPR1", 10], "bids to consume, dearest first")
+        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "wind", "kind": "GENERATOR"})
+        last = self.c["stack_p6"]["answer"]
+        self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (12, None, "18:00"))
+        self.assertIn("cheapest first", self.c["stack"]["method"])
+        self.assertIn("imports, exports and network limits", self.c["stack"]["method"])
+        self.assertNotIn("notes", a, "the price-setter records are on hand for this month")
+        self.assertEqual(self.c["stack_nosetters"]["answer"]["notes"][0], "price_set_by is null for 2026-12: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11.")
+        self.assertIn("a month AEMO hasn't published yet", self.c["stack_nosetters"]["definitions"]["price_set_by"])
+
+    def test_the_bid_stack_at_night_and_its_records(self):
+        a = self.c["stack_night"]["answer"]
+        first, second = a["intervals"][0], a["intervals"][1]
+        self.assertEqual((first["price_set_by"], second["price_set_by"]), ("adjusted", None))
+        self.assertEqual([o for o in first["offers"] if o[4] == "HPR1"], [[-1000, 60, 60, 60, "HPR1", 1], [15000, 40, 40, 0, "HPR1", 10]],
+                         "before 4 am the earlier trading day's prices; the battery's 60 MW target from its cheapest band")
+        late = self.c["stack_charging"]["answer"]["intervals"][0]
+        self.assertEqual(late["interval_ending"], "01:05")
+        self.assertEqual(late["dispatch_targets"]["HPR1"], -30)
+        self.assertEqual(late["bids_to_consume"][:2], [[70, 30, 30, 30, "HPR1", 10], [60, 20, 20, 0, "HPR1", 9]], "charging fills the dearest bid to consume first")
+
+    def test_the_bid_stack_summaries_only_on_request(self):
+        h = self.c["stack_hourly"]["answer"]
+        self.assertEqual((h["detail"], h["hours_in_window"], [x["hour_ending"] for x in h["hours"]]), ("hourly", 2, ["17:00", "18:00"]))
+        self.assertIn([-40, 200, 80, 75, "W1", 1], h["hours"][0]["offers"])
+        f = self.c["stack_fuel"]["answer"]
+        self.assertEqual(f["offer_columns"], ["fuel", "mw_offered", "mw_available", "mw_dispatched", "units"])
+        gas = next(r for r in f["intervals"][0]["offers"] if r[0] == "gas")
+        self.assertEqual(gas, ["gas", 2400, 2400, 960, 48])
+        steps = self.c["stack_steps"]["answer"]["intervals"][0]["offers"]
+        self.assertIn(["gas", "$0 to $50", 960, 960, 960, 48], steps)
+        self.assertIn(["wind", "below $0", 200, 80, 75, 1], steps)
+        self.assertNotIn("units", self.c["stack_fuel"]["answer"])
+
+    def test_a_whole_day_comes_in_pages_not_cut(self):
+        d = self.c["stack_day"]["answer"]
+        self.assertEqual((d["intervals_in_window"], d["pages"], d["intervals_on_page"]), (288, 144, 2))
+
+    def test_the_bid_stack_refuses_clearly(self):
+        e = {k: v["content"][0]["text"] for k, v in self.r["stackErrors"].items()}
+        self.assertIn("are 12 pages", e["page"])
+        self.assertIn("end must be later than start", e["order"])
+        self.assertIn("HH:MM", e["time"])
+        self.assertIn("No bid stack on hand for New South Wales on 2026-12-17", e["missing"])
+        self.assertTrue(all(v["isError"] for v in self.r["stackErrors"].values()))
+
     def test_a_units_bids(self):
         b = self.c["bids"]["answer"]
         g = b["bids"]["GEN"]
@@ -419,18 +801,69 @@ class Mcp(unittest.TestCase):
         self.assertEqual(b["company"], "An Example Pty Ltd")
         self.assertIn("says nothing about why", self.c["bids"]["words"])
 
-    def test_who_set_the_price_names_fuels_not_companies(self):
-        s = self.c["setters"]["answer"]
-        self.assertEqual((s["month"], s["region"]), ("2026-11", "the NEM (all five regions)"))
-        self.assertEqual(s["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
-        self.assertEqual(self.c["setters_sa"]["answer"]["share_pct"], {"Gas": 70, "Batteries": 30})
-        text = json.dumps(self.c["setters"])
-        self.assertNotIn("Example", text)
+    def test_who_set_the_price_interval_by_interval_by_default(self):
+        s = self.c["setters_sa_5"]["answer"]
+        self.assertEqual((s["from"], s["to"], s["region"], s["detail"], s["page"], s["pages"], s["next_page"]), ("2026-11", "2026-11", "South Australia", "5min", 1, 8, 2), "30 days, 4 a page")
+        day = s["days"][0]
+        self.assertEqual((day["date"], day["region"]), ("2026-11-01", "South Australia"))
+        self.assertEqual(day["intervals"], [["00:05", "adjusted"], ["00:10", []], ["00:15", [["HPR1", 150.5, "gen"]]], ["00:20", [["GAS1", 120, "gen"], ["HPR1", 120, "gen"]]]],
+                         "every interval's price-setting offers; intervals not in the records left out")
+        self.assertEqual(s["unit_info"]["HPR1"], {"station": "Hornsdale Power Reserve", "company": "An Example Pty Ltd", "fuel": "battery"})
+        nem = self.c["setters"]["answer"]
+        self.assertEqual((nem["from"], nem["region"], nem["detail"], nem["pages"]), ("2026-11", "all five regions", "5min", 38), "the newest month, all regions, 150 region-days")
+        self.assertIn("aren't on hand for New South Wales in 2026-11", nem["notes"][0])
+
+    def test_who_set_the_price_monthly_counts_on_request(self):
+        sa = self.c["setters_sa"]["answer"]
+        self.assertEqual((sa["detail"], sa["pages"], len(sa["rows"])), ("monthly", 1, 1))
+        row = sa["rows"][0]
+        self.assertEqual((row["month"], row["region"], row["share_pct"]), ("2026-11", "South Australia", {"gas": 70, "battery": 30}), "the AER-style fuel counts as before")
+        self.assertEqual(row["units"], {"GAS1": 6048, "HPR1": 2592})
+        self.assertEqual(list(row["companies"]), ["An Example Pty Ltd", "Gas Co"], "alphabetical, no ranking")
+        self.assertEqual(sa["unit_info"]["GAS1"]["station"], "Gas Town")
+        nem = self.c["setters_nem"]["answer"]
+        nem2 = self.c["setters_nem_2"]["answer"]
+        self.assertEqual((nem["pages"], nem["next_page"]), (2, 2), "3 region-months a page")
+        self.assertEqual([r["region"] for r in nem["rows"] + nem2["rows"]], ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria", "the NEM"])
+        self.assertEqual(nem2["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
+        rng = self.c["setters_range"]["answer"]
+        self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 4))
+        self.assertIn("No price-setter figures on hand for 2026-10", " ".join(rng["notes"]))
 
     def test_whats_been_built(self):
-        self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"Wind": 100}, "2020": {"Wind": 200}})
+        self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"wind": 100}, "2020": {"wind": 200}})
         sa = self.c["built_sa"]["answer"]
         self.assertEqual((sa["total_mw_added"], [u["unit"] for u in sa["units"]]), (50, ["S1"]))
+
+    def test_every_answer_fits_its_tools_output_schema(self):
+        import jsonschema
+        schemas = {t["name"]: t["outputSchema"] for t in self.r["list"]["body"]["result"]["tools"]}
+        for k, v in self.r["calls"].items():
+            if not v or v.get("isError"):
+                continue
+            sc = self.c[k]
+            jsonschema.Draft202012Validator(schemas[sc["tool"]]).validate(sc)
+        # the answer of each 5-minute tool is described, rows and all
+        for name, rows in (("day_on_the_grid", ("intervals", "hourly_averages")), ("power_flows", ("intervals", "hourly_averages")),
+                           ("unit_bids", ("dispatch_target", "dispatch_target_hourly"))):
+            props = schemas[name]["properties"]["answer"]["properties"]
+            for r in rows:
+                self.assertEqual(props[r]["type"], "array", f"{name} {r}")
+                self.assertIn("interval_ending" if "hour" not in r else "hour_ending", props[r]["items"]["properties"])
+        bid = schemas["unit_bids"]["properties"]["answer"]["properties"]["bids"]["properties"]["GEN"]["properties"]
+        self.assertEqual(bid["intervals"]["items"]["properties"]["mw_by_band"]["maxItems"], 10)
+        # a wrong row is caught: an interval with a figure as text
+        bad = json.loads(json.dumps(self.c["day"]))
+        bad["answer"]["intervals"][0]["price"] = "96"
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.Draft202012Validator(schemas["day_on_the_grid"]).validate(bad)
+
+    def test_an_optional_argument_given_as_null_counts_as_not_given(self):
+        tools = {t["name"]: t["inputSchema"] for t in self.r["list"]["body"]["result"]["tools"]}
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["detail"]["type"], ["string", "null"])
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["detail"]["enum"], ["5min", "hourly", None])
+        self.assertEqual(tools["day_on_the_grid"]["properties"]["region"]["type"], "string", "a required argument can't be null")
+        self.assertEqual(self.c["day_null"]["answer"], self.c["day"]["answer"], "detail: null gives the 5-minute default")
 
     def test_a_wrong_question_says_why_it_cant_be_answered(self):
         for k, raw in self.r["errors"].items():
@@ -439,6 +872,7 @@ class Mcp(unittest.TestCase):
             self.assertTrue(body["error"], k)
             self.assertEqual(body["credit"], build.CREDIT, k)
         self.assertIn("nsw, qld, sa, tas, vic", json.loads(self.r["errors"]["region"]["content"][0]["text"])["error"])
+        self.assertTrue(json.loads(self.r["errors"]["flLink"]["content"][0]["text"])["error"].startswith('Unknown interconnector "nowhere". Use one of: v-sa (Heywood), or all.'))
         self.assertIn("2021-03", json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"])
 
     def test_protocol_errors(self):
@@ -496,6 +930,7 @@ class Mcp(unittest.TestCase):
 
     def test_definitions_only_for_what_the_answer_holds(self):
         self.assertNotIn("weighted_pending", self.c["prices_days"]["definitions"], "no day pending in November")
+        self.assertNotIn("trading_prices", self.c["prices_5"]["definitions"], "no trading prices after October 2021")
         self.assertIn("weighted_pending", self.c["prices_so_far"]["definitions"])
         self.assertNotIn("today_so_far", self.c["prices_days"]["definitions"])
         self.assertIn("source_price", self.c["prices_days"]["definitions"], "the source is always said")

@@ -38,7 +38,7 @@ status.json (when the build ran and the newest complete day), which every page r
 when the data is old.
 
 It reads the private bucket with the read-only key (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) and writes
-only to the public bucket (R2_SITE_ACCESS_KEY_ID, R2_SITE_SECRET_ACCESS_KEY), behind a 5 GB guard.
+only to the public bucket (R2_SITE_ACCESS_KEY_ID, R2_SITE_SECRET_ACCESS_KEY), behind a 40 GB guard.
 Afterwards it lists the public bucket and fails if anything there isn't a file this build makes.
 The log shows counts, dates and sizes only, never AEMO's figures: this repository is public.
 """
@@ -99,10 +99,17 @@ STANDING_TABLES = ("DUDETAILSUMMARY", "DUALLOC", "GENUNITS", "INTERCONNECTOR")
 FIVE_MINUTE_SETTLEMENT = date(2021, 10, 1)
 ROOFTOP_FROM = "2016-08"  # AEMO's rooftop solar estimates begin here
 SITE_BUCKET = "nemdata-site"
-SITE_GUARD_BYTES = 5 * 10**9
+# Development (NEMDATA_TARGET=development, set by the build workflows' target input): files go to nemdata-site-dev,
+# which the development site reads before production's copy; reads fall back to production for everything else.
+# A change to how figures are worked out is built there first and copied to production only after the audit passes.
+DEV_SITE_BUCKET = "nemdata-site-dev"
+# 40 GB: the bid stacks for every day with final bids take the public bucket past 5 GB; R2 storage at that size costs
+# well under US$1 a month.
+SITE_GUARD_BYTES = 40 * 10**9
 SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
+                       r"|summary/link/[a-z0-9][a-z0-9-]{0,40}/\d{4}\.json"
                        r"|monthly/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
@@ -110,9 +117,11 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|live/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|bids/unit/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}\.json|bids/price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
+                       r"|bids/stack/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|bids/units\.json|bids/stats/\d{4}-\d{2}\.json|bids/stats/(?:index|series)\.json"
                        r"|setters/\d{4}-\d{2}\.json|setters/(?:index|series)\.json"
                        r"|setters/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
+                       r"|setters/units/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|record/(?:built|running|stopped|curtailment)\.json"
                        r"|img/day/latest\.png|img/setters/(?:latest|\d{4}-\d{2})\.png"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
@@ -402,7 +411,90 @@ def site_bucket(key: str, secret: str):
     shows within a minute. purge_generation can drop the edge copy at once, but it is switched off: no purge token is
     set, so it says so and the minute stands (Corrections process in data/display/corrections.json)."""
     from aemo import r2
+    if target() == "development":  # key and secret are unused: the development keys come from the environment
+        (dk, ds), (rk, rs) = development_keys()
+        return counting(Overlay(r2.R2Bucket(dk, ds, bucket=DEV_SITE_BUCKET), r2.R2Bucket(rk, rs, bucket=SITE_BUCKET)))
     return counting(r2.R2Bucket(key, secret, bucket=SITE_BUCKET))
+
+
+def target() -> str:
+    """production (the default) or development (NEMDATA_TARGET), anything else refused."""
+    t = os.environ.get("NEMDATA_TARGET", "production") or "production"
+    if t not in ("production", "development"):
+        raise SystemExit(f"NEMDATA_TARGET must be production or development, not {t!r}")
+    return t
+
+
+def site_keys() -> tuple[str, str]:
+    """The site bucket's keys, from the environment (GitHub secrets). Production: R2_SITE_ACCESS_KEY_ID and
+    R2_SITE_SECRET_ACCESS_KEY, which read and write the public bucket. A development build gets none of those (see
+    development_keys) and returns empty ones, which site_bucket doesn't use."""
+    if target() == "development":
+        development_keys()
+        return "", ""
+    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
+    if not key or not secret:
+        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    return key, secret
+
+
+DEV_KEYS = ("R2_SITE_DEV_ACCESS_KEY_ID", "R2_SITE_DEV_SECRET_ACCESS_KEY", "R2_SITE_READ_ACCESS_KEY_ID", "R2_SITE_READ_SECRET_ACCESS_KEY")
+
+
+def development_keys() -> tuple[tuple[str, str], tuple[str, str]]:
+    """A development build's two keys: R2_SITE_DEV_* (read and write on nemdata-site-dev only) and R2_SITE_READ_* (read
+    only on production's bucket). It must not hold production's write key, so it refuses to run if that is set: even a
+    fault in the development code can't change what production serves."""
+    if os.environ.get("R2_SITE_ACCESS_KEY_ID") or os.environ.get("R2_SITE_SECRET_ACCESS_KEY"):
+        raise SystemExit("a development build must not hold production's write key (R2_SITE_ACCESS_KEY_ID): it uses R2_SITE_DEV_* and R2_SITE_READ_*")
+    missing = [k for k in DEV_KEYS if not os.environ.get(k)]
+    if missing:
+        raise SystemExit(f"a development build needs {', '.join(missing)} (from GitHub secrets)")
+    e = os.environ
+    return (e["R2_SITE_DEV_ACCESS_KEY_ID"], e["R2_SITE_DEV_SECRET_ACCESS_KEY"]), (e["R2_SITE_READ_ACCESS_KEY_ID"], e["R2_SITE_READ_SECRET_ACCESS_KEY"])
+
+
+def _missing(e: Exception) -> bool:
+    code = str(getattr(e, "response", {}).get("Error", {}).get("Code", "")) if hasattr(e, "response") else ""
+    return isinstance(e, (FileNotFoundError, KeyError)) or code in ("NoSuchKey", "404", "NotFound")
+
+
+class Overlay:
+    """The development bucket in front of production's: reads take development's file if it has one, else
+    production's; lists are the two together; every write and deletion goes to development only, so a development
+    build can never change what production serves."""
+
+    def __init__(self, dev, prod):
+        self.dev, self.prod = dev, prod
+        self.bucket = getattr(dev, "bucket", "development")
+
+    def list(self, prefix: str = "") -> dict[str, int]:
+        return {**self.prod.list(prefix), **self.dev.list(prefix)}
+
+    def get_bytes(self, key: str) -> bytes:
+        try:
+            return self.dev.get_bytes(key)
+        except Exception as e:  # noqa: BLE001
+            if not _missing(e):
+                raise
+        return self.prod.get_bytes(key)
+
+    def download(self, key: str, path: str) -> None:
+        try:
+            return self.dev.download(key, path)
+        except Exception as e:  # noqa: BLE001
+            if not _missing(e):
+                raise
+        return self.prod.download(key, path)
+
+    def put_bytes(self, key: str, data: bytes) -> None:
+        self.dev.put_bytes(key, data)
+
+    def upload(self, path: str, key: str) -> None:
+        self.dev.upload(path, key)
+
+    def delete(self, keys: list[str]) -> None:
+        self.dev.delete([k for k in keys if k in self.dev.list(k)])
 
 
 def counting(bucket):
@@ -876,7 +968,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
     new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
     if sum(site_before.values()) + new_bytes > SITE_GUARD_BYTES:
-        raise SystemExit("the public bucket would pass its 5 GB guard; nothing written")
+        raise SystemExit(f"the public bucket would pass its {SITE_GUARD_BYTES / 1e9:.0f} GB guard; nothing written")
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
 
@@ -993,9 +1085,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     months = months_for(a.months, market_today())
     read = r2.R2Bucket.from_env()
-    key, secret = os.environ.get("R2_SITE_ACCESS_KEY_ID", ""), os.environ.get("R2_SITE_SECRET_ACCESS_KEY", "")
-    if not key or not secret:
-        raise SystemExit("R2_SITE_ACCESS_KEY_ID and R2_SITE_SECRET_ACCESS_KEY must be set (from GitHub secrets)")
+    key, secret = site_keys()
     site = site_bucket(key, secret)
     rec = run(read, site, a.store, a.out, months, only=a.only)
     if a.only:
