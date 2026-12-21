@@ -47,6 +47,7 @@ export const RELEASES = [
   ["1.6.0", "2026-12-21", "prices: any period, one region, several or all five at once (the default); full detail by default (every 5-minute price, with the half-hourly trading price before October 2021), paged; detail: daily or monthly gives the summary rows as before, now for each region, with each region's whole period"],
   ["1.7.0", "2026-12-21", "fuel_mix: output by fuel over any period, one region, several or all five; full detail by default (every 5-minute interval's output by fuel, charging, demand, net imports and half-hourly rooftop solar), paged; daily or monthly rows on request (energy and share by fuel, charging, net imports, demand), with the whole NEM when all five are asked"],
   ["1.7.1", "2026-12-21", "fuel_mix: 144 daily or monthly rows a page (about 60 KB)"],
+  ["1.8.0", "2026-12-21", "interconnector_flows: flows over any period, one interconnector, several or all; full detail by default (every 5-minute interval's flow, limits and end prices), paged; daily or monthly rows on request (hours and energy each way, largest flows, hours with no flow, hours at a limit or held by one), with each interconnector's whole period"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -262,6 +263,7 @@ function checkArguments(t, args) {
 // Checks of the words of a question that need no file, run before anything is read or looked up.
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
 const CHECK = {
+  interconnector_flows: (a) => { if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -835,6 +837,171 @@ tool("power_flows", "Power flows between regions",
         ...(hourly(args) ? { hourly_averages: "average in each hour" } : { intervals: "every 5-minute interval, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh; null where AEMO's records have no figure" }),
       },
       page: `${SITE_URL}/links#${key}/${date}`,
+    };
+  });
+
+export const FLOW_LINK_DAYS_PER_PAGE = 6;  // interconnector-days of 5-minute flows a page holds (about 60 KB)
+export const FLOW_ROWS_PER_PAGE = 144;     // daily or monthly rows a page holds
+const FLOW_FILES = 25;                     // yearly interconnector files a page of rows, or a whole period, reads at most
+const FLOW_COLS = ["intervals", "to_intervals", "from_intervals", "still_intervals", "mwh_to", "mwh_from", "max_to", "max_from",
+  "at_limit_to", "at_limit_from", "held_to", "held_from"];
+function linkList(links, v) {
+  const keys = Object.keys(links).sort();
+  const s = v == null ? "" : String(v).trim();
+  if (!s || s.toLowerCase() === "all") return keys;
+  const asked = s.split(/\s*[,;&]\s*|\s+and\s+/i).filter(Boolean).map((w) => {
+    const want = w.toLowerCase();
+    const k = keys.find((x) => x === want || String(links[x].id || "").toLowerCase() === want);
+    if (!k) throw new AskError(`Unknown interconnector "${w}". Use one of: ${keys.join(", ")}, or all.`);
+    return k;
+  });
+  return keys.filter((k) => asked.includes(k));
+}
+function rollFlows(list, label, key, link) {
+  const s = (c) => sumOrNull(list.map((x) => x[c]));
+  const hrs = (c) => { const v = s(c); return v == null ? null : r2(v / 12); };
+  const mx = (c) => { const v = list.map((x) => x[c]).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
+  return { period: label, interconnector: key, from: REGIONS[RID[link.from]] || link.from, to: REGIONS[RID[link.to]] || link.to, days: list.length,
+    hours_towards_to: hrs("to_intervals"), hours_towards_from: hrs("from_intervals"), hours_no_flow: hrs("still_intervals"),
+    mwh_towards_to: s("mwh_to") == null ? null : r1(s("mwh_to")), mwh_towards_from: s("mwh_from") == null ? null : r1(s("mwh_from")),
+    largest_mw_towards_to: mx("max_to"), largest_mw_towards_from: mx("max_from"),
+    hours_at_limit_towards_to: hrs("at_limit_to"), hours_at_limit_towards_from: hrs("at_limit_from"),
+    hours_held_towards_to: hrs("held_to"), hours_held_towards_from: hrs("held_from") };
+}
+
+tool("interconnector_flows", "Interconnector flows over a period",
+  "Power flows between regions over any period, for one interconnector, several or all of them at once (the default). Full detail by "
+  + "default: every 5-minute interval's flow, its two limits and the price at each end, a day for each interconnector at a time, paged "
+  + "(the first page in full, how many pages there are, and the page to ask for next). detail: daily or monthly gives, for each day or "
+  + "month and interconnector, the hours and energy each way, the largest flow each way, the hours with no flow, and the hours at a limit "
+  + "or held by one each way, with each interconnector's whole period. From July 2009 (flows run about two days behind the other figures); "
+  + "today so far from the live figures at 5-minute detail. power_flows gives one day with its own summary.",
+  { link: { type: "string", description: "Optional: an interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1), several separated by commas, or all. Defaults to all." },
+    from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute interval, or daily or monthly for a row for each day or month." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen, now) => {
+    const ix = await read(env, "index.json", seen);  // kept in memory: no wait in most cases
+    const links = (ix && ix.links) || {};
+    const keys = linkList(links, args.link);
+    let from = args.from, to = args.to || args.from;
+    if (isMonth(from)) from = `${from}-01`;
+    if (isMonth(to)) to = lastOfMonth(to);
+    if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    if (daysBetween(from, to) > 7320) throw new AskError("Ask for at most 20 years at a time.");
+    const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
+    const today = nemToday(now);
+    // Each interconnector's own days on hand (index.json), so a page never waits on a day that isn't in.
+    const first = keys.map((k) => links[k].first).sort()[0], last = keys.map((k) => links[k].last).sort().reverse()[0];
+    const lo = from < first ? first : from, hi = to > last ? last : to;
+    const dates = [];
+    for (let d = lo; d <= hi && d < today; d = addDays(d, 1)) dates.push(d);
+    const has = (k, d) => d >= links[k].first && d <= links[k].last && !(links[k].missing || []).includes(d);
+    const wantToday = detail === "5min" && from <= today && to >= today;
+    const none = () => new AskError(`No flow figures for ${keys.length === Object.keys(links).length ? "the interconnectors" : keys.join(", ")} from ${from} to ${to}: on hand from ${first} to ${last}${detail === "5min" ? ", and today so far from the live figures" : "; today so far is in the 5-minute detail"}.`);
+    const checkPage = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); };
+    const common = { interconnectors: keys, detail };
+    const defs = {
+      interconnectors: "the interconnectors asked", from: "first day of the whole answer, or the region power flows from when the flow is above zero",
+      to: "last day of the whole answer, or the region power flows to when the flow is above zero",
+      page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
+    };
+
+    if (detail === "5min") {
+      const days = wantToday ? [...dates, today] : dates;
+      if (!days.length) throw none();
+      const per = Math.max(1, Math.floor(FLOW_LINK_DAYS_PER_PAGE / keys.length)), pages = Math.max(1, Math.ceil(days.length / per));
+      checkPage(pages);
+      const mine = days.slice((page - 1) * per, page * per);
+      const files = {};
+      await Promise.all(mine.flatMap((d) => keys.filter((k) => d === today || has(k, d)).map(async (k) => {
+        files[`${k}/${d}`] = await read(env, d === today ? `live/link/${k}/${d}.json` : `link/${k}/${d}.json`, seen);
+      })));
+      const blocks = [], lacking = [];
+      for (const d of mine) {
+        for (const k of keys) {
+          const f = files[`${k}/${d}`];
+          const live = d === today, cut = f && f.flow ? (live ? lastWith(f.flow) + 1 : f.flow.length) : 0;
+          if (!f || cut <= 0) { if (!live && has(k, d)) lacking.push(`${d} ${k}`); continue; }
+          const part = (a) => (a ? a.slice(0, cut) : null);
+          blocks.push({ date: d, interconnector: k, from: REGIONS[RID[f.from]] || f.from, to: REGIONS[RID[f.to]] || f.to, ...(live ? { so_far: ending(cut - 1) } : {}),
+            flow: part(f.flow), export_limit: part(f.export_limit), import_limit: part(f.import_limit), price_from: part(f.price_from), price_to: part(f.price_to),
+            ...(f.notes && f.notes.length ? { notes: f.notes } : {}) });
+        }
+      }
+      if (!blocks.length && !lacking.length) throw none();
+      return {
+        answer: { ...common, from: days[0], to: days[days.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
+          first_interval_ending: "00:05", interval_minutes: 5, days: blocks, ...(lacking.length ? { days_without_figures: lacking } : {}) },
+        definitions: { ...defs,
+          days: "a day for each interconnector on this page, by date then interconnector",
+          first_interval_ending: "the end of the first 5-minute interval of each day (NEM time); [0] is the 5 minutes ending 00:05 and [287] the 5 minutes ending 24:00",
+          flow: "AEMO's dispatch target for the interconnector, MW, every 5-minute interval: above zero from the day's from region to its to region, below zero the other way; from AEMO's physical run during an intervention",
+          export_limit: "the most AEMO's dispatch would let flow from the from region to the to region, MW, every 5-minute interval",
+          import_limit: "the most the other way, MW, as a number below zero, every 5-minute interval",
+          price_from: "price in the from region, $/MWh, every 5-minute interval", price_to: "price in the to region, $/MWh, every 5-minute interval",
+          so_far: "today only: the latest 5-minute interval with a flow, from the live figures as AEMO first publishes them",
+          notes: "AEMO's own gaps on that day", days_without_figures: "days in the period with no figures on hand for an interconnector (AEMO's own records lack them)" },
+        page: `${SITE_URL}/links#${keys[0]}/${days[days.length - 1]}`,
+      };
+    }
+
+    // Daily or monthly rows from the yearly interconnector files: a page reads at most FLOW_FILES of them.
+    const byDay = detail === "daily";
+    if (!dates.length) throw none();
+    const rowKeys = byDay ? dates : monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7));
+    const per = byDay ? Math.max(1, Math.floor(FLOW_ROWS_PER_PAGE / keys.length))
+      : Math.max(1, Math.min(Math.floor(FLOW_ROWS_PER_PAGE / keys.length), 12 * (Math.max(2, Math.floor(FLOW_FILES / keys.length)) - 1)));
+    const pages = Math.max(1, Math.ceil(rowKeys.length / per));
+    checkPage(pages);
+    const mine = rowKeys.slice((page - 1) * per, page * per);
+    const pageFrom = byDay ? mine[0] : (`${mine[0]}-01` < dates[0] ? dates[0] : `${mine[0]}-01`);
+    const pageTo = byDay ? mine[mine.length - 1] : (lastOfMonth(mine[mine.length - 1]) > dates[dates.length - 1] ? dates[dates.length - 1] : lastOfMonth(mine[mine.length - 1]));
+    const yearsOf = (a, b) => { const y = []; for (let v = +a.slice(0, 4); v <= +b.slice(0, 4); v++) y.push(v); return y; };
+    const wholeYears = yearsOf(dates[0], dates[dates.length - 1]);
+    const withWhole = keys.length * wholeYears.length <= FLOW_FILES;
+    const wanted = new Set(yearsOf(pageFrom, pageTo));
+    if (withWhole) wholeYears.forEach((y) => wanted.add(y));
+    const docs = {};
+    await Promise.all(keys.flatMap((k) => [...wanted].filter((y) => `${y}-12-31` >= links[k].first && `${y}-01-01` <= links[k].last)
+      .map(async (y) => { docs[`${k}/${y}`] = await read(env, `summary/link/${k}/${y}.json`, seen); })));
+    const daysOf = (k, a, b) => {
+      const out = [];
+      for (const y of yearsOf(a, b)) {
+        const doc = docs[`${k}/${y}`];
+        if (!doc || !doc.dates) continue;
+        doc.dates.forEach((d, i) => { if (d >= a && d <= b) out.push({ date: d, ...Object.fromEntries(FLOW_COLS.map((c) => [c, doc[c] ? doc[c][i] : null])) }); });
+      }
+      return out;
+    };
+    const rows = [], whole = [];
+    keys.forEach((k) => {
+      const g = new Map();
+      daysOf(k, pageFrom, pageTo).forEach((x) => { const p = byDay ? x.date : x.date.slice(0, 7); if (!g.has(p)) g.set(p, []); g.get(p).push(x); });
+      g.forEach((list, p) => rows.push(rollFlows(list, p, k, links[k])));
+      if (withWhole) { const all = daysOf(k, dates[0], dates[dates.length - 1]); if (all.length) whole.push(rollFlows(all, "whole period", k, links[k])); }
+    });
+    if (!rows.length && !whole.length && pages === 1) throw none();  // a later or earlier page may hold the figures
+    rows.sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : a.interconnector < b.interconnector ? -1 : 1));
+    return {
+      answer: { ...common, from: dates[0], to: dates[dates.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
+        ...(withWhole ? { whole_period: whole } : { whole_period: null, whole_period_note: `The whole period isn't added up for ${keys.length} interconnectors over ${wholeYears.length} years in one answer: add up the rows, or ask fewer interconnectors or years.` }),
+        rows_by: byDay ? "day" : "month", rows },
+      definitions: { ...defs,
+        period: "the day or month the row covers (whole period for the whole answer's total)", interconnector: "the interconnector, as whats_available lists it",
+        days: "days with figures in the row",
+        hours_towards_to: "hours with power flowing from the from region to the to region", hours_towards_from: "hours with power flowing the other way",
+        hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit)",
+        mwh_towards_to: "energy that flowed from the from region to the to region, MWh", mwh_towards_from: "energy that flowed the other way, MWh",
+        largest_mw_towards_to: "the largest 5-minute flow towards the to region, MW", largest_mw_towards_from: "the largest 5-minute flow the other way, MW",
+        hours_at_limit_towards_to: "hours when power flowed towards the to region at the most AEMO's dispatch allowed that way (within 1 MW of that limit, or past it); null where AEMO's records have no limits",
+        hours_at_limit_towards_from: "the same, the other way",
+        hours_held_towards_to: "hours when a limit sat on the far side of zero, so AEMO's dispatch required power to flow towards the to region, and the flow sat at it",
+        hours_held_towards_from: "the same, the other way",
+        whole_period: "each interconnector's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and interconnector on this page, by date then interconnector",
+        whole_period_note: "why the whole period isn't added up in this answer" },
+      page: `${SITE_URL}/links#${keys[0]}/${dates[dates.length - 1]}`,
     };
   });
 

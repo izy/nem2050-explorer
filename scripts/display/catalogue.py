@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -27,6 +27,7 @@ CHANGELOG = [
     ("2026-12-19", "1.3.0", "/data/monthly/<region>.json gained exact (each month's sums in whole numbers, so any run of months adds up exactly as its days do) and newest_complete_day; it is rewritten by every build. /data/generation.json is kept at most a minute by the data site's own caches."),
     ("2026-12-21", "1.4.0", "Added /data/bids/stack/<region>/<day>.json: every unit's bids, dispatch targets and the price for one region and day in one file, for a region's bid stack at any interval."),
     ("2026-12-21", "1.5.0", "Added /data/setters/units/<region>/<month>.json: which units' offers set the price in each 5 minutes; /data/setters/<month>.json gained counts by unit and by company (units, companies, unit_info)."),
+    ("2026-12-21", "1.6.0", "Added /data/summary/link/<interconnector>/<year>.json: a value per day for each interconnector (time and energy each way, largest flows, time at a limit)."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -51,6 +52,8 @@ FILES = [
      "months, days; weighted, average, highest, lowest ($/MWh); energy (native demand, MWh); below_0, at_or_below_0 (5-minute intervals), counted_days; pending (days whose weighted price is still to come); exact (the same sums in whole numbers of cents and tenths of a MWh, so any run of months adds up exactly as its days do); newest_complete_day", "July 2009", DAILY, "40 KB", True),
     ("Power flows", "/data/link/<interconnector>/<date>.json", "/data/link/v-sa/2026-12-17.json", "A day's flow, limits and end prices in 5-minute steps.",
      "from, to; flow (MW, above zero from the first region to the second); export_limit, import_limit (MW); price_from, price_to ($/MWh)", "July 2009", DAILY, "10 KB", True),
+    ("Power flows", "/data/summary/link/<interconnector>/<year>.json", "/data/summary/link/v-sa/2025.json", "A value per day for a year: time and energy each way, largest flows, time at a limit.",
+     "from, to, dates; intervals, to_intervals, from_intervals, still_intervals, at_limit_to, at_limit_from, held_to, held_from (counts of 5-minute intervals); mwh_to, mwh_from (MWh); max_to, max_from (MW)", "July 2009", "Daily (this year)", "40 KB", True),
     ("Live", "/data/live/now.json", "/data/live/now.json", "The grid right now.",
      "price_demand (per region), mix, label", "18 December 2026", LIVE, "1 KB", True),
     ("Live", "/data/live/day/<region>/<date>.json", "/data/live/day/sa/2026-12-19.json", "Today so far for a region.",
