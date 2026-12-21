@@ -44,6 +44,7 @@ export const RELEASES = [
   ["1.3.1", "2026-12-21", "Kept answers are keyed by the server's version as well as the data's, so a new release never answers from an older version's copies. bid_stack pages are about 60 KB, and it says when a month's price-setter records aren't published yet"],
   ["1.4.0", "2026-12-21", "who_set_the_price: any range of months, all regions at once; full detail by default (every 5-minute interval's price-setting offers with unit, station, company, fuel and offer price, paged); detail: monthly gives the AER-style fuel counts as before plus counts by unit and company"],
   ["1.5.0", "2026-12-21", "unit_history: one unit or a station's units over days or months; full 5-minute detail by default (target, price, availability, MW by band, band prices), paged; daily or monthly summaries on request (energy, hours running and at zero, average price received, revenue, offers below $0, capacity factor)"],
+  ["1.6.0", "2026-12-21", "prices: any period, one region, several or all five at once (the default); full detail by default (every 5-minute price, with the half-hourly trading price before October 2021), paged; detail: daily or monthly gives the summary rows as before, now for each region, with each region's whole period"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -259,7 +260,7 @@ function checkArguments(t, args) {
 // Checks of the words of a question that need no file, run before anything is read or looked up.
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
 const CHECK = {
-  prices: (a) => { region(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
+  prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   search: (a) => { if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
@@ -295,115 +296,208 @@ tool("whats_available", "What's available",
     };
   });
 
+// Several regions at once: one, a list separated by commas, or all (the default), always in the usual order.
+function regionList(v) {
+  const s = v == null ? "" : String(v).trim();
+  if (!s || s.toLowerCase() === "all") return Object.keys(REGIONS);
+  const asked = s.split(/\s*(?:,|;|&|\band\b)\s*/i).filter(Boolean).map((x) => region(x));
+  return Object.keys(REGIONS).filter((k) => asked.includes(k));
+}
+export const PRICE_REGION_DAYS_PER_PAGE = 28;  // region-days of 5-minute prices a page holds (about 60 KB)
+export const PRICE_ROWS_PER_PAGE = 366;        // daily or monthly rows a page holds
+const PRICE_FIRST_DAY = "2009-07-01";
+
+// A region's price figures over a period as units to add up: with byDay every day from the month price files; otherwise
+// whole months from the region's monthly file (one read) and the days of a month the period starts or ends part way
+// through from its own price file. The monthly file holds each month's exact sums (whole numbers of cents and tenths of
+// a MWh, from the same daily figures), so whole months add up exactly as their days would; a file without them, or
+// written against another newest day, is passed over for the price files.
+async function priceUnits(env, r, from, to, byDay, newest, seen) {
+  const months = monthsFrom(from.slice(0, 7), to.slice(0, 7));
+  const whole = (m) => from <= `${m}-01` && to >= lastOfMonth(m);
+  const fileMonths = byDay ? months : months.filter((m) => !whole(m));
+  const [mdoc, files] = await Promise.all([byDay ? null : read(env, `monthly/${r}.json`, seen),
+    Promise.all(fileMonths.map((m) => read(env, `price/${r}/${m}.json`, seen)))]);
+  const units = [];
+  const daysOf = (f) => {
+    if (!f) return;
+    for (let i = 0; i < f.days; i++) {
+      const d = addDays(f.first_day, i);
+      if (d < from || d > to || f.avg5[i] == null || (newest && d > newest)) continue;  // not yet in: left out, never $0
+      units.push(dayUnit(f, i, d));
+    }
+  };
+  files.forEach(daysOf);
+  const wholeMonths = byDay ? [] : months.filter(whole);
+  if (wholeMonths.length) {
+    if (mdoc && mdoc.exact && (!newest || mdoc.newest_complete_day === newest)) {
+      const at = new Map(mdoc.months.map((m, i) => [m, i]));
+      for (const m of wholeMonths) {
+        const i = at.get(m);
+        if (i === undefined) continue;
+        units.push({ key: m, month: m, days: mdoc.days[i], wsum: mdoc.exact.weighted_energy[i], energy: mdoc.exact.energy[i],
+          avgsum: mdoc.exact.average[i], highest: mdoc.highest[i], lowest: mdoc.lowest[i], below: mdoc.below_0[i], counted: mdoc.counted_days[i],
+          pending: (mdoc.pending || {})[m] || [] });
+      }
+    } else (await Promise.all(wholeMonths.map((m) => read(env, `price/${r}/${m}.json`, seen)))).forEach(daysOf);
+  }
+  return units.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+// The weighted price needs AEMO's native demand, which comes a day or two after the prices themselves: days without it
+// are pending, left out of the weighted figure (and named), but kept in the average, highest and lowest. Sums in whole
+// numbers (cents, tenths of a MWh), so any grouping of the same days gives exactly the same figures.
+function rollPrices(list, label, regionName) {
+  const days = sum(list.map((x) => x.days)), e = sum(list.map((x) => x.energy)), counted = sum(list.map((x) => x.counted));
+  const pend = list.flatMap((x) => x.pending);
+  const out = { period: label, region: regionName, days, weighted: e ? r2(sum(list.map((x) => x.wsum)) / e / 100) : null,
+    average: r2(sum(list.map((x) => x.avgsum)) / days / 100), highest: Math.max(...list.map((x) => x.highest)), lowest: Math.min(...list.map((x) => x.lowest)),
+    below_0_share_pct: counted ? r2((100 * sum(list.map((x) => x.below || 0))) / (counted * PER_DAY)) : null, native_demand_mwh: e ? r1(e / 10) : null };
+  if (pend.length) out.weighted_pending = pend;
+  return out;
+}
+function todayPrices(lv, today, regionName) {
+  const ps = lv && lv.price ? lv.price.filter((v) => v != null) : [];
+  if (!ps.length) return null;
+  return { region: regionName, date: today, to: ending(lastWith(lv.price)), intervals: ps.length, average: r2(sum(ps) / ps.length), highest: Math.max(...ps), lowest: Math.min(...ps),
+    below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: null, weighted_pending: [today],
+    note: "Today so far, from the live figures as AEMO first publishes them; the weighted price comes with AEMO's figures for the day, a day or two later." };
+}
+const PRICE_DEFS = {
+  weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
+  average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
+  below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
+  native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
+  weighted_pending: "days with prices but not yet AEMO's native demand figures: the weighted price for them is pending (left out of the weighted figure, kept in the average, highest and lowest) and fills in a day or two later",
+  whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
+  today_so_far: "today's prices so far for each region, from the live figures; the weighted price for today is pending",
+  newest_complete_day: "the newest day with every figure but possibly the weighted price",
+  page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
+  prices: "the region's 5-minute prices for the day, $/MWh, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far",
+  trading_prices: "before 1 October 2021, where on hand: AEMO's half-hourly trading price, which settled the market until then, $/MWh; trading_prices[0] is the half-hour ending 00:30 and trading_prices[47] the half-hour ending 24:00",
+  so_far: "today only: the latest 5-minute interval with a price, from the live figures as AEMO first publishes them",
+  days_without_prices: "days in the period with no 5-minute prices on hand for a region (AEMO's own records lack them)",
+  source_price: "AEMO's pricing run (the regional reference price; intervention runs left out)",
+};
+
 tool("prices", "Wholesale prices",
-  "A region's wholesale electricity prices over a period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
-  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0. Daily rows for up to 31 days, "
-  + "monthly rows otherwise. From July 2009 to the newest complete day; a period that includes today adds today so far from the live figures.",
-  { region: REGION_ARG, from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
-    to: { type: "string", description: "Last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." } },
-  ["region", "from"], async (env, args, seen, now) => {
-    const r = region(args.region);
+  "Wholesale electricity prices over any period, for one region, several or all five at once (the default). Full detail by default: "
+  + "every 5-minute regional price, a day for each region at a time, paged (the first page in full, how many pages there are, and the page "
+  + "to ask for next), with AEMO's half-hourly trading price as well before 1 October 2021. detail: daily or monthly gives a row for each day "
+  + "or month and region, and each region's whole period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
+  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0. From July 2009 to the newest "
+  + "complete day; a period that includes today adds today so far from the live figures.",
+  { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+    from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute price, or daily or monthly for a row for each day or month." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen, now) => {
+    const regs = regionList(args.region);
     let from = args.from, to = args.to || args.from;
     if (isMonth(from)) from = `${from}-01`;
     if (isMonth(to)) to = lastOfMonth(to);
     if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
-    const months = [];
-    for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = nextMonth(m)) months.push(m);
-    if (months.length > 240) throw new AskError("Ask for at most 20 years at a time.");
+    if (daysBetween(from, to) > 7320) throw new AskError("Ask for at most 20 years at a time.");
+    const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
     const today = nemToday(now);
-    const wantToday = from <= today && to >= today;
-    const byDay = daysBetween(from, to) < 31;
-    // Over a month: whole months from the region's monthly file (one read); a month the period starts or ends part way
-    // through from its own price file. Up to a month: the days from the price files. Everything is read side by side.
-    const whole = (m) => from <= `${m}-01` && to >= lastOfMonth(m);
-    const fileMonths = byDay ? months : months.filter((m) => !whole(m));
-    const [mdoc, files, st, lv] = await Promise.all([
-      byDay ? null : read(env, `monthly/${r}.json`, seen),
-      Promise.all(fileMonths.map((m) => read(env, `price/${r}/${m}.json`, seen))),
-      read(env, "status.json", seen),
-      wantToday ? read(env, `live/day/${r}/${today}.json`, seen) : null]);
+    const st = await read(env, "status.json", seen);
     const newest = st && st.latest_day;
-    // Units to add up: a day, or a whole month from the monthly file, with the sums each figure needs.
-    const units = [];
-    files.forEach((f) => {
-      if (!f) return;
-      for (let i = 0; i < f.days; i++) {
-        const d = addDays(f.first_day, i);
-        if (d < from || d > to || f.avg5[i] == null || (newest && d > newest)) continue;  // not yet in, or after the newest complete day: left out, never $0
-        units.push(dayUnit(f, i, d));
+    const wantToday = from <= today && to >= today;
+    // Complete days run from July 2009 to the newest complete day; today comes from the live figures.
+    const lo = from < PRICE_FIRST_DAY ? PRICE_FIRST_DAY : from, hi = newest && to > newest ? newest : to;
+    const dates = [];
+    for (let d = lo; d <= hi && d < today; d = addDays(d, 1)) dates.push(d);
+    const names = regs.map((r) => REGIONS[r]);
+    const none = () => new AskError(`No price figures for ${names.length === 5 ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: prices run from July 2009 to the newest complete day (${newest || "see whats_available"}), and today so far from the live figures.`);
+    const pagesOf = (n, per) => Math.max(1, Math.ceil(n / per));
+    const checkPage = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); };
+    const link = (last) => (last === today ? `${SITE_URL}/#${regs[0]}/${today}` : `${SITE_URL}/prices#${regs[0]}/${last}`);
+
+    if (detail === "5min") {
+      // Pages hold whole days for every region asked, fixed before anything else is read.
+      const all = wantToday ? [...dates, today] : dates;
+      if (!all.length) throw none();
+      const per = Math.max(1, Math.floor(PRICE_REGION_DAYS_PER_PAGE / regs.length)), pages = pagesOf(all.length, per);
+      checkPage(pages);
+      const mine = all.slice((page - 1) * per, page * per);
+      // A region's month of 5-minute prices is one file (with the half-hourly trading price before October 2021); a day
+      // it lacks (the months AEMO's bid archive leaves out, or a day it doesn't hold in full) comes from that day's file,
+      // and today from the live figures. Both hold AEMO's same 5-minute prices.
+      const months = {}, daysFiles = {};
+      await Promise.all(regs.flatMap((r) => [...new Set(mine.filter((d) => d !== today).map((d) => d.slice(0, 7)))]
+        .map(async (m) => { months[`${r}/${m}`] = await read(env, `bids/price/${r}/${m}.json`, seen); })));
+      const fromMonth = (r, d) => {
+        const f = months[`${r}/${d.slice(0, 7)}`];
+        if (!f || !f.price) return null;
+        const i = daysBetween(f.first_day, d);
+        if (i < 0 || i >= f.days) return null;
+        const p = f.price.slice(i * PER_DAY, (i + 1) * PER_DAY);
+        if (p.length < PER_DAY || p.some((v) => v == null)) return null;
+        const tp = f.trading_price && f.trading_price.length ? f.trading_price.slice(i * 48, (i + 1) * 48) : null;
+        return { prices: p, trading: tp && tp.length === 48 && tp.every((v) => v != null) ? tp : null };
+      };
+      const need = [];
+      for (const d of mine) for (const r of regs) if (d === today || !fromMonth(r, d)) need.push([d, r]);
+      await Promise.all(need.map(async ([d, r]) => {
+        daysFiles[`${r}/${d}`] = await read(env, d === today ? `live/day/${r}/${d}.json` : `day/${r}/${d}.json`, seen);
+      }));
+      const blocks = [], lacking = [];
+      for (const d of mine) {
+        for (const r of regs) {
+          const got = d === today ? null : fromMonth(r, d);
+          if (got) { blocks.push({ date: d, region: REGIONS[r], prices: got.prices, ...(got.trading ? { trading_prices: got.trading } : {}) }); continue; }
+          const f = daysFiles[`${r}/${d}`];
+          const last = f && f.price ? lastWith(f.price) : -1;
+          if (last < 0) { if (d !== today) lacking.push(`${d} ${REGIONS[r]}`); continue; }
+          if (d === today) blocks.push({ date: d, region: REGIONS[r], so_far: ending(last), prices: f.price.slice(0, last + 1) });
+          else blocks.push({ date: d, region: REGIONS[r], prices: f.price });
+        }
       }
-    });
-    let missingMonthly = false;
-    if (!byDay) {
-      const wholeMonths = months.filter(whole);
-      // The monthly file holds each month's exact sums (whole numbers of cents and tenths of a MWh, from the same daily
-      // figures), so whole months add up exactly as their days would. A file without them, or written against another
-      // newest day, is passed over for the price files.
-      if (mdoc && mdoc.exact && (!newest || mdoc.newest_complete_day === newest)) {
-        const at = new Map(mdoc.months.map((m, i) => [m, i]));
-        for (const m of wholeMonths) {
-          const i = at.get(m);
-          if (i === undefined) continue;
-          units.push({ key: m, month: m, days: mdoc.days[i], wsum: mdoc.exact.weighted_energy[i], energy: mdoc.exact.energy[i],
-            avgsum: mdoc.exact.average[i], highest: mdoc.highest[i], lowest: mdoc.lowest[i], below: mdoc.below_0[i], counted: mdoc.counted_days[i],
-            pending: (mdoc.pending || {})[m] || [] });
-        }
-      } else missingMonthly = wholeMonths.length > 0;
+      if (!blocks.length && !lacking.length) throw none();
+      return {
+        answer: { regions: names, newest_complete_day: newest, detail, from: all[0], to: all[all.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
+          first_interval_ending: "00:05", interval_minutes: 5, days: blocks, ...(lacking.length ? { days_without_prices: lacking } : {}) },
+        definitions: { ...PRICE_DEFS, regions: "the regions asked, in the usual order", from: "first day of the whole answer", to: "last day of the whole answer",
+          first_interval_ending: "the end of the first 5-minute interval of each day (NEM time)", days: "a day of prices for each region on this page, by date then region" },
+        page: link(all[all.length - 1]),
+      };
     }
-    if (missingMonthly) {  // the monthly file not built yet: the price files, as before
-      const more = await Promise.all(months.filter(whole).map((m) => read(env, `price/${r}/${m}.json`, seen)));
-      more.forEach((f) => {
-        if (!f) return;
-        for (let i = 0; i < f.days; i++) {
-          const d = addDays(f.first_day, i);
-          if (f.avg5[i] == null || (newest && d > newest)) continue;
-          units.push(dayUnit(f, i, d));
-        }
+
+    // Daily or monthly rows, with each region's whole period (from the monthly files and at most two price files each).
+    const byDay = detail === "daily";
+    const keys = byDay ? dates : (dates.length ? monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7)) : []);
+    const per = Math.max(1, Math.floor(PRICE_ROWS_PER_PAGE / regs.length)), pages = pagesOf(keys.length, per);
+    checkPage(pages);
+    const mine = keys.slice((page - 1) * per, page * per);
+    const [wholes, lives, pageUnits] = await Promise.all([
+      Promise.all(regs.map((r) => (dates.length ? priceUnits(env, r, dates[0], dates[dates.length - 1], false, newest, seen) : []))),
+      Promise.all(regs.map((r) => (wantToday ? read(env, `live/day/${r}/${today}.json`, seen) : null))),
+      byDay && mine.length ? Promise.all(regs.map((r) => priceUnits(env, r, mine[0], mine[mine.length - 1], true, newest, seen))) : null]);
+    const whole = [], rows = [], todays = [];
+    regs.forEach((r, k) => {
+      const units = wholes[k];
+      if (units.length) whole.push({ ...rollPrices(units, "whole period", REGIONS[r]), period: "whole period" });
+      const t = todayPrices(lives[k], today, REGIONS[r]);
+      if (t) todays.push(t);
+      const groups = new Map();
+      (byDay ? (pageUnits ? pageUnits[k] : []) : units.filter((x) => mine.includes(x.month))).forEach((x) => {
+        const g = byDay ? x.key : x.month;
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(x);
       });
-    }
-    units.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-    let todaySoFar = null;
-    if (wantToday) {
-      const ps = lv ? lv.price.filter((v) => v != null) : [];
-      if (ps.length) {
-        todaySoFar = { date: today, to: ending(lastWith(lv.price)), intervals: ps.length, average: r2(sum(ps) / ps.length), highest: Math.max(...ps), lowest: Math.min(...ps),
-          below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: null, weighted_pending: [today],
-          note: "Today so far, from the live figures as AEMO first publishes them; the weighted price comes with AEMO's figures for the day, a day or two later." };
-      }
-    }
-    if (!units.length && !todaySoFar) throw new AskError(`No price figures for ${REGIONS[r]} from ${from} to ${to}: prices run from July 2009 to the newest complete day (${newest || "see whats_available"}), and today so far from the live figures.`);
-    // The weighted price needs AEMO's native demand, which comes a day or two after the prices themselves: days without it
-    // are pending, left out of the weighted figure (and named), but kept in the average, highest and lowest.
-    // Sums in whole numbers (cents, tenths of a MWh), so any grouping of the same days gives exactly the same figures.
-    const roll = (list, label) => {
-      const days = sum(list.map((x) => x.days)), e = sum(list.map((x) => x.energy)), counted = sum(list.map((x) => x.counted));
-      const pend = list.flatMap((x) => x.pending);
-      const out = { period: label, days, weighted: e ? r2(sum(list.map((x) => x.wsum)) / e / 100) : null,
-        average: r2(sum(list.map((x) => x.avgsum)) / days / 100), highest: Math.max(...list.map((x) => x.highest)), lowest: Math.min(...list.map((x) => x.lowest)),
-        below_0_share_pct: counted ? r2((100 * sum(list.map((x) => x.below || 0))) / (counted * PER_DAY)) : null, native_demand_mwh: e ? r1(e / 10) : null };
-      if (pend.length) out.weighted_pending = pend;
-      return out;
-    };
-    const groups = new Map();
-    units.forEach((x) => { const k = byDay ? x.key : x.month; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
-    const firstDay = units.length ? (units[0].key.length === 7 ? `${units[0].key}-01` : units[0].key) : today;
-    const lastUnit = units.length ? units[units.length - 1] : null;
-    const lastDay = lastUnit ? (lastUnit.key.length === 7 ? (newest && newest.slice(0, 7) === lastUnit.key ? newest : lastOfMonth(lastUnit.key)) : lastUnit.key) : today;
+      groups.forEach((list, g) => rows.push(rollPrices(list, g, REGIONS[r])));
+    });
+    if (!whole.length && !todays.length) throw none();
+    const order = Object.fromEntries(names.map((n, i) => [n, i]));
+    rows.sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : order[a.region] - order[b.region]));
+    const firstDay = dates.length ? dates[0] : today, lastDay = dates.length ? dates[dates.length - 1] : today;
     return {
-      answer: { region: REGIONS[r], newest_complete_day: newest, from: firstDay, to: lastDay,
-        whole_period: units.length ? roll(units, "whole period") : null, rows_by: byDay ? "day" : "month", rows: [...groups].map(([k, rows]) => roll(rows, k)),
-        ...(todaySoFar ? { today_so_far: todaySoFar } : {}) },
-      definitions: {
-        weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
-        average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
-        below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
-        native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
-        weighted_pending: "days with prices but not yet AEMO's native demand figures: the weighted price for them is pending (left out of the weighted figure, kept in the average, highest and lowest) and fills in a day or two later",
-        today_so_far: "today's prices so far, from the live figures; the weighted price for today is pending", newest_complete_day: "the newest day with every figure but possibly the weighted price",
-        source_price: "AEMO's pricing run (the regional reference price)",
-      },
+      answer: { regions: names, newest_complete_day: newest, detail, from: firstDay, to: lastDay, page, pages, next_page: page < pages ? page + 1 : null,
+        whole_period: whole, rows_by: byDay ? "day" : "month", rows, ...(todays.length ? { today_so_far: todays } : {}) },
+      definitions: { ...PRICE_DEFS, regions: "the regions asked, in the usual order", from: "first day of the whole answer", to: "last day of the whole answer",
+        period: "the day or month the row covers (whole period for each region's total)" },
       // Today alone: the grid page, which shows today so far; otherwise the prices page at the period's last day.
-      page: units.length ? `${SITE_URL}/prices#${r}/${lastDay}` : `${SITE_URL}/#${r}/${today}`,
+      page: link(dates.length ? lastDay : today),
     };
   });
 
