@@ -60,6 +60,7 @@ export const RELEASES = [
   ["1.12.1", "2026-12-22", "bid_stack and unit_bids say days from March 2021 to July 2024 are being rebuilt from AEMO's bid revisions (not just that they are missing)"],
   ["1.12.2", "2026-12-22", "Wording: fuel_mix's daily and monthly demand figures are described as scheduled demand (they always were; they were called operational demand); price_spikes' description gives its real page size and its limit of 25 region-years an answer"],
   ["1.12.3", "2026-12-22", "interconnector_flows at 5-minute detail gives power_flows' rows (a row per interval: flow, both limits, the price at each end), two interconnector-days a page, in place of a list per figure; prices' description says which interval each value is (the first ends 00:05)"],
+  ["1.12.4", "2026-12-22", "Wording: interconnector_flows' description says its 5-minute detail is power_flows' rows, two interconnector-days a page, and gives the real page size"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1040,7 +1041,7 @@ const linkNamed = (links, w) => {
   return Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want || LINK_NAMES[want] === k);
 };
 const linkChoices = (links) => Object.keys(links).sort().map((k) => (LINK_LABELS[k] ? `${k} (${LINK_LABELS[k]})` : k)).join(", ");
-export const FLOW_LINK_DAYS_PER_PAGE = 2;  // interconnector-days of 5-minute rows a page holds (288 rows each, about 60 KB)
+export const FLOW_LINK_DAYS_PER_PAGE = 2;  // interconnector-days of 5-minute rows a page holds (288 rows each, about 38 KB)
 export const FLOW_ROWS_PER_PAGE = 144;     // daily or monthly rows a page holds
 const FLOW_FILES = 25;                     // yearly interconnector files a page of rows, or a whole period, reads at most
 const FLOW_COLS = ["intervals", "to_intervals", "from_intervals", "still_intervals", "mwh_to", "mwh_from", "max_to", "max_from",
@@ -1087,8 +1088,9 @@ function rollFlows(list, label, key, link) {
 
 tool("interconnector_flows", "Interconnector flows over a period",
   "Power flows between regions over any period, for one interconnector, several or all of them at once (the default). Full detail by "
-  + "default: every 5-minute interval's flow, its two limits and the price at each end, a day for each interconnector at a time, paged "
-  + "(the first page in full, how many pages there are, and the page to ask for next). detail: daily or monthly gives, for each day or "
+  + "default: a row for every 5-minute interval (the same rows as power_flows: the flow, its two limits and the price at each end), two "
+  + "interconnector-days a page (about 76 KB of answer, which a response carries twice, as structured content and as its text copy), the "
+  + "first page in full, how many pages there are, and the page to ask for next. detail: daily or monthly gives, for each day or "
   + "month and interconnector, the hours and energy each way, the largest flow each way, the hours with no flow, and the hours at a limit "
   + "or held by one each way, with each interconnector's whole period. From July 2009 (flows run about two days behind the other figures); "
   + "today so far from the live figures at 5-minute detail. power_flows gives one day with its own summary.",
