@@ -195,7 +195,7 @@ class Run(unittest.TestCase):
             rec = setters.run(read, site, os.path.join(tmp, "store"), os.path.join(tmp, "out"), None)
             self.assertEqual((rec["months"], rec["on_hand"], rec["units_without_fuel"]), (["2026-11"], 2, {"2026-11": 1}))
             keys = sorted(site.list(""))
-            self.assertEqual([k for k in keys if not k.startswith("setters/day/")],
+            self.assertEqual([k for k in keys if not k.startswith(("setters/day/", "setters/units/"))],
                              ["img/setters/2026-11.png", "img/setters/latest.png",
                               "setters/2026-10.json", "setters/2026-11.json", "setters/index.json", "setters/series.json"],
                              "images for the month built, and the newest as the latest")
@@ -213,6 +213,53 @@ class Run(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(tmp, "out", "setters-record.json")))
             # The registration read is the newest snapshot only (the older one maps COAL1 to nothing).
             self.assertEqual(doc["regions"]["NSW1"]["share"]["coal"], 96.0)
+
+    def test_which_units_set_the_price_each_interval_and_counts_by_unit_and_company(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_setter_raw(os.path.join(tmp, "raw"))
+            read = r2.LocalBucket(os.path.join(tmp, "raw"))
+            site = r2.LocalBucket(os.path.join(tmp, "site"))
+            # The month's unit statistics name the units (station, company); a unit missing from them falls back to the unit list.
+            site.put_bytes("bids/stats/2026-11.json", json.dumps({"units": [
+                {"duid": "COAL1", "station": "Bayswater", "company": "Coal Co", "fuel": "coal"},
+                {"duid": "COAL2", "station": "Bayswater", "company": "Coal Co", "fuel": "coal"},
+                {"duid": "GAS1", "station": "Gas Town", "company": "Gas Co", "fuel": "gas"}]}).encode())
+            site.put_bytes("bids/units.json", json.dumps({"units": {"brn1": {"duid": "BRN1", "station": "Brown", "company": "Brown Co", "fuel": "coal"}}}).encode())
+            rec = setters.run(read, site, os.path.join(tmp, "store"), os.path.join(tmp, "out"), None)
+            keys = sorted(site.list("setters/units/"))
+            self.assertEqual(keys, [f"setters/units/{r}/{m}.json" for r in ("nsw", "qld", "sa", "tas", "vic") for m in ("2026-11", "2026-12")])
+            self.assertTrue(all(build.SITE_KEYS.match(k) for k in keys))
+            self.assertEqual(rec["unit_files"], 10)
+            nsw = json.loads(site.get_bytes("setters/units/nsw/2026-11.json"))
+            slot = lambda hh, mm: hh * 12 + mm // 5  # noqa: E731  # the interval starting hh:mm
+            day = nsw["days"]["2026-11-02"]
+            self.assertEqual(len(day), 288)
+            self.assertEqual(day[slot(18, 0)], [["COAL1", 80.0, "gen"], ["COAL2", 90.0, "gen"], ["GAS1", 300.0, "gen"]], "every offer that set it, with its price")
+            self.assertEqual(day[slot(3, 0)], [["COAL1", 80.0, "gen"]], "frequency-service and tie-break rows left out")
+            self.assertIsNone(nsw["days"]["2026-11-01"][0], "before 4:05 am on 1 November: October's trading month, not built")
+            self.assertEqual(nsw["units"]["COAL1"], ["Bayswater", "Coal Co", "coal"])
+            qld = json.loads(site.get_bytes("setters/units/qld/2026-11.json"))["days"]["2026-11-02"]
+            self.assertEqual(qld[slot(12, 0)], [["BATT1", -30.0, "load"]], "a battery charging set it")
+            sa = json.loads(site.get_bytes("setters/units/sa/2026-11.json"))["days"]["2026-11-20"]
+            self.assertEqual(sa[slot(15, 0)], "adjusted")
+            vic = json.loads(site.get_bytes("setters/units/vic/2026-11.json"))
+            self.assertIsNone(vic["days"]["2026-11-03"][slot(11, 55)], "missing from the records")
+            self.assertEqual(vic["days"]["2026-11-05"][slot(11, 55)], [], "no energy offer recorded")
+            self.assertEqual(vic["days"]["2026-11-07"][slot(11, 55)], [["GAS1", 250.0, "gen"]], "the re-run")
+            self.assertEqual(vic["units"]["BRN1"], ["Brown", "Brown Co", "coal"], "from the unit list")
+            tas = json.loads(site.get_bytes("setters/units/tas/2026-11.json"))
+            self.assertEqual(tas["days"]["2026-11-10"][slot(2, 0)], [["T-V-MNSP1", 70.0, "gen"]])
+            self.assertEqual(tas["units"]["T-V-MNSP1"][0], "Basslink")
+            m = json.loads(site.get_bytes("setters/2026-11.json"))
+            n = m["regions"]["NSW1"]
+            counted = n["intervals"]
+            self.assertEqual(n["units"]["COAL1"], counted, "coal set it in every counted interval")
+            self.assertEqual(n["units"]["GAS1"], 30 * 12, "6 to 7 pm each day")
+            self.assertEqual(n["companies"]["Coal Co"], counted, "a company counts once an interval, however many of its units set it")
+            self.assertEqual(m["regions"]["all"]["units"]["GAS1"], 30 * 12 + 1, "the whole NEM adds the regions' counts (Victoria's re-run)")
+            self.assertEqual(m["unit_info"]["GAS1"], ["Gas Town", "Gas Co", "gas"])
+            self.assertEqual(list(n["units"]), sorted(n["units"]), "alphabetical, no ranking")
+            self.assertEqual(n["share"], {"coal": round(100 * (counted) / (counted + 30 * 12), 2), "gas": round(100 * 30 * 12 / (counted + 30 * 12), 2)}, "the fuel counts as before")
 
     def test_each_region_day_for_the_day_view(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -272,7 +319,7 @@ class Run(unittest.TestCase):
             with mock.patch.object(r2, "R2Bucket", Fake), mock.patch.dict(os.environ, {"R2_SITE_ACCESS_KEY_ID": "k", "R2_SITE_SECRET_ACCESS_KEY": "s"}):
                 rc = bids.main(["--setters", "--months", "2026-10,2026-11", "--store", os.path.join(tmp, "store"), "--out", os.path.join(tmp, "out")])
             self.assertEqual(rc, 0)
-            self.assertEqual(sorted(k for k in site.list("") if not k.startswith("setters/day/")),
+            self.assertEqual(sorted(k for k in site.list("") if not k.startswith(("setters/day/", "setters/units/"))),
                              ["img/setters/2026-11.png", "img/setters/latest.png", "setters/2026-11.json", "setters/index.json", "setters/series.json"],
                              "October isn't stored, so only November is built")
 

@@ -46,6 +46,14 @@ in base 32 ("01" coal alone, "03" coal and gas); "00" no energy offer recorded a
 as adjusted or suspended; "--" not in the records built. A trading month runs to 4 am on the next month's
 1st, so a market month is finished by two trading months; each build merges its intervals into the file.
 
+And which units: each month file also counts, for each region and the whole NEM, the region-intervals in which each
+unit's offer was among those that set the price (units) and the same for each company, counting a company once a
+region-interval however many of its units set it (companies); names come from that month's unit statistics
+(bids/stats/<month>.json: the station and the company AEMO listed for the unit at the end of the month), else the
+unit list. And setters/units/<region>/<YYYY-MM>.json for each market month: for each day, each 5-minute interval's
+price-setting energy offers as [unit, offer price at the region ($/MWh), "gen" or "load"], "adjusted" where the
+interval is left out, or null where it isn't in the records built; units maps each unit to [station, company, fuel].
+
     rec = run(read_bucket, site_bucket, store_dir, out_dir, months)   # months None: every month stored
 """
 from __future__ import annotations
@@ -87,6 +95,10 @@ METHOD = ("From AEMO's records of the offers that set each region's energy price
           "(administered pricing, the market price cap or floor) or in which the market was suspended are left "
           "out, as the AER leaves them out. A unit's fuel is from AEMO's registration. The average "
           "offer is the price of the offers that set the price, as AEMO refers them to the region.")
+UNIT_METHOD = (" units: the region-intervals in which each unit's offer was among those that set the price (a unit "
+               "setting it jointly with others counts in each); companies: the same for each company, counted once a "
+               "region-interval however many of its units set it, by the company AEMO listed for the unit at the end of the "
+               "month; the whole NEM adds the regions' counts. unit_info: each unit's station, company and fuel.")
 SOURCE = ("AEMO NEMWEB, NEMDE archive (NemPriceSetter files); price flags: DISPATCHPRICE; "
           "registration: DUALLOC, GENUNITS, DUDETAILSUMMARY")
 
@@ -166,6 +178,7 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     """Each region's shares, shares by hour, average offer when setting the price and counts, and the
     whole NEM's (the regions averaged). Returns (regions, info)."""
     setters: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    by_unit: dict[tuple, list] = defaultdict(list)   # (t, region) -> [[unit, offer, side], ...]
     seen: set = set()
     adjusted: set = set()
     unknown: set = set()
@@ -186,6 +199,7 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
         offers = setters[key][g]
         if offer is not None:
             offers.append(offer)
+        by_unit[key].append([duid, None if offer is None else round(float(offer), 2), "load" if dm in LOAD else "gen"])
     out = {}
     for reg in REGIONS:
         keys = [k for k in seen if k[1] == reg]
@@ -228,7 +242,25 @@ def add_up(rows, fuel_of: dict[str, str], days: int, storage: set[str] = frozens
     for r in REGIONS:
         out[r].pop("_sum"), out[r].pop("_n")
     codes = {k: ADJUSTED if k in adjusted else code_of(setters.get(k, {})) for k in seen}
-    return out, {"unknown_units": sorted(unknown), "rows": len(rows), "codes": codes}
+    offers = {k: ("adjusted" if k in adjusted else sorted({tuple(x) for x in by_unit.get(k, [])}, key=lambda x: (x[0], x[2]))) for k in seen}
+    return out, {"unknown_units": sorted(unknown), "rows": len(rows), "codes": codes, "offers": offers}
+
+
+def unit_counts(offers: dict, company_of) -> dict:
+    """For each region and the whole NEM: the region-intervals each unit's offer was among those setting the price
+    (units), and the same for each company, counted once a region-interval however many of its units set it."""
+    out = {r: {"units": defaultdict(int), "companies": defaultdict(int)} for r in (*REGIONS, "all")}
+    for (t, region), lst in offers.items():
+        if region not in REGIONS or lst == "adjusted" or not lst:
+            continue
+        units = {u for u, _p, _s in lst}
+        for u in units:
+            out[region]["units"][u] += 1
+            out["all"]["units"][u] += 1
+        for c in {company_of(u) for u in units}:
+            out[region]["companies"][c] += 1
+            out["all"]["companies"][c] += 1
+    return {r: {"units": dict(sorted(v["units"].items())), "companies": dict(sorted(v["companies"].items()))} for r, v in out.items()}
 
 
 def code_of(groups) -> str:
@@ -268,7 +300,7 @@ def build_month(con, root: str, m: str, fuel_of: dict[str, str], built_at: str, 
     days = month_days(m)
     regions, info = add_up(rows, fuel_of, days, storage)
     doc = {"month": m, "days": days, "time": "NEM time (AEST, no daylight saving)", "groups": list(GROUPS), "labels": LABELS,
-           "regions": regions, "words": WORDS, "method": METHOD, "source": SOURCE, "credit": build.credit(int(m[:4])),
+           "regions": regions, "words": WORDS, "method": METHOD + UNIT_METHOD, "source": SOURCE, "credit": build.credit(int(m[:4])),
            "licence": "Calculations: CC BY 4.0", "built_at": built_at}
     return doc, info
 
@@ -309,6 +341,42 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     con = duckdb.connect()
     fuel_of, storage = fuels(con, store_dir)
     pending: dict[tuple[str, str], dict[str, list]] = {}   # (region, market month) -> day -> 288 codes or None
+    pending_units: dict[tuple[str, str], dict[str, list]] = {}   # (region, market month) -> day -> 288 offer lists or None
+    try:
+        latest_names = {u["duid"]: [u.get("station"), u.get("company"), u.get("fuel")] for u in json.loads(site_bucket.get_bytes("bids/units.json"))["units"].values()}
+    except Exception:  # noqa: BLE001 - no unit list yet
+        latest_names = {}
+
+    def names_for(m: str) -> dict:
+        """Each unit's [station, company, fuel] as the month's unit statistics give them (the company AEMO listed at
+        the month's end), else the unit list's newest."""
+        try:
+            st = json.loads(site_bucket.get_bytes(f"bids/stats/{m}.json"))
+            month = {u["duid"]: [u.get("station"), u.get("company"), u.get("fuel")] for u in st.get("units", [])}
+        except Exception:  # noqa: BLE001 - no statistics for the month
+            month = {}
+        return {**latest_names, **month}
+
+    def flush_units(key):
+        """Merge a market month's price-setting offers into setters/units/<region>/<month>.json."""
+        reg, mm = key
+        path = f"setters/units/{build.REGIONS[reg]}/{mm}.json"
+        doc = json.loads(site_bucket.get_bytes(path)) if path in site_bucket.list(path) else {"days": {}, "units": {}}
+        names = names_for(mm)
+        for d, slots in sorted(pending_units.pop(key).items()):
+            old = doc["days"].get(d) or [None] * INTERVALS_PER_DAY
+            doc["days"][d] = [new if new is not None else old[i] for i, new in enumerate(slots)]
+        used = {u for day in doc["days"].values() for slot in day if isinstance(slot, list) for u, _p, _s in slot}
+        doc["units"] = {u: names.get(u) or doc["units"].get(u) or (["Basslink", None, "basslink"] if is_basslink(u) else [None, None, fuel_of.get(u)]) for u in sorted(used)}
+        doc.update({"region": reg, "month": mm, "time": "NEM time (AEST, no daylight saving)", "words": WORDS,
+                    "slots": "For each day, one entry for each 5-minute interval, the interval ending 00:05 first: the energy offers "
+                             "that set the region's price, each [unit, offer price at the region in $/MWh, gen or load]; [] none "
+                             "recorded; \"adjusted\" left out (price changed after dispatch, or market suspended); null not in the records built.",
+                    "source": SOURCE, "credit": build.credit(int(mm[:4])), "licence": "Calculations: CC BY 4.0", "built_at": built_at})
+        blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+        site_bucket.put_bytes(path, blob)
+        rec["bytes_written"] += len(blob)
+        rec["unit_files"] += 1
 
     def flush(key):
         """Merge a market month's codes into its file in the public bucket."""
@@ -327,7 +395,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         rec["bytes_written"] += len(blob)
         rec["day_files"] += 1
 
-    rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of), "day_files": 0,
+    rec = {"built_at": built_at, "months": [], "stored": len(stored), "units_with_fuel": len(fuel_of), "day_files": 0, "unit_files": 0,
            "units_at_storage_stations": len(storage), "units_without_fuel": {}, "months_without_price_flags": [], "bytes_written": 0}
     for m in todo:
         for k in (k for k in listing if f"/month={m}/" in k):
@@ -350,8 +418,21 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         for (t, reg), c in info["codes"].items():
             d, slot = day_slot(t)
             pending.setdefault((reg, d[:7]), {}).setdefault(d, [None] * INTERVALS_PER_DAY)[slot] = c
+        for (t, reg), lst in info["offers"].items():
+            if reg not in REGIONS:
+                continue
+            d, slot = day_slot(t)
+            pending_units.setdefault((reg, d[:7]), {}).setdefault(d, [None] * INTERVALS_PER_DAY)[slot] = lst if lst == "adjusted" else [list(x) for x in lst]
+        names = names_for(m)
+        company_of = lambda u: (names.get(u) or [None, None])[1] or ("Basslink" if is_basslink(u) else "not recorded")  # noqa: E731
+        for reg, v in unit_counts(info["offers"], company_of).items():
+            doc["regions"][reg].update(v)
+        doc["unit_info"] = {u: names.get(u) or (["Basslink", None, "basslink"] if is_basslink(u) else [None, None, fuel_of.get(u)])
+                            for u in sorted(doc["regions"]["all"]["units"])}
         for key in [k for k in pending if k[1] <= m]:   # market months this trading month finishes
             flush(key)
+        for key in [k for k in pending_units if k[1] <= m]:
+            flush_units(key)
         blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
         site_bucket.put_bytes(f"setters/{m}.json", blob)
         rec["months"].append(m)
@@ -364,6 +445,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
               f"{len(info['unknown_units'])} units without a registered fuel", flush=True)
     for key in list(pending):   # the next month's first hours
         flush(key)
+    for key in list(pending_units):
+        flush_units(key)
     on_hand = sorted(k[len("setters/"):-5] for k in site_bucket.list("setters/") if build.MONTH.match(k[len("setters/"):-5]))
     series = {}
     for m in on_hand:
