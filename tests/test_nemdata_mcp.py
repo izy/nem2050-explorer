@@ -223,6 +223,7 @@ out.calls = {
   setters: await call("who_set_the_price", {}),
   setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa", detail: "monthly" }),
   setters_nem: await call("who_set_the_price", { month: "2026-11", detail: "monthly" }),
+  setters_nem_2: await call("who_set_the_price", { month: "2026-11", detail: "monthly", page: 2 }),
   setters_range: await call("who_set_the_price", { from: "2026-10", to: "2026-11", detail: "monthly" }),
   setters_sa_5: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
   built: await call("whats_been_built", { kind: "wind" }),
@@ -733,10 +734,12 @@ class Mcp(unittest.TestCase):
         self.assertEqual(list(row["companies"]), ["An Example Pty Ltd", "Gas Co"], "alphabetical, no ranking")
         self.assertEqual(sa["unit_info"]["GAS1"]["station"], "Gas Town")
         nem = self.c["setters_nem"]["answer"]
-        self.assertEqual([r["region"] for r in nem["rows"]], ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria", "the NEM"])
-        self.assertEqual(nem["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
+        nem2 = self.c["setters_nem_2"]["answer"]
+        self.assertEqual((nem["pages"], nem["next_page"]), (2, 2), "3 region-months a page")
+        self.assertEqual([r["region"] for r in nem["rows"] + nem2["rows"]], ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria", "the NEM"])
+        self.assertEqual(nem2["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
         rng = self.c["setters_range"]["answer"]
-        self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 1))
+        self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 4))
         self.assertIn("No price-setter figures on hand for 2026-10", " ".join(rng["notes"]))
 
     def test_whats_been_built(self):
