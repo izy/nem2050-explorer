@@ -693,7 +693,7 @@ function setBy(dayCodes, i) {
 const STEPS = [[-Infinity, 0, "below $0"], [0, 50, "$0 to $50"], [50, 100, "$50 to $100"], [100, 300, "$100 to $300"], [300, 1000, "$300 to $1,000"],
   [1000, 5000, "$1,000 to $5,000"], [5000, Infinity, "$5,000 and above"]];
 const stepOf = (p) => (STEPS.find(([lo, hi]) => p >= lo && p < hi) || STEPS[STEPS.length - 1])[2];
-export const PAGE_ROWS = 2000;  // offer rows a page holds (about 60 KB): a longer window gets more pages, never less detail
+export const PAGE_ROWS = 1200;  // offer rows a page holds (about 60 KB of text): a longer window gets more pages, never less detail
 const clock = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || "").trim()); if (!m) return null; const t = +m[1] * 60 + +m[2]; return m[2] < 60 && t <= 1440 ? t : null; };
 
 // One unit-direction's offers for interval i: [band, price, mw_offered, mw_available, mw_dispatched] for each band with MW offered.
@@ -796,6 +796,7 @@ tool("bid_stack", "A region's bid stack",
       }
       return row;
     });
+    const setNote = codes ? null : "price_set_by is null: AEMO's price-setter records for this month aren't on hand yet (AEMO publishes them 2 to 6 weeks after a month ends).";
     const unitInfo = Object.fromEntries(st.units.filter((u) => used.has(u.unit)).map((u) => [u.unit, { station: u.station, company: u.company,
       fuel: FUEL_NAMES[u.fuel] || u.fuel, ...(u.fuel_detail ? { fuel_detail: u.fuel_detail } : {}), kind: u.kind }]));
     const gcols = group === "fuel" ? ["fuel"] : group === "price_step" ? ["price_step"] : ["fuel", "price_step"];
@@ -805,6 +806,7 @@ tool("bid_stack", "A region's bid stack",
         [hr ? "hours_in_window" : "intervals_in_window"]: slots.length, [hr ? "hours_on_page" : "intervals_on_page"]: out.length,
         offer_columns: group ? [...gcols, "mw_offered", "mw_available", "mw_dispatched", "units"] : ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"],
         ...(group ? {} : { units: unitInfo }),
+        ...(setNote && !hr ? { notes: [setNote] } : {}),
         [hr ? "hours" : "intervals"]: out },
       definitions: {
         offers: group ? "offers to generate, added up by " + gcols.join(" and ").replace("_", " ") : "every band with megawatts offered, of every unit, sorted by price from lowest (then by unit and band)",
