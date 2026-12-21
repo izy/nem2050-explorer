@@ -232,11 +232,16 @@ class Page(unittest.TestCase):
 
     def test_carbon_marks_wait_for_their_runs(self):
         marks = [m for m in se.real_world_marks() if m["slider"] == "sl-emis" and m.get("carbon")]
-        self.assertEqual({m["carbon"] for m in marks}, {38, 139})
+        self.assertEqual({m["carbon"] for m in marks}, {38, 140})
         ranges = se.slider_ranges()
-        self.assertEqual(se.shown_marks(marks, ranges, [], set()), [])
-        both = {n for m in marks for n in m["needs"]}
-        self.assertEqual(len(se.shown_marks(marks, ranges, [], both)), 2)
+        # $140 is already a stop; $38 isn't, so its mark waits for the run at exactly $38.
+        self.assertEqual([m["label"] for m in se.shown_marks(marks, ranges, [], set())], ["EU $140"])
+        need = {n for m in marks for n in m.get("needs", [])}
+        self.assertEqual(need, {"C20:price_38"})
+        self.assertEqual(len(se.shown_marks(marks, ranges, [], need)), 2)
+        stops = set(range(0, 511, 10)) | {35, 40, 316, 517}
+        for m in marks:
+            self.assertEqual("needs" in m, m["carbon"] not in stops, m["label"])
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
         stored = {cid for cid, sy in json.loads(se.SYSTEMS.read_text())["systems"].items() if sy["role"] == "stored"}
         for m in page["real_world"]:
