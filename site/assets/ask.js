@@ -91,10 +91,12 @@
   const WIND_STEPS = { "1.5": 36000, "1.3": 31200 };
   const NUCLEAR_TESTED_HIGH = 24000;  // $/kW; dearer than this has its own held-back check (slider_estimate.py)
 
-  function carbonSteps() {
+  function carbonSteps(D) {
     const c = [];
     for (let v = 0; v <= 510; v += 10) c.push(v);
     for (const v of [35, 40, 316, 517]) if (!c.includes(v)) c.push(v);
+    // and each real-world carbon price shown as a stop (sliders.js)
+    for (const r of (D && D.real_world) || []) if (r.slider === "sl-emis" && r.carbon && !c.includes(r.carbon)) c.push(r.carbon);
     return c.sort((a, b) => a - b);
   }
 
@@ -105,7 +107,7 @@
       csiro: { rate: D.scalars.DiscountRate * 100, gas: D.gen[D.levers.gas_technologies[0]].fuel_price, life: "csiro", carbon: null,
         nuclear: "none", nuclear_cost: D.levers.nuclear_cost_csiro / 1000, tx: 1, renewables: 0, wind_cap: null, weather: "2011" },
       range: { rate: [3, 10, 0.5], gas: [9.34, 17.45, 0.01], nuclear_cost: [nr[0], nr[1], 1], tx: [0.75, 2, 0.05], renewables: [-1, 1, 0.05] },
-      carbon: carbonSteps(),
+      carbon: carbonSteps(D),
       life: D.life_steps || ["cap25", "csiro", "plus5", "plus10"],
       ready: D.ready || {},
       marks: (D.real_world || []).filter((r) => r.slider === "sl-nuccost" && r.at != null),

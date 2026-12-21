@@ -657,15 +657,19 @@ def mix_gwh(rows: list[dict]) -> dict:
 
 
 def real_world_marks() -> list[dict]:
-    """The real-world marks, each with its card's record line from the reality check."""
+    """The real-world marks, each with the reality-check record it names: the record's own words, who published
+    it, its date and the link the mark opens (or the mark's own link: the weather marks open our weather card)."""
     rc = {x["id"]: x for x in json.loads((ROOT / "data" / "assumptions" / "reality-check.json").read_text())["assumptions"]}
     marks = json.loads((DIR / "real-world.json").read_text())["marks"]
     out = []
     for m in marks:
-        card = rc[m["card"]]
-        if card.get("verdict") == "no_record":
-            raise SystemExit(f"real-world mark on {m['slider']}: {m['card']} has no record")
-        out.append(dict(m, record=card["card"]["record_line"]))
+        card = rc[m.get("source_card", m["card"])]
+        rec = next((r for r in card["record"] if r["what"] == m["record"]), None)
+        if rec is None or rec["kind"] == "none":
+            raise SystemExit(f"real-world mark {m['label']!r} on {m['slider']}: no such record on {card['id']}")
+        if rc[m["card"]].get("verdict") == "no_record" and not m.get("pin"):
+            raise SystemExit(f"real-world mark {m['label']!r} on {m['slider']}: {m['card']} has no record to place a figure by")
+        out.append(dict(m, src=rec["source"], date=rec.get("date"), link=m.get("link", rec["link"])))
     return out
 
 
@@ -695,22 +699,30 @@ def nuclear_cost_range(systems: dict, ready: dict) -> list:
 NUC_CSIRO = 9606000.0
 
 
-def shown_marks(marks: list, ranges: dict, life_steps: list) -> list:
+def shown_marks(marks: list, ranges: dict, life_steps: list, stored: set | frozenset = frozenset()) -> list:
     """The real-world marks the page can show: a mark that names a figure sits only where the slider can
-    reach that exact position."""
+    reach that exact position. A carbon mark waits for a stored run at its price (its "needs") and the page adds
+    that price as a stop; a pinned mark names no position; a nuclear mark names one of the buttons."""
     out = []
     for m in marks:
-        if m["slider"] == "sl-life":
+        if not set(m.get("needs", [])) <= set(stored):
+            continue
+        if m.get("pin"):
+            out.append(m)
+        elif m["slider"] == "sl-life":
             if m.get("step") in life_steps:
                 out.append(dict(m, at=life_steps.index(m["step"])))
-            continue
-        if m["slider"] == "sl-emis":
-            out.append(m)  # position 0, CSIRO's fixed share, always reachable
-            continue
-        lo, hi, step = ranges[m["slider"]]
-        vals = [m[k] for k in ("at", "from", "to") if k in m]
-        if all(reachable(v, lo, hi, step) for v in vals):
-            out.append(m)
+        elif m["slider"] == "sl-nuc":
+            if m.get("step") in ("none", "low", "csiro", "high"):
+                out.append(m)
+        elif m["slider"] == "sl-emis":
+            if m.get("at") == 0 or (m.get("carbon") is not None and 0 < m["carbon"] <= 517 and float(m["carbon"]).is_integer()):
+                out.append(m)  # position 0 is CSIRO's fixed share; a carbon mark becomes a stop of its own
+        else:
+            lo, hi, step = ranges[m["slider"]]
+            vals = [m[k] for k in ("at", "from", "to") if k in m]
+            if vals and all(reachable(v, lo, hi, step) for v in vals):
+                out.append(m)
     return out
 
 
@@ -757,7 +769,8 @@ def cmd_page(args) -> int:
     page["life_steps"] = [x for x in LIFE_STEPS if x != "by_record" or ready.get("life_by_record")]
     ranges = slider_ranges()
     ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])
-    page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"])
+    stored = {cid for cid, sy in data["systems"].items() if sy["role"] == "stored"}
+    page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"], stored)
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
     return 0

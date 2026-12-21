@@ -207,11 +207,44 @@ class Page(unittest.TestCase):
         self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
 
     def test_real_world_marks_come_from_the_reality_check(self):
+        # Each mark names a record in the reality check and opens its source; only a pinned mark, which names no
+        # position, may sit on a card without a record to place a figure by.
         rc = {x["id"]: x for x in json.loads((ROOT / "data/assumptions/reality-check.json").read_text())["assumptions"]}
         for m in se.real_world_marks():
-            self.assertNotEqual(rc[m["card"]]["verdict"], "no_record", m)
-            self.assertEqual(m["record"], rc[m["card"]]["card"]["record_line"])
+            recs = {r["what"]: r for r in rc[m.get("source_card", m["card"])]["record"]}
+            self.assertIn(m["record"], recs, m)
+            rec = recs[m["record"]]
+            self.assertNotEqual(rec["kind"], "none", m)
+            if rc[m["card"]]["verdict"] == "no_record":
+                self.assertTrue(m.get("pin"), m)
+            self.assertEqual(m["link"], m.get("link") if m["slider"] == "sl-weather" else rec["link"])
+            self.assertTrue(m["link"].startswith("https://") or m["link"].startswith("./#a-"), m)
+            self.assertEqual(m["src"], rec["source"])
+            self.assertLessEqual(len(m["label"]), 18, m)  # short, to fit at 390 px
             self.assertNotIn("clamp", m)
+
+    def test_new_records_say_when_and_on_what_basis(self):
+        rc = {x["id"]: x for x in json.loads((ROOT / "data/assumptions/reality-check.json").read_text())["assumptions"]}
+        for m in se.real_world_marks():
+            if m["label"] in ("Mkt est. 7–8.5%", "ACCU $38", "EU $139", "Today: above max"):
+                rec = next(r for r in rc[m["card"]]["record"] if r["what"] == m["record"])
+                self.assertTrue(rec.get("date") and rec.get("basis"), m["label"])
+
+    def test_carbon_marks_wait_for_their_runs(self):
+        marks = [m for m in se.real_world_marks() if m["slider"] == "sl-emis" and m.get("carbon")]
+        self.assertEqual({m["carbon"] for m in marks}, {38, 139})
+        ranges = se.slider_ranges()
+        self.assertEqual(se.shown_marks(marks, ranges, [], set()), [])
+        both = {n for m in marks for n in m["needs"]}
+        self.assertEqual(len(se.shown_marks(marks, ranges, [], both)), 2)
+        page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        stored = {cid for cid, sy in json.loads(se.SYSTEMS.read_text())["systems"].items() if sy["role"] == "stored"}
+        for m in page["real_world"]:
+            self.assertLessEqual(set(m.get("needs", [])), stored, m)
+
+    def test_no_vni_west_mark(self):
+        # Interconnectors at 1.12 times: not a stop on the transmission slider, and not on its basis.
+        self.assertFalse([m for m in se.real_world_marks() if m["slider"] == "sl-tx" and m.get("at") != 2.0])
 
     def test_every_shown_mark_is_a_position_the_slider_reaches(self):
         # If a mark names a figure, the slider must be able to reach that exact position.
@@ -221,11 +254,16 @@ class Page(unittest.TestCase):
         for m in page["real_world"]:
             if m["slider"] == "sl-life":
                 self.assertEqual(page["life_steps"][m["at"]], m["step"])
+            elif m["slider"] == "sl-nuc":
+                self.assertIn(m["step"], ("none", "low", "csiro", "high"))
+            elif m.get("pin"):
+                self.assertFalse([k for k in ("at", "from", "to") if k in m], m)
             elif m["slider"] != "sl-emis":
                 lo, hi, step = ranges[m["slider"]]
                 for v in [m[k] for k in ("at", "from", "to") if k in m]:
                     self.assertTrue(se.reachable(v, lo, hi, step), m)
-        self.assertEqual(page["real_world"], se.shown_marks(se.real_world_marks(), ranges, page["life_steps"]))
+        stored = {cid for cid, sy in json.loads(se.SYSTEMS.read_text())["systems"].items() if sy["role"] == "stored"}
+        self.assertEqual(page["real_world"], se.shown_marks(se.real_world_marks(), ranges, page["life_steps"], stored))
         # and nothing past a stored end
         stored = [sy["setting"].get("nuclear_cost", 9606000.0) / 1000 for sy in json.loads(se.SYSTEMS.read_text())["systems"].values()
                   if sy["role"] == "stored" and sy.get("setting") and sy["setting"].get("nuclear")]

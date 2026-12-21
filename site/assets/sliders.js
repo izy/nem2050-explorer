@@ -247,6 +247,9 @@
     const gasCsiro = D.gen[D.levers.gas_technologies[0]].fuel_price;
     const gasLow = 9.3386865119637, gasHigh = 17.44741429983381;  // GenCost's low and high 2050 gas prices (C13)
     const nucCsiro = D.levers.nuclear_cost_csiro / 1000;
+    // A carbon mark (a real-world price) is a stop of its own, once the model has run at exactly that price.
+    for (const r of D.real_world || []) if (r.slider === "sl-emis" && r.carbon && !CARBON.includes(r.carbon)) CARBON.push(r.carbon);
+    CARBON.sort((a, b) => a - b);
     LIFE = (D.life_steps || ["cap25", "csiro", "plus5", "plus10"]).map((k) => [LIFE_ALL[k][0], LIFE_ALL[k][1], k]);
     el("sl-life").max = LIFE.length - 1;
     if (D.nuclear_cost_range) { el("sl-nuccost").min = D.nuclear_cost_range[0]; el("sl-nuccost").max = D.nuclear_cost_range[1]; }
@@ -491,14 +494,30 @@
     function placeMarks() {
       for (const m of document.querySelectorAll(".sl-mark")) place(m, el(m.dataset.for), csiro[m.dataset.for]);
       for (const r of D.real_world || []) {
+        const ext = /^https?:/.test(r.link);
+        const attrs = { class: "sl-real", href: r.link, title: `${r.why} Source: ${r.src}${r.date ? `, ${r.date}` : ""}.` };
+        if (ext) Object.assign(attrs, { target: "_blank", rel: "noopener" });
+        if (r.slider === "sl-nuc") {  // a word on one of the buttons
+          const input = nucInput(r.step);
+          if (!input) continue;
+          const a = make("a", Object.assign(attrs, { class: "sl-real-word" }), r.label);
+          a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
+          input.nextElementSibling.append(" (", a, ")");
+          continue;
+        }
         const input = el(r.slider);
         if (!input || input.type !== "range") continue;
         const step = Number(input.step), lo0 = Number(input.min), hi0 = Number(input.max);
         const ok = (v) => { const k = (v - lo0) / step; return v >= lo0 - 1e-9 && v <= hi0 + 1e-9 && Math.abs(k - Math.round(k)) < 1e-6; };
-        if (r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
-        const a = make("a", { class: "sl-real" + (r.from != null ? " sl-real-band" : ""), href: `./#a-${r.card}`, title: `${r.record} ${r.why}` }, r.label);
-        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.record}`);
-        if (r.from != null) {
+        const at = r.slider === "sl-emis" && r.carbon ? CARBON.indexOf(r.carbon) + 1 : r.at;
+        if (r.slider === "sl-emis" && r.carbon && at < 1) continue;
+        if (!r.pin && r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
+        const a = make("a", Object.assign(attrs, { class: "sl-real" + (r.from != null ? " sl-real-band" : "") + (r.pin ? " sl-real-pin" : "") }),
+          r.pin ? `${r.label} \u25B8` : r.label);
+        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
+        if (r.pin) {  // names no position: it sits past the end of the slider's reach
+          input.parentElement.append(a);
+        } else if (r.from != null) {
           const lo = Number(input.min), hi = Number(input.max);
           const p0 = (r.from - lo) / (hi - lo), p1 = (r.to - lo) / (hi - lo);
           const band = make("span", { class: "sl-band", "aria-hidden": "true" });
@@ -509,7 +528,7 @@
           place(a, input, (r.from + r.to) / 2);
         } else {
           input.parentElement.append(a);
-          place(a, input, r.at);
+          place(a, input, at);
         }
         input.parentElement.classList.add("sl-has-real");
       }
@@ -526,7 +545,7 @@
       + (acc && acc.page_ok ? `It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%. `
         : "It can come out a little above or below a full run of the model. ")
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
-      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world record; each links to its card.";
+      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source.";
 
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     for (const input of document.querySelectorAll('input[name="sl-nuc"]')) input.addEventListener("change", update);
