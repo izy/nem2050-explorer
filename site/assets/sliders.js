@@ -470,25 +470,34 @@
     }
     function stack(input) {
       const host = input.parentElement;
-      const ms = [...host.querySelectorAll(".sl-real")];
+      const ms = [...host.querySelectorAll(".sl-real:not(.sl-real-pin)")];
       for (const m of ms) { m.style.removeProperty("--top"); m.style.removeProperty("--lift"); m.style.zIndex = ""; }
       host.style.paddingBottom = "";
-      if (ms.length < 2 || !input.getBoundingClientRect().width) return;
+      if (!ms.length || !input.getBoundingClientRect().width) return;
       const rows = [], row = new Map();
       for (const [m, r] of ms.map((m) => [m, m.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left)) {
         let k = rows.findIndex((rs) => !rs.some((q) => r.left < q.right + 6 && r.right + 6 > q.left));
         if (k < 0) k = rows.push([]) - 1;
         rows[k].push(r); row.set(m, k);
       }
-      if (rows.length < 2) return;
-      const tops = [42];
+      // A tick that would run through the word CSIRO stops just below it, and the labels drop a little to make room.
+      const hostTop = host.getBoundingClientRect().top;
+      const word = host.querySelector(".sl-mark");
+      const wr = word && word.getBoundingClientRect();
+      const tickX = (m) => m.getBoundingClientRect().left + (parseFloat(getComputedStyle(m, "::before").left) || 0);
+      const under = new Set(wr && wr.width ? ms.filter((m) => { const x = tickX(m); return x > wr.left - 4 && x < wr.right + 4; }) : []);
+      const wordBottom = wr && wr.width ? wr.bottom - hostTop : 41;
+      const base = under.size ? Math.max(42, Math.round(wordBottom + 8)) : 42;
+      const tops = [base];
       for (const rs of rows) tops.push(tops[tops.length - 1] + Math.max(...rs.map((r) => r.height)) + 6);
       // Upper labels sit in front, so a lower label's tick passes behind them.
       for (const [m, k] of row) {
         m.style.zIndex = String(20 - k);
-        if (k) { m.style.setProperty("--top", `${tops[k]}px`); m.style.setProperty("--lift", `${tops[k] - 42}px`); }
+        const lift = under.has(m) ? tops[k] - Math.round(wordBottom) - 11 : tops[k] - 42;
+        if (tops[k] !== 42) m.style.setProperty("--top", `${tops[k]}px`);
+        if (lift) m.style.setProperty("--lift", `${lift}px`);
       }
-      host.style.paddingBottom = `${44 + tops[rows.length] - tops[1]}px`;
+      if (rows.length > 1 || base !== 42) host.style.paddingBottom = `${44 + tops[rows.length] - tops[1] + base - 42}px`;
     }
 
     function placeMarks() {
