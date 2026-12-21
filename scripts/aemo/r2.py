@@ -177,9 +177,10 @@ class Pulled:
 
 
 def pull(bucket, store: str, months: set[str] | None = None, prefixes: tuple[str, ...] = ("coverage/", "manifest/"),
-         data: bool = True) -> Pulled:
+         data: bool = True, always: tuple[str, ...] = ()) -> Pulled:
     """Mirror the bucket into `store`: placeholders for data files, real copies of the small files in
-    `prefixes` for `months` (None: every month). Records what was there so `push` can tell what changed."""
+    `prefixes` for `months` (None: every month) and of every file under `always`. Records what was there so
+    `push` can tell what changed."""
     listing = bucket.list("")
     got = Pulled(listing)
     hashes = {}
@@ -190,7 +191,7 @@ def pull(bucket, store: str, months: set[str] | None = None, prefixes: tuple[str
                 os.makedirs(os.path.dirname(local), exist_ok=True)
                 open(local, "wb").close()
                 got.placeholders += 1
-        elif key.startswith(prefixes) and (months is None or _month_of(key) in months):
+        elif (key.startswith(prefixes) and (months is None or _month_of(key) in months)) or (always and key.startswith(always)):
             bucket.download(key, local)
             got.downloaded.append(key)
             hashes[key] = _md5(local)

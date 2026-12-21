@@ -1,0 +1,606 @@
+"""AEMO's bid revisions: rebuild the final bids the monthly archive lacks, and keep a slim record of every rebid.
+
+AEMO's monthly archive holds each unit's final bids (BIDDAYOFFER_D, one row a trading day with the ten band
+prices; BIDPEROFFER_D, the offer in force for each 5-minute interval) for every month except March 2021 to
+July 2024. For every month it also holds the revisions: every daily offer and rebid (BIDDAYOFFER: its time,
+reason and band prices) and every revision's per-period availability (BIDPEROFFER; BIDOFFERPERIOD from
+August 2024). The per-period revisions are huge as text (up to about 75 GB a month), so they are read once,
+as a stream, by bidstream.c, which keeps only the rows needed and a short summary of each revision.
+
+The rule, measured on months that have both (February 2021 and August 2024): the offer in force for an
+interval is the unit's latest revision for that trading day lodged at least LAG seconds before the interval
+starts (60 seconds before five-minute settlement began on 1 October 2021, 20 after; these pick AEMO's own
+version for 99.986% and 99.845% of final rows). Where a unit has no revision for the day yet, its latest
+revision for the latest earlier trading day stays in force, however old. A day's final daily offer is the
+one in force for its first interval.
+
+Months are built in order, each passing a carry to the next: every unit's latest offer (its daily row and
+per-period rows), the per-period rows of the next month's first trading day (AEMO files those in the month
+before), the summaries of that day's revisions, and the next month's daily revisions. Modes:
+
+- seed: a month that has AEMO's final tables starts the chain (its finals give the offers in force).
+- validate: a month that has AEMO's final tables is rebuilt and compared with them, column by column.
+- gap: a month in the gap is rebuilt and written to the store as BIDDAYOFFER_D and BIDPEROFFER_D.
+- record (every mode): the month's rebid record, BIDREVISIONS, one row a revision.
+
+Downloads: one archive file at a time, the project's User-Agent, a pause between files; each download is
+deleted as soon as it has been read. The first refusal stops the run.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
+
+from . import aemocsv, monthly, nemweb
+
+DAY_REV = "BIDDAYOFFER"
+PER_REV = "BIDPEROFFER"            # per-period revisions to July 2024
+PER_REV_NEW = "BIDOFFERPERIOD"     # from August 2024
+FINAL_DAY, FINAL_PER = "BIDDAYOFFER_D", "BIDPEROFFER_D"
+GAP = ("2021-03", "2024-07")
+FIVE_MINUTE_FROM = date(2021, 10, 1)   # trading days from this one have 288 five-minute periods (48 half-hours before)
+LAG_BEFORE_5MS, LAG_5MS = 60, 20       # seconds before an interval starts (measured; see the docstring)
+TS = "%Y/%m/%d %H:%M:%S"
+SLOW_MIN_BYTES, SLOW_BYTES_PER_SECOND = 50_000_000, 500_000   # a file this big arriving slower than this: stop
+PASS_PCT = 99.0                        # validate: share of AEMO's final rows the rebuild must reproduce exactly
+MISSING_MAX_PCT = 0.01                 # gap: rows whose offer could not be found, at most this share
+BANDS = [f"BANDAVAIL{i}" for i in range(1, 11)]
+PRICES = [f"PRICEBAND{i}" for i in range(1, 11)]
+
+# The final tables as the store keeps them: without DIRECTION (to July 2024) and with it.
+DAY_COLS = ["SETTLEMENTDATE", "DUID", "BIDTYPE", "BIDSETTLEMENTDATE", "OFFERDATE", "VERSIONNO", "PARTICIPANTID",
+            "DAILYENERGYCONSTRAINT", "REBIDEXPLANATION", *PRICES, "MINIMUMLOAD", "T1", "T2", "T3", "T4",
+            "NORMALSTATUS", "LASTCHANGED", "MR_FACTOR", "ENTRYTYPE"]
+DAY_COLS_DIR = DAY_COLS[:26] + ["ENTRYTYPE", "DIRECTION", "MR_FACTOR"]
+PER_COLS = ["SETTLEMENTDATE", "DUID", "BIDTYPE", "BIDSETTLEMENTDATE", "OFFERDATE", "PERIODID", "VERSIONNO", "MAXAVAIL",
+            "FIXEDLOAD", "ROCUP", "ROCDOWN", "ENABLEMENTMIN", "ENABLEMENTMAX", "LOWBREAKPOINT", "HIGHBREAKPOINT",
+            *BANDS, "LASTCHANGED", "PASAAVAILABILITY", "INTERVAL_DATETIME", "MR_CAPACITY"]
+PER_COLS_DIR = ["SETTLEMENTDATE", "DUID", "BIDTYPE", "DIRECTION", "INTERVAL_DATETIME", "BIDSETTLEMENTDATE", "OFFERDATE",
+                "PERIODID", "VERSIONNO", "MAXAVAIL", "FIXEDLOAD", "ROCUP", "ROCDOWN", "ENABLEMENTMIN", "ENABLEMENTMAX",
+                "LOWBREAKPOINT", "HIGHBREAKPOINT", *BANDS, "LASTCHANGED", "PASAAVAILABILITY", "MR_CAPACITY", "ENERGYLIMIT"]
+DAY_VERSION, PER_VERSION = {False: 2, True: 3}, {False: 2, True: 3}
+# The slim rebid record: one row a revision of a unit's daily offer, with how it changed availability.
+REV_COLS = ["SETTLEMENTDATE", "DUID", "BIDTYPE", "DIRECTION", "OFFERDATE", "VERSIONNO", "PARTICIPANTID", "ENTRYTYPE",
+            "REBIDEXPLANATION", "REBID_EVENT_TIME", "REBID_AWARE_TIME", "REBID_DECISION_TIME", "REBID_CATEGORY",
+            "DAILYENERGYCONSTRAINT", *PRICES, "PERIODS", "INTERVALS_CHANGED", "FIRST_INTERVAL_CHANGED",
+            "LAST_INTERVAL_CHANGED", "MAXAVAIL_LARGEST_CHANGE_MW", "MAXAVAIL_MEAN_CHANGE_MW"]
+CARRY_FILES = ("state_day", "state_per", "day1_per", "day1_versions", "next_day")
+
+
+class Refused(Exception):
+    pass
+
+
+def in_gap(month: str) -> bool:
+    return GAP[0] <= month <= GAP[1]
+
+
+def per_table(month: str) -> str:
+    return PER_REV if month <= "2024-07" else PER_REV_NEW
+
+
+def month_days(month: str) -> tuple[date, date]:
+    first = date(int(month[:4]), int(month[5:7]), 1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return first, nxt - timedelta(days=1)
+
+
+def next_month(month: str) -> str:
+    y, m = int(month[:4]), int(month[5:7])
+    return f"{y + m // 12}-{m % 12 + 1:02d}"
+
+
+def _q(s: str) -> str:
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def _ts(col: str) -> str:
+    """AEMO's time, with or without milliseconds (the archive adds them from August 2024)."""
+    return f"coalesce(try_strptime(trim(\"{col}\"), '{TS}'), try_strptime(trim(\"{col}\"), '{TS}.%g'))"
+
+
+def _key(cols: list[str]) -> str:
+    d = "coalesce(nullif(trim(\"DIRECTION\"), ''), 'GEN')" if "DIRECTION" in cols else "'GEN'"
+    return f"trim(\"DUID\") || '|' || trim(\"BIDTYPE\") || '|' || {d}"
+
+
+def columns(con, rel: str) -> list[str]:
+    return [r[0] for r in con.execute(f"DESCRIBE {rel}").fetchall()]
+
+
+# ---- survey ----
+
+def survey_month(month: str, fetch=None, fetch_range=None) -> dict:
+    """Which bid tables the month's archive holds: parts and bytes (per-table months), or present (whole-month zips)."""
+    tables = [DAY_REV, PER_REV, PER_REV_NEW, FINAL_DAY, FINAL_PER]
+    found = monthly.find_sources(month, tables, fetch or nemweb.get, fetch_range)
+    out = {"month": month}
+    for t, srcs in found.items():
+        if not srcs:
+            continue
+        whole = any("member_suffix" in s for s in srcs)
+        out[t] = {"parts": len(srcs), "bytes": None if whole else sum(s["size"] or 0 for s in srcs), "in_whole_month_zip": whole}
+    return out
+
+
+# ---- downloads ----
+
+def _fetch(src: dict, tmp: str, fetch, fetch_range, record: dict | None, table: str):
+    started = time.monotonic()
+    try:
+        name, data, size, sha = monthly.fetch_source(src, tmp, fetch, fetch_range)
+    except nemweb.Refused as e:
+        raise Refused(str(e)) from e
+    secs = time.monotonic() - started
+    if record is not None:
+        record.setdefault("files", []).append({"table": table, "name": src["name"], "bytes": size, "sha256": sha,
+                                               "download_seconds": round(secs, 1), "mb_per_second": round(size / 1e6 / max(secs, 0.001), 1)})
+    # AEMO slowing the downloads right down counts as a refusal: stop, don't push on.
+    if "member_suffix" not in src and size >= SLOW_MIN_BYTES and size / max(secs, 0.001) < SLOW_BYTES_PER_SECOND:
+        _drop(data)
+        raise Refused(f"downloads slowed to {size / 1e6 / secs:.2f} MB/s ({src['name']}, {size / 1e6:.0f} MB in {secs:.0f} s)")
+    return name, data
+
+
+def _drop(data) -> None:
+    if hasattr(data, "close"):
+        data.close()
+    path = getattr(data, "name", None)
+    if isinstance(path, str) and os.path.exists(path):
+        os.remove(path)
+
+
+def fetch_tables(month: str, tables: list[str], tmp: str, fetch=None, fetch_range=None, pause: float = 2.0,
+                 record: dict | None = None, found: dict | None = None) -> dict[str, list[aemocsv.TablePart]]:
+    """Download the month's files for these (small) tables one at a time, split each into plain CSVs under tmp,
+    and delete each download as soon as it is split."""
+    fetch = fetch or nemweb.get
+    found = found if found is not None else monthly.find_sources(month, tables, fetch, fetch_range)
+    parts: dict[str, list[aemocsv.TablePart]] = {t: [] for t in tables}
+    for t in tables:
+        for k, src in enumerate(found.get(t, [])):
+            name, data = _fetch(src, tmp, fetch, fetch_range, record, t)
+            # AEMO files the revisions under OFFER (to July 2024) or BIDS (from August 2024), the final tables under BID.
+            out = aemocsv.split([(name, data)], os.path.join(tmp, f"split-{month}-{t}-{k}"),
+                                want={("BID", t), ("OFFER", t), ("BIDS", t)})
+            _drop(data)
+            parts[t] += list(out.values())
+            if record is not None:
+                record["files"][-1]["rows"] = sum(p.rows for p in out.values())
+            time.sleep(pause)
+    return parts
+
+
+def stream_per(month: str, wanted: str, tmp: str, program: str, fetch=None, fetch_range=None, pause: float = 2.0,
+               record: dict | None = None) -> dict:
+    """Stream the month's per-period revisions through bidstream, one archive file at a time (the next file
+    downloads while the one before is read, never two downloads at once). Returns bidstream's summary and the
+    paths of the rows it kept and the revision summaries."""
+    fetch = fetch or nemweb.get
+    table = per_table(month)
+    srcs = monthly.find_sources(month, [table], fetch, fetch_range).get(table, [])
+    rows_out, vers_out = os.path.join(tmp, f"kept-{month}.csv"), os.path.join(tmp, f"versions-{month}.tsv")
+    if not srcs:
+        return {"parts": 0, "rows_path": None, "versions_path": None}
+    proc = subprocess.Popen([program, table, wanted, rows_out, vers_out], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    got: dict = {}
+
+    def get(i):
+        try:
+            got[i] = _fetch(srcs[i], tmp, fetch, fetch_range, record, table)
+        except BaseException as e:  # noqa: BLE001 - handed back to the reader
+            got[i] = e
+
+    started = time.monotonic()
+    th = threading.Thread(target=get, args=(0,))
+    th.start()
+    try:
+        for i in range(len(srcs)):
+            th.join()
+            item = got.pop(i)
+            if isinstance(item, BaseException):
+                raise item
+            if i + 1 < len(srcs):
+                time.sleep(pause)
+                th = threading.Thread(target=get, args=(i + 1,))
+                th.start()
+            name, data = item
+            path = getattr(data, "name", None)
+            if UNZIP and isinstance(path, str) and name.lower().endswith(".zip") and _single_csv(path):
+                proc.stdin.flush()
+                z = subprocess.run([UNZIP, "-p", path], stdout=proc.stdin)
+                if z.returncode != 0:
+                    raise RuntimeError(f"unzip failed on {name}")
+            else:
+                for _member, stream in aemocsv.iter_members(data, name):
+                    while True:
+                        chunk = stream.read(1 << 22)
+                        if not chunk:
+                            break
+                        proc.stdin.write(chunk)
+            proc.stdin.write(b"\n")
+            proc.stdin.flush()
+            _drop(data)
+        proc.stdin.close()
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
+    out = proc.stdout.read().decode()
+    code = proc.wait()
+    summary = json.loads(out) if out.strip().startswith("{") else {"output": out}
+    summary.update({"parts": len(srcs), "exit": code, "rows_path": rows_out, "versions_path": vers_out,
+                    "seconds": round(time.monotonic() - started, 1)})
+    return summary
+
+
+UNZIP = shutil.which("unzip")
+
+
+def _single_csv(path: str) -> bool:
+    """A zip holding only CSVs (no inner zips): unzip -p streams it as one text."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as zf:
+            return all(i.filename.lower().endswith(".csv") for i in zf.infolist() if not i.is_dir())
+    except zipfile.BadZipFile:
+        return False
+
+
+# ---- loading ----
+
+def load(con, name: str, parts: list[aemocsv.TablePart]) -> list[str]:
+    """A table of every part's rows as text (columns are the union across parts), and its columns."""
+    if not parts:
+        return []
+    cols: list[str] = []
+    for p in parts:
+        cols += [c for c in p.columns if c not in cols]
+    sel = []
+    for p in parts:
+        src = f"read_csv({_q(p.path)}, header=true, all_varchar=true, quote='\"', escape='\"', strict_mode=false, null_padding=true)"
+        sel.append("SELECT " + ", ".join(f'"{c}"' if c in p.columns else f'NULL::VARCHAR AS "{c}"' for c in cols) + f" FROM {src}")
+    con.execute(f"CREATE OR REPLACE TABLE {name} AS " + " UNION ALL ".join(sel))
+    return cols
+
+
+def keyed_days(con, raw: str, name: str) -> None:
+    """Daily offer rows (revisions or finals) with their key, trading day and offer time."""
+    cols = columns(con, raw)
+    con.execute(f"""CREATE OR REPLACE TABLE {name} AS SELECT *, {_key(cols)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS bday,
+        trim("SETTLEMENTDATE") AS day_txt, {_ts('OFFERDATE')} AS offer, trim("OFFERDATE") AS offer_txt FROM {raw}""")
+
+
+def keyed_periods(con, rel_sql: str, name: str, cols: list[str]) -> None:
+    con.execute(f"""CREATE OR REPLACE TABLE {name} AS SELECT *, {_key(cols)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS bday,
+        trim("OFFERDATE") AS offer_txt, CAST("PERIODID" AS INTEGER) AS pid FROM {rel_sql}""")
+
+
+def read_kept(con, path: str, name: str) -> list[str]:
+    src = f"read_csv({_q(path)}, header=true, all_varchar=true, quote='\"', escape='\"', strict_mode=false, null_padding=true)"
+    cols = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
+    keyed_periods(con, src, name, cols)
+    return cols
+
+
+def read_versions(con, path: str, name: str) -> None:
+    con.execute(f"""CREATE OR REPLACE TABLE {name} AS SELECT KEY AS k, CAST(strptime(left(DAY, 19), '{TS}') AS DATE) AS bday,
+        OFFER AS offer_txt, PERIODS, CHANGED, FIRST, LAST, MAX_MX_CHANGE, MEAN_MX_CHANGE
+        FROM read_csv({_q(path)}, delim='\t', header=true, quote='', all_varchar=false,
+            columns={{'KEY': 'VARCHAR', 'DAY': 'VARCHAR', 'OFFER': 'VARCHAR', 'PERIODS': 'INTEGER', 'CHANGED': 'INTEGER',
+                      'FIRST': 'INTEGER', 'LAST': 'INTEGER', 'MAX_MX_CHANGE': 'DOUBLE', 'MEAN_MX_CHANGE': 'DOUBLE'}})""")
+
+
+def empty_like(con, name: str, like: str | None) -> None:
+    con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM {like} LIMIT 0" if like else
+                f"CREATE OR REPLACE TABLE {name} (k VARCHAR, bday DATE, offer_txt VARCHAR, pid INTEGER)")
+
+
+# ---- the carry between months ----
+
+def carry_load(con, folder: str) -> dict:
+    """The carry written by the month before: tables carry_<name>, and its notes."""
+    with open(os.path.join(folder, "carry.json")) as fh:
+        meta = json.load(fh)
+    for n in CARRY_FILES:
+        path = os.path.join(folder, f"{n}.parquet")
+        if os.path.exists(path) and os.path.getsize(path):
+            con.execute(f"CREATE OR REPLACE TABLE carry_{n} AS SELECT * FROM read_parquet({_q(path)}, union_by_name=true)")
+        else:
+            con.execute(f"CREATE OR REPLACE TABLE carry_{n} (k VARCHAR, bday DATE, offer_txt VARCHAR, pid INTEGER)")
+    return meta
+
+
+def carry_empty(con) -> None:
+    for n in CARRY_FILES:
+        con.execute(f"CREATE OR REPLACE TABLE carry_{n} (k VARCHAR, bday DATE, offer_txt VARCHAR, pid INTEGER, day_txt VARCHAR, offer TIMESTAMP)")
+
+
+def carry_save(con, folder: str, meta: dict) -> dict:
+    os.makedirs(folder, exist_ok=True)
+    sizes = {}
+    for n in CARRY_FILES:
+        path = os.path.join(folder, f"{n}.parquet")
+        con.execute(f"COPY new_{n} TO {_q(path)} (FORMAT parquet, COMPRESSION zstd)")
+        sizes[n] = {"rows": con.execute(f"SELECT count(*) FROM new_{n}").fetchone()[0], "bytes": os.path.getsize(path)}
+    meta = {**meta, "files": sizes}
+    with open(os.path.join(folder, "carry.json"), "w") as fh:
+        json.dump(meta, fh, indent=1, default=str)
+    return meta
+
+
+# ---- choosing each interval's offer ----
+
+def choose(con, month: str, from_day: date | None = None) -> None:
+    """chosen: for every unit, trading day of the month (from from_day) and the next month's first day, and every
+    5-minute interval, the offer in force: (bday_c, day_txt_c, offer_txt_c, src) where src is 'day' (a revision
+    for that trading day), 'earlier' (the latest revision for an earlier day this month) or 'state' (carried
+    from before). Needs revs (the month's daily revisions and the next month's first day's) and carry_state_day."""
+    first, last = month_days(month)
+    first = from_day or first
+    end = last + timedelta(days=1)
+    con.execute(f"CREATE OR REPLACE TABLE days AS SELECT CAST(unnest(range(TIMESTAMP '{first}', TIMESTAMP '{end}' + INTERVAL 1 DAY, INTERVAL 1 DAY)) AS DATE) AS d")
+    con.execute(f"""CREATE OR REPLACE TABLE ivals AS SELECT d, i AS idx,
+        CAST(d AS TIMESTAMP) + INTERVAL 4 HOUR + i * INTERVAL 5 MINUTE AS e,
+        CASE WHEN d >= DATE '{FIVE_MINUTE_FROM}' THEN i ELSE (i + 5) // 6 END AS pid,
+        CAST(d AS TIMESTAMP) + INTERVAL 4 HOUR + (i - 1) * INTERVAL 5 MINUTE
+          - to_seconds(CASE WHEN d >= DATE '{FIVE_MINUTE_FROM}' THEN {LAG_5MS} ELSE {LAG_BEFORE_5MS} END) AS gate
+        FROM days, range(1, 289) r(i)""")
+    con.execute("CREATE OR REPLACE TABLE vers AS SELECT k, bday, offer, any_value(offer_txt) AS offer_txt, any_value(day_txt) AS day_txt "
+                f"FROM revs WHERE offer IS NOT NULL AND bday BETWEEN DATE '{month_days(month)[0]}' AND DATE '{end}' GROUP BY ALL")
+    # A unit is in the table from its first revision on, and stays (AEMO keeps carrying its latest offer).
+    con.execute("""CREATE OR REPLACE TABLE unit_days AS
+        WITH ks AS (SELECT k, min(bday) AS f FROM vers GROUP BY k
+                    UNION ALL SELECT k, DATE '1900-01-01' AS f FROM carry_state_day),
+             k1 AS (SELECT k, min(f) AS f FROM ks GROUP BY k)
+        SELECT days.d, k1.k FROM days JOIN k1 ON k1.f <= days.d""")
+    con.execute("CREATE OR REPLACE TABLE grid AS SELECT u.k, i.d, i.idx, i.e, i.pid, i.gate FROM unit_days u JOIN ivals i USING (d)")
+    con.execute("""CREATE OR REPLACE TABLE lastv AS SELECT k, bday, max(offer) AS offer, arg_max(offer_txt, offer) AS offer_txt,
+        any_value(day_txt) AS day_txt FROM vers GROUP BY k, bday""")
+    con.execute("""CREATE OR REPLACE TABLE chosen AS
+        WITH s AS (SELECT g.*, v.offer_txt AS s_offer, v.day_txt AS s_day
+                   FROM grid g ASOF LEFT JOIN vers v ON g.k = v.k AND g.d = v.bday AND g.gate >= v.offer),
+             p AS (SELECT s.*, l.bday AS p_bday, l.offer_txt AS p_offer, l.day_txt AS p_day
+                   FROM s ASOF LEFT JOIN lastv l ON s.k = l.k AND s.d > l.bday)
+        SELECT p.k, p.d, p.idx, p.e, p.pid,
+            CASE WHEN s_offer IS NOT NULL THEN p.d WHEN p_offer IS NOT NULL THEN p_bday ELSE st.bday END AS bday_c,
+            CASE WHEN s_offer IS NOT NULL THEN s_day WHEN p_offer IS NOT NULL THEN p_day ELSE st.day_txt END AS day_txt_c,
+            CASE WHEN s_offer IS NOT NULL THEN s_offer WHEN p_offer IS NOT NULL THEN p_offer ELSE st.offer_txt END AS offer_txt_c,
+            CASE WHEN s_offer IS NOT NULL THEN 'day' WHEN p_offer IS NOT NULL THEN 'earlier' ELSE 'state' END AS src
+        FROM p LEFT JOIN carry_state_day st ON st.k = p.k""")
+
+
+def write_wanted(con, month: str, path: str, chosen_from: date | None = None) -> dict:
+    """The revisions whose per-period rows the month's stream must keep: each offer chosen for some interval (with
+    the periods it is chosen for), and every unit's latest offer at the end of the month and on the next month's
+    first day (all periods, for the carry)."""
+    first, last = month_days(month)
+    nxt = last + timedelta(days=1)
+    words = ", ".join(f"bit_or(CASE WHEN (pid - 1) // 64 = {w} THEN CAST(1 AS UBIGINT) << ((pid - 1) % 64) ELSE CAST(0 AS UBIGINT) END)"
+                      for w in range(5))
+    where = f" AND d >= DATE '{chosen_from}'" if chosen_from else ""
+    con.execute(f"""CREATE OR REPLACE TABLE wanted AS
+        SELECT k, day_txt_c AS day_txt, offer_txt_c AS offer_txt, concat_ws(',', {words}) AS mask
+          FROM chosen WHERE src <> 'state'{where} GROUP BY k, day_txt_c, offer_txt_c
+        UNION ALL
+        SELECT k, arg_max(day_txt, (bday, offer)), arg_max(offer_txt, (bday, offer)), '*' FROM vers WHERE bday <= DATE '{last}' GROUP BY k
+        UNION ALL
+        SELECT k, arg_max(day_txt, offer), arg_max(offer_txt, offer), '*' FROM vers WHERE bday = DATE '{nxt}' GROUP BY k""")
+    con.execute(f"COPY (SELECT k, day_txt, offer_txt, mask FROM wanted) TO {_q(path)} (HEADER false, DELIMITER '\t', QUOTE '')")
+    return {"wanted": con.execute("SELECT count(*) FROM wanted").fetchone()[0]}
+
+
+def make_pool(con) -> None:
+    """Every per-period row to hand: the stream's, the carried first day's and the carried latest offers'."""
+    con.execute("""CREATE OR REPLACE TABLE pool AS SELECT * FROM (
+        SELECT * FROM kept UNION ALL BY NAME SELECT * FROM carry_day1_per UNION ALL BY NAME SELECT * FROM carry_state_per)
+        WHERE pid IS NOT NULL
+        QUALIFY row_number() OVER (PARTITION BY k, bday, offer_txt, pid) = 1""")
+
+
+def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None = None) -> dict:
+    """fin_per and fin_day: the month's final tables (or span's) in the store's layout, from chosen, the pool and the daily rows."""
+    first, last = span or month_days(month)
+    pcols, dcols = (PER_COLS_DIR, DAY_COLS_DIR) if has_dir else (PER_COLS, DAY_COLS)
+    pool_cols = set(columns(con, "pool"))
+    p_sel = []
+    for c in pcols:
+        if c == "SETTLEMENTDATE":
+            p_sel.append(f"strftime(c.d, '{TS}') AS SETTLEMENTDATE")
+        elif c == "BIDSETTLEMENTDATE":
+            p_sel.append("c.day_txt_c AS BIDSETTLEMENTDATE")
+        elif c == "OFFERDATE":
+            p_sel.append("c.offer_txt_c AS OFFERDATE")
+        elif c == "PERIODID":
+            p_sel.append("CAST(c.pid AS VARCHAR) AS PERIODID")
+        elif c == "INTERVAL_DATETIME":
+            p_sel.append(f"strftime(c.e, '{TS}') AS INTERVAL_DATETIME")
+        elif c == "DIRECTION":
+            p_sel.append("split_part(c.k, '|', 3) AS DIRECTION")
+        elif c in ("DUID", "BIDTYPE"):
+            p_sel.append(f"split_part(c.k, '|', {1 if c == 'DUID' else 2}) AS {c}")
+        elif c in pool_cols:
+            p_sel.append(f"coalesce(p.\"{c}\", q.\"{c}\") AS \"{c}\"")
+        else:
+            p_sel.append(f"NULL AS \"{c}\"")
+    # A carried half-hourly offer read for a five-minute day (only at the change on 1 October 2021): its half-hour.
+    con.execute(f"""CREATE OR REPLACE TABLE fin_per AS SELECT {', '.join(p_sel)}, (p.k IS NULL AND q.k IS NULL) AS __missing, c.src AS __src
+        FROM chosen c
+        LEFT JOIN pool p ON p.k = c.k AND p.bday = c.bday_c AND p.offer_txt = c.offer_txt_c AND p.pid = c.pid
+            AND NOT (c.d >= DATE '{FIVE_MINUTE_FROM}' AND c.bday_c < DATE '{FIVE_MINUTE_FROM}')
+        LEFT JOIN pool q ON c.d >= DATE '{FIVE_MINUTE_FROM}' AND c.bday_c < DATE '{FIVE_MINUTE_FROM}'
+            AND q.k = c.k AND q.bday = c.bday_c AND q.offer_txt = c.offer_txt_c AND q.pid = (c.idx + 5) // 6
+        WHERE c.d BETWEEN DATE '{first}' AND DATE '{last}'""")
+    day_cols = set(columns(con, "dayrows"))
+    d_sel = []
+    for c in dcols:
+        if c == "SETTLEMENTDATE":
+            d_sel.append(f"strftime(c.d, '{TS}') AS SETTLEMENTDATE")
+        elif c == "BIDSETTLEMENTDATE":
+            d_sel.append("c.day_txt_c AS BIDSETTLEMENTDATE")
+        elif c == "OFFERDATE":
+            d_sel.append("c.offer_txt_c AS OFFERDATE")
+        elif c == "DIRECTION":
+            d_sel.append("split_part(c.k, '|', 3) AS DIRECTION")
+        elif c in ("DUID", "BIDTYPE"):
+            d_sel.append(f"split_part(c.k, '|', {1 if c == 'DUID' else 2}) AS {c}")
+        elif c in day_cols:
+            d_sel.append(f"r.\"{c}\"")
+        else:
+            d_sel.append(f"NULL AS \"{c}\"")
+    con.execute(f"""CREATE OR REPLACE TABLE fin_day AS SELECT {', '.join(d_sel)}, r.k IS NULL AS __missing
+        FROM chosen c LEFT JOIN dayrows r ON r.k = c.k AND r.bday = c.bday_c AND r.offer_txt = c.offer_txt_c
+        WHERE c.idx = 1 AND c.d BETWEEN DATE '{first}' AND DATE '{last}'""")
+    r = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_per").fetchone()
+    rd = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_day").fetchone()
+    srcs = dict(con.execute("SELECT __src, count(*) FROM fin_per GROUP BY 1").fetchall())
+    return {"per_rows": r[0], "per_missing": r[1], "per_by_source": srcs, "day_rows": rd[0], "day_missing": rd[1],
+            "units": con.execute("SELECT count(DISTINCT DUID) FROM fin_day").fetchone()[0],
+            "per_missing_pct": round(100 * r[1] / max(1, r[0]), 4),
+            "day_missing_pct": round(100 * rd[1] / max(1, rd[0]), 4)}
+
+
+def write_finals(con, tmp: str, has_dir: bool) -> dict[str, tuple[str, list[str], int]]:
+    pcols, dcols = (PER_COLS_DIR, DAY_COLS_DIR) if has_dir else (PER_COLS, DAY_COLS)
+    out = {}
+    for table, rel, cols, ver in ((FINAL_PER, "fin_per", pcols, PER_VERSION[has_dir]), (FINAL_DAY, "fin_day", dcols, DAY_VERSION[has_dir])):
+        path = os.path.join(tmp, f"{table}.csv")
+        sel = ", ".join(f'"{c}"' for c in cols)
+        con.execute(f"COPY (SELECT {sel} FROM {rel} WHERE NOT __missing) TO {_q(path)} (HEADER, DELIMITER ',')")
+        out[table] = (path, cols, ver)
+    return out
+
+
+def compare_finals(con) -> dict:
+    """validate: the rebuilt fin_per and fin_day against AEMO's own (aemo_per, aemo_day), row by row and column by column."""
+    out = {}
+    num = lambda a, c: f"try_cast({a}.\"{c}\" AS DOUBLE)"
+    txt = lambda a, c: f"left(trim({a}.\"{c}\"), 19)"
+    for name, fin, aemo, cols, on in (
+            ("per_interval", "fin_per", "aemo_per", ["BIDSETTLEMENTDATE", "OFFERDATE", "PERIODID", "MAXAVAIL", *BANDS, "FIXEDLOAD",
+                                                      "ROCUP", "ROCDOWN", "ENABLEMENTMIN", "ENABLEMENTMAX", "LOWBREAKPOINT",
+                                                      "HIGHBREAKPOINT", "PASAAVAILABILITY"], ["k", "d", "e"]),
+            ("daily", "fin_day", "aemo_day", ["BIDSETTLEMENTDATE", "OFFERDATE", *PRICES, "DAILYENERGYCONSTRAINT", "MINIMUMLOAD",
+                                               "REBIDEXPLANATION"], ["k", "d"])):
+        fc = columns(con, fin)
+        ac = columns(con, aemo)
+        cols = [c for c in cols if c in fc and c in ac]
+        norm = lambda a, c: txt(a, c) if c in ("BIDSETTLEMENTDATE", "OFFERDATE", "REBIDEXPLANATION") else num(a, c)
+        e_sql = lambda c_: _ts("INTERVAL_DATETIME") if "INTERVAL_DATETIME" in c_ else "NULL::TIMESTAMP"
+        con.execute(f"""CREATE OR REPLACE TABLE fk AS SELECT *, {_key(fc)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS d,
+            {e_sql(fc)} AS e FROM {fin} WHERE NOT __missing""")
+        con.execute(f"""CREATE OR REPLACE TABLE ak AS SELECT *, {_key(ac)} AS k, CAST({_ts('SETTLEMENTDATE')} AS DATE) AS d,
+            {e_sql(ac)} AS e FROM {aemo}""")
+        same = " AND ".join(f"{norm('f', c)} IS NOT DISTINCT FROM {norm('a', c)}" for c in cols)
+        per_col = ", ".join(f"count(*) FILTER (WHERE f.k IS NOT NULL AND a.k IS NOT NULL AND {norm('f', c)} IS DISTINCT FROM {norm('a', c)})"
+                            for c in cols)
+        join = " AND ".join(f"f.{c} = a.{c}" for c in on)
+        r = con.execute(f"""SELECT count(a.k), count(f.k), count(*) FILTER (WHERE a.k IS NOT NULL AND f.k IS NOT NULL),
+                count(*) FILTER (WHERE a.k IS NOT NULL AND f.k IS NOT NULL AND {same}), {per_col}
+            FROM fk f FULL JOIN ak a ON {join}""").fetchone()
+        res = {"aemo_rows": r[0], "rebuilt_rows": r[1], "both": r[2], "identical": r[3],
+               "identical_pct": round(100 * r[3] / max(1, r[0]), 3),
+               "differ_by_column": {c: n for c, n in zip(cols, r[4:]) if n}}
+        res["sample_differences"] = [list(map(str, x)) for x in con.execute(f"""SELECT f.k, f.d, f.e, f.OFFERDATE, a.OFFERDATE
+            FROM fk f JOIN ak a ON {join} WHERE NOT ({same}) ORDER BY random() LIMIT 8""").fetchall()]
+        res["sample_not_rebuilt"] = [list(map(str, x)) for x in con.execute(f"""SELECT a.k, a.d, a.e, a.BIDSETTLEMENTDATE, a.OFFERDATE
+            FROM ak a ANTI JOIN fk f ON {join} ORDER BY random() LIMIT 8""").fetchall()]
+        res["sample_extra"] = [list(map(str, x)) for x in con.execute(f"""SELECT f.k, f.d, f.e, f.BIDSETTLEMENTDATE, f.OFFERDATE
+            FROM fk f ANTI JOIN ak a ON {join} ORDER BY random() LIMIT 8""").fetchall()]
+        out[name] = res
+    return out
+
+
+def write_record(con, month: str, tmp: str) -> tuple[str, list[str]]:
+    """BIDREVISIONS: the month's daily revisions, each with how it changed availability from the unit's revision
+    before it for the same trading day (from the stream, or the carry for the month's first day)."""
+    first, last = month_days(month)
+    rcols = set(columns(con, "revs"))
+    con.execute("""CREATE OR REPLACE TABLE vsum AS SELECT * FROM (SELECT * FROM versions UNION ALL BY NAME SELECT * FROM carry_day1_versions)
+        WHERE offer_txt IS NOT NULL QUALIFY row_number() OVER (PARTITION BY k, bday, offer_txt) = 1""")
+    end = lambda col: (f"strftime(CAST(d.bday AS TIMESTAMP) + INTERVAL 4 HOUR + v.{col} * CASE WHEN d.bday >= DATE '{FIVE_MINUTE_FROM}' "
+                       f"THEN INTERVAL 5 MINUTE ELSE INTERVAL 30 MINUTE END, '{TS}')")
+    sel = []
+    for c in REV_COLS:
+        if c == "PERIODS":
+            sel.append("v.PERIODS")
+        elif c == "INTERVALS_CHANGED":
+            sel.append("v.CHANGED AS INTERVALS_CHANGED")
+        elif c == "FIRST_INTERVAL_CHANGED":
+            sel.append(f"CASE WHEN v.FIRST > 0 THEN {end('FIRST')} END AS FIRST_INTERVAL_CHANGED")
+        elif c == "LAST_INTERVAL_CHANGED":
+            sel.append(f"CASE WHEN v.LAST > 0 THEN {end('LAST')} END AS LAST_INTERVAL_CHANGED")
+        elif c == "MAXAVAIL_LARGEST_CHANGE_MW":
+            sel.append("CASE WHEN v.CHANGED IS NOT NULL THEN round(v.MAX_MX_CHANGE, 3) END AS MAXAVAIL_LARGEST_CHANGE_MW")
+        elif c == "MAXAVAIL_MEAN_CHANGE_MW":
+            sel.append("CASE WHEN v.CHANGED > 0 THEN round(v.MEAN_MX_CHANGE, 3) END AS MAXAVAIL_MEAN_CHANGE_MW")
+        elif c == "DIRECTION":
+            sel.append("split_part(d.k, '|', 3) AS DIRECTION")
+        else:
+            sel.append(f'd."{c}"' if c in rcols else f'NULL AS "{c}"')
+    path = os.path.join(tmp, "BIDREVISIONS.csv")
+    con.execute(f"""COPY (SELECT {', '.join(sel)} FROM revs d LEFT JOIN vsum v ON v.k = d.k AND v.bday = d.bday AND v.offer_txt = d.offer_txt
+        WHERE d.bday BETWEEN DATE '{first}' AND DATE '{last}' ORDER BY d.k, d.bday, d.offer) TO {_q(path)} (HEADER, DELIMITER ',')""")
+    return path, list(REV_COLS)
+
+
+def record_stats(con, month: str) -> dict:
+    first, last = month_days(month)
+    r = con.execute(f"""SELECT count(*), count(v.k), count(*) FILTER (WHERE v.CHANGED > 0),
+            count(*) FILTER (WHERE v.k IS NULL AND d.bday = DATE '{first}')
+        FROM revs d LEFT JOIN vsum v ON v.k = d.k AND v.bday = d.bday AND v.offer_txt = d.offer_txt
+        WHERE d.bday BETWEEN DATE '{first}' AND DATE '{last}'""").fetchone()
+    return {"revisions": r[0], "with_period_summary": r[1], "changed_availability": r[2],
+            "first_day_without_summary": r[3], "summary_pct": round(100 * r[1] / max(1, r[0]), 3)}
+
+
+def new_carry(con, month: str) -> None:
+    """new_*: the carry for the next month (see the module docstring)."""
+    first, last = month_days(month)
+    nxt = last + timedelta(days=1)
+    # Each unit's latest offer at the end of the month: its latest revision for its latest trading day held, else the carried one.
+    con.execute(f"""CREATE OR REPLACE TABLE latest AS SELECT k, arg_max(bday, (bday, offer)) AS bday, arg_max(offer_txt, (bday, offer)) AS offer_txt
+        FROM vers WHERE bday <= DATE '{last}' GROUP BY k""")
+    con.execute("""CREATE OR REPLACE TABLE new_state_day AS SELECT * FROM (
+        SELECT r.* FROM dayrows r JOIN latest l ON r.k = l.k AND r.bday = l.bday AND r.offer_txt = l.offer_txt
+        UNION ALL BY NAME SELECT s.* FROM carry_state_day s ANTI JOIN latest l ON s.k = l.k)
+        QUALIFY row_number() OVER (PARTITION BY k) = 1""")
+    # Its per-period rows: from the pool; where a unit's latest revision's rows are not to hand (only when the chain
+    # starts, for a revision of the month's first day), the offer carried in keeps its rows.
+    con.execute("""CREATE OR REPLACE TABLE got AS SELECT p.* FROM pool p JOIN latest l ON p.k = l.k AND p.bday = l.bday AND p.offer_txt = l.offer_txt""")
+    con.execute("""CREATE OR REPLACE TABLE new_state_per AS
+        SELECT * FROM got
+        UNION ALL BY NAME SELECT s.* FROM carry_state_per s ANTI JOIN (SELECT DISTINCT k FROM got) g ON s.k = g.k""")
+    con.execute("""CREATE OR REPLACE TABLE state_mismatch AS SELECT l.k FROM latest l ANTI JOIN (SELECT DISTINCT k FROM got) g ON l.k = g.k""")
+    con.execute(f"CREATE OR REPLACE TABLE new_day1_per AS SELECT * FROM kept WHERE bday = DATE '{nxt}'")
+    con.execute(f"CREATE OR REPLACE TABLE new_day1_versions AS SELECT * FROM versions WHERE bday = DATE '{nxt}'")
+    con.execute("CREATE OR REPLACE TABLE new_next_day AS SELECT * FROM next_raw")
+
+
+def carry_checks(con) -> dict:
+    r = con.execute("""SELECT (SELECT count(*) FROM new_state_day), (SELECT count(DISTINCT k) FROM new_state_per),
+        (SELECT count(*) FROM new_state_day s ANTI JOIN (SELECT DISTINCT k FROM new_state_per) p ON s.k = p.k),
+        (SELECT count(*) FROM new_day1_per), (SELECT count(*) FROM new_day1_versions), (SELECT count(*) FROM new_next_day),
+        (SELECT count(*) FROM state_mismatch)""").fetchone()
+    return {"units": r[0], "units_with_periods": r[1], "units_without_periods": r[2], "next_first_day_rows": r[3],
+            "next_first_day_revisions": r[4], "next_month_daily_revisions": r[5], "latest_rows_kept_from_carry": r[6]}
+
+
+def free_disk_gb(path: str) -> float:
+    return shutil.disk_usage(path).free / 1e9
+
+
+def save(record: dict, path: str) -> None:
+    if path:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, "w") as fh:
+            json.dump(record, fh, indent=1, default=str)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
