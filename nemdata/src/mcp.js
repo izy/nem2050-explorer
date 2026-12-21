@@ -52,6 +52,7 @@ export const RELEASES = [
   ["1.9.1", "2026-12-21", "who_set_the_price: 3 region-months a page of monthly counts (about 60 KB with the units and companies named)"],
   ["1.10.0", "2026-12-21", "price_spikes: every 5-minute interval above a chosen level (default $300/MWh) over any period, one region, several or all five; each day above it with its highest price, the count and each interval's time and price, paged; the count of days above the level for the whole period"],
   ["1.10.1", "2026-12-21", "unit_bids: band prices are described as the unit offered them, before AEMO's loss factors (they were wrongly described as after them)"],
+  ["1.11.0", "2026-12-21", "price_spikes pages filled to about 60 KB; interconnector_flows and power_flows take common names (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect) and name each interconnector; who_set_the_price detail: fuels (a year of all regions on one page); fuel_detail (AEMO's words for units outside the main fuel groups) in search, unit_bids, unit_history, rank_units, bid_stack and who_set_the_price; bid_stack says its targets cover only units that bid"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -511,14 +512,33 @@ tool("prices", "Wholesale prices",
     };
   });
 
-export const SPIKE_DAYS_PER_PAGE = 10;  // region-days with a price above the level a page holds (at most 2,880 intervals, about 60 KB)
+export const SPIKE_PAGE_BYTES = 60000;    // the most a page of spikes is expected to hold (about 60 KB, like the other tools)
+export const SPIKE_FILES_PER_PAGE = 36;    // the most price files a page reads (month files, or day files in the months the bid archive lacks)
+// The pages of a spike answer, fixed before any 5-minute price is read: region-days in date order, each costing about
+// 100 bytes plus 20 for each interval it may hold above the level (at most its count above $300 from the yearly summary
+// when the level is $300 or more, else every interval), until a page reaches about 60 KB or reads 36 price files.
+export function spikePages(found, today) {
+  const pages = [];
+  let cur = null;
+  for (const x of found) {
+    const [d, r, bound] = x, m = d.slice(0, 7);
+    const file = d === today ? `live/${r}` : m >= BID_GAP[0] && m <= BID_GAP[1] ? `day/${r}/${d}` : `${r}/${m}`;
+    const cost = 100 + 20 * bound;
+    if (!cur || (cur.days.length && (cur.bytes + cost > SPIKE_PAGE_BYTES || (!cur.files.has(file) && cur.files.size >= SPIKE_FILES_PER_PAGE)))) {
+      cur = { days: [], bytes: 0, files: new Set() };
+      pages.push(cur);
+    }
+    cur.days.push(x); cur.bytes += cost; cur.files.add(file);
+  }
+  return pages.map((pg) => pg.days);
+}
 const SPIKE_FILES = 25;                 // yearly summary files one answer reads at most to find the days
 const SPIKE_LOWEST = 100;               // the lowest level asked for, $/MWh
 
 tool("price_spikes", "Price spikes",
   "Every 5-minute interval with a price above a level you choose (default $300/MWh) over any period, for one region, several or all five "
   + "at once (the default): each day that went above it, with its highest price, how many intervals were above, and each of those "
-  + "intervals' time and price, paged (the first page in full, how many pages there are, and the page to ask for next). The days are found "
+  + "intervals' time and price, in pages of about 60 KB (the first page in full, how many pages there are, and the page to ask for next). The days are found "
   + "from each day's highest price, so the count of days above the level covers the whole period on every page. From July 2009 to the "
   + "newest complete day, and today so far from the live figures. who_set_the_price gives which offers set the price in those intervals.",
   { level: { type: "number", description: "Optional: the price level in $/MWh, $100 or more; intervals above it are listed. Defaults to 300." },
@@ -550,18 +570,21 @@ tool("price_spikes", "Price spikes",
     const [sums, lives] = await Promise.all([
       Promise.all(regs.flatMap((r) => years.map(async (y) => [r, await read(env, `summary/${r}/${y}.json`, seen)]))),
       Promise.all(regs.map(async (r) => [r, wantToday ? await read(env, `live/day/${r}/${today}.json`, seen) : null]))]);
-    const found = [], highest = {};
+    const found = [];
     sums.forEach(([r, doc]) => {
       if (!doc || !doc.dates || !doc.price_high) return;
-      doc.dates.forEach((d, i) => { const h = doc.price_high[i]; if (d >= lo && d <= hi && h != null && h > level) { found.push([d, r]); highest[`${r}/${d}`] = h; } });
+      doc.dates.forEach((d, i) => {
+        const h = doc.price_high[i];
+        if (d >= lo && d <= hi && h != null && h > level) found.push([d, r, level >= 300 && doc.above_300 && doc.above_300[i] != null ? doc.above_300[i] : PER_DAY]);
+      });
     });
-    lives.forEach(([r, f]) => { const ps = f && f.price ? f.price.filter((v) => v != null) : []; if (ps.length && Math.max(...ps) > level) found.push([today, r]); });
+    lives.forEach(([r, f]) => { const ps = f && f.price ? f.price.filter((v) => v != null) : []; if (ps.length && Math.max(...ps) > level) found.push([today, r, ps.filter((v) => v > level).length]); });
     const order = Object.fromEntries(Object.keys(REGIONS).map((k, i) => [k, i]));
     found.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : order[a[1]] - order[b[1]]));
     const daysAbove = Object.fromEntries(regs.map((r) => [REGIONS[r], found.filter((x) => x[1] === r).length]));
-    const pages = Math.max(1, Math.ceil(found.length / SPIKE_DAYS_PER_PAGE));
+    const packed = spikePages(found, today), pages = Math.max(1, packed.length);
     if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
-    const mine = found.slice((page - 1) * SPIKE_DAYS_PER_PAGE, page * SPIKE_DAYS_PER_PAGE);
+    const mine = packed.length ? packed[page - 1] : [];
     // Each day's 5-minute prices: the region's month file, or the day's own file where the month file lacks it, or today's live file.
     const months = {}, dayFiles = {};
     await Promise.all([...new Set(mine.filter(([d]) => d !== today).map(([d, r]) => `${r}/${d.slice(0, 7)}`))]
@@ -879,15 +902,15 @@ tool("fuel_mix", "Fuel mix over a period",
 tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
   + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures.",
-  { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1)." },
+  { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1), or its common name (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect)." },
     date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest day (flows run about two days behind)." },
     detail: DETAIL_ARG },
   ["link"], async (env, args, seen, now) => {
     const ix = await read(env, "index.json", seen);  // kept in memory: no wait in most cases
     const links = (ix && ix.links) || {};
     const want = String(args.link || "").trim().toLowerCase();
-    const key = Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want);
-    if (!key) throw new AskError(`Unknown interconnector "${args.link}". Use one of: ${Object.keys(links).join(", ")}.`);
+    const key = linkNamed(links, want);
+    if (!key) throw new AskError(`Unknown interconnector "${args.link}". Use one of: ${linkChoices(links)}.`);
     let date = args.date;
     if (!date) date = links[key].last;  // interconnector flows run about two days behind the other figures
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
@@ -939,6 +962,16 @@ tool("power_flows", "Power flows between regions",
     };
   });
 
+// The names people use for the interconnectors, beside AEMO's codes.
+const LINK_NAMES = { basslink: "t-v-mnsp1", heywood: "v-sa", qni: "nsw1-qld1", terranora: "n-q-mnsp1", directlink: "n-q-mnsp1",
+  murraylink: "v-s-mnsp1", vni: "vic1-nsw1", energyconnect: "nsw1-sa1", "project energyconnect": "nsw1-sa1" };
+const LINK_LABELS = { "t-v-mnsp1": "Basslink", "v-sa": "Heywood", "nsw1-qld1": "QNI", "n-q-mnsp1": "Terranora (Directlink)", "v-s-mnsp1": "Murraylink",
+  "vic1-nsw1": "VNI", "nsw1-sa1": "EnergyConnect" };
+const linkNamed = (links, w) => {
+  const want = String(w || "").trim().toLowerCase().replace(/\s+interconnector$/, "");
+  return Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want || LINK_NAMES[want] === k);
+};
+const linkChoices = (links) => Object.keys(links).sort().map((k) => (LINK_LABELS[k] ? `${k} (${LINK_LABELS[k]})` : k)).join(", ");
 export const FLOW_LINK_DAYS_PER_PAGE = 6;  // interconnector-days of 5-minute flows a page holds (about 60 KB)
 export const FLOW_ROWS_PER_PAGE = 144;     // daily or monthly rows a page holds
 const FLOW_FILES = 25;                     // yearly interconnector files a page of rows, or a whole period, reads at most
@@ -949,9 +982,8 @@ function linkList(links, v) {
   const s = v == null ? "" : String(v).trim();
   if (!s || s.toLowerCase() === "all") return keys;
   const asked = s.split(/\s*[,;&]\s*|\s+and\s+/i).filter(Boolean).map((w) => {
-    const want = w.toLowerCase();
-    const k = keys.find((x) => x === want || String(links[x].id || "").toLowerCase() === want);
-    if (!k) throw new AskError(`Unknown interconnector "${w}". Use one of: ${keys.join(", ")}, or all.`);
+    const k = linkNamed(links, w);
+    if (!k) throw new AskError(`Unknown interconnector "${w}". Use one of: ${linkChoices(links)}, or all.`);
     return k;
   });
   return keys.filter((k) => asked.includes(k));
@@ -960,7 +992,7 @@ function rollFlows(list, label, key, link) {
   const s = (c) => sumOrNull(list.map((x) => x[c]));
   const hrs = (c) => { const v = s(c); return v == null ? null : r2(v / 12); };
   const mx = (c) => { const v = list.map((x) => x[c]).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
-  return { period: label, interconnector: key, from: REGIONS[RID[link.from]] || link.from, to: REGIONS[RID[link.to]] || link.to, days: list.length,
+  return { period: label, interconnector: key, ...(LINK_LABELS[key] ? { name: LINK_LABELS[key] } : {}), from: REGIONS[RID[link.from]] || link.from, to: REGIONS[RID[link.to]] || link.to, days: list.length,
     hours_towards_to: hrs("to_intervals"), hours_towards_from: hrs("from_intervals"), hours_no_flow: hrs("still_intervals"),
     mwh_towards_to: s("mwh_to") == null ? null : r1(s("mwh_to")), mwh_towards_from: s("mwh_from") == null ? null : r1(s("mwh_from")),
     largest_mw_towards_to: mx("max_to"), largest_mw_towards_from: mx("max_from"),
@@ -975,7 +1007,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
   + "month and interconnector, the hours and energy each way, the largest flow each way, the hours with no flow, and the hours at a limit "
   + "or held by one each way, with each interconnector's whole period. From July 2009 (flows run about two days behind the other figures); "
   + "today so far from the live figures at 5-minute detail. power_flows gives one day with its own summary.",
-  { link: { type: "string", description: "Optional: an interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1), several separated by commas, or all. Defaults to all." },
+  { link: { type: "string", description: "Optional: an interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1) or by its common name (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
     detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute interval, or daily or monthly for a row for each day or month." },
@@ -1002,7 +1034,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
     const checkPage = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); };
     const common = { interconnectors: keys, detail };
     const defs = {
-      interconnectors: "the interconnectors asked", from: "first day of the whole answer, or the region power flows from when the flow is above zero",
+      interconnectors: "the interconnectors asked", name: "the interconnector's common name", from: "first day of the whole answer, or the region power flows from when the flow is above zero",
       to: "last day of the whole answer, or the region power flows to when the flow is above zero",
       page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
     };
@@ -1024,7 +1056,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
           const live = d === today, cut = f && f.flow ? (live ? lastWith(f.flow) + 1 : f.flow.length) : 0;
           if (!f || cut <= 0) { if (!live && has(k, d)) lacking.push(`${d} ${k}`); continue; }
           const part = (a) => (a ? a.slice(0, cut) : null);
-          blocks.push({ date: d, interconnector: k, from: REGIONS[RID[f.from]] || f.from, to: REGIONS[RID[f.to]] || f.to, ...(live ? { so_far: ending(cut - 1) } : {}),
+          blocks.push({ date: d, interconnector: k, ...(LINK_LABELS[k] ? { name: LINK_LABELS[k] } : {}), from: REGIONS[RID[f.from]] || f.from, to: REGIONS[RID[f.to]] || f.to, ...(live ? { so_far: ending(cut - 1) } : {}),
             flow: part(f.flow), export_limit: part(f.export_limit), import_limit: part(f.import_limit), price_from: part(f.price_from), price_to: part(f.price_to),
             ...(f.notes && f.notes.length ? { notes: f.notes } : {}) });
         }
@@ -1133,7 +1165,7 @@ tool("search", "Find units, stations or companies, or list a region's units",
     const after = hits.length - offset - page.length;
     return {
       answer: { query: args.query ?? null, region: reg, fuel: fuel, kind: kind, found: hits.length, offset, units: page.map((x) => ({ unit: x.duid, station: x.station,
-        region: REGIONS[RID[x.region]] || x.region, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, company: x.company, bids_from: x.first, bids_to: x.last })),
+        region: REGIONS[RID[x.region]] || x.region, fuel: FUEL_NAMES[x.fuel] || x.fuel, ...(x.fuel_detail ? { fuel_detail: x.fuel_detail } : {}), kind: x.type, company: x.company, bids_from: x.first, bids_to: x.last })),
         next_offset: after > 0 ? offset + page.length : null,
         more: after > 0 ? `${after} more: ask again with offset ${offset + page.length}, or narrow the search.` : null },
       definitions: { unit: "AEMO's unit code (DUID)", fuel: "the fuel group the unit is counted under, from AEMO's newest registration records",
@@ -1197,7 +1229,8 @@ tool("unit_bids", "A unit's bids on a day",
     }
     const tgt = b.target.slice(i0, i0 + PER_DAY);
     return {
-      answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[b.fuel] || b.fuel, kind: b.type,
+      answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[b.fuel] || b.fuel,
+        ...((info.fuel_detail || b.fuel_detail) ? { fuel_detail: info.fuel_detail || b.fuel_detail } : {}), kind: b.type,
         company: b.company, date, bids: directions,
         ...(hourly(args)
           ? { dispatch_target_hourly: Array.from({ length: 24 }, (_, h) => { const v = tgt.slice(h * 12, h * 12 + 12).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }) }
@@ -1267,7 +1300,7 @@ tool("unit_history", "A unit or station over a period",
     if (newest && to > newest) to = newest;
     if (from > to) throw new AskError(`No complete days from ${from} yet: the newest is ${newest}.`);
     const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
-    const info = Object.fromEntries(units.map((x) => [x.duid, { station: x.station, company: x.company, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, region: REGIONS[RID[x.region]] || x.region }]));
+    const info = Object.fromEntries(units.map((x) => [x.duid, withDetail({ station: x.station, company: x.company, fuel: FUEL_NAMES[x.fuel] || x.fuel, kind: x.type, region: REGIONS[RID[x.region]] || x.region }, x.fuel_detail)]));
     const head = { unit: args.unit ? units[0].duid : null, station: args.station ? units[0].station : (units[0].station || null), units: info, from, to, detail };
     const pager = (n, per) => { const pages = Math.max(1, Math.ceil(n / per)); if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { pages, lo: (page - 1) * per, hi: page * per }; };
     const credit = { words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", page: `${SITE_URL}/bids` };
@@ -1342,6 +1375,15 @@ tool("unit_history", "A unit or station over a period",
   });
 
 // The groups of setters/day/ codes, in bit order (scripts/display/setters.py GROUPS), and their names.
+// AEMO's words for each unit outside the main fuel groups (demand response, liquid fuel, AEMO's reserve trader and so on),
+// from the unit list (bids/units.json, kept in memory), so every answer that names a unit's fuel carries them.
+async function fuelDetails(env, seen) {
+  const units = await read(env, "bids/units.json", seen);
+  const out = {};
+  for (const x of Object.values((units && units.units) || {})) if (x && x.duid && x.fuel_detail) out[x.duid] = x.fuel_detail;
+  return out;
+}
+const withDetail = (o, detail) => (detail ? { ...o, fuel_detail: detail } : o);
 export const RANK_ROWS_PER_PAGE = 150;  // units a page of a ranking holds (about 60 KB)
 const RANK_MONTHS = 12;                 // monthly statistics files one ranking adds up at most (the Worker's time limit)
 const RANK_BY = { energy: "energy_mwh", energy_consumed: "consumed_mwh", capacity: "capacity_mw", capacity_factor: "capacity_factor_pct",
@@ -1351,7 +1393,7 @@ const RANK_BY = { energy: "energy_mwh", energy_consumed: "consumed_mwh", capacit
 const intervalsTo = (first, upto) => (upto ? Math.max(0, Math.round((Date.parse(`${upto}:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 3e5)) : null);
 // One unit over the months asked: sums for energy, consumption and revenue; the shares and averages weighted by the
 // intervals (or energy) each month covers, so a year adds up as its months do.
-function rankUnit(list) {
+function rankUnit(list, details) {
   const last = list[list.length - 1].u;
   const w = (pick, weight) => { let s = 0, n = 0; list.forEach((x) => { const v = pick(x.u), k = weight(x); if (v != null && k) { s += v * k; n += k; } }); return n ? s / n : null; };
   const one = list.length === 1;
@@ -1359,7 +1401,8 @@ function rankUnit(list) {
   const offered = Array.from({ length: 7 }, (_, k) => (one ? list[0].u.offered_mw[k] : r1(w((u) => (u.offered_mw ? u.offered_mw[k] : null), (x) => x.offers))));
   const tot = sum(offered);
   return { unit: last.duid, station: last.station || null, company: last.company || null, region: REGIONS[RID[last.region]] || last.region || null,
-    fuel: FUEL_NAMES[last.fuel] || last.fuel || null, kind: last.type || null, months_counted: list.length,
+    fuel: FUEL_NAMES[last.fuel] || last.fuel || null, ...((last.fuel_detail || details[last.duid]) ? { fuel_detail: last.fuel_detail || details[last.duid] } : {}),
+    kind: last.type || null, months_counted: list.length,
     energy_mwh: energy, consumed_mwh: consumed,
     ran_pct: one ? last.ran_pct : r1(w((u) => u.ran_pct, (x) => x.disp)), consumed_pct: one ? last.consumed_pct : r1(w((u) => u.consumed_pct, (x) => x.disp)),
     capacity_mw: last.capacity_mw == null ? null : last.capacity_mw,
@@ -1408,7 +1451,7 @@ tool("rank_units", "Units ranked",
     const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/s$/, "")] : null;
     if (args.kind && !kind) throw new AskError(`Unknown kind "${args.kind}". Use one of: generator, load, bidirectional.`);
     const by = args.by || "energy", field = RANK_BY[by], low = args.order === "lowest_first", page = Math.max(1, args.page || 1);
-    const docs = await Promise.all(months.map((m) => read(env, `bids/stats/${m}.json`, seen)));
+    const [docs, details] = await Promise.all([Promise.all(months.map((m) => read(env, `bids/stats/${m}.json`, seen))), fuelDetails(env, seen)]);
     const per = new Map(), covers = [];
     docs.forEach((d, k) => {
       if (!d || !d.units) return;
@@ -1420,7 +1463,7 @@ tool("rank_units", "Units ranked",
         per.get(u.duid).push({ u, disp, offers });
       });
     });
-    const rows = [...per.values()].map(rankUnit);
+    const rows = [...per.values()].map((list) => rankUnit(list, details));
     rows.sort((a, b) => {
       const x = a[field], y = b[field];
       if (x == null || y == null) return x == null && y == null ? (a.unit < b.unit ? -1 : 1) : x == null ? 1 : -1;  // no figure: last
@@ -1444,7 +1487,7 @@ tool("rank_units", "Units ranked",
         order: "highest_first or lowest_first", units_ranked: "how many units the whole ranking holds", rank: "the unit's place in the ranking, from 1; units with the same figure are in unit-code order, and units with no figure for it come last",
         page: "this page, from 1", pages: "how many pages the whole ranking takes", next_page: "the page to ask for next, or null on the last page",
         unit: "AEMO's unit code (DUID)", station: "the station's name, as AEMO registers it", company: "the participant AEMO lists for the unit at the end of the newest month counted, which may trade the unit for its owners",
-        region: "the unit's region", fuel: "the fuel group the unit is counted under", kind: "AEMO's unit type: GENERATOR, LOAD or BIDIRECTIONAL (most batteries)",
+        region: "the unit's region", fuel: "the fuel group the unit is counted under", fuel_detail: "AEMO's words for a unit outside the main fuel groups (for example demand response, liquid fuel or AEMO's reserve trader)", kind: "AEMO's unit type: GENERATOR, LOAD or BIDIRECTIONAL (most batteries)",
         months_counted: "months counted for the unit", energy_mwh: "energy dispatched: dispatch targets above zero, a twelfth of an hour an interval, MWh",
         consumed_mwh: "energy consumed: dispatch targets below zero, MWh", ran_pct: "share of the 5-minute intervals with a dispatch target of 1 MW or more, %",
         consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW",
@@ -1579,8 +1622,9 @@ tool("bid_stack", "A region's bid stack",
       return row;
     });
     const setNote = codes ? null : "price_set_by is null: AEMO's price-setter records for this month aren't on hand yet (AEMO publishes them 2 to 6 weeks after a month ends).";
+    const details = await fuelDetails(env, seen);
     const unitInfo = Object.fromEntries(st.units.filter((u) => used.has(u.unit)).map((u) => [u.unit, { station: u.station, company: u.company,
-      fuel: FUEL_NAMES[u.fuel] || u.fuel, ...(u.fuel_detail ? { fuel_detail: u.fuel_detail } : {}), kind: u.kind }]));
+      fuel: FUEL_NAMES[u.fuel] || u.fuel, ...((u.fuel_detail || details[u.unit]) ? { fuel_detail: u.fuel_detail || details[u.unit] } : {}), kind: u.kind }]));
     const gcols = group === "fuel" ? ["fuel"] : group === "price_step" ? ["price_step"] : ["fuel", "price_step"];
     return {
       answer: { region: REGIONS[reg], date, start: i0 ? ending(i0 - 1) : "00:00", end: ending(i1 - 1),
@@ -1596,7 +1640,7 @@ tool("bid_stack", "A region's bid stack",
         price: "the band's price as the unit bid it, $/MWh, for the trading day the interval falls in (AEMO's trading day runs from 4 am)",
         mw_offered: "MW the unit offered in the band", mw_available: "MW of the band within the unit's maximum availability for the interval (wind and solar farms' availability is AEMO's forecast of what they can make)",
         mw_dispatched: "MW of the band dispatched: each unit's offers filled cheapest first up to its dispatch target (bids to consume, dearest first)",
-        dispatch_targets: "AEMO's dispatch target for each unit, MW; consumption below zero; intervention runs left out",
+        dispatch_targets: "AEMO's dispatch target for each unit with bids that day, MW; consumption below zero; intervention runs left out. Units that don't bid (small non-scheduled generators) have no target here, so the targets add up to less than the region's output",
         price_set_by: "the fuel groups whose offers set the regional price, as AEMO's records give it; \"adjusted\" where the price was changed after dispatch; null where not recorded",
         units: "each unit on the page: station, company (the participant AEMO lists for it, which may trade it for its owners), fuel group and kind",
         page: "this page, of pages; next_page: the page to ask for next, or null", ...(hr ? { hours: "hourly averages of the 5-minute figures, by the hour they end in" } : { intervals: "each 5-minute interval, by the time it ends (NEM time)" }),
@@ -1616,19 +1660,21 @@ const daysIn = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getU
 const REGION_IDS = Object.keys(RID);  // NSW1 ... VIC1
 export const SETTER_DAYS_PER_PAGE = 4;   // region-days a page of 5-minute price setters holds (about 60 KB)
 export const SETTER_MONTHS_PER_PAGE = 3;  // region-months a page of monthly counts holds (about 60 KB with the units named)
+export const SETTER_FUEL_ROWS_PER_PAGE = 72;  // region-months a page of fuel counts alone holds: a year of all five regions and the NEM
 
 tool("who_set_the_price", "Who set the price",
   "Which offers set each region's 5-minute price, over any range of months, all regions at once by default. Full detail by default: every "
   + "5-minute interval's price-setting offers, each with its unit (station, company and fuel named once a page) and its offer price, paged "
   + "(the first page in full, how many pages there are, and the page to ask for next). detail: monthly gives, for each month and region and "
   + "the whole NEM, each fuel's share as the AER counts it, its share by hour of day and average price offered, and the intervals in which "
-  + "each unit and each company set the price (alphabetical, no ranking). Coal, gas, hydro, wind farms, solar farms, batteries and loads "
+  + "each unit and each company set the price (alphabetical, no ranking); detail: fuels gives the same without the units and companies, so "
+  + "a year of all regions fits on one page. Coal, gas, hydro, wind farms, solar farms, batteries and loads "
   + "are all included. From July 2009, to the newest month AEMO has published (usually 2 to 6 weeks after a month ends).",
   { month: { type: "string", description: "Optional: one month, YYYY-MM (or use from and to). Defaults to the newest on hand." },
     from: { type: "string", description: "Optional: the first month, YYYY-MM." },
     to: { type: "string", description: "Optional: the last month, YYYY-MM. Defaults to from, or the newest on hand." },
     region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic, or all. Defaults to all." },
-    detail: { type: "string", enum: ["5min", "monthly"], description: "Optional: 5min (the default) for every interval's price-setting offers, or monthly for counts by fuel, unit and company." },
+    detail: { type: "string", enum: ["5min", "monthly", "fuels"], description: "Optional: 5min (the default) for every interval's price-setting offers, monthly for counts by fuel, unit and company, or fuels for the fuel counts alone." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen) => {
     const ix = await read(env, "setters/index.json", seen);
@@ -1646,30 +1692,32 @@ tool("who_set_the_price", "Who set the price",
     const page = Math.max(1, args.page || 1);
     const label = (s) => (s && s.labels) || SETTER_NAMES;
     const common = { from: m0, to: m1, region: r === "all" ? "all five regions" : REGIONS[r] };
-    if (args.detail === "monthly") {
+    if (args.detail === "monthly" || args.detail === "fuels") {
+      const fuelsOnly = args.detail === "fuels", per = fuelsOnly ? SETTER_FUEL_ROWS_PER_PAGE : SETTER_MONTHS_PER_PAGE;
       const blocks = [];
       for (const m of months) { for (const id of ids) blocks.push([m, id]); if (r === "all") blocks.push([m, "all"]); }
-      const pages = Math.max(1, Math.ceil(blocks.length / SETTER_MONTHS_PER_PAGE));
+      const pages = Math.max(1, Math.ceil(blocks.length / per));
       if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
-      const mine = blocks.slice((page - 1) * SETTER_MONTHS_PER_PAGE, page * SETTER_MONTHS_PER_PAGE);
+      const mine = blocks.slice((page - 1) * per, page * per);
       const files = {};
+      const details = fuelsOnly ? {} : await fuelDetails(env, seen);
       await Promise.all([...new Set(mine.map(([m]) => m))].map(async (m) => { files[m] = await read(env, `setters/${m}.json`, seen); }));
       const unitInfo = {}, notes = new Set();
       const rows = mine.filter(([m]) => files[m]).map(([m, id]) => {
         const s = files[m], g = s.regions[id] || {}, name = (k) => label(s)[k] || k;
-        if (!g.units) notes.add("Counts by unit and company aren't in this month's file yet; the fuel counts are.");
-        for (const u of Object.keys(g.units || {})) if (s.unit_info && s.unit_info[u]) unitInfo[u] = { station: s.unit_info[u][0], company: s.unit_info[u][1], fuel: FUEL_NAMES[s.unit_info[u][2]] || s.unit_info[u][2] };
+        if (!g.units && !fuelsOnly) notes.add("Counts by unit and company aren't in this month's file yet; the fuel counts are.");
+        if (!fuelsOnly) for (const u of Object.keys(g.units || {})) if (s.unit_info && s.unit_info[u]) unitInfo[u] = withDetail({ station: s.unit_info[u][0], company: s.unit_info[u][1], fuel: FUEL_NAMES[s.unit_info[u][2]] || s.unit_info[u][2] }, details[u]);
         return { month: m, region: id === "all" ? "the NEM" : REGIONS[RID[id]], intervals: g.intervals ?? null,
           share_pct: Object.fromEntries(Object.entries(g.share || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [name(k), v])),
           average_price_offered: Object.fromEntries(Object.entries(g.avg_offer || {}).map(([k, v]) => [name(k), v])),
           share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])),
-          ...(g.units ? { units: g.units, companies: g.companies } : {}),
+          ...(g.units && !fuelsOnly ? { units: g.units, companies: g.companies } : {}),
           intervals_without_an_offer: g.no_offer ?? null, intervals_adjusted: g.adjusted ?? null, intervals_missing: g.missing ?? null };
       });
       const missing = mine.filter(([m]) => !files[m]).map(([m]) => m);
       if (missing.length) notes.add(`No price-setter figures on hand for ${[...new Set(missing)].join(", ")}.`);
       return {
-        answer: { ...common, detail: "monthly", page, pages, next_page: page < pages ? page + 1 : null, months_in_range: months.length, rows,
+        answer: { ...common, detail: fuelsOnly ? "fuels" : "monthly", page, pages, next_page: page < pages ? page + 1 : null, months_in_range: months.length, rows,
           ...(Object.keys(unitInfo).length ? { unit_info: unitInfo } : {}), ...(notes.size ? { notes: [...notes] } : {}) },
         definitions: {
           share_pct: "each fuel's share of the times its offers set the price, counted as the AER counts it: energy offers only; each fuel among an interval's price-setting offers counts once; %",
@@ -1690,13 +1738,13 @@ tool("who_set_the_price", "Who set the price",
     const mine = blocks.slice((page - 1) * SETTER_DAYS_PER_PAGE, page * SETTER_DAYS_PER_PAGE);
     const files = {};
     await Promise.all([...new Set(mine.map(([d, id]) => `${RID[id]}/${d.slice(0, 7)}`))].map(async (k) => { files[k] = await read(env, `setters/units/${k}.json`, seen); }));
-    const unitInfo = {}, notes = new Set();
+    const unitInfo = {}, notes = new Set(), details = await fuelDetails(env, seen);
     const days = mine.map(([d, id]) => {
       const f = files[`${RID[id]}/${d.slice(0, 7)}`];
       const slots = f && f.days ? f.days[d] : null;
       if (!f) notes.add(`Unit-by-unit price setters aren't on hand for ${REGIONS[RID[id]]} in ${d.slice(0, 7)} yet; detail: monthly gives the fuel counts.`);
       const intervals = (slots || []).map((x, i) => [ending(i), x]).filter(([, x]) => x !== null);
-      for (const [, x] of intervals) if (Array.isArray(x)) for (const [u] of x) if (!unitInfo[u] && f.units && f.units[u]) unitInfo[u] = { station: f.units[u][0], company: f.units[u][1], fuel: FUEL_NAMES[f.units[u][2]] || SETTER_NAMES[f.units[u][2]] || f.units[u][2] };
+      for (const [, x] of intervals) if (Array.isArray(x)) for (const [u] of x) if (!unitInfo[u] && f.units && f.units[u]) unitInfo[u] = withDetail({ station: f.units[u][0], company: f.units[u][1], fuel: FUEL_NAMES[f.units[u][2]] || SETTER_NAMES[f.units[u][2]] || f.units[u][2] }, details[u]);
       return { date: d, region: REGIONS[RID[id]], intervals };
     });
     return {
@@ -1743,6 +1791,8 @@ tool("whats_been_built", "What's been built",
   });
 
 // Definitions for the fields an answer holds (keys anywhere in it), and the few that explain the answer as a whole.
+// Definitions any tool's answer may need, added only where the answer holds the field.
+const SHARED_DEFS = { fuel_detail: "AEMO's words for a unit outside the main fuel groups, from AEMO's registration list (for example demand response, liquid fuel (diesel), a battery's old charging half, or AEMO's reserve trader)" };
 const ALWAYS = new Set(["source_price", "groups", "method"]);
 export function onlyPresent(defs, answer) {
   const keys = new Set();
@@ -1804,7 +1854,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
-    if (out.definitions) out.definitions = onlyPresent(out.definitions, out.answer);
+    if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
     const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
       data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };

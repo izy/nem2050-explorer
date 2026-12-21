@@ -55,6 +55,18 @@ class OtherUnits(unittest.TestCase):
         for u in ("BELLBAY1", "BELLBAY2"):
             self.assertEqual((ROWS[u]["group"], ROWS[u]["detail"]), ("other", "closed; fuel not recorded by AEMO"))
 
+    def test_aemos_own_units_are_named(self):
+        for u in ("RT_NSW1", "RT_VIC9", "RT_SA2"):
+            self.assertEqual(build.fuel_detail(u), "Reliability and Emergency Reserve Trader (AEMO's emergency reserves)", u)
+        for u in ("DG_NSW1", "DG_TAS1"):
+            self.assertEqual(build.fuel_detail(u), "Dummy Generator (AEMO Reserve Trader)", u)
+        self.assertEqual(build.fuel_detail("INVICTA"), "bioenergy (bagasse)", "the list's words first")
+        self.assertIsNone(build.fuel_detail("BW01"))
+        self.assertIsNone(build.fuel_detail(None))
+        prev = {"units": {"rt-nsw1": {"duid": "RT_NSW1", "station": "RESERVE TRADER NSW1", "region": "NSW1", "fuel": "other", "type": "LOAD", "company": "AEMO Reserve Trader"}}}
+        idx = bids.index({"bids/unit/rt-nsw1/2025-01.json": 1}, {}, prev, "now")
+        self.assertEqual(idx["units"]["rt-nsw1"]["fuel_detail"], "Reliability and Emergency Reserve Trader (AEMO's emergency reserves)")
+
     def test_waste_coal_mine_gas_stays_in_gas(self):
         self.assertEqual(build.FUEL_OVERRIDE["GERMCRK"], "gas")
         self.assertNotIn("GERMCRK", ROWS)
