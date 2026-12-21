@@ -267,6 +267,11 @@ out.repeatReads = reads - r0;
   objects["monthly/sa.json"] = { ...kept, newest_complete_day: "2026-12-16" }; edge.clear(); cache.forget();
   out.calls.prices_other_newest = await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" });
   objects["monthly/sa.json"] = kept; edge.clear(); cache.forget();
+  // a unit file built before a unit was regrouped: the unit list's group is given
+  const unitKept = objects["bids/unit/hpr1/2026-12.json"];
+  objects["bids/unit/hpr1/2026-12.json"] = { ...unitKept, fuel: "other" }; edge.clear(); cache.forget();
+  out.calls.ub_regrouped = await call("unit_bids", { unit: "hpr1", date: "2026-12-17" });
+  objects["bids/unit/hpr1/2026-12.json"] = unitKept; edge.clear(); cache.forget();
 }
 // Spike pages: 40 months of one interval a day fill 36 price files, then a second page; days in the bid archive's gap
 // read a file each; a day that may hold all 288 intervals costs about 5.9 KB.
@@ -609,6 +614,7 @@ class Mcp(unittest.TestCase):
             self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
 
     def test_the_fixes_of_21_december(self):
+        self.assertEqual(self.c["ub_regrouped"]["answer"]["fuel"], "Batteries", "the unit list's group, not an older unit file's")
         self.assertEqual(self.r["spikePages"], {"months": [36, 4], "gap": [36, 4], "full": [10, 10, 5]}, "pages of about 60 KB, at most 36 price files")
         fl = self.c["fl_named"]["answer"]
         self.assertEqual((fl["interconnectors"], fl["rows"][0]["name"], fl["rows"][0]["hours_towards_to"]), (["v-sa"], "Heywood", 12), "a common name works")

@@ -54,6 +54,7 @@ export const RELEASES = [
   ["1.10.1", "2026-12-21", "unit_bids: band prices are described as the unit offered them, before AEMO's loss factors (they were wrongly described as after them)"],
   ["1.11.0", "2026-12-21", "price_spikes pages filled to about 60 KB; interconnector_flows and power_flows take common names (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect) and name each interconnector; who_set_the_price detail: fuels (a year of all regions on one page); fuel_detail (AEMO's words for units outside the main fuel groups) in search, unit_bids, unit_history, rank_units, bid_stack and who_set_the_price; bid_stack says its targets cover only units that bid"],
   ["1.11.1", "2026-12-21", "who_set_the_price detail: fuels gives each fuel's share and average price offered (share by hour stays with detail: monthly), so a year of all regions is about 40 KB"],
+  ["1.11.2", "2026-12-21", "unit_bids gives the unit's fuel group from the unit list, so a unit regrouped from AEMO's registration list shows its group in every month"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1230,7 +1231,7 @@ tool("unit_bids", "A unit's bids on a day",
     }
     const tgt = b.target.slice(i0, i0 + PER_DAY);
     return {
-      answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[b.fuel] || b.fuel,
+      answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: FUEL_NAMES[info.fuel || b.fuel] || info.fuel || b.fuel,
         ...((info.fuel_detail || b.fuel_detail) ? { fuel_detail: info.fuel_detail || b.fuel_detail } : {}), kind: b.type,
         company: b.company, date, bids: directions,
         ...(hourly(args)
