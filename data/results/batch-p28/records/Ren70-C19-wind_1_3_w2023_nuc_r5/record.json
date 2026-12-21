@@ -1,0 +1,235 @@
+{
+ "test": "C19",
+ "case": "wind_1_3_w2023_nuc_r5",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "f53a26777ff4c357be42dbddcf87d31fca95f9706c0650a739654a3c7814cac9"
+ },
+ "test_file_blob": "0fa49d0fedcbe2134a70bc260ff286c6b3485a5f",
+ "model_commit": "850dcb50fc7e6ececc4b72fdf268601a6d36a1c1",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); everything new is paid off at 5% a year instead of 7%.",
+  "expected_cost": "either",
+  "rule": "adds a limit and an option, swaps data, forces a build and scales costs: so either direction",
+  "kinds": [
+   "changing a limit",
+   "swapping data",
+   "adding an option",
+   "forcing a build",
+   "cost scaling"
+  ],
+  "written": "2026-12-21"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  },
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "discount rate 7% → 5%",
+   "count": 1,
+   "inputs": [
+    "DiscountRate"
+   ]
+  },
+  {
+   "kind": "input",
+   "text": "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect)",
+   "count": 4,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "annual capital charge of 9 technologies × 0.724 to 0.811",
+   "count": 9,
+   "inputs": [
+    "ElecConvCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "storage annual capital charge of 7 technologies × 0.694 to 0.834",
+   "count": 7,
+   "inputs": [
+    "ElecStoCapCostConversion"
+   ]
+  },
+  {
+   "kind": "cost:cheaper",
+   "text": "transmission annual capital charge × 0.728",
+   "count": 1,
+   "inputs": [
+    "TxCapCostConversion"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 31.2 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  }
+ ],
+ "plain": [
+  "annual capital charge of 9 technologies × 0.724 to 0.811 [making something cheaper]",
+  "storage annual capital charge of 7 technologies × 0.694 to 0.834 [making something cheaper]",
+  "transmission annual capital charge × 0.728 [making something cheaper]",
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "new onshore wind capped at 31.2 GW in total [adding or tightening a limit]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV) [forcing a build]",
+  "weather year 2023 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,699 values) [structural; swapping data]",
+  "discount rate 7% → 5% [input]",
+  "annual capital charge of black coal with CCS, combined-cycle gas with CCS, fixed offshore wind and floating offshore wind changed, but they are not allowed (no effect) [input]"
+ ],
+ "kinds": [
+  "build:forced",
+  "cost:cheaper",
+  "data:swapped",
+  "limit:tightened",
+  "option:added"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecConvCapCostConversion": 13,
+  "ElecConvCapExisting": 3,
+  "ElecDemand": 65700,
+  "ElecStoCapCostConversion": 7,
+  "FOAKProjCap": 3,
+  "FuelAllowed_int": 20,
+  "HydroChar": 8760,
+  "PeakDemand": 15,
+  "VREprofile": 109224,
+  "DiscountRate": 1,
+  "TxCapCostConversion": 1
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993629,
+   "cols": 3351210,
+   "nnz": 14287285
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 0,
+    "down": 195
+   },
+   "ElecStoCap": {
+    "up": 0,
+    "down": 90
+   },
+   "TxCap": {
+    "up": 0,
+    "down": 32
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 4662946.094168311
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 28385,
+    "down": 37315
+   },
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConHydroInitSoC": {
+    "up": 0,
+    "down": 2
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 1824,
+    "down": 6936
+   },
+   "ConReserveMargin": {
+    "up": 1,
+    "down": 4
+   },
+   "ConMaxFossil": {
+    "up": 0,
+    "down": 1
+   },
+   "ConMinFossil": {
+    "up": 1,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 109224,
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 199288
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,629 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "costs changed: generating capacity 195 down, storage capacity 90 down, transmission capacity 32 down",
+  "right-hand sides changed: hourly demand balances 28,385 up and 37,315 down, hydro starting level 2 down, hydro storage balances 1,824 up and 6,936 down, annual capacity factor limits 3 up, fossil share ceiling 1 down, hourly output limits 13,140 up, fossil share floor 1 up, hourly minimum output rows 13,140 down, reserve margins 1 up and 4 down",
+  "199,288 coefficients changed, in wind and solar output rows (109,224 rows), hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 4,663 $m a year"
+ ]
+}
