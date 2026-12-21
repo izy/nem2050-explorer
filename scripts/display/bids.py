@@ -246,7 +246,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                 root, m, "LASTCHANGED" in build.columns(root, "STATION"), "LASTCHANGED" in build.columns(root, "PARTICIPANT"),
                 fuel_expr)).fetchall():
             info[duid] = {"region": reg, "type": (dtype or "GENERATOR").upper(), "station": station, "participant": pid,
-                          "company": pname, "fuel": grp, "fuel_detail": build.FUEL_DETAIL.get(duid)}
+                          "company": pname, "fuel": grp, "fuel_detail": build.fuel_detail(duid)}
 
     files, skipped = {}, []
     first_day = s.date().isoformat()
@@ -350,7 +350,7 @@ def index(listing: dict[str, int], units: dict[str, dict], previous: dict | None
         # The grouping from AEMO's registration list (build.OTHER_UNITS) applies to every unit listed, built this time or not.
         if row["duid"] in build.FUEL_OVERRIDE:
             row["fuel"] = build.FUEL_OVERRIDE[row["duid"]]
-        row["fuel_detail"] = build.FUEL_DETAIL.get(row["duid"])
+        row["fuel_detail"] = build.fuel_detail(row["duid"])
         out[sl] = {**row, "first": ms[0], "last": ms[-1], "missing": [x for x in expect if x not in set(ms)]}
     latest = max(x for x in (latest, (previous or {}).get("latest_day")) if x) if (latest or (previous or {}).get("latest_day")) else None
     return {"built_at": built_at, "latest_day": latest, "units": out, "gap": list(GAP), "gap_note": GAP_NOTE, "words": WORDS,

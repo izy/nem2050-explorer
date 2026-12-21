@@ -128,7 +128,7 @@ def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = No
     hours = (disp_n or n) / 12
     cf = round(100 * gen / (capacity * hours), 1) if capacity and f.get("type") != "LOAD" and hours else None
     return {
-        "slug": f["slug"], "duid": f["duid"], "station": f.get("station"), "region": f["region"], "fuel": build.FUEL_OVERRIDE.get(f["duid"], f.get("fuel")), "fuel_detail": build.FUEL_DETAIL.get(f["duid"]),
+        "slug": f["slug"], "duid": f["duid"], "station": f.get("station"), "region": f["region"], "fuel": build.FUEL_OVERRIDE.get(f["duid"], f.get("fuel")), "fuel_detail": build.fuel_detail(f["duid"]),
         "type": f.get("type"), "demand_response": bool(f.get("demand_response")), "company": f.get("company"),
         "participant": f.get("participant"),
         "energy_mwh": round(gen), "consumed_mwh": round(con), "ran_pct": round(100 * ran / seen, 1) if seen else None,
