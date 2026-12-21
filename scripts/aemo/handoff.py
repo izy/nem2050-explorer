@@ -53,6 +53,8 @@ def tables_for_month(catalog: dict, month: str) -> list[str]:
     """The tables the monthly job keeps for a month (as monthly.tables_for_month, without DuckDB)."""
     out = []
     for name, t in catalog["tables"].items():
+        if t.get("derived"):  # built here from other tables (BIDREVISIONS), never fetched
+            continue
         if t.get("from") and month < t["from"]:
             continue
         if t.get("until") and month > t["until"]:
