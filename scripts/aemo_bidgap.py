@@ -168,12 +168,13 @@ def run_month(args, rec: dict, tmp: str) -> int:
         con.execute("""CREATE OR REPLACE TABLE versions (k VARCHAR, bday DATE, offer_txt VARCHAR, PERIODS INTEGER, CHANGED INTEGER,
             FIRST INTEGER, LAST INTEGER, MAX_MX_CHANGE DOUBLE, MEAN_MX_CHANGE DOUBLE)""")
     if chain and not stream_ok:
-        rec["problem"] = f"the per-period revisions could not be read in order: {rec.get('stream')}"
+        rec["problem"] = f"the per-period revisions could not be read: {rec.get('stream')}"
         return 2
-    if not stream_ok and m < NEW_FORMAT_FROM:
-        # Out of order: the summaries can't be trusted, so the record keeps the daily rows only.
+    if m < NEW_FORMAT_FROM and (rec.get("stream") or {}).get("order_breaks"):
+        # Out of order (AEMO's newer layout, from March 2021): the summaries would compare the wrong revisions, so the
+        # record keeps the daily rows only; the rows kept for the rebuild don't depend on the order.
         con.execute("CREATE OR REPLACE TABLE versions AS SELECT * FROM versions LIMIT 0")
-        rec["period_summaries"] = "left out: the per-period revisions were not in AEMO's usual order"
+        rec["period_summaries"] = "left out: the per-period revisions are not in unit, day and time order"
 
     out = {}
     passed = True
