@@ -88,6 +88,24 @@ console.log(JSON.stringify(out));
 
 @unittest.skipUnless(shutil.which("node"), "needs node")
 class AskReader(unittest.TestCase):
+    def test_production_has_the_reader_with_its_own_limits(self):
+        import re
+        cfg = json.loads(re.sub(r"^\s*//.*$", "", (ROOT / "wrangler.jsonc").read_text(), flags=re.M))
+        prod, dev = cfg, cfg["env"]["dev"]
+        for env in (prod, dev):
+            self.assertEqual(env["ai"], {"binding": "AI"})
+            self.assertEqual([d["binding"] for d in env["d1_databases"]], ["LOG"])
+            self.assertEqual({r["name"]: r["simple"] for r in env["ratelimits"]},
+                             {"ASK_LIMIT": {"limit": 10, "period": 60}, "ASK_ALL": {"limit": 120, "period": 60}})
+        ids = [r["namespace_id"] for env in (prod, dev) for r in env["ratelimits"]]
+        self.assertEqual(len(set(ids)), 4, "production and development count separately")
+        self.assertIn("/api/*", prod["assets"]["run_worker_first"])
+        ask = (ROOT / "site" / "assets" / "ask.js").read_text()
+        self.assertNotIn("DEV_HOSTS", ask, "the ask box is built on every host")
+        self.assertNotIn("data-dev-only", (ROOT / "site" / "index.html").read_text())
+        mon = (ROOT / "scripts" / "monitor.py").read_text()
+        self.assertIn('"ask"', mon)
+
     @classmethod
     def setUpClass(cls):
         proc = subprocess.run(["node", "--input-type=module", "-e", HARNESS, str(ROOT)], capture_output=True, text=True, timeout=120)

@@ -930,10 +930,6 @@
     return { C, showAnswer };
   }
 
-  // The ask box is still being tested: it is built only on the development site (or a local copy), never
-  // on gencost2050.au itself. The sliders work the same on both.
-  const DEV_HOSTS = ["dev.gencost2050.au", "localhost", "127.0.0.1"];
-  if (!DEV_HOSTS.includes(location.hostname)) return;
   // Read the flag before sliders.js rewrites the address (it drops anything that isn't a setting).
   const startSearch = location.search, startHash = location.hash;
   document.addEventListener("DOMContentLoaded", () => {

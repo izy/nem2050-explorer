@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "Test only: open and close a 'Test:' issue and send a TEST ALERT email for this alert (main_site, data_site, mcp, errors, tool_errors, hot_source, daily_update, ai_spend, exceptions, or all)"
+        description: "Test only: open and close a 'Test:' issue and send a TEST ALERT email for this alert (main_site, data_site, mcp, ask, errors, tool_errors, hot_source, daily_update, ai_spend, exceptions, or all)"
         required: false
         default: ""
 

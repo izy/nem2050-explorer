@@ -54,7 +54,7 @@ class SettingsLinkPreview(unittest.TestCase):
 
     def test_the_worker_sees_the_sliders_page_first(self):
         text = (ROOT / "wrangler.jsonc").read_text()
-        self.assertIn('"run_worker_first": ["/sliders", "/sliders.html"]', text)
+        self.assertIn('"run_worker_first": ["/sliders", "/sliders.html", "/api/*"]', text)  # and the ask box's reader
 
 
 if __name__ == "__main__":
