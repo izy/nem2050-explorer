@@ -92,6 +92,13 @@
       <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
     </ul>
+    <h3 class="now-h2" id="ai-changes">Changes that can break an older client</h3>
+    <ul class="plainlist">
+      <li><strong>22 Dec 2026:</strong> <code>interconnector_flows</code> every 5 minutes gives a row for each interval (<code>intervals</code>), the same rows as <code>power_flows</code>, in place of a list for each figure.</li>
+      <li><strong>22 Dec 2026:</strong> <code>fuel_mix</code> every 5 minutes gives a row for each interval (<code>intervals</code>), the same rows as <code>day_on_the_grid</code>, in place of a list for each figure.</li>
+      <li><strong>21 Dec 2026:</strong> <code>interconnector_flows</code> by day or month names the two regions: <code>hours_towards_to</code> is now <code>hours_VIC1_to_SA1</code> (for Heywood) and <code>hours_towards_from</code> is <code>hours_SA1_to_VIC1</code>, with the energy, largest flow and limit figures renamed the same way. <code>direction</code> says which way is above zero.</li>
+      <li><strong>21 Dec 2026:</strong> fuels have the same names in every tool: coal, gas, hydro, wind, solar, battery, other and rooftop.</li>
+    </ul>
     <h2 class="now-h2" id="files">The files</h2>
     <p>Regions: <code>nsw</code>, <code>qld</code>, <code>sa</code>, <code>tas</code>, <code>vic</code>. Dates: YYYY-MM-DD; months: YYYY-MM. Each name links to an example.</p>
 <!-- catalogue: written by scripts/display/catalogue.py; edit it there -->
