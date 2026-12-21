@@ -216,14 +216,28 @@ class BidGapChain(unittest.TestCase):
             monthly.find_sources, monthly.fetch_source, bidgap.FIVE_MINUTE_FROM = old
         self.addCleanup(undo)
 
+    def patch_check(self):
+        old = aemo_bidgap.CHECK_FROM
+        aemo_bidgap.CHECK_FROM = "2021-03"
+        self.addCleanup(setattr, aemo_bidgap, "CHECK_FROM", old)
+
     def run_chain(self, five: date):
         world = make_world(five)
-        self.patch(Archive(world, ["2021-01", "2021-02"]), five)
+        self.patch(Archive(world, ["2021-01", "2021-02", "2021-03"]), five)
         work = tempfile.mkdtemp(dir=self.dir)
         st, carry, tmp = (os.path.join(work, x) for x in ("store", "carry", "tmp"))
         for x in (st, tmp):
             os.makedirs(x)
         recs = {}
+        # The newer layout's check stands in on March 2021 (served with finals for it), before any gap month is written.
+        self.patch_check()
+        path = os.path.join(work, "check.json")
+        code = aemo_bidgap.main(["month", "--month", "2021-03", "--check", "--store", st, "--program", self.program, "--tmp", tmp,
+                                 "--pause", "0", "--record", path])
+        recs["check"] = json.load(open(path))
+        self.assertEqual(code, 0, recs["check"].get("problem"))
+        self.assertTrue(json.load(open(os.path.join(st, "runs", "bidgap", "layout-check.json")))["passed"])
+        self.assertEqual(os.listdir(os.path.join(st)), ["runs"], "the check writes nothing but its own result")
         for m in ("2021-01", "2021-02", "2021-03"):
             path = os.path.join(work, f"{m}.json")
             code = aemo_bidgap.main(["month", "--month", m, "--store", st, "--carry", carry, "--program", self.program,
@@ -233,7 +247,11 @@ class BidGapChain(unittest.TestCase):
         return world, st, recs
 
     def check_gap(self, world, st, recs):
-        self.assertEqual([recs[m]["mode"] for m in sorted(recs)], ["seed", "validate", "gap"])
+        self.assertEqual([recs[m]["mode"] for m in ("check", "2021-01", "2021-02", "2021-03")], ["check", "seed", "validate", "gap"])
+        chk = recs["check"]["compared"]["per_interval"]
+        self.assertEqual(chk["identical_pct"], 100.0, chk)
+        self.assertLess(chk["aemo_rows"], chk["aemo_rows_all"], "only offers lodged for that month (U2's, from January, left out)")
+        self.assertIn("skipped", recs["2021-03"]["spot_check"], "no price setters in the store copy: said, not failed")
         cmp = recs["2021-02"]["compared"]
         self.assertEqual(cmp["per_interval"]["identical_pct"], 100.0, cmp)
         self.assertEqual(cmp["daily"]["identical_pct"], 100.0, cmp)
@@ -272,13 +290,48 @@ class BidGapChain(unittest.TestCase):
     def test_five_minute_gap_with_a_half_hourly_offer_carried_in(self):
         self.check_gap(*self.run_chain(date(2021, 3, 1)))
 
-    def test_a_gap_month_needs_the_chain(self):
+    def test_a_gap_month_waits_for_the_layout_check(self):
         self.patch(Archive(make_world(date(2021, 10, 1)), []))
         work = tempfile.mkdtemp(dir=self.dir)
         code = aemo_bidgap.main(["month", "--month", "2021-03", "--store", work, "--carry", os.path.join(work, "carry"),
                                  "--program", self.program, "--tmp", work, "--pause", "0", "--record", os.path.join(work, "r.json")])
         self.assertEqual(code, 2)
+        self.assertIn("newer layout's check", json.load(open(os.path.join(work, "r.json")))["problem"])
+
+    def test_a_gap_month_needs_the_chain(self):
+        self.patch(Archive(make_world(date(2021, 10, 1)), []))
+        work = tempfile.mkdtemp(dir=self.dir)
+        os.makedirs(os.path.join(work, "runs", "bidgap"))
+        json.dump({"passed": True}, open(os.path.join(work, "runs", "bidgap", "layout-check.json"), "w"))
+        code = aemo_bidgap.main(["month", "--month", "2021-03", "--store", work, "--carry", os.path.join(work, "carry"),
+                                 "--program", self.program, "--tmp", work, "--pause", "0", "--record", os.path.join(work, "r.json")])
+        self.assertEqual(code, 2)
         self.assertIn("chain", json.load(open(os.path.join(work, "r.json")))["problem"])
+
+
+class SpotCheck(unittest.TestCase):
+    def test_the_fill_ends_in_the_price_setting_band(self):
+        st = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, st, True)
+        con = duckdb.connect()
+        for t, sql in (("PRICESETTER", """SELECT * FROM (VALUES ('SA1', 'U1', TIMESTAMP '2021-03-02 18:30:00', 3, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0),
+                                                         ('SA1', 'U2', TIMESTAMP '2021-03-02 18:30:00', 2, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0),
+                                                         ('SA1', 'U1', TIMESTAMP '2021-03-02 18:35:00', 3, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0))
+                                              t(REGIONID, UNIT, PERIODID, BANDNO, RRNBANDPRICE, PRICE, MARKET, RUNTYPE, INCREASE)"""),
+                       ("DISPATCHLOAD", """SELECT * FROM (VALUES (TIMESTAMP '2021-03-02 18:30:00', 'U1', 0, 150.0), (TIMESTAMP '2021-03-02 18:30:00', 'U2', 0, 50.0))
+                                               t(SETTLEMENTDATE, DUID, INTERVENTION, TOTALCLEARED)""")):
+            d = os.path.join(st, "parquet", t, "version=1", "month=2021-03")
+            os.makedirs(d)
+            con.execute(f"COPY ({sql}) TO '{d}/m.parquet' (FORMAT parquet)")
+        bands = ", ".join(f"'{v}' AS BANDAVAIL{i}" for i, v in enumerate((100, 0, 100, 0, 0, 0, 0, 0, 0, 0), 1))
+        con.execute(f"""CREATE TABLE per AS SELECT DUID, 'ENERGY' AS BIDTYPE, '2021/03/02 18:30:00' AS INTERVAL_DATETIME, '200' AS MAXAVAIL, {bands}
+            FROM (VALUES ('U1'), ('U2')) t(DUID)""")
+        out = bidgap.spot_check(con, st, "2021-03", "per")
+        # U1: 150 MW fills bands 1 (100) and 3 (50 of 100): it ends in band 3, the price setter's. U2: 50 MW ends in band 1, not 2 (0 MW).
+        self.assertEqual((out["setters_sampled"], out["with_rebuilt_offer"], out["with_target"], out["fill_ends_in_band"], out["band_has_mw"]),
+                         (2, 2, 2, 1, 1), "18:35 is not a sampled time")
+        self.assertEqual(out["fill_ends_in_band_pct"], 50.0)
+        self.assertIn("skipped", bidgap.spot_check(con, st, "2021-04", "per"))
 
 
 class BidStream(unittest.TestCase):
