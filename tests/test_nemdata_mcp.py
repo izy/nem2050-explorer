@@ -238,6 +238,9 @@ out.calls = {
   setters_nem: await call("who_set_the_price", { month: "2026-11", detail: "monthly" }),
   setters_nem_2: await call("who_set_the_price", { month: "2026-11", detail: "monthly", page: 2 }),
   setters_range: await call("who_set_the_price", { from: "2026-10", to: "2026-11", detail: "monthly" }),
+  setters_beyond: await call("who_set_the_price", { from: "2026-11", to: "2027-01", detail: "fuels" }),
+  setters_beyond_5: await call("who_set_the_price", { from: "2026-11", to: "2026-12", region: "sa" }),
+  built_p2: await call("whats_been_built", { page: 1 }),
   setters_sa_5: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
   built: await call("whats_been_built", { kind: "wind" }),
   built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
@@ -293,6 +296,10 @@ out.errors = {
   link: await call("power_flows", { link: "nowhere" }),
   flLink: await call("interconnector_flows", { link: "v-sa, nowhere", from: "2026-12-16" }),
   rkLong: await call("rank_units", { from: "2025-01", to: "2026-01" }),
+  page0: await call("prices", { region: "nsw", from: "2026-12-01", page: 0 }),
+  page0b: await call("bid_stack", { region: "sa", date: "2026-12-17", page: 0 }),
+  pageNeg: await call("rank_units", { month: "2026-11", page: -2 }),
+  setters2026_12: await call("who_set_the_price", { month: "2026-12" }),
   spLow: await call("price_spikes", { from: "2026-11", level: 50 }),
   spLong: await call("price_spikes", { from: "2015-01", to: "2026-11" }),
   rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
@@ -476,15 +483,16 @@ class Mcp(unittest.TestCase):
         rows = self.c["fl_daily"]["answer"]["rows"]
         for row, k in zip(rows, ("flows_held", "flows")):
             p = self.c[k]["answer"]
-            self.assertEqual((row["hours_towards_to"], row["hours_towards_from"], row["hours_no_flow"], row["mwh_towards_to"], row["mwh_towards_from"]),
-                             (p["hours_VIC1_to_SA1"], p["hours_SA1_to_VIC1"], p["hours_no_flow"], p["mwh_VIC1_to_SA1"], p["mwh_SA1_to_VIC1"]), f"{k}: the same day as power_flows counts it")
-            self.assertEqual((row["hours_at_limit_towards_to"], row["hours_at_limit_towards_from"], row["hours_held_towards_to"], row["hours_held_towards_from"]),
-                             (p["hours_at_a_limit"]["towards_SA1"], p["hours_at_a_limit"]["towards_VIC1"], p["hours_held_by_a_limit"]["towards_SA1"], p["hours_held_by_a_limit"]["towards_VIC1"]))
-            self.assertEqual((row["largest_mw_towards_to"], row["largest_mw_towards_from"]), (p["largest_flow_mw"]["VIC1_to_SA1"], p["largest_flow_mw"]["SA1_to_VIC1"]))
+            same = ("hours_VIC1_to_SA1", "hours_SA1_to_VIC1", "hours_no_flow", "mwh_VIC1_to_SA1", "mwh_SA1_to_VIC1", "largest_flow_mw", "hours_at_a_limit", "hours_held_by_a_limit", "direction")
+            self.assertEqual({x: row[x] for x in same}, {x: p[x] for x in same}, f"{k}: the same day, the same names and figures as power_flows")
+        self.assertEqual(rows[0]["direction"], "flow above zero is Victoria (VIC1) to South Australia (SA1); below zero the other way")
+        self.assertIn("hours_SA1_to_VIC1", self.c["fl_daily"]["definitions"])
+        self.assertEqual(a["days"][0]["direction"], rows[0]["direction"], "the 5-minute detail says the direction too")
+        self.assertFalse([k for r in rows for k in r if "towards_to" in k or "towards_from" in k], "no to/from names left")
         m = self.c["fl_monthly"]["answer"]
-        self.assertEqual((m["rows_by"], len(m["rows"]), m["rows"][0]["period"], m["rows"][0]["days"], m["rows"][0]["hours_at_limit_towards_to"], m["rows"][0]["hours_held_towards_from"]),
+        self.assertEqual((m["rows_by"], len(m["rows"]), m["rows"][0]["period"], m["rows"][0]["days"], m["rows"][0]["hours_at_a_limit"]["towards_SA1"], m["rows"][0]["hours_held_by_a_limit"]["towards_VIC1"]),
                          ("month", 1, "2026-12", 2, 10, 8))
-        self.assertEqual(m["whole_period"][0]["mwh_towards_to"], 4000)
+        self.assertEqual(m["whole_period"][0]["mwh_VIC1_to_SA1"], 4000)
         self.assertIn("/data/summary/link/v-sa/2026.json", [f["file"] for f in self.c["fl_monthly"]["data_version"]["files_read"]])
 
     def test_fuel_mix_over_a_period(self):
@@ -613,19 +621,37 @@ class Mcp(unittest.TestCase):
         for k in self.r["answerKeys"]:
             self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
 
+    def test_the_names_and_shapes_fixed_before_release(self):
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        for k in ("page0", "page0b", "pageNeg"):
+            self.assertEqual(err(k), "page starts at 1.", k)
+        self.assertIn("not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11", err("setters2026_12"))
+        b = self.c["setters_beyond"]["answer"]
+        self.assertEqual((b["to"], b["months_in_range"]), ("2026-11", 1))
+        self.assertIn("2026-12, 2027-01: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11.", b["notes"])
+        self.assertIn("2026-12: not published yet", " ".join(self.c["setters_beyond_5"]["answer"]["notes"]))
+        self.assertEqual(self.c["setters_beyond_5"]["answer"]["setter_kinds"], {"battery": "fuel", "gas": "fuel"})
+        self.assertIn("setter_kinds", self.c["setters_beyond_5"]["definitions"])
+        self.assertEqual(self.c["stack"]["answer"]["setter_kinds"], {"gas": "fuel"})
+        bp = self.c["built_p2"]["answer"]
+        self.assertEqual((bp["page"], bp["pages"], bp["next_page"], bp["kind"]), (1, 1, None, "every kind"))
+        self.assertNotIn("more", bp)
+        self.assertIn("the same names in every tool", self.c["search_diesel"]["definitions"]["fuel"])
+
     def test_the_fixes_of_21_december(self):
-        self.assertEqual(self.c["ub_regrouped"]["answer"]["fuel"], "Batteries", "the unit list's group, not an older unit file's")
+        self.assertEqual(self.c["ub_regrouped"]["answer"]["fuel"], "battery", "the unit list's group, not an older unit file's")
         self.assertEqual(self.r["spikePages"], {"months": [36, 4], "gap": [36, 4], "full": [10, 10, 5]}, "pages of about 60 KB, at most 36 price files")
         fl = self.c["fl_named"]["answer"]
-        self.assertEqual((fl["interconnectors"], fl["rows"][0]["name"], fl["rows"][0]["hours_towards_to"]), (["v-sa"], "Heywood", 12), "a common name works")
+        self.assertEqual((fl["interconnectors"], fl["rows"][0]["name"], fl["rows"][0]["hours_VIC1_to_SA1"]), (["v-sa"], "Heywood", 12), "a common name works")
         self.assertEqual(self.c["pf_named"]["answer"]["interconnector"], "v-sa")
         sf = self.c["setters_fuels"]["answer"]
         self.assertEqual((sf["detail"], sf["pages"], sf["months_in_range"], len(sf["rows"])), ("fuels", 1, 2, 6), "both months on one page (October's file isn't on hand)")
         self.assertFalse([r for r in sf["rows"] if "units" in r or "companies" in r or "share_by_hour_pct" in r])
-        self.assertEqual(sf["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
+        self.assertEqual(sf["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
+        self.assertEqual(sf["setter_kinds"], {"battery": "fuel", "coal": "fuel", "gas": "fuel"})
         self.assertNotIn("unit_info", sf)
         d = self.c["search_diesel"]["answer"]["units"][0]
-        self.assertEqual((d["unit"], d["fuel"], d["fuel_detail"]), ("DIES1", "Other", "liquid fuel (diesel)"))
+        self.assertEqual((d["unit"], d["fuel"], d["fuel_detail"]), ("DIES1", "other", "liquid fuel (diesel)"))
         self.assertIn("fuel_detail", self.c["search_diesel"]["definitions"])
         self.assertIn("Units that don't bid", self.c["stack"]["definitions"]["dispatch_targets"])
 
@@ -648,11 +674,11 @@ class Mcp(unittest.TestCase):
         a = self.c["rk"]["answer"]
         self.assertEqual((a["by"], a["order"], a["units_ranked"], a["pages"], [(r["rank"], r["unit"], r["energy_mwh"]) for r in a["rows"]]),
                          ("energy", "highest_first", 4, 1, [(1, "AAA1", 9000), (2, "HPR1", 5000), (3, "GAS1", 2000), (4, "DIES1", 100)]))
-        self.assertEqual((a["rows"][3]["fuel"], a["rows"][3]["fuel_detail"]), ("Other", "liquid fuel (diesel)"), "AEMO's words from the unit list")
+        self.assertEqual((a["rows"][3]["fuel"], a["rows"][3]["fuel_detail"]), ("other", "liquid fuel (diesel)"), "AEMO's words from the unit list")
         self.assertIn("fuel_detail", self.c["rk"]["definitions"])
         r = a["rows"][1]
         self.assertEqual((r["station"], r["company"], r["region"], r["fuel"], r["kind"], r["share_offered_below_zero_pct"], r["mw_offered_below_zero"]),
-                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "Batteries", "BIDIRECTIONAL", 10, 10))
+                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "battery", "BIDIRECTIONAL", 10, 10))
         self.assertEqual(a["price_ranges"][0], "Below $0")
         self.assertEqual([(x["unit"], x["share_offered_below_zero_pct"]) for x in self.c["rk_below"]["answer"]["rows"]], [("HPR1", 10), ("GAS1", 0)])
         two = self.c["rk_two"]["answer"]
@@ -675,7 +701,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(d["intervals"][0], ["00:05", 60, 100, 100, [60, 0, 0, 0, 0, 0, 0, 0, 0, 40]])
         self.assertEqual(d["intervals"][72], ["06:05", 0, 100, 100, [0, 0, 0, 0, 0, 0, 0, 0, 0, 100]])
         self.assertEqual(set(d["band_prices_by_trading_day"]["GEN"]), {"2026-12-16", "2026-12-17"})
-        self.assertEqual(a["units"]["HPR1"]["fuel"], "Batteries")
+        self.assertEqual(a["units"]["HPR1"]["fuel"], "battery")
         self.assertEqual((self.c["uh_long"]["answer"]["pages"], self.c["uh_long"]["answer"]["next_page"]), (9, 2), "17 days, 2 a page: paged, not cut")
 
     def test_a_unit_over_a_period_in_daily_and_monthly_summaries(self):
@@ -701,7 +727,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((a["intervals_in_window"], a["page"], a["pages"], a["next_page"], a["intervals_on_page"]), (24, 1, 12, 2, 2), "483 rows an interval, 1,200 a page")
         self.assertEqual(a["offer_columns"], ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"])
         iv = a["intervals"][0]
-        self.assertEqual((iv["interval_ending"], iv["price"], iv["price_set_by"]), ("16:05", 292, ["Gas"]))
+        self.assertEqual((iv["interval_ending"], iv["price"], iv["price_set_by"]), ("16:05", 292, ["gas"]))
         prices = [o[0] for o in iv["offers"]]
         self.assertEqual(prices, sorted(prices), "sorted by price")
         self.assertEqual(len(iv["offers"]), 48 * 10 + 1 + 1)
@@ -710,13 +736,14 @@ class Mcp(unittest.TestCase):
         self.assertEqual([o for o in iv["offers"] if o[4] == "HPR1"], [[16000, 100, 100, 0, "HPR1", 10]], "the later trading day's price after 4 am")
         self.assertEqual((iv["dispatch_targets"]["W1"], iv["dispatch_targets"]["G01"], iv["dispatch_targets"]["HPR1"]), (75, 20, 0))
         self.assertEqual(iv["bids_to_consume"][0], [80, 30, 30, 0, "HPR1", 10], "bids to consume, dearest first")
-        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "Wind", "kind": "GENERATOR"})
+        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "wind", "kind": "GENERATOR"})
         last = self.c["stack_p6"]["answer"]
         self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (12, None, "18:00"))
         self.assertIn("cheapest first", self.c["stack"]["method"])
         self.assertIn("imports, exports and network limits", self.c["stack"]["method"])
         self.assertNotIn("notes", a, "the price-setter records are on hand for this month")
-        self.assertIn("aren't on hand yet", self.c["stack_nosetters"]["answer"]["notes"][0])
+        self.assertEqual(self.c["stack_nosetters"]["answer"]["notes"][0], "price_set_by is null for 2026-12: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11.")
+        self.assertIn("a month AEMO hasn't published yet", self.c["stack_nosetters"]["definitions"]["price_set_by"])
 
     def test_the_bid_stack_at_night_and_its_records(self):
         a = self.c["stack_night"]["answer"]
@@ -735,11 +762,11 @@ class Mcp(unittest.TestCase):
         self.assertIn([-40, 200, 80, 75, "W1", 1], h["hours"][0]["offers"])
         f = self.c["stack_fuel"]["answer"]
         self.assertEqual(f["offer_columns"], ["fuel", "mw_offered", "mw_available", "mw_dispatched", "units"])
-        gas = next(r for r in f["intervals"][0]["offers"] if r[0] == "Gas")
-        self.assertEqual(gas, ["Gas", 2400, 2400, 960, 48])
+        gas = next(r for r in f["intervals"][0]["offers"] if r[0] == "gas")
+        self.assertEqual(gas, ["gas", 2400, 2400, 960, 48])
         steps = self.c["stack_steps"]["answer"]["intervals"][0]["offers"]
-        self.assertIn(["Gas", "$0 to $50", 960, 960, 960, 48], steps)
-        self.assertIn(["Wind", "below $0", 200, 80, 75, 1], steps)
+        self.assertIn(["gas", "$0 to $50", 960, 960, 960, 48], steps)
+        self.assertIn(["wind", "below $0", 200, 80, 75, 1], steps)
         self.assertNotIn("units", self.c["stack_fuel"]["answer"])
 
     def test_a_whole_day_comes_in_pages_not_cut(self):
@@ -781,7 +808,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((day["date"], day["region"]), ("2026-11-01", "South Australia"))
         self.assertEqual(day["intervals"], [["00:05", "adjusted"], ["00:10", []], ["00:15", [["HPR1", 150.5, "gen"]]], ["00:20", [["GAS1", 120, "gen"], ["HPR1", 120, "gen"]]]],
                          "every interval's price-setting offers; intervals not in the records left out")
-        self.assertEqual(s["unit_info"]["HPR1"], {"station": "Hornsdale Power Reserve", "company": "An Example Pty Ltd", "fuel": "Batteries"})
+        self.assertEqual(s["unit_info"]["HPR1"], {"station": "Hornsdale Power Reserve", "company": "An Example Pty Ltd", "fuel": "battery"})
         nem = self.c["setters"]["answer"]
         self.assertEqual((nem["from"], nem["region"], nem["detail"], nem["pages"]), ("2026-11", "all five regions", "5min", 38), "the newest month, all regions, 150 region-days")
         self.assertIn("aren't on hand for New South Wales in 2026-11", nem["notes"][0])
@@ -790,7 +817,7 @@ class Mcp(unittest.TestCase):
         sa = self.c["setters_sa"]["answer"]
         self.assertEqual((sa["detail"], sa["pages"], len(sa["rows"])), ("monthly", 1, 1))
         row = sa["rows"][0]
-        self.assertEqual((row["month"], row["region"], row["share_pct"]), ("2026-11", "South Australia", {"Gas": 70, "Batteries": 30}), "the AER-style fuel counts as before")
+        self.assertEqual((row["month"], row["region"], row["share_pct"]), ("2026-11", "South Australia", {"gas": 70, "battery": 30}), "the AER-style fuel counts as before")
         self.assertEqual(row["units"], {"GAS1": 6048, "HPR1": 2592})
         self.assertEqual(list(row["companies"]), ["An Example Pty Ltd", "Gas Co"], "alphabetical, no ranking")
         self.assertEqual(sa["unit_info"]["GAS1"]["station"], "Gas Town")
@@ -798,13 +825,13 @@ class Mcp(unittest.TestCase):
         nem2 = self.c["setters_nem_2"]["answer"]
         self.assertEqual((nem["pages"], nem["next_page"]), (2, 2), "3 region-months a page")
         self.assertEqual([r["region"] for r in nem["rows"] + nem2["rows"]], ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria", "the NEM"])
-        self.assertEqual(nem2["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
+        self.assertEqual(nem2["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
         rng = self.c["setters_range"]["answer"]
         self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 4))
         self.assertIn("No price-setter figures on hand for 2026-10", " ".join(rng["notes"]))
 
     def test_whats_been_built(self):
-        self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"Wind": 100}, "2020": {"Wind": 200}})
+        self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"wind": 100}, "2020": {"wind": 200}})
         sa = self.c["built_sa"]["answer"]
         self.assertEqual((sa["total_mw_added"], [u["unit"] for u in sa["units"]]), (50, ["S1"]))
 
