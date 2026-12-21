@@ -144,6 +144,24 @@ def day_figures(d: dict, caps: list) -> dict:
             "mwh.rooftop": round(roof) if roof is not None else None}
 
 
+SPIKE_METHOD = ("Every day of the year with a 5-minute price above $300/MWh, from the region's day files (AEMO's pricing run, as the "
+                "day view shows it): the day's highest 5-minute price and every interval above $300 as [index, price], index 0 being "
+                "the 5 minutes ending 00:05 (NEM time). Rewritten by every build for the years it touches.")
+
+
+def spike_days(days: dict[str, dict]) -> dict:
+    """{dates, highest, intervals}: the days with a 5-minute price above HIGH, from a year's day files ({date: file})."""
+    out = {"dates": [], "highest": [], "intervals": []}
+    for day in sorted(days):
+        price = days[day].get("price") or []
+        above = [[i, p] for i, p in enumerate(price) if p is not None and p > HIGH]
+        if above:
+            out["dates"].append(day)
+            out["highest"].append(max(p for p in price if p is not None))
+            out["intervals"].append(above)
+    return out
+
+
 PRICE_COLS = (("price_avg", "avg5"), ("price_weighted", "weighted"), ("price_high", "max5"), ("price_low", "min5"), ("price_energy", "energy"),
               ("below_0", "below_0"), ("at_or_below_0", "at_or_below_0"))
 DAY_COLS = ("demand_avg", "demand_max", "demand_mwh", "intervals", "below_0", "at_or_below_0", "above_300", "at_cap", "output_intervals")
@@ -319,6 +337,15 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
             blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
             site_bucket.put_bytes(f"summary/{short}/{y}.json", blob)
             rec["files"] += 1
+            rec["bytes_written"] += len(blob)
+            sdoc = {"region": region_id, "year": y, "time": build.TIME_NOTE, "level": HIGH,
+                    "units": "$/MWh; an interval is its index in the day, 0 for the 5 minutes ending 00:05",
+                    **spike_days(days), "method": SPIKE_METHOD, "source": SOURCE, "credit": build.credit(now.year),
+                    "licence": LICENCE, "built_at": built_at}
+            blob = (json.dumps(sdoc, separators=(",", ":")) + "\n").encode()
+            site_bucket.put_bytes(f"summary/spikes/{short}/{y}.json", blob)
+            rec["files"] += 1
+            rec["spike_files"] = rec.get("spike_files", 0) + 1
             rec["bytes_written"] += len(blob)
         print(f"  {short}: {len(todo)} years", flush=True)
     # Each interconnector's year, from its link files.
