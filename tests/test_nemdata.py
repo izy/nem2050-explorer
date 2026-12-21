@@ -334,6 +334,8 @@ process.stdout.write(JSON.stringify([
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
         self.assertEqual(dev.count("<li><code>"), 14, "the fourteen tools, a line each")
+        for words in ("Changes that can break an older client", "hours_towards_to", "hours_VIC1_to_SA1", "the same rows as <code>power_flows</code>"):
+            self.assertIn(words, dev, "renamed fields and changed shapes, for anyone with an older client")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertIn('href="/developers"', html, "the file list is on Data for developers")
         for words in ("raw tables", "Bids", "no cookies", "120 requests a minute", "CC BY 4.0", "taken down"):
