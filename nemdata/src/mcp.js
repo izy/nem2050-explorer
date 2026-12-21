@@ -42,6 +42,7 @@ export const RELEASES = [
   ["1.2.1", "2026-12-20", "Output schemas describe the answers of day_on_the_grid, power_flows and unit_bids, their intervals and hourly rows included; an optional argument given as null counts as not given, as the input schemas now say"],
   ["1.3.0", "2026-12-21", "bid_stack: a region's bid stack for each 5-minute interval of a day, unit by unit (every offer sorted by price, with what was dispatched, each unit's dispatch target, the price and what set it), paged; hourly or grouped by fuel or price step on request. search: filters for region, fuel and kind, so a region's units come in one call. Descriptions say wind farms, solar farms and batteries are included and which tools give 5-minute data"],
   ["1.3.1", "2026-12-21", "Kept answers are keyed by the server's version as well as the data's, so a new release never answers from an older version's copies. bid_stack pages are about 60 KB, and it says when a month's price-setter records aren't published yet"],
+  ["1.4.0", "2026-12-21", "who_set_the_price: any range of months, all regions at once; full detail by default (every 5-minute interval's price-setting offers with unit, station, company, fuel and offer price, paged); detail: monthly gives the AER-style fuel counts as before plus counts by unit and company"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -263,7 +264,7 @@ const CHECK = {
   search: (a) => { if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
   bid_stack: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); const f = a.start == null ? 0 : clock(a.start), t = a.end == null ? 1440 : clock(a.end); if (f == null || t == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00."); if (t <= f) throw new AskError("end must be later than start."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   unit_bids: (a) => { if (!String(a.unit || "").trim()) throw new AskError("Give AEMO's unit code, for example HPR1; search finds codes."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  who_set_the_price: (a) => { if (a.month != null && !isMonth(a.month)) throw new AskError("Give the month as YYYY-MM."); if (a.region && String(a.region).toLowerCase() !== "all") region(a.region); },
+  who_set_the_price: (a) => { for (const k of ["month", "from", "to"]) if (a[k] != null && !isMonth(a[k])) throw new AskError("Give month, from and to as YYYY-MM."); if (a.from && a.to && a.to < a.from) throw new AskError("from is after to: give from no later than to."); if (a.region && String(a.region).toLowerCase() !== "all") region(a.region); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   whats_been_built: (a) => { if (a.region) region(a.region); if (a.from_year != null && a.to_year != null && a.from_year > a.to_year) throw new AskError("from_year is after to_year: give from_year no later than to_year."); },
 };
 const REGION_ARG = { type: "string", description: "A NEM region: nsw, qld, sa, tas or vic (names such as Victoria work too)." };
@@ -829,34 +830,107 @@ tool("bid_stack", "A region's bid stack",
     };
   });
 
+const monthAfter = (m) => { const [y, mo] = m.split("-").map(Number); return `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, "0")}`; };
+const monthsFrom = (a, b) => { const out = []; for (let m = a; m <= b && out.length < 1000; m = monthAfter(m)) out.push(m); return out; };
+const daysIn = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
+const REGION_IDS = Object.keys(RID);  // NSW1 ... VIC1
+export const SETTER_DAYS_PER_PAGE = 4;   // region-days a page of 5-minute price setters holds (about 60 KB)
+export const SETTER_MONTHS_PER_PAGE = 12; // region-months a page of monthly counts holds
+
 tool("who_set_the_price", "Who set the price",
-  "How often each fuel's offers set a region's 5-minute price in a month, as the AER counts it, with the share by hour of day and the average "
-  + "price offered when setting it. Fuels only, never companies. From July 2009, to the newest month AEMO has published.",
-  { month: { type: "string", description: "The month, YYYY-MM. Defaults to the newest on hand." },
-    region: { type: "string", description: "nsw, qld, sa, tas or vic, or all for the NEM. Defaults to all." } },
+  "Which offers set each region's 5-minute price, over any range of months, all regions at once by default. Full detail by default: every "
+  + "5-minute interval's price-setting offers, each with its unit (station, company and fuel named once a page) and its offer price, paged "
+  + "(the first page in full, how many pages there are, and the page to ask for next). detail: monthly gives, for each month and region and "
+  + "the whole NEM, each fuel's share as the AER counts it, its share by hour of day and average price offered, and the intervals in which "
+  + "each unit and each company set the price (alphabetical, no ranking). Coal, gas, hydro, wind farms, solar farms, batteries and loads "
+  + "are all included. From July 2009, to the newest month AEMO has published (usually 2 to 6 weeks after a month ends).",
+  { month: { type: "string", description: "Optional: one month, YYYY-MM (or use from and to). Defaults to the newest on hand." },
+    from: { type: "string", description: "Optional: the first month, YYYY-MM." },
+    to: { type: "string", description: "Optional: the last month, YYYY-MM. Defaults to from, or the newest on hand." },
+    region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic, or all. Defaults to all." },
+    detail: { type: "string", enum: ["5min", "monthly"], description: "Optional: 5min (the default) for every interval's price-setting offers, or monthly for counts by fuel, unit and company." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen) => {
-    let m = args.month;
-    if (!m) { const ix = await read(env, "setters/index.json", seen); m = ix && ix.newest; }
-    if (!isMonth(m)) throw new AskError("Give the month as YYYY-MM.");
+    const ix = await read(env, "setters/index.json", seen);
+    const newest = ix && ix.newest;
+    let m0 = args.month || args.from, m1 = args.month || args.to || args.from;
+    if (!m0) { m0 = newest; m1 = newest; }
+    if (!isMonth(m0) || !isMonth(m1)) throw new AskError("Give month, from and to as YYYY-MM.");
+    if (m1 < m0) throw new AskError("from is after to: give from no later than to.");
+    if (newest && m0 > newest) throw new AskError(`No price-setter figures for ${m0} yet: the newest month AEMO has published is ${newest} (usually 2 to 6 weeks after a month ends).`);
+    if (newest && m1 > newest) m1 = newest;
+    if (m0 < "2009-07") throw new AskError("Price-setter figures run from July 2009.");
     const r = !args.region || String(args.region).toLowerCase() === "all" ? "all" : region(args.region);
-    const s = await read(env, `setters/${m}.json`, seen);
-    if (!s) throw new AskError(`No price-setter figures for ${m}: they run from July 2009 to the newest month AEMO has published (whats_available).`);
-    const id = r === "all" ? "all" : Object.keys(RID).find((k) => RID[k] === r);
-    const g = s.regions[id];
-    const name = (k) => s.labels[k] || k;
-    const shares = Object.fromEntries(Object.entries(g.share).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [name(k), v]));
+    const ids = r === "all" ? REGION_IDS : [REGION_IDS.find((k) => RID[k] === r)];
+    const months = monthsFrom(m0, m1);
+    const page = Math.max(1, args.page || 1);
+    const label = (s) => (s && s.labels) || SETTER_NAMES;
+    const common = { from: m0, to: m1, region: r === "all" ? "all five regions" : REGIONS[r] };
+    if (args.detail === "monthly") {
+      const blocks = [];
+      for (const m of months) { for (const id of ids) blocks.push([m, id]); if (r === "all") blocks.push([m, "all"]); }
+      const pages = Math.max(1, Math.ceil(blocks.length / SETTER_MONTHS_PER_PAGE));
+      if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
+      const mine = blocks.slice((page - 1) * SETTER_MONTHS_PER_PAGE, page * SETTER_MONTHS_PER_PAGE);
+      const files = {};
+      await Promise.all([...new Set(mine.map(([m]) => m))].map(async (m) => { files[m] = await read(env, `setters/${m}.json`, seen); }));
+      const unitInfo = {}, notes = new Set();
+      const rows = mine.filter(([m]) => files[m]).map(([m, id]) => {
+        const s = files[m], g = s.regions[id] || {}, name = (k) => label(s)[k] || k;
+        if (!g.units) notes.add("Counts by unit and company aren't in this month's file yet; the fuel counts are.");
+        for (const u of Object.keys(g.units || {})) if (s.unit_info && s.unit_info[u]) unitInfo[u] = { station: s.unit_info[u][0], company: s.unit_info[u][1], fuel: FUEL_NAMES[s.unit_info[u][2]] || s.unit_info[u][2] };
+        return { month: m, region: id === "all" ? "the NEM" : REGIONS[RID[id]], intervals: g.intervals ?? null,
+          share_pct: Object.fromEntries(Object.entries(g.share || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [name(k), v])),
+          average_price_offered: Object.fromEntries(Object.entries(g.avg_offer || {}).map(([k, v]) => [name(k), v])),
+          share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])),
+          ...(g.units ? { units: g.units, companies: g.companies } : {}),
+          intervals_without_an_offer: g.no_offer ?? null, intervals_adjusted: g.adjusted ?? null, intervals_missing: g.missing ?? null };
+      });
+      const missing = mine.filter(([m]) => !files[m]).map(([m]) => m);
+      if (missing.length) notes.add(`No price-setter figures on hand for ${[...new Set(missing)].join(", ")}.`);
+      return {
+        answer: { ...common, detail: "monthly", page, pages, next_page: page < pages ? page + 1 : null, months_in_range: months.length, rows,
+          ...(Object.keys(unitInfo).length ? { unit_info: unitInfo } : {}), ...(notes.size ? { notes: [...notes] } : {}) },
+        definitions: {
+          share_pct: "each fuel's share of the times its offers set the price, counted as the AER counts it: energy offers only; each fuel among an interval's price-setting offers counts once; %",
+          average_price_offered: "the average price of that fuel's price-setting offers, as AEMO refers them to the region, $/MWh", share_by_hour_pct: "the share in each hour of day, hour 0 being midnight to 1 am, %",
+          units: "for each unit, the region-intervals in which its offer was among those that set the price (setting it jointly with others counts for each); alphabetical",
+          companies: "the same for each company (the participant AEMO listed for the unit at the end of the month), counted once a region-interval however many of its units set it; alphabetical",
+          groups: "batteries charging and pumped hydro pumping, other loads, and Basslink are shown as their own groups", "the NEM": "the five regions' shares averaged; unit and company counts added up",
+        },
+        words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
+        page: `${SITE_URL}/setters#${m1}`,
+      };
+    }
+    // Full detail: each region-day's 5-minute price setters, a fixed number of region-days a page.
+    const blocks = [];
+    for (const m of months) for (let d = 1; d <= daysIn(m); d += 1) for (const id of ids) blocks.push([`${m}-${String(d).padStart(2, "0")}`, id]);
+    const pages = Math.max(1, Math.ceil(blocks.length / SETTER_DAYS_PER_PAGE));
+    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
+    const mine = blocks.slice((page - 1) * SETTER_DAYS_PER_PAGE, page * SETTER_DAYS_PER_PAGE);
+    const files = {};
+    await Promise.all([...new Set(mine.map(([d, id]) => `${RID[id]}/${d.slice(0, 7)}`))].map(async (k) => { files[k] = await read(env, `setters/units/${k}.json`, seen); }));
+    const unitInfo = {}, notes = new Set();
+    const days = mine.map(([d, id]) => {
+      const f = files[`${RID[id]}/${d.slice(0, 7)}`];
+      const slots = f && f.days ? f.days[d] : null;
+      if (!f) notes.add(`Unit-by-unit price setters aren't on hand for ${REGIONS[RID[id]]} in ${d.slice(0, 7)} yet; detail: monthly gives the fuel counts.`);
+      const intervals = (slots || []).map((x, i) => [ending(i), x]).filter(([, x]) => x !== null);
+      for (const [, x] of intervals) if (Array.isArray(x)) for (const [u] of x) if (!unitInfo[u] && f.units && f.units[u]) unitInfo[u] = { station: f.units[u][0], company: f.units[u][1], fuel: FUEL_NAMES[f.units[u][2]] || SETTER_NAMES[f.units[u][2]] || f.units[u][2] };
+      return { date: d, region: REGIONS[RID[id]], intervals };
+    });
     return {
-      answer: { month: m, region: r === "all" ? "the NEM (all five regions)" : REGIONS[r], intervals: g.intervals, share_pct: shares,
-        average_price_offered: Object.fromEntries(Object.entries(g.avg_offer || {}).map(([k, v]) => [name(k), v])),
-        share_by_hour_pct: Object.fromEntries(Object.entries(g.by_hour || {}).map(([k, v]) => [name(k), v])),
-        intervals_without_an_offer: g.no_offer, intervals_adjusted: g.adjusted, intervals_missing: g.missing },
+      answer: { ...common, detail: "5min", page, pages, next_page: page < pages ? page + 1 : null, region_days_on_page: days.length,
+        interval_columns: ["interval_ending", "set_by"], set_by_columns: ["unit", "offer_price", "side"], days,
+        unit_info: unitInfo, ...(notes.size ? { notes: [...notes] } : {}) },
       definitions: {
-        share_pct: "each fuel's share of the times its offers set the price, counted as the AER counts it: energy offers only; each fuel among an interval's price-setting offers counts once; %",
-        average_price_offered: "the average price of that fuel's price-setting offers, $/MWh", share_by_hour_pct: "the share in each hour of day, hour 0 being midnight to 1 am, %",
-        groups: "batteries charging and pumped hydro pumping, other loads, and Basslink are shown as their own groups",
+        days: "each region-day on this page, in date then region order", intervals: "each 5-minute interval, by the time it ends (NEM time), with the offers that set the region's price",
+        set_by: "the energy offers that set the price: [unit, offer price as AEMO refers it to the region in $/MWh, gen (an offer to generate) or load (a bid to consume)]; [] none recorded; \"adjusted\" left out as the AER leaves it out (price changed after dispatch, or market suspended); intervals not in AEMO's records are left out",
+        unit_info: "each unit on the page: station, company (the participant AEMO listed for it at the end of the month) and fuel group",
+        page: "this page, of pages; next_page: the page to ask for next, or null",
       },
-      words: s.words || "This shows which offers set the price, as AEMO records them. It says nothing about why.",
-      page: `${SITE_URL}/setters#${m}`,
+      words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
+      page: `${SITE_URL}/setters#${m1}`,
     };
   });
 
