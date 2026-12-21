@@ -92,6 +92,9 @@ const objects = {
     bids: { GEN: { prices: { "2026-12-16": [-1000, 0, 50, 100, 200, 300, 500, 1000, 5000, 15000], "2026-12-17": [-999, 0, 50, 100, 200, 300, 500, 1000, 5000, 16000] },
       runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40], [16 * 288 + 72, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100]] } },
     target: arr(31 * 288, (i) => (i >= 16 * 288 && i < 16 * 288 + 12 ? 60 : i >= 16 * 288 + 12 && i < 16 * 288 + 24 ? -30 : 0)) },
+  // November's 5-minute prices: $100, except on the 5th $15,000 from 16:45 to 17:10 and $500 at 17:15.
+  "bids/price/sa/2026-11.json": { built_at: "bp0", region: "SA1", month: "2026-11", first_day: "2026-11-01", days: 30,
+    price: arr(30 * 288, (k) => (k >= 4 * 288 + 200 && k <= 4 * 288 + 205 ? 15000 : k === 4 * 288 + 206 ? 500 : 100)) },
   "bids/price/sa/2026-12.json": { built_at: "bp1", region: "SA1", month: "2026-12", first_day: "2026-12-01", days: 31, price: arr(31 * 288, () => 100) },
   "bids/stats/2026-11.json": { built_at: "bs1", month: "2026-11", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"],
     first_day: "2026-11-01", days: 30, dispatch_to: "2026-12-01T00:00", offers_to: "2026-12-01T00:00",
@@ -190,6 +193,9 @@ out.calls = {
   flows_hourly: await call("power_flows", { link: "v-sa", date: "2026-12-17", detail: "hourly" }),
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
+  sp: await call("price_spikes", { region: "sa", from: "2026-11" }),
+  sp_low: await call("price_spikes", { region: "sa", from: "2026-11", level: 299, page: 3 }),
+  sp_all: await call("price_spikes", { from: "2026-10", to: "2026-11", level: 1000 }),
   rk: await call("rank_units", { month: "2026-11" }),
   rk_below: await call("rank_units", { region: "sa", month: "2026-11", by: "share_offered_below_zero" }),
   rk_two: await call("rank_units", { region: "sa, vic", from: "2026-10", to: "2026-11" }),
@@ -267,6 +273,8 @@ out.errors = {
   link: await call("power_flows", { link: "nowhere" }),
   flLink: await call("interconnector_flows", { link: "v-sa, nowhere", from: "2026-12-16" }),
   rkLong: await call("rank_units", { from: "2025-01", to: "2026-01" }),
+  spLow: await call("price_spikes", { from: "2026-11", level: 50 }),
+  spLong: await call("price_spikes", { from: "2015-01", to: "2026-11" }),
   rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
   unit: await call("unit_bids", { unit: "NOPE1" }),
   gap: await call("unit_bids", { unit: "HPR1", date: "2021-03-10" }),
@@ -372,7 +380,7 @@ class Mcp(unittest.TestCase):
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
                                                        "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
@@ -584,6 +592,21 @@ class Mcp(unittest.TestCase):
         self.assertTrue(self.r["answerKeys"])
         for k in self.r["answerKeys"]:
             self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
+
+    def test_price_spikes(self):
+        a = self.c["sp"]["answer"]
+        self.assertEqual((a["level"], a["days_above_level"], a["pages"], len(a["days"])), (300, {"South Australia": 1}, 1, 1), "days found from each day's highest price")
+        d = a["days"][0]
+        self.assertEqual((d["date"], d["region"], d["highest"], d["intervals_above"], d["intervals"][0], d["intervals"][-1]),
+                         ("2026-11-05", "South Australia", 15000, 7, ["16:45", 15000], ["17:15", 500]))
+        lo = self.c["sp_low"]["answer"]
+        self.assertEqual((lo["days_above_level"], lo["pages"], lo["page"], [x["date"] for x in lo["days"]][0]), ({"South Australia": 30}, 3, 3, "2026-11-21"), "10 days a page")
+        al = self.c["sp_all"]["answer"]
+        self.assertEqual(al["days_above_level"], {"New South Wales": 0, "Queensland": 0, "South Australia": 1, "Tasmania": 0, "Victoria": 0})
+        self.assertEqual(al["days"][0]["intervals_above"], 6, "above $1,000: the six at $15,000")
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        self.assertIn("$100/MWh or more", err("spLow"))
+        self.assertIn("at most 25 region-years", err("spLong"))
 
     def test_units_ranked(self):
         a = self.c["rk"]["answer"]
