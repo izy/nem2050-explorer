@@ -326,14 +326,14 @@ process.stdout.write(JSON.stringify([
         # The files are listed once, on Data for developers; What we publish points there (public pages short and plain).
         dev = (PUBLIC / "developers.html").read_text(encoding="utf-8")
         for name in ("/data/day/", "/data/price/", "/data/link/", "/data/live/now.json", "/data/live/day/", "/data/index.json", "/data/status.json",
-                     "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json",
+                     "/data/bids/units.json", "/data/bids/unit/", "/data/bids/price/", "/data/bids/stack/", "/data/bids/stats/&lt;month&gt;.json", "/data/bids/stats/series.json",
                      "/data/setters/&lt;month&gt;.json", "/data/setters/series.json", "/data/record/built.json", "/data/record/running.json",
                      "/data/record/stopped.json", "https://nemdata.gencost2050.au/mcp"):
             self.assertIn(name, dev)
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 8, "the eight tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 9, "the nine tools, a line each")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertIn('href="/developers"', html, "the file list is on Data for developers")
         for words in ("raw tables", "Bids", "no cookies", "120 requests a minute", "CC BY 4.0", "taken down"):

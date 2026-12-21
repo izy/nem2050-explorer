@@ -72,7 +72,8 @@
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
       <li><strong>To add it in Claude:</strong> Settings, then Connectors, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
-      <li><strong>Detail:</strong> every 5-minute interval by default; add <code>detail: "hourly"</code> for hourly averages.</li>
+      <li><strong>Detail:</strong> full detail by default: every 5-minute interval, unit by unit. Summaries only if asked, such as <code>detail: "hourly"</code>. Long answers come in pages.</li>
+      <li><strong>Units:</strong> coal, gas and hydro, wind farms, solar farms, batteries and loads that bid.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>
     </ul>
     <ul class="toollist">
@@ -80,8 +81,9 @@
       <li><code>prices</code>: a region's prices for a day, a month or many years.</li>
       <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes.</li>
       <li><code>power_flows</code>: a day's flow between two regions, every 5 minutes.</li>
-      <li><code>search</code>: find a unit, station or company.</li>
+      <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
       <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
+      <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes.</li>
       <li><code>who_set_the_price</code>: which fuels set the price in a month.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
     </ul>
@@ -121,6 +123,7 @@
       <li><a href="/data/bids/units.json"><code>/data/bids/units.json</code></a>: Every unit with bids: station, region, fuel, company and months on hand.</li>
       <li><a href="/data/bids/unit/adpba1/2026-11.json"><code>/data/bids/unit/&lt;unit&gt;/&lt;month&gt;.json</code></a>: One unit&#x27;s month of final bids and dispatch targets.</li>
       <li><a href="/data/bids/price/sa/2026-11.json"><code>/data/bids/price/&lt;region&gt;/&lt;month&gt;.json</code></a>: A region&#x27;s 5-minute and trading prices for the month.</li>
+      <li><a href="/data/bids/stack/sa/2026-12-15.json"><code>/data/bids/stack/&lt;region&gt;/&lt;day&gt;.json</code></a>: Every unit&#x27;s bids and dispatch targets in a region for a day, with the price.</li>
       <li><a href="/data/bids/stats/2026-11.json"><code>/data/bids/stats/&lt;month&gt;.json</code></a>: A month&#x27;s energy dispatched, prices received and capacity offered, by unit and company.</li>
       <li><a href="/data/bids/stats/index.json"><code>/data/bids/stats/index.json</code></a>: The months on hand.</li>
       <li><a href="/data/bids/stats/series.json"><code>/data/bids/stats/series.json</code></a>: Capacity offered by price range, every month.</li>

@@ -10,7 +10,7 @@ import re
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -141,12 +141,41 @@ class Month(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_one_file_per_unit_and_per_region(self):
-        self.assertEqual(sorted(self.files), ["bids/price/nsw/2026-11.json", "bids/price/qld/2026-11.json", "bids/price/sa/2026-11.json",
+        self.assertEqual(sorted(k for k in self.files if not k.startswith("bids/stack/")), ["bids/price/nsw/2026-11.json", "bids/price/qld/2026-11.json", "bids/price/sa/2026-11.json",
                                               "bids/unit/batt1/2026-11.json", "bids/unit/coal1/2026-11.json", "bids/unit/drx1/2026-11.json",
                                               "bids/unit/pump1/2026-11.json", "bids/unit/w-hoe-1/2026-11.json"])
         self.assertEqual(self.skipped, [{"kind": "bids", "unit": "NOWHERE1", "month": "2026-11", "why": "no region in AEMO's registration records"}])
         for k in self.files:
             self.assertTrue(build.SITE_KEYS.match(k), k)
+
+    def test_one_stack_file_per_region_per_day_from_the_unit_files(self):
+        stacks = sorted(k for k in self.files if k.startswith("bids/stack/"))
+        self.assertEqual(len(stacks), 3 * 30, "three regions, thirty days")
+        for k in self.files:
+            if k.startswith("bids/stack/"):
+                self.assertTrue(build.SITE_KEYS.match(k), k)
+        units = {f["duid"]: f for k, f in self.files.items() if k.startswith("bids/unit/")}
+        prices = {f["region"]: f["price"] for k, f in self.files.items() if k.startswith("bids/price/")}
+        for key in stacks:
+            st = self.files[key]
+            d = (date.fromisoformat(st["date"]) - date(2026, 11, 1)).days
+            i0 = d * 288
+            self.assertEqual(st["price"], prices[st["region"]][i0:i0 + 288])
+            self.assertEqual([u["unit"] for u in st["units"]], sorted(u["unit"] for u in st["units"]))
+            for u in st["units"]:
+                f = units[u["unit"]]
+                self.assertEqual(f["region"], st["region"])
+                self.assertEqual(u["target"], f["target"][i0:i0 + 288])
+                self.assertEqual((u["station"], u["company"], u["fuel"], u["kind"]), (f["station"], f["company"], f["fuel"], f["type"]))
+                for dr, b in u["bids"].items():
+                    self.assertTrue(set(b["prices"]) <= {(date.fromisoformat(st["date"]) - timedelta(days=1)).isoformat(), st["date"]})
+                    self.assertEqual(b["runs"][0][0], 0, "the bid in force at midnight comes first")
+                    # Each interval of the day has the bid the unit file has for it.
+                    full = f["bids"][dr]["runs"]
+                    for i in (0, 47, 48, 150, 287):
+                        want = [r for r in full if r[0] <= i0 + i][-1][1:]
+                        got = [r for r in b["runs"] if r[0] <= i][-1][1:]
+                        self.assertEqual(got, want, (key, u["unit"], dr, i))
 
     def test_offers_as_change_points_with_a_gap(self):
         c = self.files["bids/unit/coal1/2026-11.json"]
@@ -292,7 +321,7 @@ class Run(unittest.TestCase):
             make_bid_raw(raw.root)
             self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {})
             rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-06", "2026-11"], now=NOW)
-            self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 5, "price": 3}))
+            self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 5, "price": 3, "stack": 90}))
             self.assertEqual(rec["bucket_bytes"], sum(site.list("").values()) - len(site.get_bytes("bids/units.json")),
                              "the public bucket's size after the month's files, for the log")
             idx = json.loads(site.get_bytes("bids/units.json"))
