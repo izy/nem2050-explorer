@@ -164,7 +164,7 @@ out.calls = {
   mix_today: await call("fuel_mix", { region: "sa", from: today }),
   mix_daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }),
   mix_monthly_all: await call("fuel_mix", { from: "2026-10", to: "2026-11", detail: "monthly" }),
-  mix_long_all: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly", page: 3 }),
+  mix_long_all: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly", page: 6 }),
   mix_long_first: await call("fuel_mix", { from: "2015-01", to: "2026-11", detail: "monthly" }),
   prices_today: await call("prices", { region: "sa", from: today, detail: "daily" }),
   prices_today_5: await call("prices", { region: "sa", from: today }),
@@ -436,7 +436,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(m["rows"][3]["energy_mwh"], m["rows"][2]["energy_mwh"])
         self.assertEqual([x["region"] for x in m["whole_period"]], ["South Australia", "the NEM"])
         lg = self.c["mix_long_all"]["answer"]
-        self.assertEqual((lg["pages"], lg["page"], lg["whole_period"]), (3, 3, None), "12 years, 5 regions: 48 months a page, at most 25 yearly files read")
+        self.assertEqual((lg["pages"], lg["page"], lg["whole_period"]), (6, 6, None), "12 years, 5 regions and the NEM: 24 months a page")
         self.assertIn("add up the rows", lg["whole_period_note"])
         self.assertEqual([x["period"] for x in lg["rows"]], ["2026-10", "2026-10", "2026-11", "2026-11"])
         self.assertEqual(self.c["mix_long_first"]["answer"]["rows"], [], "an early page with no figures is empty, not refused")
