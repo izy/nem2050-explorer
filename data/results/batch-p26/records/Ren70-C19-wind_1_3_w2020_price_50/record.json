@@ -1,0 +1,153 @@
+{
+ "test": "C19",
+ "case": "wind_1_3_w2020_price_50",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "51190f1d590b1eb291f597d58c487a3c755cb71b8b901ed10cb6252ade895569"
+ },
+ "test_file_blob": "0863a4aeca330b63bd86134d5751bf0593bd7b9b",
+ "model_commit": "c8933260b12d2cc8df4fc6383a904d3f7bc2353c",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 50 $ a tonne of CO2e.",
+  "expected_cost": "either",
+  "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+  "kinds": [
+   "changing a limit",
+   "swapping data",
+   "cost scaling"
+  ],
+  "written": "2026-12-21"
+ },
+ "items": [
+  {
+   "kind": "data:swapped",
+   "text": "weather year 2020 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,721 values)",
+   "count": 1,
+   "inputs": [
+    "ElecDemand",
+    "HydroChar",
+    "PeakDemand",
+    "VREprofile"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 31.2 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  },
+  {
+   "kind": "limit:relaxed",
+   "text": "fossil share target removed",
+   "count": 1,
+   "inputs": [
+    "model.fossil_share"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "carbon price of 50 $/tCO2e on every tonne emitted",
+   "count": 1,
+   "inputs": [
+    "model.carbon_price"
+   ]
+  }
+ ],
+ "plain": [
+  "carbon price of 50 $/tCO2e on every tonne emitted [making something dearer]",
+  "fossil share target removed [relaxing a limit]",
+  "new onshore wind capped at 31.2 GW in total [adding or tightening a limit]",
+  "weather year 2020 in place of 2011: demand, hydro inflows, peak demand, wind and solar output swapped (structural: 183,721 values) [structural; swapping data]"
+ ],
+ "kinds": [
+  "cost:dearer",
+  "data:swapped",
+  "limit:relaxed",
+  "limit:tightened"
+ ],
+ "structural": true,
+ "inputs_changed": {
+  "ElecDemand": 65700,
+  "HydroChar": 8760,
+  "PeakDemand": 15,
+  "VREprofile": 109246
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993627,
+   "cols": 3351210,
+   "nnz": 13411086
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecEnergyProd": {
+    "up": 525600,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 0.0
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {
+   "ConMaxFossil": 1,
+   "ConMinFossil": 1
+  },
+  "rhs_changes": {
+   "ConElecDemandSupplyBalance": {
+    "up": 28249,
+    "down": 37451
+   },
+   "ConHydroInitSoC": {
+    "up": 1,
+    "down": 1
+   },
+   "ConHydroStateOfChargeBalance": {
+    "up": 1464,
+    "down": 7296
+   },
+   "ConReserveMargin": {
+    "up": 1,
+    "down": 4
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConVREGenDefinition": 109246
+   },
+   "entries": 111859
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,627 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "rows removed: fossil share ceiling 1, fossil share floor 1",
+  "costs changed: hourly generation 525,600 up",
+  "right-hand sides changed: hourly demand balances 28,249 up and 37,451 down, hydro starting level 1 up and 1 down, hydro storage balances 1,464 up and 7,296 down, reserve margins 1 up and 4 down",
+  "111,859 coefficients changed, in wind and solar output rows (109,246 rows)"
+ ]
+}
