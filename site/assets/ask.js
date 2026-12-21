@@ -538,7 +538,10 @@
       : { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
     const has = (k) => r.changed.includes(k) || r.outside.some((o) => o.key === k);
     const set = (k, v) => { if (has(k)) return; r.settings[k] = v; r.changed.push(k); };
-    for (const k of ["rate", "gas", "tx", "carbon"]) if (ch[k] != null) set(k, ch[k]);
+    for (const k of ["rate", "gas", "tx"]) if (ch[k] != null) set(k, ch[k]);
+    // A carbon price of $0 from the AI is its way of saying "none", which is CSIRO's own setting: it never
+    // swaps CSIRO's 30% rule for a $0 price (the rules still read "a $0 carbon price" when a question says so).
+    if (ch.carbon != null && ch.carbon > 0) set("carbon", ch.carbon);
     if (ch.renewables === "lowest" || ch.renewables === "highest") set("renewables", ch.renewables === "lowest" ? -1 : 1);
     if (ch.life) set("life", ch.life);
     if (ch.nuclear && ch.nuclear !== "none") {
