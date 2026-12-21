@@ -52,6 +52,17 @@ out.limited = (await post({ question: "x" }, { ASK_LIMIT: { async limit() { retu
 out.busy = await post({ question: "x" }, { ASK_ALL: { async limit() { return { success: false }; } }, AI: spy.AI }, { model: m.ASK_MODEL });
 out.down = await post({ question: "x" }, { AI: { async run() { throw new Error("down"); } } }, { model: m.ASK_MODEL });
 out.slow = await post({ question: "x" }, { AI: { run() { return new Promise((ok) => setTimeout(() => ok({ response: { rate: 5 } }), 400)); } } }, { model: m.ASK_MODEL, waitMs: 50 });
+// How each call went is counted by day, with no question text: a fake log database records what is written.
+const rows = [];
+const log = { prepare(sql) { return { bind(...v) { return { async run() { rows.push({ sql, v }); } }; }, async run() { rows.push({ sql, v: [] }); } }; } };
+await post({ question: "borrowing at five percent, call 0412 345 678" }, { AI: spy.AI, LOG: log }, { model: m.ASK_MODEL });
+await post({ question: "x" }, { LOG: log, AI: { run() { return new Promise((ok) => setTimeout(() => ok({ response: {} }), 400)); } } }, { model: m.ASK_MODEL, waitMs: 50 });
+await post({ question: "x" }, { LOG: log, AI: { async run() { throw new Error("down"); } } }, { model: m.ASK_MODEL });
+await post({ question: "x" }, { LOG: log, ASK_ALL: { async limit() { return { success: false }; } }, AI: spy.AI }, { model: m.ASK_MODEL });
+const brokenLog = { prepare() { throw new Error("no database"); } };
+out.loggedAnyway = (await post({ question: "borrowing at five percent" }, { AI: spy.AI, LOG: brokenLog }, { model: m.ASK_MODEL })).body.ai;
+out.outcomes = rows.filter((r) => r.sql.startsWith("INSERT INTO ask_outcomes")).map((r) => r.v);
+out.outcomeText = JSON.stringify(rows);
 const spent = [];
 out.capped = await post({ question: "x" }, spy, { model: m.ASK_MODEL, budget: { async allow() { return { ok: false, why: "This month's AI budget is used: the fixed rules' reading stands." }; }, async spend() { spent.push(1); } } });
 out.cappedSpent = spent.length;
@@ -173,6 +184,17 @@ class AskReader(unittest.TestCase):
             self.assertEqual(o[k]["body"]["choices"], {}, k)
         self.assertEqual(o["cappedSpent"], 0)
         self.assertEqual(o["spent"], [{"prompt_tokens": 500, "completion_tokens": 10}])
+
+    def test_each_call_is_counted_without_the_question(self):
+        o = self.o
+        self.assertEqual([v[1] for v in o["outcomes"]], ["answered", "late", "error", "busy"])
+        for v in o["outcomes"]:
+            self.assertEqual(v[0], "2026-12-20")
+            self.assertEqual(v[2], 0)
+        self.assertGreaterEqual(o["outcomes"][1][3], 40)  # the late one waited its 50 ms
+        self.assertNotIn("borrowing", o["outcomeText"])
+        self.assertNotIn("0412", o["outcomeText"])
+        self.assertTrue(o["loggedAnyway"], "a broken log never stops an answer")
 
     def test_contact_details_never_reach_the_model(self):
         self.assertNotIn("0412", self.o["seen"])
