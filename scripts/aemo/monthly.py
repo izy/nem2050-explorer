@@ -33,6 +33,8 @@ def tables_for_month(month: str, only: list[str] | None = None) -> list[str]:
     for name, t in schema.catalog()["tables"].items():
         if only and name not in only:
             continue
+        if t.get("derived"):  # built here from other tables (BIDREVISIONS), never fetched
+            continue
         if t.get("from") and month < t["from"]:
             continue
         if t.get("until") and month > t["until"]:

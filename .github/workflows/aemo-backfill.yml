@@ -16,6 +16,14 @@
 # hours after it; the refused month waits its 30 minutes and tries once more at that pace, else stops
 # for a later run.
 #
+# With bidgap ticked: the bid gap chain (scripts/aemo/bidgap.py, scripts/aemo_bidgap_chunk.sh), months FROM to TO
+# in order, one archive file at a time from one runner: 2021-01 seeds the chain from AEMO's finals, 2021-02 is
+# rebuilt and compared with AEMO's own finals, 2021-03 to 2024-07 are rebuilt and written as final bids, and
+# every month gets its rebid record (BIDREVISIONS). Each month is copied up before the next starts, with a
+# small carry (runs/bidgap/carry/latest). Jobs run one after another, each for up to about five hours; the
+# next carries on where the last stopped. The first refusal, or downloads slowed right down, stops the run
+# (exit 3), never retried from anywhere else.
+#
 # Secrets: R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runners, free in this public repository; no NUC, no paid machine.
 name: aemo-backfill
@@ -43,6 +51,10 @@ on:
         description: Load from the month's hand-off folder in the bucket (files fetched elsewhere), not NEMWEB
         type: boolean
         default: false
+      bidgap:
+        description: "The bid gap chain instead (from, to): rebuild March 2021 to July 2024's final bids from AEMO's revisions, and every month's rebid record"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,6 +65,7 @@ concurrency:
 
 jobs:
   plan:
+    if: ${{ !inputs.bidgap }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -283,5 +296,464 @@ jobs:
         if: always()
         with:
           name: run-record-${{ github.run_id }}
+          path: record/
+          retention-days: 30
+
+  bidgap1:
+    if: inputs.bidgap
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ inputs.from }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap1
+          path: record/
+          retention-days: 30
+
+  bidgap2:
+    needs: [bidgap1]
+    if: inputs.bidgap && needs.bidgap1.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap1.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap2
+          path: record/
+          retention-days: 30
+
+  bidgap3:
+    needs: [bidgap2]
+    if: inputs.bidgap && needs.bidgap2.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap2.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap3
+          path: record/
+          retention-days: 30
+
+  bidgap4:
+    needs: [bidgap3]
+    if: inputs.bidgap && needs.bidgap3.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap3.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap4
+          path: record/
+          retention-days: 30
+
+  bidgap5:
+    needs: [bidgap4]
+    if: inputs.bidgap && needs.bidgap4.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap4.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap5
+          path: record/
+          retention-days: 30
+
+  bidgap6:
+    needs: [bidgap5]
+    if: inputs.bidgap && needs.bidgap5.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap5.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap6
+          path: record/
+          retention-days: 30
+
+  bidgap7:
+    needs: [bidgap6]
+    if: inputs.bidgap && needs.bidgap6.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap6.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap7
+          path: record/
+          retention-days: 30
+
+  bidgap8:
+    needs: [bidgap7]
+    if: inputs.bidgap && needs.bidgap7.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap7.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap8
+          path: record/
+          retention-days: 30
+
+  bidgap9:
+    needs: [bidgap8]
+    if: inputs.bidgap && needs.bidgap8.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap8.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap9
+          path: record/
+          retention-days: 30
+
+  bidgap10:
+    needs: [bidgap9]
+    if: inputs.bidgap && needs.bidgap9.outputs.next != ''
+    runs-on: ubuntu-24.04
+    environment: aemo-data   # the R2 keys: an Environment only main can use
+    timeout-minutes: 355
+    outputs:
+      next: ${{ steps.run.outputs.next }}
+    env:
+      TO: ${{ inputs.to || inputs.from }}
+      START: ${{ needs.bidgap9.outputs.next }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_WRITE_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_WRITE_SECRET_ACCESS_KEY }}
+      BIDGAP_MEMORY: 11GB
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: echo "STORE=$RUNNER_TEMP/store" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-aemo.txt
+      - run: pip install -q -r requirements-aemo.txt
+      - name: Build the stream reader, and room for a month's work
+        run: |
+          mkdir -p bin && gcc -O2 -o bin/bidstream scripts/aemo/bidstream.c
+          sudo mkdir -p /mnt/bidgap && sudo chown "$USER" /mnt/bidgap
+          df -h / /mnt; nproc; free -g | head -2
+      - name: Months in turn, each copied up before the next
+        id: run
+        run: |
+          [[ "$START" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "from: YYYY-MM"; exit 1; }
+          [[ "$TO" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "to: YYYY-MM"; exit 1; }
+          scripts/aemo_bidgap_chunk.sh "$START" "$TO" 290
+      - name: The bucket's size after this part
+        if: always()
+        run: python3 -I scripts/aemo_r2.py summary --through latest --out record/bucket.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bidgap-${{ inputs.from }}-bidgap10
           path: record/
           retention-days: 30
