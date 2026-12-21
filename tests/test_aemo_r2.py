@@ -192,6 +192,22 @@ class Guard(Base):
         with self.assertRaises(r2.PushRefused):
             r2.plan_push(s3)
 
+    def test_a_standing_table_s_newest_snapshot_can_come_down_whole(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            b = r2.LocalBucket(os.path.join(tmp, "bucket"))
+            for snap in ("2026-10", "2026-11"):
+                b.put_bytes(f"parquet/DUDETAILSUMMARY/version=7/snapshot={snap}/data.parquet", snap.encode())
+            b.put_bytes("parquet/STATION/version=1/snapshot=2026-11/data.parquet", b"x")
+            st = os.path.join(tmp, "store")
+            os.makedirs(st)
+            got = r2.pull(b, st, {"2024-08"}, snapshot_tables=("DUDETAILSUMMARY",))
+            size = lambda *p: os.path.getsize(os.path.join(st, "parquet", *p, "data.parquet"))  # noqa: E731
+            self.assertEqual((size("DUDETAILSUMMARY", "version=7", "snapshot=2026-11"), size("DUDETAILSUMMARY", "version=7", "snapshot=2026-10"),
+                              size("STATION", "version=1", "snapshot=2026-11")), (7, 0, 0), "the newest whole; the rest placeholders")
+            self.assertEqual(got.downloaded, ["parquet/DUDETAILSUMMARY/version=7/snapshot=2026-11/data.parquet"])
+            plan = r2.plan_push(st)
+            self.assertEqual((plan.uploads, plan.deletes), ([], []), "copying it down changes nothing in the bucket")
+
 
 class HistoryCount(unittest.TestCase):
     def test_a_month_counts_when_every_table_it_should_have_is_stored(self):
