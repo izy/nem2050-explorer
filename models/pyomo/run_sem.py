@@ -260,15 +260,18 @@ def _solve_arrays(args, record, sf, tmp, initial=None):
         except ImportError as e:
             raise SystemExit(f"cuOpt is not installed: {e}")
         res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra, initial=initial)
-    elif args.solver == "cupdlpx":
+    elif args.solver in ("cupdlpx", "hprlp"):
         if initial is not None:
             raise SystemExit("--warm-start is for --solver cuopt")
         import cupdlpx_solve
+        import hprlp_solve
+        mod, name, method = ((cupdlpx_solve, "cuPDLPx", "pdhg") if args.solver == "cupdlpx"
+                             else (hprlp_solve, "HPR-LP", "hpr"))
         extra = dict(parse_option(s) for s in args.cuopt)
-        record["solver"] = {"name": "cuPDLPx", "method": "pdhg", "tolerance": args.tol, "time_limit": args.time_limit,
+        record["solver"] = {"name": name, "method": method, "tolerance": args.tol, "time_limit": args.time_limit,
                             "extra": extra, "model_passed": "in memory (CSR arrays)"}
-        res = cupdlpx_solve.solve(sf, args.tol, args.time_limit, extra)
-        record["versions"]["cupdlpx"] = res.pop("version", None)
+        res = mod.solve(sf, args.tol, args.time_limit, extra)
+        record["versions"][args.solver] = res.pop("version", None)
     else:
         if initial is not None:
             raise SystemExit("--warm-start is for --solver cuopt")
@@ -300,7 +303,7 @@ def _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data) ->
 
     import standard_form
     t = time.time()
-    label = {"cuopt": f"cuopt-{args.cuopt_method}", "cupdlpx": "cupdlpx"}.get(args.solver, "highs-mem")
+    label = {"cuopt": f"cuopt-{args.cuopt_method}", "cupdlpx": "cupdlpx", "hprlp": "hprlp"}.get(args.solver, "highs-mem")
     resid = standard_form.residuals(sf, x, label=label)
     resid["solution_status"] = status
     (tmp / "residuals.json").write_text(json.dumps(resid, indent=1))
@@ -624,10 +627,10 @@ def main() -> int:
                     "changed, as GAMS reads them) and solution-lp.json (scenario, model commit, objective scaling); "
                     "linopy builder only")
     ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
-    ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt", "cupdlpx"], default="highs",
+    ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt", "cupdlpx", "hprlp"], default="highs",
                     help="highs (default: LP file, HiPO on the CPU), highs-mem (HiGHS, arrays in memory), "
-                         "cuopt (arrays in memory, on a CUDA GPU) or cupdlpx (cuPDLPx, arrays in memory, on a "
-                         "CUDA GPU; a diagnostic)")
+                         "cuopt (arrays in memory, on a CUDA GPU), or cupdlpx or hprlp (cuPDLPx or HPR-LP, "
+                         "arrays in memory, on a CUDA GPU; diagnostics)")
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
@@ -684,7 +687,7 @@ def main() -> int:
     if args.gdx is None and args.stage != "solve":
         raise SystemExit("--gdx is required")
     if args.split_dense is not None and not ((args.builder == "linopy" and args.solver == "highs")
-                                             or (args.stage == "solve" and args.solver in ("cuopt", "cupdlpx"))):
+                                             or (args.stage == "solve" and args.solver in ("cuopt", "cupdlpx", "hprlp"))):
         raise SystemExit("--split-dense goes with --builder linopy and --solver highs, or with --stage solve and "
                          "--solver cuopt or cupdlpx")
     if args.split_dense is not None and args.split_dense < 1:
@@ -713,7 +716,7 @@ def main() -> int:
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
-    if args.solver not in ("cuopt", "cupdlpx"):  # the GPU image has no highspy
+    if args.solver not in ("cuopt", "cupdlpx", "hprlp"):  # the GPU image has no highspy
         import highspy
         record["versions"]["highspy"] = highspy.Highs().version()
     if args.stage == "solve":
