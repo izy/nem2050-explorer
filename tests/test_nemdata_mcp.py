@@ -98,7 +98,13 @@ const objects = {
   "setters/day/sa/2026-12.json": { built_at: "sd1", days: { "2026-12-17": "zz--" + "02".repeat(286) } },
   "setters/2026-11.json": { built_at: "s1", month: "2026-11", labels: { coal: "Coal", gas: "Gas", battery: "Batteries" }, words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
     regions: { all: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { coal: 50, gas: 30, battery: 20 }, by_hour: { coal: arr(24, () => 50) }, avg_offer: { coal: 80, gas: 120, battery: 150 } },
-               SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 } } } },
+               SA1: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { gas: 70, battery: 30 }, by_hour: {}, avg_offer: { gas: 130, battery: 160 },
+                      units: { GAS1: 6048, HPR1: 2592 }, companies: { "An Example Pty Ltd": 2592, "Gas Co": 6048 } } },
+    unit_info: { GAS1: ["Gas Town", "Gas Co", "gas"], HPR1: ["Hornsdale Power Reserve", "An Example Pty Ltd", "battery"] } },
+  // SA's 1 November, interval by interval: adjusted, none recorded, a battery, a battery and gas together; the rest not built.
+  "setters/units/sa/2026-11.json": { built_at: "su1", region: "SA1", month: "2026-11",
+    units: { GAS1: ["Gas Town", "Gas Co", "gas"], HPR1: ["Hornsdale Power Reserve", "An Example Pty Ltd", "battery"] },
+    days: { "2026-11-01": ["adjusted", [], [["HPR1", 150.5, "gen"]], [["GAS1", 120, "gen"], ["HPR1", 120, "gen"]], ...arr(284, () => null)] } },
   "record/built.json": { built_at: "r1", first_year: 2011, kinds: ["black_coal", "gas", "wind", "solar", "battery"], method: "A unit counts in the calendar year it first sent 1 MW or more.",
     labels: { black_coal: "Black coal", gas: "Gas", wind: "Wind", solar: "Solar farms", battery: "Batteries" }, newest_reading: "2026-12-17T04:00",
     units: [{ duid: "W1", station: "One Wind Farm", region: "SA1", kind: "wind", capacity_mw: 100, added_mw: 100, first_generated: "2015-03-01" },
@@ -164,7 +170,10 @@ out.calls = {
   search_company: await call("search", { query: "example" }),
   bids: await call("unit_bids", { unit: "hpr1", date: "2026-12-17" }),
   setters: await call("who_set_the_price", {}),
-  setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
+  setters_sa: await call("who_set_the_price", { month: "2026-11", region: "sa", detail: "monthly" }),
+  setters_nem: await call("who_set_the_price", { month: "2026-11", detail: "monthly" }),
+  setters_range: await call("who_set_the_price", { from: "2026-10", to: "2026-11", detail: "monthly" }),
+  setters_sa_5: await call("who_set_the_price", { month: "2026-11", region: "sa" }),
   built: await call("whats_been_built", { kind: "wind" }),
   built_sa: await call("whats_been_built", { region: "sa", from_year: 2016 }),
 };
@@ -527,13 +536,32 @@ class Mcp(unittest.TestCase):
         self.assertEqual(b["company"], "An Example Pty Ltd")
         self.assertIn("says nothing about why", self.c["bids"]["words"])
 
-    def test_who_set_the_price_names_fuels_not_companies(self):
-        s = self.c["setters"]["answer"]
-        self.assertEqual((s["month"], s["region"]), ("2026-11", "the NEM (all five regions)"))
-        self.assertEqual(s["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
-        self.assertEqual(self.c["setters_sa"]["answer"]["share_pct"], {"Gas": 70, "Batteries": 30})
-        text = json.dumps(self.c["setters"])
-        self.assertNotIn("Example", text)
+    def test_who_set_the_price_interval_by_interval_by_default(self):
+        s = self.c["setters_sa_5"]["answer"]
+        self.assertEqual((s["from"], s["to"], s["region"], s["detail"], s["page"], s["pages"], s["next_page"]), ("2026-11", "2026-11", "South Australia", "5min", 1, 8, 2), "30 days, 4 a page")
+        day = s["days"][0]
+        self.assertEqual((day["date"], day["region"]), ("2026-11-01", "South Australia"))
+        self.assertEqual(day["intervals"], [["00:05", "adjusted"], ["00:10", []], ["00:15", [["HPR1", 150.5, "gen"]]], ["00:20", [["GAS1", 120, "gen"], ["HPR1", 120, "gen"]]]],
+                         "every interval's price-setting offers; intervals not in the records left out")
+        self.assertEqual(s["unit_info"]["HPR1"], {"station": "Hornsdale Power Reserve", "company": "An Example Pty Ltd", "fuel": "Batteries"})
+        nem = self.c["setters"]["answer"]
+        self.assertEqual((nem["from"], nem["region"], nem["detail"], nem["pages"]), ("2026-11", "all five regions", "5min", 38), "the newest month, all regions, 150 region-days")
+        self.assertIn("aren't on hand for New South Wales in 2026-11", nem["notes"][0])
+
+    def test_who_set_the_price_monthly_counts_on_request(self):
+        sa = self.c["setters_sa"]["answer"]
+        self.assertEqual((sa["detail"], sa["pages"], len(sa["rows"])), ("monthly", 1, 1))
+        row = sa["rows"][0]
+        self.assertEqual((row["month"], row["region"], row["share_pct"]), ("2026-11", "South Australia", {"Gas": 70, "Batteries": 30}), "the AER-style fuel counts as before")
+        self.assertEqual(row["units"], {"GAS1": 6048, "HPR1": 2592})
+        self.assertEqual(list(row["companies"]), ["An Example Pty Ltd", "Gas Co"], "alphabetical, no ranking")
+        self.assertEqual(sa["unit_info"]["GAS1"]["station"], "Gas Town")
+        nem = self.c["setters_nem"]["answer"]
+        self.assertEqual([r["region"] for r in nem["rows"]], ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria", "the NEM"])
+        self.assertEqual(nem["rows"][-1]["share_pct"], {"Coal": 50, "Gas": 30, "Batteries": 20})
+        rng = self.c["setters_range"]["answer"]
+        self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 1))
+        self.assertIn("No price-setter figures on hand for 2026-10", " ".join(rng["notes"]))
 
     def test_whats_been_built(self):
         self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"Wind": 100}, "2020": {"Wind": 200}})

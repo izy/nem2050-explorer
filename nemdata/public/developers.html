@@ -84,7 +84,7 @@
       <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
       <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
       <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes.</li>
-      <li><code>who_set_the_price</code>: which fuels set the price in a month.</li>
+      <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
     </ul>
     <h2 class="now-h2" id="files">The files</h2>
@@ -132,6 +132,7 @@
     <ul class="filelist">
       <li><a href="/data/setters/2026-11.json"><code>/data/setters/&lt;month&gt;.json</code></a>: How often each fuel set each region&#x27;s price in a month.</li>
       <li><a href="/data/setters/day/sa/2026-11.json"><code>/data/setters/day/&lt;region&gt;/&lt;month&gt;.json</code></a>: Which fuel set the price in each 5 minutes.</li>
+      <li><a href="/data/setters/units/sa/2026-11.json"><code>/data/setters/units/&lt;region&gt;/&lt;month&gt;.json</code></a>: Which units&#x27; offers set the price in each 5 minutes.</li>
       <li><a href="/data/setters/index.json"><code>/data/setters/index.json</code></a>: The months on hand.</li>
       <li><a href="/data/setters/series.json"><code>/data/setters/series.json</code></a>: Each fuel&#x27;s share of setting the price, every month.</li>
     </ul>

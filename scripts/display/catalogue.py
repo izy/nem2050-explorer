@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -26,6 +26,7 @@ CHANGELOG = [
     ("2026-12-19", "1.2.0", "Added /data/monthly/<region>.json: every month's prices for a region in one file, for questions over many months."),
     ("2026-12-19", "1.3.0", "/data/monthly/<region>.json gained exact (each month's sums in whole numbers, so any run of months adds up exactly as its days do) and newest_complete_day; it is rewritten by every build. /data/generation.json is kept at most a minute by the data site's own caches."),
     ("2026-12-21", "1.4.0", "Added /data/bids/stack/<region>/<day>.json: every unit's bids, dispatch targets and the price for one region and day in one file, for a region's bid stack at any interval."),
+    ("2026-12-21", "1.5.0", "Added /data/setters/units/<region>/<month>.json: which units' offers set the price in each 5 minutes; /data/setters/<month>.json gained counts by unit and by company (units, companies, unit_info)."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -77,6 +78,8 @@ FILES = [
      "regions: intervals, share, by_hour, avg_offer; groups, labels", "July 2009", MONTHLY, "10 KB", True),
     ("Who set the price", "/data/setters/day/<region>/<month>.json", "/data/setters/day/sa/2026-11.json", "Which fuel set the price in each 5 minutes.",
      "codes (two characters per 5-minute interval), groups, labels", "July 2009", MONTHLY, "20 KB", True),
+    ("Who set the price", "/data/setters/units/<region>/<month>.json", "/data/setters/units/sa/2026-11.json", "Which units' offers set the price in each 5 minutes.",
+     "days: per interval [unit, offer price, gen or load]; units: unit → [station, company, fuel]", "July 2009", MONTHLY, "300 KB", True),
     ("Who set the price", "/data/setters/index.json", "/data/setters/index.json", "The months on hand.", "months, newest", "July 2009", MONTHLY, "2 KB", True),
     ("Who set the price", "/data/setters/series.json", "/data/setters/series.json", "Each fuel's share of setting the price, every month.", "months, groups, labels, series", "July 2009", MONTHLY, "140 KB", True),
     ("What's built", "/data/record/built.json", "/data/record/built.json", "Capacity added each year, by kind of plant and unit.", "kinds, labels, by_year (MW); units: duid, station, region, kind, capacity_mw, added_mw, first_generated", "2011", MONTHLY, "50 KB", True),
