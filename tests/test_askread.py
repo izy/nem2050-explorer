@@ -78,6 +78,9 @@ out.page = {
   dearer: show(A.combine(A.read("hello there", C), ai({ renewables: "highest" }), C)),
   signed: show(A.combine(A.read("hello there", C), ai({ renewables: 1 }), C)),
   nothing: show(A.combine(A.read("hello there", C), ai({ weather: "2011" }), C)),
+  // The AI filling every field, with "carbon 0" for a question that never mentions carbon (seen 21 Dec 2026).
+  everything: show(A.combine(A.read("what if money for building costs a lot more", C),
+    ai({ rate: 7, gas: 13.39, carbon: 0, tx: 1, life: "csiro", nuclear: "none", renewables: "highest", wind_cap: "none", weather: "2011" }), C)),
 };
 const sys = m.messages("x")[0].content;
 out.told = ["no carbon price", "never a carbon price", "no new transmission", "only a year the question names", "get cheaper or cost less",
@@ -206,6 +209,7 @@ class AskReader(unittest.TestCase):
         self.assertEqual((p["signed"]["kind"], p["signed"]["reply"], p["signed"]["ai"]), ("reply", "unread", False))
         # An AI reading that changes nothing isn't shown as read: the rules' reading stands.
         self.assertEqual((p["nothing"]["kind"], p["nothing"]["reply"], p["nothing"]["ai"]), ("reply", "unread", False))
+        self.assertEqual(p["everything"]["settings"], {"renewables": 1})  # CSIRO's values stay, and no $0 carbon price
         self.assertEqual(self.o["told"], [True] * 7)
         self.assertFalse(any(n.get("missing") for n in p["wind"]["notes"]))
 

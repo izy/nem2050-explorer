@@ -2781,13 +2781,13 @@
     },
     {
      "what": "EU emissions allowances, December 2026 contract",
-     "value": "About €84 a tonne in mid-December 2026 (ICE prices), about A$139 at A$1.66 a euro (RBA, 11 December 2026). The EU price applies to power stations directly.",
+     "value": "About €84 a tonne in mid-December 2026 (ICE prices), about A$140 at A$1.672 a euro (RBA, 16 December 2026, the rate this reality check uses). The EU price applies to power stations directly.",
      "kind": "observed prices",
      "source": "GMK Center, citing ICE prices, 17 December 2026",
      "link": "https://gmk.center/en/news/european-carbon-prices-stand-at-e84-85-t-in-mid-december/",
      "primary": false,
      "date": "mid-December 2026",
-     "basis": "€ a tonne of CO2, converted at A$1.66 a euro"
+     "basis": "€ a tonne of CO2, converted at A$1.672 a euro (RBA, 16 December 2026)"
     }
    ],
    "record_summary": "Australia steers its grid with share targets, not a carbon price.",

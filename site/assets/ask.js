@@ -261,7 +261,9 @@
   function snap(v, lo, step) { return lo + Math.round((v - lo) / step) * step; }
   const round = (v, d) => Number(v.toFixed(d));
 
-  const NO_CARBON = /\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b/g;
+  // "No carbon price", and a carbon price of zero said any way ("zero carbon price", "$0 carbon price", "a carbon price of $0"):
+  // CSIRO's settings already have none. Moving off CSIRO's 30% rule is "no 30% rule", or the slider.
+  const NO_CARBON = /\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b|(?<![\w$.,])\$ ?0(\.0+)?( a tonne)? carbon (price|tax|pricing)\b|(?<![\w$.,])0(\.0+)? (dollars? )?carbon (price|tax|pricing)\b|\bcarbon (price|tax|pricing)( of| at| is| set to| =)? (zero|nil|nothing|\$ ?0(\.0+)?(?![\d.,])|0(\.0+)?(?![\d.,]))/g;
   function read(text, C) {
     let t = normalise(text);
     const noCarbon = NO_CARBON.test(t);
@@ -538,7 +540,10 @@
       : { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
     const has = (k) => r.changed.includes(k) || r.outside.some((o) => o.key === k);
     const set = (k, v) => { if (has(k)) return; r.settings[k] = v; r.changed.push(k); };
-    for (const k of ["rate", "gas", "tx", "carbon"]) if (ch[k] != null) set(k, ch[k]);
+    for (const k of ["rate", "gas", "tx"]) if (ch[k] != null) set(k, ch[k]);
+    // A carbon price of $0 from the AI is its way of saying "none", which is CSIRO's own setting: it never
+    // swaps CSIRO's 30% rule for a $0 price (the rules still read "a $0 carbon price" when a question says so).
+    if (ch.carbon != null && ch.carbon > 0) set("carbon", ch.carbon);
     if (ch.renewables === "lowest" || ch.renewables === "highest") set("renewables", ch.renewables === "lowest" ? -1 : 1);
     if (ch.life) set("life", ch.life);
     if (ch.nuclear && ch.nuclear !== "none") {
