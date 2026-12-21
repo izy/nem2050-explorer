@@ -142,6 +142,28 @@ def weather_wind(book: dict, systems: dict) -> dict:
     return out
 
 
+def weather_wind_nuclear(book: dict, systems: dict) -> dict:
+    """Each weather year's change with each wind build limit and the first nuclear plants (batch P28): its solve with
+    that limit and nuclear at CSIRO's settings (and CSIRO's rule) against the estimate for 2011's weather with the
+    same, on both bases. {"total": {"31200": {year: change}, ...}, "reported": ...}"""
+    out = {"total": {}, "reported": {}}
+    keep = lambda sy: (sy["role"] == "stored" and weather_grid(sy) and set(sy.get("setting") or {}) == {"weather", "wind_cap", "nuclear"}
+                       and sy["setting"]["nuclear"] == "csiro")
+    for cap in sorted({float(sy["setting"]["wind_cap"]) for sy in systems.values() if keep(sy)}):
+        ref = {"wind_cap": cap, "nuclear": "csiro"}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{cap:g}"
+        out["total"][k], out["reported"][k] = {}, {}
+        for sy in systems.values():
+            if keep(sy) and float(sy["setting"]["wind_cap"]) == cap:
+                out["total"][k][str(sy["setting"]["weather"])] = round(sy["objective"] / ref_total - 1, 6)
+                out["reported"][k][str(sy["setting"]["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+    return out
+
+
 def weather_both(book: dict, systems: dict) -> dict:
     """Each weather year's change with both a carbon price and the first nuclear plants (batches P23 and on), at every
     price where that year was solved with nuclear at CSIRO's settings: its solve against the estimate for 2011's
@@ -215,14 +237,15 @@ def _through(c: float, pts: list) -> float:
 
 def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported",
                    at_nuclear: dict | None = None, at_wind: dict | None = None, at_both: dict | None = None,
-                   at_wind_carbon: dict | None = None) -> float:
+                   at_wind_carbon: dict | None = None, at_wind_nuclear: dict | None = None) -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
     published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
     price, and stays at the last one above it; with the first nuclear plants (and the rule), the change measured
     with them; with a wind build limit (and the rule, no nuclear), the change measured with that limit; with both a
     carbon price and nuclear, straight lines from the change with nuclear alone through the changes measured with
     both at each solved price, held at the last above it; with a wind build limit and a carbon price, straight lines
-    from the change with that limit alone through the changes measured with both."""
+    from the change with that limit alone through the changes measured with both; with a wind build limit and the
+    first nuclear plants (and the rule), the change measured with both."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
@@ -243,6 +266,10 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
         return 1.0 + w0
     if c is None and not setting.get("nuclear") and wcap is not None and at_wind:
         ch = at_wind.get(basis, {}).get(f"{float(wcap):g}", {}).get(y)
+        if ch is not None:
+            return 1.0 + ch
+    if c is None and setting.get("nuclear") and wcap is not None and at_wind_nuclear:
+        ch = at_wind_nuclear.get(basis, {}).get(f"{float(wcap):g}", {}).get(y)
         if ch is not None:
             return 1.0 + ch
     if c is None and setting.get("nuclear") and at_nuclear and y in at_nuclear.get(basis, {}):
@@ -390,8 +417,10 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
         wb, wn = _weather_both_cached(book, systems), _weather_nuclear_cached(book, systems)
     if setting.get("weather") and setting.get("wind_cap") is not None and setting.get("carbon") is not None and not setting.get("nuclear"):
         wwc, ww = _weather_wind_carbon_cached(book, systems), _weather_wind_cached(book, systems)
-    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc)
-    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc)
+    wwn = (_weather_wind_nuclear_cached(book, systems) if setting.get("weather") and setting.get("wind_cap") is not None
+           and setting.get("nuclear") and setting.get("carbon") is None else None)
+    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc, at_wind_nuclear=wwn)
+    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc, at_wind_nuclear=wwn)
     return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
 
 
@@ -423,6 +452,16 @@ def _weather_both_cached(book: dict, systems: dict) -> dict:
     if k not in _WB_CACHE:
         _WB_CACHE[k] = weather_both(book, systems)
     return _WB_CACHE[k]
+
+
+_WWN_CACHE: dict = {}
+
+
+def _weather_wind_nuclear_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WWN_CACHE:
+        _WWN_CACHE[k] = weather_wind_nuclear(book, systems)
+    return _WWN_CACHE[k]
 
 
 _WW_CACHE: dict = {}
@@ -745,6 +784,7 @@ def cmd_page(args) -> int:
         "weather_wind": weather_wind(book, data["systems"]),
         "weather_both": weather_both(book, data["systems"]),
         "weather_wind_carbon": weather_wind_carbon(book, data["systems"]),
+        "weather_wind_nuclear": weather_wind_nuclear(book, data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
