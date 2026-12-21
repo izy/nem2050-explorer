@@ -58,6 +58,7 @@ export const RELEASES = [
   ["1.11.3", "2026-12-21", "page below 1 refused in every tool; months AEMO hasn't published price setters for said as not published yet, with the newest month held; one set of fuel names in every tool (coal, gas, hydro, wind, solar, battery, other, rooftop) and setter_kinds saying which price-setter groups are fuels, an interconnector, charging and pumping or other loads; interconnector_flows names its figures by the two regions as power_flows does (hours_VIC1_to_SA1 and so on), and every flow answer says the link's direction; whats_been_built uses the same kind names and pages its units (150 a page) instead of stopping at 150"],
   ["1.12.0", "2026-12-22", "fuel_mix at 5-minute detail gives the same rows as day_on_the_grid (a row per interval: price, demand, net imports, each fuel, charging, rooftop solar for its half-hour), one region-day a page; day_on_the_grid always gives the rooftop key (null where AEMO has no estimate yet); demand is described as AEMO's scheduled demand in both; price_spikes at $300 or more reads the yearly spike files, one round of reads"],
   ["1.12.1", "2026-12-22", "bid_stack and unit_bids say days from March 2021 to July 2024 are being rebuilt from AEMO's bid revisions (not just that they are missing)"],
+  ["1.12.2", "2026-12-22", "Wording: fuel_mix's daily and monthly demand figures are described as scheduled demand (they always were; they were called operational demand); price_spikes' description gives its real page size and its limit of 25 region-years an answer"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -547,9 +548,11 @@ const SPIKE_FILE_LEVEL = 300;           // the yearly spike files hold every int
 const SPIKE_LOWEST = 100;               // the lowest level asked for, $/MWh
 
 tool("price_spikes", "Price spikes",
-  "Every 5-minute interval with a price above a level you choose (default $300/MWh) over any period, for one region, several or all five "
-  + "at once (the default): each day that went above it, with its highest price, how many intervals were above, and each of those "
-  + "intervals' time and price, in pages of about 60 KB (the first page in full, how many pages there are, and the page to ask for next). The days are found "
+  "Every 5-minute interval with a price above a level you choose (default $300/MWh) over any period of up to 25 region-years an answer "
+  + "(25 years for one region, 5 for all five), for one region, several or all five at once (the default): each day that went above it, with "
+  + "its highest price, how many intervals were above, and each of those intervals' time and price, in pages of up to about 63 KB of answer "
+  + "(a response carries it twice, as structured content and as its text copy, so up to about 127 KB), the first page in full, how many "
+  + "pages there are, and the page to ask for next. The days are found "
   + "from each day's highest price, so the count of days above the level covers the whole period on every page. From July 2009 to the "
   + "newest complete day, and today so far from the live figures. who_set_the_price gives which offers set the price in those intervals.",
   { level: { type: "number", description: "Optional: the price level in $/MWh, $100 or more; intervals above it are listed. Defaults to 300." },
@@ -943,8 +946,8 @@ tool("fuel_mix", "Fuel mix over a period",
         energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
         share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar; charging and imports not counted), %",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported",
-        demand_mwh: "AEMO's operational demand added up over the row, MWh", demand_average_mw: "average of the days' average operational demand, MW",
-        demand_highest_mw: "highest 5-minute operational demand in the row, MW",
+        demand_mwh: "AEMO's scheduled demand (total demand) added up over the row, MWh", demand_average_mw: "average of the days' average scheduled demand, MW",
+        demand_highest_mw: "highest 5-minute scheduled demand in the row, MW",
         days_lacking_unit_output: "days when AEMO's own records lack unit output for some intervals: each fuel counts the intervals it has",
         whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
         whole_period_note: "why the whole period isn't added up in this answer" },
