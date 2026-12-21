@@ -104,14 +104,68 @@
 
   // A carbon price with a weather year that wasn't solved at every measured price: still being checked.
   function weatherMeasured(D, s) {
-    if (!s.weather || s.weather === "2011" || s.carbon == null) return true;
+    if (!s.weather || s.weather === "2011") return true;
+    // With the first nuclear plants (and CSIRO's rule): the year's change measured with them (batch P21); with a
+    // wind build limit: the change measured with that limit (batch P22).
+    if (s.carbon == null && s.nuclear) return !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null);
+    // With a wind build limit and a carbon price: the change with that limit alone, and with both at every solved price (P24 on).
+    if (s.carbon != null && !s.nuclear && s.wind_cap != null) {
+      const t = (D.weather_wind_carbon || {})[String(s.wind_cap)];
+      return windWeather(D, s, "reported") != null && !!(t && t.prices && t.prices.length
+        && t.prices.every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
+    }
+    // With both a carbon price and nuclear: the change with nuclear alone, and with both at every solved price (P23 on).
+    if (s.carbon != null && s.nuclear) {
+      const wb = D.weather_both;
+      return !!(D.weather_nuclear && (D.weather_nuclear.reported || {})[s.weather] != null && wb && wb.prices && wb.prices.length
+        && wb.prices.every((p) => ((wb.reported || {})[String(p)] || {})[s.weather] != null));
+    }
+    if (s.carbon == null && s.wind_cap != null) return windWeather(D, s, "reported") != null;
+    if (s.carbon == null) return true;
     const wc = D.weather_carbon;
     return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
+  function windWeather(D, s, basis) {
+    const t = ((D.weather_wind || {})[basis] || {})[String(s.wind_cap)];
+    return t && t[s.weather] != null ? t[s.weather] : null;
+  }
+
+  // (price, change) points: the change at no carbon price, then each solved price for that year.
+  function pointsFrom(w0, table, basis, y) {
+    const pts = [[0, w0]];
+    for (const p of table.prices) {
+      const ch = ((table[basis] || {})[String(p)] || {})[y];
+      if (ch != null) pts.push([p, ch]);
+    }
+    return pts;
+  }
+  function through(c, pts) {
+    const last = pts[pts.length - 1];
+    if (c >= last[0]) return 1 + last[1];
+    for (let i = 1; i < pts.length; i++) {
+      const [p0, v0] = pts[i - 1], [p1, v1] = pts[i];
+      if (c <= p1) return 1 + v0 + (v1 - v0) * (c - p0) / (p1 - p0);
+    }
+    return 1 + last[1];
+  }
+
   function weatherFactor(D, s, basis) {
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
-    const w0 = D.weather[s.weather], wc = D.weather_carbon;
+    const w0 = D.weather[s.weather], wc = D.weather_carbon, wn = D.weather_nuclear;
+    if (s.carbon == null && !s.nuclear && s.wind_cap != null && windWeather(D, s, basis || "reported") != null) return 1 + windWeather(D, s, basis || "reported");
+    if (s.carbon != null && !s.nuclear && s.wind_cap != null) {
+      const b = basis || "reported", t = (D.weather_wind_carbon || {})[String(s.wind_cap)], w = windWeather(D, s, b);
+      if (w == null || !t || !t.prices || !t.prices.length) return 1 + w0;
+      return through(s.carbon, pointsFrom(w, t, b, s.weather));
+    }
+    if (s.carbon != null && s.nuclear) {
+      const b = basis || "reported", wb = D.weather_both;
+      const n = ((wn || {})[b] || {})[s.weather];
+      if (n == null || !wb || !wb.prices || !wb.prices.length) return 1 + w0;
+      return through(s.carbon, pointsFrom(n, wb, b, s.weather));
+    }
+    if (s.carbon == null && s.nuclear && wn && (wn[basis || "reported"] || {})[s.weather] != null) return 1 + wn[basis || "reported"][s.weather];
     if (s.carbon == null || !wc || !wc.prices || !wc.prices.length) return 1 + w0;
     const pts = weatherPoints(D, s.weather, basis || "reported");
     const c = s.carbon, last = pts[pts.length - 1];
@@ -159,7 +213,8 @@
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured };
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
+    NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -193,6 +248,9 @@
     const gasCsiro = D.gen[D.levers.gas_technologies[0]].fuel_price;
     const gasLow = 9.3386865119637, gasHigh = 17.44741429983381;  // GenCost's low and high 2050 gas prices (C13)
     const nucCsiro = D.levers.nuclear_cost_csiro / 1000;
+    // A carbon mark (a real-world price) is a stop of its own, once the model has run at exactly that price.
+    for (const r of D.real_world || []) if (r.slider === "sl-emis" && r.carbon && !CARBON.includes(r.carbon)) CARBON.push(r.carbon);
+    CARBON.sort((a, b) => a - b);
     LIFE = (D.life_steps || ["cap25", "csiro", "plus5", "plus10"]).map((k) => [LIFE_ALL[k][0], LIFE_ALL[k][1], k]);
     el("sl-life").max = LIFE.length - 1;
     if (D.nuclear_cost_range) { el("sl-nuccost").min = D.nuclear_cost_range[0]; el("sl-nuccost").max = D.nuclear_cost_range[1]; }
@@ -357,6 +415,7 @@
         const msg = !inS0 ? `${which} available yet with ${limits}: still being checked.`
           : bothUntested ? "The wind build pace and weather year sliders aren't available together yet: still being checked."
           : `${which} available yet: still being checked.`;
+        delete el("sl-answer").dataset.cost;
         show("—", untested ? msg
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
@@ -365,6 +424,7 @@
       const avg = base * est.reported / D.base_reported;
       const d = avg - base;
       const pct = (est.reported / D.base_reported - 1) * 100;
+      el("sl-answer").dataset.cost = avg.toFixed(2);  // to the cent, for checking other tools against the page
       show(`$${fmt(avg, 1)}`, Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
         Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
@@ -413,38 +473,63 @@
     }
     function stack(input) {
       const host = input.parentElement;
-      const ms = [...host.querySelectorAll(".sl-real")];
+      const ms = [...host.querySelectorAll(".sl-real:not(.sl-real-pin)")];
       for (const m of ms) { m.style.removeProperty("--top"); m.style.removeProperty("--lift"); m.style.zIndex = ""; }
       host.style.paddingBottom = "";
-      if (ms.length < 2 || !input.getBoundingClientRect().width) return;
+      if (!ms.length || !input.getBoundingClientRect().width) return;
       const rows = [], row = new Map();
       for (const [m, r] of ms.map((m) => [m, m.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left)) {
         let k = rows.findIndex((rs) => !rs.some((q) => r.left < q.right + 6 && r.right + 6 > q.left));
         if (k < 0) k = rows.push([]) - 1;
         rows[k].push(r); row.set(m, k);
       }
-      if (rows.length < 2) return;
-      const tops = [42];
+      // A tick that would run through the word CSIRO stops just below it, and the labels drop a little to make room.
+      const hostTop = host.getBoundingClientRect().top;
+      const word = host.querySelector(".sl-mark");
+      const wr = word && word.getBoundingClientRect();
+      const tickX = (m) => m.getBoundingClientRect().left + (parseFloat(getComputedStyle(m, "::before").left) || 0);
+      const under = new Set(wr && wr.width ? ms.filter((m) => { const x = tickX(m); return x > wr.left - 4 && x < wr.right + 4; }) : []);
+      const wordBottom = wr && wr.width ? wr.bottom - hostTop : 41;
+      const base = under.size ? Math.max(42, Math.round(wordBottom + 8)) : 42;
+      const tops = [base];
       for (const rs of rows) tops.push(tops[tops.length - 1] + Math.max(...rs.map((r) => r.height)) + 6);
       // Upper labels sit in front, so a lower label's tick passes behind them.
       for (const [m, k] of row) {
         m.style.zIndex = String(20 - k);
-        if (k) { m.style.setProperty("--top", `${tops[k]}px`); m.style.setProperty("--lift", `${tops[k] - 42}px`); }
+        const lift = under.has(m) ? tops[k] - Math.round(wordBottom) - 11 : tops[k] - 42;
+        if (tops[k] !== 42) m.style.setProperty("--top", `${tops[k]}px`);
+        if (lift) m.style.setProperty("--lift", `${lift}px`);
       }
-      host.style.paddingBottom = `${44 + tops[rows.length] - tops[1]}px`;
+      if (rows.length > 1 || base !== 42) host.style.paddingBottom = `${44 + tops[rows.length] - tops[1] + base - 42}px`;
     }
 
     function placeMarks() {
       for (const m of document.querySelectorAll(".sl-mark")) place(m, el(m.dataset.for), csiro[m.dataset.for]);
       for (const r of D.real_world || []) {
+        const ext = /^https?:/.test(r.link);
+        const attrs = { class: "sl-real", href: r.link, title: `${r.why} Source: ${r.src}${r.date ? `, ${r.date}` : ""}.` };
+        if (ext) Object.assign(attrs, { target: "_blank", rel: "noopener" });
+        if (r.slider === "sl-nuc") {  // a word on one of the buttons
+          const input = nucInput(r.step);
+          if (!input) continue;
+          const a = make("a", Object.assign(attrs, { class: "sl-real-word" }), r.label);
+          a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
+          input.nextElementSibling.append(" (", a, ")");
+          continue;
+        }
         const input = el(r.slider);
         if (!input || input.type !== "range") continue;
         const step = Number(input.step), lo0 = Number(input.min), hi0 = Number(input.max);
         const ok = (v) => { const k = (v - lo0) / step; return v >= lo0 - 1e-9 && v <= hi0 + 1e-9 && Math.abs(k - Math.round(k)) < 1e-6; };
-        if (r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
-        const a = make("a", { class: "sl-real" + (r.from != null ? " sl-real-band" : ""), href: `./#a-${r.card}`, title: `${r.record} ${r.why}` }, r.label);
-        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.record}`);
-        if (r.from != null) {
+        const at = r.slider === "sl-emis" && r.carbon ? CARBON.indexOf(r.carbon) + 1 : r.at;
+        if (r.slider === "sl-emis" && r.carbon && at < 1) continue;
+        if (!r.pin && r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
+        const a = make("a", Object.assign(attrs, { class: "sl-real" + (r.from != null ? " sl-real-band" : "") + (r.pin ? " sl-real-pin" : "") }),
+          r.pin ? `${r.label} \u25B8` : r.label);
+        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
+        if (r.pin) {  // names no position: it sits past the end of the slider's reach
+          input.parentElement.append(a);
+        } else if (r.from != null) {
           const lo = Number(input.min), hi = Number(input.max);
           const p0 = (r.from - lo) / (hi - lo), p1 = (r.to - lo) / (hi - lo);
           const band = make("span", { class: "sl-band", "aria-hidden": "true" });
@@ -455,7 +540,7 @@
           place(a, input, (r.from + r.to) / 2);
         } else {
           input.parentElement.append(a);
-          place(a, input, r.at);
+          place(a, input, at);
         }
         input.parentElement.classList.add("sl-has-real");
       }
@@ -472,7 +557,7 @@
       + (acc && acc.page_ok ? `It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%. `
         : "It can come out a little above or below a full run of the model. ")
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
-      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world record; each links to its card.";
+      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source.";
 
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     for (const input of document.querySelectorAll('input[name="sl-nuc"]')) input.addEventListener("change", update);

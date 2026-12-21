@@ -599,13 +599,13 @@
     "C08:2023_price_50",
     "C08:2024_price_50",
     "C08:2025_price_50",
-    "C08:2012_price_100"
+    "C08:2012_price_100",
+    "C08:2019_price_50"
    ],
    "held_back": [
     "C08:2016_price_25",
     "C08:2021_price_60"
-   ],
-   "note": "C08:2019_price_50 moves to stored when this batch is collected"
+   ]
   },
   "batch_p21": {
    "about": "Slider batch P21 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with the first nuclear plants built, two more held back (the two $150 wind grids with a carbon price and nuclear from batch P19 run again with them), for the weather year slider with nuclear",
@@ -622,13 +622,13 @@
     "C08:2022_nuc",
     "C08:2023_nuc",
     "C08:2024_nuc",
-    "C08:2025_nuc"
+    "C08:2025_nuc",
+    "C08:2019_nuc"
    ],
    "held_back": [
     "C08:2023_nuc_r5",
     "C08:2014_nuc_r10"
-   ],
-   "note": "C08:2019_nuc moves to stored when this batch is collected"
+   ]
   },
   "batch_p22": {
    "about": "Slider batch P22 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with onshore wind held to 1.3 and to 1.5 GW a year, and two more held back, for the wind build pace and weather year sliders together",
@@ -658,13 +658,14 @@
     "C19:wind_1_5_w2022",
     "C19:wind_1_5_w2023",
     "C19:wind_1_5_w2024",
-    "C19:wind_1_5_w2025"
+    "C19:wind_1_5_w2025",
+    "C19:wind_1_3_w2019",
+    "C19:wind_1_5_w2015"
    ],
    "held_back": [
     "C19:wind_1_3_w2023_r5",
     "C19:wind_1_5_w2017_r10"
-   ],
-   "note": "C19:wind_1_3_w2019 and C19:wind_1_5_w2015 move to stored when this batch is collected"
+   ]
   },
   "batch_p23": {
    "about": "Slider batch P23 (20 December 2026, standard tolerance): every weather year 2012 to 2025 with both a $100 carbon price and the first nuclear plants, and two more held back, for the weather year slider with both",
@@ -724,6 +725,112 @@
    "held_back": [
     "C19:wind_1_3_w2019_price_50",
     "C19:wind_1_5_w2016_price_150"
+   ]
+  },
+  "batch_p25": {
+   "about": "Slider batch P25 (21 December 2026, standard tolerance): every weather year 2012 to 2025 with both a $50 carbon price and the first nuclear plants, and two more held back, for the weather year slider with both",
+   "stored": [
+    "C08:2012_nuc_price_50",
+    "C08:2013_nuc_price_50",
+    "C08:2014_nuc_price_50",
+    "C08:2015_nuc_price_50",
+    "C08:2016_nuc_price_50",
+    "C08:2017_nuc_price_50",
+    "C08:2018_nuc_price_50",
+    "C08:2020_nuc_price_50",
+    "C08:2021_nuc_price_50",
+    "C08:2022_nuc_price_50",
+    "C08:2023_nuc_price_50",
+    "C08:2024_nuc_price_50",
+    "C08:2025_nuc_price_50"
+   ],
+   "held_back": [
+    "C08:2021_nuc_price_25",
+    "C08:2014_nuc_price_75"
+   ]
+  },
+  "batch_p26": {
+   "about": "Slider batch P26 (21 December 2026, standard tolerance): every weather year 2012 to 2025 with onshore wind held to 1.3 and to 1.5 GW a year and a $50 carbon price, and two more held back, for the wind build pace and weather year sliders together with a carbon price",
+   "stored": [
+    "C19:wind_1_3_w2012_price_50",
+    "C19:wind_1_3_w2013_price_50",
+    "C19:wind_1_3_w2014_price_50",
+    "C19:wind_1_3_w2015_price_50",
+    "C19:wind_1_3_w2016_price_50",
+    "C19:wind_1_3_w2017_price_50",
+    "C19:wind_1_3_w2018_price_50",
+    "C19:wind_1_3_w2020_price_50",
+    "C19:wind_1_3_w2021_price_50",
+    "C19:wind_1_3_w2022_price_50",
+    "C19:wind_1_3_w2023_price_50",
+    "C19:wind_1_3_w2024_price_50",
+    "C19:wind_1_3_w2025_price_50",
+    "C19:wind_1_5_w2012_price_50",
+    "C19:wind_1_5_w2013_price_50",
+    "C19:wind_1_5_w2014_price_50",
+    "C19:wind_1_5_w2015_price_50",
+    "C19:wind_1_5_w2016_price_50",
+    "C19:wind_1_5_w2017_price_50",
+    "C19:wind_1_5_w2018_price_50",
+    "C19:wind_1_5_w2019_price_50",
+    "C19:wind_1_5_w2020_price_50",
+    "C19:wind_1_5_w2021_price_50",
+    "C19:wind_1_5_w2022_price_50",
+    "C19:wind_1_5_w2023_price_50",
+    "C19:wind_1_5_w2024_price_50",
+    "C19:wind_1_5_w2025_price_50"
+   ],
+   "held_back": [
+    "C19:wind_1_3_w2022_price_25",
+    "C19:wind_1_5_w2014_price_75"
+   ]
+  },
+  "batch_p27": {
+   "about": "Slider batch P27 (21 December 2026, standard tolerance): carbon prices of $38 and $139 a tonne, where the carbon slider's real-world marks sit (generic ACCUs and EU allowances), and the first nuclear plants at $25 (stored, between the $0 and $50 runs) and $38 (held back)",
+   "stored": [
+    "C20:price_38",
+    "C20:price_139",
+    "C01:csiro_price_25"
+   ],
+   "held_back": [
+    "C01:csiro_price_38"
+   ]
+  },
+  "batch_p28": {
+   "about": "Slider batch P28 (21 December 2026, standard tolerance): every weather year 2012 to 2025 with onshore wind held to 1.3 and to 1.5 GW a year and the first nuclear plants built, and two more held back, for the wind build pace and weather year sliders together with nuclear",
+   "stored": [
+    "C19:wind_1_3_w2012_nuc",
+    "C19:wind_1_3_w2013_nuc",
+    "C19:wind_1_3_w2014_nuc",
+    "C19:wind_1_3_w2015_nuc",
+    "C19:wind_1_3_w2016_nuc",
+    "C19:wind_1_3_w2017_nuc",
+    "C19:wind_1_3_w2018_nuc",
+    "C19:wind_1_3_w2019_nuc",
+    "C19:wind_1_3_w2020_nuc",
+    "C19:wind_1_3_w2021_nuc",
+    "C19:wind_1_3_w2022_nuc",
+    "C19:wind_1_3_w2023_nuc",
+    "C19:wind_1_3_w2024_nuc",
+    "C19:wind_1_3_w2025_nuc",
+    "C19:wind_1_5_w2012_nuc",
+    "C19:wind_1_5_w2013_nuc",
+    "C19:wind_1_5_w2014_nuc",
+    "C19:wind_1_5_w2015_nuc",
+    "C19:wind_1_5_w2016_nuc",
+    "C19:wind_1_5_w2017_nuc",
+    "C19:wind_1_5_w2018_nuc",
+    "C19:wind_1_5_w2019_nuc",
+    "C19:wind_1_5_w2020_nuc",
+    "C19:wind_1_5_w2021_nuc",
+    "C19:wind_1_5_w2022_nuc",
+    "C19:wind_1_5_w2023_nuc",
+    "C19:wind_1_5_w2024_nuc",
+    "C19:wind_1_5_w2025_nuc"
+   ],
+   "held_back": [
+    "C19:wind_1_3_w2023_nuc_r5",
+    "C19:wind_1_5_w2017_nuc_r10"
    ]
   }
  },
@@ -3255,12 +3362,12 @@
   },
   "C08:2019_price_50": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P18 (held back; stored once batch P20's runs at $50 are collected)"
+   "source": "batch P18 (held back there; stored from batch P20)"
   },
   "C08:2022_price_75": {
    "set": "S1",
@@ -3282,30 +3389,30 @@
   },
   "C19:wind_1_3_w2019": {
    "set": "S0",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "weather": "2019"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P22)"
   },
   "C19:wind_1_5_w2015": {
    "set": "S0",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "weather": "2015"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P22)"
   },
   "C08:2019_nuc": {
    "set": "S2",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "nuclear": "csiro"
    },
-   "source": "batch P19"
+   "source": "batch P19 (held back there; stored from batch P21)"
   },
   "C08:2015_nuc_r5": {
    "set": "S2",
@@ -4035,13 +4142,13 @@
   },
   "C08:2019_nuc_price_50": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "nuclear": "csiro",
     "carbon": 50.0
    },
-   "source": "batch P23"
+   "source": "batch P23, stored once batch P25 was collected"
   },
   "C08:2016_nuc_price_150": {
    "set": "S3",
@@ -4335,13 +4442,13 @@
   },
   "C19:wind_1_3_w2019_price_50": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P24"
+   "source": "batch P24, stored once batch P26 was collected"
   },
   "C19:wind_1_5_w2016_price_150": {
    "set": "S1",
@@ -4352,6 +4459,782 @@
     "carbon": 150.0
    },
    "source": "batch P24"
+  },
+  "C08:2012_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2012",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2013_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2013",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2014_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2014",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2015_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2015",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2016_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2016",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2017_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2017",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2018_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2018",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2020_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2020",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2021_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2022_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2022",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2023_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2023",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2024_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2024",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2025_nuc_price_50": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2025",
+    "nuclear": "csiro",
+    "carbon": 50.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2021_nuc_price_25": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 25.0
+   },
+   "source": "batch P25"
+  },
+  "C08:2014_nuc_price_75": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "weather": "2014",
+    "nuclear": "csiro",
+    "carbon": 75.0
+   },
+   "source": "batch P25"
+  },
+  "C19:wind_1_3_w2012_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2012",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2013_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2013",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2014_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2014",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2015_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2015",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2016_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2016",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2017_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2017",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2018_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2018",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2020_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2020",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2021_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2021",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2022_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2022",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2023_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2023",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2024_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2024",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2025_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2025",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2012_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2012",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2013_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2013",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2014_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2014",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2015_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2015",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2016_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2016",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2017_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2017",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2018_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2018",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2019_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2019",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2020_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2020",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2021_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2021",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2022_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2022",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2023_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2023",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2024_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2024",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2025_price_50": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2025",
+    "carbon": 50.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_3_w2022_price_25": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2022",
+    "carbon": 25.0
+   },
+   "source": "batch P26"
+  },
+  "C19:wind_1_5_w2014_price_75": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2014",
+    "carbon": 75.0
+   },
+   "source": "batch P26"
+  },
+  "C20:price_38": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 38.0
+   },
+   "source": "batch P27"
+  },
+  "C20:price_139": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 139.0
+   },
+   "source": "batch P27"
+  },
+  "C01:csiro_price_25": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 25.0
+   },
+   "source": "batch P27"
+  },
+  "C01:csiro_price_38": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 38.0
+   },
+   "source": "batch P27"
+  },
+  "C19:wind_1_3_w2012_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2012",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2013_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2013",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2014_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2014",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2015_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2015",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2016_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2016",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2017_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2017",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2018_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2018",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2019_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2019",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2020_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2020",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2021_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2021",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2022_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2022",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2023_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2023",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2024_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2024",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2025_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2025",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2012_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2012",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2013_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2013",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2014_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2014",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2015_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2015",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2016_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2016",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2017_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2017",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2018_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2018",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2019_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2019",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2020_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2020",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2021_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2021",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2022_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2022",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2023_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2023",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2024_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2024",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2025_nuc": {
+   "set": "S2",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2025",
+    "nuclear": "csiro"
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_3_w2023_nuc_r5": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "weather": "2023",
+    "nuclear": "csiro",
+    "rate": 0.05
+   },
+   "source": "batch P28"
+  },
+  "C19:wind_1_5_w2017_nuc_r10": {
+   "set": "S2",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2017",
+    "nuclear": "csiro",
+    "rate": 0.1
+   },
+   "source": "batch P28"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."

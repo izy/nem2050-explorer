@@ -20,6 +20,7 @@ SITE = ROOT / "site" / "data" / "site.json"
 ACCURACY = ROOT / "data" / "sliders" / "accuracy-1.json"
 
 GAS_LOW = 9.3386865119637
+GAS_HIGH = 17.44741429983381  # GenCost's high 2050 gas price, $ a GJ (ask.js GAS_HIGH)
 
 # (words, expected): a dict of changed settings, or ("reply", key), or ("outside", [keys]).
 CASES = [
@@ -78,13 +79,64 @@ CASES = [
     ("what if Eraring stays open?", ("reply", "untested")),
     ("what about nuclear waste costs?", ("reply", "untested")),
     ("no nuclear before 2040", ("reply", "untested")),
-    ("a cap on building wind farms", ("reply", "untested")),
+    ("a cap on building wind farms", {}),
     ("what about Germany?", ("reply", "places")),
     ("90% renewables", ("reply", "target")),
     ("is nuclear better than renewables?", ("reply", "view")),
     ("hello there", ("reply", "unread")),
     ("", ("reply", "empty")),
-    ("cheaper renewables", ("reply", "unread")),
+    ("cheaper renewables", {"renewables": -1}),
+    # Read wrongly before (20 Dec 2026): a vague cost said back, not chosen quietly; the plant lives reply for coal;
+    # the weather year and wind build pace sliders; plain numbers after a slider's name.
+    ("cheap nuclear", {"nuclear": "low", "nuclear_cost": 6700}),
+    ("what if nuclear was expensive", {"nuclear": "high", "nuclear_cost": 31000}),
+    ("keep coal open longer", ("reply", "coal")),
+    ("what if coal plants stay open 10 years longer", ("reply", "coal")),
+    ("use the 2019 weather", {"weather": "2019"}),
+    ("what about 2015's weather and a carbon price of 50", {"weather": "2015", "carbon": 50}),
+    ("weather year 2030", ("outside", ["weather"])),
+    ("the 2011 weather", {}),
+    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "csiro", "nuclear_cost": 9000}),
+    ("wind farms built at 1.3 GW a year", {"wind_cap": 31200}),
+    ("wind built at the recent pace", {"wind_cap": 31200}),
+    ("wind at 2 GW a year", ("outside", ["wind_cap"])),
+    ("discount rate 5", {"rate": 5}),
+    ("gas price 11", {"gas": 11}),
+    # Read wrongly in the 48-question check on the development site (20 Dec 2026, 1:30 pm).
+    ("cheap solar", {"renewables": -1}),
+    ("solar and wind get cheaper", {"renewables": -1}),
+    ("batteries cheaper", {"renewables": -1}),
+    ("5% rate with cheap solar", {"rate": 5, "renewables": -1}),
+    ("renewables cost more than expected", {"renewables": 1}),
+    ("no new transmission", ("reply", "untested")),
+    ("no carbon price", ("reply", "nocarbon")),
+    ("no carbon price and a 5% discount rate", {"rate": 5}),
+    ("stricter emissions limit", ("reply", "target")),
+    ("a looser emissions cap", ("reply", "target")),
+    ("a bad wind year", ("reply", "weather")),
+    # The third 48-question check (21 Dec 2026, 12:50 pm).
+    ("slow wind rollout", {"wind_cap": 31200}),
+    ("what if wind farms are built more slowly", {"wind_cap": 31200}),
+    ("a wind drought", ("reply", "weather")),
+    ("snowy 2.0 delayed", ("reply", "untested")),
+    ("the first nuclear plants cost more", {"nuclear": "high"}),
+    # A vague cost word for any slider: its cheapest or dearest end, said back.
+    ("what if borrowing is cheap", {"rate": 3}),
+    ("cheap gas", {"gas": GAS_LOW}),
+    ("cheaper transmission", {"tx": 0.75}),
+    ("nuclear priced like a bargain with a carbon price of 100", {"carbon": 100, "nuclear": "low", "nuclear_cost": 6700}),
+    ("what if nuclear plants took 20 years to build", ("reply", "untested")),
+    # Read wrongly in the second 48-question check (20 Dec 2026, 7:35 pm).
+    ("build wind faster", ("reply", "windfaster")),
+    ("plants retire early", ("reply", "retire")),
+    ("coal plants close early", ("reply", "retire")),
+    ("more hydrogen", ("reply", "untested")),
+    ("lots of electric cars", ("reply", "untested")),
+    ("what if demand doubles", ("reply", "untested")),
+    ("high interest rates", {"rate": 10}),
+    ("low interest rates", {"rate": 3}),
+    ("high gas prices", {"gas": GAS_HIGH}),
+    ("net zero by 2050", ("reply", "target")),
 ]
 
 RUN = r"""
@@ -157,7 +209,7 @@ class Readings(unittest.TestCase):
 
     def test_the_address_carries_the_reading_and_nothing_else(self):
         # Only the sliders' own keys, each with a number or one of the sliders' fixed choices: no room for words.
-        allowed = {"rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables"}
+        allowed = {"rate", "gas", "life", "carbon", "nuclear", "nuclear_cost", "tx", "renewables", "wind", "weather"}
         choices = {"cap25", "csiro", "by_record", "plus5", "plus10", "low", "high"}
         for (q, _), got in zip(CASES, self.out["cases"]):
             if "query" not in got:
@@ -248,7 +300,14 @@ class Privacy(unittest.TestCase):
                      "indexedDB", "navigator.clipboard", "postMessage", "import("):
             self.assertNotIn(word, text, word)
         calls = re.findall(r"fetch\(([^)]*)\)", text)
-        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"'])
+        # The page's own data files, and the AI reader (worker/askread.js) when the fixed rules can't read the words:
+        # a POST of the question alone, to this site, never into the address or kept.
+        self.assertEqual(sorted(calls), ['"data/site.json"', '"data/sliders.json"', "AI_PATH, Object.assign(AI_POST(text"])
+        # The page waits 8 seconds for the AI at most, then shows the rules' reading and says so.
+        self.assertIn("const AI_WAIT_MS = 8000;", text)
+        self.assertIn("stop.abort()", text)
+        self.assertIn('const AI_PATH = "/api/ask";', text)
+        self.assertIn('const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });', text)
 
     def test_the_page_loads_the_box_and_the_estimator_is_shared(self):
         html = (ROOT / "site" / "sliders.html").read_text()

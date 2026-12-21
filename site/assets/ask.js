@@ -14,7 +14,11 @@
     placeholder: "What if borrowing cost 5% and transmission lines cost twice as much?",
     read: "Read it",
     examples: "For example:",
-    privacy: "Your words stay in your browser: they're read here and never sent or kept.",
+    privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. Nothing is kept.",
+    reading: "Reading your question…",
+    aiLate: "The AI reader didn't answer in time, so this is what the fixed rules read.",
+    aiOff: "The AI reader isn't available just now, so this is what the fixed rules read.",
+    aiRead: "An AI read this where the fixed rules couldn't. It can only pick slider settings: check each line before you go on.",
     heading: "Here's how we read your question",
     everythingElse: "Everything else stays at CSIRO's settings.",
     nothingChanged: "Everything stays at CSIRO's settings.",
@@ -48,13 +52,21 @@
       now: "That's about the grid now. The explorer models the grid in 2050.",
       years: "The model is Australia's main grid in 2050, so other years aren't on the sliders.",
       places: "The model is Australia's main grid (the NEM) in 2050, so other places aren't on the sliders.",
+      windfaster: "Building wind faster isn't on the sliders: CSIRO's settings already put no limit on how fast wind farms are built. The wind build pace slider only slows it, to 1.3 or 1.5 GW a year.",
+      retire: "Retiring plants early isn't tested yet. The nearest slider is how long power plants are paid off over: “25 years at most” pays new plants off sooner, but doesn't close old ones.",
+      coal: "Keeping coal plants open longer isn't tested yet. The nearest slider is how long power plants are paid off over (every life 5 or 10 years longer, or real-world lives): it spreads what new plants cost over more years, and doesn't keep old coal running.",
       untested: "The explorer doesn't test that yet. The reality check lists the arguments its tests don't cover yet, two from each side.",
       untestedLink: "See what isn't covered yet",
+      nocarbon: "CSIRO's settings have no carbon price: they hold fossil fuels to 30% of power instead. That's where the sliders start.",
+      weather: "CSIRO's year, 2011, is already the costliest of the 15 weather years in our runs. The weather slider's Median and Easiest marks show 2012 and 2019; or name a year from 2011 to 2025.",
       target: "The sliders keep CSIRO's rule (fossil fuels make 30% of power) or swap it for a carbon price. Other targets aren't on the sliders.",
       view: "The explorer shows what changes when an assumption changes; it doesn't take sides. Try a change to one of the sliders.",
       hidden: "That slider isn't shown yet: it's still being checked.",
     },
     sharedSlider: "Solar, wind and batteries move together on this slider.",
+    vague: (word, what) => `We read “${word}” as ${what}. Change it on the sliders if you meant something else.`,
+    nocarbon: "No carbon price: CSIRO's settings have none (they hold fossil fuels to 30% of power), so that stays.",
+    weatherWhich: (lo, hi) => `Which year's weather? The slider has each year from ${lo} to ${hi}.`,
   };
 
   const EXAMPLES = ["a 5% discount rate", "nuclear plants at $12,000 a kilowatt", "solar and wind at GenCost's lowest costs",
@@ -79,10 +91,12 @@
   const WIND_STEPS = { "1.5": 36000, "1.3": 31200 };
   const NUCLEAR_TESTED_HIGH = 24000;  // $/kW; dearer than this has its own held-back check (slider_estimate.py)
 
-  function carbonSteps() {
+  function carbonSteps(D) {
     const c = [];
     for (let v = 0; v <= 510; v += 10) c.push(v);
     for (const v of [35, 40, 316, 517]) if (!c.includes(v)) c.push(v);
+    // and each real-world carbon price shown as a stop (sliders.js)
+    for (const r of (D && D.real_world) || []) if (r.slider === "sl-emis" && r.carbon && !c.includes(r.carbon)) c.push(r.carbon);
     return c.sort((a, b) => a - b);
   }
 
@@ -93,7 +107,7 @@
       csiro: { rate: D.scalars.DiscountRate * 100, gas: D.gen[D.levers.gas_technologies[0]].fuel_price, life: "csiro", carbon: null,
         nuclear: "none", nuclear_cost: D.levers.nuclear_cost_csiro / 1000, tx: 1, renewables: 0, wind_cap: null, weather: "2011" },
       range: { rate: [3, 10, 0.5], gas: [9.34, 17.45, 0.01], nuclear_cost: [nr[0], nr[1], 1], tx: [0.75, 2, 0.05], renewables: [-1, 1, 0.05] },
-      carbon: carbonSteps(),
+      carbon: carbonSteps(D),
       life: D.life_steps || ["cap25", "csiro", "plus5", "plus10"],
       ready: D.ready || {},
       marks: (D.real_world || []).filter((r) => r.slider === "sl-nuccost" && r.at != null),
@@ -129,6 +143,11 @@
 
   // Values in the words: each with its kind and where it sits.
   const TOKENS = [
+    ["gwyear", new RegExp(String.raw`${NUM}\s?(?:gw|gigawatts?) (?:a|per|each|every) year`, "g"), (m) => ({ value: num(m[1]) })],
+    ["pace", /\b(the recent (pace|rate)|recent (pace|rate)|(the )?2021 to 2025 (average|pace|rate)|as fast as (lately|recently)|today'?s (pace|rate))\b/g, () => ({ value: 31200 })],
+    ["nolimit", /\b(no limit|unlimited|no cap|without (a |any )?(limit|cap))\b/g, () => ({})],
+    // "Slow" with no figure: the slowest wind build pace, said back (TEXT.vague), as "cheap" reads as the lowest cost.
+    ["slow", /\b(slow(?:er|est|ly)?|sluggish)\b/g, () => ({ value: 31200 })],
     ["nuc_low", /\b(no extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
     ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
     ["nuc_csiro", /\bcsiro'?s extra cost( for being first)?\b/g, () => ({})],
@@ -158,6 +177,15 @@
     ["years", new RegExp(String.raw`${NUM}\s?-?\s?(?:years?|yrs?)\b(?:\s(longer|more|extra))?`, "g"), (m) => ({ value: num(m[1]), more: !!m[2] })],
     ["years", new RegExp(String.raw`\b${NUM} (?:more|extra) years\b`, "g"), (m) => ({ value: num(m[1]), more: true })],
     ["year", /\b(19\d\d|20\d\d)\b/g, (m) => ({ value: Number(m[1]) })],
+    // "Cheap" or "expensive" with no figure: read only for nuclear, and always said back (TEXT.vague).
+    ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper|cheaply|low[- ]cost|inexpensive|affordable|(a |like a )?bargain)\b/g, () => ({ value: -1 })],
+    ["vague", /\b(cost(s|ing)? more( than expected)?)\b/g, () => ({ value: 1 })],
+    ["level", /\b(high|higher|steep|steeper)\b/g, () => ({ value: 1 })],
+    ["level", /\b(low|lower)\b/g, () => ({ value: -1 })],
+    ["vague", /\b(expensive|costly|dear|high[- ]cost|pricey)\b/g, () => ({ value: 1 })],
+    // A plain number after a slider's name ("carbon price 100", "nuclear at 9000"): each slider takes it only
+    // in its own range (accepts).
+    ["bare", new RegExp(String.raw`(?<![\w.,$])${NUM}${SCALE}(?![\w%.,])`, "g"), (m) => ({ value: scaled(num(m[1]), m[2]) })],
   ];
 
   // Where each slider is named in the words. Earlier entries take their words first.
@@ -165,17 +193,24 @@
     ["smr", /\b(smrs?|small modular( nuclear)?( reactors?)?)\b/g],
     ["rule", /\b(\d+(?:\.\d+)? ?% (?:renewables?|renewable energy|clean energy|target|rule|share)|(?:30|70) ?% (?:fossil|rule|target)|fossil[- ]fuel (?:share|limit|cap)|(?:the )?30% rule|share target|renewables? target|renewable energy target|emissions? (?:target|limit|cap)|(?:the )?(?:30% )?(?:rule|target))\b/g],
     ["carbon", /\b(carbon (?:price|tax|pricing|cost)|price on (?:carbon|emissions)|emissions? (?:price|pricing|tax)|carbon)\b/g],
-    ["rate", /\b(discount rates?|cost of borrowing|borrowing(?: costs?)?|borrow|interest(?: rates?)?|cost of capital|wacc|financ(?:e|ing)(?: costs?)?)\b/g],
+    ["rate", /(?<=%\s?)rates?\b|\b(discount rates?|cost of borrowing|borrowing(?: costs?)?|borrow|interest(?: rates?)?|cost of capital|wacc|financ(?:e|ing)(?: costs?)?)\b/g],
     ["gas", /\b(gas prices?|price of gas|gas)\b/g],
     ["life", /\b(economic li(?:fe|ves)|plant li(?:fe|ves)|li(?:fe|ves)|lifetimes?|lifespans?|paid off|pay(?:ing)? off|(?:plants?|stations?|they) last(?:s|ed|ing)?|last(?:s|ing)? longer|\d+ (?:more )?years? longer|\d+ more years)\b/g],
     ["nuclear", /\b(nuclear(?: power)?(?: plants?| reactors?| stations?)?(?: build)?(?: costs?)?|reactors?)\b/g],
     ["tx", /\b(transmission(?: lines?| costs?| network)?|poles and wires|power lines|new lines|interconnectors?|network costs?|grid lines)\b/g],
+    ["wind_cap", /\b((?:onshore )?wind(?: farms?)? (?:build(?:ing)? (?:pace|rate|speed)|build(?:s|ing)? pace|(?:are |is |being )?built|rollout|roll-out|construction|(?:build )?(?:caps?|limits?)|capped|limited|held)|(?:pace|rate|speed) (?:of|for) (?:building )?(?:new )?(?:onshore )?wind(?: farms?)?|build(?:ing)? (?:new )?(?:onshore )?wind(?: farms?)?|how fast (?:new )?wind(?: farms?)?(?: are| is)?(?: built)?|(?:caps?|limits?) on (?:building )?(?:new )?(?:onshore )?wind(?: farms?)?)\b/g],
+    ["weather", /\b(weather(?: years?| patterns?| data)?|(?:windy|calm|still|sunny|cloudy|dry|wet|drought) years?|(?:bad|good|poor|weak|low|strong|high|still|windless|dull) (?:wind|solar|sun(?:shine)?|weather) years?|(?:wind|solar) droughts?|dunkelflaute|(?:the )?wind (?:is|was) (?:weak|low|poor|light|strong|high)|(?:weak|light|low|poor|strong) winds?)\b/g],
     ["renewables", /\b(solar(?: farms?| panels?| pv)?|wind(?: farms?| turbines?| power)?|batter(?:y|ies)(?: storage)?|renewables?|storage)\b/g],
   ];
 
   const REFUSALS = [
     ["smr", /\b(smrs?|small modular)\b/],
-    ["untested", /\b(waste|decommission\w*|keep(ing)? coal|coal (plants? )?(open|running) (longer|past|until|to|beyond)|extend\w* (the life of )?coal|coal life extension|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|(wind|transmission) (build )?(caps?|limits?)|limits? on (building )?(new )?(wind|transmission)|caps? on (building )?(new )?(wind|transmission)|total cap)\b/],
+    ["windfaster", /\b((?:build(?:ing|s)?|built|roll(?:ing)? ?out|install(?:ing)?) (?:new |more )?(?:onshore )?wind(?: farms?| turbines?)? (?:faster|quicker|more quickly|sooner|at a faster (?:pace|rate))|faster (?:build(?:ing)?|rollout|roll-out|construction) of (?:onshore )?wind|(?:speed(?:ing)?|ramp(?:ing)?) up (?:the )?(?:build(?:ing)? of |construction of )?(?:onshore )?wind|accelerat\w* (?:the )?(?:build(?:ing)? of |rollout of )?(?:onshore )?wind|wind(?: farms?)? (?:built|build(?:ing)?) faster)\b/],
+    ["retire", /\b(retire[ds]? (early|earlier|sooner)|retir(ing|ement)s? (early|earlier|sooner)|early retirements?|retire[ds]? before|clos(e|ed|es|ing|ures?) (early|earlier|sooner)|early clos(ure|ures|ing)|shut (down )?(early|earlier|sooner))\b/],
+    ["target", /\b(net[- ]zero|zero (net )?emissions|carbon[- ]neutral|100 ?% renewables?|fully renewable)\b/],
+    ["target", /\b((strict|tight|tough|strong|low|loose|weak|high)(er)?|looser|more ambitious|less ambitious) (emissions?|fossil|carbon|climate) (limits?|caps?|targets?|rules?|budgets?)\b|\b(emissions?|fossil) (limits?|caps?|targets?|rules?) (stricter|tighter|tougher|lower|looser|weaker|higher)\b/],
+    ["coal", /\b(keep(ing|s)? (the )?coal|coal (plants?|power stations?|stations?|generators?)? ?(open|running|going|on) (longer|past|until|to|beyond|for longer)|coal (plants? )?(stay(s|ing)?|kept|remain(s|ing)?) open|extend\w* (the life of |the lives of )?coal|coal life extension|coal (plants? )?(last|lasting|run|running) longer|longer[- ]lasting coal|delay\w* (the )?coal closures?)\b/],
+    ["untested", /\b(hydrogen|electric (cars?|vehicles?|trucks?|buses)|evs?|electrification|electrify\w*|heat pumps?|data cent(re|er)s?|(more|higher|extra|lower|less|growing|rising|falling) (electricity |power )?demand|demand (grows|growing|rises|rising|falls|falling|is higher|is lower|doubles)|waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|(take|takes|took|taking) \d+ years to build|years to build|build(ing)? times?|construction times?|lead times?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
     ["bills", /\b(bills?|household|retail|tariffs?|my (power|electricity)|network charges?|electricity prices? (for|at) home)\b/],
     ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|power stations?|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b/],
     ["places", /\b(western australia|northern territory|new zealand|united kingdom|britain|england|the us|the usa|united states|america|china|germany|france|japan|india|canada|korea|europe|the world)\b/],
@@ -204,17 +239,21 @@
   function accepts(lever, tok) {
     const k = tok.kind;
     switch (lever) {
-      case "rate": return ["pct", "points", "change", "times", "csiro"].includes(k) ? "value" : null;
-      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro"].includes(k) ? "value" : null;
-      case "carbon": return k === "money" && (tok.unit === null || tok.unit === "t") ? "value" : k === "no_rule" ? "norule" : null;
+      case "rate": return ["pct", "points", "change", "times", "csiro", "vague", "level"].includes(k) || (k === "bare" && tok.value >= 1 && tok.value <= 20) ? "value" : null;
+      case "gas": return (k === "money" && (tok.unit === null || tok.unit === "gj")) || ["change", "times", "end", "csiro", "vague", "level"].includes(k)
+        || (k === "bare" && tok.value >= 3 && tok.value <= 60) ? "value" : null;
+      case "carbon": return (k === "money" && (tok.unit === null || tok.unit === "t")) || (k === "bare" && tok.value <= 2000) ? "value" : k === "no_rule" ? "norule" : null;
       case "rule": return k === "no_rule" ? "norule" : k === "csiro" ? "value" : null;
       case "life": return ["years", "realworld", "csiro"].includes(k) ? "value" : null;
       case "nuclear":
         if (k === "money" && (tok.unit === "kw" || tok.unit === "mw" || (tok.unit === null && tok.value >= 1000))) return "cost";
+        if (k === "bare" && tok.value >= 1000) return "cost";
         if (k === "change" || k === "times") return "cost";
+        if (k === "vague") return "vague";
         return /^nuc_/.test(k) ? "choice" : null;
-      case "tx": return ["times", "change", "csiro"].includes(k) ? "value" : null;
-      case "renewables": return ["change", "end", "times", "csiro"].includes(k) ? "value" : null;
+      case "tx": return ["times", "change", "csiro", "vague", "level"].includes(k) ? "value" : null;
+      case "renewables": return ["change", "end", "times", "csiro", "vague"].includes(k) ? "value" : null;
+      case "wind_cap": return ["gwyear", "pace", "slow", "nolimit", "csiro"].includes(k) ? "value" : null;
       default: return null;
     }
   }
@@ -222,12 +261,19 @@
   function snap(v, lo, step) { return lo + Math.round((v - lo) / step) * step; }
   const round = (v, d) => Number(v.toFixed(d));
 
+  const NO_CARBON = /\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b/g;
   function read(text, C) {
-    const t = normalise(text);
+    let t = normalise(text);
+    const noCarbon = NO_CARBON.test(t);
+    NO_CARBON.lastIndex = 0;
+    if (noCarbon) t = t.replace(NO_CARBON, (m) => " ".repeat(m.length));
     const r = { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
     const reply = (key) => Object.assign(r, { kind: "reply", reply: key, changed: [], outside: [], notes: [], unread: [] });
-    if (!t.replace(/[^a-z0-9$%]/g, "")) return reply("empty");
+    if (!t.replace(/[^a-z0-9$%]/g, "")) return reply(noCarbon ? "nocarbon" : "empty");
     const mentions = scan(t, MENTIONS);
+    // "Wind at 1.3 GW a year": a build pace, so "wind" names the wind build pace slider, not its cost.
+    if (/\d\s?(?:gw|gigawatts?) (?:a|per|each|every) year/.test(t) && !mentions.some((m) => m.kind === "wind_cap"))
+      for (const m of mentions) if (m.kind === "renewables" && /wind/.test(m.text)) m.kind = "wind_cap";
     const levers = new Set(mentions.map((m) => m.kind));
     let mark = null;
     if (levers.has("nuclear")) {
@@ -241,7 +287,7 @@
     for (const [key, re] of REFUSALS) {
       if (key === "places" && mark) continue;
       if (re.test(t)) return reply(key);
-      if (key === "now" && all.some((tok) => tok.kind === "year" && tok.value !== 2050)) return reply("years");
+      if (key === "now" && !levers.has("weather") && all.some((tok) => tok.kind === "year" && tok.value !== 2050)) return reply("years");
     }
     if (mentions.some((m) => m.kind === "rule" && /^\d/.test(m.text) && !/^(30|70) ?%/.test(m.text))) return reply("target");
 
@@ -260,7 +306,7 @@
         const score = gap + (crosses ? 1000 : 0);
         if (!best || score < best.score) best = { m, slot, score };
       }
-      if (!best) { if (tok.kind !== "csiro") r.unread.push(tok.text); continue; }
+      if (!best) { if (!["csiro", "vague", "level"].includes(tok.kind)) r.unread.push(tok.text); continue; }
       const had = best.m.got[best.slot];
       if (!had || best.score < had.score) {
         if (had) r.unread.push(had.tok.text);
@@ -284,19 +330,28 @@
     if (levers.has("rate")) {
       const v = pick("rate", "value");
       if (!v) missing.push("rate");
-      else if (v.kind === "pct") set("rate", v.value);
+      else if (v.kind === "pct" || v.kind === "bare") set("rate", v.value);
       else if (v.kind === "points") set("rate", cs.rate + v.value);
       else if (v.kind === "change") set("rate", cs.rate * (1 + v.value / 100));
       else if (v.kind === "times") set("rate", cs.rate * v.value);
+      else if (v.kind === "vague" || v.kind === "level") {
+        const [lo, hi] = C.range.rate;
+        set("rate", v.value < 0 ? lo : hi);
+        r.notes.push({ key: "rate", text: TEXT.vague(v.text, `${v.value < 0 ? "the lowest" : "the highest"} the slider reaches: ${v.value < 0 ? lo : hi}% a year`) });
+      }
       else touched = true;
     }
     if (levers.has("gas")) {
       const v = pick("gas", "value");
       if (!v) missing.push("gas");
-      else if (v.kind === "money") set("gas", v.value);
+      else if (v.kind === "money" || v.kind === "bare") set("gas", v.value);
       else if (v.kind === "change") set("gas", cs.gas * (1 + v.value / 100));
       else if (v.kind === "times") set("gas", cs.gas * v.value);
       else if (v.kind === "end") set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
+      else if (v.kind === "vague" || v.kind === "level") {
+        set("gas", v.value < 0 ? GAS_LOW : GAS_HIGH);
+        r.notes.push({ key: "gas", text: TEXT.vague(v.text, `GenCost's ${v.value < 0 ? "low" : "high"} 2050 gas price, $${fmt(v.value < 0 ? GAS_LOW : GAS_HIGH, 2)} per GJ`) });
+      }
       else touched = true;
     }
     if (levers.has("carbon") || levers.has("rule")) {
@@ -318,12 +373,28 @@
     if (levers.has("nuclear")) {
       const c = pick("nuclear", "choice"), v = pick("nuclear", "cost");
       const choice = c ? { nuc_none: "none", nuc_low: "low", nuc_high: "high", nuc_csiro: "csiro", nuc_built: "csiro" }[c.kind] : "csiro";
-      if (choice !== "none") {
+      const g = pick("nuclear", "vague");
+      if (choice !== "none" && !v && !mark && g) {
+        // "Cheap nuclear" with no figure: the cheapest the sliders reach (no extra cost for being first, at the
+        // lowest build cost); "expensive": the dearest. Said back, never chosen quietly.
+        const lo = g.value < 0, [clo, chi] = C.range.nuclear_cost;
+        const pickChoice = c ? choice : lo ? "low" : "high";
+        set("nuclear", pickChoice);
+        set("nuclear_cost", lo ? clo : chi);
+        const what = `${lo ? "the cheapest" : "the dearest"} the sliders reach: ${NUC_SHORT[pickChoice]}, at $${fmt(lo ? clo : chi, 0)} per kW`;
+        r.notes.push({ key: "nuclear", text: TEXT.vague(g.text, what) });
+        valued = true;
+      } else if (choice !== "none") {
         set("nuclear", choice);
         if (v && v.kind === "money") set("nuclear_cost", v.unit === "mw" ? v.value / 1000 : v.value);
+        else if (v && v.kind === "bare") set("nuclear_cost", v.value);
         else if (v && v.kind === "change") set("nuclear_cost", cs.nuclear_cost * (1 + v.value / 100));
         else if (v && v.kind === "times") set("nuclear_cost", cs.nuclear_cost * v.value);
         else if (mark) { set("nuclear_cost", mark.at); valued = true; r.notes.push({ key: "nuclear_cost", mark: mark.label }); }
+        // Its cost named but not given ("nuclear priced like a bargain"): no value read, rather than CSIRO's quietly.
+        else if (!c && ((/\b(priced|pricing|bargain|cost(s|ing)?|price)\b/.test(t)
+          && !(levers.has("gas") || levers.has("carbon") || levers.has("tx") || levers.has("renewables")))
+          || /\bnuclear\b[^,.;]*\b(priced|bargain|cost(s|ing)?|price)\b/.test(t))) missing.push("nuclear_cost");
       } else {
         touched = true;
         if (v) r.unread.push(v.text);
@@ -334,6 +405,11 @@
       if (!v) missing.push("tx");
       else if (v.kind === "times") set("tx", v.value);
       else if (v.kind === "change") set("tx", 1 + v.value / 100);
+      else if (v.kind === "vague" || v.kind === "level") {
+        const [lo, hi] = C.range.tx;
+        set("tx", v.value < 0 ? lo : hi);
+        r.notes.push({ key: "tx", text: TEXT.vague(v.text, `${v.value < 0 ? "the cheapest" : "the dearest"} the slider reaches: ${fmt(v.value < 0 ? lo : hi, 2)} times CSIRO's`) });
+      }
       else touched = true;
     }
     if (levers.has("renewables")) {
@@ -342,6 +418,10 @@
       const tech = /solar|renewable/.test(named) || !/wind|batter|storage/.test(named) ? "SolLargePV" : /wind/.test(named) ? "WindOn" : "BattStor02";
       if (!v) missing.push("renewables");
       else if (v.kind === "end") set("renewables", v.value);
+      else if (v.kind === "vague") {
+        set("renewables", v.value);
+        r.notes.push({ key: "renewables", text: TEXT.vague(v.text, v.value < 0 ? "GenCost's lowest costs" : "GenCost's highest costs") });
+      }
       else if (v.kind === "csiro") touched = true;
       else {
         // The change in the named technology's cost, as a position on the slider (which moves all three together).
@@ -353,13 +433,53 @@
         r.notes.push({ key: "renewables", text: TEXT.sharedSlider });
     }
 
+    if (levers.has("wind_cap")) {
+      const v = pick("wind_cap", "value");
+      if (!v) { missing.push("wind_cap"); touched = true; }
+      else if (v.kind === "pace") set("wind_cap", 31200);
+      else if (v.kind === "slow") {
+        set("wind_cap", 31200);
+        r.notes.push({ key: "wind_cap", text: TEXT.vague(v.text, "the slowest the slider goes: 1.3 GW a year") });
+      }
+      else if (v.kind === "gwyear") {
+        const gw = v.value;
+        if (gw >= 1.25 && gw <= 1.55) {
+          const mw = Math.abs(gw - 1.3) <= Math.abs(gw - 1.5) ? 31200 : 36000;
+          if (Math.abs(mw / 24000 - gw) > 1e-6) r.notes.push({ key: "wind_cap", rounded: true });
+          set("wind_cap", mw);
+        } else { touched = true; r.outside.push({ key: "wind_cap", value: gw, asked: v.text }); }
+      } else touched = true;  // no limit, or CSIRO's: no change
+    }
+    if (levers.has("weather")) {
+      const ys = all.filter((tok) => tok.kind === "year");
+      const wm = mentions.filter((m) => m.kind === "weather");
+      const dist = (tok) => Math.min(...wm.map((m) => (tok.start >= m.end ? tok.start - m.end : m.start >= tok.end ? m.start - tok.end : 0)));
+      const y = ys.length ? ys.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null;
+      for (const o of ys) if (o !== y) r.unread.push(o.text);
+      touched = true;
+      if (!y) r.notes.push({ key: "weather", text: TEXT.weatherWhich(2011, 2025) });
+      else if (y.value >= 2011 && y.value <= 2025) set("weather", String(y.value));
+      else r.outside.push({ key: "weather", value: y.value, range: ["2011", "2025"] });
+    }
+    if (noCarbon) { touched = true; if (!r.changed.includes("carbon")) r.notes.push({ key: "carbon", text: TEXT.nocarbon }); }
     // "CSIRO's settings" on its own asks for CSIRO's answer.
     if (tokens.some((tok) => tok.kind === "csiro" && /settings?|assumptions?|figures?/.test(tok.text))) touched = true;
     // A question about which option is better, with no settings given, is a view.
     if (VIEW.test(t) && !valued) return reply("view");
     if (!touched && !r.outside.length) return reply("unread");
+    // Only "no carbon price", or only a weather year that isn't named: say so rather than show CSIRO's answer as read.
+    const onlyNote = !r.changed.length && !r.outside.length && !missing.length;
+    if (onlyNote && noCarbon && !levers.size) return reply("nocarbon");
+    if (onlyNote && r.notes.some((n) => n.key === "weather" && n.text) && [...levers].every((k) => k === "weather")) return reply("weather");
     for (const k of missing) r.notes.push({ key: k, missing: true });
+    return finish(r, C);
+  }
 
+  // A reading checked against the sliders (the fixed rules' or the AI's): each setting snapped to its slider's
+  // steps; anything past a slider's ends is outside, never squeezed in; a slider not shown yet is refused.
+  function finish(r, C) {
+    const s = r.settings, cs = C.csiro;
+    const reply = (key) => Object.assign(r, { kind: "reply", reply: key, changed: [], outside: [], notes: [], unread: [] });
     // Snap to each slider's steps; anything past a slider's ends is outside, never squeezed in.
     const fmtRange = { rate: (x) => `${x}%`, gas: (x) => `$${x.toFixed(2)} per GJ`, nuclear_cost: (x) => `$${Math.round(x).toLocaleString("en-AU")} per kW`,
       tx: (x) => `${x.toFixed(2)} times CSIRO's`, renewables: (x) => (x < 0 ? "GenCost's lowest" : "GenCost's highest") };
@@ -386,11 +506,54 @@
       }
     }
     if (r.changed.includes("life") && !C.life.includes(s.life)) r.outside.push({ key: "life", asked: s.life });
-    for (const key of ["tx", "renewables"]) if (r.changed.includes(key) && !C.ready[key]) return reply("hidden");
+    for (const key of ["tx", "renewables", "wind_cap", "weather"]) if (r.changed.includes(key) && !C.ready[key]) return reply("hidden");
     // Settings at CSIRO's own values aren't changes.
     r.changed = r.changed.filter((k) => !same(k, s[k], cs[k]));
     if (s.nuclear === "none") r.changed = r.changed.filter((k) => k !== "nuclear_cost");
     return r;
+  }
+
+  // ------------------------------------------------------------ the AI's reading (worker/askread.js)
+  // The AI is asked only when the fixed rules couldn't read the words, or left part of them unread or a slider
+  // without a value. It can only pick slider settings (or one of the replies above); the page checks them against
+  // the sliders as it does the rules' reading (finish), and answers only once the visitor confirms them.
+  const AI_PATH = "/api/ask";
+  const AI_WAIT_MS = 8000;  // after this the fixed rules' reading is shown, and says so
+  const AI_POST = (question) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+  function needsAI(r) {
+    return r.kind === "reply" ? r.reply === "unread" : r.unread.length > 0 || r.notes.some((n) => n.missing);
+  }
+  const AI_WIND = { "1.3": 31200, "1.5": 36000 };
+  // Only what the rules left is filled from the AI: anything the rules read stands.
+  function combine(rules, ai, C) {
+    const ch = (ai && ai.ai && ai.choices) || {};
+    const keys = Object.keys(ch).filter((k) => k !== "topic");
+    if (!keys.length) {
+      if (ch.topic && TEXT.reply[ch.topic] && (rules.kind === "reply" || !rules.changed.length))
+        return Object.assign({}, rules, { kind: "reply", reply: ch.topic, changed: [], outside: [], notes: [], unread: [], settings: Object.assign({}, C.csiro) });
+      return rules;
+    }
+    const r = rules.kind === "reading"
+      ? Object.assign({}, rules, { settings: Object.assign({}, rules.settings), changed: rules.changed.slice(), outside: rules.outside.slice(), notes: rules.notes.slice() })
+      : { kind: "reading", settings: Object.assign({}, C.csiro), changed: [], outside: [], notes: [], unread: [], reply: null };
+    const has = (k) => r.changed.includes(k) || r.outside.some((o) => o.key === k);
+    const set = (k, v) => { if (has(k)) return; r.settings[k] = v; r.changed.push(k); };
+    for (const k of ["rate", "gas", "tx", "carbon"]) if (ch[k] != null) set(k, ch[k]);
+    if (ch.renewables === "lowest" || ch.renewables === "highest") set("renewables", ch.renewables === "lowest" ? -1 : 1);
+    if (ch.life) set("life", ch.life);
+    if (ch.nuclear && ch.nuclear !== "none") {
+      set("nuclear", ch.nuclear);
+      if (ch.nuclear_cost != null) set("nuclear_cost", ch.nuclear_cost);
+    }
+    if (AI_WIND[ch.wind_cap]) set("wind_cap", AI_WIND[ch.wind_cap]);
+    if (ch.weather) set("weather", ch.weather);
+    r.notes = r.notes.filter((n) => !(n.missing && r.changed.includes(n.key)) && !(n.key === "weather" && n.text && r.changed.includes("weather")));
+    r.unread = [];
+    r.ai = true;
+    const done = finish(r, C);
+    // Nothing changed (a weather year of 2011, say): the AI read nothing the sliders can show, so the rules' reading stands.
+    if (done.kind === "reading" && !done.changed.some((k) => !(rules.changed || []).includes(k)) && !done.outside.length) return rules;
+    return done;
   }
 
   function same(key, a, b) {
@@ -576,8 +739,8 @@
     return signed(a.pct);
   }
 
-  const api = { TEXT, EXAMPLES, context, normalise, read, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
-    lines, valueWords, effectWords, pctOf };
+  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
+    lines, valueWords, csiroWords, effectWords, pctOf, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------ the page
@@ -628,7 +791,7 @@
       out.textContent = "";
       const p = make("p", { class: "ask-reply" }, TEXT.reply[key]);
       out.append(p);
-      if (key === "untested") {
+      if (key === "untested" || key === "coal" || key === "retire") {
         const a = make("a", { href: "reality-check.html#coverage" }, TEXT.reply.untestedLink);
         const pa = make("p", { class: "ask-help" });
         pa.append(a);
@@ -658,6 +821,7 @@
         else if (n.missing) out.append(make("p", { class: "ask-help" }, `${LABEL[n.key] || "A setting"}: we couldn't read a value for it.`));
       }
       if (r.unread.length) out.append(make("p", { class: "ask-help" }, TEXT.unread(r.unread.map((x) => `“${x}”`).join(", "))));
+      if (r.ai) out.append(make("p", { class: "ask-help ask-ai" }, TEXT.aiRead));
       const btns = make("p", { class: "ask-btns" });
       if (!r.outside.length) {
         const yes = make("button", { type: "button", class: "button", id: "ask-yes" }, TEXT.yes);
@@ -671,6 +835,8 @@
             if (C.range[o.key]) s[o.key] = Math.min(C.range[o.key][1], Math.max(C.range[o.key][0], o.value));
             else if (o.key === "carbon") s.carbon = C.carbon[C.carbon.length - 1];
             else if (o.key === "life") s.life = "csiro";
+            else if (o.key === "wind_cap") s.wind_cap = o.value > 1.5 ? 36000 : 31200;
+            else if (o.key === "weather") s.weather = String(Math.min(2025, Math.max(2011, o.value)));
           }
           go(s, "nearest");
         });
@@ -738,15 +904,32 @@
       for (const i of document.querySelectorAll('input[name="sl-nuc"]')) i.addEventListener("change", stale, { once: true });
     }
 
-    el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); showReading(read(input.value, C)); });
-    for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; showReading(read(input.value, C)); });
+    let asking = 0;
+    async function readAndShow(text) {
+      const r = read(text, C), mine = ++asking;
+      if (!needsAI(r)) return showReading(r);
+      out.textContent = "";
+      out.append(make("p", { class: "ask-help" }, TEXT.reading));
+      let ai = null, late = false;
+      const stop = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = setTimeout(() => { late = true; if (stop) stop.abort(); }, AI_WAIT_MS);
+      try {
+        const res = await fetch(AI_PATH, Object.assign(AI_POST(text), stop ? { signal: stop.signal } : {}));
+        if (res.ok && !late) ai = await res.json();
+      } catch (err) { ai = null; }
+      clearTimeout(timer);
+      if (mine !== asking) return;
+      const shown = combine(r, ai, C);
+      showReading(shown);
+      // Say when the AI couldn't help (too slow, too many questions from this address, switched off), so the
+      // fixed rules' reading isn't taken for the AI's.
+      if (!shown.ai && (late || !ai || ai.ai === false)) out.append(make("p", { class: "ask-help" }, late ? TEXT.aiLate : TEXT.aiOff));
+    }
+    el("ask-form").addEventListener("submit", (ev) => { ev.preventDefault(); readAndShow(input.value); });
+    for (const b of document.querySelectorAll(".ask-ex")) b.addEventListener("click", () => { input.value = b.dataset.ex; readAndShow(input.value); });
     return { C, showAnswer };
   }
 
-  // The ask box is still being tested: it is built only on the development site (or a local copy), never
-  // on gencost2050.au itself. The sliders work the same on both.
-  const DEV_HOSTS = ["dev.gencost2050.au", "localhost", "127.0.0.1"];
-  if (!DEV_HOSTS.includes(location.hostname)) return;
   // Read the flag before sliders.js rewrites the address (it drops anything that isn't a setting).
   const startSearch = location.search, startHash = location.hash;
   document.addEventListener("DOMContentLoaded", () => {

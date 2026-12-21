@@ -14,9 +14,22 @@
     "directory": "./site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // The sliders page goes through the Worker first, so a shared settings link previews its answer.
-    "run_worker_first": ["/sliders", "/sliders.html"]
+    // The sliders page goes through the Worker first, so a shared settings link previews its answer; so does
+    // the ask box's AI reader (/api/ask).
+    "run_worker_first": ["/sliders", "/sliders.html", "/api/*"]
   },
+  // The ask box's AI reader (worker/askread.js): Workers AI (the words never leave Cloudflare), 10 questions a
+  // minute from an address and 120 a minute everyone together, and the data site's AI budget
+  // (nemdata/src/budget.js: its ai_spend and ai_calls tables in nemdata-log), shared. Production's own
+  // rate-limit counts (42xx, as the data site's); the development site's are 52xx.
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    { "binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25" }
+  ],
+  "ratelimits": [
+    { "name": "ASK_LIMIT", "namespace_id": "4206", "simple": { "limit": 10, "period": 60 } },
+    { "name": "ASK_ALL", "namespace_id": "4207", "simple": { "limit": 120, "period": 60 } }
+  ],
   // 6:41 am Brisbane: start aemo-daily
   "triggers": {
     "crons": ["41 20 * * *", "17 23 * * *", "47 */2 * * *", "4-59/10 * * * *"]
@@ -42,6 +55,17 @@
         "not_found_handling": "404-page",
         "run_worker_first": true
       },
+      // The ask box's AI reader (worker/askread.js), as in production but with its own rate-limit counts: Workers AI (the words never
+      // leave Cloudflare), 10 questions a minute from an address and 120 a minute everyone together, and the
+      // data site's AI budget (nemdata/src/budget.js: its ai_spend and ai_calls tables in nemdata-log), shared.
+      "ai": { "binding": "AI" },
+      "d1_databases": [
+        { "binding": "LOG", "database_name": "nemdata-log", "database_id": "669fb8ac-eda9-4725-934d-5db7692c7c25" }
+      ],
+      "ratelimits": [
+        { "name": "ASK_LIMIT", "namespace_id": "5206", "simple": { "limit": 10, "period": 60 } },
+        { "name": "ASK_ALL", "namespace_id": "5207", "simple": { "limit": 120, "period": 60 } }
+      ],
       "triggers": { "crons": [] },
       "workers_dev": false
     }

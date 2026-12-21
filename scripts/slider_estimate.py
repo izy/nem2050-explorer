@@ -102,6 +102,95 @@ def weather_carbon(book: dict, systems: dict) -> dict:
     return out
 
 
+def weather_nuclear(book: dict, systems: dict) -> dict:
+    """Each weather year's change with the first nuclear plants built (batch P21): its solve with nuclear at CSIRO's
+    settings against the estimate for 2011's weather with the same, on both bases. {"total": {year: change}, ...}"""
+    ref = {"nuclear": "csiro"}
+    out = {"total": {}, "reported": {}}
+    ref_total, which = estimate(book, systems, ref)
+    if which is None:
+        return out
+    ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+    for sy in systems.values():
+        st = sy.get("setting") or {}
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "nuclear"} and st["nuclear"] == "csiro":
+            out["total"][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
+            out["reported"][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+    return out
+
+
+def weather_wind(book: dict, systems: dict) -> dict:
+    """Each weather year's change with each wind build limit (batch P22): its solve with that limit at CSIRO's other
+    settings against the estimate for 2011's weather with the same limit, on both bases.
+    {"total": {"31200": {year: change}, ...}, "reported": ...}"""
+    out = {"total": {}, "reported": {}}
+    caps = sorted({float(sy["setting"]["wind_cap"]) for sy in systems.values()
+                   if sy["role"] == "stored" and weather_grid(sy) and set(sy.get("setting") or {}) == {"weather", "wind_cap"}})
+    for cap in caps:
+        ref = {"wind_cap": cap}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{cap:g}"
+        out["total"][k], out["reported"][k] = {}, {}
+        for sy in systems.values():
+            st = sy.get("setting") or {}
+            if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "wind_cap"} and float(st["wind_cap"]) == cap:
+                out["total"][k][str(st["weather"])] = round(sy["objective"] / ref_total - 1, 6)
+                out["reported"][k][str(st["weather"])] = round(sy["reported"] / ref_rep - 1, 6)
+    return out
+
+
+def weather_both(book: dict, systems: dict) -> dict:
+    """Each weather year's change with both a carbon price and the first nuclear plants (batches P23 and on), at every
+    price where that year was solved with nuclear at CSIRO's settings: its solve against the estimate for 2011's
+    weather with the same, on both bases. {"prices": [...], "total": {price: {year: change}}, "reported": ...}"""
+    by_price: dict = {}
+    for sy in systems.values():
+        st = sy.get("setting") or {}
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "nuclear", "carbon"} and st["nuclear"] == "csiro":
+            by_price.setdefault(float(st["carbon"]), []).append(sy)
+    out = {"prices": [], "total": {}, "reported": {}}
+    for price in sorted(by_price):
+        ref = {"nuclear": "csiro", "carbon": price}
+        ref_total, which = estimate(book, systems, ref)
+        if which is None:
+            continue
+        ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+        k = f"{price:g}"
+        out["prices"].append(price)
+        out["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
+        out["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
+    return out
+
+
+def weather_wind_carbon(book: dict, systems: dict) -> dict:
+    """Each weather year's change with a wind build limit and a carbon price (batch P24 and on), at every price where
+    that year was solved with that limit: its solve against the estimate for 2011's weather with the same limit and
+    price, on both bases. {"31200": {"prices": [...], "total": {price: {year: change}}, "reported": ...}, ...}"""
+    groups: dict = {}
+    for sy in systems.values():
+        st = sy.get("setting") or {}
+        if sy["role"] == "stored" and weather_grid(sy) and set(st) == {"weather", "wind_cap", "carbon"}:
+            groups.setdefault(float(st["wind_cap"]), {}).setdefault(float(st["carbon"]), []).append(sy)
+    out = {}
+    for cap, by_price in sorted(groups.items()):
+        t = {"prices": [], "total": {}, "reported": {}}
+        for price in sorted(by_price):
+            ref = {"wind_cap": cap, "carbon": price}
+            ref_total, which = estimate(book, systems, ref)
+            if which is None:
+                continue
+            ref_rep = reported(book, ref, systems[which]["sums"], ref_total)
+            k = f"{price:g}"
+            t["prices"].append(price)
+            t["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
+            t["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
+        out[f"{cap:g}"] = t
+    return out
+
+
 def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     """(price, change) points for one year: the published change at no carbon price, then each price at which
     that year was solved. (The page shows a year with a carbon price only once it is solved at every measured
@@ -114,10 +203,26 @@ def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     return pts
 
 
-def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported") -> float:
+def _through(c: float, pts: list) -> float:
+    """1 + the change at carbon price c, on straight lines through (price, change) points, held at the last."""
+    if c >= pts[-1][0]:
+        return 1.0 + pts[-1][1]
+    for (p0, v0), (p1, v1) in zip(pts, pts[1:]):
+        if c <= p1:
+            return 1.0 + v0 + (v1 - v0) * (c - p0) / (p1 - p0)
+    return 1.0 + pts[-1][1]
+
+
+def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict | None = None, basis: str = "reported",
+                   at_nuclear: dict | None = None, at_wind: dict | None = None, at_both: dict | None = None,
+                   at_wind_carbon: dict | None = None) -> float:
     """Another year's weather scales the estimate by that year's change. With CSIRO's fossil-share rule that is the
     published C08 change; with a carbon price it runs in straight lines through the changes measured at each solved
-    price, and stays at the last one above it."""
+    price, and stays at the last one above it; with the first nuclear plants (and the rule), the change measured
+    with them; with a wind build limit (and the rule, no nuclear), the change measured with that limit; with both a
+    carbon price and nuclear, straight lines from the change with nuclear alone through the changes measured with
+    both at each solved price, held at the last above it; with a wind build limit and a carbon price, straight lines
+    from the change with that limit alone through the changes measured with both."""
     y = setting.get("weather")
     if not y or y == "2011":
         return 1.0
@@ -125,6 +230,23 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     changes = changes if changes is not None else weather_changes()
     w0 = changes[y]
     c = setting.get("carbon")
+    wcap = setting.get("wind_cap")
+    if c is not None and not setting.get("nuclear") and wcap is not None:
+        t = (at_wind_carbon or {}).get(f"{float(wcap):g}")
+        w_w = ((at_wind or {}).get(basis, {}).get(f"{float(wcap):g}") or {}).get(y)
+        if t and t.get("prices") and w_w is not None:
+            return _through(float(c), weather_points(y, w_w, t, basis))
+        return 1.0 + w0
+    if c is not None and setting.get("nuclear"):
+        if at_both and at_both.get("prices") and at_nuclear and y in at_nuclear.get(basis, {}):
+            return _through(float(c), weather_points(y, at_nuclear[basis][y], at_both, basis))
+        return 1.0 + w0
+    if c is None and not setting.get("nuclear") and wcap is not None and at_wind:
+        ch = at_wind.get(basis, {}).get(f"{float(wcap):g}", {}).get(y)
+        if ch is not None:
+            return 1.0 + ch
+    if c is None and setting.get("nuclear") and at_nuclear and y in at_nuclear.get(basis, {}):
+        return 1.0 + at_nuclear[basis][y]
     if c is None or not at_carbon or not at_carbon.get("prices"):
         return 1.0 + w0
     pts = weather_points(y, w0, at_carbon, basis)
@@ -260,8 +382,16 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
     if which is None:  # no stored grid stands under this wind limit
         return None, None, None
     wc = _weather_carbon_cached(book, systems) if setting.get("weather") and setting.get("carbon") is not None else None
-    f_total = weather_factor(setting, at_carbon=wc, basis="total")
-    f_rep = weather_factor(setting, at_carbon=wc, basis="reported")
+    wn = _weather_nuclear_cached(book, systems) if setting.get("weather") and setting.get("nuclear") and setting.get("carbon") is None else None
+    ww = (_weather_wind_cached(book, systems) if setting.get("weather") and setting.get("wind_cap") is not None
+          and not setting.get("nuclear") and setting.get("carbon") is None else None)
+    wb = wwc = None
+    if setting.get("weather") and setting.get("nuclear") and setting.get("carbon") is not None:
+        wb, wn = _weather_both_cached(book, systems), _weather_nuclear_cached(book, systems)
+    if setting.get("weather") and setting.get("wind_cap") is not None and setting.get("carbon") is not None and not setting.get("nuclear"):
+        wwc, ww = _weather_wind_carbon_cached(book, systems), _weather_wind_cached(book, systems)
+    f_total = weather_factor(setting, at_carbon=wc, basis="total", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc)
+    f_rep = weather_factor(setting, at_carbon=wc, basis="reported", at_nuclear=wn, at_wind=ww, at_both=wb, at_wind_carbon=wwc)
     return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
 
 
@@ -273,6 +403,46 @@ def _weather_carbon_cached(book: dict, systems: dict) -> dict:
     if k not in _WC_CACHE:
         _WC_CACHE[k] = weather_carbon(book, systems)
     return _WC_CACHE[k]
+
+
+_WWC_CACHE: dict = {}
+
+
+def _weather_wind_carbon_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WWC_CACHE:
+        _WWC_CACHE[k] = weather_wind_carbon(book, systems)
+    return _WWC_CACHE[k]
+
+
+_WB_CACHE: dict = {}
+
+
+def _weather_both_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WB_CACHE:
+        _WB_CACHE[k] = weather_both(book, systems)
+    return _WB_CACHE[k]
+
+
+_WW_CACHE: dict = {}
+
+
+def _weather_wind_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WW_CACHE:
+        _WW_CACHE[k] = weather_wind(book, systems)
+    return _WW_CACHE[k]
+
+
+_WN_CACHE: dict = {}
+
+
+def _weather_nuclear_cached(book: dict, systems: dict) -> dict:
+    k = (id(book), id(systems), len(systems))
+    if k not in _WN_CACHE:
+        _WN_CACHE[k] = weather_nuclear(book, systems)
+    return _WN_CACHE[k]
 
 
 def load():
@@ -487,15 +657,19 @@ def mix_gwh(rows: list[dict]) -> dict:
 
 
 def real_world_marks() -> list[dict]:
-    """The real-world marks, each with its card's record line from the reality check."""
+    """The real-world marks, each with the reality-check record it names: the record's own words, who published
+    it, its date and the link the mark opens (or the mark's own link: the weather marks open our weather card)."""
     rc = {x["id"]: x for x in json.loads((ROOT / "data" / "assumptions" / "reality-check.json").read_text())["assumptions"]}
     marks = json.loads((DIR / "real-world.json").read_text())["marks"]
     out = []
     for m in marks:
-        card = rc[m["card"]]
-        if card.get("verdict") == "no_record":
-            raise SystemExit(f"real-world mark on {m['slider']}: {m['card']} has no record")
-        out.append(dict(m, record=card["card"]["record_line"]))
+        card = rc[m.get("source_card", m["card"])]
+        rec = next((r for r in card["record"] if r["what"] == m["record"]), None)
+        if rec is None or rec["kind"] == "none":
+            raise SystemExit(f"real-world mark {m['label']!r} on {m['slider']}: no such record on {card['id']}")
+        if rc[m["card"]].get("verdict") == "no_record" and not m.get("pin"):
+            raise SystemExit(f"real-world mark {m['label']!r} on {m['slider']}: {m['card']} has no record to place a figure by")
+        out.append(dict(m, src=rec["source"], date=rec.get("date"), link=m.get("link", rec["link"])))
     return out
 
 
@@ -525,22 +699,30 @@ def nuclear_cost_range(systems: dict, ready: dict) -> list:
 NUC_CSIRO = 9606000.0
 
 
-def shown_marks(marks: list, ranges: dict, life_steps: list) -> list:
+def shown_marks(marks: list, ranges: dict, life_steps: list, stored: set | frozenset = frozenset()) -> list:
     """The real-world marks the page can show: a mark that names a figure sits only where the slider can
-    reach that exact position."""
+    reach that exact position. A carbon mark waits for a stored run at its price (its "needs") and the page adds
+    that price as a stop; a pinned mark names no position; a nuclear mark names one of the buttons."""
     out = []
     for m in marks:
-        if m["slider"] == "sl-life":
+        if not set(m.get("needs", [])) <= set(stored):
+            continue
+        if m.get("pin"):
+            out.append(m)
+        elif m["slider"] == "sl-life":
             if m.get("step") in life_steps:
                 out.append(dict(m, at=life_steps.index(m["step"])))
-            continue
-        if m["slider"] == "sl-emis":
-            out.append(m)  # position 0, CSIRO's fixed share, always reachable
-            continue
-        lo, hi, step = ranges[m["slider"]]
-        vals = [m[k] for k in ("at", "from", "to") if k in m]
-        if all(reachable(v, lo, hi, step) for v in vals):
-            out.append(m)
+        elif m["slider"] == "sl-nuc":
+            if m.get("step") in ("none", "low", "csiro", "high"):
+                out.append(m)
+        elif m["slider"] == "sl-emis":
+            if m.get("at") == 0 or (m.get("carbon") is not None and 0 < m["carbon"] <= 517 and float(m["carbon"]).is_integer()):
+                out.append(m)  # position 0 is CSIRO's fixed share; a carbon mark becomes a stop of its own
+        else:
+            lo, hi, step = ranges[m["slider"]]
+            vals = [m[k] for k in ("at", "from", "to") if k in m]
+            if vals and all(reachable(v, lo, hi, step) for v in vals):
+                out.append(m)
     return out
 
 
@@ -559,6 +741,10 @@ def cmd_page(args) -> int:
         "real_world": real_world_marks(),
         "weather": weather_changes(),
         "weather_carbon": weather_carbon(book, data["systems"]),
+        "weather_nuclear": weather_nuclear(book, data["systems"]),
+        "weather_wind": weather_wind(book, data["systems"]),
+        "weather_both": weather_both(book, data["systems"]),
+        "weather_wind_carbon": weather_wind_carbon(book, data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
@@ -583,7 +769,11 @@ def cmd_page(args) -> int:
     page["life_steps"] = [x for x in LIFE_STEPS if x != "by_record" or ready.get("life_by_record")]
     ranges = slider_ranges()
     ranges["sl-nuccost"] = (page["nuclear_cost_range"][0], page["nuclear_cost_range"][1], ranges["sl-nuccost"][2])
-    page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"])
+    stored = {cid for cid, sy in data["systems"].items() if sy["role"] == "stored"}
+    page["real_world"] = shown_marks(page["real_world"], ranges, page["life_steps"], stored)
+    # CSIRO's own answer in $/MWh, as the site shows it (site/data/site.json), so the 2050 model module
+    # (site/assets/explorer-model.js) needs only this file.
+    page["base_average_cost"] = json.loads((ROOT / "site" / "data" / "site.json").read_text())["base"]["average_cost"]
     args.out.write_text(json.dumps(page, separators=(",", ":")) + "\n")
     print(f"wrote {args.out} ({args.out.stat().st_size:,} bytes, {len(page['systems'])} systems)")
     return 0

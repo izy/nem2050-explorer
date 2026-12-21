@@ -36,11 +36,12 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"]
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
     "data_site": "nemdata.gencost2050.au isn't answering",
     "mcp": "The AI connection (/mcp) isn't answering",
+    "ask": "The 2050 site's ask box reader (/api/ask) isn't answering",
     "errors": "Server errors well above normal on the data site",
     "tool_errors": "AI connection tool errors well above normal",
     "hot_source": "One source far above its normal use",
@@ -117,6 +118,20 @@ def mcp(url: str = f"{DATA}/mcp"):
     return check
 
 
+def ask(url: str = f"{MAIN}/api/ask"):
+    """The ask box's reader is up: an empty question gets its own refusal, which spends nothing on AI."""
+    def check():
+        status, body, _ = fetch(url, json.dumps({"question": ""}).encode(), {"Content-Type": "application/json"})
+        try:
+            got = json.loads(body) if status else {}
+        except ValueError:
+            got = {}
+        if status == 400 and got.get("error") == "No question":
+            return None
+        return f"{url} answered {status if status else 'nothing'} to an empty question"
+    return check
+
+
 def usage_alerts(url: str = f"{DATA}/health/alerts") -> tuple[list[dict], str | None]:
     status, body, _ = fetch(url)
     if status != 200:
@@ -187,7 +202,8 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
     # In a test, the site checks look at an address that can't answer, so the failure path itself is what's tested.
     checks = [("main_site", site(f"{MAIN}/{'no-such-page-monitor-test' if 'main_site' in t else ''}", "NEM 2050 explorer"), f"{MAIN}/"),
               ("data_site", data_site(DATA, "/data/no-such-file-monitor-test.json" if "data_site" in t else "/data/status.json"), f"{DATA}/"),
-              ("mcp", mcp(f"{DATA}/mcp-monitor-test" if "mcp" in t else f"{DATA}/mcp"), f"{DATA}/developers")]
+              ("mcp", mcp(f"{DATA}/mcp-monitor-test" if "mcp" in t else f"{DATA}/mcp"), f"{DATA}/developers"),
+              ("ask", ask(f"{MAIN}/api/ask-monitor-test" if "ask" in t else f"{MAIN}/api/ask"), f"{MAIN}/sliders.html#ask")]
     for kind, check, page in checks:
         what = check() if kind in t else twice(check)
         if what:
