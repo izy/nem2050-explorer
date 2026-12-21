@@ -260,6 +260,15 @@ def _solve_arrays(args, record, sf, tmp, initial=None):
         except ImportError as e:
             raise SystemExit(f"cuOpt is not installed: {e}")
         res = cuopt_solve.solve(sf, args.tol, args.cuopt_method, args.time_limit, extra, initial=initial)
+    elif args.solver == "cupdlpx":
+        if initial is not None:
+            raise SystemExit("--warm-start is for --solver cuopt")
+        import cupdlpx_solve
+        extra = dict(parse_option(s) for s in args.cuopt)
+        record["solver"] = {"name": "cuPDLPx", "method": "pdhg", "tolerance": args.tol, "time_limit": args.time_limit,
+                            "extra": extra, "model_passed": "in memory (CSR arrays)"}
+        res = cupdlpx_solve.solve(sf, args.tol, args.time_limit, extra)
+        record["versions"]["cupdlpx"] = res.pop("version", None)
     else:
         if initial is not None:
             raise SystemExit("--warm-start is for --solver cuopt")
@@ -291,7 +300,7 @@ def _check_arrays(args, record, tmp, out, sf, x, status, pd_, sv, param_data) ->
 
     import standard_form
     t = time.time()
-    label = f"cuopt-{args.cuopt_method}" if args.solver == "cuopt" else "highs-mem"
+    label = {"cuopt": f"cuopt-{args.cuopt_method}", "cupdlpx": "cupdlpx"}.get(args.solver, "highs-mem")
     resid = standard_form.residuals(sf, x, label=label)
     resid["solution_status"] = status
     (tmp / "residuals.json").write_text(json.dumps(resid, indent=1))
@@ -461,7 +470,21 @@ def run_solve_stage(args, record, tmp) -> int:
     sf = standard_form.StandardForm.load(adir / "arrays.npz", names=False)
     record["stages"]["load_arrays"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
     initial, warm_info = _load_warm(args, sf)
+    nr, nc = sf.shape
+    if args.split_dense is not None:
+        if initial is not None:
+            raise SystemExit("--warm-start does not go with --split-dense")
+        t = time.time()
+        sf, stats = standard_form.split_dense(sf, args.split_dense, args.split_threshold)
+        stats["seconds"] = round(time.time() - t, 2)
+        record["formulation"] = {"split_dense": stats}
+        record["stages"]["split_dense"] = {"seconds": stats["seconds"], "peak_mem_mb": round(peak_mb())}
+        print(json.dumps({"split_dense": stats}), flush=True)
     x, status, y = _solve_arrays(args, record, sf, tmp, initial)
+    if args.split_dense is not None:
+        # Every original column keeps its value in the split LP, and comes first; so do the rows.
+        x = np.ascontiguousarray(x[:nc])
+        y = None if y is None else np.ascontiguousarray(y[:nr])
     if warm_info:
         record["solver"]["warm_start"] = warm_info
     np.save(adir / "solution.tmp.npy", x)
@@ -601,9 +624,10 @@ def main() -> int:
                     "changed, as GAMS reads them) and solution-lp.json (scenario, model commit, objective scaling); "
                     "linopy builder only")
     ap.add_argument("--build-only", action="store_true", help="stop after writing the LP (implies --keep-lp)")
-    ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt"], default="highs",
-                    help="highs (default: LP file, HiPO on the CPU), highs-mem (HiGHS, arrays in memory) "
-                         "or cuopt (arrays in memory, on a CUDA GPU)")
+    ap.add_argument("--solver", choices=["highs", "highs-mem", "cuopt", "cupdlpx"], default="highs",
+                    help="highs (default: LP file, HiPO on the CPU), highs-mem (HiGHS, arrays in memory), "
+                         "cuopt (arrays in memory, on a CUDA GPU) or cupdlpx (cuPDLPx, arrays in memory, on a "
+                         "CUDA GPU; a diagnostic)")
     ap.add_argument("--tol", type=float, default=1e-6, help="cuOpt relative primal, dual and gap tolerance (default 1e-6)")
     ap.add_argument("--cuopt-method", choices=["pdlp", "barrier", "concurrent", "dual-simplex"], default="pdlp")
     ap.add_argument("--cuopt", action="append", default=[], metavar="NAME=VALUE", help="cuOpt parameter; repeatable")
@@ -637,7 +661,8 @@ def main() -> int:
                     help="--builder linopy: write the split formulation of the LP (models/linopy/speed_variants.py, "
                     "an exact reformulation with the same optimum): each dense column and row split into blocks of "
                     "BLOCK periods, such as 60. The file is MPS with the same x<label> column names, so the results "
-                    "read back as usual")
+                    "read back as usual. With --stage solve and --solver cuopt or cupdlpx, the same split of the "
+                    "arrays (standard_form.split_dense) before the solve; the original columns' values are kept")
     ap.add_argument("--split-threshold", type=int, default=1000,
                     help="with --split-dense: a row or column with more entries than this is dense (default 1000)")
     ap.add_argument("--highs-build", type=Path,
@@ -658,8 +683,10 @@ def main() -> int:
         raise SystemExit("--stage variants needs --variants")
     if args.gdx is None and args.stage != "solve":
         raise SystemExit("--gdx is required")
-    if args.split_dense is not None and (args.builder != "linopy" or args.solver != "highs"):
-        raise SystemExit("--split-dense goes with --builder linopy and --solver highs")
+    if args.split_dense is not None and not ((args.builder == "linopy" and args.solver == "highs")
+                                             or (args.stage == "solve" and args.solver in ("cuopt", "cupdlpx"))):
+        raise SystemExit("--split-dense goes with --builder linopy and --solver highs, or with --stage solve and "
+                         "--solver cuopt or cupdlpx")
     if args.split_dense is not None and args.split_dense < 1:
         raise SystemExit("--split-dense takes a positive number of periods per block")
     if (args.test is None) != (args.case is None):
@@ -686,7 +713,7 @@ def main() -> int:
     }
     import pyomo
     record["versions"] = {"pyomo": pyomo.version.version}
-    if args.solver != "cuopt":
+    if args.solver not in ("cuopt", "cupdlpx"):  # the GPU image has no highspy
         import highspy
         record["versions"]["highspy"] = highspy.Highs().version()
     if args.stage == "solve":

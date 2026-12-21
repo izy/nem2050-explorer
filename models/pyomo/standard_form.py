@@ -11,6 +11,8 @@ objective, row bounds and column bounds. The arrays are what a solver's own API 
     sf.col_lo/hi   column bounds
     sf.row_family  equation name of each row, as an index into sf.families
     sf.row_name(i), sf.col_name(j)   names in GAMS's form, e.g. ConMaxElecTx(NQ,CQ,7)
+    sf.row_period, sf.col_period     each row's and column's period h (-1 where its family has no h),
+                                     for split_dense; None in arrays saved before they were kept
 """
 from __future__ import annotations
 
@@ -45,6 +47,9 @@ class StandardForm:
     # A form loaded from a file (load) has no Pyomo objects: its names come from these blobs.
     row_names_blob: tuple | None = None
     col_names_blob: tuple | None = None
+    # Each row's and column's period h, or -1 where its family is not indexed by h (split_dense).
+    row_period: np.ndarray | None = None
+    col_period: np.ndarray | None = None
 
     @property
     def shape(self):
@@ -89,7 +94,9 @@ class StandardForm:
                  c=self.c, c_offset=np.array([self.c_offset]), row_lo=self.row_lo, row_hi=self.row_hi,
                  col_lo=self.col_lo, col_hi=self.col_hi, row_family=self.row_family, col_family=self.col_family,
                  families=np.array(self.families), col_families=np.array(self.col_families),
-                 row_names=rn, row_names_offsets=ro, col_names=cn, col_names_offsets=co)
+                 row_names=rn, row_names_offsets=ro, col_names=cn, col_names_offsets=co,
+                 **({"row_period": self.row_period, "col_period": self.col_period}
+                    if self.row_period is not None and self.col_period is not None else {}))
         os.replace(tmp, path)
         return {"bytes": os.path.getsize(path), "seconds": round(time.time() - t, 2)}
 
@@ -106,7 +113,9 @@ class StandardForm:
                  families=[str(f) for f in z["families"]], row_family=z["row_family"],
                  col_families=[str(f) for f in z["col_families"]], col_family=z["col_family"],
                  row_names_blob=(z["row_names"], z["row_names_offsets"]) if names else None,
-                 col_names_blob=(z["col_names"], z["col_names_offsets"]) if names else None)
+                 col_names_blob=(z["col_names"], z["col_names_offsets"]) if names else None,
+                 row_period=z["row_period"] if "row_period" in z.files else None,
+                 col_period=z["col_period"] if "col_period" in z.files else None)
         sf.seconds = {"load": round(time.time() - t, 2)}
         return sf
 
@@ -160,9 +169,119 @@ def compile_instance(instance) -> StandardForm:
     seconds["arrays"] = round(time.time() - t, 2)
     if info.eliminated_vars:
         raise ValueError("variables were eliminated; expected none without nonnegative_vars")
+    t = time.time()
+    row_period = _periods(rows, instance)
+    col_period = _periods(info.columns, instance)
+    seconds["periods"] = round(time.time() - t, 2)
     return StandardForm(A=A, c=c, c_offset=c_offset, row_lo=row_lo, row_hi=row_hi, col_lo=col_lo, col_hi=col_hi,
                         rows=rows, columns=list(info.columns), families=families, row_family=row_family,
-                        col_families=col_families, col_family=col_family, seconds=seconds)
+                        col_families=col_families, col_family=col_family, seconds=seconds,
+                        row_period=row_period, col_period=col_period)
+
+
+def _periods(objs, instance) -> np.ndarray:
+    """Each row's or column's period h: the last index of a component whose last index set is the
+    model's h (every period-indexed SEM component has h last), else -1. linopy's counterpart is
+    models/linopy/speed_variants.py label_period, which reads the h dimension."""
+    out = np.full(len(objs), -1, dtype=np.int64)
+    h_set = instance.h
+    last_is_h = {}
+    for k, o in enumerate(objs):
+        p = o.parent_component()
+        flag = last_is_h.get(id(p))
+        if flag is None:
+            flag = False
+            if p.is_indexed():
+                subsets = list(p.index_set().subsets(expand_all_set_operators=True))
+                flag = bool(subsets) and subsets[-1] is h_set
+            last_is_h[id(p)] = flag
+        if flag:
+            idx = o.index()
+            out[k] = int(idx[-1] if isinstance(idx, tuple) else idx)
+    return out
+
+
+def split_dense(sf: StandardForm, block: int, threshold: int = 1000) -> tuple[StandardForm, dict]:
+    """The split reformulation of models/linopy/speed_variants.py split_dense, on these arrays: an
+    exact reformulation with the same optimum, in which every original column keeps its value.
+
+    A dense column (more than `threshold` entries, no period, not fixed) gets a copy per block of
+    `block` periods carrying that block's entries, tied to the original by a row x - x_k = 0. A dense
+    row (more than `threshold` entries, no period) gets a partial sum per block and coefficient sign,
+    defined by its own row, and the original row then holds the partial sums. The same rules and
+    the same order of new columns and rows as the linopy version (copies, then partial sums; partial
+    sum rows, then links), so the counts and sizes match its record. The original columns and rows
+    come first, so a solution's first n values (and first m duals) are the original LP's."""
+    import scipy.sparse as sp
+    if sf.row_period is None or sf.col_period is None:
+        raise SystemExit("split_dense needs the arrays' periods (arrays built before they were kept: rebuild them)")
+    A = sf.A.tocsc()
+    A.sort_indices()
+    nr, nc = A.shape
+    st = A.indptr
+    col = np.repeat(np.arange(nc), np.diff(st))
+    row = np.asarray(A.indices, dtype=np.int64)
+    val = np.asarray(A.data, dtype=float)
+    vh, ch = np.asarray(sf.col_period), np.asarray(sf.row_period)
+    cb = np.where(vh > 0, (vh - 1) // block, -1)
+    rb = np.where(ch > 0, (ch - 1) // block, -1)
+    K = int(max(cb.max(), rb.max())) + 1
+    colnnz = np.diff(st)
+    rownnz = np.bincount(row, minlength=nr)
+    fixed = sf.col_lo == sf.col_hi
+    dcol = (cb < 0) & (colnnz > threshold) & ~fixed  # a fixed column leaves in presolve
+    drow = (rb < 0) & (rownnz > threshold)
+    sel = dcol[col] & (rb[row] >= 0)
+    ukey, inv = np.unique(col[sel] * K + rb[row[sel]], return_inverse=True)
+    copy_id = nc + np.arange(len(ukey))
+    nc2 = nc + len(ukey)
+    c2 = col.copy()
+    c2[sel] = copy_id[inv]
+    sel2 = drow[row] & (cb[col] >= 0)
+    neg = (val[sel2] < 0).astype(np.int64)
+    ukey2, inv2 = np.unique((row[sel2] * K + cb[col[sel2]]) * 2 + neg, return_inverse=True)
+    prow = nr + np.arange(len(ukey2))
+    nr2 = nr + len(ukey2)
+    r2 = row.copy()
+    r2[sel2] = prow[inv2]
+    link = nr2 + np.arange(len(ukey))  # x - x_k = 0
+    nr3 = nr2 + len(ukey)
+    srcol = ukey // K
+    scol = nc2 + np.arange(len(ukey2))
+    nc3 = nc2 + len(ukey2)
+    orow = ukey2 // 2 // K
+    sgn = np.where(ukey2 % 2 == 1, -1.0, 1.0)
+    R = np.concatenate([r2, link, link, prow, orow])
+    C = np.concatenate([c2, srcol, copy_id, scol, scol])
+    V = np.concatenate([val, np.ones(len(ukey)), -np.ones(len(ukey)), -sgn, sgn])
+    A2 = sp.csr_array((V, (R, C)), shape=(nr3, nc3))
+    A2.sum_duplicates()
+    A2.sort_indices()
+    z = np.zeros(nr3 - nr)
+    fam_copy, fam_part = len(sf.col_families), len(sf.col_families) + 1
+    fam_def, fam_link = len(sf.families), len(sf.families) + 1
+    new = StandardForm(
+        A=A2, c=np.concatenate([sf.c, np.zeros(nc3 - nc)]), c_offset=sf.c_offset,
+        row_lo=np.concatenate([sf.row_lo, z]), row_hi=np.concatenate([sf.row_hi, z]),
+        col_lo=np.concatenate([sf.col_lo, sf.col_lo[srcol], np.zeros(len(ukey2))]),
+        col_hi=np.concatenate([sf.col_hi, sf.col_hi[srcol], np.full(len(ukey2), np.inf)]),
+        rows=None, columns=None,
+        families=list(sf.families) + ["SplitPartDef", "SplitLink"],
+        row_family=np.concatenate([sf.row_family, np.full(len(ukey2), fam_def, dtype=sf.row_family.dtype),
+                                   np.full(len(ukey), fam_link, dtype=sf.row_family.dtype)]),
+        col_families=list(sf.col_families) + ["SplitCopy", "SplitPart"],
+        col_family=np.concatenate([sf.col_family, np.full(len(ukey), fam_copy, dtype=sf.col_family.dtype),
+                                   np.full(len(ukey2), fam_part, dtype=sf.col_family.dtype)]))
+    rows_after = np.diff(A2.indptr)
+    stats = {"block_periods": block, "blocks": K, "threshold": threshold,
+             "dense_columns": int(dcol.sum()), "dense_rows": int(drow.sum()),
+             "max_column_nnz_before": int(colnnz.max()), "max_row_nnz_before": int(rownnz.max()),
+             "max_column_nnz_after": int(np.bincount(A2.indices, minlength=nc3).max()),
+             "max_row_nnz_after": int(rows_after.max()),
+             "before": {"rows": int(nr), "columns": int(nc), "nnz": int(A.nnz)},
+             "after": {"rows": int(nr3), "columns": int(nc3), "nnz": int(A2.nnz)},
+             "original": {"rows": int(nr), "columns": int(nc)}}
+    return new, stats
 
 
 # Rows over each level are counted, as in the ops repository's gpu/residuals.py, so that
