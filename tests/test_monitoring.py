@@ -210,6 +210,8 @@ class Monitor(unittest.TestCase):
                 return (200, json.dumps({"alerts": self.alerts}), {}) if self.alerts is not None else (500, "x", {})
             if url.endswith("/mcp"):
                 return 200, json.dumps({"result": {"serverInfo": {"name": "nemdata"}}}), {}
+            if url.endswith("/api/ask"):
+                return 400, json.dumps({"error": "No question", "ai": False}), {}
             if url.endswith(".json"):
                 return 200, "{}", {}
             return 200, "<title>NEM 2050 explorer</title>", {}
