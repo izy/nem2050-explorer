@@ -961,6 +961,11 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.r["checkReads"], 0)
         self.assertTrue(self.r["checkAnswer"]["isError"])
 
+    def test_demand_is_called_scheduled_demand_everywhere(self):
+        for k in ("mix_5", "mix_daily", "mix_monthly_all", "day"):
+            self.assertNotIn("operational demand", json.dumps(self.c[k]["definitions"]), k)
+        self.assertIn("scheduled demand", self.c["mix_daily"]["definitions"]["demand_mwh"])
+
     def test_bid_gap_named(self):
         g = json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"]
         self.assertIn("except 1 month)", g)
