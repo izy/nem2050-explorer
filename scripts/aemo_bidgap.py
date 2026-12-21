@@ -16,6 +16,7 @@ Polite: the project's User-Agent, one file at a time, a pause between files, and
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -81,15 +82,35 @@ def _connect(tmp: str):
     return con
 
 
+LAYOUT_CHECK = os.path.join("runs", "bidgap", "layout-check.json")   # in the store: the newer layout's check, passed or not
+CHECK_PCT = 99.9   # the newer layout's check: share of AEMO's rows (offers lodged that month) rebuilt exactly
+CHECK_FROM = "2024-08"   # the first month with AEMO's finals and its per-period revisions in the newer layout
+
+
+def layout_checked(store_dir: str) -> dict | None:
+    try:
+        with open(os.path.join(store_dir, LAYOUT_CHECK)) as fh:
+            got = json.load(fh)
+        return got if got.get("passed") else None
+    except (FileNotFoundError, ValueError):
+        return None
+
+
 def run_month(args, rec: dict, tmp: str) -> int:
-    m, mode = args.month, mode_for(args.month)
+    m, mode = args.month, ("check" if args.check else mode_for(args.month))
     first, last = bidgap.month_days(m)
     nxt_m = bidgap.next_month(m)
     rec.update({"mode": mode, "lag_seconds": {"before_5min": bidgap.LAG_BEFORE_5MS, "five_minute": bidgap.LAG_5MS}})
     con = _connect(tmp)
     # The carry from the month before, if it was made for this month.
     carry_meta = None
-    if args.carry and os.path.exists(os.path.join(args.carry, "carry.json")):
+    if mode == "check" and m < CHECK_FROM:
+        rec["problem"] = f"the layout check needs a month with AEMO's finals in the newer layout ({CHECK_FROM} on)"
+        return 2
+    if mode == "gap" and not layout_checked(args.store):
+        rec["problem"] = "no gap month is written before the newer layout's check has passed (aemo_bidgap.py month --check)"
+        return 2
+    if mode != "check" and args.carry and os.path.exists(os.path.join(args.carry, "carry.json")):
         meta = bidgap.carry_load(con, args.carry)
         if meta.get("for") == m:
             carry_meta = meta
@@ -110,12 +131,12 @@ def run_month(args, rec: dict, tmp: str) -> int:
             rec["problem"] = "no daily offer revisions in the month's archive"
             return 2
         rec["daily_revisions_from"] = "archive"
-    chain = mode in ("seed", "validate", "gap")
+    chain = mode in ("seed", "validate", "gap", "check")
     # The next month's daily revisions: its first day's offers are chosen here (AEMO files that day's per-period rows in this month).
-    if chain and not args.no_next:
+    if chain and mode != "check" and not args.no_next:
         parts = bidgap.fetch_tables(nxt_m, [bidgap.DAY_REV], tmp, pause=args.pause, record=rec)
         bidgap.load(con, "next_raw", parts[bidgap.DAY_REV])
-    if not chain or args.no_next or not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'next_raw'").fetchone()[0]:
+    if not chain or mode == "check" or args.no_next or not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'next_raw'").fetchone()[0]:
         con.execute("CREATE OR REPLACE TABLE next_raw AS SELECT * FROM bdo_raw LIMIT 0")
     bidgap.keyed_days(con, "bdo_raw", "revs_m")
     bidgap.keyed_days(con, "next_raw", "revs_n")
@@ -153,7 +174,7 @@ def run_month(args, rec: dict, tmp: str) -> int:
         open(wanted_path, "w").close()
     # The per-period revisions, as a stream (not for months in AEMO's newer layout, whose record keeps the daily rows only).
     stream_ok = True
-    if m < NEW_FORMAT_FROM:
+    if m < NEW_FORMAT_FROM or mode == "check":
         s = bidgap.stream_per(m, wanted_path, tmp, args.program, pause=args.pause, record=rec)
         rec["stream"] = {k: v for k, v in s.items() if not k.endswith("_path")}
         rec["free_gb_after_stream"] = round(bidgap.free_disk_gb(tmp), 1)
@@ -180,8 +201,29 @@ def run_month(args, rec: dict, tmp: str) -> int:
     passed = True
     if chain:
         bidgap.make_pool(con)
-        if mode in ("validate", "gap"):
+        if mode in ("validate", "gap", "check"):
             rec["rebuilt"] = bidgap.build_finals(con, m, has_dir)
+        if mode == "check":
+            # A month in AEMO's newer layout with its finals, rebuilt without the chain's carry: compared on the
+            # rows whose offer was lodged for that month, and the spot check run on AEMO's finals and the rebuild.
+            parts = bidgap.fetch_tables(m, [bidgap.FINAL_DAY, bidgap.FINAL_PER], tmp, pause=args.pause, record=rec)
+            bidgap.load(con, "aemo_day", parts[bidgap.FINAL_DAY])
+            bidgap.load(con, "aemo_per", parts[bidgap.FINAL_PER])
+            rec["compared"] = bidgap.compare_finals(con, from_day=first)
+            rec["spot_check"] = {"aemo": bidgap.spot_check(con, args.store, m, "aemo_per"),
+                                 "rebuilt": bidgap.spot_check(con, args.store, m, "fin_per")}
+            passed = all(v["identical_pct"] >= CHECK_PCT for v in rec["compared"].values())
+            os.makedirs(os.path.dirname(os.path.join(args.store, LAYOUT_CHECK)), exist_ok=True)
+            with open(os.path.join(args.store, LAYOUT_CHECK), "w") as fh:
+                json.dump({"month": m, "passed": passed, "at": bidgap.now(), "pass_pct": CHECK_PCT,
+                           "compared": {k: {x: v[x] for x in ("aemo_rows", "aemo_rows_all", "rebuilt_rows", "identical", "identical_pct", "differ_by_column") if x in v}
+                                        for k, v in rec["compared"].items()},
+                           "spot_check": rec["spot_check"]}, fh, indent=1)
+            con.close()
+            if not passed:
+                rec["problem"] = f"the newer layout's check fell short of {CHECK_PCT}%: no gap month will be written"
+                return 2
+            return 0
         if mode == "validate":
             parts = bidgap.fetch_tables(m, [bidgap.FINAL_DAY, bidgap.FINAL_PER], tmp, pause=args.pause, record=rec)
             bidgap.load(con, "aemo_day", parts[bidgap.FINAL_DAY])
@@ -192,6 +234,11 @@ def run_month(args, rec: dict, tmp: str) -> int:
             bad = rec["rebuilt"]["per_missing_pct"] > bidgap.MISSING_MAX_PCT or rec["rebuilt"]["day_missing_pct"] > bidgap.MISSING_MAX_PCT
             if bad:
                 rec["problem"] = "too many intervals whose offer was not found in the revisions"
+                return 2
+            rec["spot_check"] = bidgap.spot_check(con, args.store, m, "fin_per")
+            sc = rec["spot_check"]
+            if "skipped" not in sc and sc["fill_ends_in_band_pct"] < bidgap.SPOT_MIN_PCT:
+                rec["problem"] = f"the spot check fell short: the dispatch target fills the price-setting band for {sc['fill_ends_in_band_pct']}% of sampled price setters (at least {bidgap.SPOT_MIN_PCT}% wanted)"
                 return 2
             out.update(bidgap.write_finals(con, tmp, has_dir))
             if m == bidgap.GAP[1] and not args.no_next:
@@ -271,6 +318,8 @@ def main(argv=None) -> int:
     b.add_argument("--carry", default="", help="the carry folder: read if made for this month, then replaced with the next month's")
     b.add_argument("--program", required=True, help="the compiled bidstream")
     b.add_argument("--no-next", action="store_true", help="tests: don't read the next month's daily revisions")
+    b.add_argument("--check", action="store_true", help="the newer layout's check: rebuild a month that has AEMO's finals (August 2024 on), "
+                   "compare, and write runs/bidgap/layout-check.json in the store; writes nothing else")
     for q in (s, b):
         q.add_argument("--record", default="")
         q.add_argument("--pause", type=float, default=2.0, help="seconds between archive files and listings")
