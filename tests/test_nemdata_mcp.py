@@ -275,6 +275,7 @@ await rpc({ jsonrpc: "2.0", id: 6, method: "ping" }, { env: { SITE, ASSETS, USAG
 out.points = points;
 out.waited = [mcp.waited([["storage", 0, 100], ["storage", 50, 150], ["storage", 200, 210], ["metadata", 0, 500]], "storage"), mcp.waited([], "storage")];
 out.credit = mcp.CREDIT; out.whatNotWhy = mcp.WHAT_NOT_WHY; out.today = today;
+out.answerKeys = [...edge.keys()].filter((k) => k.includes("/mcp-answers/")).slice(0, 3);
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -434,6 +435,12 @@ class Mcp(unittest.TestCase):
         s = self.c["search"]["answer"]
         self.assertEqual([u["unit"] for u in s["units"]], ["AAA1"], "station names containing the words")
         self.assertEqual([u["unit"] for u in self.c["search_company"]["answer"]["units"]], ["HPR1"], "the company AEMO lists for the unit")
+
+    def test_kept_answers_are_keyed_by_the_servers_version(self):
+        version = self.r["init"]["body"]["result"]["serverInfo"]["version"]
+        self.assertTrue(self.r["answerKeys"])
+        for k in self.r["answerKeys"]:
+            self.assertIn(f"-{version}-", k, "a new release never answers from an older version's copies")
 
     def test_search_lists_a_region_fuel_or_kind(self):
         self.assertEqual([u["unit"] for u in self.c["search_region"]["answer"]["units"]], ["HPR1"])
