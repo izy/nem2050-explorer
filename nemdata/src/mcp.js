@@ -46,6 +46,7 @@ export const RELEASES = [
   ["1.5.0", "2026-12-21", "unit_history: one unit or a station's units over days or months; full 5-minute detail by default (target, price, availability, MW by band, band prices), paged; daily or monthly summaries on request (energy, hours running and at zero, average price received, revenue, offers below $0, capacity factor)"],
   ["1.6.0", "2026-12-21", "prices: any period, one region, several or all five at once (the default); full detail by default (every 5-minute price, with the half-hourly trading price before October 2021), paged; detail: daily or monthly gives the summary rows as before, now for each region, with each region's whole period"],
   ["1.7.0", "2026-12-21", "fuel_mix: output by fuel over any period, one region, several or all five; full detail by default (every 5-minute interval's output by fuel, charging, demand, net imports and half-hourly rooftop solar), paged; daily or monthly rows on request (energy and share by fuel, charging, net imports, demand), with the whole NEM when all five are asked"],
+  ["1.7.1", "2026-12-21", "fuel_mix: 144 daily or monthly rows a page (about 60 KB)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -600,7 +601,7 @@ tool("day_on_the_grid", "A day on the grid",
   });
 
 export const MIX_REGION_DAYS_PER_PAGE = 4;  // region-days of 5-minute output a page holds (about 70 KB)
-export const MIX_ROWS_PER_PAGE = 366;       // daily or monthly rows a page holds
+export const MIX_ROWS_PER_PAGE = 144;       // daily or monthly rows a page holds (about 60 KB)
 const MIX_FILES = 25;                       // yearly summary files a page of rows, or a whole period, reads at most
 const MIX_FIRST_DAY = "2010-11-01";
 const MIX_KEYS = [...FUELS, "rooftop"];
