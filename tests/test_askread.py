@@ -61,7 +61,7 @@ await post({ question: "x" }, { LOG: log, AI: { async run() { throw new Error("d
 await post({ question: "x" }, { LOG: log, ASK_ALL: { async limit() { return { success: false }; } }, AI: spy.AI }, { model: m.ASK_MODEL });
 const brokenLog = { prepare() { throw new Error("no database"); } };
 out.loggedAnyway = (await post({ question: "borrowing at five percent" }, { AI: spy.AI, LOG: brokenLog }, { model: m.ASK_MODEL })).body.ai;
-out.outcomes = rows.filter((r) => r.sql.startsWith("INSERT INTO ask_outcomes")).map((r) => r.v);
+out.outcomes = rows.filter((r) => r.sql.startsWith("INSERT INTO ask_ai_calls")).map((r) => r.v);
 out.outcomeText = JSON.stringify(rows);
 const spent = [];
 out.capped = await post({ question: "x" }, spy, { model: m.ASK_MODEL, budget: { async allow() { return { ok: false, why: "This month's AI budget is used: the fixed rules' reading stands." }; }, async spend() { spent.push(1); } } });
@@ -187,11 +187,12 @@ class AskReader(unittest.TestCase):
 
     def test_each_call_is_counted_without_the_question(self):
         o = self.o
-        self.assertEqual([v[1] for v in o["outcomes"]], ["answered", "late", "error", "busy"])
+        self.assertEqual([v[2] for v in o["outcomes"]], ["answered", "late", "error", "busy"])
         for v in o["outcomes"]:
             self.assertEqual(v[0], "2026-12-20")
-            self.assertEqual(v[2], 0)
-        self.assertGreaterEqual(o["outcomes"][1][3], 40)  # the late one waited its 50 ms
+            self.assertEqual(v[1], "other")  # the test's own address; gencost2050.au and dev.gencost2050.au count apart
+            self.assertEqual(v[3], 0)
+        self.assertGreaterEqual(o["outcomes"][1][4], 40)  # the late one waited its 50 ms
         self.assertNotIn("borrowing", o["outcomeText"])
         self.assertNotIn("0412", o["outcomeText"])
         self.assertTrue(o["loggedAnyway"], "a broken log never stops an answer")

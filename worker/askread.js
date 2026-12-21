@@ -102,21 +102,22 @@ export function messages(question) {
   return [{ role: "system", content: system }, { role: "user", content: question }];
 }
 
-// How each question that reached the AI went, counted by day in the shared log database (nemdata-log), so we can
-// see how often the reader runs out of time: answered, late, error, busy or budget, with the total time taken.
-// No question text, address or reply is kept. Checks of the site (the X-Nemdata-Test header) are counted apart.
+// How each question that reached the AI went, counted by day and site in the shared log database (nemdata-log), so
+// we can see how often the reader runs out of time: answered, late, error, busy or budget, with the total time taken.
+// No question text, address or reply is kept. Checks of the site (the X-Nemdata-Test header) are counted apart, and
+// the development site apart from gencost2050.au.
 let outcomesReady = false;
-async function note(env, now, outcome, ms, test) {
+async function note(env, now, site, outcome, ms, test) {
   if (!env.LOG) return;
   try {
     if (!outcomesReady) {
-      await env.LOG.prepare("CREATE TABLE IF NOT EXISTS ask_outcomes (day TEXT NOT NULL, outcome TEXT NOT NULL, test INTEGER NOT NULL, "
-        + "n INTEGER NOT NULL DEFAULT 0, ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, outcome, test))").run();
+      await env.LOG.prepare("CREATE TABLE IF NOT EXISTS ask_ai_calls (day TEXT NOT NULL, site TEXT NOT NULL, outcome TEXT NOT NULL, "
+        + "test INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, site, outcome, test))").run();
       outcomesReady = true;
     }
-    await env.LOG.prepare("INSERT INTO ask_outcomes (day, outcome, test, n, ms) VALUES (?, ?, ?, 1, ?) "
-      + "ON CONFLICT (day, outcome, test) DO UPDATE SET n = n + 1, ms = ms + excluded.ms")
-      .bind(new Date(now).toISOString().slice(0, 10), outcome, test ? 1 : 0, Math.max(0, Math.round(ms))).run();
+    await env.LOG.prepare("INSERT INTO ask_ai_calls (day, site, outcome, test, n, ms) VALUES (?, ?, ?, ?, 1, ?) "
+      + "ON CONFLICT (day, site, outcome, test) DO UPDATE SET n = n + 1, ms = ms + excluded.ms")
+      .bind(new Date(now).toISOString().slice(0, 10), site, outcome, test ? 1 : 0, Math.max(0, Math.round(ms))).run();
   } catch { /* counting never stops an answer */ }
 }
 
@@ -133,10 +134,11 @@ export async function serveAsk(request, env, now = Date.now(), options = {}) {
     if (!success) return json(429, { error: "Too many questions from this address: please wait a minute.", ai: false }, { "Retry-After": "60" });
   }
   const test = !!request.headers.get("X-Nemdata-Test");
+  const site = /^(dev\.)?gencost2050\.au$/.test(new URL(request.url).hostname) ? new URL(request.url).hostname : "other";
   if (env.ASK_ALL) {
     const { success } = await env.ASK_ALL.limit({ key: "all" });
     if (!success) {
-      await note(env, now, "busy", 0, test);
+      await note(env, now, site, "busy", 0, test);
       return json(200, { choices: {}, dropped: [], ai: false, why: "The AI is busy: the fixed rules' reading stands." });
     }
   }
@@ -153,7 +155,7 @@ export async function serveAsk(request, env, now = Date.now(), options = {}) {
   if (budget) {
     const ok = await budget.allow(env, now);
     if (!ok.ok) {
-      await note(env, now, "budget", 0, test);
+      await note(env, now, site, "budget", 0, test);
       return json(200, { choices: {}, dropped: [], ai: false, why: ok.why });
     }
   }
@@ -165,12 +167,12 @@ export async function serveAsk(request, env, now = Date.now(), options = {}) {
     out = await Promise.race([env.AI.run(model, { messages: messages(question), response_format: { type: "json_schema", json_schema: schema() },
       max_tokens: 300, temperature: 0, ...((MODELS[model] && MODELS[model].extra) || {}) }), late]);
   } catch (e) {
-    await note(env, now, e && e.message === "late" ? "late" : "error", Date.now() - t0, test);
+    await note(env, now, site, e && e.message === "late" ? "late" : "error", Date.now() - t0, test);
     return json(200, { choices: {}, dropped: [], ai: false, why: "The AI didn't answer in time: the fixed rules' reading stands." });
   } finally {
     clearTimeout(timer);
   }
-  await note(env, now, "answered", Date.now() - t0, test);
+  await note(env, now, site, "answered", Date.now() - t0, test);
   if (budget) await budget.spend(env, now, out && out.usage);
   const { choices, dropped } = validate(replyObject(out));
   return json(200, { choices, dropped, ai: true, model });
