@@ -57,6 +57,7 @@ export const RELEASES = [
   ["1.11.2", "2026-12-21", "unit_bids gives the unit's fuel group from the unit list, so a unit regrouped from AEMO's registration list shows its group in every month"],
   ["1.11.3", "2026-12-21", "page below 1 refused in every tool; months AEMO hasn't published price setters for said as not published yet, with the newest month held; one set of fuel names in every tool (coal, gas, hydro, wind, solar, battery, other, rooftop) and setter_kinds saying which price-setter groups are fuels, an interconnector, charging and pumping or other loads; interconnector_flows names its figures by the two regions as power_flows does (hours_VIC1_to_SA1 and so on), and every flow answer says the link's direction; whats_been_built uses the same kind names and pages its units (150 a page) instead of stopping at 150"],
   ["1.12.0", "2026-12-22", "fuel_mix at 5-minute detail gives the same rows as day_on_the_grid (a row per interval: price, demand, net imports, each fuel, charging, rooftop solar for its half-hour), one region-day a page; day_on_the_grid always gives the rooftop key (null where AEMO has no estimate yet); demand is described as AEMO's scheduled demand in both; price_spikes at $300 or more reads the yearly spike files, one round of reads"],
+  ["1.12.1", "2026-12-22", "bid_stack and unit_bids say days from March 2021 to July 2024 are being rebuilt from AEMO's bid revisions (not just that they are missing)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1263,7 +1264,7 @@ tool("unit_bids", "A unit's bids on a day",
     if (!date) { const st = await read(env, "status.json", seen); date = (st && st.latest_day) || units.latest_day; }
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const m = date.slice(0, 7);
-    const gap = m >= BID_GAP[0] && m <= BID_GAP[1] ? " AEMO's archive has no final bids from March 2021 to July 2024." : "";
+    const gap = m >= BID_GAP[0] && m <= BID_GAP[1] ? " AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt from AEMO's record of every bid and rebid, and will be added once that is done." : "";
     const onHand = `on hand: ${info.first} to ${info.last}${(info.missing || []).length ? `, except ${info.missing.length} month${info.missing.length === 1 ? "" : "s"}` : ""}`;
     if (m < info.first || m > info.last || (info.missing || []).includes(m)) throw new AskError(`No bids on hand for ${info.duid} in ${m} (${onHand}).${gap}`);
     const b = await read(env, `bids/unit/${sl}/${m}.json`, seen);
@@ -1641,7 +1642,11 @@ tool("bid_stack", "A region's bid stack",
     if (from == null || to == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00.");
     if (to <= from) throw new AskError("end must be later than start.");
     const st = await read(env, `bids/stack/${reg}/${date}.json`, seen);
-    if (!st) throw new AskError(`No bid stack on hand for ${REGIONS[reg]} on ${date}. bid_stack covers every day with final bids: July 2009 to February 2021, and August 2024 to the newest complete day (AEMO's archive lacks the final bids for March 2021 to July 2024).`);
+    if (!st) {
+      const m = date.slice(0, 7);
+      if (m >= BID_GAP[0] && m <= BID_GAP[1]) throw new AskError(`No bid stack yet for ${date}: AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024, so they are being rebuilt from AEMO's record of every bid and rebid. These days' bid stacks will be added once that is done; until then, who_set_the_price covers them.`);
+      throw new AskError(`No bid stack on hand for ${REGIONS[reg]} on ${date}. bid_stack covers every day with final bids: July 2009 to February 2021, and August 2024 to the newest complete day.`);
+    }
     const set = await read(env, `setters/day/${reg}/${date.slice(0, 7)}.json`, seen);
     const codes = set && set.days ? set.days[date] : null;
     const hr = hourly(args), group = args.group_by && args.group_by !== "unit" ? args.group_by : null;
