@@ -869,6 +869,13 @@
     "C19:wind_1_3_w2016_nuc_price_25",
     "C19:wind_1_5_w2021_nuc_price_100"
    ]
+  },
+  "batch_p30": {
+   "about": "Slider batch P30 (22 December 2026, standard tolerance): onshore wind held to 1.5 GW a year with the first nuclear plants and a $100 carbon price, between the $50 and $150 runs",
+   "stored": [
+    "C19:wind_1_5_nuc_price_100"
+   ],
+   "held_back": []
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -5602,6 +5609,16 @@
     "carbon": 100.0
    },
    "source": "batch P29"
+  },
+  "C19:wind_1_5_nuc_price_100": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 100.0
+   },
+   "source": "batch P30"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
