@@ -105,6 +105,7 @@ const objects = {
             { duid: "W2", station: "Two Wind Farm", region: "VIC1", kind: "wind", capacity_mw: 200, added_mw: 200, first_generated: "2020-03-01" },
             { duid: "S1", station: "Sun Farm", region: "SA1", kind: "solar", capacity_mw: 50, added_mw: 50, first_generated: "2020-06-01" }] },
 };
+objects["bids/stack/sa/2026-12-18.json"] = { ...objects["bids/stack/sa/2026-12-17.json"], date: "2026-12-18" };
 let reads = 0;
 const SITE = { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
 // Cloudflare's edge cache, as a map; and the usage counter, as a list of data points.
@@ -147,13 +148,14 @@ out.calls = {
   bids_hourly: await call("unit_bids", { unit: "hpr1", date: "2026-12-17", detail: "hourly" }),
   day_null: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: null }),
   stack: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00" }),
-  stack_p6: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 6 }),
+  stack_p6: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 12 }),
   stack_night: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "00:00", end: "02:00" }),
   stack_charging: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "01:00", end: "01:10" }),
   stack_hourly: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", detail: "hourly" }),
   stack_fuel: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:10", group_by: "fuel" }),
   stack_steps: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:05", group_by: "fuel_and_price_step" }),
   stack_day: await call("bid_stack", { region: "sa", date: "2026-12-17" }),
+  stack_nosetters: await call("bid_stack", { region: "sa", date: "2026-12-18", start: "16:00", end: "16:05" }),
   search_region: await call("search", { region: "sa" }),
   search_fuel: await call("search", { fuel: "wind" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
@@ -168,7 +170,7 @@ out.calls = {
 };
 out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
-out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 7 }),
+out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 13 }),
   order: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "18:00", end: "16:00" }),
   time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
   missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }) };
@@ -442,7 +444,7 @@ class Mcp(unittest.TestCase):
     def test_a_regions_bid_stack_unit_by_unit_and_paged(self):
         a = self.c["stack"]["answer"]
         self.assertEqual((a["start"], a["end"], a["detail"], a["group_by"]), ("16:00", "18:00", "5min", "unit"))
-        self.assertEqual((a["intervals_in_window"], a["page"], a["pages"], a["next_page"], a["intervals_on_page"]), (24, 1, 6, 2, 4), "482 rows an interval, 2,000 a page")
+        self.assertEqual((a["intervals_in_window"], a["page"], a["pages"], a["next_page"], a["intervals_on_page"]), (24, 1, 12, 2, 2), "483 rows an interval, 1,200 a page")
         self.assertEqual(a["offer_columns"], ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"])
         iv = a["intervals"][0]
         self.assertEqual((iv["interval_ending"], iv["price"], iv["price_set_by"]), ("16:05", 292, ["Gas"]))
@@ -456,9 +458,11 @@ class Mcp(unittest.TestCase):
         self.assertEqual(iv["bids_to_consume"][0], [80, 30, 30, 0, "HPR1", 10], "bids to consume, dearest first")
         self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "Wind", "kind": "GENERATOR"})
         last = self.c["stack_p6"]["answer"]
-        self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (6, None, "18:00"))
+        self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (12, None, "18:00"))
         self.assertIn("cheapest first", self.c["stack"]["method"])
         self.assertIn("imports, exports and network limits", self.c["stack"]["method"])
+        self.assertNotIn("notes", a, "the price-setter records are on hand for this month")
+        self.assertIn("aren't on hand yet", self.c["stack_nosetters"]["answer"]["notes"][0])
 
     def test_the_bid_stack_at_night_and_its_records(self):
         a = self.c["stack_night"]["answer"]
@@ -486,11 +490,11 @@ class Mcp(unittest.TestCase):
 
     def test_a_whole_day_comes_in_pages_not_cut(self):
         d = self.c["stack_day"]["answer"]
-        self.assertEqual((d["intervals_in_window"], d["pages"], d["intervals_on_page"]), (288, 72, 4))
+        self.assertEqual((d["intervals_in_window"], d["pages"], d["intervals_on_page"]), (288, 144, 2))
 
     def test_the_bid_stack_refuses_clearly(self):
         e = {k: v["content"][0]["text"] for k, v in self.r["stackErrors"].items()}
-        self.assertIn("are 6 pages", e["page"])
+        self.assertIn("are 12 pages", e["page"])
         self.assertIn("end must be later than start", e["order"])
         self.assertIn("HH:MM", e["time"])
         self.assertIn("No bid stack on hand for New South Wales on 2026-12-17", e["missing"])
