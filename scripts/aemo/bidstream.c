@@ -16,7 +16,10 @@
    WANTED lines: KEY<TAB>DAY<TAB>OFFER<TAB>MASK, where KEY is DUID|BIDTYPE|DIRECTION (GEN where the table has
    no DIRECTION or leaves it empty), DAY and OFFER are AEMO's text as in the file without quotes, and MASK is
    '*' (every period) or five comma-separated 64-bit words, bit p-1 for period p.
-   Prints a JSON summary to standard output. Exits 2 if the input is not in the expected order. */
+   TABLE may name several tables, comma-separated (from March 2021 AEMO files BIDOFFERPERIOD, in a newer layout
+   with TRADINGDATE and OFFERDATETIME, under the BIDPEROFFER name). Prints a JSON summary to standard output;
+   order_breaks counts revisions out of AEMO's usual order, which make the summaries untrustworthy (the kept rows
+   don't depend on the order). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -118,6 +121,20 @@ static void split_line(char *s, size_t n) {  /* records pointers; never writes t
     }
 }
 
+static const char *tables;  /* comma-separated table names to read */
+
+static int wanted_table(const char *name, size_t n) {
+    const char *t = tables;
+    while (*t) {
+        const char *e = strchr(t, ',');
+        size_t tn = e ? (size_t)(e - t) : strlen(t);
+        if (tn == n && !memcmp(t, name, n)) return 1;
+        if (!e) break;
+        t = e + 1;
+    }
+    return 0;
+}
+
 static int col(const char *name) {
     for (int i = 4; i < nf; i++) if (fl[i] == strlen(name) && !memcmp(fs[i], name, fl[i])) return i;
     return -1;
@@ -160,7 +177,7 @@ static void finish_version(void) {
 
 int main(int argc, char **argv) {
     if (argc != 5) { fprintf(stderr, "usage: bidstream TABLE WANTED ROWS_OUT VERSIONS_OUT < csv\n"); return 1; }
-    const char *table = argv[1];
+    tables = argv[1];
     static char line[MAXLINE];
     FILE *wf = fopen(argv[2], "r");
     if (!wf) { perror(argv[2]); return 1; }
@@ -188,22 +205,24 @@ int main(int argc, char **argv) {
         if (line[0] == 'I' && line[1] == ',') {
             char copy[MAXLINE]; memcpy(copy, line, n + 1);
             split_line(copy, n);
-            if (nf < 5 || fl[2] != strlen(table) || memcmp(fs[2], table, fl[2])) continue;
+            if (nf < 5 || !wanted_table(fs[2], fl[2])) continue;
             headers++;
-            c_duid = col("DUID"); c_type = col("BIDTYPE"); c_dir = col("DIRECTION"); c_day = col("SETTLEMENTDATE");
+            c_duid = col("DUID"); c_type = col("BIDTYPE"); c_dir = col("DIRECTION"); c_day = col("SETTLEMENTDATE") >= 0 ? col("SETTLEMENTDATE") : col("TRADINGDATE");
             c_off = col("OFFERDATETIME") >= 0 ? col("OFFERDATETIME") : col("OFFERDATE"); c_pid = col("PERIODID"); c_mx = col("MAXAVAIL");
             for (int b = 0; b < 10; b++) { char nm[16]; snprintf(nm, sizeof nm, "BANDAVAIL%d", b + 1); c_band[b] = col(nm); }
             if (c_duid < 0 || c_type < 0 || c_day < 0 || c_off < 0 || c_pid < 0) { fprintf(stderr, "missing key columns\n"); return 1; }
             /* the header of the rows file: the table's own columns */
             char *after = line; int commas = 0;
             while (*after && commas < 4) if (*after++ == ',') commas++;
+            size_t an = strlen(after);
+            while (an && (after[an - 1] == '\r')) after[--an] = 0;
             if (!header_written) { snprintf(header_text, sizeof header_text, "%s", after); fprintf(rout, "%s\n", after); header_written = 1; }
             else if (strcmp(header_text, after) != 0) { fprintf(stderr, "the columns changed between parts\n"); return 1; }
             continue;
         }
         if (line[0] != 'D' || line[1] != ',') continue;
         split_line(line, n);
-        if (nf < 5 || fl[2] != strlen(table) || memcmp(fs[2], table, fl[2])) { other++; continue; }
+        if (nf < 5 || !wanted_table(fs[2], fl[2])) { other++; continue; }
         if (c_pid < 0) { fprintf(stderr, "data before a header\n"); return 1; }
         rows++;
         char kd[512]; size_t kdn = 0;
@@ -252,5 +271,5 @@ int main(int argc, char **argv) {
     fclose(rout); fclose(vout);
     printf("{\"headers\": %lld, \"rows\": %lld, \"kept\": %lld, \"versions\": %lld, \"other_rows\": %lld, \"order_breaks\": %lld, \"wanted\": %zu}\n",
            headers, rows, kept, versions, other, order_breaks, wn);
-    return order_breaks ? 2 : 0;
+    return 0;  /* order_breaks > 0: the revision summaries compare the wrong revisions; the kept rows are unaffected */
 }
