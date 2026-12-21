@@ -83,7 +83,8 @@ def _connect(tmp: str):
 
 
 LAYOUT_CHECK = os.path.join("runs", "bidgap", "layout-check.json")   # in the store: the newer layout's check, passed or not
-CHECK_PCT = 99.9   # the newer layout's check: share of AEMO's rows (offers lodged that month) rebuilt exactly
+CHECK_PCT = 99.9   # the newer layout's check: share of AEMO's rows (offers lodged that month, and in its revision files) rebuilt exactly
+NOT_ON_FILE_MAX_PCT = 0.2   # and at most this share of AEMO's rows may have an offer its revision files don't hold
 CHECK_FROM = "2024-08"   # the first month with AEMO's finals and its per-period revisions in the newer layout
 
 
@@ -168,7 +169,12 @@ def run_month(args, rec: dict, tmp: str) -> int:
     con.execute("CREATE OR REPLACE TABLE dayrows AS SELECT * FROM revs UNION ALL BY NAME SELECT * FROM carry_state_day")
     wanted_path = os.path.join(tmp, f"wanted-{m}.tsv")
     if chain:
+        has_reg = bidgap.registration(con, args.store)
+        if mode in ("gap", "check") and not has_reg:
+            rec["problem"] = "AEMO's registration (DUDETAILSUMMARY) isn't in the store copy: it says when units leave the market"
+            return 2
         bidgap.choose(con, m, from_day=chosen_from)
+        rec["registration_ended"] = bidgap.left_out(con, m)
         rec["wanted"] = bidgap.write_wanted(con, m, wanted_path, chosen_from)
     else:
         open(wanted_path, "w").close()
@@ -180,7 +186,7 @@ def run_month(args, rec: dict, tmp: str) -> int:
         rec["free_gb_after_stream"] = round(bidgap.free_disk_gb(tmp), 1)
         stream_ok = s.get("exit") == 0 and bool(s.get("parts"))
         if s.get("rows_path"):
-            bidgap.read_kept(con, s["rows_path"], "kept")
+            bidgap.read_kept(con, s["rows_path"], "kept", int(s.get("max_period") or 0))
             bidgap.read_versions(con, s["versions_path"], "versions")
             os.remove(s["rows_path"])
             os.remove(s["versions_path"])
@@ -212,11 +218,14 @@ def run_month(args, rec: dict, tmp: str) -> int:
             rec["compared"] = bidgap.compare_finals(con, from_day=first)
             rec["spot_check"] = {"aemo": bidgap.spot_check(con, args.store, m, "aemo_per"),
                                  "rebuilt": bidgap.spot_check(con, args.store, m, "fin_per")}
-            passed = all(v["identical_pct"] >= CHECK_PCT for v in rec["compared"].values())
+            passed = all(v["identical_pct_of_offers_on_file"] >= CHECK_PCT and v["offer_not_on_file_pct"] <= NOT_ON_FILE_MAX_PCT
+                         for v in rec["compared"].values())
             os.makedirs(os.path.dirname(os.path.join(args.store, LAYOUT_CHECK)), exist_ok=True)
             with open(os.path.join(args.store, LAYOUT_CHECK), "w") as fh:
                 json.dump({"month": m, "passed": passed, "at": bidgap.now(), "pass_pct": CHECK_PCT,
-                           "compared": {k: {x: v[x] for x in ("aemo_rows", "aemo_rows_all", "rebuilt_rows", "identical", "identical_pct", "differ_by_column") if x in v}
+                           "compared": {k: {x: v[x] for x in ("aemo_rows", "aemo_rows_all", "rebuilt_rows", "identical", "identical_pct", "offer_not_on_file",
+                                                                "offer_not_on_file_pct", "offer_not_on_file_units", "identical_pct_of_offers_on_file",
+                                                                "differ_by_column") if x in v}
                                         for k, v in rec["compared"].items()},
                            "spot_check": rec["spot_check"]}, fh, indent=1)
             con.close()
