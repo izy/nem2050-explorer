@@ -96,6 +96,9 @@ const objects = {
   // November's 5-minute prices: $100, except on the 5th $15,000 from 16:45 to 17:10 and $500 at 17:15.
   "bids/price/sa/2026-11.json": { built_at: "bp0", region: "SA1", month: "2026-11", first_day: "2026-11-01", days: 30,
     price: arr(30 * 288, (k) => (k >= 4 * 288 + 200 && k <= 4 * 288 + 205 ? 15000 : k === 4 * 288 + 206 ? 500 : 100)) },
+  // Every interval above $300 in SA's 2026 (the same as the month file's 5 November).
+  "summary/spikes/sa/2026.json": { built_at: "sk1", region: "SA1", year: 2026, level: 300, dates: ["2026-11-05"], highest: [15000],
+    intervals: [[[200, 15000], [201, 15000], [202, 15000], [203, 15000], [204, 15000], [205, 15000], [206, 500]]] },
   "bids/price/sa/2026-12.json": { built_at: "bp1", region: "SA1", month: "2026-12", first_day: "2026-12-01", days: 31, price: arr(31 * 288, () => 100) },
   "bids/stats/2026-11.json": { built_at: "bs1", month: "2026-11", ranges: ["Below $0", "$0 to $50", "$50 to $100", "$100 to $300", "$300 to $1,000", "$1,000 to $5,000", "$5,000 and above"],
     first_day: "2026-11-01", days: 30, dispatch_to: "2026-12-01T00:00", offers_to: "2026-12-01T00:00",
@@ -180,7 +183,8 @@ out.calls = {
   prices_daily_two: await call("prices", { region: "sa,vic", from: "2026-10-30", to: "2026-11-02", detail: "daily" }),
   gap_day: await call("day_on_the_grid", { region: "sa", date: "2024-09-05" }),
   mix_5: await call("fuel_mix", { region: "sa", from: "2026-12-17" }),
-  mix_5_all: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 2 }),
+  mix_5_all: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 8 }),
+  mix_5_gap: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 2 }),
   mix_today: await call("fuel_mix", { region: "sa", from: today }),
   mix_daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }),
   mix_monthly_all: await call("fuel_mix", { from: "2026-10", to: "2026-11", detail: "monthly" }),
@@ -497,15 +501,21 @@ class Mcp(unittest.TestCase):
 
     def test_fuel_mix_over_a_period(self):
         a = self.c["mix_5"]["answer"]
-        self.assertEqual((a["detail"], a["pages"], len(a["days"])), ("5min", 1, 1))
+        self.assertEqual((a["detail"], a["pages"], len(a["days"]), a["region_days_on_page"]), ("5min", 1, 1, 1))
         d = a["days"][0]
-        self.assertEqual((d["date"], d["region"], d["output_mw"]["gas"][0], d["output_mw"]["wind"][287], d["charging_mw"][0], d["demand_mw"][220], d["net_imports_mw"][0], len(d["rooftop_solar_mw"])),
-                         ("2026-12-17", "South Australia", 600, 600, -24, 2500, 120, 48))
+        iv = d["intervals"]
+        self.assertEqual((d["date"], d["region"], len(iv), iv[0]["gas"], iv[287]["wind"], iv[0]["charging"], iv[220]["demand"], iv[0]["net_imports"]),
+                         ("2026-12-17", "South Australia", 288, 600, 600, -24, 2500, 120))
+        # One shape: the same rows as day_on_the_grid, rooftop solar given for each 5 minutes of its half-hour.
+        self.assertEqual(iv, self.c["day"]["answer"]["intervals"])
+        self.assertIn("same in each 5 minutes of its half-hour", self.c["mix_5"]["definitions"]["intervals"])
         al = self.c["mix_5_all"]["answer"]
-        self.assertEqual((al["pages"], al["page"], al["next_page"], [x["region"] for x in al["days"]]), (2, 2, None, ["South Australia"]), "all five regions: a day a page")
-        self.assertEqual(len(al["days_without_figures"]), 4)
+        self.assertEqual((al["pages"], al["page"], al["next_page"], [(x["date"], x["region"]) for x in al["days"]]),
+                         (10, 8, 9, [("2026-12-17", "South Australia")]), "all five regions: a region-day a page, by date then region")
+        gp = self.c["mix_5_gap"]["answer"]
+        self.assertEqual((gp["days"], gp["days_without_figures"]), ([], ["2026-12-16 Queensland"]), "a region-day without figures: named, not refused")
         t = self.c["mix_today"]["answer"]["days"][0]
-        self.assertEqual((t["so_far"], len(t["output_mw"]["gas"]), t["output_mw"]["gas"][0], t["output_mw"]["gas"][1]), ("08:20", 100, 700, None), "today: read every other interval")
+        self.assertEqual((t["so_far"], len(t["intervals"]), t["intervals"][0]["gas"], t["intervals"][1]["gas"]), ("08:20", 100, 700, None), "today: read every other interval")
         dl = self.c["mix_daily"]["answer"]
         self.assertEqual((dl["rows_by"], len(dl["rows"]), dl["pages"]), ("day", 30, 1))
         r = dl["rows"][1]
@@ -560,7 +570,8 @@ class Mcp(unittest.TestCase):
         self.assertEqual(set(iv[0]), {"interval_ending", "price", "demand", "net_imports", "coal", "gas", "hydro", "wind", "solar", "battery", "other", "charging", "rooftop"})
         self.assertEqual(max(x["price"] for x in iv), 500)
         self.assertEqual(next(x for x in iv if x["price"] == 500)["interval_ending"], "16:45", "the same interval as the day's highest price")
-        self.assertIn("rooftop solar MW is AEMO's estimate for the half-hour", self.c["day"]["definitions"]["intervals"])
+        self.assertIn("rooftop is AEMO's rooftop solar estimate, MW, which AEMO makes for each half-hour", self.c["day"]["definitions"]["intervals"])
+        self.assertIn("scheduled demand", self.c["day"]["definitions"]["intervals"])
         h = self.c["day_hourly"]["answer"]
         self.assertEqual(len(h["hourly_averages"]), 24, "hourly averages when asked for")
         self.assertNotIn("intervals", h)
@@ -574,7 +585,7 @@ class Mcp(unittest.TestCase):
         self.assertTrue(any("comes later" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
         self.assertEqual(len(t["intervals"]), 100, "only the intervals so far (to 08:20)")
         self.assertEqual(t["intervals"][-1]["interval_ending"], "08:20")
-        self.assertNotIn("rooftop", t["intervals"][0], "no rooftop solar in today's figures yet")
+        self.assertIsNone(t["intervals"][0]["rooftop"], "no rooftop solar in today's figures yet: null, the same keys as any day")
         self.assertEqual(len(self.c["today_hourly"]["answer"]["hourly_averages"]), 9, "hourly: only the hours that have begun (to 08:20)")
 
     def test_a_day_with_aemos_gaps_and_part_of_its_rooftop_estimate(self):
@@ -661,6 +672,9 @@ class Mcp(unittest.TestCase):
         d = a["days"][0]
         self.assertEqual((d["date"], d["region"], d["highest"], d["intervals_above"], d["intervals"][0], d["intervals"][-1]),
                          ("2026-11-05", "South Australia", 15000, 7, ["16:45", 15000], ["17:15", 500]))
+        read = [f["file"] for f in self.c["sp"]["data_version"]["files_read"]]
+        self.assertIn("/data/summary/spikes/sa/2026.json", read)
+        self.assertFalse([f for f in read if "/bids/price/" in f or f.startswith("/data/summary/sa/")], "at $300 or more: the spike file alone, one round of reads")
         lo = self.c["sp_low"]["answer"]
         self.assertEqual((lo["days_above_level"], lo["pages"], lo["page"], [x["date"] for x in lo["days"]][0]), ({"South Australia": 30}, 3, 3, "2026-11-21"), "10 days a page")
         al = self.c["sp_all"]["answer"]
