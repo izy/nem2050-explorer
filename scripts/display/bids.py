@@ -459,7 +459,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
             new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
             if total_before + new_bytes > build.SITE_GUARD_BYTES:
-                raise SystemExit(f"{m}: the public bucket would pass its 5 GB guard; nothing more written")
+                raise SystemExit(f"{m}: the public bucket would pass its {build.SITE_GUARD_BYTES / 1e9:.0f} GB guard; nothing more written")
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
             total_before += new_bytes
