@@ -783,8 +783,7 @@
    "held_back": [
     "C19:wind_1_3_w2022_price_25",
     "C19:wind_1_5_w2014_price_75"
-   ],
-   "note": "C19:wind_1_3_w2019_price_50 moves to stored when this batch is collected"
+   ]
   },
   "batch_p27": {
    "about": "Slider batch P27 (21 December 2026, standard tolerance): carbon prices of $38 and $139 a tonne, where the carbon slider's real-world marks sit (generic ACCUs and EU allowances), and the first nuclear plants at $25 (stored, between the $0 and $50 runs) and $38 (held back)",
@@ -4443,13 +4442,13 @@
   },
   "C19:wind_1_3_w2019_price_50": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "weather": "2019",
     "carbon": 50.0
    },
-   "source": "batch P24"
+   "source": "batch P24, stored once batch P26 was collected"
   },
   "C19:wind_1_5_w2016_price_150": {
    "set": "S1",
