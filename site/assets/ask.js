@@ -58,7 +58,7 @@
       untested: "The explorer doesn't test that yet. The reality check lists the arguments its tests don't cover yet, two from each side.",
       untestedLink: "See what isn't covered yet",
       nocarbon: "CSIRO's settings have no carbon price: they hold fossil fuels to 30% of power instead. That's where the sliders start.",
-      weather: "Name a year: the weather slider has each year from 2011 to 2025. The explorer doesn't rank years as good or bad for wind or sun.",
+      weather: "CSIRO's year, 2011, is already the costliest of the 15 weather years in our runs. The weather slider's Median and Easiest marks show 2012 and 2019; or name a year from 2011 to 2025.",
       target: "The sliders keep CSIRO's rule (fossil fuels make 30% of power) or swap it for a carbon price. Other targets aren't on the sliders.",
       view: "The explorer shows what changes when an assumption changes; it doesn't take sides. Try a change to one of the sliders.",
       hidden: "That slider isn't shown yet: it's still being checked.",
@@ -146,6 +146,8 @@
     ["gwyear", new RegExp(String.raw`${NUM}\s?(?:gw|gigawatts?) (?:a|per|each|every) year`, "g"), (m) => ({ value: num(m[1]) })],
     ["pace", /\b(the recent (pace|rate)|recent (pace|rate)|(the )?2021 to 2025 (average|pace|rate)|as fast as (lately|recently)|today'?s (pace|rate))\b/g, () => ({ value: 31200 })],
     ["nolimit", /\b(no limit|unlimited|no cap|without (a |any )?(limit|cap))\b/g, () => ({})],
+    // "Slow" with no figure: the slowest wind build pace, said back (TEXT.vague), as "cheap" reads as the lowest cost.
+    ["slow", /\b(slow(?:er|est|ly)?|sluggish)\b/g, () => ({ value: 31200 })],
     ["nuc_low", /\b(no extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
     ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
     ["nuc_csiro", /\bcsiro'?s extra cost( for being first)?\b/g, () => ({})],
@@ -251,7 +253,7 @@
         return /^nuc_/.test(k) ? "choice" : null;
       case "tx": return ["times", "change", "csiro", "vague", "level"].includes(k) ? "value" : null;
       case "renewables": return ["change", "end", "times", "csiro", "vague"].includes(k) ? "value" : null;
-      case "wind_cap": return ["gwyear", "pace", "nolimit", "csiro"].includes(k) ? "value" : null;
+      case "wind_cap": return ["gwyear", "pace", "slow", "nolimit", "csiro"].includes(k) ? "value" : null;
       default: return null;
     }
   }
@@ -435,6 +437,10 @@
       const v = pick("wind_cap", "value");
       if (!v) { missing.push("wind_cap"); touched = true; }
       else if (v.kind === "pace") set("wind_cap", 31200);
+      else if (v.kind === "slow") {
+        set("wind_cap", 31200);
+        r.notes.push({ key: "wind_cap", text: TEXT.vague(v.text, "the slowest the slider goes: 1.3 GW a year") });
+      }
       else if (v.kind === "gwyear") {
         const gw = v.value;
         if (gw >= 1.25 && gw <= 1.55) {

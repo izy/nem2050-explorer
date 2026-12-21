@@ -114,6 +114,10 @@ CASES = [
     ("stricter emissions limit", ("reply", "target")),
     ("a looser emissions cap", ("reply", "target")),
     ("a bad wind year", ("reply", "weather")),
+    # The third 48-question check (21 Dec 2026, 12:50 pm).
+    ("slow wind rollout", {"wind_cap": 31200}),
+    ("what if wind farms are built more slowly", {"wind_cap": 31200}),
+    ("a wind drought", ("reply", "weather")),
     ("snowy 2.0 delayed", ("reply", "untested")),
     ("the first nuclear plants cost more", {"nuclear": "high"}),
     # A vague cost word for any slider: its cheapest or dearest end, said back.
