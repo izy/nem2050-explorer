@@ -38,7 +38,7 @@ status.json (when the build ran and the newest complete day), which every page r
 when the data is old.
 
 It reads the private bucket with the read-only key (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) and writes
-only to the public bucket (R2_SITE_ACCESS_KEY_ID, R2_SITE_SECRET_ACCESS_KEY), behind a 5 GB guard.
+only to the public bucket (R2_SITE_ACCESS_KEY_ID, R2_SITE_SECRET_ACCESS_KEY), behind a 40 GB guard.
 Afterwards it lists the public bucket and fails if anything there isn't a file this build makes.
 The log shows counts, dates and sizes only, never AEMO's figures: this repository is public.
 """
@@ -103,7 +103,9 @@ SITE_BUCKET = "nemdata-site"
 # which the development site reads before production's copy; reads fall back to production for everything else.
 # A change to how figures are worked out is built there first and copied to production only after the audit passes.
 DEV_SITE_BUCKET = "nemdata-site-dev"
-SITE_GUARD_BYTES = 5 * 10**9
+# 40 GB: the bid stacks for every day with final bids take the public bucket past 5 GB; R2 storage at that size costs
+# well under US$1 a month.
+SITE_GUARD_BYTES = 40 * 10**9
 SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
@@ -966,7 +968,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in files.items()}
     new_bytes = sum(len(b) for b in blobs.values()) - sum(site_before.get(k, 0) for k in blobs)
     if sum(site_before.values()) + new_bytes > SITE_GUARD_BYTES:
-        raise SystemExit("the public bucket would pass its 5 GB guard; nothing written")
+        raise SystemExit(f"the public bucket would pass its {SITE_GUARD_BYTES / 1e9:.0f} GB guard; nothing written")
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
 
