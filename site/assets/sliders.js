@@ -213,7 +213,8 @@
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured };
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
+    NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -414,6 +415,7 @@
         const msg = !inS0 ? `${which} available yet with ${limits}: still being checked.`
           : bothUntested ? "The wind build pace and weather year sliders aren't available together yet: still being checked."
           : `${which} available yet: still being checked.`;
+        delete el("sl-answer").dataset.cost;
         show("—", untested ? msg
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
@@ -422,6 +424,7 @@
       const avg = base * est.reported / D.base_reported;
       const d = avg - base;
       const pct = (est.reported / D.base_reported - 1) * 100;
+      el("sl-answer").dataset.cost = avg.toFixed(2);  // to the cent, for checking other tools against the page
       show(`$${fmt(avg, 1)}`, Math.abs(d) < 0.05 ? `The same as CSIRO's $${fmt(base, 1)}`
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
         Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
