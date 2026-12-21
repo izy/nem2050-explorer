@@ -1,5 +1,5 @@
 {
- "about": "Real-world marks on the slider page. Each names a record in the reality check (data/assumptions/reality-check.json), by its \"what\", on the mark's card or on source_card, and opens that record's link (or link, here). The label is short; the reason is here. Rule: a mark that names a figure sits only where the slider can reach that exact position, and on the slider's own basis; the page leaves out a mark it cannot reach (scripts/slider_estimate.py shown_marks). A carbon mark waits for a stored run at exactly that price (needs), and adds that price as a stop. A pinned mark names no position: today's solar, wind and battery costs are above the slider's highest 2050 setting. No mark for VNI West: the record has interconnectors at 1.12 times, which this slider can't reach (steps of 0.05) and which isn't on its basis (it scales zone lines and interconnectors together). The AER's 5.88% stays in the card's words: it is for transmission, and before inflation. The weather marks come from our own runs of all 15 years, so they open the weather card.",
+ "about": "Real-world marks on the slider page. Each names a record in the reality check (data/assumptions/reality-check.json), by its \"what\", on the mark's card or on source_card, and opens that record's link (or link, here). The label is short; the reason is here. Rule: a mark that names a figure sits only where the slider can reach that exact position, and on the slider's own basis; the page leaves out a mark it cannot reach (scripts/slider_estimate.py shown_marks). A carbon mark at a price that isn't already a stop waits for a stored run at exactly that price (needs), and then adds that price as a stop. A pinned mark names no position: today's solar, wind and battery costs are above the slider's highest 2050 setting. No mark for VNI West: the record has interconnectors at 1.12 times, which this slider can't reach (steps of 0.05) and which isn't on its basis (it scales zone lines and interconnectors together). The AER's 5.88% stays in the card's words: it is for transmission, and before inflation. The weather marks come from our own runs of all 15 years, so they open the weather card.",
  "marks": [
   {
    "slider": "sl-rate",
@@ -50,12 +50,9 @@
    "slider": "sl-emis",
    "card": "C20",
    "record": "EU emissions allowances, December 2026 contract",
-   "label": "EU $139",
-   "carbon": 139,
-   "needs": [
-    "C20:price_139"
-   ],
-   "why": "EU emissions allowances were about €84 a tonne in mid-December 2026, about $139 at $1.66 a euro (RBA, 11 December). The EU price applies to power stations directly."
+   "label": "EU $140",
+   "carbon": 140,
+   "why": "EU emissions allowances were about €84 a tonne in mid-December 2026, about $140 at $1.672 a euro (RBA, 16 December). The EU price applies to power stations directly."
   },
   {
    "slider": "sl-nuc",
