@@ -483,7 +483,12 @@ class Mcp(unittest.TestCase):
         self.assertEqual((a["interconnectors"], a["detail"], a["pages"], [(d["date"], d["interconnector"], d["from"], d["to"]) for d in a["days"]]),
                          (["v-sa"], "5min", 1, [("2026-12-16", "v-sa", "Victoria", "South Australia"), ("2026-12-17", "v-sa", "Victoria", "South Australia")]))
         d = a["days"][1]
-        self.assertEqual((d["flow"][0], d["flow"][287], d["export_limit"][0], d["import_limit"][0], d["price_from"][0], d["price_to"][0], len(d["flow"])), (300, -200, 300, -500, 90, 110, 288))
+        iv = d["intervals"]
+        self.assertEqual((iv[0]["flow"], iv[287]["flow"], iv[0]["export_limit"], iv[0]["import_limit"], iv[0]["price_from"], iv[0]["price_to"], len(iv)), (300, -200, 300, -500, 90, 110, 288))
+        self.assertEqual(a["link_days_on_page"], 2)
+        # One shape: the same rows as power_flows for the same day.
+        self.assertEqual(iv, self.c["flows"]["answer"]["intervals"])
+        self.assertIn("The same rows as power_flows", self.c["fl_5"]["definitions"]["intervals"])
         self.assertEqual(self.c["fl_5_all"]["answer"]["interconnectors"], ["v-sa"], "all: every interconnector on hand")
         rows = self.c["fl_daily"]["answer"]["rows"]
         for row, k in zip(rows, ("flows_held", "flows")):

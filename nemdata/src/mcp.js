@@ -55,10 +55,11 @@ export const RELEASES = [
   ["1.11.0", "2026-12-21", "price_spikes pages filled to about 60 KB; interconnector_flows and power_flows take common names (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect) and name each interconnector; who_set_the_price detail: fuels (a year of all regions on one page); fuel_detail (AEMO's words for units outside the main fuel groups) in search, unit_bids, unit_history, rank_units, bid_stack and who_set_the_price; bid_stack says its targets cover only units that bid"],
   ["1.11.1", "2026-12-21", "who_set_the_price detail: fuels gives each fuel's share and average price offered (share by hour stays with detail: monthly), so a year of all regions is about 40 KB"],
   ["1.11.2", "2026-12-21", "unit_bids gives the unit's fuel group from the unit list, so a unit regrouped from AEMO's registration list shows its group in every month"],
-  ["1.11.3", "2026-12-21", "page below 1 refused in every tool; months AEMO hasn't published price setters for said as not published yet, with the newest month held; one set of fuel names in every tool (coal, gas, hydro, wind, solar, battery, other, rooftop) and setter_kinds saying which price-setter groups are fuels, an interconnector, charging and pumping or other loads; interconnector_flows names its figures by the two regions as power_flows does (hours_VIC1_to_SA1 and so on), and every flow answer says the link's direction; whats_been_built uses the same kind names and pages its units (150 a page) instead of stopping at 150"],
+  ["1.11.3", "2026-12-21", "page below 1 refused in every tool; months AEMO hasn't published price setters for said as not published yet, with the newest month held; one set of fuel names in every tool (coal, gas, hydro, wind, solar, battery, other, rooftop) and setter_kinds saying which price-setter groups are fuels, an interconnector, charging and pumping or other loads; interconnector_flows names its figures by the two regions as power_flows does (renamed in its daily and monthly rows, with <from> and <to> the link's two regions as AEMO counts it, for Heywood VIC1 and SA1: hours_towards_to became hours_<from>_to_<to> and hours_towards_from hours_<to>_to_<from>; mwh_towards_to and mwh_towards_from became mwh_<from>_to_<to> and mwh_<to>_to_<from>; largest_mw_towards_to and largest_mw_towards_from became largest_flow_mw.<from>_to_<to> and largest_flow_mw.<to>_to_<from>; hours_at_limit_towards_to and hours_at_limit_towards_from became hours_at_a_limit.towards_<to> and hours_at_a_limit.towards_<from>; hours_held_towards_to and hours_held_towards_from became hours_held_by_a_limit.towards_<to> and hours_held_by_a_limit.towards_<from>), and every flow answer says the link's direction (a new field, direction); whats_been_built uses the same kind names and pages its units (150 a page) instead of stopping at 150"],
   ["1.12.0", "2026-12-22", "fuel_mix at 5-minute detail gives the same rows as day_on_the_grid (a row per interval: price, demand, net imports, each fuel, charging, rooftop solar for its half-hour), one region-day a page; day_on_the_grid always gives the rooftop key (null where AEMO has no estimate yet); demand is described as AEMO's scheduled demand in both; price_spikes at $300 or more reads the yearly spike files, one round of reads"],
   ["1.12.1", "2026-12-22", "bid_stack and unit_bids say days from March 2021 to July 2024 are being rebuilt from AEMO's bid revisions (not just that they are missing)"],
   ["1.12.2", "2026-12-22", "Wording: fuel_mix's daily and monthly demand figures are described as scheduled demand (they always were; they were called operational demand); price_spikes' description gives its real page size and its limit of 25 region-years an answer"],
+  ["1.12.3", "2026-12-22", "interconnector_flows at 5-minute detail gives power_flows' rows (a row per interval: flow, both limits, the price at each end), two interconnector-days a page, in place of a list per figure; prices' description says which interval each value is (the first ends 00:05)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -403,7 +404,8 @@ const PRICE_DEFS = {
 
 tool("prices", "Wholesale prices",
   "Wholesale electricity prices over any period, for one region, several or all five at once (the default). Full detail by default: "
-  + "every 5-minute regional price, a day for each region at a time, paged (the first page in full, how many pages there are, and the page "
+  + "every 5-minute regional price as a list for each day in time order (the first value is the 5 minutes ending 00:05, the 288th the 5 minutes "
+  + "ending 24:00, NEM time), a day for each region at a time, paged (the first page in full, how many pages there are, and the page "
   + "to ask for next), with AEMO's half-hourly trading price as well before 1 October 2021. detail: daily or monthly gives a row for each day "
   + "or month and region, and each region's whole period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
   + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0. From July 2009 to the newest "
@@ -955,6 +957,16 @@ tool("fuel_mix", "Fuel mix over a period",
     };
   });
 
+// An interconnector-day's 5-minute rows, the one shape power_flows and interconnector_flows give: the flow, its two limits
+// and the price at each end. `upto`: today's intervals so far.
+function flowRows(d, upto) {
+  const v = (a, i) => (a && a[i] != null ? a[i] : null);
+  const rows = [];
+  for (let i = 0; i < upto; i++) rows.push({ interval_ending: ending(i), flow: v(d.flow, i), export_limit: v(d.export_limit, i), import_limit: v(d.import_limit, i), price_from: v(d.price_from, i), price_to: v(d.price_to, i) });
+  return rows;
+}
+const FLOW_ROW_DEFINITION = "every 5-minute interval, a row each, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh; null where AEMO's records have no figure";
+
 tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
   + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures.",
@@ -995,8 +1007,7 @@ tool("power_flows", "Power flows between regions",
         hours.push({ hour_ending: ending(h * 12 + 11), flow: s(f), export_limit: s(d.export_limit), import_limit: s(d.import_limit), price_from: s(d.price_from), price_to: s(d.price_to) });
       }
     } else {
-      const v = (a, i) => (a && a[i] != null ? a[i] : null);
-      for (let i = 0; i < upto; i++) intervals.push({ interval_ending: ending(i), flow: v(f, i), export_limit: v(d.export_limit, i), import_limit: v(d.import_limit, i), price_from: v(d.price_from, i), price_to: v(d.price_to, i) });
+      intervals.push(...flowRows(d, upto));
     }
     return {
       answer: { interconnector: key, from, to, direction: directionOf(d.from, d.to), date, live_so_far: live ? `to ${ending(lastWith(f))}, as AEMO first publishes it` : false,
@@ -1013,7 +1024,7 @@ tool("power_flows", "Power flows between regions",
         hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
         hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
         hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit); with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
-        ...(hourly(args) ? { hourly_averages: "average in each hour" } : { intervals: "every 5-minute interval, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh; null where AEMO's records have no figure" }),
+        ...(hourly(args) ? { hourly_averages: "average in each hour" } : { intervals: FLOW_ROW_DEFINITION }),
       },
       page: `${SITE_URL}/links#${key}/${date}`,
     };
@@ -1029,7 +1040,7 @@ const linkNamed = (links, w) => {
   return Object.keys(links).find((k) => k === want || String(links[k].id || "").toLowerCase() === want || LINK_NAMES[want] === k);
 };
 const linkChoices = (links) => Object.keys(links).sort().map((k) => (LINK_LABELS[k] ? `${k} (${LINK_LABELS[k]})` : k)).join(", ");
-export const FLOW_LINK_DAYS_PER_PAGE = 6;  // interconnector-days of 5-minute flows a page holds (about 60 KB)
+export const FLOW_LINK_DAYS_PER_PAGE = 2;  // interconnector-days of 5-minute rows a page holds (288 rows each, about 60 KB)
 export const FLOW_ROWS_PER_PAGE = 144;     // daily or monthly rows a page holds
 const FLOW_FILES = 25;                     // yearly interconnector files a page of rows, or a whole period, reads at most
 const FLOW_COLS = ["intervals", "to_intervals", "from_intervals", "still_intervals", "mwh_to", "mwh_from", "max_to", "max_from",
@@ -1114,43 +1125,38 @@ tool("interconnector_flows", "Interconnector flows over a period",
     };
 
     if (detail === "5min") {
+      // Interconnector-days by date, then interconnector, FLOW_LINK_DAYS_PER_PAGE a page: the same rows as power_flows.
       const days = wantToday ? [...dates, today] : dates;
       if (!days.length) throw none();
-      const per = Math.max(1, Math.floor(FLOW_LINK_DAYS_PER_PAGE / keys.length)), pages = Math.max(1, Math.ceil(days.length / per));
+      const items = days.flatMap((d) => keys.filter((k) => d === today || has(k, d)).map((k) => [d, k]));
+      const per = FLOW_LINK_DAYS_PER_PAGE, pages = Math.max(1, Math.ceil(items.length / per));
       checkPage(pages);
-      const mine = days.slice((page - 1) * per, page * per);
+      const mine = items.slice((page - 1) * per, page * per);
       const files = {};
-      await Promise.all(mine.flatMap((d) => keys.filter((k) => d === today || has(k, d)).map(async (k) => {
+      await Promise.all(mine.map(async ([d, k]) => {
         files[`${k}/${d}`] = await read(env, d === today ? `live/link/${k}/${d}.json` : `link/${k}/${d}.json`, seen);
-      })));
+      }));
       const blocks = [], lacking = [];
-      for (const d of mine) {
-        for (const k of keys) {
-          const f = files[`${k}/${d}`];
-          const live = d === today, cut = f && f.flow ? (live ? lastWith(f.flow) + 1 : f.flow.length) : 0;
-          if (!f || cut <= 0) { if (!live && has(k, d)) lacking.push(`${d} ${k}`); continue; }
-          const part = (a) => (a ? a.slice(0, cut) : null);
-          blocks.push({ date: d, interconnector: k, ...(LINK_LABELS[k] ? { name: LINK_LABELS[k] } : {}), from: REGIONS[RID[f.from]] || f.from, to: REGIONS[RID[f.to]] || f.to,
-            direction: directionOf(f.from, f.to), ...(live ? { so_far: ending(cut - 1) } : {}),
-            flow: part(f.flow), export_limit: part(f.export_limit), import_limit: part(f.import_limit), price_from: part(f.price_from), price_to: part(f.price_to),
-            ...(f.notes && f.notes.length ? { notes: f.notes } : {}) });
-        }
+      for (const [d, k] of mine) {
+        const f = files[`${k}/${d}`];
+        const live = d === today, cut = f && f.flow ? (live ? lastWith(f.flow) + 1 : f.flow.length) : 0;
+        if (!f || cut <= 0) { if (!live) lacking.push(`${d} ${k}`); continue; }
+        blocks.push({ date: d, interconnector: k, ...(LINK_LABELS[k] ? { name: LINK_LABELS[k] } : {}), from: REGIONS[RID[f.from]] || f.from, to: REGIONS[RID[f.to]] || f.to,
+          direction: directionOf(f.from, f.to), ...(live ? { so_far: ending(cut - 1) } : {}), intervals: flowRows(f, cut),
+          ...(f.notes && f.notes.length ? { notes: f.notes } : {}) });
       }
-      if (!blocks.length && !lacking.length) throw none();
+      if (!blocks.length && !lacking.length && pages === 1) throw none();
       return {
         answer: { ...common, from: days[0], to: days[days.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
-          first_interval_ending: "00:05", interval_minutes: 5, days: blocks, ...(lacking.length ? { days_without_figures: lacking } : {}) },
+          link_days_on_page: mine.length, days: blocks, ...(lacking.length ? { days_without_figures: lacking } : {}) },
         definitions: { ...defs,
-          days: "a day for each interconnector on this page, by date then interconnector",
-          first_interval_ending: "the end of the first 5-minute interval of each day (NEM time); [0] is the 5 minutes ending 00:05 and [287] the 5 minutes ending 24:00",
-          flow: "AEMO's dispatch target for the interconnector, MW, every 5-minute interval: above zero from the day's from region to its to region (direction says which), below zero the other way; from AEMO's physical run during an intervention",
+          days: `this page's interconnector-days, by date then interconnector (${FLOW_LINK_DAYS_PER_PAGE} a page)`,
+          link_days_on_page: "how many interconnector-days this page covers",
+          intervals: FLOW_ROW_DEFINITION + ". flow is AEMO's dispatch target for the interconnector: above zero from the day's from region to its to region (direction says which), below zero the other way, from AEMO's physical run during an intervention; export_limit is the most AEMO's dispatch would let flow from the from region to the to region, import_limit the most the other way (below zero); price_from and price_to are the prices in the from and to regions. The same rows as power_flows",
           direction: "which way the link's figures run: above zero from its first region to its second, as AEMO counts it",
-          export_limit: "the most AEMO's dispatch would let flow from the from region to the to region, MW, every 5-minute interval",
-          import_limit: "the most the other way, MW, as a number below zero, every 5-minute interval",
-          price_from: "price in the from region, $/MWh, every 5-minute interval", price_to: "price in the to region, $/MWh, every 5-minute interval",
           so_far: "today only: the latest 5-minute interval with a flow, from the live figures as AEMO first publishes them",
-          notes: "AEMO's own gaps on that day", days_without_figures: "days in the period with no figures on hand for an interconnector (AEMO's own records lack them)" },
-        page: `${SITE_URL}/links#${keys[0]}/${days[days.length - 1]}`,
+          notes: "AEMO's own gaps on that day", days_without_figures: "interconnector-days on this page with no figures on hand (AEMO's own records lack them)" },
+        page: `${SITE_URL}/links#${(mine[0] || [null, keys[0]])[1]}/${(mine[0] || [days[days.length - 1]])[0]}`,
       };
     }
 
