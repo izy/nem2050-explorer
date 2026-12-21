@@ -76,7 +76,8 @@ def cmd_pull(a) -> int:
     months = months_for(a)
     got = r2.pull(env_bucket("R2"), a.store, months,
                   prefixes=("coverage/", "manifest/", "raw/manifest/"), data=not a.no_data,
-                  always=tuple(a.also or ()), data_tables=tuple(a.data_table or ()))
+                  always=tuple(a.also or ()), data_tables=tuple(a.data_table or ()),
+                  snapshot_tables=tuple(a.snapshot_table or ()))
     write_out(a.out, {"objects": len(got.listing), "bytes": sum(got.listing.values()), "placeholders": got.placeholders,
                       "downloaded": len(got.downloaded), "months": sorted(months) if months else "all"})
     return 0
@@ -328,6 +329,7 @@ def main(argv=None) -> int:
     c.add_argument("--all-months", action="store_true")
     c.add_argument("--no-data", action="store_true", help="no data placeholders (the perishable step)")
     c.add_argument("--also", action="append", help="also copy down every file under this prefix (the bid gap's carry); repeatable")
+    c.add_argument("--snapshot-table", action="append", help="a real copy of this standing table's newest snapshot; repeatable")
     c.add_argument("--data-table", action="append", help="real copies of this table's data files for the months pulled; repeatable")
     c.add_argument("--out", default="")
     c = sub.add_parser("push")

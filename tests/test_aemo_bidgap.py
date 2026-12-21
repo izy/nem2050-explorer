@@ -1,5 +1,6 @@
 """Rebuilding final bids from AEMO's bid revisions, and the slim rebid record (scripts/aemo/bidgap.py), on a fake
-archive checked against a plain reference of the rule: a seed month and a validate month that have AEMO's final
+archive checked against a plain reference of the rule (revisions replaced before 8 am, whose kept periods look like
+half-hours, and a unit whose registration ends, included): a seed month and a validate month that have AEMO's final
 tables, then a gap month (once half-hourly, once five-minute, which also covers a half-hourly offer carried into
 five-minute days)."""
 import json
@@ -47,6 +48,7 @@ class World:
     def __init__(self, five_min_from: date):
         self.five = five_min_from
         self.v = []
+        self.ended = {}   # units whose registration ends: AEMO's finals stop before that day
 
     def periods(self, d):
         return 288 if d >= self.five else 48
@@ -90,7 +92,7 @@ class World:
                 if first <= d <= last:
                     for p in range(1, 289):
                         r = {"DUID": duid, "BIDTYPE": bt, "TRADINGDATE": d.strftime(TS), "OFFERDATETIME": offer.strftime(TS), "PERIODID": p,
-                             "MAXAVAIL": mw(p), "FIXEDLOAD": 0, "RAMPUPRATE": 3, "RAMPDOWNRATE": 3, "ENABLEMENTMIN": 0, "ENABLEMENTMAX": 0,
+                             "MAXAVAIL": mw(p), "FIXEDLOAD": "", "RAMPUPRATE": 3, "RAMPDOWNRATE": 3, "ENABLEMENTMIN": 0, "ENABLEMENTMAX": 0,
                              "LOWBREAKPOINT": 0, "HIGHBREAKPOINT": 0, "PASAAVAILABILITY": mw(p)}
                         r.update({f"BANDAVAIL{i}": (mw(p) if i == 1 else 0) for i in range(1, 11)})
                         new.append(r)
@@ -113,6 +115,8 @@ class World:
         d = first
         while d <= last:
             for duid, bt in self.keys():
+                if duid in self.ended and d >= self.ended[duid]:
+                    continue
                 for i in range(1, 289):
                     v = self.in_force(duid, bt, d, i)
                     if v is None:
@@ -153,6 +157,8 @@ def make_world(five: date) -> World:
         prev = datetime(d.year, d.month, d.day) - timedelta(hours=12)
         # U1 bids every day and rebids most days: once mid-morning, once a second outside the 5 pm interval's gate.
         w.add("U1", "ENERGY", d, prev, "DAILY", lambda p, k=d.day: 100 + k)
+        if d.day % 4 == 0:   # replaced before 8 am: every period the first offer is used for is 48 or less
+            w.add("U1", "ENERGY", d, datetime(d.year, d.month, d.day, 6, 28), "EARLY REBID", lambda p, k=d.day: 30 + k + (p % 5))
         if d.day % 3:
             w.add("U1", "ENERGY", d, datetime(d.year, d.month, d.day, 10, 28), "PLANT TRIP", lambda p, k=d.day: 50 + k + (p % 7))
             lag = bidgap.LAG_5MS if d >= five else bidgap.LAG_BEFORE_5MS
@@ -164,8 +170,19 @@ def make_world(five: date) -> World:
         # U3, an FCAS offer, starts on 14 February.
         if d >= date(2021, 2, 14):
             w.add("U3", "RAISE6SEC", d, prev + timedelta(hours=1), "DAILY", lambda p: 5)
+        # U4 bids every day, but its registration ends on 20 March: its offers after that don't count.
+        w.add("U4", "ENERGY", d, prev, "DAILY", lambda p, k=d.day: 40 + (p + k) % 9)
         d += timedelta(days=1)
+    w.ended["U4"] = date(2021, 3, 20)
     return w
+
+
+def write_registration(st):
+    d = os.path.join(st, "parquet", "DUDETAILSUMMARY", "version=7", "snapshot=2026-11")
+    os.makedirs(d, exist_ok=True)
+    duckdb.connect().execute(f"""COPY (SELECT * FROM (VALUES ('U1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'), ('U3', TIMESTAMP '2021-02-14', TIMESTAMP '2999-12-31'),
+        ('U4', TIMESTAMP '2000-01-01', TIMESTAMP '2021-02-01'), ('U4', TIMESTAMP '2021-02-01', TIMESTAMP '2021-03-20')) t(DUID, START_DATE, END_DATE))
+        TO '{d}/data.parquet' (FORMAT parquet)""")   # U2 isn't listed: kept
 
 
 class Archive:
@@ -177,6 +194,17 @@ class Archive:
     def files(self, month):
         if month not in self.cache:
             self.cache[month] = self.w.files(month, month in self.finals)
+            if month == "2021-03" and month in self.finals:
+                # An offer in AEMO's finals that its revision files don't hold: U1's from 3:45 am at the end of the 20th's trading day.
+                n, out = 0, []
+                for line in self.cache[month]["BIDPEROFFER_D"].decode().split("\n"):
+                    f = line.split(",")
+                    if line.startswith("D,") and f[5] == "U1" and '"2021/03/20 00:00:00"' == f[4] and int(f[-2].strip('"')[11:16].replace(":", "")) in (345, 350, 355, 400):
+                        f[8] = '"2021/03/21 03:30:00"'
+                        n += 1
+                    out.append(",".join(f))
+                assert n == 4, n
+                self.cache[month]["BIDPEROFFER_D"] = "\n".join(out).encode()
         return self.cache[month]
 
     def find_sources(self, month, tables, fetch, fetch_range=None):
@@ -228,6 +256,7 @@ class BidGapChain(unittest.TestCase):
         st, carry, tmp = (os.path.join(work, x) for x in ("store", "carry", "tmp"))
         for x in (st, tmp):
             os.makedirs(x)
+        write_registration(st)
         recs = {}
         # The newer layout's check stands in on March 2021 (served with finals for it), before any gap month is written.
         self.patch_check()
@@ -237,7 +266,8 @@ class BidGapChain(unittest.TestCase):
         recs["check"] = json.load(open(path))
         self.assertEqual(code, 0, recs["check"].get("problem"))
         self.assertTrue(json.load(open(os.path.join(st, "runs", "bidgap", "layout-check.json")))["passed"])
-        self.assertEqual(os.listdir(os.path.join(st)), ["runs"], "the check writes nothing but its own result")
+        self.assertEqual((sorted(os.listdir(st)), os.listdir(os.path.join(st, "parquet"))), (["parquet", "runs"], ["DUDETAILSUMMARY"]),
+                         "the check writes nothing but its own result")
         for m in ("2021-01", "2021-02", "2021-03"):
             path = os.path.join(work, f"{m}.json")
             code = aemo_bidgap.main(["month", "--month", m, "--store", st, "--carry", carry, "--program", self.program,
@@ -249,7 +279,11 @@ class BidGapChain(unittest.TestCase):
     def check_gap(self, world, st, recs):
         self.assertEqual([recs[m]["mode"] for m in ("check", "2021-01", "2021-02", "2021-03")], ["check", "seed", "validate", "gap"])
         chk = recs["check"]["compared"]["per_interval"]
-        self.assertEqual(chk["identical_pct"], 100.0, chk)
+        self.assertEqual((chk["identical_pct_of_offers_on_file"], chk["offer_not_on_file"], chk["offer_not_on_file_units"]), (100.0, 4, {"U1": 4}), chk)
+        self.assertEqual(chk["aemo_rows"] - chk["identical"], 4, "an offer AEMO's revisions don't hold is counted apart, and still not identical")
+        self.assertEqual(chk["rebuilt_rows"], chk["aemo_rows"], "nothing carried past the end of a registration")
+        self.assertEqual(recs["2021-03"]["registration_ended"], {"units": 1, "first_day_and_days": {"U4": ["2021-03-20", 12]}, "units_not_in_registration": 1})
+        self.assertEqual([recs[m]["stream"]["max_period"] for m in ("check", "2021-03")], [288, 288])
         self.assertLess(chk["aemo_rows"], chk["aemo_rows_all"], "only offers lodged for that month (U2's, from January, left out)")
         self.assertIn("skipped", recs["2021-03"]["spot_check"], "no price setters in the store copy: said, not failed")
         cmp = recs["2021-02"]["compared"]
@@ -268,7 +302,7 @@ class BidGapChain(unittest.TestCase):
         bad = [(k, got[k], want[k]) for k in want if (got[k][0], float(got[k][1]), float(got[k][2]), int(got[k][3])) != want[k]]
         self.assertEqual(bad[:5], [])
         days = con.execute(f"SELECT count(*), count(DISTINCT DUID) FROM read_parquet('{st}/parquet/BIDDAYOFFER_D/*/month=2021-03/*.parquet')").fetchone()
-        self.assertEqual(days, (31 * 3, 3))
+        self.assertEqual(days, (31 * 3 + 19, 4))
         # The rebid record: every revision of the month, each with its availability summary (the first day's from the carry).
         rev = con.execute(f"""SELECT count(*), count(PERIODS), count(*) FILTER (WHERE REBIDEXPLANATION = 'PLANT TRIP' AND INTERVALS_CHANGED > 0)
             FROM read_parquet('{st}/parquet/BIDREVISIONS/*/month=2021-03/*.parquet')""").fetchone()
@@ -317,7 +351,8 @@ class SpotCheck(unittest.TestCase):
         for t, sql in (("PRICESETTER", """SELECT * FROM (VALUES ('SA1', 'U1', TIMESTAMP '2021-03-02 18:30:00', 3, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0),
                                                          ('SA1', 'U2', TIMESTAMP '2021-03-02 18:30:00', 2, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0),
                                                          ('SA1', 'U1', TIMESTAMP '2021-03-02 18:35:00', 3, 80.0, 82.0, 'Energy', 'DISPATCH', 1.0))
-                                              t(REGIONID, UNIT, PERIODID, BANDNO, RRNBANDPRICE, PRICE, MARKET, RUNTYPE, INCREASE)"""),
+                                              t(REGIONID, UNIT, PERIODID, BANDNO, RRNBANDPRICE, PRICE, MARKET, RUNTYPE, INCREASE), (SELECT 'ENOF' AS DISPATCHEDMARKET)
+                                      UNION ALL SELECT 'SA1', 'U1', TIMESTAMP '2021-03-02 18:30:00', 7, 1.0, 82.0, 'Energy', 'DISPATCH', 1.0, 'R5RE'"""),
                        ("DISPATCHLOAD", """SELECT * FROM (VALUES (TIMESTAMP '2021-03-02 18:30:00', 'U1', 0, 150.0), (TIMESTAMP '2021-03-02 18:30:00', 'U2', 0, 50.0))
                                                t(SETTLEMENTDATE, DUID, INTERVENTION, TOTALCLEARED)""")):
             d = os.path.join(st, "parquet", t, "version=1", "month=2021-03")
@@ -329,7 +364,7 @@ class SpotCheck(unittest.TestCase):
         out = bidgap.spot_check(con, st, "2021-03", "per")
         # U1: 150 MW fills bands 1 (100) and 3 (50 of 100): it ends in band 3, the price setter's. U2: 50 MW ends in band 1, not 2 (0 MW).
         self.assertEqual((out["setters_sampled"], out["with_rebuilt_offer"], out["with_target"], out["fill_ends_in_band"], out["band_has_mw"]),
-                         (2, 2, 2, 1, 1), "18:35 is not a sampled time")
+                         (2, 2, 2, 1, 1), "18:35 is not a sampled time; a frequency-service offer isn't an energy offer")
         self.assertEqual(out["fill_ends_in_band_pct"], 50.0)
         self.assertIn("skipped", bidgap.spot_check(con, st, "2021-04", "per"))
 
