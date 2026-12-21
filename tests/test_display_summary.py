@@ -41,6 +41,13 @@ def make(tmp: str):
                                    "below_0": [None, 2, None], "at_or_below_0": [None, 3, None]})
     put("price/nsw/2009-07.json", {"first_day": "2009-07-01", "days": 2, "avg5": [40.0, 41.0], "weighted": [42.0, 43.0],
                                    "max5": [90.0, 91.0], "min5": [10.0, 11.0], "energy": [1.0, 1.0]})
+    # Interconnector days, as in the MCP server's tests: 300 MW towards SA for 12 hours (at the 300 MW limit for 6), then
+    # 200 MW back; and a day with the limit towards SA below zero for 8 hours (held towards Vic) and a tiny flow and a zero.
+    put("link/v-sa/2025-07-01.json", {"from": "VIC1", "to": "SA1", "flow": [300.0] * 144 + [-200.0] * 144,
+                                      "export_limit": [300.0] * 72 + [600.0] * 216, "import_limit": [-500.0] * 288})
+    put("link/v-sa/2025-07-02.json", {"from": "VIC1", "to": "SA1", "flow": [100.0] * 48 + [-150.0] * 96 + [0.3, 0.0] + [-50.0] * 142,
+                                      "export_limit": [100.0] * 48 + [-150.0] * 96 + [600.0, 0.0] + [600.0] * 142, "import_limit": [-500.0] * 288})
+    put("link/v-sa/2025-07-03.json", {"from": "VIC1", "to": "SA1", "flow": [50.0] * 288})
     return r2.LocalBucket(raw), site
 
 
@@ -60,9 +67,22 @@ class Summaries(unittest.TestCase):
         for k in self.site.list("summary/"):
             self.assertRegex(k, build.SITE_KEYS)
         self.assertEqual(self.rec["years"], [2009, 2025])
-        self.assertEqual(self.rec["files"], 2, "only regions with files")
+        self.assertEqual(self.rec["files"], 3, "only regions and interconnectors with files")
+        self.assertEqual(self.rec["link_files"], 1)
         for k in self.site.list("monthly/"):
             self.assertRegex(k, build.SITE_KEYS)
+
+    def test_an_interconnectors_year(self):
+        y = json.loads(self.site.get_bytes("summary/link/v-sa/2025.json"))
+        self.assertEqual((y["from"], y["to"], y["dates"]), ("VIC1", "SA1", ["2025-07-01", "2025-07-02", "2025-07-03"]))
+        day = lambda i: {c: y[c][i] for c in summary.LINK_COLS}  # noqa: E731
+        self.assertEqual(day(0), {"intervals": 288, "to_intervals": 144, "from_intervals": 144, "still_intervals": 0, "mwh_to": 3600, "mwh_from": 2400,
+                                  "max_to": 300, "max_from": 200, "at_limit_to": 72, "at_limit_from": 0, "held_to": 0, "held_from": 0})
+        self.assertEqual(day(1), {"intervals": 288, "to_intervals": 49, "from_intervals": 238, "still_intervals": 1, "mwh_to": 400.0, "mwh_from": 1791.7,
+                                  "max_to": 100, "max_from": 150, "at_limit_to": 48, "at_limit_from": 0, "held_to": 0, "held_from": 96},
+                         "as power_flows counts the same day: 4 hours at the limit towards SA, 8 held towards Vic, a zero counted once")
+        self.assertEqual((y["at_limit_to"][2], y["held_from"][2], y["mwh_to"][2]), (None, None, 1200), "no limits in the file: null, not zero")
+        self.assertIn("power_flows", y["method"])
 
     def test_the_monthly_file(self):
         rec = summary.write_monthly(self.site, None)

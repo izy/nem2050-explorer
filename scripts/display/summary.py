@@ -13,6 +13,9 @@ file a year instead of hundreds of day files. Built from the data site's own fil
       intervals with output figures, and mwh: the energy from each fuel over those intervals, charging
       (batteries charging and pumped hydro pumping, as a positive number) and net_imports (below zero: sent
       out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day.
+  summary/link/<interconnector>/<year>.json, a value per day from link/<interconnector>/<day>.json (from July 2009),
+    counted as the MCP server's power_flows counts a day: the intervals with power flowing each way and with none,
+    the energy and largest flow each way, and the intervals at a limit or held by one, each way.
   A day with only one of the two sources has nulls for the other's figures. "caps" lists the market price cap from each
   date it took effect, so a page can count prices at the cap in any part of a day.
 
@@ -48,6 +51,48 @@ METHOD = (
     "shares are of the intervals with both unit output and rooftop solar); AEMO's gaps are listed in index.json. Null: no "
     "figure for that day.")
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
+LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES, DISPATCHPRICE"
+LINK_METHOD = (
+    "A value per day for each interconnector, from the data site's link files (from July 2009), counted as the MCP server's "
+    "power_flows counts a day. intervals: 5-minute intervals with a flow figure (AEMO's dispatch target, intervention runs left "
+    "out); to_intervals and from_intervals: those with power flowing from the first region to the second (above zero) and back "
+    "(below zero); still_intervals: a flow of exactly zero, counted only there. mwh_to, mwh_from: the energy each way (a twelfth of "
+    "an hour an interval), to a tenth of a MWh. max_to, max_from: the largest flow each way, MW (0 when none). at_limit_to, "
+    "at_limit_from: intervals with power flowing that way within 1 MW of the most AEMO's dispatch allowed that way, or past it. "
+    "held_to, held_from: intervals when a limit sat on the far side of zero, so AEMO's dispatch required power to flow that way, "
+    "and the flow sat at it. Null: no figure for that day (the limits: none in that day's file).")
+LINK_COLS = ("intervals", "to_intervals", "from_intervals", "still_intervals", "mwh_to", "mwh_from", "max_to", "max_from",
+             "at_limit_to", "at_limit_from", "held_to", "held_from")
+
+
+def link_day(d: dict) -> dict:
+    """One link file's day, counted as the MCP server's power_flows counts it (nemdata/src/mcp.js)."""
+    f = d.get("flow") or []
+    e, m = d.get("export_limit"), d.get("import_limit")
+    vals = [v for v in f if v is not None]
+    fwd, back = [v for v in vals if v > 0], [v for v in vals if v < 0]
+    lim = {"at_limit_to": 0, "at_limit_from": 0, "held_to": 0, "held_from": 0}
+    if e:
+        for i, v in enumerate(f):
+            if v is None or v == 0:  # no flow at all counts once, as no flow
+                continue
+            ei = e[i] if i < len(e) else None
+            mi = m[i] if m and i < len(m) else None
+            if ei is not None and v >= ei - 1:
+                lim["at_limit_to" if ei >= 0 else "held_from"] += 1
+            elif mi is not None and v <= mi + 1:
+                lim["at_limit_from" if mi <= 0 else "held_to"] += 1
+    return {"intervals": len(vals), "to_intervals": len(fwd), "from_intervals": len(back), "still_intervals": len(vals) - len(fwd) - len(back),
+            "mwh_to": js_round(sum(fwd) / 12, 1), "mwh_from": js_round(-sum(back) / 12, 1),
+            "max_to": max(fwd) if fwd else 0, "max_from": -min(back) if back else 0,
+            **{k: (v if e else None) for k, v in lim.items()}}
+
+
+def link_year(days: dict[str, dict]) -> dict:
+    dates = sorted(days)
+    rows = [link_day(days[d]) for d in dates]
+    first = days[dates[0]]
+    return {"from": first.get("from"), "to": first.get("to"), "dates": dates, **{c: [r[c] for r in rows] for c in LINK_COLS}}
 
 
 MONTHLY_METHOD = ("From the price files, a month at a time: days, the days with prices; weighted, the price weighted by native demand "
@@ -253,7 +298,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
     listing = site_bucket.list("")
     day_keys = sorted(k for k in listing if k.startswith("day/") and build.SITE_KEYS.match(k))
     price_keys = sorted(k for k in listing if k.startswith("price/") and build.SITE_KEYS.match(k))
-    on_hand = sorted({int(k.split("/")[2][:4]) for k in day_keys + price_keys})
+    link_listed = [k for k in listing if k.startswith("link/") and build.SITE_KEYS.match(k)]
+    on_hand = sorted({int(k.split("/")[2][:4]) for k in day_keys + price_keys + link_listed})
     todo = [y for y in on_hand if years is None or y in years]
     rec = {"built_at": built_at, "years": todo, "files": 0, "bytes_written": 0, "caps": len(caps)}
     pool = ThreadPoolExecutor(32)
@@ -275,6 +321,24 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
             rec["files"] += 1
             rec["bytes_written"] += len(blob)
         print(f"  {short}: {len(todo)} years", flush=True)
+    # Each interconnector's year, from its link files.
+    link_keys = sorted(k for k in listing if k.startswith("link/") and build.SITE_KEYS.match(k))
+    rec["link_files"] = 0
+    for lk in sorted({k.split("/")[1] for k in link_keys}):
+        for y in todo:
+            ks = [k for k in link_keys if k.startswith(f"link/{lk}/{y}-")]
+            days = {k.split("/")[2][:-5]: d for k, d in zip(ks, pool.map(lambda k: ask.get_json(site_bucket, k), ks)) if d and d.get("flow")}
+            if not days:
+                continue
+            doc = {"link": lk, "year": y, "time": build.TIME_NOTE, "units": "counts of 5-minute intervals, MWh and MW",
+                   **link_year(days), "method": LINK_METHOD, "source": LINK_SOURCE, "credit": build.credit(now.year), "licence": LICENCE,
+                   "built_at": built_at}
+            blob = (json.dumps(doc, separators=(",", ":")) + "\n").encode()
+            site_bucket.put_bytes(f"summary/link/{lk}/{y}.json", blob)
+            rec["files"] += 1
+            rec["link_files"] += 1
+            rec["bytes_written"] += len(blob)
+        print(f"  {lk}: {len(todo)} years", flush=True)
     pool.shutdown()
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

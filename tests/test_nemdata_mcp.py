@@ -74,6 +74,10 @@ const objects = {
   "link/v-sa/2026-12-16.json": { built_at: "k0", from: "VIC1", to: "SA1",
     flow: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 144 ? 0.3 : i === 145 ? 0 : -50)),
     export_limit: arr(288, (i) => (i < 48 ? 100 : i < 144 ? -150 : i === 145 ? 0 : 600)), import_limit: arr(288, () => -500), price_from: arr(288, () => 90), price_to: arr(288, () => 110), notes: [] },
+  // The two link days above, a value per day as the build counts them (scripts/display/summary.py link_day).
+  "summary/link/v-sa/2026.json": { built_at: "sl1", link: "v-sa", year: 2026, from: "VIC1", to: "SA1", dates: ["2026-12-16", "2026-12-17"],
+    intervals: [288, 288], to_intervals: [49, 144], from_intervals: [238, 144], still_intervals: [1, 0], mwh_to: [400, 3600], mwh_from: [1791.7, 2400],
+    max_to: [100, 300], max_from: [150, 200], at_limit_to: [48, 72], at_limit_from: [0, 0], held_to: [0, 0], held_from: [96, 0] },
   "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
     hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
     aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] } } },
@@ -193,6 +197,10 @@ out.calls = {
   search_region: await call("search", { region: "sa" }),
   search_fuel: await call("search", { fuel: "wind" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
+  fl_5: await call("interconnector_flows", { link: "v-sa", from: "2026-12-16", to: "2026-12-17" }),
+  fl_5_all: await call("interconnector_flows", { from: "2026-12-17" }),
+  fl_daily: await call("interconnector_flows", { link: "V-SA", from: "2026-12-16", to: "2026-12-17", detail: "daily" }),
+  fl_monthly: await call("interconnector_flows", { from: "2026-12", detail: "monthly" }),
   flows_held: await call("power_flows", { link: "v-sa", date: "2026-12-16" }),
   search: await call("search", { query: "farm" }),
   search_company: await call("search", { query: "example" }),
@@ -241,6 +249,7 @@ out.errors = {
   detail: await call("day_on_the_grid", { region: "sa", date: "2026-12-17", detail: "minute" }),
   missing: await call("day_on_the_grid", { region: "sa", date: "2026-12-01" }),
   link: await call("power_flows", { link: "nowhere" }),
+  flLink: await call("interconnector_flows", { link: "v-sa, nowhere", from: "2026-12-16" }),
   unit: await call("unit_bids", { unit: "NOPE1" }),
   gap: await call("unit_bids", { unit: "HPR1", date: "2021-03-10" }),
 };
@@ -345,7 +354,7 @@ class Mcp(unittest.TestCase):
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "fuel_mix", "power_flows", "search", "unit_bids",
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
                                                        "unit_history", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
@@ -410,6 +419,27 @@ class Mcp(unittest.TestCase):
         self.assertEqual([(r["period"], r["region"]) for r in two["rows"]], [("2026-10-30", "South Australia"), ("2026-10-31", "South Australia"),
                          ("2026-11-01", "South Australia"), ("2026-11-02", "South Australia")], "rows by date then region; Victoria has no figures here")
         self.assertEqual(two["regions"], ["South Australia", "Victoria"])
+
+    def test_interconnector_flows_over_a_period(self):
+        a = self.c["fl_5"]["answer"]
+        self.assertEqual((a["interconnectors"], a["detail"], a["pages"], [(d["date"], d["interconnector"], d["from"], d["to"]) for d in a["days"]]),
+                         (["v-sa"], "5min", 1, [("2026-12-16", "v-sa", "Victoria", "South Australia"), ("2026-12-17", "v-sa", "Victoria", "South Australia")]))
+        d = a["days"][1]
+        self.assertEqual((d["flow"][0], d["flow"][287], d["export_limit"][0], d["import_limit"][0], d["price_from"][0], d["price_to"][0], len(d["flow"])), (300, -200, 300, -500, 90, 110, 288))
+        self.assertEqual(self.c["fl_5_all"]["answer"]["interconnectors"], ["v-sa"], "all: every interconnector on hand")
+        rows = self.c["fl_daily"]["answer"]["rows"]
+        for row, k in zip(rows, ("flows_held", "flows")):
+            p = self.c[k]["answer"]
+            self.assertEqual((row["hours_towards_to"], row["hours_towards_from"], row["hours_no_flow"], row["mwh_towards_to"], row["mwh_towards_from"]),
+                             (p["hours_VIC1_to_SA1"], p["hours_SA1_to_VIC1"], p["hours_no_flow"], p["mwh_VIC1_to_SA1"], p["mwh_SA1_to_VIC1"]), f"{k}: the same day as power_flows counts it")
+            self.assertEqual((row["hours_at_limit_towards_to"], row["hours_at_limit_towards_from"], row["hours_held_towards_to"], row["hours_held_towards_from"]),
+                             (p["hours_at_a_limit"]["towards_SA1"], p["hours_at_a_limit"]["towards_VIC1"], p["hours_held_by_a_limit"]["towards_SA1"], p["hours_held_by_a_limit"]["towards_VIC1"]))
+            self.assertEqual((row["largest_mw_towards_to"], row["largest_mw_towards_from"]), (p["largest_flow_mw"]["VIC1_to_SA1"], p["largest_flow_mw"]["SA1_to_VIC1"]))
+        m = self.c["fl_monthly"]["answer"]
+        self.assertEqual((m["rows_by"], len(m["rows"]), m["rows"][0]["period"], m["rows"][0]["days"], m["rows"][0]["hours_at_limit_towards_to"], m["rows"][0]["hours_held_towards_from"]),
+                         ("month", 1, "2026-12", 2, 10, 8))
+        self.assertEqual(m["whole_period"][0]["mwh_towards_to"], 4000)
+        self.assertIn("/data/summary/link/v-sa/2026.json", [f["file"] for f in self.c["fl_monthly"]["data_version"]["files_read"]])
 
     def test_fuel_mix_over_a_period(self):
         a = self.c["mix_5"]["answer"]
@@ -713,6 +743,7 @@ class Mcp(unittest.TestCase):
             self.assertTrue(body["error"], k)
             self.assertEqual(body["credit"], build.CREDIT, k)
         self.assertIn("nsw, qld, sa, tas, vic", json.loads(self.r["errors"]["region"]["content"][0]["text"])["error"])
+        self.assertTrue(json.loads(self.r["errors"]["flLink"]["content"][0]["text"])["error"].startswith('Unknown interconnector "nowhere". Use one of: v-sa, or all.'))
         self.assertIn("2021-03", json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"])
 
     def test_protocol_errors(self):
