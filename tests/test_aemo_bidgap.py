@@ -315,7 +315,7 @@ class BidGapChain(unittest.TestCase):
         nf = len([v for v in world.v if v[2].strftime("%Y-%m") == "2021-02"])
         self.assertEqual(feb[:2], (nf, nf), "AEMO's older layout, in order: every revision summarised (the first day from the carry)")
         self.assertGreater(feb[2], 0)
-        self.assertEqual(recs["2021-03"]["rebuilt"]["per_missing"], 0)
+        self.assertEqual([recs["2021-03"]["rebuilt"][k] for k in ("per_missing", "per_missing_units", "day_missing_units")], [0, {}, {}])
         self.assertGreater(recs["2021-03"]["rebuilt"]["per_by_source"].get("state", 0), 0)   # U2, carried from January
 
     def test_half_hourly_gap(self):
@@ -341,6 +341,21 @@ class BidGapChain(unittest.TestCase):
                                  "--program", self.program, "--tmp", work, "--pause", "0", "--record", os.path.join(work, "r.json")])
         self.assertEqual(code, 2)
         self.assertIn("chain", json.load(open(os.path.join(work, "r.json")))["problem"])
+
+
+class NotFilled(unittest.TestCase):
+    def test_rows_that_can_t_be_filled_are_listed_by_unit(self):
+        con = duckdb.connect()
+        con.execute("""CREATE TABLE chosen AS SELECT k, DATE '2021-04-01' AS d, i AS idx, TIMESTAMP '2021-04-01 04:00:00' + i * INTERVAL 5 MINUTE AS e, i AS pid,
+            DATE '2021-04-01' AS bday_c, '2021/04/01 00:00:00' AS day_txt_c, 'o' AS offer_txt_c, 'day' AS src
+            FROM (VALUES ('A|ENERGY|GEN'), ('B|ENERGY|GEN')) t(k), range(1, 289) r(i)""")
+        bands = ", ".join(f"'0' AS {b}" for b in bidgap.BANDS)
+        con.execute(f"""CREATE TABLE pool AS SELECT k, bday_c AS bday, offer_txt_c AS offer_txt, idx AS pid, 288 AS np, '9' AS MAXAVAIL, '' AS FIXEDLOAD, {bands}
+            FROM chosen WHERE k LIKE 'A%' OR idx > 3""")
+        con.execute("CREATE TABLE vperiods AS SELECT k, bday, offer_txt, 288 AS vmax FROM pool GROUP BY ALL")
+        con.execute("CREATE TABLE dayrows AS SELECT 'A|ENERGY|GEN' AS k, DATE '2021-04-01' AS bday, 'o' AS offer_txt")
+        got = bidgap.build_finals(con, "2021-04", False)
+        self.assertEqual((got["per_missing"], got["per_missing_units"], got["day_missing"], got["day_missing_units"]), (3, {"B": 3}, 1, {"B": 1}))
 
 
 class SpotCheck(unittest.TestCase):
