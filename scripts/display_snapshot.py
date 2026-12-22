@@ -5,8 +5,8 @@ changed nothing there. Read with the read-only key for production's bucket (R2_S
     python3 -I scripts/display_snapshot.py take OUT.json
     python3 -I scripts/display_snapshot.py compare BEFORE.json AFTER.json [--record OUT.json]
 
-compare prints what was added, removed or changed outside live/ (the live panel's files, rewritten every 5 minutes by
-the data site itself) with each file's time, and exits 0 either way: the daily build may also run while a development
+compare prints what was added, removed or changed outside live/ and _collect/ (the live panel's and the collectors' files, written
+every 5 minutes by the data site itself) with each file's time, and exits 0 either way: the daily build may also run while a development
 build does, so a change is shown with its time, for whoever checks, rather than taken as a failure. File names only,
 never contents (this repository is public).
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 SITE_BUCKET = "nemdata-site"
-SKIP = ("live/",)
+SKIP = ("live/", "_collect/")
 
 
 def take(lister=None) -> dict:
@@ -68,9 +68,9 @@ def main(argv=None) -> int:
     if a.record:
         Path(a.record).write_text(json.dumps(rec, indent=1))
     if rec["unchanged"]:
-        print(f"production unchanged: {rec['files_after']} files, the same before and after (live/ left out)")
+        print(f"production unchanged: {rec['files_after']} files, the same before and after (live/ and _collect/ left out)")
     else:
-        print(f"::warning::production changed during the run (live/ left out): {len(rec['added'])} added, {len(rec['removed'])} removed, {len(rec['changed'])} changed")
+        print(f"::warning::production changed during the run (live/ and _collect/ left out): {len(rec['added'])} added, {len(rec['removed'])} removed, {len(rec['changed'])} changed")
         for k, when in rec["added"][:50] + rec["changed"][:50]:
             print(f"  {when}  {k}")
         for k in rec["removed"][:50]:

@@ -1,0 +1,235 @@
+"""The collectors beside the live panel (nemdata/src/collect.js), run in Node with made-up AEMO files, a fake NEMWEB and a
+fake public bucket: everything kept from a dispatch file and a unit output file; one request at a time, after the panel's
+run, at most three, and six with the panel's; gaps filled from the last 24 hours; stopped for good by any refusal; their own
+off switch; and their files let past the builds' check, never served."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+from test_live import SCADA_CSV, listing, zipped  # noqa: E402
+
+DISPATCH_CSV = "\r\n".join([
+    "C,NEMP.WORLD,DISPATCHIS,AEMO,PUBLIC,2026/12/18,09:00:34,0000000501234567,DISPATCHIS,0000000501234561",
+    "I,DISPATCH,PRICE,5,SETTLEMENTDATE,RUNNO,REGIONID,DISPATCHINTERVAL,INTERVENTION,RRP,RAISE6SECRRP,RAISE60SECRRP,RAISE5MINRRP,RAISEREGRRP,LOWER6SECRRP,LOWER60SECRRP,LOWER5MINRRP,LOWERREGRRP,RAISE1SECRRP,LOWER1SECRRP",
+    'D,DISPATCH,PRICE,5,"2026/12/18 09:05:00",1,NSW1,20261218107,0,95.12345,1,2,3,4,5,6,7,8,9,',
+    'D,DISPATCH,PRICE,5,"2026/12/18 09:05:00",1,NSW1,20261218107,1,9999,0,0,0,0,0,0,0,0,0,0',
+    'D,DISPATCH,PRICE,5,"2026/12/18 09:05:00",1,VIC1,20261218107,0,-12.5,0,0,0,0,0,0,0,0,0,0',
+    "I,DISPATCH,REGIONSUM,9,SETTLEMENTDATE,RUNNO,REGIONID,DISPATCHINTERVAL,INTERVENTION,TOTALDEMAND,AVAILABLEGENERATION,NETINTERCHANGE",
+    'D,DISPATCH,REGIONSUM,9,"2026/12/18 09:05:00",1,NSW1,20261218107,1,8200,12000,-500',
+    'D,DISPATCH,REGIONSUM,9,"2026/12/18 09:05:00",1,NSW1,20261218107,0,8123.45,12000,-512.34',
+    "I,DISPATCH,INTERCONNECTORRES,3,SETTLEMENTDATE,RUNNO,INTERCONNECTORID,DISPATCHINTERVAL,INTERVENTION,METEREDMWFLOW,MWFLOW,EXPORTLIMIT,IMPORTLIMIT",
+    'D,DISPATCH,INTERCONNECTORRES,3,"2026/12/18 09:05:00",1,VIC1-NSW1,20261218107,0,500,512.34567,1350.04,-400',
+    "I,DISPATCH,CONSTRAINT,5,SETTLEMENTDATE,RUNNO,CONSTRAINTID,DISPATCHINTERVAL,INTERVENTION,RHS,MARGINALVALUE,VIOLATIONDEGREE,LASTCHANGED,DUID,GENCONID_EFFECTIVEDATE,GENCONID_VERSIONNO,LHS",
+    'D,DISPATCH,CONSTRAINT,5,"2026/12/18 09:05:00",1,"N>>N-NIL_A",20261218107,0,1234.5,-80.25,0,"2026/12/18 09:00:34",,,,1234.4',
+    'D,DISPATCH,CONSTRAINT,5,"2026/12/18 09:05:00",1,"SLACK",20261218107,0,10,0,0,"2026/12/18 09:00:34",,,,5',
+    'D,DISPATCH,CONSTRAINT,5,"2026/12/18 09:05:00",1,"BROKEN",20261218107,0,10,0,3,"2026/12/18 09:00:34",,,,13',
+    'D,DISPATCH,CONSTRAINT,5,"2026/12/18 09:05:00",1,"PHYSICAL",20261218107,1,10,-5,0,"2026/12/18 09:00:34",,,,10',
+    'C,"END OF REPORT",14',
+]) + "\r\n"
+
+
+def name(kind: str, stamp: str) -> str:
+    return f"PUBLIC_{kind}_{stamp}_0000000501234567.zip"
+
+
+HARNESS = r"""
+import fs from "node:fs";
+const C = await import(process.argv[1]), L = await import(process.argv[2]), worker = await import(process.argv[3]);
+const job = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
+const bytes = (b64) => Uint8Array.from(Buffer.from(b64, "base64"));
+function bucket(files = {}) {
+  const m = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  return { m, puts: [], async get(k) { return m.has(k) ? { text: async () => m.get(k) } : null; }, async head(k) { return m.has(k) ? {} : null; },
+    async put(k, v) { m.set(k, String(v)); this.puts.push(k); }, async delete(ks) { [].concat(ks).forEach((k) => m.delete(k)); },
+    async list({ prefix, limit }) { return { objects: [...m.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) }; } };
+}
+// One request at a time: a second one while the first is open is an error. Files are made up for the time in their name.
+function nemweb(state, calls) {
+  let open = 0;
+  return async (url, init) => {
+    if (open) throw new Error("two requests at once");
+    open += 1; await null; open -= 1;
+    calls.push([url.replace("https://nemweb.com.au/Reports/Current/", ""), init.headers["User-Agent"]]);
+    const status = state.status && state.status(url);
+    if (status === "timeout") throw Object.assign(new Error("t"), { name: "TimeoutError" });
+    if (status) return new Response(null, { status });
+    if (url === L.SCADA_DIR) return new Response(job.slist);
+    if (url === L.DISPATCH_DIR) return new Response(job.dlist);
+    const key = url.split("/").pop();
+    return key in job.files ? new Response(bytes(job.files[key])) : new Response(null, { status: 404 });
+  };
+}
+const T0 = Date.parse("2026-12-17T23:03:00Z");  // 9:03 am NEM time
+const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), dispatch: { file: job.d }, scada: { next: job.s }, requests: [1, 2, 3], ...extra });
+const nopause = async () => {};
+const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
+const run = async (files, state = {}, now = T0) => { const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
+const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
+{
+  const r = await run({ "live/status.json": live(T0 - 40e3) });
+  out.both = { ...show(r), dispatch: JSON.parse(r.B.m.get(C.keyFor("dispatch", "2026-12-18T09:05"))), scada: JSON.parse(r.B.m.get(C.keyFor("scada", "2026-12-18T09:05"))),
+    health: await C.collectHealth({ SITE: r.B }), wroteOnlyItsOwn: r.B.puts.every((k) => k.startsWith("_collect/")), panelUntouched: r.B.m.get("live/status.json") === JSON.stringify(live(T0 - 40e3)) };
+  // The same file again: nothing is fetched twice.
+  const calls = [];
+  const again = await C.collect({ SITE: r.B }, T0 + 60e3, nemweb({}, calls), nopause);
+  out.again = { calls: calls.map((c) => c[0]), note: again.note };
+}
+out.listed = show(await run({ "live/status.json": live(T0 - 40e3, { scada: { next: null } }) }));
+out.budget = show(await run({ "live/status.json": live(T0 - 40e3, { requests: [1, 2, 3, 4, 5] }) }));
+out.waits = show(await run({ "live/status.json": live(T0 - 6 * 60e3) }));
+out.none = show(await run({}));
+out.off = show(await run({ "live/status.json": live(T0 - 40e3), "_collect/off.json": "{}" }));
+out.paused = show(await run({ "live/status.json": live(T0 - 40e3, { paused: "waiting" }) }));
+out.daily = show(await run({ "live/status.json": live(T0 - 40e3), "status.json": { aemo_refusal: { code: 403 } } }));
+out.panelRefused = show(await run({ "live/status.json": live(T0 - 40e3, { last_refusal: { at: "2026-12-23T00:00:00Z", what: "dispatch listing", status: 403 } }) }));
+out.panelRefusedLongAgo = show(await run({ "live/status.json": live(T0 - 40e3, { last_refusal: { at: "2026-12-19T00:00:00Z", what: "dispatch listing", status: 403 } }) }));
+{
+  // A refusal after the release: stopped on that run and every later one, hours on.
+  const T1 = Date.parse("2026-12-23T23:03:00Z");
+  const r = await run({ "live/status.json": live(T1 - 40e3) }, { status: (u) => (u.includes("SCADA") ? 429 : null) }, T1);
+  const calls = [];
+  r.B.m.set("live/status.json", JSON.stringify(live(T1 + 5 * 3600e3 - 40e3)));
+  const later = await C.collect({ SITE: r.B }, T1 + 5 * 3600e3, nemweb({}, calls), nopause);
+  out.refused = { first: show(r), later: { note: later.note, calls: calls.length, health: await C.collectHealth({ SITE: r.B }) } };
+}
+out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: () => "timeout" }));
+{
+  // Gaps: running since 8:30 am, the 8:45 files missed, the clock at 9:03. A listing names them, then a file a run.
+  const status = { started_at: "2026-12-17T22:30:00Z", counted_at: null, last: { dispatch: { file: job.d, interval: "2026-12-18T09:05" }, scada: { file: job.s, interval: "2026-12-18T09:05" } } };
+  const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": status };
+  for (let m = 30; m <= 60; m += 5) if (m !== 45) { const iv = m < 60 ? `2026-12-18T08:${m}` : "2026-12-18T09:00"; files[C.keyFor("dispatch", iv)] = "{}"; files[C.keyFor("scada", iv)] = "{}"; }
+  const r = await run(files);
+  out.gaps = { ...show(r), left: r.st.gaps, filled: r.B.m.has(C.keyFor("dispatch", "2026-12-18T08:45")) };
+}
+{
+  // The Worker: the collectors' timer runs only them, the panel's never runs them; the health line; the files are never served.
+  const B = bucket({ "_collect/dispatch/2026-12-18/108.json": "{}", "_collect/off.json": "{}" }), waits = [];
+  const ctx = { waitUntil: (p) => waits.push(p) };
+  worker.default.scheduled({ cron: C.COLLECT_CRON, scheduledTime: T0 }, { SITE: B }, ctx);
+  await Promise.all(waits);
+  out.timer = { jobs: waits.length, puts: B.puts };
+  const env = { SITE: B, SITE_ENV: "dev" };
+  const w2 = []; worker.default.scheduled({ cron: C.COLLECT_CRON, scheduledTime: T0 }, env, { waitUntil: (p) => w2.push(p) });
+  out.dev = w2.length;
+  const h = await worker.default.fetch(new Request("https://nemdata.gencost2050.au/health/collect"), { SITE: B }, ctx);
+  out.health = { status: h.status, body: await h.json() };
+  out.served = [];
+  for (const p of ["/data/_collect/dispatch/2026-12-18/108.json", "/data/_collect/status.json", "/data/%5Fcollect/status.json"]) out.served.push((await worker.default.fetch(new Request("https://nemdata.gencost2050.au" + p), { SITE: B }, ctx)).status);
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Collectors(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        stamps = ["202612180845", "202612180850", "202612180900", "202612180905"]
+        files = {}
+        for s in stamps:
+            t = f"2026/12/18 {s[8:10]}:{s[10:]}:00"
+            files[name("DISPATCHIS", s)] = zipped("D.CSV", DISPATCH_CSV.replace("2026/12/18 09:05:00", t))
+            files[name("DISPATCHSCADA", s)] = zipped("S.CSV", SCADA_CSV.replace("2026/12/18 09:05:00", t))
+        job = {"d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
+               "dlist": listing("DispatchIS_Reports", [name("DISPATCHIS", s) for s in stamps]),
+               "slist": listing("Dispatch_SCADA", [name("DISPATCHSCADA", s) for s in stamps])}
+        src = ROOT / "nemdata" / "src"
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(job, f)
+            f.flush()
+            out = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (src / "collect.js").as_uri(), (src / "live.js").as_uri(), (src / "index.js").as_uri(), f.name],
+                                 capture_output=True, text=True, timeout=60)
+        if out.returncode:
+            raise AssertionError(out.stderr[-3000:])
+        cls.r, cls.job = json.loads(out.stdout), job
+
+    def test_everything_kept_from_the_dispatch_file(self):
+        d = self.r["both"]["dispatch"]
+        self.assertEqual(d["interval"], "2026-12-18T09:05")
+        self.assertEqual(d["regions"]["nsw"], {"price": 95.12345, "services": [9, 1, 2, 3, 4, None, 5, 6, 7, 8], "demand": 8200, "net_imports": 500},
+                         "prices from the pricing run, demand and flows from the physical one; ten services, a blank as null, never zero")
+        self.assertEqual(d["links"], {"vic1-nsw1": [512.34567, 1350.04, -400]}, "as AEMO gives them, not rounded")
+        self.assertEqual(d["constraints"], [["N>>N-NIL_A", -80.25, 1234.5, 1234.4, 0], ["BROKEN", 0, 10, 13, 3]], "binding or violated, from the pricing run")
+        self.assertEqual((d["file"], d["read_at"]), (self.job["d"], "2026-12-17T23:03:00Z"))
+
+    def test_every_units_output(self):
+        s = self.r["both"]["scada"]
+        self.assertEqual(s["units"], {"COAL1": 1000.04, "WIND1": -2, "BATT1": -30, "PUMP1": 100, "SOLV": 40, "NEWBIE": 5}, "every unit, on the panel's list or not")
+
+    def test_after_the_panel_within_the_budget_and_on_its_own_keys(self):
+        b = self.r["both"]
+        self.assertEqual((self.r["constants"]["per"], self.r["constants"]["total"]), (3, 6))
+        self.assertEqual([c[0] for c in b["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/" + self.job["s"]], "the names the panel already has: no listing")
+        self.assertTrue(all(re.match(r"nem2050-explorer/collector \(\+https://nemdata\.gencost2050\.au\)$", c[1]) for c in b["calls"]), b["calls"])
+        self.assertEqual(b["files"], ["_collect/dispatch/2026-12-18/108.json", "_collect/scada/2026-12-18/108.json", "_collect/status.json"])
+        self.assertTrue(b["wroteOnlyItsOwn"] and b["panelUntouched"])
+        self.assertEqual([c[0] for c in self.r["listed"]["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/", "Dispatch_SCADA/" + self.job["s"]],
+                         "the panel has no newer name for unit output: a listing of its own, three requests in all")
+        self.assertEqual(len(self.r["budget"]["calls"]), 1, "five by the panel leaves one")
+        self.assertNotIn("DispatchIS_Reports/" + self.job["d"], self.r["again"]["calls"])
+        for k in ("waits", "none"):
+            self.assertEqual((self.r[k]["calls"], self.r[k]["note"]), ([], "skipped: the live panel's run hadn't finished"), k)
+
+    def test_switched_off_paused_or_refused_asks_nothing(self):
+        want = {"off": "switched off", "paused": "waiting: the live panel is off or paused", "daily": "waiting: the daily update recorded a refusal from AEMO",
+                "panelRefused": "stopped after a refusal from AEMO"}
+        for k, note in want.items():
+            self.assertEqual((self.r[k]["calls"], self.r[k]["note"]), ([], note), k)
+        self.assertEqual(len(self.r["panelRefusedLongAgo"]["calls"]), 2, "a refusal from before the release that started them doesn't count")
+
+    def test_a_refusal_stops_it_for_good_and_a_timeout_only_that_run(self):
+        r = self.r["refused"]
+        self.assertEqual(r["first"]["stopped"], {"at": "2026-12-23T23:03:00Z", "what": "scada file", "status": 429})
+        self.assertEqual(len(r["first"]["calls"]), 2, "never retried")
+        self.assertEqual((r["later"]["note"], r["later"]["calls"]), ("stopped after a refusal from AEMO", 0))
+        self.assertEqual(r["later"]["health"]["stopped"]["status"], 429)
+        t = self.r["timeout"]
+        self.assertEqual((len(t["calls"]), t["stopped"], t["note"]), (1, None, "ended early: a request failed"))
+
+    def test_gaps_are_filled_with_requests_to_spare(self):
+        g = self.r["gaps"]
+        self.assertEqual([c[0] for c in g["calls"]], ["Dispatch_SCADA/", "DispatchIS_Reports/", "DispatchIS_Reports/" + name("DISPATCHIS", "202612180845")],
+                         "a look for a newer unit output file, then the listing that names the dispatch gap, then its file")
+        self.assertTrue(g["filled"])
+        self.assertEqual(g["left"], {"dispatch": [], "scada": ["2026-12-18T08:45"]}, "the unit output file on the next run")
+
+    def test_its_own_timer_and_nothing_served(self):
+        self.assertEqual(self.r["timer"], {"jobs": 1, "puts": ["_collect/status.json"]}, "not the panel's run, the log's or the summary's")
+        self.assertEqual(self.r["dev"], 0, "the development site collects nothing")
+        self.assertEqual(self.r["served"], [404, 404, 404])
+        self.assertEqual((self.r["health"]["status"], self.r["health"]["body"]["note"]), (200, "switched off"))
+        cfg = (ROOT / "nemdata" / "wrangler.jsonc").read_text()
+        self.assertIn(f'"{self.r["constants"]["cron"]}"', cfg)
+
+    def test_the_health_line_has_no_figures(self):
+        h = self.r["both"]["health"]
+        self.assertEqual(set(h), {"running", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests"})
+        self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
+
+    def test_the_builds_let_its_files_be(self):
+        from display import build
+        self.assertEqual(build.unexpected(["_collect/dispatch/2026-12-18/108.json", "live/now.json", "index.json", "collect/x.json", "stray.html"]), ["collect/x.json", "stray.html"])
+
+    def test_its_own_off_switch(self):
+        import live_switch
+        from aemo import r2
+        with tempfile.TemporaryDirectory() as d:
+            site = r2.LocalBucket(d)
+            live_switch.switch(site, "off", what="collectors")
+            self.assertEqual(sorted(site.list("")), ["_collect/off.json"], "the panel's is left alone")
+            live_switch.switch(site, "on", what="collectors")
+            self.assertEqual(sorted(site.list("")), [])
+            with self.assertRaises(SystemExit):
+                live_switch.switch(site, "off", what="everything")
+
+
+if __name__ == "__main__":
+    unittest.main()
