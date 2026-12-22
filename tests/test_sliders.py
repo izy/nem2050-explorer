@@ -153,6 +153,12 @@ class Estimator(unittest.TestCase):
         self.assertEqual({x["system"] for x in acc["closeness"]}, aside)
         self.assertEqual([x["system"] for x in acc["closeness"] if not x["covered"]], [])
         self.assertGreaterEqual(sum(x["stored_since"] for x in acc["closeness"]), 6)
+        earlier = acc["kept_aside_earlier"]  # seven weather runs, stored since: they count, with the error recorded then
+        self.assertEqual(len(earlier), 7)
+        self.assertTrue(all(self.systems[k]["role"] == "stored" for k in earlier))
+        gaps = [abs(x["error_reported"]) for x in acc["closeness"]] + [abs(e) for e in earlier.values()]
+        self.assertEqual((acc["summary"]["aside_count"], acc["summary"]["aside_within_1pct"], acc["summary"]["aside_worst"]),
+                         (len(gaps), sum(g < 0.01 for g in gaps), max(gaps)))
         rng = random.Random(5)
         settings = [random_setting(rng) for _ in range(120)] + [{}, {"nuclear": "csiro", "carbon": 350.0}, {"carbon": 420.0, "wind_cap": 36000.0}]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
