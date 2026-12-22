@@ -41,9 +41,9 @@ CHANGELOG = [
     ("2026-12-23", "1.14.0", "Added /data/live/limits/<date>.json: the network and system limits binding in each 5 minutes, a few minutes after each interval, from 22 December 2026 and for the last 31 days; and /data/constraints/words.json, AEMO's words for each constraint."),
     ("2026-12-23", "1.14.1", "Correction to /data/day/<region>/<date>.json and the daily and monthly figures made from it, for the newest two days: output by fuel counts every generator AEMO gives readings for, from 23 December 2026; before, AEMO's next-morning report left out some smaller ones until its full records arrived. provisional_note says where a day's figures come from."),
 ]
-DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
+DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
-EACH_DAY = "Daily, at about 6:45 am NEM time"
+EACH_DAY = "Daily, by about 5:30 am NEM time"
 MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends)"
 
 # group, address, example, holds, main fields, from, updates, size, published (False: allowed, not published now)
