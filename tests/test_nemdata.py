@@ -642,8 +642,8 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
                 self.assertRegex(html, rf'<p class="download"><a id="{i}" href="#[a-z-]+">Download (this day|this year|today so far) \(CSV\)</a></p>', page)
         publish = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertNotIn("usually two days old", publish)
-        for words in ("Yesterday appears by about 5 am as early figures", "11 to 28 days after the month ends",
-                      "Interconnector flows run about two days behind", "The grid right now updates every 5 minutes.",
+        for words in ("Each day is up from midnight, as collected through the day", "11 to 28 days after the month ends",
+                      "its full records, with the flows, about two days later", "The grid right now and today so far update every 5 minutes.",
                       "more than 3 days old"):  # What we publish, When they change
             self.assertIn(words, publish)
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
