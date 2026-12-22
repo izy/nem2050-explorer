@@ -4218,7 +4218,10 @@
   "under_1pct": true,
   "shown_count": 76,
   "shown_worst": 0.008337791100941263,
-  "page_ok": true
+  "page_ok": true,
+  "aside_count": 114,
+  "aside_within_1pct": 110,
+  "aside_worst": 0.04059509765102409
  },
  "closeness": [
   {
@@ -4262,6 +4265,14 @@
    "covered": true
   },
   {
+   "system": "C20:low_upper",
+   "stored_since": false,
+   "error_reported": -0.0017250052962688057,
+   "step_beside": 0.011068146399046741,
+   "said": 0.011068146399046741,
+   "covered": true
+  },
+  {
    "system": "C01:csiro_r5_gas_15_5",
    "stored_since": false,
    "error_reported": 0.0014032109930293135,
@@ -4275,6 +4286,22 @@
    "error_reported": -2.5955034956837153e-06,
    "step_beside": 0.001546646380869987,
    "said": 0.001546646380869987,
+   "covered": true
+  },
+  {
+   "system": "C01:low",
+   "stored_since": false,
+   "error_reported": -3.630542390777874e-06,
+   "step_beside": 0.001786586064841833,
+   "said": 0.001786586064841833,
+   "covered": true
+  },
+  {
+   "system": "C01:high",
+   "stored_since": false,
+   "error_reported": -1.3132586204212164e-06,
+   "step_beside": 0.001611412728637962,
+   "said": 0.001611412728637962,
    "covered": true
   },
   {

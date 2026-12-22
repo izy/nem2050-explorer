@@ -757,7 +757,8 @@ def cmd_check(args) -> int:
                       "page_ok": out["sets"].get("S0", {}).get("ready", False) and bool(shown) and max(shown) < 0.01}
     # What the page says about how close it is, checked against every run kept aside to test it: those still aside, and
     # those stored since, with their whole batch left out as it was when they were solved.
-    aside = [(cid, frozenset()) for cid, sy in systems.items() if sy["role"] == "held_back"]
+    published = {x["system"]: x["error_reported"] for x in out["held_back_published"] if x["error_reported"] is not None}
+    aside = [(cid, frozenset()) for cid, sy in systems.items() if sy["role"] == "held_back" or cid in published]
     first = {}
     for cid, sy in systems.items():
         if sy.get("kept_aside_first"):
@@ -770,8 +771,11 @@ def cmd_check(args) -> int:
         _, rep, which = estimate_reported(book, rest, sy["setting"])
         gap, step = kept_aside_gap(out, sy["setting"]), step_beside(book, rest, sy["setting"])
         said = max(gap if gap is not None else out["summary"]["shown_worst"], step)
-        out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": rep / sy["reported"] - 1,
-                                 "step_beside": step, "said": said, "covered": abs(rep / sy["reported"] - 1) <= said + 1e-9})
+        err = published[cid] if cid in published else rep / sy["reported"] - 1
+        out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": err,
+                                 "step_beside": step, "said": said, "covered": abs(err) <= said + 1e-9})
+    gaps = [abs(x["error_reported"]) for x in out["closeness"]]
+    out["summary"] |= {"aside_count": len(gaps), "aside_within_1pct": sum(g < 0.01 for g in gaps), "aside_worst": max(gaps) if gaps else None}
     new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year', 'wind_cap+weather': 'Both together'}[lev] }: " + "; ".join(
         f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
         for lev, sets in out.get("new_levers", {}).items()]
@@ -802,7 +806,7 @@ def cmd_check(args) -> int:
         lines += ["", "The newest sliders, judged on their own by combination (their held-back runs aren't counted above): " + ". ".join(new_lines) + "."]
     cl = out["closeness"]
     lines += ["", f"How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers "
-              f"{sum(x['covered'] for x in cl)} of {len(cl)} runs kept aside to test the estimate, counting those stored since:", "",
+              f"{sum(x['covered'] for x in cl)} of {len(cl)} runs kept aside to test the estimate, counting those below, stored since:", "",
               "| kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |", "| --- | --- | --- | --- |"]
     lines += [f"| {x['system']} | {x['error_reported'] * 100:+.3f}% | {x['step_beside'] * 100:.3f}% | {x['said'] * 100:.3f}% |" for x in cl if x["stored_since"]]
     text = "\n".join(lines) + "\n"

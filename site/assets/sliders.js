@@ -659,10 +659,11 @@
       for (const id of new Set((D.real_world || []).map((r) => r.slider))) if (el(id)) stack(el(id));
     }
 
-    const n = Object.keys(D.systems).length, all = tested(D);
+    const n = Object.keys(D.systems).length, A = D.accuracy || {};
     el("sl-how-full").textContent = `We take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. `
-      + (all ? `It can come out a little above or below a full run of the model: on ${all.count} full runs kept aside to test it, it was within ${fmt(all.z, 1)}%. `
-        : "It can come out a little above or below a full run of the model. ")
+      + "It can come out above or below a full run of the model. "
+      + (A.page_ok && A.aside_count ? `Of ${A.aside_count} full runs kept aside to test it, ${A.aside_within_1pct} were within 1% and the widest gap was ${fmt(A.aside_worst * 100, 1)}%. ` : "")
+      + "With a carbon price the cost can jump from one grid to the next; beside a jump the estimate is less sure, and the line under the answer allows for that. "
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
       + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source.";
 
