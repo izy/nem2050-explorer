@@ -76,6 +76,7 @@ export const RELEASES = [
   ["1.18.0", "2026-12-23", "unit_output: what any unit, or every unit of a station, is putting out, every 5 minutes, a few minutes after each reading; frequency_prices: the price of each of the ten frequency services in each region, every 5 minutes. Both from 22 December 2026 and for the last 31 days"],
   ["1.18.1", "2026-12-23", "Correction: bids to consume from batteries' charging units and pumps, February to July 2024 (unit_bids, unit_history, bid_stack), show the offer in force; for a few hours after those months were added, some showed an older one. And where AEMO's file holds two dispatch targets for the same unit, interval and run (238 intervals from February to June 2022), the larger is always used, the one its regional totals fit best"],
   ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
+  ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1677,6 +1678,7 @@ tool("unit_output", "A unit's or station's output, minutes ago",
     const map = ((await read(env, "live/units.json", seen)) || {}).units || {};
     const code = String(args.unit || "").trim().toUpperCase();
     const known = args.unit && map[code] ? (((await read(env, "bids/units.json", seen)) || {}).units || {})[code.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")] || { duid: code } : null;
+    if (args.unit && !known) throw new AskError(`AEMO's readings have no unit with the code "${args.unit}". Use search to find a unit's code, or give the station's name (station).`);
     const list = known ? [known] : await unitsFor(env, args, seen);
     const mine = list.filter((x) => map[x.duid]);
     const regs = [...new Set(mine.map((x) => map[x.duid][0]))];
@@ -1734,6 +1736,40 @@ tool("frequency_prices", "Frequency service prices",
         regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
         average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held", note_on_revisions: FIRST_FIGURES },
       page: `${SITE_URL}/#${mine[0]}`,
+    };
+  });
+
+export const NOTICES_PAGE_BYTES = 45000;   // the words of the notices a page holds, about
+tool("market_notices", "AEMO's market notices",
+  "The notices AEMO issues to the market, in its own words, a few minutes after each is made: low reserve, directions to generators, units "
+  + "and lines out, constraint changes, prices under review, market suspensions and so on. Newest first, in full. From 22 December 2026; "
+  + "today and yesterday by default.",
+  { from: { type: "string", description: "Optional: the first day, YYYY-MM-DD (NEM time). Defaults to yesterday, or to the same day as to if only to is given." },
+    to: { type: "string", description: "Optional: the last day, YYYY-MM-DD. Defaults to today, or to the same day as from if that is earlier than yesterday." },
+    about: { type: "string", description: "Optional: only notices with these words in their type, reference or text, for example RESERVE, a region such as VIC1, or a station." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  [], async (env, args, seen, now) => {
+    const today = nemToday(now), yesterday = addDays(today, -1);
+    const to = args.to || (args.from && args.from < yesterday ? args.from : today), from = args.from || (args.to ? args.to : yesterday);
+    if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD, with from no later than to.");
+    if (to < RECENT_FROM) throw new AskError(`Market notices are on hand from ${RECENT_FROM}.`);
+    const days = dayList(from < RECENT_FROM ? RECENT_FROM : from, to > today ? today : to);
+    if (days.length > 62) throw new AskError("Ask for at most 62 days at a time.");
+    const docs = await Promise.all(days.map((d) => read(env, `live/notices/${d}.json`, seen)));
+    const words = String(args.about || "").trim().toLowerCase();
+    const all = docs.flatMap((d) => (d ? d.notices : [])).filter((x) => !words || [x.type, x.type_words, x.reference, x.text].some((v) => String(v || "").toLowerCase().includes(words)))
+      .sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : b.id - a.id));
+    // Pages by the length of the words, a notice never cut.
+    const pagesOf = [[]];
+    let size = 0;
+    for (const x of all) { const n = String(x.text || "").length + 200; if (size && size + n > NOTICES_PAGE_BYTES) { pagesOf.push([]); size = 0; } pagesOf[pagesOf.length - 1].push(x); size += n; }
+    const page = args.page || 1, pages = pagesOf.length;
+    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
+    return {
+      answer: { from: days[0], to: days[days.length - 1], about: args.about || null, found: all.length, page, pages, next_page: page < pages ? page + 1 : null, notices: pagesOf[page - 1] },
+      definitions: { notices: "each notice, newest first", id: "AEMO's notice number", created: "when AEMO made it, NEM time", type: "AEMO's type for it", type_words: "AEMO's description of the type",
+        reference: "AEMO's one-line reference", text: "the notice in full, in AEMO's words", found: "how many notices match, over all pages" },
+      page: `${SITE_URL}/developers`,
     };
   });
 
