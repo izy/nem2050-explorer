@@ -49,6 +49,7 @@ import glob
 import json
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
@@ -1045,6 +1046,105 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     return record
 
 
+def in_span(span: dict | None, day: str) -> dict:
+    """spans() of the same dates with one more day in them."""
+    if not span or not span.get("first"):
+        return spans([day])
+    first, last, missing = span["first"], span["last"], list(span.get("missing") or [])
+    if first <= day <= last:
+        return {"first": first, "last": last, "missing": [d for d in missing if d != day]}
+    lo, hi = min(first, day), max(last, day)
+    cur, extra = _next(last if day > last else day), []
+    while cur < (day if day > last else first):
+        extra.append(cur)
+        cur = _next(cur)
+    return {"first": lo, "last": hi, "missing": sorted(missing + extra)}
+
+
+def run_days(read_bucket, site_bucket, store_dir: str, out_dir: str, days: list[str], now: datetime | None = None, held: set[str] | None = None) -> dict:
+    """Only what these days change, for a morning's files as they land: their day and link files, their months' price files,
+    and their place in the index, the status, the monthly and yearly files and the shared image. It gives the same files as
+    run() for their months (tests/test_display_one_day.py) and reads far less: the days' own raw files, not two months of
+    them, and no listing of the public bucket. run() still follows as the check, with the size guard and the stray-file check."""
+    from . import catalogue, summary
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    times, clock = {}, [time.monotonic()]
+
+    def lap(name: str) -> None:
+        times[name] = round(time.monotonic() - clock[0], 1)
+        clock[0] = time.monotonic()
+    months = sorted({d[:7] for d in days})
+    listing: dict[str, int] = {}
+    with ThreadPoolExecutor(8) as pool:
+        for got in pool.map(lambda t: read_bucket.list(f"parquet/{t}/"), INTERVAL_TABLES + STANDING_TABLES):
+            listing.update(got)
+    # A month's price file needs its prices and demand; everything else, the days' own files only (or the month's, once in).
+    other = lambda k: (n := k.split("/")[-1]).startswith("day-") and n[4:14] not in days and k.split("/")[1] not in PRICE_TABLES  # noqa: E731
+    keys = {k: v for k, v in raw_keys(listing, months).items() if not other(k)}
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
+    lap("read")
+    wanted = [date.fromisoformat(d) for d in sorted(days)]
+    first = date.fromisoformat(months[0] + "-01")
+    whole = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1) if (first + timedelta(days=i)).strftime("%Y-%m") in months]
+    files, skipped = build_days(store_dir, wanted, built_at)
+    pfiles, pskipped = build_prices(store_dir, whole, built_at)
+    lfiles, lskipped = build_links(store_dir, wanted, built_at)
+    ends, units = link_ends(os.path.abspath(store_dir)), build_units(store_dir, built_at)
+    held = withheld() if held is None else held
+    out = {k: v for k, v in {**files, **pfiles, **lfiles, **({"live/units.json": units} if units else {})}.items() if k not in held}
+    lap("build")
+    blobs = {k: (json.dumps(v, separators=(",", ":")) + "\n").encode() for k, v in out.items()}
+    index, status = (json.loads(site_bucket.get_bytes(k)) for k in ("index.json", "status.json"))
+    new = {"day": 0, "price": 0, "link": 0}
+    names = {link_key(i): (i, f, t) for i, (f, t) in ends.items()}
+    for k in sorted(blobs):
+        kind, *rest = k.split("/")
+        if kind not in new:
+            continue
+        where, day = index[{"day": "regions", "price": "prices", "link": "links"}[kind]], rest[1][:-5]
+        old = where.get(rest[0]) or {}
+        span = in_span({x: old.get(x) for x in ("first", "last", "missing")}, day)
+        new[kind] += not (old.get("first") and old["first"] <= day <= old["last"] and day not in (old.get("missing") or []))
+        ident = {} if kind != "link" else {"id": names.get(rest[0], (rest[0].upper(), None, None))[0], "from": names.get(rest[0], (None,) * 3)[1], "to": names.get(rest[0], (None,) * 3)[2]}
+        where[rest[0]] = {**ident, **span}
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(lambda kv: site_bucket.put_bytes(kv[0], kv[1]), blobs.items()))
+    have = lambda s, d: s["first"] and s["first"] <= d <= s["last"] and d not in s["missing"]  # noqa: E731
+    whole_days = [d for d in sorted(days) if len(index["regions"]) == len(REGIONS) and all(have(s, d) for s in index["regions"].values())]
+    skipped_all = skipped + pskipped + lskipped
+    latest = max([d for d in (status.get("latest_day"), *whole_days) if d], default=None)
+    index.update(built_at=built_at, gaps=known_gaps(), links=dict(sorted(index["links"].items())))
+    status.update(built_at=built_at, latest_day=latest, days_written=len(files), written={"day": len(files), "price": len(pfiles), "link": len(lfiles)},
+                  skipped=skipped_all[-50:], skipped_count=len(skipped_all), files_on_hand={k: status["files_on_hand"][k] + new[k] for k in ("day", "price", "link")},
+                  aemo_refusal=daily_refusal(read_bucket), credit=credit(market_today(now).year))
+    if latest in days:
+        status["latest_day_provisional"] = latest in provisional_days(os.path.abspath(store_dir))
+    for key, doc in (("index.json", index), ("status.json", status), ("version.json", catalogue.version_doc())):
+        site_bucket.put_bytes(key, (json.dumps(doc, separators=(",", ":")) + "\n").encode())
+    lap("write")
+    monthly, monthly_error = monthly_files(site_bucket, latest, now)
+    if hasattr(site_bucket, "bump"):
+        site_bucket.bump()
+    lap("monthly")
+    summaries = summary.update_days(read_bucket, site_bucket, os.path.join(store_dir, "summary"), sorted(days), now)
+    lap("yearly")
+    image = day_image(site_bucket, latest)
+    if hasattr(site_bucket, "bump"):
+        site_bucket.bump()
+    lap("image")
+    record = {"built_at": built_at, "days": sorted(days), "raw_files": len(keys), "raw_bytes": sum(keys.values()), "written": status["written"],
+              "bytes_written": sum(len(b) for b in blobs.values()), "skipped": skipped_all, "latest_day": latest, "monthly": monthly, "summaries": summaries, "image": image, "seconds": times}
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "record.json"), "w") as fh:
+        json.dump(record, fh, indent=1, default=str)
+    if monthly_error:
+        raise SystemExit(monthly_error)
+    return record
+
+
 def monthly_files(site_bucket, newest: str | None, now: datetime) -> tuple[dict | str, str | None]:
     """monthly/<region>.json from every price file, after any build that wrote price files (scripts/display/summary.py
     write_monthly). Returns (what happened, an error for the run to end on): on a failure the monthly files are removed,
@@ -1092,6 +1192,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--months", default="recent")
     p.add_argument("--only", choices=("prices",), help="rebuild the price files alone")
+    p.add_argument("--days", help="only what these days change (YYYY-MM-DD, or several separated by commas), quickly")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -1099,6 +1200,12 @@ def main(argv=None) -> int:
     read = r2.R2Bucket.from_env()
     key, secret = site_keys()
     site = site_bucket(key, secret)
+    if a.days:
+        days = [date.fromisoformat(d).isoformat() for d in a.days.split(",")]
+        rec = run_days(read, site, a.store, a.out, days)
+        print(f"{', '.join(days)}: read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); wrote {rec['written']}, {rec['summaries']['files']} yearly files; "
+              f"latest complete day {rec['latest_day']}; seconds {rec['seconds']}, {sum(rec['seconds'].values()):.0f} in all")
+        return 0
     rec = run(read, site, a.store, a.out, months, only=a.only)
     if a.only:
         print(f"months {months[0]} to {months[-1]}: prices only; read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); "

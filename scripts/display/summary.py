@@ -360,6 +360,95 @@ def years_for(months: list[str]) -> list[int]:
     return sorted({int(m[:4]) for m in months})
 
 
+def replace_days(old: dict | None, new: dict, days: set[str]) -> dict:
+    """A year's file with `days` replaced: every list that runs along `dates` loses those days and takes them from `new`
+    (the same shape, for those days alone), in date order; everything else comes from `new`."""
+    if not old:
+        return new
+    keep = [i for i, d in enumerate(old["dates"]) if d not in days]
+    rows = sorted([(old["dates"][i], 0, i) for i in keep] + [(d, 1, i) for i, d in enumerate(new["dates"])])
+
+    def merge(a, b):
+        if isinstance(b, dict):
+            return {k: merge(a.get(k) if isinstance(a, dict) else None, v) for k, v in b.items()}
+        if isinstance(b, list) and len(b) == len(new["dates"]) and isinstance(a, list) and len(a) == len(old["dates"]):
+            return [(b if which else a)[i] for _, which, i in rows]
+        return b
+    along = {k for k, v in new.items() if isinstance(v, dict) and k in ("mwh", "revenue", "energy_mwh")} | {
+        k for k, v in new.items() if isinstance(v, list) and k != "caps"}
+    return {k: merge(old.get(k), v) if k in along else v for k, v in new.items()}
+
+
+def update_days(read_bucket, site_bucket, store_dir: str, days: list[str], now: datetime | None = None) -> dict:
+    """The yearly files with only the days given rebuilt (run() rebuilds every day of a year), from the day, price and link
+    files just written. The same files as run() gives: tests/test_display_one_day.py. The price columns are refreshed for the
+    whole month, as a price file is rewritten whole; what the day before's last interval earned is redone too, since it ends
+    at this day's first reading."""
+    import duckdb
+
+    now = now or datetime.now(timezone.utc)
+    built_at = now.isoformat(timespec="seconds")
+    root = os.path.abspath(store_dir)
+    caps = ask.price_caps(duckdb.connect(), root) if ask.standing(read_bucket, root, ask.THRESHOLDS) else []
+    read = lambda k: ask.get_json(site_bucket, k)  # noqa: E731
+    step = lambda d, n: (date.fromisoformat(d) + timedelta(days=n)).isoformat()  # noqa: E731
+    foot = {"credit": build.credit(now.year), "licence": LICENCE, "built_at": built_at}
+    rec = {"files": 0}
+
+    def put(key: str, doc: dict) -> None:
+        site_bucket.put_bytes(key, (json.dumps(doc, separators=(",", ":")) + "\n").encode())
+        rec["files"] += 1
+
+    def region(item) -> None:
+        region_id, short = item
+        for y in sorted({d[:4] for d in days} | {step(d, -1)[:4] for d in days}):
+            mine = [d for d in days if d[:4] == y]
+            files = {d: f for d in mine if (f := read(f"day/{short}/{d}.json"))}
+            head = {"region": region_id, "year": int(y), "time": build.TIME_NOTE}
+            if mine:
+                prices = {m: p for m in sorted({d[:7] for d in mine}) if (p := read(f"price/{short}/{m}.json"))}
+                key = f"summary/{short}/{y}.json"
+                old, new = read(key), region_year(files, prices, caps)
+                if old:   # the other days of the month: prices again, everything else as it was
+                    at = {d: i for i, d in enumerate(old["dates"])}
+                    for i, d in enumerate(new["dates"]):
+                        if d in mine or d not in at:
+                            continue
+                        for c in DAY_COLS:
+                            if c not in ("below_0", "at_or_below_0") or new[c][i] is None:
+                                new[c][i] = old[c][at[d]]
+                        for k in MWH_KEYS:
+                            new["mwh"][k][i] = old["mwh"][k][at[d]]
+                put(key, {**head, "caps": [[c.date().isoformat(), v] for c, v in caps],
+                          "units": "$/MWh for prices, MW for demand, MWh for energy, counts of 5-minute intervals",
+                          **replace_days(old, new, set(new["dates"])), "method": METHOD, "source": SOURCE, **foot})
+                key = f"summary/spikes/{short}/{y}.json"
+                put(key, {**head, "level": HIGH, "units": "$/MWh; an interval is its index in the day, 0 for the 5 minutes ending 00:05",
+                          **replace_days(read(key), spike_days(files), set(mine)), "method": SPIKE_METHOD, "source": SOURCE, **foot})
+            again = sorted({d for x in days for d in (step(x, -1), x) if d[:4] == y})
+            around = {d: f for d in sorted({n for x in again for n in (x, step(x, 1))}) if (f := files.get(d) or read(f"day/{short}/{d}.json"))}
+            if any(d in around for d in again):
+                rev = revenue_days({d: f for d, f in around.items() if d[:4] == y}, around.get(f"{int(y) + 1}-01-01"))
+                pick = [i for i, d in enumerate(rev["dates"]) if d in again]
+                rev = {k: {g: [v[i] for i in pick] for g, v in x.items()} if isinstance(x, dict) else [x[i] for i in pick] for k, x in rev.items()}
+                key = f"summary/revenue/{short}/{y}.json"
+                put(key, {**head, "units": "$ for revenue and what charging paid; MWh for energy", **replace_days(read(key), rev, set(again)),
+                          "method": REVENUE_METHOD, "source": SOURCE, **foot})
+
+    def link(lk: str) -> None:
+        for y in sorted({d[:4] for d in days}):
+            files = {d: f for d in days if d[:4] == y and (f := read(f"link/{lk}/{d}.json")) and f.get("flow")}
+            if files:
+                key = f"summary/link/{lk}/{y}.json"
+                put(key, {"link": lk, "year": int(y), "time": build.TIME_NOTE, "units": "counts of 5-minute intervals, MWh and MW",
+                          **replace_days(read(key), link_year(files), set(files)), "method": LINK_METHOD, "source": LINK_SOURCE, **foot})
+
+    with ThreadPoolExecutor(12) as pool:
+        list(pool.map(region, build.REGIONS.items()))
+        list(pool.map(link, sorted((read("index.json") or {}).get("links") or {})))
+    return rec
+
+
 def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, years: list[int] | None = None,
         now: datetime | None = None) -> dict:
     import duckdb
