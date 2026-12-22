@@ -34,11 +34,12 @@
     answer: (avg, d, base, pct) => Math.abs(d) < 0.05
       ? `With these settings, the 2050 grid costs ${avg} per MWh, the same as CSIRO's ${base}.`
       : `With these settings, the 2050 grid costs ${avg} per MWh, ${d} than CSIRO's ${base} (${pct}).`,
-    noClear: (z) => `That's inside the estimate's tested accuracy (within ${z}%), so it's no clear change from CSIRO's answer.`,
+    noClear: (z) => `The estimate could be out by up to ${z}%, so that's no clear change from CSIRO's answer.`,
     notReady: "These settings aren't on the sliders yet: they're still being checked.",
     eachWay: "Each change on its own, both ways",
     forComparison: "for comparison,",
     sure: (z) => `How sure: tested against full runs kept aside, within ${z}% for these kinds of settings.`,
+    sureStep: (z) => `How sure: the grid changes near these settings, so the estimate could be out by up to ${z}%.`,
     sureOverall: (z) => `How sure: tested against full runs kept aside, within ${z}% across every kind of setting tested.`,
     lessSure: (z) => `How sure: less sure. This combination hasn't been tested against full runs yet; across the kinds that have, the estimate was within ${z}%.`,
     sureUnknown: "How sure: how close the estimate gets is still being checked.",
@@ -634,6 +635,8 @@
     if ((e.wind_cap != null && !(nsr.wind_cap || {})[set]) || (e.weather && !(nsr.weather || {})[set])) return { ready: false, set };
     if (e.wind_cap != null && e.weather && !(nsr["wind_cap+weather"] || {})[set]) return { ready: false, set };  // judged as a pair
     if (SE.weatherMeasured && !SE.weatherMeasured(D, e)) return { ready: false, set };  // a year not solved at every carbon price measured
+    const beyond = SE.carbonBeyond ? SE.carbonBeyond(D, e) : null;
+    if (beyond !== null) return { ready: false, set, why: SE.beyondWords(beyond, e) };  // above the carbon prices solved with this wind limit
     const est = SE.estimateReported(D, e);
     if (est.from === null) return { ready: false, set };
     const avg = C.base * est.reported / D.base_reported;
@@ -643,6 +646,11 @@
   // How sure: the widest gap to full runs kept aside, for this combination and each slider with a check of its own
   // (sliders.js closeness, so the ask box, the sliders and the model module all give the same figure).
   function howSure(SE, C, s) { return SE.closeness(C.D, estSetting(s, C)); }
+  function sureWords(sure) {
+    const z = sure.z == null ? null : fmt(sure.z, 1);
+    return sure.kind === "step" ? TEXT.sureStep(z) : sure.kind === "kind" ? TEXT.sure(z) : sure.kind === "overall" ? TEXT.sureOverall(z)
+      : sure.kind === "less" ? TEXT.lessSure(z) : TEXT.sureUnknown;
+  }
 
   // Each change on its own, and the same distance the other side of CSIRO's setting (or the slider's end).
   function bothWays(SE, C, s) {
@@ -724,7 +732,7 @@
     return signed(a.pct);
   }
 
-  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
+  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, sureWords, bothWays,
     lines, valueWords, csiroWords, effectWords, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -847,7 +855,7 @@
       out.append(make("p", { class: "ask-help" }, keys.length ? TEXT.everythingElse : TEXT.nothingChanged));
       const a = answer(SE, C, s);
       const sure = howSure(SE, C, s);
-      if (!a.ready) { out.append(make("p", { class: "ask-answer" }, TEXT.notReady)); return; }
+      if (!a.ready) { out.append(make("p", { class: "ask-answer" }, a.why || TEXT.notReady)); return; }
       const d = `$${fmt(Math.abs(a.d), 1)} ${a.d > 0 ? "more" : "less"}`;
       const p = make("p", { class: "ask-answer " + (Math.abs(a.d) < 0.05 ? "" : a.d > 0 ? "sl-up" : "sl-down") },
         TEXT.answer(`$${fmt(a.avg, 1)}`, d, `$${fmt(C.base, 1)}`, signed(a.pct)));
@@ -876,8 +884,7 @@
         }
         out.append(ul);
       }
-      out.append(make("p", { class: "ask-sure" }, sure.kind === "kind" ? TEXT.sure(fmt(sure.z, 1)) : sure.kind === "overall" ? TEXT.sureOverall(fmt(sure.z, 1))
-        : sure.kind === "less" ? TEXT.lessSure(fmt(sure.z, 1)) : TEXT.sureUnknown));
+      out.append(make("p", { class: "ask-sure" }, sureWords(sure)));
       const again = make("button", { type: "button", class: "button button-alt", id: "ask-again" }, TEXT.again);
       again.addEventListener("click", () => { out.textContent = ""; input.value = ""; input.focus(); });
       const pb = make("p", { class: "ask-btns" });

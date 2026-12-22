@@ -876,6 +876,66 @@
     "C19:wind_1_5_nuc_price_100"
    ],
    "held_back": []
+  },
+  "batch_p31": {
+   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there. Four were over 1% off (the widest 4.1%), so all six are now stored; the check still counts them, all six left out together.",
+   "stored": [
+    "C19:wind_1_3_nuc_price_80",
+    "C19:wind_1_5_nuc_price_70",
+    "C19:wind_1_5_price_200",
+    "C20:price_430",
+    "C01:csiro_price_400",
+    "C19:wind_1_5_w2021_nuc_price_70"
+   ],
+   "held_back": []
+  },
+  "batch_p32": {
+   "about": "Slider batch P32 (22 December 2026, standard tolerance): more carbon prices with no wind limit, with and without the first nuclear plants, where the estimate steps most between solved prices",
+   "stored": [
+    "C01:csiro_price_340",
+    "C20:price_360",
+    "C01:csiro_price_360",
+    "C20:price_340",
+    "C01:csiro_price_430",
+    "C20:price_380",
+    "C01:csiro_price_380",
+    "C20:price_410",
+    "C01:csiro_price_460",
+    "C20:price_200",
+    "C01:csiro_price_200",
+    "C20:price_280",
+    "C01:csiro_price_280"
+   ],
+   "held_back": [
+    "C20:price_350",
+    "C01:csiro_price_370",
+    "C01:csiro_price_390_r10"
+   ]
+  },
+  "batch_p33": {
+   "about": "Slider batch P33 (22 December 2026, standard tolerance): more carbon prices with onshore wind held to 1.3 and 1.5 GW a year, with and without the first nuclear plants, up to the slider's top price",
+   "stored": [
+    "C19:wind_1_3_nuc_price_25",
+    "C19:wind_1_5_nuc_price_25",
+    "C19:wind_1_3_price_400",
+    "C19:wind_1_5_price_400",
+    "C19:wind_1_3_nuc_price_400",
+    "C19:wind_1_5_nuc_price_400",
+    "C19:wind_1_3_price_517",
+    "C19:wind_1_5_price_517",
+    "C19:wind_1_3_nuc_price_517",
+    "C19:wind_1_5_nuc_price_517",
+    "C19:wind_1_3_price_316",
+    "C19:wind_1_5_price_316",
+    "C19:wind_1_3_nuc_price_250",
+    "C19:wind_1_5_nuc_price_250",
+    "C19:wind_1_3_price_200",
+    "C19:wind_1_3_nuc_price_60"
+   ],
+   "held_back": [
+    "C19:wind_1_5_nuc_price_316",
+    "C19:wind_1_3_price_350"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -5619,7 +5679,392 @@
     "carbon": 100.0
    },
    "source": "batch P30"
+  },
+  "C19:wind_1_3_nuc_price_80": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 80.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C19:wind_1_5_nuc_price_70": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 70.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C19:wind_1_5_price_200": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 200.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C20:price_430": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 430.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C01:csiro_price_400": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 400.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C19:wind_1_5_w2021_nuc_price_70": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 70.0
+   },
+   "source": "batch P31",
+   "kept_aside_first": "P31"
+  },
+  "C01:csiro_price_340": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 340.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_360": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 360.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_360": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 360.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_340": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 340.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_430": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 430.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_380": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 380.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_380": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 380.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_410": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 410.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_460": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 460.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_200": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 200.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_200": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 200.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_280": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 280.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_280": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 280.0
+   },
+   "source": "batch P32"
+  },
+  "C20:price_350": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 350.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_370": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 370.0
+   },
+   "source": "batch P32"
+  },
+  "C01:csiro_price_390_r10": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 390.0,
+    "rate": 0.1
+   },
+   "source": "batch P32"
+  },
+  "C19:wind_1_3_nuc_price_25": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 25.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_nuc_price_25": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 25.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_price_400": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 400.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_price_400": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 400.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_nuc_price_400": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 400.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_nuc_price_400": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 400.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 517.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 517.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_price_316": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 316.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_price_316": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 316.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_nuc_price_250": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 250.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_nuc_price_250": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 250.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_price_200": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 200.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_nuc_price_60": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 60.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_5_nuc_price_316": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 316.0
+   },
+   "source": "batch P33"
+  },
+  "C19:wind_1_3_price_350": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 350.0
+   },
+   "source": "batch P33"
   }
  },
- "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
+ "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
+ "kept_aside_earlier": {
+  "about": "Weather runs kept aside to test the estimate on 19 to 21 December 2026 and stored since, with the error in the cost shown that accuracy-1.json recorded while they were aside. The estimate can't be worked out again without them, as the page would not offer those years, so the recorded error counts.",
+  "error_reported": {
+   "C08:2017_price_100": 0.011382,
+   "C08:2019_price_50": 0.000418,
+   "C08:2019_nuc": -0.01511,
+   "C08:2019_nuc_price_50": 0.010936,
+   "C19:wind_1_3_w2019": 0.012455,
+   "C19:wind_1_5_w2015": 0.005537,
+   "C19:wind_1_3_w2019_price_50": -0.009993
+  }
+ }
 }

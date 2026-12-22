@@ -145,6 +145,44 @@ class Estimator(unittest.TestCase):
             self.assertAlmostEqual(r["reported"] / rep, 1.0, delta=1e-12, msg=str(s))
             self.assertEqual(r["from"], which, str(s))
 
+    def test_how_close_the_page_says_it_is(self):
+        """The page's own closeness covers every run kept aside to test the estimate, those stored since included
+        (each batch left out as it was then), and the page's script gives the same step as Python."""
+        acc = json.loads((se.DIR / "accuracy-1.json").read_text())
+        aside = {k for k, v in self.systems.items() if v["role"] in ("held_back", "held_back_published") or v.get("kept_aside_first")}
+        self.assertEqual({x["system"] for x in acc["closeness"]}, aside)
+        self.assertEqual([x["system"] for x in acc["closeness"] if not x["covered"]], [])
+        self.assertGreaterEqual(sum(x["stored_since"] for x in acc["closeness"]), 6)
+        earlier = acc["kept_aside_earlier"]  # seven weather runs, stored since: they count, with the error recorded then
+        self.assertEqual(len(earlier), 7)
+        self.assertTrue(all(self.systems[k]["role"] == "stored" for k in earlier))
+        gaps = [abs(x["error_reported"]) for x in acc["closeness"]] + [abs(e) for e in earlier.values()]
+        self.assertEqual((acc["summary"]["aside_count"], acc["summary"]["aside_within_1pct"], acc["summary"]["aside_worst"]),
+                         (len(gaps), sum(g < 0.01 for g in gaps), max(gaps)))
+        rng = random.Random(5)
+        settings = [random_setting(rng) for _ in range(120)] + [{}, {"nuclear": "csiro", "carbon": 350.0}, {"carbon": 420.0, "wind_cap": 36000.0}]
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
+              "console.log(JSON.stringify(S.map((s) => [api.stepBeside(D, s), api.closeness(D, s)])));")
+        out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),
+                                         json.dumps(settings)], capture_output=True, text=True, check=True).stdout)
+        for s, (step, said) in zip(settings, out):
+            self.assertAlmostEqual(step, se.step_beside(self.book, self.systems, s), delta=1e-9, msg=str(s))
+            self.assertGreaterEqual(said["z"] / 100 + 1e-9, step, str(s))
+            gap = se.kept_aside_gap(acc, s)
+            self.assertGreaterEqual(said["z"] / 100 + 1e-9, gap if gap is not None else acc["summary"]["shown_worst"], str(s))
+
+    def test_no_answer_above_the_prices_solved_with_a_wind_limit(self):
+        D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        for cap in (36000.0, 31200.0):
+            for nuc in (None, "csiro"):
+                sets = [v["setting"] for v in D["systems"].values() if v["setting"]]
+                top = max(x["carbon"] for x in sets if x.get("wind_cap") == cap and bool(x.get("nuclear")) == bool(nuc) and x.get("carbon") is not None)
+                js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const s = JSON.parse(process.argv[3]);"
+                      "console.log(JSON.stringify([0, 1].map((x) => api.carbonBeyond(D, { ...s, carbon: s.carbon + x }))));")
+                r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),
+                                               json.dumps({"wind_cap": cap, "nuclear": nuc, "carbon": top})], capture_output=True, text=True, check=True).stdout)
+                self.assertEqual(r, [None, top], (cap, nuc))
+
     def test_page_data_is_current(self):
         page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
         stored = {k for k, v in self.systems.items() if v["role"] == "stored" and not se.weather_grid(v)}
@@ -181,7 +219,7 @@ class Page(unittest.TestCase):
         # On the cards' basis (no carbon payments) the estimate can be a little below a full run (C20 low_upper:
         # -0.5%), so the page doesn't claim "never below" (Claude's call, 16 Dec, 11:50 pm).
         js = (ROOT / "site" / "assets" / "sliders.js").read_text()
-        self.assertIn("It can come out a little above or below a full run of the model", js)
+        self.assertIn("It can come out above or below a full run of the model", js)
         self.assertNotIn("never below", js)
 
     def test_unchecked_combinations_are_not_shown(self):
