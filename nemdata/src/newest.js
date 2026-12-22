@@ -98,8 +98,7 @@ export function dayFigures(d, caps = []) {
   const mwh = Object.fromEntries(FUELS.map((f) => [f, energy(out[f] || [])]));
   mwh.charging = d.charging && read.length ? Math.round(-(sum(read.map((i) => d.charging[i] || 0)) / read.length) * hours) : null;
   mwh.net_imports = net.length ? Math.round(sum(net) / 12) : null;
-  const roof = d.rooftop_solar ? held(d.rooftop_solar.mw) : [];
-  mwh.rooftop = roof.length === 48 ? Math.round(sum(roof) / 2) : null;   // the whole day's, or none
+  mwh.rooftop = null;   // not until AEMO's monthly archive has the whole month (scripts/display/summary.py day_figures)
   const f = priceFigures(d);
   return { price_avg: f.avg5, price_weighted: null, price_high: f.max5, price_low: f.min5, price_energy: null, below_0: f.below_0, at_or_below_0: f.at_or_below_0,
     demand_avg: dem.length ? r(sum(dem) / dem.length, 10) : null, demand_max: dem.length ? Math.max(...dem) : null, demand_mwh: dem.length ? Math.round(sum(dem) / 12) : null,

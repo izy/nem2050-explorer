@@ -138,7 +138,9 @@ def day_figures(d: dict, caps: list) -> dict:
     nets = [v for v in d["net_imports"] if v is not None]
     dem = [v for v in d["demand"] if v is not None]
     rf = d.get("rooftop_solar")
-    halves = [v for v in (rf.get("mw") or []) if v is not None] if rf else []
+    # Not yet a day whose rooftop solar is as first published: the days before it in its month have none until AEMO's monthly
+    # archive, and a month's total with only some of its days in it would mislead. The day's own page and files have it.
+    halves = [v for v in (rf.get("mw") or []) if v is not None] if rf and not rf.get("first_published") else []
     roof = sum(halves) / 2 if halves else None  # the half-hours with AEMO's estimate (all 48 but on a listed gap day)
     return {"demand_avg": round(sum(dem) / len(dem), 1) if dem else None, "demand_max": round(max(dem), 1) if dem else None,
             "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "_below_0_day": neg, "above_300": high, "at_cap": at_cap,
