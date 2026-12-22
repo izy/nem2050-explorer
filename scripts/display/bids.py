@@ -548,7 +548,7 @@ def main(argv=None) -> int:
     p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
     p.add_argument("--collected", metavar="DAY", help="compare a day the collectors gathered with the live panel's files, and with AEMO's records if the store has them (scripts/display/collected.py)")
     p.add_argument("--same", action="store_true", help="compare production's bid files for --months with development's (scripts/display/same.py) instead; reads only")
-    p.add_argument("--ties", action="store_true", help="count rows of AEMO's that a build can't tell apart (scripts/display/ties.py) for --months (or all) instead; reads only")
+    p.add_argument("--ties", action="store_true", help="count rows of AEMO's that a build can't tell apart (scripts/display/ties.py) for --months (or all) instead, or with --record, in the bids; reads only")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
@@ -557,7 +557,8 @@ def main(argv=None) -> int:
     if a.ties:
         from display import ties
 
-        rec = ties.run(read, a.store, None if a.months in ("", "all") else build.months_for(a.months, build.market_today()))
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = ties.run_bids(read, a.store, months or []) if a.record else ties.run(read, a.store, months)
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "ties.json"), "w") as fh:
             json.dump(rec, fh, indent=1)
