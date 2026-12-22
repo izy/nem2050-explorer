@@ -131,3 +131,7 @@ How close the page says it is: the wider of the gap above and the step in shown 
 | C19:wind_1_5_price_200 | +1.129% | 2.006% | 2.006% |
 | C19:wind_1_5_w2021_nuc_price_70 | +1.195% | 1.375% | 1.375% |
 | C20:price_430 | +0.858% | 4.343% | 4.343% |
+
+Weather runs kept aside earlier and stored since, with the error recorded while they were aside (without them the page would not offer those years): C08:2017_price_100 +1.138%; C08:2019_price_50 +0.042%; C08:2019_nuc -1.511%; C08:2019_nuc_price_50 +1.094%; C19:wind_1_3_w2019 +1.246%; C19:wind_1_5_w2015 +0.554%; C19:wind_1_3_w2019_price_50 -0.999%.
+
+In all, 113 of 121 full runs kept aside to test the estimate were within 1% of it, and the widest gap was 4.1%.

@@ -774,7 +774,8 @@ def cmd_check(args) -> int:
         err = published[cid] if cid in published else rep / sy["reported"] - 1
         out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": err,
                                  "step_beside": step, "said": said, "covered": abs(err) <= said + 1e-9})
-    gaps = [abs(x["error_reported"]) for x in out["closeness"]]
+    out["kept_aside_earlier"] = json.loads(PLAN.read_text()).get("kept_aside_earlier", {}).get("error_reported", {})
+    gaps = [abs(x["error_reported"]) for x in out["closeness"]] + [abs(e) for e in out["kept_aside_earlier"].values()]
     out["summary"] |= {"aside_count": len(gaps), "aside_within_1pct": sum(g < 0.01 for g in gaps), "aside_worst": max(gaps) if gaps else None}
     new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year', 'wind_cap+weather': 'Both together'}[lev] }: " + "; ".join(
         f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
@@ -809,6 +810,11 @@ def cmd_check(args) -> int:
               f"{sum(x['covered'] for x in cl)} of {len(cl)} runs kept aside to test the estimate, counting those below, stored since:", "",
               "| kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |", "| --- | --- | --- | --- |"]
     lines += [f"| {x['system']} | {x['error_reported'] * 100:+.3f}% | {x['step_beside'] * 100:.3f}% | {x['said'] * 100:.3f}% |" for x in cl if x["stored_since"]]
+    if out["kept_aside_earlier"]:
+        lines += ["", "Weather runs kept aside earlier and stored since, with the error recorded while they were aside (without them the page "
+                  "would not offer those years): " + "; ".join(f"{k} {e * 100:+.3f}%" for k, e in out["kept_aside_earlier"].items()) + "."]
+    lines += ["", f"In all, {sm['aside_within_1pct']} of {sm['aside_count']} full runs kept aside to test the estimate were within 1% of it, "
+              f"and the widest gap was {sm['aside_worst'] * 100:.1f}%."]
     text = "\n".join(lines) + "\n"
     print(text)
     if args.md:
