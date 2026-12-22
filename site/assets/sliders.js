@@ -234,8 +234,39 @@
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
+  // How close the estimate came to full runs kept aside to test it, for settings like these: the widest gap for this
+  // combination of limits and for each slider with a check of its own. "kind": such runs were tested; "less": none like
+  // these yet, so the widest gap of all; "overall": the data has one figure only; "unknown": still being checked.
+  const NUCLEAR_TESTED_HIGH = 24e6;  // $/MW; dearer than this has its own check (slider_estimate.py)
+  const pctOf = (w) => Math.max(0.1, Math.ceil(w * 1000 - 1e-9) / 10);
+  function tested(D) {  // every run kept aside whose combination the page shows: how many, and the widest gap
+    const A = D.accuracy || {};
+    if (!A.page_ok || A.shown_worst == null) return null;
+    let count = A.shown_count, worst = A.shown_worst;
+    for (const sets of Object.values(D.accuracy_new || {})) {
+      for (const v of Object.values(sets)) if (v.ready) { count += v.count; worst = Math.max(worst, v.worst); }
+    }
+    return { count, z: pctOf(worst) };
+  }
+  function closeness(D, s) {
+    const all = tested(D);
+    if (!all) return { kind: "unknown", z: null };
+    if (!D.accuracy_sets) return { kind: "overall", z: all.z };
+    const set = setOf(s), need = [D.accuracy_sets[set]], lev = D.accuracy_levers || {}, nw = D.accuracy_new || {};
+    if (s.tx != null && Math.abs(s.tx - 1) > 1e-9) need.push(lev.tx);
+    if (s.renewables) need.push(lev.renewables);
+    if (s.life === "by_record") need.push(lev.life_by_record);
+    if (s.nuclear && s.nuclear_cost > NUCLEAR_TESTED_HIGH) need.push(lev.nuclear_cost_high);
+    const wind = s.wind_cap != null, weather = !!s.weather && s.weather !== "2011";
+    if (wind) need.push((nw.wind_cap || {})[set]);
+    if (weather) need.push((nw.weather || {})[set]);
+    if (wind && weather) need.push((nw["wind_cap+weather"] || {})[set]);
+    if (need.some((v) => !v || !v.count)) return { kind: "less", z: all.z };
+    return { kind: "kind", z: pctOf(Math.max(...need.map((v) => v.worst))) };
+  }
+
   const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
-    NOT_READY };
+    closeness, tested, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -456,6 +487,11 @@
       el("sl-exact").hidden = !exact;
       el("sl-exact").textContent = "Our model was run in full at these settings.";
       el("sl-how").hidden = exact;
+      const sure = closeness(D, s);
+      el("sl-how").textContent = `An estimate from ${Object.keys(D.systems).length} grids our model has worked out in full. `
+        + (sure.kind === "kind" ? `Tested against full runs with settings like these, it was within ${fmt(sure.z, 1)}%.`
+          : sure.kind === "less" ? `Settings like these haven't been tested against full runs yet; where others have, it was within ${fmt(sure.z, 1)}%.`
+            : sure.kind === "overall" ? `Tested against full runs, it was within ${fmt(sure.z, 1)}%.` : "How close it gets is still being checked.");
       drawMix(D.systems[est.from].mix);
     }
 
@@ -570,14 +606,9 @@
       for (const id of new Set((D.real_world || []).map((r) => r.slider))) if (el(id)) stack(el(id));
     }
 
-    const acc = D.accuracy;
-    const n = Object.keys(D.systems).length;
-    const within = acc && acc.shown_worst != null ? Math.max(0.1, Math.ceil(acc.shown_worst * 1000) / 10) : null;
-    el("sl-how").textContent = acc && acc.page_ok
-      ? `An estimate from ${n} grids our model has worked out in full. Tested against full runs, it was within ${fmt(within, 1)}%.`
-      : `An estimate from ${n} grids our model has worked out in full. How close it gets is still being checked.`;
+    const n = Object.keys(D.systems).length, all = tested(D);
     el("sl-how-full").textContent = `We take the ${n} grids our model has worked out in full, price each at your settings, and show the cheapest. `
-      + (acc && acc.page_ok ? `It can come out a little above or below a full run of the model: on ${acc.shown_count} full runs kept aside to test it, it was within ${fmt(within, 1)}%. `
+      + (all ? `It can come out a little above or below a full run of the model: on ${all.count} full runs kept aside to test it, it was within ${fmt(all.z, 1)}%. `
         : "It can come out a little above or below a full run of the model. ")
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
       + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source.";

@@ -89,7 +89,6 @@
     wind_cap: "How fast wind farms are built", weather: "Which year's weather" };
   // The wind pace slider's steps (sliders.js WIND), by their address value.
   const WIND_STEPS = { "1.5": 36000, "1.3": 31200 };
-  const NUCLEAR_TESTED_HIGH = 24000;  // $/kW; dearer than this has its own held-back check (slider_estimate.py)
 
   function carbonSteps(D) {
     const c = [];
@@ -641,28 +640,9 @@
     return { ready: true, set, avg, d: avg - C.base, pct: (est.reported / D.base_reported - 1) * 100 };
   }
 
-  const pctOf = (w) => Math.max(0.1, Math.ceil(w * 1000) / 10);
-
-  // How sure: the widest held-back gap for this combination and for each slider whose own check applies.
-  function howSure(C, s) {
-    const D = C.D, A = D.accuracy || {};
-    if (!A.page_ok || A.shown_worst == null) return { kind: "unknown", z: null };
-    const overall = pctOf(A.shown_worst);
-    if (!D.accuracy_sets) return { kind: "overall", z: overall };
-    const e = estSetting(s, C);
-    const need = [["set", D.accuracy_sets[setOfSetting(e)]]];
-    const lev = D.accuracy_levers || {};
-    if (e.tx) need.push(["tx", lev.tx]);
-    if (e.renewables) need.push(["renewables", lev.renewables]);
-    if (s.life === "by_record") need.push(["life_by_record", lev.life_by_record]);
-    if (e.nuclear && s.nuclear_cost > NUCLEAR_TESTED_HIGH) need.push(["nuclear_cost_high", lev.nuclear_cost_high]);
-    const nw = D.accuracy_new || {};  // the newest sliders, by combination
-    if (e.wind_cap != null) need.push(["wind_cap", (nw.wind_cap || {})[setOfSetting(e)]]);
-    if (e.weather) need.push(["weather", (nw.weather || {})[setOfSetting(e)]]);
-    if (need.some(([, v]) => !v || !v.count)) return { kind: "less", z: overall };
-    return { kind: "kind", z: pctOf(Math.max(...need.map(([, v]) => v.worst))) };
-  }
-  function setOfSetting(e) { return e.carbon != null ? (e.nuclear ? "S3" : "S1") : (e.nuclear ? "S2" : "S0"); }
+  // How sure: the widest gap to full runs kept aside, for this combination and each slider with a check of its own
+  // (sliders.js closeness, so the ask box, the sliders and the model module all give the same figure).
+  function howSure(SE, C, s) { return SE.closeness(C.D, estSetting(s, C)); }
 
   // Each change on its own, and the same distance the other side of CSIRO's setting (or the slider's end).
   function bothWays(SE, C, s) {
@@ -745,7 +725,7 @@
   }
 
   const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, bothWays,
-    lines, valueWords, csiroWords, effectWords, pctOf, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
+    lines, valueWords, csiroWords, effectWords, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------ the page
@@ -866,7 +846,7 @@
       if (keys.length) out.append(readingTable(lines(C, s, keys)));
       out.append(make("p", { class: "ask-help" }, keys.length ? TEXT.everythingElse : TEXT.nothingChanged));
       const a = answer(SE, C, s);
-      const sure = howSure(C, s);
+      const sure = howSure(SE, C, s);
       if (!a.ready) { out.append(make("p", { class: "ask-answer" }, TEXT.notReady)); return; }
       const d = `$${fmt(Math.abs(a.d), 1)} ${a.d > 0 ? "more" : "less"}`;
       const p = make("p", { class: "ask-answer " + (Math.abs(a.d) < 0.05 ? "" : a.d > 0 ? "sl-up" : "sl-down") },
