@@ -140,12 +140,13 @@
 
   // The figures at slot i for the table. The live chart reads output by fuel every 10 minutes, a little
   // after price and demand, so where slot i has no reading it gives the newest one up to `back` slots
-  // before (15 minutes for the live chart), and says when it was measured.
+  // before (15 minutes for the live chart), and says when it was measured: AEMO reads output at the start of each
+  // 5-minute interval, so that is the end of the interval before it.
   function point(d, i, back = 0) {
     const gaps = gapsOf(d);
     let m = mixAt(d, i, gaps), note = "";
     for (let k = 1; !m && k <= back && i - k >= 0 && !gaps.has(i); k += 1) {
-      if ((m = mixAt(d, i - k, gaps))) note = `Output by fuel as measured at ${clock(i - k)}.`;
+      if ((m = mixAt(d, i - k, gaps))) note = `Output by fuel as measured at ${i - k > 0 ? clock(i - k - 1) : "12:00 am"}.`;
     }
     if (!m) note = gaps.has(i) ? "AEMO's records have no output figures for this interval." : "No reading of output by fuel for this time.";
     const keys = STACK.filter(([k]) => k !== "rooftop" || hasRoof(d));

@@ -53,6 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 REGIONS = {"NSW1": "nsw", "QLD1": "qld", "SA1": "sa", "TAS1": "tas", "VIC1": "vic"}
+OUTPUT_TIMING = "Output is AEMO's reading at the start of each 5-minute interval; dispatch targets are for its end."
 GROUPS = ("coal", "gas", "hydro", "wind", "solar", "battery", "other")
 FUEL_GROUP = {
     "black coal": "coal", "brown coal": "coal",
@@ -745,7 +746,7 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "provisional": day.isoformat() in early,
                 **({"output_missing": [i for i, r in enumerate(recs) if r["t"] in blank], "output_missing_note": note}
                    if blank else {}),
-                "units": "MW, except price in $/MWh",
+                "units": "MW, except price in $/MWh", "output_timing": OUTPUT_TIMING,
                 "source": SOURCE, "credit": credit(day.year), "licence": LICENCE, "built_at": built_at,
             }
     return files, skipped

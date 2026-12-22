@@ -39,13 +39,13 @@ MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after i
 # group, address, example, holds, main fields, from, updates, size, published (False: allowed, not published now)
 FILES = [
     ("What's on hand", "/data/index.json", "/data/index.json", "The days, months and interconnectors on hand, and gaps in AEMO's records.",
-     "regions, prices, links (first, last), gaps", "–", EACH_DAY, "1 KB", True),
+     "regions, prices, links (first, last), gaps; first_figures: the newest days whose figures are AEMO's first ones, where there are any", "–", EACH_DAY, "1 KB", True),
     ("What's on hand", "/data/generation.json", "/data/generation.json", "Changes whenever anything is updated.",
      "generation, at, files_written", "–", EACH_DAY, "1 KB", True),
     ("What's on hand", "/data/status.json", "/data/status.json", "The newest complete day, and when the files were last updated.",
-     "latest_day, latest_day_provisional, written, skipped, files_on_hand, aemo_refusal", "–", EACH_DAY, "1 KB", True),
+     "latest_day (the newest day the daily update brought in), latest_day_provisional; newest_day where a newer whole day is on hand from the figures collected during the day; written, skipped, files_on_hand, aemo_refusal", "–", EACH_DAY, "1 KB", True),
     ("A day on the grid", "/data/day/<region>/<date>.json", "/data/day/sa/2026-12-17.json", "A day in 5-minute steps: price, demand, net imports, output by fuel and rooftop solar.",
-     "price ($/MWh); demand (AEMO's scheduled demand, which leaves out smaller non-scheduled generators and rooftop solar), net_imports, charging (MW); output: coal, gas, hydro, wind, solar, battery, other (MW); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end", "1 November 2010", DAILY, "20 KB", True),
+     "price ($/MWh); demand (AEMO's scheduled demand, which leaves out smaller non-scheduled generators and rooftop solar), net_imports, charging (MW); output: coal, gas, hydro, wind, solar, battery, other (MW; output and charging are AEMO's readings at the start of each interval); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end; provisional and first_figures while the figures are AEMO's first ones", "1 November 2010", DAILY, "20 KB", True),
     ("A day on the grid", "/data/summary/<region>/<year>.json", "/data/summary/sa/2025.json", "A value per day for a year: prices, demand and energy by fuel.",
      "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
     ("Prices", "/data/summary/revenue/<region>/<year>.json", "/data/summary/revenue/sa/2025.json", "Estimated energy market revenue by fuel a day, for a year, and what charging and pumping paid.",

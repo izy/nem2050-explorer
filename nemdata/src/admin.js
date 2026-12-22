@@ -83,7 +83,7 @@ function readAs(json) {
 // shows. Real visitors and AI services first; our own traffic (tests, checks, our addresses) in its own sections.
 const T = `(${TAGGED}) t`;
 const NOT_OURS = "who <> 'ours'";
-const SOURCE = "CASE who WHEN 'ai' THEN via WHEN 'search' THEN 'search engine' WHEN 'scanner' THEN 'scanner' ELSE 'visitor' END";
+const SOURCE = "CASE who WHEN 'ai' THEN via WHEN 'search' THEN 'search engine' WHEN 'scanner' THEN 'scanner' WHEN 'program' THEN 'program (cloud or hosting)' ELSE 'visitor' END";
 const SECTIONS = [
   ["sources", "Who it came from (not ours)", `SELECT ${SOURCE} AS source, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, max(network) AS a_network, max(user_agent) AS a_user_agent FROM ${T} WHERE ${NOT_OURS} GROUP BY source ORDER BY calls DESC`],
   ["days", "Calls by day (not ours)", `SELECT date(ts, '+10 hours') AS day, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, SUM(route = 'chart') AS chart_records, COUNT(DISTINCT ip) AS addresses, SUM(status = 429) AS refused, SUM(status >= 500) AS errors, coalesce(SUM(bytes), 0) AS bytes FROM ${T} WHERE ${NOT_OURS} GROUP BY day ORDER BY day`],
@@ -186,19 +186,19 @@ function summaryBlock(d, spend) {
   const aiRows = ai.length ? ai.map((a) => `<tr><td>${esc(a.via)}</td><td>${num(a.addresses)}</td><td>${num(a.tool_calls)}</td><td>${num(a.files)}</td><td>${num(a.calls)}</td><td>${mb(a.bytes)}</td></tr>`).join("")
     : '<tr><td colspan="6" class="muted">None in the last 24 hours.</td></tr>';
   return `<h2>Last 24 hours</h2>
-<div class="tiles">${tile(num(d.visitors), "real visitors (addresses)")}${tile(num(d.visitor_pages), "pages they opened")}${tile(num(ai.reduce((n, a) => n + a.addresses, 0)), "AI service addresses")}
+<div class="tiles">${tile(num(d.visitors), "real visitors (addresses)")}${tile(num(d.visitor_pages), "pages they opened")}${tile(num(d.programs), "programs, on cloud and hosting networks (addresses)")}${tile(num(ai.reduce((n, a) => n + a.addresses, 0)), "AI service addresses")}
 ${tile(num(d.chart.asked), "Make a chart questions")}${tile(num(d.chart.misread), "misread (changed after, or no measure)", d.chart.misread)}${tile(num(d.chart.refused), "refused")}
 ${tile(num(d.errors_5xx), "server errors (5xx)", d.errors_5xx)}${tile(num(d.tool_errors), "AI tool errors", d.tool_errors)}${tile(num(d.refused), "refused (429)")}${tile(num(d.not_found), "not found (404)")}
 ${tile(mb(d.bytes_sent), "sent, not counting ours")}${tile(`US$${Number(spend.usd || 0).toFixed(2)}`, `AI spend this month, of the US$10 cap (${num(spend.calls)} calls)`, Number(spend.usd || 0) >= 5)}</div>
-<p class="muted">Also: ${num(d.scanners)} scanner addresses (${num(d.scanner_calls)} requests), ${num(d.search_calls)} search engine requests; ours: ${num(d.our_calls)} requests from ${num(d.our_addresses)} addresses (tests, checks and our addresses, in their own section at the end).</p>
+<p class="muted">Real visitors are browsers on home, work and phone networks. Programs opened ${num(d.program_pages)} pages in ${num(d.program_calls)} requests; a person using a VPN can be counted there. Also: ${num(d.scanners)} scanner addresses (${num(d.scanner_calls)} requests), ${num(d.search_calls)} search engine requests; ours: ${num(d.our_calls)} requests from ${num(d.our_addresses)} addresses (tests, checks and our addresses, in their own section at the end).</p>
 <h2>AI services, last 24 hours</h2><div class="wrap"><table><thead><tr><th scope="col">service</th><th scope="col">addresses</th><th scope="col">tool calls</th><th scope="col">data files</th><th scope="col">all requests</th><th scope="col">sent</th></tr></thead><tbody>${aiRows}</tbody></table></div>`;
 }
 function dailyTable(list) {
   if (!list.length) return '<h2>Daily summaries</h2><p class="muted">The first is written at about 6:50 am NEM time.</p>';
   const rowsHtml = list.map((x) => { let d = {}; try { d = JSON.parse(x.json); } catch { d = {}; } const c = d.chart || {};
     const ai = (d.ai_services || []).map((a) => `${a.via.replace(/^via /, "")} ${num(a.addresses)}`).join(", ") || "none";
-    return `<tr><td>${esc(x.day)}</td><td>${num(d.visitors)}</td><td>${esc(ai)}</td><td>${num(c.asked)} / ${num(c.misread)} / ${num(c.refused)}</td><td>${num(d.errors_5xx)} / ${num(d.tool_errors)} / ${num(d.refused)}</td><td>${mb(d.bytes_sent)}</td></tr>`; }).join("");
-  return `<h2>Daily summaries (NEM days)</h2><div class="wrap"><table><thead><tr><th scope="col">day</th><th scope="col">real visitors</th><th scope="col">AI services (addresses)</th><th scope="col">chart questions / misread / refused</th><th scope="col">5xx / tool errors / 429</th><th scope="col">sent</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+    return `<tr><td>${esc(x.day)}</td><td>${num(d.visitors)}</td><td>${d.programs == null ? "–" : num(d.programs)}</td><td>${esc(ai)}</td><td>${num(c.asked)} / ${num(c.misread)} / ${num(c.refused)}</td><td>${num(d.errors_5xx)} / ${num(d.tool_errors)} / ${num(d.refused)}</td><td>${mb(d.bytes_sent)}</td></tr>`; }).join("");
+  return `<h2>Daily summaries (NEM days)</h2><div class="wrap"><table><thead><tr><th scope="col">day</th><th scope="col">real visitors</th><th scope="col">programs</th><th scope="col">AI services (addresses)</th><th scope="col">chart questions / misread / refused</th><th scope="col">5xx / tool errors / 429</th><th scope="col">sent</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
 }
 
 export async function serveAdmin(request, env, now = Date.now()) {

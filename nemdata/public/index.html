@@ -131,7 +131,7 @@
     <p class="muted">Updates every 5 minutes from AEMO's current figures. A missed update shows as a gap, never as zero. Tomorrow morning this day moves to "A day on the grid".</p>
     <details>
       <summary>About these figures</summary>
-      <p>These are AEMO's own figures from its current dispatch and unit output files, read every 5 minutes (the mix every 10). Price and demand are for the 5-minute dispatch interval; generation by fuel is each unit's measured output, grouped by fuel from AEMO's registration records. "Today so far" keeps each reading from midnight, NEM time; between two readings of the mix, the table gives the one 5 minutes before. They leave out rooftop solar, which AEMO estimates separately and later, so shares here are of grid-scale generation only, not of all the electricity used. The figures aren't revised: AEMO's final figures for each day appear in the latest day view below once they're published. If AEMO's figures stop arriving, the numbers are replaced with "AEMO data delayed".</p>
+      <p>These are AEMO's own figures from its current dispatch and unit output files, read every 5 minutes (the mix every 10). Price and demand are for the 5-minute dispatch interval; generation by fuel is each unit's measured output at the start of the interval, grouped by fuel from AEMO's registration records. "Today so far" keeps each reading from midnight, NEM time; between two readings of the mix, the table gives the one 5 minutes before. They leave out rooftop solar, which AEMO estimates separately and later, so shares here are of grid-scale generation only, not of all the electricity used. The figures aren't revised: AEMO's final figures for each day appear in the latest day view below once they're published. If AEMO's figures stop arriving, the numbers are replaced with "AEMO data delayed".</p>
     </details>
   </section>
   <p class="banner" id="stale" hidden></p>
@@ -209,7 +209,7 @@
     <details>
       <summary>What this shows</summary>
       <p>The top panel is the region's wholesale price for each 5-minute interval. The main panel stacks the power each kind of power station was producing, measured at each unit, with rooftop solar (AEMO's half-hourly estimate) on top. Batteries charging and hydro pumping show below zero. The white line is AEMO's scheduled demand for the region (its total demand, which leaves out what smaller non-scheduled generators and rooftop solar supply, so it runs a little under the operational demand AEMO reports elsewhere); the dashed line is net imports from neighbouring regions (below zero when the region is exporting).</p>
-      <p>Output includes smaller non-scheduled stations where AEMO publishes their output, so the stack can sit a little above AEMO's demand figure, which counts them differently.</p>
+      <p>Output is AEMO's reading at the start of each 5-minute interval. It includes smaller non-scheduled stations where AEMO publishes their output, so the stack can sit a little above AEMO's demand figure, which counts them differently.</p>
       <p>Where AEMO's records of which offers set the price are on hand (they come 2 to 6 weeks after each month ends), a thin strip under the price shows which fuel's offers set it each 5 minutes, split where more than one did, and the table names them. This shows what AEMO records, not why; <a href="/setters">who set the price</a> adds them up by month.</p>
     </details>
     <details>
