@@ -38,6 +38,10 @@ def make(root: str) -> None:
         write(f"""SELECT TIMESTAMP '{m}-01 00:00:00' + INTERVAL ((i + 1) * 5) MINUTE AS SETTLEMENTDATE, DUID, mw AS SCADAVALUE, TIMESTAMP '2024-04-01' AS LASTCHANGED
                   FROM range(576) r(i), (VALUES ('COAL1', 400.0), ('GAS1', 100.0), ('WIND1', 50.0), ('BAT1', 80.0), ('GAS2', 10.0), ('OIL1', 5.0), ('PUMP1', 200.0)) v(DUID, mw)""",
               "DISPATCH_UNIT_SCADA", f"month={m}")
+    # Two intervals on 2 March when AEMO's records hold one unit only.
+    src = os.path.join(root, "parquet", "DISPATCH_UNIT_SCADA", "version=1", "month=2024-03", "data.parquet")
+    con.execute(f"CREATE TABLE keep AS SELECT * FROM '{src}' WHERE NOT (SETTLEMENTDATE IN (TIMESTAMP '2024-03-02 13:30:00', TIMESTAMP '2024-03-02 13:35:00') AND DUID <> 'WIND1')")
+    con.execute(f"COPY keep TO '{src}' (FORMAT parquet)")
     # An older copy of one reading, and a reading below zero (power the station draws), which mustn't count.
     write("SELECT TIMESTAMP '2024-03-01 12:00:00' AS SETTLEMENTDATE, 'COAL1' AS DUID, 9999.0 AS SCADAVALUE, TIMESTAMP '2024-03-02' AS LASTCHANGED "
           "UNION ALL SELECT TIMESTAMP '2024-03-01 12:05:00', 'COAL1', -20.0, TIMESTAMP '2024-04-02'", "DISPATCH_UNIT_SCADA", "month=2024-03", "older.parquet")
@@ -75,6 +79,14 @@ class Emissions(unittest.TestCase):
                          "own use taken off fuelled stations only; batteries never counted")
         self.assertEqual(len(d["sent_out_mw"]), 31 * 288)
 
+    def test_a_gap_in_aemo_s_records_is_no_figure(self):
+        d, s = self.doc("emissions/sa/2024-03.json"), self.doc("emissions/nsw/2024-03.json")
+        self.assertEqual([d["gas"][288 + i] for i in (160, 161, 162, 163)], [53.9, None, None, 53.9], "a few units only: null, never zero")
+        self.assertEqual((d["sent_out_mw"][288 + 161], s["coal"][288 + 161]), (None, None))
+        y = self.doc("summary/emissions/sa/2024.json")
+        self.assertEqual(y["intervals"][y["dates"].index("2024-03-02")], 286)
+        self.assertEqual(self.rec["thin_intervals"], 2)
+
     def test_the_factor_in_force(self):
         self.assertEqual(self.doc("emissions/nsw/2024-02.json")["coal"][0], 334.8, "February's factor, not March's")
         self.assertEqual(self.doc("emissions/sa/2024-02.json")["other"][0], 5.9, "no factor in February's table: the newest one's")
@@ -96,7 +108,7 @@ class Emissions(unittest.TestCase):
         self.assertEqual((y["gas_t"][i], y["other_t"][i], y["coal_t"][i], y["sent_out_mwh"][i], y["intervals"][i]), (1294, 141, 0, 3905, 288),
                          "batteries and pumping left out of the generation the intensity uses")
         m = self.rec["months"][-1]
-        self.assertEqual((m["month"], m["mwh_no_factor"]), ("2024-03", 470), "a gas unit with no factor is reported, not hidden")
+        self.assertEqual((m["month"], m["mwh_no_factor"]), ("2024-03", 469), "a gas unit with no factor is reported, not hidden")
 
     def test_part_of_a_year_keeps_the_other_months(self):
         before = self.doc("summary/emissions/sa/2024.json")
