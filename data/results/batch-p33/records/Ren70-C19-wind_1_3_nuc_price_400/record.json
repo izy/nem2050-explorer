@@ -1,0 +1,162 @@
+{
+ "test": "C19",
+ "case": "wind_1_3_nuc_price_400",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "0688d106b94bf43ae11fb54818c3c5429e0c837f2c0309e118260c19bc08e12b"
+ },
+ "test_file_blob": "51739b537e743c3bd4f4a0722e4ec70524fd55f0",
+ "model_commit": "d3df0549fe26afc8d17529361bdf6b32a10c58cc",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e.",
+  "expected_cost": "either",
+  "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+  "kinds": [
+   "changing a limit",
+   "adding an option",
+   "forcing a build",
+   "cost scaling"
+  ],
+  "written": "2026-12-22"
+ },
+ "items": [
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV)",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  },
+  {
+   "kind": "limit:tightened",
+   "text": "new onshore wind capped at 31.2 GW in total",
+   "count": 1,
+   "inputs": [
+    "model.max_new_capacity_mw"
+   ]
+  },
+  {
+   "kind": "limit:relaxed",
+   "text": "fossil share target removed",
+   "count": 1,
+   "inputs": [
+    "model.fossil_share"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "carbon price of 400 $/tCO2e on every tonne emitted",
+   "count": 1,
+   "inputs": [
+    "model.carbon_price"
+   ]
+  }
+ ],
+ "plain": [
+  "carbon price of 400 $/tCO2e on every tonne emitted [making something dearer]",
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "fossil share target removed [relaxing a limit]",
+  "new onshore wind capped at 31.2 GW in total [adding or tightening a limit]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV) [forcing a build]"
+ ],
+ "kinds": [
+  "build:forced",
+  "cost:dearer",
+  "limit:relaxed",
+  "limit:tightened",
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapExisting": 3,
+  "FOAKProjCap": 3,
+  "FuelAllowed_int": 20
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993627,
+   "cols": 3351210,
+   "nnz": 13498709
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecEnergyProd": {
+    "up": 525600,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 6206725.792283575
+  },
+  "rows_added": {
+   "ConMaxNewBuild": 1
+  },
+  "rows_removed": {
+   "ConMaxFossil": 1,
+   "ConMinFossil": 1
+  },
+  "rhs_changes": {
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConReserveMargin": {
+    "up": 3,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 87600
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "size 4,993,628 rows and 3,351,210 columns → 4,993,627 and 3,351,210",
+  "rows added: ConMaxNewBuild 1",
+  "rows removed: fossil share ceiling 1, fossil share floor 1",
+  "costs changed: hourly generation 525,600 up",
+  "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+  "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 6,207 $m a year"
+ ]
+}
