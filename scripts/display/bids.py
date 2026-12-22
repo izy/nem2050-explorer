@@ -581,6 +581,7 @@ def main(argv=None) -> int:
     p.add_argument("--fit", action="store_true", help="how often units were dispatched above their published offers (scripts/display/fit.py) for --months (or all) instead; reads only")
     p.add_argument("--same", action="store_true", help="compare production's bid files for --months with development's (scripts/display/same.py) instead; reads only")
     p.add_argument("--ties", action="store_true", help="count rows of AEMO's that a build can't tell apart (scripts/display/ties.py) for --months (or all) instead, or with --record, in the bids, or with --setters, which copy of a dispatch target fits AEMO's own totals; reads only")
+    p.add_argument("--rebids", metavar="DAY", help="what AEMO's file of the day's rebids holds, as the collectors kept it that morning (scripts/display/rebids.py); reads only")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
@@ -594,6 +595,14 @@ def main(argv=None) -> int:
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "ties.json"), "w") as fh:
             json.dump(rec, fh, indent=1, default=str)
+        return 0
+    if a.rebids:
+        from display import rebids
+
+        rec = rebids.look(build.site_bucket(*build.site_keys()), a.rebids, a.store)
+        for t in rec["tables"]:
+            print(f"{t['report']},{t['subtype']} v{t['version']}: {t['rows']} rows; " + json.dumps({k: v for k, v in t.items() if k not in ("report", "subtype", "version", "rows")}))
+        print(json.dumps({k: v for k, v in rec.items() if k != "tables"}))
         return 0
     if a.fit:
         from display import fit
