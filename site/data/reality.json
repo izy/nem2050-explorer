@@ -235,7 +235,7 @@
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
-   "record": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by -3.8% to +2.5%.",
+   "record": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by −3.8% to +2.5%.",
    "sources": [
     {
      "name": "CSIRO, GenCost 2026-27 draft",
@@ -362,7 +362,7 @@
    "id": "C04",
    "title": "How long plants are paid off over",
    "heading": "How long power plants are paid off over",
-   "csiro": "25 to 30 years.",
+   "csiro": "25 to 30 years for coal, gas and nuclear; 40 for pumped hydro.",
    "verdict": "looks_higher",
    "verdict_label": "Makes the cost look higher than the record suggests",
    "arrow": "Going by the record would lower the cost",

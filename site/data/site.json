@@ -3839,7 +3839,7 @@
      }
     }
    ],
-   "csiro": "25 to 30 years.",
+   "csiro": "25 to 30 years for coal, gas and nuclear; 40 for pumped hydro.",
    "detail": "30 years for coal and nuclear, 25 for gas and wind, 30 for solar.",
    "id": "C04",
    "lead": null,
@@ -8912,7 +8912,7 @@
   }
  ],
  "site": {
-  "notice": "Early version: results appear as each one is double-checked.",
+  "notice": "One person's work, built with AI tools and checked against published figures. Not peer-reviewed.",
   "repository": "https://github.com/izy/nem2050-explorer",
   "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
   "title": "NEM 2050 explorer",
