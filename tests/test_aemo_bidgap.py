@@ -48,7 +48,7 @@ class World:
     def __init__(self, five_min_from: date):
         self.five = five_min_from
         self.v = []
-        self.ended = {}   # units whose registration ends: AEMO's finals stop before that day
+        self.span = {}   # units that join or leave: the first and last interval ends in AEMO's finals
 
     def periods(self, d):
         return 288 if d >= self.five else 48
@@ -115,21 +115,24 @@ class World:
         d = first
         while d <= last:
             for duid, bt in self.keys():
-                if duid in self.ended and d >= self.ended[duid]:
-                    continue
+                there = self.span.get(duid)
+                day_row = False
                 for i in range(1, 289):
+                    e = datetime(d.year, d.month, d.day, 4) + timedelta(minutes=5 * i)
+                    if there and not there[0] <= e <= there[1]:
+                        continue
                     v = self.in_force(duid, bt, d, i)
                     if v is None:
                         continue
                     vp = i if self.version_periods(v) == 288 else (i + 5) // 6   # the revision's own period
                     pid = vp
-                    e = datetime(d.year, d.month, d.day, 4) + timedelta(minutes=5 * i)
                     fper.append({"SETTLEMENTDATE": d.strftime(TS), "DUID": duid, "BIDTYPE": bt, "BIDSETTLEMENTDATE": v[2].strftime(TS),
                                  "OFFERDATE": v[3].strftime(TS), "PERIODID": pid, "VERSIONNO": 1, "MAXAVAIL": v[5](vp), "FIXEDLOAD": 0,
                                  "ROCUP": 3, "ROCDOWN": 3, "ENABLEMENTMIN": 0, "ENABLEMENTMAX": 0, "LOWBREAKPOINT": 0, "HIGHBREAKPOINT": 0,
                                  **{f"BANDAVAIL{k}": (v[5](vp) if k == 1 else 0) for k in range(1, 11)},
                                  "LASTCHANGED": v[3].strftime(TS), "PASAAVAILABILITY": v[5](vp), "INTERVAL_DATETIME": e.strftime(TS), "MR_CAPACITY": 0})
-                    if i == 1:
+                    if not day_row:
+                        day_row = True
                         fday.append({"SETTLEMENTDATE": d.strftime(TS), "DUID": duid, "BIDTYPE": bt, "BIDSETTLEMENTDATE": v[2].strftime(TS),
                                      "OFFERDATE": v[3].strftime(TS), "VERSIONNO": 1, "PARTICIPANTID": "P1", "DAILYENERGYCONSTRAINT": 0,
                                      "REBIDEXPLANATION": v[4], **{f"PRICEBAND{k}": 10 * k for k in range(1, 11)}, "MINIMUMLOAD": 0,
@@ -170,10 +173,14 @@ def make_world(five: date) -> World:
         # U3, an FCAS offer, starts on 14 February.
         if d >= date(2021, 2, 14):
             w.add("U3", "RAISE6SEC", d, prev + timedelta(hours=1), "DAILY", lambda p: 5)
-        # U4 bids every day, but its registration ends on 20 March: its offers after that don't count.
+        # U4 bids every day, but its registration ends on 20 March, and it was in dispatch until 1:20 pm that day: its offers
+        # after that don't count. U5 bids from 10 March, a day before it is registered (from midnight on the 11th).
         w.add("U4", "ENERGY", d, prev, "DAILY", lambda p, k=d.day: 40 + (p + k) % 9)
+        if d >= date(2021, 3, 10):
+            w.add("U5", "ENERGY", d, prev, "DAILY", lambda p, k=d.day: 60 + (p + k) % 9)
         d += timedelta(days=1)
-    w.ended["U4"] = date(2021, 3, 20)
+    w.span["U4"] = (datetime(2020, 1, 1), datetime(2021, 3, 20, 13, 20))
+    w.span["U5"] = (datetime(2021, 3, 11, 0, 5), datetime(2999, 1, 1))
     return w
 
 
@@ -181,8 +188,12 @@ def write_registration(st):
     d = os.path.join(st, "parquet", "DUDETAILSUMMARY", "version=7", "snapshot=2026-11")
     os.makedirs(d, exist_ok=True)
     duckdb.connect().execute(f"""COPY (SELECT * FROM (VALUES ('U1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'), ('U3', TIMESTAMP '2021-02-14', TIMESTAMP '2999-12-31'),
-        ('U4', TIMESTAMP '2000-01-01', TIMESTAMP '2021-02-01'), ('U4', TIMESTAMP '2021-02-01', TIMESTAMP '2021-03-20')) t(DUID, START_DATE, END_DATE))
+        ('U4', TIMESTAMP '2000-01-01', TIMESTAMP '2021-02-01'), ('U4', TIMESTAMP '2021-02-01', TIMESTAMP '2021-03-20'), ('U5', TIMESTAMP '2021-03-11', TIMESTAMP '2999-12-31')) t(DUID, START_DATE, END_DATE))
         TO '{d}/data.parquet' (FORMAT parquet)""")   # U2 isn't listed: kept
+    d = os.path.join(st, "parquet", "DISPATCHLOAD", "version=1", "month=2021-03")
+    os.makedirs(d, exist_ok=True)
+    duckdb.connect().execute(f"""COPY (SELECT 'U4' AS DUID, TIMESTAMP '2021-03-01 00:00:00' + i * INTERVAL 5 MINUTE AS SETTLEMENTDATE, 0 AS INTERVENTION, 1.0 AS TOTALCLEARED
+        FROM range(1, 6000) r(i) WHERE TIMESTAMP '2021-03-01 00:00:00' + i * INTERVAL 5 MINUTE <= TIMESTAMP '2021-03-20 13:20:00') TO '{d}/m.parquet' (FORMAT parquet)""")
 
 
 class Archive:
@@ -266,7 +277,7 @@ class BidGapChain(unittest.TestCase):
         recs["check"] = json.load(open(path))
         self.assertEqual(code, 0, recs["check"].get("problem"))
         self.assertTrue(json.load(open(os.path.join(st, "runs", "bidgap", "layout-check.json")))["passed"])
-        self.assertEqual((sorted(os.listdir(st)), os.listdir(os.path.join(st, "parquet"))), (["parquet", "runs"], ["DUDETAILSUMMARY"]),
+        self.assertEqual((sorted(x for x in os.listdir(st) if x != "coverage"), sorted(os.listdir(os.path.join(st, "parquet")))), (["parquet", "runs"], ["DISPATCHLOAD", "DUDETAILSUMMARY"]),
                          "the check writes nothing but its own result")
         for m in ("2021-01", "2021-02", "2021-03"):
             path = os.path.join(work, f"{m}.json")
@@ -282,7 +293,11 @@ class BidGapChain(unittest.TestCase):
         self.assertEqual((chk["identical_pct_of_offers_on_file"], chk["offer_not_on_file"], chk["offer_not_on_file_units"]), (100.0, 4, {"U1": 4}), chk)
         self.assertEqual(chk["aemo_rows"] - chk["identical"], 4, "an offer AEMO's revisions don't hold is counted apart, and still not identical")
         self.assertEqual(chk["rebuilt_rows"], chk["aemo_rows"], "nothing carried past the end of a registration")
-        self.assertEqual(recs["2021-03"]["registration_ended"], {"units": 1, "first_day_and_days": {"U4": ["2021-03-20", 12]}, "units_not_in_registration": 1})
+        # U4: from 1:25 pm on the 20th to 4 am on 1 April; U5: from 4:05 am to midnight on the 10th.
+        self.assertEqual(recs["2021-03"]["not_in_market"], {"units": 2, "first_day_and_intervals": {"U4": ["2021-03-20", 12 * 288 - 112], "U5": ["2021-03-10", 240]},
+                                                            "units_not_in_registration": 1, "units_checked_against_dispatch": 1})
+        day = recs["check"]["compared"]["daily"]
+        self.assertEqual((day["identical_pct"], day["rebuilt_rows"]), (100.0, day["aemo_rows"]), "a daily row for a day a unit is there for any part of")
         self.assertEqual([recs[m]["stream"]["max_period"] for m in ("check", "2021-03")], [288, 288])
         self.assertLess(chk["aemo_rows"], chk["aemo_rows_all"], "only offers lodged for that month (U2's, from January, left out)")
         self.assertIn("skipped", recs["2021-03"]["spot_check"], "no price setters in the store copy: said, not failed")
@@ -302,7 +317,7 @@ class BidGapChain(unittest.TestCase):
         bad = [(k, got[k], want[k]) for k in want if (got[k][0], float(got[k][1]), float(got[k][2]), int(got[k][3])) != want[k]]
         self.assertEqual(bad[:5], [])
         days = con.execute(f"SELECT count(*), count(DISTINCT DUID) FROM read_parquet('{st}/parquet/BIDDAYOFFER_D/*/month=2021-03/*.parquet')").fetchone()
-        self.assertEqual(days, (31 * 3 + 19, 4))
+        self.assertEqual(days, (31 * 3 + 20 + 22, 5))
         # The rebid record: every revision of the month, each with its availability summary (the first day's from the carry).
         rev = con.execute(f"""SELECT count(*), count(PERIODS), count(*) FILTER (WHERE REBIDEXPLANATION = 'PLANT TRIP' AND INTERVALS_CHANGED > 0)
             FROM read_parquet('{st}/parquet/BIDREVISIONS/*/month=2021-03/*.parquet')""").fetchone()
