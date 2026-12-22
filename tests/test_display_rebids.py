@@ -81,7 +81,7 @@ class Build(unittest.TestCase):
             z.writestr("X.CSV", text)
         put = lambda k, d: cls.site.put_bytes(k, d if isinstance(d, bytes) else json.dumps(d).encode())  # noqa: E731
         put("_collect/rebids/2026-12-23.zip", buf.getvalue())
-        put("bids/units.json", {"units": {"coal1": {"duid": "COAL1", "region": "NSW1", "station": "Coal", "fuel": "coal", "type": "GENERATOR", "company": "Coal Co"},
+        put("bids/units.json", {"latest_day": "2026-12-22", "units": {"coal1": {"duid": "COAL1", "region": "NSW1", "station": "Coal", "fuel": "coal", "type": "GENERATOR", "company": "Coal Co"},
                                           "batt1": {"duid": "BATT1", "region": "SA1", "station": "Batt", "fuel": "battery", "type": "BIDIRECTIONAL", "company": "Batt Co"}}})
         # AEMO's own final bids for the month, as the bid build has them: the 22nd's trading day runs to 4 am on the 23rd.
         d = 21 * 288
@@ -153,6 +153,15 @@ process.stdout.write(JSON.stringify(out));
         self.assertEqual((c["offers_in_all"], c["rebids_in_all"], c["units"][0]["unit"], c["units"][0]["by_category"]), (6, 4, "COAL1", {"A": 1, "P": 2}))
         self.assertEqual([k for k in ("none", "day", "late", "back") if "error" not in o[k]], [])
         self.assertIn("The newest is 2026-12-22", o["late"]["error"])
+
+    def test_the_daily_check(self):
+        from display import audit
+        site = r2.LocalBucket(os.path.join(self.tmp.name, "auditsite"))
+        self.assertTrue(audit.rebids_check(site, "2026-12-22")["pass"], "none on hand yet")
+        site.put_bytes("rebids/index.json", self.site.get_bytes("rebids/index.json"))
+        self.assertEqual([audit.rebids_check(site, d)["pass"] for d in ("2026-12-22", "2026-12-23", "2026-12-24")], [True, True, False], "a day behind is as it should be before AEMO's file lands")
+        site.put_bytes(rebids.CHECKED, b'{"2026-12-22": 98.2}')
+        self.assertFalse(audit.rebids_check(site, "2026-12-22")["pass"])
 
     def test_names_and_nothing_built_twice(self):
         for k in self.site.list("rebids/"):

@@ -27,7 +27,7 @@
 //   4. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
 //      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
 //   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
-//   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
+//   6. with one still to spare, once a day from 5:12 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
 //      listing gives the time each file landed, so nothing is watched; of those files only the day's rebids are fetched, once,
 //      and kept as they came for a build to read (_collect/rebids/);
 //   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
@@ -49,7 +49,8 @@ export const SERVICES = ["RAISE1SEC", "RAISE6SEC", "RAISE60SEC", "RAISE5MIN", "R
 const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR, "PUBLIC_DISPATCHSCADA"] };
 
 // The files the morning's update waits for, by the folder each lands in.
-export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
+// The day's rebids first, since that file is fetched: AEMO's lands about 5:10 am.
+export const MORNING = { energy_rebids: "Next_Day_Offer_Energy_SPARSE", daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete" };
 export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
 export const NOTICES_EVERY = 10, NOTICES_LATEST = 15, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
 export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
@@ -60,7 +61,7 @@ export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com
 // The day's rebids: the largest file taken, in bytes, and the longest it may take, in milliseconds.
 export const REBIDS_MOST = 45e6, REBIDS_MS = 90e3;
 export const rebidsKey = (d) => `_collect/rebids/${d}.zip`;   // by the morning it came out
-const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
+const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 12, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 const nemTime = (s) => String(s || "").replace(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}).*$/, "$1-$2-$3T$4:$5");
@@ -469,7 +470,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
     if (left <= 0 || !room() || minute < MORNING_FROM || minute >= MORNING_TO) return true;
     const seen = (st.morning[today] = st.morning[today] || {});
-    const key = Object.keys(MORNING).find((k) => !seen[k] || (!seen[k].at && now - Date.parse(seen[k].looked) >= 3600e3));
+    const key = Object.keys(MORNING).find((k) => !seen[k] || (!seen[k].at && now - Date.parse(seen[k].looked) >= (k === "energy_rebids" ? 600e3 : 3600e3) - 30e3));   // the one that is fetched, every ten minutes
     if (key) {
       seen[key] = { at: null, looked: iso(now) };   // before asking, so a folder that fails also waits an hour
       const body = await ask(`${CURRENT}${MORNING[key]}/`, `${key.replace("_", " ")} listing`);
