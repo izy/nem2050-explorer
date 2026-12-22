@@ -1,7 +1,7 @@
 """The data site's bid files (scripts/display/bids.py), built from a made-up raw store: offers kept as change
 points over the calendar month's 5-minute intervals (the first morning from the trading day before), a run
 of nulls where no bid was made, band prices by trading day, dispatch targets with consumption below
-zero, two-way units' and loads' bids to consume under LOAD, prices by region, the archive's gap, slugs,
+zero, two-way units' and loads' bids to consume under LOAD, prices by region, the months rebuilt, slugs,
 the units index, and only listed kinds of file in the public bucket.
 """
 import json
@@ -95,34 +95,37 @@ UNION ALL SELECT 'DRX1', 'GEN', t, 5.0, 5.0, 0.0, 0.0 FROM ({ivals})"""
           "GENUNITS", "snapshot=2026-12")
 
 
-def make_old_month(root: str) -> None:
-    """November 2019: no DIRECTION column, half-hourly trading prices, a load under its own DUID."""
+def make_old_month(root: str, m: str = "2019-11", before: str = "2019-10-31", version: int = 1) -> None:
+    """A 30-day month (November 2019) without a DIRECTION column: half-hourly trading prices, a load under its own DUID. Any other
+    month also has a demand response unit, registered as such."""
     import duckdb
 
     con = duckdb.connect()
 
     def write(sql: str, table: str, part: str) -> None:
-        path = os.path.join(root, "parquet", table, "version=1", part, "data.parquet")
+        path = os.path.join(root, "parquet", table, f"version={version}", part, "data.parquet")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
 
-    ivals = "SELECT TIMESTAMP '2019-10-31 04:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 31) r(i)"
+    units = "('OLDG1'), ('OLDL1')" + ("" if m == "2019-11" else ", ('OLDD1')")
+    ivals = f"SELECT TIMESTAMP '{before} 04:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 31) r(i)"
     write(f"""SELECT CAST(t - INTERVAL 245 MINUTE AS DATE) AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE, t AS INTERVAL_DATETIME,
                      1 AS PERIODID, 100.0 AS MAXAVAIL, 100.0 AS BANDAVAIL1, {", ".join(f"0.0 AS BANDAVAIL{k}" for k in range(2, 11))}
-              FROM ({ivals}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""", "BIDPEROFFER_D", "month=2019-11")
-    days = "SELECT DATE '2019-10-31' + INTERVAL (d) DAY AS SETTLEMENTDATE FROM range(31) r(d)"
+              FROM ({ivals}), (VALUES {units}) u(DUID)""", "BIDPEROFFER_D", f"month={m}")
+    days = f"SELECT DATE '{before}' + INTERVAL (d) DAY AS SETTLEMENTDATE FROM range(31) r(d)"
     write(f"""SELECT CAST(SETTLEMENTDATE AS TIMESTAMP) AS SETTLEMENTDATE, DUID, 'ENERGY' AS BIDTYPE,
                      {", ".join(f"{k * 10}.0 AS PRICEBAND{k}" for k in range(1, 11))}
-              FROM ({days}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""", "BIDDAYOFFER_D", "month=2019-11")
-    month = "SELECT TIMESTAMP '2019-11-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
-    write(f"""SELECT t AS SETTLEMENTDATE, DUID, 0 AS INTERVENTION, 30.0 AS TOTALCLEARED FROM ({month}), (VALUES ('OLDG1'), ('OLDL1')) u(DUID)""",
-          "DISPATCHLOAD", "month=2019-11")
-    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 0 AS INTERVENTION, 40.0 AS RRP FROM ({month})", "DISPATCHPRICE", "month=2019-11")
-    halves = "SELECT TIMESTAMP '2019-11-01 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48 * 30) r(i)"
-    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 42.0 AS RRP FROM ({halves})", "TRADINGPRICE", "month=2019-11")
-    write("""SELECT * FROM (VALUES ('OLDG1', 'VIC1', 'GENERATOR', 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
-                                  ('OLDL1', 'VIC1', 'LOAD', 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'))
-              v(DUID, REGIONID, DISPATCHTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-12")
+              FROM ({days}), (VALUES {units}) u(DUID)""", "BIDDAYOFFER_D", f"month={m}")
+    month = f"SELECT TIMESTAMP '{m}-01 00:05:00' + INTERVAL (i * 5) MINUTE AS t FROM range(288 * 30) r(i)"
+    write(f"""SELECT t AS SETTLEMENTDATE, DUID, 0 AS INTERVENTION, 30.0 AS TOTALCLEARED FROM ({month}), (VALUES {units}) u(DUID)""",
+          "DISPATCHLOAD", f"month={m}")
+    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 0 AS INTERVENTION, 40.0 AS RRP FROM ({month})", "DISPATCHPRICE", f"month={m}")
+    halves = f"SELECT TIMESTAMP '{m}-01 00:30:00' + INTERVAL (i * 30) MINUTE AS t FROM range(48 * 30) r(i)"
+    write(f"SELECT t AS SETTLEMENTDATE, 'VIC1' AS REGIONID, 42.0 AS RRP FROM ({halves})", "TRADINGPRICE", f"month={m}")
+    write("""SELECT * FROM (VALUES ('OLDG1', 'VIC1', 'GENERATOR', NULL, 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('OLDL1', 'VIC1', 'LOAD', NULL, 'S1', 'P1', TIMESTAMP '2000-01-01', TIMESTAMP '2999-12-31'),
+                                  ('OLDD1', 'VIC1', 'LOAD', 'WDR', 'S1', 'P1', TIMESTAMP '2021-10-24', TIMESTAMP '2999-12-31'))
+              v(DUID, REGIONID, DISPATCHTYPE, DISPATCHSUBTYPE, STATIONID, PARTICIPANTID, START_DATE, END_DATE)""", "DUDETAILSUMMARY", "snapshot=2026-12")
     write("SELECT 'S1' AS STATIONID, 'Old Station' AS STATIONNAME", "STATION", "snapshot=2026-12")
     write("SELECT 'P1' AS PARTICIPANTID, 'Old Company' AS NAME", "PARTICIPANT", "snapshot=2026-12")
     write("SELECT 'OLDG1' AS DUID, 'G9' AS GENSETID, TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO", "DUALLOC", "snapshot=2026-12")
@@ -315,21 +318,82 @@ class NamesAsAtTheMonth(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
-    def test_gap_months_skipped_index_and_bucket(self):
+    def test_a_month_s_directions_never_depend_on_the_months_built_beside_it(self):
+        with tempfile.TemporaryDirectory() as t:
+            make_bid_raw(t)  # bids with directions, beside a month without them
+            make_old_month(t, version=2)
+            files, *_ = bids.build_month(t, "2019-11", "now", build.credit)
+            load, gen = files["bids/unit/oldl1/2019-11.json"], files["bids/unit/oldg1/2019-11.json"]
+            self.assertEqual((list(load["bids"]), load["demand_response"], set(load["target"])), (["LOAD"], False, {-30}))
+            self.assertEqual((list(gen["bids"]), gen["demand_response"], set(gen["target"])), (["GEN"], False, {30}))
+            self.assertNotIn("rebuilt", load)
+            files, *_ = bids.build_month(t, "2026-11", "now", build.credit)
+            self.assertEqual({k.split("/")[2]: list(f["bids"]) for k, f in files.items() if k.startswith("bids/unit/")},
+                             {"batt1": ["GEN", "LOAD"], "coal1": ["GEN"], "drx1": ["GEN"], "pump1": ["LOAD"], "w-hoe-1": ["GEN"]})
+
+    def test_a_rebuilt_month_says_so_and_keeps_demand_response_apart(self):
+        import duckdb
+
+        from display import bids_check
+
+        with tempfile.TemporaryDirectory() as t:
+            make_old_month(t, "2022-06", "2022-05-31")
+            files, _, skipped, _ = bids.build_month(t, "2022-06", "now", build.credit)
+            self.assertEqual(skipped, [])
+            got = {f["duid"]: (list(f["bids"]), f["demand_response"], set(f["target"])) for k, f in files.items() if k.startswith("bids/unit/")}
+            self.assertEqual(got, {"OLDG1": (["GEN"], False, {30}), "OLDL1": (["LOAD"], False, {-30}), "OLDD1": (["GEN"], True, {30})})
+            for k, f in files.items():
+                if not k.startswith("bids/price/"):
+                    self.assertTrue(f["rebuilt"])
+                    self.assertIn("worked out here from AEMO's record of every bid and rebid", f["method"])
+            con = duckdb.connect()
+            for sl in ("oldg1", "oldl1", "oldd1"):
+                f, p = files[f"bids/unit/{sl}/2022-06.json"], files["bids/price/vic/2022-06.json"]
+                raw = bids_check.from_raw(con, os.path.abspath(t), f["duid"], "VIC1", "2022-06-02", False, False)
+                self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()), sl)
+
+    def test_a_load_whose_rebuilt_offers_say_gen_still_bids_to_consume(self):
+        """AEMO's reserve trader units (registered as loads) keep offers from before directions; the rebuilt files say GEN there."""
+        import duckdb
+
+        from display import bids_check
+
+        with tempfile.TemporaryDirectory() as t:
+            make_old_month(t, "2022-06", "2022-05-31")
+            for table in bids.BID_TABLES:
+                path = os.path.join(t, "parquet", table, "version=1", "month=2022-06", "data.parquet")
+                duckdb.connect().execute(f"COPY (SELECT *, 'GEN' AS DIRECTION FROM read_parquet('{path}')) TO '{path}.new' (FORMAT parquet)")
+                os.replace(path + ".new", path)
+            files, *_ = bids.build_month(t, "2022-06", "now", build.credit)
+            got = {f["duid"]: (list(f["bids"]), f["demand_response"]) for k, f in files.items() if k.startswith("bids/unit/")}
+            self.assertEqual(got, {"OLDG1": (["GEN"], False), "OLDL1": (["LOAD"], False), "OLDD1": (["GEN"], True)})
+            f, p = files["bids/unit/oldl1/2022-06.json"], files["bids/price/vic/2022-06.json"]
+            raw = bids_check.from_raw(duckdb.connect(), os.path.abspath(t), "OLDL1", "VIC1", "2022-06-02", True, False)
+            self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()))
+
+    def test_a_two_way_unit_without_directions_is_reported(self):
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            make_old_month(t, "2022-06", "2022-05-31")
+            self.assertEqual(bids.no_direction(duckdb.connect(), os.path.abspath(t), "2022-06", False, {"OLDG1"}),
+                             [{"kind": "direction", "unit": "OLDG1", "month": "2022-06", "rows": 8640, "why": "a two-way unit's bids without a direction"}])
+
+    def test_index_and_bucket(self):
         with tempfile.TemporaryDirectory() as t:
             raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
             make_bid_raw(raw.root)
-            self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {})
-            rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2021-06", "2026-11"], now=NOW)
+            self.assertEqual(bids.raw_keys({"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5}, ["2021-05"]), {"parquet/BIDPEROFFER_D/version=1/month=2021-05/a.parquet": 5})
+            rec = bids.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
             self.assertEqual((rec["months"], rec["written"]), (["2026-11"], {"unit": 5, "price": 3, "stack": 90}))
             self.assertEqual(rec["bucket_bytes"], sum(site.list("").values()) - len(site.get_bytes("bids/units.json")),
                              "the public bucket's size after the month's files, for the log")
             idx = json.loads(site.get_bytes("bids/units.json"))
             self.assertEqual(sorted(idx["units"]), ["batt1", "coal1", "drx1", "pump1", "w-hoe-1"])
             self.assertEqual(idx["units"]["coal1"]["first"], "2026-11")
-            self.assertEqual(idx["gap"], ["2021-03", "2024-07"])
+            self.assertEqual(idx["rebuilt"], ["2021-03", "2024-07"])
             self.assertEqual(idx["latest_day"], "2026-11-30", "the newest day with a dispatch target")
-            self.assertIn("no final bids for March 2021 to July 2024", idx["gap_note"])
+            self.assertIn("rebuilt here from AEMO's record of every bid and rebid", idx["rebuilt_note"])
             self.assertTrue(all(build.SITE_KEYS.match(k) for k in site.list("")))
 
     def test_batches_fetch_build_and_clear(self):
@@ -345,10 +409,10 @@ class Run(unittest.TestCase):
             left = [p for p in Path(t, "store").rglob("*.parquet") if p.parts[-4] not in bids.STANDING_TABLES]
             self.assertEqual(left, [], "each batch's bid and dispatch files are deleted once built")
 
-    def test_index_lists_missing_months_but_not_the_gap(self):
-        listing = {f"bids/unit/u1/{m}.json": 1 for m in ("2021-01", "2021-02", "2024-08", "2024-10")}
+    def test_index_lists_missing_months(self):
+        listing = {f"bids/unit/u1/{m}.json": 1 for m in ("2021-01", "2021-02", "2021-03", "2021-05")}
         idx = bids.index(listing, {"u1": {"duid": "U1"}}, None, "now")
-        self.assertEqual(idx["units"]["u1"]["missing"], ["2024-09"])
+        self.assertEqual(idx["units"]["u1"]["missing"], ["2021-04"])
 
 
 class Check(unittest.TestCase):
@@ -395,8 +459,8 @@ class Check(unittest.TestCase):
     def test_unit_months_from_the_index(self):
         from display import bids_check
 
-        idx = {"units": {"u1": {"first": "2021-01", "last": "2024-09", "missing": ["2024-09"]}, "u2": {"first": "2026-11", "last": "2026-11"}}}
-        self.assertEqual(bids_check.unit_months(idx, None), [("u1", "2021-01"), ("u1", "2021-02"), ("u1", "2024-08"), ("u2", "2026-11")])
+        idx = {"units": {"u1": {"first": "2021-01", "last": "2021-04", "missing": ["2021-02"]}, "u2": {"first": "2026-11", "last": "2026-11"}}}
+        self.assertEqual(bids_check.unit_months(idx, None), [("u1", "2021-01"), ("u1", "2021-03"), ("u1", "2021-04"), ("u2", "2026-11")])
         self.assertEqual(bids_check.unit_months(idx, {"2026-11"}), [("u2", "2026-11")])
 
 
@@ -410,7 +474,7 @@ class Wording(unittest.TestCase):
             make_bid_raw(t)
             files, _, _, _ = bids.build_month(t, "2026-11", "now", build.credit)
         texts = [v for f in files.values() for k, v in f.items() if isinstance(v, str)]
-        texts += [bids.GAP_NOTE, bids.WORDS]
+        texts += [bids.REBUILT_NOTE, bids.WORDS]
         for text in texts:
             self.assertIsNone(self.MOTIVE.search(text), text)
         self.assertEqual(bids.WORDS, "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.")

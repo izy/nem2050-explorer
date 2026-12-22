@@ -149,8 +149,9 @@
   }
 
   function drawMonths() {
-    const ms = series.months, gap = series.gap;
-    // Every month from the first to the last on hand, with the archive's gap left blank.
+    const ms = series.months, gap = (series.gap || []).length ? series.gap : null;
+    $("months-note").textContent = series.gap_note || series.rebuilt_note || "";
+    // Every month from the first to the last on hand; any still missing from AEMO's archive are left blank.
     const all = [];
     let [y, m] = ms[0].split("-").map(Number);
     while (`${y}-${String(m).padStart(2, "0")}` <= ms[ms.length - 1]) {
@@ -160,11 +161,11 @@
     const cols = all.map((k) => (series.series[k] ? monthMw(k) : series.ranges.map(() => 0)));
     const years = all.map((k, i) => [i, k]).filter(([, k]) => k.endsWith("-01")).filter((_, j, a) => a.length <= 8 || j % Math.ceil(a.length / 8) === 0)
       .map(([i, k]) => [i, k.slice(0, 4)]);
-    bars($("months-chart"), cols, years, all.indexOf(month), (i) => all[i] >= gap[0] && all[i] <= gap[1]);
+    bars($("months-chart"), cols, years, all.indexOf(month), (i) => Boolean(gap && all[i] >= gap[0] && all[i] <= gap[1]));
     $("month-caption").textContent = `${fmtMonth(month)}, on average over the month`;
     rowsInto($("month-rows"), monthMw(month));
     $("months-summary").textContent = `${FUEL[fuel]}, ${REGIONS[region]}: megawatts on offer by price range for each month from ${fmtMonth(ms[0])} to ${fmtMonth(ms[ms.length - 1])}, `
-      + "with March 2021 to July 2024 left blank.";
+      + (gap ? "with March 2021 to July 2024 left blank." : "March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid.");
   }
 
   // By company: the units in the region and fuel chosen, added up by the company AEMO lists for them.

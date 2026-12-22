@@ -90,7 +90,7 @@ class Stats(unittest.TestCase):
             series = json.loads(self.site.get_bytes("bids/stats/series.json"))
             self.assertEqual(series["months"], ["2026-11"])
             self.assertEqual(series["series"]["2026-11"]["NSW1"]["coal"]["offered_mw"], self.units["COAL1"]["offered_mw"])
-            self.assertEqual(series["gap"], ["2021-03", "2024-07"])
+            self.assertEqual(series["rebuilt"], ["2021-03", "2024-07"])
             self.assertTrue(build.SITE_KEYS.match("bids/stats/series.json"))
             whole = {"dispatch_to": "2026-12-01T00:00", "offers_to": "2026-12-01T00:00"}
             self.assertEqual((idx["newest_covers"], series["newest_covers"]), (whole, whole), "what the newest month covers")

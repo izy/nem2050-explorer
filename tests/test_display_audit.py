@@ -1,5 +1,7 @@
 """Audit part A (scripts/display/audit.py): coverage, balance, limits, nulls and agreement over the public files."""
 import json
+import random
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 import os
 import sys
@@ -10,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from aemo import r2  # noqa: E402
-from display import audit, build  # noqa: E402
+from display import audit, build, stats  # noqa: E402
 
 
 def day(d, price=None, gap=0.0):
@@ -67,6 +69,28 @@ class Audit(unittest.TestCase):
         self.assertEqual(lim["links"]["v-sa"]["beyond"], 1)
         self.assertEqual(lim["links"]["v-sa"]["most_over"], 100.0)
         self.assertFalse(lim["pass"], "a price above the cap fails; flows past limits are recorded only")
+
+    def test_statistics_left_behind_by_the_bid_files_are_caught(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = r2.LocalBucket(tmp)
+            put = lambda k, d: site.put_bytes(k, json.dumps(d).encode())  # noqa: E731
+            unit = {"slug": "pump1", "duid": "PUMP1", "station": "A Pump", "region": "QLD1", "type": "LOAD", "fuel": "hydro", "demand_response": False,
+                    "first_day": "2020-10-01", "days": 31, "price_file": "/data/bids/price/qld/2020-10.json", "target": [-100.0] * 144 + [0.0] * 8784, "bids": {}}
+            price = {"price": [40.0] * 8928, "trading_price": [40.0] * 1488}
+            put("bids/unit/pump1/2020-10.json", unit)
+            put("bids/price/qld/2020-10.json", price)
+            put("bids/stats/index.json", {"months": ["2020-10"]})
+            now = {k: v for k, v in stats.unit_stats(unit, price, None).items() if not k.startswith("_")}
+            put("bids/stats/2020-10.json", {"units": [now]})
+            with ThreadPoolExecutor(2) as pool:
+                self.assertEqual(now["revenue"], -48167)
+                self.assertEqual({k: v for k, v in audit.statistics_check(site, random.Random(1), pool).items() if k != "examples"}, {"months": 1, "compared": 1, "differ": 0, "missing": 0, "pass": True})
+                put("bids/stats/2020-10.json", {"units": [{**now, "demand_response": True, "energy_mwh": now["consumed_mwh"], "consumed_mwh": 0, "revenue": 48000}]})
+                old = audit.statistics_check(site, random.Random(1), pool)
+                self.assertFalse(old["pass"])
+                self.assertEqual(old["examples"], [{"month": "2020-10", "unit": "PUMP1", "fields": ["demand_response", "energy_mwh", "consumed_mwh", "revenue"]}])
+                site.delete(["bids/unit/pump1/2020-10.json"])
+                self.assertEqual(audit.statistics_check(site, random.Random(1), pool)["missing"], 1)
 
     def test_balance(self):
         b = self.rec["checks"]["balance"]["spread_mw"]

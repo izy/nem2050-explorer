@@ -264,6 +264,7 @@
     $("find").addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(() => { find = $("find").value; table(); }, 150); });
     for (const b of $("views").children) b.addEventListener("click", () => { view = b.dataset.view; sortKey = null; all = false; render(); });
     index = await getJSON("/data/bids/stats/index.json");
+    if (index.rebuilt_note) $("archive-note").textContent = index.rebuilt_note;
     if (!index.months || !index.months.length) { $("headline").textContent = "No statistics are on hand yet."; return; }
     $("prev").addEventListener("click", () => load(index.months[index.months.indexOf(month) - 1]));
     $("next").addEventListener("click", () => load(index.months[index.months.indexOf(month) + 1]));

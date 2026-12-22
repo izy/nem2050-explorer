@@ -17,7 +17,8 @@ from datetime import datetime, timedelta
 
 from display import bids
 
-SITE = "https://nemdata.gencost2050.au"
+# A development build (NEMDATA_TARGET) is checked on the development site, which serves its files.
+SITE = "https://nemdata-dev.gencost2050.au" if os.environ.get("NEMDATA_TARGET") == "development" else "https://nemdata.gencost2050.au"
 UA = "nem2050-explorer bid check (https://gencost2050.au)"
 TOL = {"mw": 0.051, "price": 0.0051, "target": 0.051}
 
@@ -35,7 +36,7 @@ def unit_months(index: dict, months: set[str] | None) -> list[tuple[str, str]]:
         y, m = map(int, u["first"].split("-"))
         while f"{y}-{m:02d}" <= u["last"]:
             k = f"{y}-{m:02d}"
-            if not bids.in_gap(k) and k not in u.get("missing", []) and (not months or k in months):
+            if k not in u.get("missing", []) and (not months or k in months):
                 out.append((sl, k))
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return out
@@ -72,7 +73,7 @@ def from_raw(con, root: str, duid: str, region: str, day: str, has_dir: bool, tr
     nw = lambda t: build.newest(root, t)  # noqa: E731
     s = datetime.fromisoformat(day)
     lo, hi = s.strftime("%Y-%m-%d %H:%M:%S"), (s + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
-    d_col = "coalesce(DIRECTION, 'GEN')" if has_dir else "'GEN'"
+    d_col = "nullif(trim(DIRECTION), '')" if has_dir else "CAST(NULL AS VARCHAR)"
     bands = ", ".join(f"BANDAVAIL{k}" for k in range(1, 11))
     pbands = ", ".join(f"PRICEBAND{k}" for k in range(1, 11))
     offers = con.execute(f"""
@@ -85,7 +86,7 @@ pd AS (
   FROM {p('BIDDAYOFFER_D')} WHERE DUID = ? AND BIDTYPE = 'ENERGY'
   QUALIFY row_number() OVER (PARTITION BY {d_col}, CAST(SETTLEMENTDATE AS DATE) {nw('BIDDAYOFFER_D')}) = 1)
 SELECT po.dir, strftime(po.t, '%Y-%m-%d %H:%M'), po.MAXAVAIL, list_value({bands}), list_value({', '.join('pd.' + c for c in pbands.split(', '))})
-FROM po LEFT JOIN pd ON pd.dir = po.dir AND pd.tday = po.tday""", [duid, duid]).fetchall()
+FROM po LEFT JOIN pd ON pd.dir IS NOT DISTINCT FROM po.dir AND pd.tday = po.tday""", [duid, duid]).fetchall()
     target = dict(con.execute(f"""SELECT strftime(SETTLEMENTDATE, '%Y-%m-%d %H:%M'), TOTALCLEARED FROM {p('DISPATCHLOAD')}
         WHERE DUID = ? AND INTERVENTION IN (0, 1) AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
         QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE ORDER BY INTERVENTION DESC{nw('DISPATCHLOAD').replace("ORDER BY", ",")}) = 1""", [duid]).fetchall())
@@ -98,8 +99,18 @@ FROM po LEFT JOIN pd ON pd.dir = po.dir AND pd.tday = po.tday""", [duid, duid]).
             WHERE REGIONID = ? AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
             QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {nw('TRADINGPRICE')}) = 1""", [region]).fetchall())
     f = lambda v: None if v is None else float(v)  # noqa: E731
-    return {"has_dir": has_dir,
-            "offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
+    # Rows without a direction (AEMO's older tables): what the unit is registered as says which side its bids are for.
+    kind = sub = ""
+    if build.has_table(root, "DUDETAILSUMMARY"):
+        sub_col = "upper(coalesce(CAST(DISPATCHSUBTYPE AS VARCHAR), ''))" if "DISPATCHSUBTYPE" in build.columns(root, "DUDETAILSUMMARY") else "''"
+        month_end = bids.bounds(day[:7])[1]
+        kind, sub = con.execute(f"""SELECT upper(coalesce(DISPATCHTYPE, '')), {sub_col} FROM {p('DUDETAILSUMMARY')}
+            WHERE DUID = ? AND START_DATE < TIMESTAMP '{month_end}' ORDER BY START_DATE DESC LIMIT 1""", [duid]).fetchone() or ("", "")
+    undirected = "LOAD" if kind == "LOAD" and sub != "WDR" else "GEN"
+    # The rebuilt months' files say GEN where AEMO's revision has no direction.
+    unsaid = lambda d, t: not d or (d == "GEN" and bids.rebuilt((datetime.fromisoformat(t) - timedelta(minutes=245)).strftime("%Y-%m")))  # noqa: E731
+    offers = [(undirected if unsaid(d, t) else d, t, *rest) for d, t, *rest in offers]
+    return {"offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
             "target": {k: f(v) for k, v in target.items()}, "price": {k: f(v) for k, v in price.items()}, "tp": {k: f(v) for k, v in tp.items()}}
 
 
@@ -108,15 +119,13 @@ def compare(f: dict, file_day: dict, raw: dict) -> dict[str, int]:
     demand response unit, from the raw rows, not from the file's own flag)."""
     bad = {"bands": 0, "band_prices": 0, "max_availability": 0, "target": 0, "price": 0, "revenue": 0, "direction": 0}
     raw_d = {d for d, *_ in raw["offers"]}
-    # A load offering under GEN, where the bids have directions, is a demand response unit: it offers a cut.
-    demand_response = raw.get("has_dir", True) and f["type"] == "LOAD" and "GEN" in raw_d and "LOAD" not in raw_d
+    # A load offering only under GEN is a demand response unit: it offers a cut.
+    demand_response = f["type"] == "LOAD" and "GEN" in raw_d and "LOAD" not in raw_d
     if raw_d and bool(f.get("demand_response")) != demand_response:
         bad["direction"] += 1
     sign = -1 if f["type"] == "LOAD" and not (demand_response if raw_d else f.get("demand_response")) else 1
     raw_dirs: dict[str, dict] = {}
     for d, t, mx, bands_, prices_ in raw["offers"]:
-        # Before bids had directions, a load's bids to consume came as GEN rows.
-        d = "LOAD" if not raw.get("has_dir", True) and d == "GEN" and f["type"] == "LOAD" else d
         raw_dirs.setdefault(t, {})[d] = (mx, bands_, prices_)
     rev_file = rev_raw = 0.0
     last_file = last_raw = None

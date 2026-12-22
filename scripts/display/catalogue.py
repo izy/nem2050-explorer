@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -32,6 +32,7 @@ CHANGELOG = [
     ("2026-12-22", "1.7.1", "The newest whole day is on hand from midnight, from the figures collected during the day, until the morning's update: its files carry first_figures, provisional, provisional_note and output_step, /data/index.json names those days in first_figures, and /data/status.json gives newest_day. Day files gained output_timing: output is AEMO's reading at the start of each 5-minute interval."),
     ("2026-12-22", "1.8.0", "Added /data/emissions/<region>/<month>.json and /data/summary/emissions/<region>/<year>.json: estimated emissions from power stations by fuel, every 5 minutes and each day. Added /data/summary/revenue/<region>/<year>.json: what each fuel earned from the energy market each day."),
     ("2026-12-22", "1.8.1", "Correction to /data/bids/stats/<month>.json, every month: revenue, avg_price_received and avg_price_paid use average output over each 5 minutes (the dispatch targets at its start and end, averaged); before, the target for the end alone. Seventeen months also catch up with corrections already made to the unit files: from 2020-07 to 2021-02 four pumps and five batteries' charging units count as consumption (energy_mwh, consumed_mwh, ran_pct, consumed_pct, offered_mw, demand_response), and 2009-11, 2009-12, 2014-12, 2015-02, 2016-12, 2017-02, 2017-03, 2017-04, 2020-12 and 2024-11 use the dispatched targets during AEMO's interventions."),
+    ("2026-12-23", "1.9.0", "Bids for March 2021 to July 2024 added: /data/bids/unit, price, stack and stats now cover every month from July 2009. AEMO's monthly archive has no final bids for those months, so they are rebuilt from its record of every bid and rebid; their files carry rebuilt: true. In /data/bids/units.json and /data/bids/stats/series.json, gap is now empty and rebuilt names the months. August 2024's offered_mw rises by about 0.6%: its first four hours belong to July's last trading day and were counted as nothing offered."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -80,11 +81,11 @@ FILES = [
     ("Bids", "/data/bids/units.json", "/data/bids/units.json", "Every unit with bids: station, region, fuel, company and months on hand.",
      "units: duid, station, region, fuel, type, company, first, last, missing", "July 2009", DAILY, "130 KB", True),
     ("Bids", "/data/bids/unit/<unit>/<month>.json", "/data/bids/unit/adpba1/2026-11.json", "One unit's month of final bids and dispatch targets.",
-     "bids (by direction: band prices per trading day, MW per band, availability); target (MW); price_file", "July 2009 (no final bids March 2021 to July 2024)", DAILY, "100 KB", True),
+     "bids (by direction: band prices per trading day, MW per band, availability); target (MW); price_file; rebuilt (true for March 2021 to July 2024)", "July 2009", DAILY, "100 KB", True),
     ("Bids", "/data/bids/price/<region>/<month>.json", "/data/bids/price/sa/2026-11.json", "A region's 5-minute and trading prices for the month.",
      "price, trading_price ($/MWh); first_interval_end", "July 2009", DAILY, "50 KB", True),
     ("Bids", "/data/bids/stack/<region>/<day>.json", "/data/bids/stack/sa/2026-12-15.json", "Every unit's bids and dispatch targets in a region for a day, with the price.",
-     "units (unit, station, company, fuel, kind, bids by direction: band prices per trading day, change points; target); price", "August 2024 (the days built)", DAILY, "250 KB", True),
+     "units (unit, station, company, fuel, kind, bids by direction: band prices per trading day, change points; target); price; rebuilt (true for March 2021 to July 2024)", "July 2009", DAILY, "250 KB", True),
     ("Bids", "/data/bids/stats/<month>.json", "/data/bids/stats/2026-11.json", "A month's energy dispatched, prices received and capacity offered, by unit and company.",
      "ranges; units; companies (energy_mwh, avg_price_received, offered_mw by range); offered_by_hour", "July 2009", DAILY, "300 KB", True),
     ("Bids", "/data/bids/stats/index.json", "/data/bids/stats/index.json", "The months on hand.", "months, ranges, newest_covers", "July 2009", DAILY, "1 KB", True),
