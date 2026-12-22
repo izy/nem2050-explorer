@@ -95,8 +95,8 @@ function nemweb(state, calls) {
     const status = state.status && state.status(url);
     if (status === "timeout") throw Object.assign(new Error("t"), { name: "TimeoutError" });
     if (status) return new Response(null, { status });
-    if (url === L.SCADA_DIR) return new Response(job.slist);
-    if (url === L.DISPATCH_DIR) return new Response(job.dlist);
+    if (url === L.SCADA_DIR) return new Response(state.scada ? state.scada() : job.slist);
+    if (url === L.DISPATCH_DIR) return new Response(state.dispatch ? state.dispatch() : job.dlist);
     if (url === C.ROOFTOP_DIR) return new Response(state.roof ? state.roof() : "");
     if (url === C.NOTICES_DIR) return new Response(state.notices ? state.notices() : "");
     if (url.startsWith(C.NOTICES_DIR)) return new Response(job.notice.replaceAll("147533", url.split(".R")[1]));
@@ -110,7 +110,7 @@ const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), disp
 const nopause = async () => {};
 // Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
 const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
-const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { from: "2099" } });
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
 const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
@@ -178,7 +178,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": status };
   for (let m = 30; m <= 60; m += 5) if (m !== 45) { const iv = m < 60 ? `2026-12-18T08:${m}` : "2026-12-18T09:00"; files[C.keyFor("dispatch", iv)] = "{}"; files[C.keyFor("scada", iv)] = "{}"; }
   const r = await run(files);
-  out.gaps = { ...show(r), left: r.st.gaps, filled: r.B.m.has(C.keyFor("dispatch", "2026-12-18T08:45")), newest: r.st.last };
+  out.gaps = { ...show(r), left: r.st.gaps, filled: r.B.m.has(C.keyFor("scada", "2026-12-18T08:45")), newest: r.st.last };
   // The next run, before AEMO has published anything newer: the unit output gap is filled, and the newest files aren't fetched again.
   const calls = [], now = T0 + 300e3;
   r.B.m.set("live/status.json", JSON.stringify(live(now - 40e3)));
@@ -189,8 +189,24 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   out.afterGaps = { calls: calls.map((c) => c[0]), newest: next.last, again: calls2.map((c) => c[0]) };
 }
 {
+  // Files AEMO lists late, at 8:53, 8:58 and 9:03 am: 8:45 held; then 8:50 isn't listed until after 9:00 is. Run by run, unit output
+  // and dispatch, the panel using three requests each time and reading the listed newest itself.
+  const nameOf = (list, hm) => list.match(new RegExp(`PUBLIC_[A-Z]+_20261218${hm}_\\d+\\.zip`))[0], line = (list, hms) => hms.map((x) => `<A HREF="/x/${nameOf(list, x)}">${nameOf(list, x)}</A>`).join("<br>");
+  const out2 = {};
+  for (const both of [["0845", "0900"], ["0845", "0850", "0900"]]) {   // still late when the newer one is taken; or both there by then
+    const B = bucket({ "_collect/status.json": { ...quiet(T0 + 3600e3), started_at: "2026-12-17T22:44:00Z", counted_at: "2026-12-17T22:44:00Z", backlog: { dispatch: [], scada: [] } } }), runs = [];
+    let listed = ["0845"];
+    const go = async (now) => { B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { dispatch: { file: nameOf(job.dlist, listed.at(-1)) }, scada: {} }))); const calls = [];
+      const st = await C.collect({ SITE: B }, now, nemweb({ scada: () => line(job.slist, listed), dispatch: () => line(job.dlist, listed) }, calls), nopause);
+      runs.push({ calls: calls.map((c) => c[0]), gaps: { ...st.gaps }, held: ["08:50", "08:55"].map((x) => ["dispatch", "scada"].map((k) => B.m.has(C.keyFor(k, `2026-12-18T${x}`)))), health: (await C.collectHealth({ SITE: B })).gaps }); };
+    await go(T0 - 15 * 60e3); listed = both; await go(T0); listed = ["0845", "0850", "0900"]; await go(T0 + 300e3); await go(T0 + 600e3); await go(T0 + 900e3);
+    out2[both.length] = runs;
+  }
+  out.listedLate = out2;
+}
+{
   // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
-  const B = bucket(), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
   const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
   let out0900 = false, notes = [147531, 147532, 147533];
   const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
@@ -341,16 +357,26 @@ class Collectors(unittest.TestCase):
 
     def test_gaps_are_filled_with_requests_to_spare(self):
         g = self.r["gaps"]
-        self.assertEqual([c[0] for c in g["calls"]], ["Dispatch_SCADA/", "DispatchIS_Reports/", "DispatchIS_Reports/" + name("DISPATCHIS", "202612180845")],
-                         "a look for a newer unit output file, then the listing that names the dispatch gap, then its file")
+        self.assertEqual([c[0] for c in g["calls"]], ["Dispatch_SCADA/", "Dispatch_SCADA/" + name("DISPATCHSCADA", "202612180845"), "DispatchIS_Reports/"],
+                         "a look for a newer unit output file, which names the gap, then its file; then the listing that names the dispatch gap")
         self.assertTrue(g["filled"])
-        self.assertEqual(g["left"], {"dispatch": [], "scada": ["2026-12-18T08:45"]}, "the unit output file on the next run")
+        self.assertEqual(g["left"], {"dispatch": ["2026-12-18T08:45"], "scada": []}, "the dispatch file on the next run")
         a = self.r["afterGaps"]
-        self.assertIn("Dispatch_SCADA/" + name("DISPATCHSCADA", "202612180845"), a["calls"])
+        self.assertIn("DispatchIS_Reports/" + name("DISPATCHIS", "202612180845"), a["calls"])
         for newest in (g["newest"], a["newest"]):
             self.assertEqual({k: v["interval"] for k, v in newest.items()}, {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"}, "a filled gap is never the newest")
         for calls in (a["calls"], a["again"]):
             self.assertFalse([c for c in calls if c.endswith("202612180905_0000000501234567.zip")], "a file already held isn't fetched again")
+
+    def test_a_file_listed_late_is_filled_within_a_run_or_two(self):
+        for n, runs in self.r["listedLate"].items():
+            self.assertTrue(all(len(r["calls"]) <= 3 for r in runs), runs)
+            self.assertEqual(sorted(runs[1]["gaps"]["scada"] + ["2026-12-18T08:50"] * runs[1]["held"][0][1]), ["2026-12-18T08:50", "2026-12-18T08:55"], "both passed over are gaps at once, or already in")
+            self.assertGreater(runs[1]["health"]["dispatch"], 0, "and the health line says so")
+            self.assertEqual(runs[3]["held"][0], [True, True], f"8:50 is in by the run after next: {runs}")
+            self.assertEqual(runs[4]["gaps"], {"dispatch": ["2026-12-18T08:55"], "scada": ["2026-12-18T08:55"]}, "the one AEMO never listed stays a gap")
+        both = self.r["listedLate"]["3"]
+        self.assertIn("Dispatch_SCADA/" + name("DISPATCHSCADA", "202612180850"), both[2]["calls"], "unit output by the next run, the listing it needs being asked for anyway")
 
     def test_rooftop_solar_each_half_hour_and_new_notices(self):
         m = self.r["more"]

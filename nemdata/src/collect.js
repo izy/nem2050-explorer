@@ -22,9 +22,10 @@
 //   1. the dispatch file the panel has just read: the panel's own copy (src/live.js HANDOVER), so no request; else by the name
 //      the panel recorded (no listing needed);
 //   2. the newest unit output file: by the name in the panel's last listing when that is new, else from a listing of its own;
-//   3. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
+//   3. with a request to spare, a missing interval from the last 24 hours (its name from a listing first), one passed over because
+//      AEMO listed it late among them;
+//   4. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
 //      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
-//   4. with a request to spare, a missing interval from the last 24 hours (its name from a listing first);
 //   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
 //   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
 //      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched.
@@ -38,7 +39,7 @@ import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
 export const PREFIX = "_collect/";
 export const UA = "nem2050-explorer/collector (+https://nemdata.gencost2050.au)";
-export const PER_RUN = 3, TOTAL_PER_RUN = 6, KEEP_DAYS = 31, FILL_WITHIN = 24 * 60, FILL_AFTER = 15;  // minutes
+export const PER_RUN = 3, TOTAL_PER_RUN = 6, KEEP_DAYS = 31, FILL_WITHIN = 24 * 60, FILL_AFTER = 15, FRESH = 45;  // minutes
 export const RESUME_AFTER = "2026-12-22T00:00:00Z";  // a refusal recorded before this no longer stops it
 export const CATCH_UP = 24;  // intervals held but not yet in their day file that one run puts in
 const REFUSED = new Set([401, 403, 429]), TIMEOUT_MS = 15000, SLOTS = 288;
@@ -48,7 +49,8 @@ const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR
 // The files the morning's update waits for, by the folder each lands in.
 export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
 export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
-export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 12, ROOF_LOOKS = 3;   // minutes; half hours (six hours) looked back for a missed estimate
+export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
+export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -197,6 +199,13 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   const handed = async (name) => {
     try { const o = await S.get(HANDOVER); return o && o.customMetadata && o.customMetadata.name === name ? await o.arrayBuffer() : null; } catch { return null; }
   };
+  // AEMO sometimes lists a file late: the run after finds a newer one, and the one between would be passed over. Every interval
+  // between the last held and a newer one goes into the gaps there and then, newest first, to be filled with the next request to spare.
+  const passed = (kind, iv) => {
+    if (!iv || !st.last[kind]) return;
+    const from = Math.max(minutesOf(st.last[kind].interval), minutesOf(iv) - FILL_WITHIN);
+    for (let m = from + 5; m < minutesOf(iv); m += 5) if (!st.gaps[kind].includes(intervalOf(m))) st.gaps[kind].unshift(intervalOf(m));
+  };
   // A file, kept under its interval. False ends the run.
   const take = async (kind, name) => {
     const body = (kind === "dispatch" ? await handed(name) : null) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
@@ -206,6 +215,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       const key = keyFor(kind, d.interval), day = key.split("/")[2];
       await write(key, { ...d, file: name, read_at: iso(now) });
       got.push({ kind, d });
+      passed(kind, d.interval);
       if (!st.last[kind] || d.interval > st.last[kind].interval) st.last[kind] = { file: name, interval: d.interval, at: iso(now) };  // a filled gap is never the newest
       const h = (st.held[day] = st.held[day] || { dispatch: 0, scada: 0 });
       h[kind] += 1;
@@ -215,12 +225,15 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     delete st.names[kind][iv];
     return true;
   };
+  const listedNow = new Set();   // the folders listed in this run
   const list = async (kind) => {
     const body = await ask(FILES[kind][0], `${kind} listing`);
     if (!body) return null;
-    const text = new TextDecoder().decode(body);
+    const text = new TextDecoder().decode(body), top = newest(text, FILES[kind][1]);
+    listedNow.add(kind);
+    passed(kind, top && intervalIn(top.name));   // before the names are read, so one passed over is named from the same listing
     st.names[kind] = Object.fromEntries(st.gaps[kind].map((iv) => [iv, fileFor(text, FILES[kind][1], iv)]).filter(([, n]) => n));
-    return newest(text, FILES[kind][1]);
+    return top;
   };
   const isNew = (kind, name) => !!name && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
 
@@ -232,12 +245,11 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const r = (st.roof = { newest: null, mark: null, looks: 0, files: { measurement: {}, satellite: {} }, half: [], skip: [], ...(st.roof || {}) });
     const mark = Math.floor((now / 60000 + 600 - 2) / 30) * 30, due = Array.from({ length: ROOF_BACK }, (_, k) => intervalOf(mark - 30 * (k + 1)));
     if (r.mark !== intervalOf(mark)) { r.mark = intervalOf(mark); r.looks = 0; }
-    r.from = r.from || due[1];   // the first run starts with the newest two
     const docs = {}, regions = Object.values(REGIONS);
     const docOf = async (iv) => { const d = slotOf(iv)[0]; return (docs[d] = docs[d] || (await whole(roofKey(d))) || blankRoof(d)); };
     const missing = [];
     for (const iv of due) {
-      if (iv < r.from || r.skip.includes(iv)) continue;
+      if (iv < (r.since || ROOF_FROM) || r.skip.includes(iv)) continue;
       const doc = await docOf(iv), i = Math.floor(slotOf(iv)[1] / 6);
       if (regions.some((x) => doc.measurement[x][i] == null && doc.satellite[x][i] == null)) missing.push(iv);
     }
@@ -305,17 +317,21 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (!n) return done("ended early: a request failed");
     if (isNew("scada", n.name) && !(await take("scada", n.name))) return done("ended early: a request failed");
   }
-  if (!(await rooftop())) return done("ended early: a request failed");
-  // A request to spare: a gap whose file is known, else the listing that names it (its file on a later run).
+  // A request to spare goes to the gaps first: one whose file is known, else the listing that names it. A gap less than FRESH minutes
+  // old is most likely a file AEMO lists late, so its folder may be listed every run; for the rest, one listing an hour.
+  const fill = async () => {   // every gap whose file is known, newest first
+    for (const kind of ["dispatch", "scada"]) for (let iv; left > 0 && (iv = st.gaps[kind].find((x) => st.names[kind][x]));) if (!(await take(kind, st.names[kind][iv]))) return false;
+    return true;
+  };
+  if (!(await fill())) return done("ended early: a request failed");
   for (const kind of ["dispatch", "scada"]) {
-    while (left > 0 && st.gaps[kind].length) {
-      const iv = st.gaps[kind].find((x) => st.names[kind][x]);
-      if (iv) { if (!(await take(kind, st.names[kind][iv]))) return done("ended early: a request failed"); continue; }
-      if (st.listed && st.listed[kind] === iso(now).slice(0, 13)) break;   // one listing an hour for gaps AEMO's folder lacks
-      st.listed = { ...(st.listed || {}), [kind]: iso(now).slice(0, 13) };
-      if (!(await list(kind))) return done("ended early: a request failed");
-    }
+    if (left <= 0 || !st.gaps[kind].length || listedNow.has(kind)) continue;   // this run's listing doesn't have it
+    const fresh = st.gaps[kind].some((x) => now / 60000 + 600 - minutesOf(x) < FRESH);
+    if (!fresh && st.listed && st.listed[kind] === iso(now).slice(0, 13)) continue;   // one listing an hour for gaps AEMO's folder lacks
+    st.listed = { ...(st.listed || {}), [kind]: iso(now).slice(0, 13) };
+    if (!(await list(kind)) || !(await fill())) return done("ended early: a request failed");
   }
+  if (!(await rooftop())) return done("ended early: a request failed");
   if (!(await notices())) return done("ended early: a request failed");
   // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
   const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
@@ -374,7 +390,8 @@ async function count(S, st, now, read) {
   st.held = { ...st.held, ...held };
   for (const d of Object.keys(st.held).sort().slice(0, -KEEP_DAYS)) delete st.held[d];
   for (const kind of ["dispatch", "scada"]) {
-    st.gaps[kind] = [];
+    // A file passed over in the last few minutes stays: it is not old enough to be found here.
+    st.gaps[kind] = st.gaps[kind].filter((x) => minutesOf(x) > nowM - FILL_AFTER && !have[kind].has(keyFor(kind, x)));
     for (let m = nowM - FILL_AFTER; m > nowM - FILL_WITHIN && m >= startM; m -= 5) if (!have[kind].has(keyFor(kind, intervalOf(m)))) st.gaps[kind].push(intervalOf(m));
   }
   for (const kind of ["dispatch", "scada"]) {
