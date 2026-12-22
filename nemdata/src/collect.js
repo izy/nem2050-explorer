@@ -48,7 +48,8 @@ const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR
 // The files the morning's update waits for, by the folder each lands in.
 export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
 export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
-export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 12, ROOF_LOOKS = 3;   // minutes; half hours (six hours) looked back for a missed estimate
+export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
+export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -232,12 +233,11 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const r = (st.roof = { newest: null, mark: null, looks: 0, files: { measurement: {}, satellite: {} }, half: [], skip: [], ...(st.roof || {}) });
     const mark = Math.floor((now / 60000 + 600 - 2) / 30) * 30, due = Array.from({ length: ROOF_BACK }, (_, k) => intervalOf(mark - 30 * (k + 1)));
     if (r.mark !== intervalOf(mark)) { r.mark = intervalOf(mark); r.looks = 0; }
-    r.from = r.from || due[1];   // the first run starts with the newest two
     const docs = {}, regions = Object.values(REGIONS);
     const docOf = async (iv) => { const d = slotOf(iv)[0]; return (docs[d] = docs[d] || (await whole(roofKey(d))) || blankRoof(d)); };
     const missing = [];
     for (const iv of due) {
-      if (iv < r.from || r.skip.includes(iv)) continue;
+      if (iv < (r.since || ROOF_FROM) || r.skip.includes(iv)) continue;
       const doc = await docOf(iv), i = Math.floor(slotOf(iv)[1] / 6);
       if (regions.some((x) => doc.measurement[x][i] == null && doc.satellite[x][i] == null)) missing.push(iv);
     }

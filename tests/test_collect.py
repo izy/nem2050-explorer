@@ -110,7 +110,7 @@ const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), disp
 const nopause = async () => {};
 // Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
 const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
-const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { from: "2099" } });
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
 const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
@@ -190,7 +190,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
-  const B = bucket(), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
   const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
   let out0900 = false, notes = [147531, 147532, 147533];
   const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
