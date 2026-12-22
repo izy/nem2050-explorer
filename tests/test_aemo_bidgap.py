@@ -371,6 +371,14 @@ class NotFilled(unittest.TestCase):
         con.execute("CREATE TABLE dayrows AS SELECT 'A|ENERGY|GEN' AS k, DATE '2021-04-01' AS bday, 'o' AS offer_txt")
         got = bidgap.build_finals(con, "2021-04", False)
         self.assertEqual((got["per_missing"], got["per_missing_units"], got["day_missing"], got["day_missing_units"]), (3, {"B": 3}, 1, {"B": 1}))
+        self.assertTrue(bidgap.too_many_missing(got), "3 of 576 rows")
+
+    def test_how_many_unfilled_rows_stop_a_month(self):
+        r = lambda per, day: {"per_missing_pct": per, "day_missing_pct": day}  # noqa: E731
+        self.assertFalse(bidgap.too_many_missing(r(0.0041, 0.0163)), "the hours before one unit's first offers in six services (3 May 2021)")
+        week = 100 * 7 * 288 * 10 / 10_000_000   # a unit's ten services for a week, of a month's rows
+        self.assertTrue(bidgap.too_many_missing(r(week, 0.0)))
+        self.assertTrue(bidgap.too_many_missing(r(0.0, 0.21)))
 
 
 class SpotCheck(unittest.TestCase):
