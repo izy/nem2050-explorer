@@ -56,6 +56,7 @@ CASES = [
     {"weather": "2019", "nuclear": "csiro"},
     {"wind": "1.3", "weather": "2019", "carbon": 50},
     {"wind": "1.3", "weather": "2019", "nuclear": "csiro"},
+    {"wind": "1.3", "weather": "2019", "nuclear": "csiro", "carbon": 50},
     {"rate": 5, "gas": 15, "life": "plus5", "carbon": 100, "nuclear": "csiro", "nuclear_cost": 9100, "tx": 1.5, "renewables": -0.5},
 ]
 
@@ -158,7 +159,8 @@ class SameAsThePage(unittest.TestCase):
                                   "--virtual-time-budget=15000", "--dump-dom", url], capture_output=True, text=True, timeout=90).stdout
             get = lambda pat: (re.search(pat, dom) or [None, None])[1]
             return {"answer": get(r'id="sl-answer"[^>]*>([^<]*)<'), "cost": get(r'id="sl-answer"[^>]*data-cost="([^"]+)"'),
-                    "diff": get(r'id="sl-diff"[^>]*>([^<]*)<'), "exact_hidden": bool(re.search(r'id="sl-exact"[^>]*hidden', dom))}
+                    "diff": get(r'id="sl-diff"[^>]*>([^<]*)<'), "exact_hidden": bool(re.search(r'id="sl-exact"[^>]*hidden', dom)),
+                    "how_hidden": bool(re.search(r'id="sl-how"[^>]*hidden', dom))}
         with ThreadPoolExecutor(4) as pool:
             cls.pages = list(pool.map(page, cls.cases))
 
@@ -179,8 +181,10 @@ class SameAsThePage(unittest.TestCase):
                     self.assertEqual(a["shown"], html.unescape(p["answer"]))
                     self.assertEqual(a["difference"], html.unescape(p["diff"]))
                     self.assertEqual(a["basis"] == "full model run", not p["exact_hidden"])
+                    self.assertEqual(p["how_hidden"], a["basis"] == "full model run")  # the estimate line shows with an estimate
                 else:
                     self.assertEqual(html.unescape(p["answer"]), "—")
+                    self.assertTrue(p["how_hidden"] and p["exact_hidden"], "no answer, so no line on how it was got")
                     self.assertIsNone(p["cost"])
                     self.assertEqual(a["why"], html.unescape(p["diff"]))
 
