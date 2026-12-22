@@ -937,7 +937,7 @@
    "held_back": []
   },
   "batch_p34": {
-   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure",
+   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure. The three runs kept aside that are used were 0.1% to 0.3% off. Two cases ended just over HiGHS's final check and wait to be loaded back into GAMS: 430 dollars at a 10% borrowing rate, and at 430 dollars with gas at 11 dollars (kept aside).",
    "stored": [
     "C01:csiro_price_250_r3",
     "C20:price_430_r3",
@@ -960,6 +960,23 @@
     "C01:csiro_price_300_r8",
     "C20:price_430_gas_11",
     "C01:csiro_price_350_gas_15"
+   ]
+  },
+  "batch_p35": {
+   "about": "Slider batch P35 (22 December 2026, standard tolerance): carbon prices of 200 to 375 dollars with onshore wind held to 1.3 and 1.5 GW a year, with and without the first nuclear plants, where the cost climbs fastest",
+   "stored": [
+    "C19:wind_1_5_price_350",
+    "C19:wind_1_5_nuc_price_350",
+    "C19:wind_1_3_price_375",
+    "C19:wind_1_3_nuc_price_350",
+    "C19:wind_1_5_price_375",
+    "C19:wind_1_3_nuc_price_200",
+    "C19:wind_1_3_nuc_price_316",
+    "C19:wind_1_5_nuc_price_375"
+   ],
+   "held_back": [
+    "C19:wind_1_5_price_330",
+    "C19:wind_1_3_nuc_price_375"
    ]
   }
  },
@@ -6117,7 +6134,8 @@
     "carbon": 430.0,
     "rate": 0.1
    },
-   "source": "batch P34"
+   "source": "batch P34",
+   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 122 times its tolerance against HiGHS's allowance of 100); to be loaded back into GAMS before it is used"
   },
   "C01:csiro_price_316_r10": {
    "set": "S3",
@@ -6250,7 +6268,8 @@
     "carbon": 430.0,
     "gas": 11.0
    },
-   "source": "batch P34"
+   "source": "batch P34",
+   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 102 times its tolerance against HiGHS's allowance of 100); to be loaded back into GAMS before it is used"
   },
   "C01:csiro_price_350_gas_15": {
    "set": "S3",
@@ -6261,6 +6280,102 @@
     "gas": 15.0
    },
    "source": "batch P34"
+  },
+  "C19:wind_1_5_price_350": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 350.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_5_nuc_price_350": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 350.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_3_price_375": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 375.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_3_nuc_price_350": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 350.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_5_price_375": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 375.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_3_nuc_price_200": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 200.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_3_nuc_price_316": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 316.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_5_nuc_price_375": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 375.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_5_price_330": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 330.0
+   },
+   "source": "batch P35"
+  },
+  "C19:wind_1_3_nuc_price_375": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 375.0
+   },
+   "source": "batch P35"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",

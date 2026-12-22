@@ -98,6 +98,8 @@ CASES = [
     ("the 2011 weather", {}),
     ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "csiro", "nuclear_cost": 9000}),
     ("wind farms built at 1.3 GW a year", {"wind_cap": 31200}),
+    ("1.5 GW of wind a year and a $400 carbon price", {"wind_cap": 36000, "carbon": 400}),
+    ("only 1.3 gigawatts of new onshore wind farms built each year", {"wind_cap": 31200}),
     ("wind built at the recent pace", {"wind_cap": 31200}),
     ("wind at 2 GW a year", ("outside", ["wind_cap"])),
     ("discount rate 5", {"rate": 5}),
