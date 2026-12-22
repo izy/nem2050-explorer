@@ -13,6 +13,8 @@ file a year instead of hundreds of day files. Built from the data site's own fil
       intervals with output figures, and mwh: the energy from each fuel over those intervals, charging
       (batteries charging and pumped hydro pumping, as a positive number) and net_imports (below zero: sent
       out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day.
+  summary/revenue/<region>/<year>.json, a value per day from the day files: each fuel's market revenue (its output in each
+    interval times the price the market settled at) and the energy it came with, and what charging and pumping paid.
   summary/link/<interconnector>/<year>.json, a value per day from link/<interconnector>/<day>.json (from July 2009),
     counted as the MCP server's power_flows counts a day: the intervals with power flowing each way and with none,
     the energy and largest flow each way, and the intervals at a limit or held by one, each way.
@@ -159,6 +161,47 @@ def spike_days(days: dict[str, dict]) -> dict:
             out["dates"].append(day)
             out["highest"].append(max(p for p in price if p is not None))
             out["intervals"].append(above)
+    return out
+
+
+FIVE_MINUTE_SETTLEMENT = "2021-10-01"   # settled on each 5-minute price from this day, on the half-hour's average before it
+REVENUE_METHOD = ("Each fuel's output in each 5-minute interval (AEMO's measurement of each unit, added up by fuel) times the region's price for "
+                  "it, added up over the day: the 5-minute price from 1 October 2021; before then the average of the half-hour's six 5-minute "
+                  "prices, which is the price the market settled at. charging: what batteries charging and pumped hydro pumping paid, worked out "
+                  "the same way (below zero when they were paid to take power). Energy market only: before contracts, loss factors, fees and "
+                  "frequency-service payments. Intervals without output or a price are left out of both the revenue and the energy.")
+
+
+def settled(price: list, day: str) -> list:
+    """The price each 5-minute interval's energy settled at."""
+    if day >= FIVE_MINUTE_SETTLEMENT:
+        return price
+    out = []
+    for h in range(0, len(price), 6):
+        six = price[h:h + 6]
+        out += [sum(six) / 6 if len(six) == 6 and None not in six else None] * len(six)
+    return out
+
+
+def revenue_days(days: dict[str, dict]) -> dict:
+    """{dates, revenue: {fuel: [$ per day]}, energy_mwh: {fuel: [...]}, charging_paid, charging_mwh, intervals}, from a year's
+    day files ({date: file})."""
+    out = {"dates": [], "revenue": {g: [] for g in build.GROUPS}, "energy_mwh": {g: [] for g in build.GROUPS}, "charging_paid": [], "charging_mwh": [], "intervals": []}
+    for day in sorted(days):
+        d = days[day]
+        price, gen, charging = settled(d["price"], day), d["output"], d.get("charging") or []
+        missing = set(d.get("output_missing") or [])
+        rows = [i for i, p in enumerate(price) if p is not None and i not in missing and all(gen[g][i] is not None for g in build.GROUPS)]
+        if not rows:
+            continue
+        out["dates"].append(day)
+        out["intervals"].append(len(rows))
+        for g in build.GROUPS:
+            out["revenue"][g].append(round(sum(gen[g][i] * price[i] for i in rows) / 12))
+            out["energy_mwh"][g].append(round(sum(gen[g][i] for i in rows) / 12, 1))
+        took = [(-charging[i], price[i]) for i in rows if i < len(charging) and charging[i] is not None]
+        out["charging_paid"].append(round(sum(m * p for m, p in took) / 12))
+        out["charging_mwh"].append(round(sum(m for m, _ in took) / 12, 1))
     return out
 
 
@@ -347,6 +390,15 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str | None = None, ye
             rec["files"] += 1
             rec["spike_files"] = rec.get("spike_files", 0) + 1
             rec["bytes_written"] += len(blob)
+            if days:
+                vdoc = {"region": region_id, "year": y, "time": build.TIME_NOTE, "units": "$ for revenue and what charging paid; MWh for energy",
+                        **revenue_days(days), "method": REVENUE_METHOD, "source": SOURCE, "credit": build.credit(now.year),
+                        "licence": LICENCE, "built_at": built_at}
+                blob = (json.dumps(vdoc, separators=(",", ":")) + "\n").encode()
+                site_bucket.put_bytes(f"summary/revenue/{short}/{y}.json", blob)
+                rec["files"] += 1
+                rec["revenue_files"] = rec.get("revenue_files", 0) + 1
+                rec["bytes_written"] += len(blob)
         print(f"  {short}: {len(todo)} years", flush=True)
     # Each interconnector's year, from its link files.
     link_keys = sorted(k for k in listing if k.startswith("link/") and build.SITE_KEYS.match(k))

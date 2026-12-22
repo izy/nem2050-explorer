@@ -67,10 +67,29 @@ class Summaries(unittest.TestCase):
         for k in self.site.list("summary/"):
             self.assertRegex(k, build.SITE_KEYS)
         self.assertEqual(self.rec["years"], [2009, 2025])
-        self.assertEqual(self.rec["files"], 5, "only regions and interconnectors with files, each region-year with its spike file")
-        self.assertEqual((self.rec["link_files"], self.rec["spike_files"]), (1, 2))
+        self.assertEqual(self.rec["files"], 6, "only regions and interconnectors with files, each region-year with its spike file and, with output, its revenue file")
+        self.assertEqual((self.rec["link_files"], self.rec["spike_files"], self.rec["revenue_files"]), (1, 2, 1))
         for k in self.site.list("monthly/"):
             self.assertRegex(k, build.SITE_KEYS)
+
+    def test_what_each_fuel_earned(self):
+        doc = json.loads(self.site.get_bytes("summary/revenue/nsw/2025.json"))
+        self.assertEqual((doc["dates"], doc["intervals"]), (["2025-07-01", "2025-07-02"], [287, 288]))
+        y = json.loads(self.site.get_bytes("summary/nsw/2025.json"))
+        d = json.loads(self.site.get_bytes("day/nsw/2025-07-01.json"))
+        for g in build.GROUPS:
+            self.assertEqual(round(doc["energy_mwh"][g][0]), y["mwh"][g][0], g)   # the same energy as the daily summaries
+            self.assertEqual(doc["revenue"][g][0], round(sum(d["output"][g][i] * d["price"][i] for i in range(287)) / 12), g)
+        # 24 MW of charging: at -$10 for 24 intervals (paid to take power), then $500, $100 and one interval at the cap.
+        self.assertEqual((doc["charging_mwh"][0], doc["charging_paid"][0]), (574.0, round(24 * sum(d["price"][:287]) / 12)))
+
+    def test_settled_on_the_half_hour_before_october_2021(self):
+        price = [0.0, 0.0, 0.0, 0.0, 0.0, 600.0] + [None] + [50.0] * 5
+        self.assertEqual(summary.settled(price, "2021-09-30"), [100.0] * 6 + [None] * 6)
+        self.assertEqual(summary.settled(price, "2021-10-01"), price)
+        day = {"price": price, "output": {g: [12.0 if g == "gas" else 0.0] * 12 for g in build.GROUPS}, "charging": [0.0] * 12}
+        got = summary.revenue_days({"2021-09-30": day, "2021-10-01": day})
+        self.assertEqual((got["revenue"]["gas"], got["energy_mwh"]["gas"], got["intervals"]), ([600, 850], [6.0, 11.0], [6, 11]))
 
     def test_the_spike_days(self):
         days = {"2025-07-02": {"price": [100, 301, None, 5000, 300]}, "2025-07-01": {"price": [100, 300]}, "2025-07-03": {"price": [-50, 1000]}}
