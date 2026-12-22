@@ -97,17 +97,17 @@
     const d = data, hasRoof = !!d.rooftop_solar, { pct, ws } = shares(d);
     const name = REGIONS[region], when = fmtDate(d.date);
     $("headline").textContent = headline(pct, ws, hasRoof, name, when);
-    const early = d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
+    const early = d.provisional_note ? d.provisional_note : d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
     // Why rooftop solar is missing: the day file says (not yet out, AEMO's records lack it, or part of it).
     const fileNote = (d.notes || []).find((n) => /rooftop/i.test(n) && /isn't included|missing|no rooftop/.test(n));
     const roof = hasRoof ? "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."
       : fileNote || "AEMO's rooftop solar estimate for this day isn't out yet, so rooftop solar isn't included.";
-    const avg = d.price.reduce((a, v) => a + v, 0) / d.price.length;
+    const prices = d.price.filter((v) => v != null), avg = prices.reduce((a, v) => a + v, 0) / prices.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
     const mix = STACK.filter(([k]) => pct[k] >= 0.5 && (k !== "rooftop" || hasRoof)).map(([k, label]) => `${label.toLowerCase()} ${num(pct[k])}%`);
     const gaps = gapsOf(d).size;
-    $("chart-summary").textContent = `${name}, ${when}. Average price ${money(avg)}/MWh (lowest ${money(Math.min(...d.price))}, `
-      + `highest ${money(Math.max(...d.price))}). Demand peaked at ${num(d.demand[peak])} MW at ${window.DayChart.clock(peak)}. `
+    $("chart-summary").textContent = `${name}, ${when}. Average price ${money(avg)}/MWh (lowest ${money(Math.min(...prices))}, `
+      + `highest ${money(Math.max(...prices))}). Demand peaked at ${num(d.demand[peak])} MW at ${window.DayChart.clock(peak)}. `
       + `Shares of the power generated in the region: ${mix.join(", ")}.`
       + (gaps ? ` Output by fuel${roofGapAny(d) ? " or rooftop solar" : ""} is missing from AEMO's records for ${gaps} interval${gaps === 1 ? "" : "s"} (shaded); the shares are of the rest of the day.` : "")
       + setWords(setby);
@@ -180,19 +180,20 @@
       getJSON("/data/setters/index.json").catch(() => null)]);
     index = idx;
     setterIndex = sidx;
-    const age = status.latest_day ? daysBetween(status.latest_day, marketToday()) : null;
+    const newest = status.newest_day || status.latest_day;
+    const age = newest ? daysBetween(newest, marketToday()) : null;
     if (age === null || age > 3) {
       const b = $("stale");
       b.hidden = false;
-      b.textContent = status.latest_day
-        ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
+      b.textContent = newest
+        ? `The newest day here is ${fmtDate(newest)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
         : "No complete day is available yet.";
     }
     const [r, dd] = (location.hash.slice(1) || "").split("/");
     $("prev").onclick = () => { const d = stepDay(region, day, -1); if (d) show(region, d); };
     $("next").onclick = () => { const d = stepDay(region, day, 1); if (d) show(region, d); };
     $("pick").onchange = () => { const v = $("pick").value; if (v) show(region, v); };
-    await show(REGIONS[r] ? r : "nsw", dd || status.latest_day);
+    await show(REGIONS[r] ? r : "nsw", dd || newest);
     window.addEventListener("hashchange", () => {
       const [r2, d2] = location.hash.slice(1).split("/");
       if (REGIONS[r2] && (r2 !== region || d2 !== day)) show(r2, d2);

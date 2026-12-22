@@ -340,9 +340,11 @@
     const $ = (k) => document.getElementById(ids[k]);
     let data = null, last = SLOTS - 1, sel = 0, moveLine = () => {}, setby = null;
     const slider = $("slider");
+    // A day of first figures (output_step in its file) has output by fuel about every 10 minutes, as today so far does.
+    const apart = (n) => (data && data.output_step ? Math.max(n, 3) : n);
 
     function table() {
-      const p = point(data, sel, back);
+      const p = point(data, sel, apart(back));
       $("time").textContent = p.time;
       const body = $("rows");
       body.textContent = "";
@@ -395,7 +397,7 @@
 
     function redraw() {
       if (!data) return;
-      moveLine = draw($("chart"), data, { last, step, notYet, setby });
+      moveLine = draw($("chart"), data, { last, step: apart(step), notYet, setby });
       moveLine(sel);
     }
 
