@@ -116,17 +116,19 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C20:price_350_r5 | 33,222.9 | 33,414.9 | +0.578% | 30,537.1 | 30,612.3 | +0.246% | C20:price_380 |
 | C01:csiro_price_300_r8 | 45,678.0 | 45,684.2 | +0.013% | 41,690.4 | 41,747.1 | +0.136% | C01:csiro_price_250 |
 | C01:csiro_price_350_gas_15 | 42,718.3 | 42,718.9 | +0.001% | 39,864.2 | 40,001.2 | +0.343% | C01:csiro_price_380 |
+| C19:wind_1_5_price_330 | 40,271.8 | 40,274.0 | +0.006% | 35,732.6 | 35,639.9 | -0.259% | C19:wind_1_5_price_316 |
+| C19:wind_1_3_nuc_price_375 | 43,745.4 | 43,757.7 | +0.028% | 40,719.9 | 40,347.9 | -0.914% | C19:wind_1_3_nuc_price_350 |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,765.7 | -0.173% | C20:price_38 |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C02:cost_25000 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,728.9 | -0.000% | C02:cost_25000 |
 
-Held back: 110 runs, mean error 0.224%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.834%.
+Held back: 112 runs, mean error 0.231%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.914%.
 
 By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 13 held back, worst 0.182%, shown; S1 34 held back, worst 0.834%, shown; S2 13 held back, worst 0.140%, shown; S3 21 held back, worst 0.633%, shown. The page shows the combinations that pass: 81 runs held back, worst 0.834%.
 
-The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.279%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.424%, shown.
+The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 7 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 2 held back, worst 0.914%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.424%, shown.
 
-How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 122 of the 122 runs kept aside that can be worked out again, counting those stored since (each batch left out in turn, with the other runs solved by now):
+How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 124 of the 124 runs kept aside that can be worked out again, counting those stored since (each batch left out in turn, with the other runs solved by now):
 
 | kept aside first, stored since | error recorded while aside | worked out again without it | step beside it | the page would say, within |
 | --- | --- | --- | --- | --- |
@@ -137,9 +139,9 @@ How close the page says it is: the wider of the gap above and the step in shown 
 | C19:wind_1_5_w2021_nuc_price_70 | +1.195% | +1.195% | 1.375% | 1.375% |
 | C20:price_430 | +0.858% | +0.208% | 3.723% | 3.723% |
 | C01:csiro_price_390_r10 | -3.773% | +4.497% | 9.565% | 9.565% |
-| C19:wind_1_3_price_350 | -3.799% | -3.799% | 11.960% | 11.960% |
-| C19:wind_1_5_nuc_price_316 | -1.259% | -1.259% | 7.393% | 7.393% |
+| C19:wind_1_3_price_350 | -3.799% | +1.377% | 6.244% | 6.244% |
+| C19:wind_1_5_nuc_price_316 | -1.259% | +2.237% | 3.419% | 3.419% |
 
 Weather runs stored since that can't be worked out again (without them the page would not offer those years), with the error recorded while they were aside: C08:2017_price_100 +1.138%; C08:2019_price_50 +0.042%; C08:2019_nuc -1.511%; C08:2019_nuc_price_50 +1.094%; C19:wind_1_3_w2019 +1.246%; C19:wind_1_5_w2015 +0.554%; C19:wind_1_3_w2019_price_50 -0.999%.
 
-In all, 118 of 129 full runs kept aside to test the estimate were within 1% of it, and the widest gap was 4.1%.
+In all, 120 of 131 full runs kept aside to test the estimate were within 1% of it, and the widest gap was 4.1%.
