@@ -63,6 +63,7 @@ export const RELEASES = [
   ["1.12.4", "2026-12-22", "Wording: interconnector_flows' description says its 5-minute detail is power_flows' rows, two interconnector-days a page, and gives the real page size"],
   ["1.13.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.14.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
+  ["1.14.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1024,7 +1025,9 @@ const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
 const REVENUE_METHOD = "an estimate of what each fuel earned from the energy market: its output in each 5-minute interval (AEMO's measurement of each unit, "
   + "added up by fuel) times the region's price for it. The price is the 5-minute price from 1 October 2021, and before that the average of the "
   + "half-hour's six 5-minute prices, which is what the market settled at. It is before contracts (which decide what many companies actually "
-  + "receive), loss factors, fees and frequency-service payments. Rooftop solar isn't paid through this market, so it isn't counted";
+  + "receive), loss factors, fees and frequency-service payments, and it counts all a station generates, though the part it uses itself "
+  + "(about 5 to 10% at a coal station) isn't sold. Rooftop solar isn't paid through this market, so it isn't counted";
+const REVENUE_ESTIMATE = "These are estimates: output times price. They leave out contracts, loss factors, fees and frequency-service payments, and include the power stations use themselves, which isn't sold.";
 // The price each interval's energy settled at (scripts/display/summary.py, settled).
 function settledPrices(price, day) {
   if (day >= FIVE_MINUTE_SETTLEMENT) return price;
@@ -1045,13 +1048,13 @@ function rollRevenue(list, label, regionName) {
     charging: { paid, mwh: Math.round(took), average_price_paid: took >= 1 ? r2(paid / took) : null }, ...(short.length ? { days_lacking_unit_output: short } : {}) };
 }
 
-tool("fuel_revenue", "What each fuel earned",
+tool("fuel_revenue", "Estimated market revenue by fuel",
   "Estimated energy market revenue by fuel in one region, several or all five (the default), over any period from November 2010: coal, gas, hydro, wind farms, "
   + "solar farms, batteries and other, and what batteries charging and pumped hydro pumping paid. Full detail by default: a row for every 5-minute "
   + "interval with the price and each fuel's dollars, one region-day a page (the first page in full, how many pages there are, and the page to ask "
   + "for next). detail: daily or monthly gives each fuel's revenue, its share, its energy and the average price it received for each day or month "
-  + "and region (and the whole NEM when all five are asked), with each region's whole period. Before contracts, loss factors, fees and frequency "
-  + "services. For one unit's or company's revenue, use unit_history or rank_units.",
+  + "and region (and the whole NEM when all five are asked), with each region's whole period. Before contracts, loss factors, fees, frequency "
+  + "services and what stations use themselves. For one unit's or company's revenue, use unit_history or rank_units.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
@@ -1062,8 +1065,8 @@ tool("fuel_revenue", "What each fuel earned",
     const { from, to, newest, dates } = await periodDays(env, args, seen, MIX_FIRST_DAY);
     const none = () => new AskError(`No revenue figures for ${regs.length === 5 ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 November 2010 to the newest complete day (${newest || "see whats_available"}).`);
     if (!dates.length) throw none();
-    const common = { regions: names, from: dates[0], to: dates[dates.length - 1], detail };
-    const defs = { ...PAGE_DEFS, method: REVENUE_METHOD };
+    const common = { estimate: REVENUE_ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
+    const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: REVENUE_METHOD };
     const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
 
     if (detail === "5min") {
@@ -1107,6 +1110,7 @@ export const EMISSION_REGION_DAYS_PER_PAGE = 2;  // region-days of 5-minute rows
 export const EMISSION_ROWS_PER_PAGE = 240;       // daily or monthly rows a page holds
 const EMISSION_FIRST_DAY = "2010-12-01";
 const EMISSION_FUELS = ["coal", "gas", "other"];
+const EMISSION_ESTIMATE = "These are estimates, not measurements: each power station's output times AEMO's registered emission factor for it.";
 const EMISSION_METHOD = "an estimate, not a measurement: each unit's output as AEMO measured it, less the share a coal, gas or other fuelled station uses itself "
   + "(AEMO's 2018 planning figures; the average for its fuel where they have none), times the unit's emission factor in AEMO's registration "
   + "tables (tonnes of CO2-e per MWh sent out). Only power stations are counted: not rooftop solar, batteries, mining or gas supply, or the "
@@ -1139,8 +1143,8 @@ tool("emissions", "Estimated emissions",
     const { from, to, newest, dates } = await periodDays(env, args, seen, EMISSION_FIRST_DAY);
     const none = () => new AskError(`No emissions figures for ${regs.length === 5 ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 December 2010 to the newest complete day (${newest || "see whats_available"}).`);
     if (!dates.length) throw none();
-    const common = { regions: names, from: dates[0], to: dates[dates.length - 1], detail };
-    const defs = { ...PAGE_DEFS, method: EMISSION_METHOD,
+    const common = { estimate: EMISSION_ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
+    const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: EMISSION_METHOD,
       intensity: "tonnes of CO2-e for each MWh the region's power stations sent out (total over energy sent out)" };
     const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
 
