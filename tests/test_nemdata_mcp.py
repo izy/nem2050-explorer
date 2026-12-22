@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from display import build  # noqa: E402
+from display import audit, build  # noqa: E402
 
 HARNESS = r"""
 const worker = (await import(process.argv[1])).default;
@@ -197,6 +197,7 @@ out.list = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/list" });
 out.calls = {
   whats_available: await call("whats_available", {}),
   prices_days: await call("prices", { region: "South Australia", from: "2026-11-01", to: "2026-11-30", detail: "daily" }),
+  prices_audit: await call("prices", JSON.parse(process.argv[3])),
   prices_months: await call("prices", { region: "sa", from: "2026-10", to: "2026-11", detail: "monthly" }),
   prices_years: await call("prices", { region: "sa", from: "2023-11", to: "2026-11", detail: "monthly" }),
   prices_part: await call("prices", { region: "sa", from: "2026-10", to: "2026-11-10", detail: "monthly" }),
@@ -426,7 +427,8 @@ class Mcp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         site = ROOT / "nemdata" / "src"
-        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (site / "index.js").as_uri(), (site / "mcp.js").as_uri()],
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (site / "index.js").as_uri(), (site / "mcp.js").as_uri(),
+                              json.dumps(audit.period_question("sa", "2026-10-05", "2026-11-10"))],
                              capture_output=True, text=True, timeout=60)
         if run.returncode:
             raise AssertionError(run.stderr)
@@ -477,6 +479,9 @@ class Mcp(unittest.TestCase):
         self.assertEqual((w["highest"], w["lowest"]), (15000, -1000))
         self.assertEqual(w["below_0_share_pct"], round(100 * 28.8 * 30 / (30 * 288), 2))
         self.assertEqual(round(sum(r["weighted"] * r["native_demand_mwh"] for r in d["rows"]) / sum(r["native_demand_mwh"] for r in d["rows"]), 2), w["weighted"], "the days add up to the whole period")
+        checked = audit.whole_period(self.c["prices_audit"]["answer"])
+        self.assertEqual(checked["days"], 37)
+        self.assertFalse([k for k in audit.LONG_FIELDS if k not in checked and k != "weighted_pending"], "the daily audit's question gets the figures it compares")
         m = self.c["prices_months"]["answer"]
         self.assertEqual((m["rows_by"], [r["period"] for r in m["rows"]]), ("month", ["2026-10", "2026-11"]))
         self.assertEqual(m["rows"][0]["weighted"], 50)

@@ -553,10 +553,22 @@ def expected_range(prices: dict[str, dict], frm: str, to: str, newest: str | Non
     return out
 
 
+def period_question(region: str, frm: str, to: str) -> dict:
+    """What the prices tool is asked for one period: by the month, whose answer carries the whole period's figures (the tool's
+    own default is every 5-minute price, which carries none)."""
+    return {"region": region, "from": frm, "to": to, "detail": "monthly"}
+
+
+def whole_period(answer: dict | None) -> dict:
+    """The whole period's figures in a prices answer (one row a region)."""
+    whole = (answer or {}).get("whole_period") or [{}]
+    return whole[0] if len(whole) == 1 else {}
+
+
 def mcp_prices(url: str, region: str, frm: str, to: str) -> dict:
     """The live MCP server's prices answer (structuredContent) for one period."""
     import urllib.request
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "prices", "arguments": {"region": region, "from": frm, "to": to}}}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "prices", "arguments": period_question(region, frm, to)}}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
                                           "User-Agent": "nemdata-audit", "X-Nemdata-Test": "audit"})
@@ -602,7 +614,10 @@ def long_ranges(site_bucket, latest: str | None, rng: random.Random, pool, url: 
                 except Exception as e:  # noqa: BLE001
                     bad.append([short, frm, to, f"no answer: {type(e).__name__}: {e}"])
                     continue
-            whole = ((got.get("answer") or {}).get("whole_period")) or {}
+            whole = whole_period(got.get("answer"))
+            if not whole:   # an answer with no whole-period figures is the check's own fault, not a wrong figure: say which
+                bad.append([short, frm, to, "the answer had no figures for the whole period"])
+                continue
             diff = [k for k in LONG_FIELDS if whole.get(k) != want.get(k)]  # the fields, never the figures
             periods.append({"region": short, "from": frm, "to": to, "rows_by": (got.get("answer") or {}).get("rows_by"), "differing": diff})
             if diff:
