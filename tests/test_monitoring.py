@@ -63,6 +63,15 @@ db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999
 row(3, "192.0.2.50", "Home ISP", 38195, "Mozilla/5.0 (Windows)", "page", "/prices", { status: 500, outcome: "exception" });
 db.prepare("INSERT INTO requests (ts, route, path, status, outcome, env) VALUES (?, 'page', '/', 500, 'exception', 'dev')").run(at(2));
 const loud = await src.alerts(env, now);
+// Programs apart from people: worked out on a range of its own (an hour from ten days on).
+const later = Date.parse(at(0)) + 10 * 864e5, L = (ip, network, asn, ua) => db.prepare("INSERT INTO requests (ts, ip, network, asn, user_agent, route, path, status, outcome) VALUES (?, ?, ?, ?, ?, 'page', '/', 200, 'answered')")
+  .run(new Date(later + 60e3).toISOString(), ip, network, asn, ua);
+const CH = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", SF = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+for (const x of [["198.51.100.1", "Telstra Limited", 1221, CH], ["198.51.100.2", "Starlink", 14593, SF], ["198.51.100.3", "Cloudflare, Inc.", 13335, SF], ["198.51.100.4", "Cloudflare, Inc.", 13335, CH], ["198.51.100.5", "Google LLC", 396982, CH],
+  ["198.51.100.6", "SpaceX Services, Inc.", 13335, "curl/8.14.1"], ["198.51.100.7", "Optus", 7474, "Go-http-client/1.1"], ["198.51.100.8", "Internet Vikings Hosting in Germany", 1, CH], ["198.51.100.9", "Optus", 7474, null],
+  ["198.51.100.10", "Optus", 7474, "Mozilla/5.0 (compatible; ExaUser/1.0; +https://exauser.example)"]]) L(...x);
+const apart = db.prepare(src.TAGGED.replace(/\?1/g, `'${new Date(later).toISOString()}'`).replace(/\?2/g, `'${new Date(later + 3600e3).toISOString()}'`)).all().map((x) => [x.ip.split(".")[3], x.who, x.via]);
+const apartSummary = await src.summary(env, new Date(later).toISOString(), new Date(later + 3600e3).toISOString());
 
 // The Worker: the test header and response sizes reach the log; /health/alerts answers with kinds and sentences only.
 const logged = [];
@@ -96,7 +105,7 @@ logged.length = 0; waits.length = 0;
 await worker.scheduled({ scheduledTime: now + 7 * 60e3 }, { LOG: LOGW, SITE: { get: async () => boom("tick"), head: async () => boom("tick") } }, ctx);
 await Promise.all(waits);
 const cronRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
-process.stdout.write(JSON.stringify({ who, summary, quiet, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
+process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
   alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, crashed, crashRows, cronRows, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
 """
 
@@ -123,6 +132,14 @@ class Sources(unittest.TestCase):
         self.assertIn(("Mozilla/5.0 (compatible; Googlebot/2.1)", "search", None, None), got)
         self.assertEqual({w["who"] for w in self.r["who"] if w["ip"] == "89.1.1.1"}, {"scanner"}, "every request from an address that probed")
         self.assertEqual({w["who"] for w in self.r["who"] if w["ip"] == "203.0.113.1"}, {"visitor"})
+
+    def test_programs_apart_from_people(self):
+        got = {int(n): (who, via) for n, who, via in self.r["apart"]}
+        self.assertEqual({n for n, (who, _) in got.items() if who == "visitor"}, {1, 2, 3}, "browsers on home and phone networks, and Safari through Apple's Private Relay")
+        self.assertEqual({n for n, (who, _) in got.items() if who == "program"}, {4, 5, 7, 8, 9, 10})
+        self.assertEqual(got[6], ("ai", "via Grok's sandbox"), "its curl on SpaceX's network")
+        s = self.r["apartSummary"]
+        self.assertEqual((s["visitors"], s["programs"], s["program_pages"]), (3, 6, 6))
 
     def test_the_daily_summary(self):
         s = self.r["summary"]

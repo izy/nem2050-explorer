@@ -62,7 +62,8 @@
     <h2 class="now-h2">The basics</h2>
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/data/</code> plus a file name below. Every file is JSON, apart from the images.</li>
-      <li><strong>Time:</strong> NEM time (AEST, no daylight saving). A 5-minute figure is labelled by the end of its interval.</li>
+      <li><strong>Time:</strong> NEM time (AEST, no daylight saving). A 5-minute figure is labelled by the end of its interval. Output is AEMO's reading at the start of the interval; dispatch targets are for its end.</li>
+      <li><strong>First and final figures:</strong> the newest days carry AEMO's first figures until its final ones are in, about two days later. Files say so (<code>provisional</code>, <code>first_figures</code>).</li>
       <li><strong>Gaps:</strong> a missing figure is <code>null</code>, never zero.</li>
       <li><strong>Prices:</strong> rounded to the cent, so a price of 0 can be a small amount above or below $0.</li>
       <li><strong>Hydro:</strong> includes pumped hydro's generation. Its pumping counts with batteries charging.</li>
@@ -73,7 +74,7 @@
     <h2 class="now-h2" id="ai">Connect an AI assistant</h2>
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
-      <li><strong>To add it in Claude:</strong> Settings, then Connectors, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
+      <li><strong>To add it in Claude:</strong> Plugins, then Add, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
       <li><strong>Detail:</strong> full detail by default: every 5-minute interval, unit by unit. Summaries only if asked, such as <code>detail: "hourly"</code>. Long answers come in pages.</li>
       <li><strong>Units:</strong> coal, gas and hydro, wind farms, solar farms, batteries and loads that bid.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -29,6 +29,7 @@ CHANGELOG = [
     ("2026-12-21", "1.5.0", "Added /data/setters/units/<region>/<month>.json: which units' offers set the price in each 5 minutes; /data/setters/<month>.json gained counts by unit and by company (units, companies, unit_info)."),
     ("2026-12-21", "1.6.0", "Added /data/summary/link/<interconnector>/<year>.json: a value per day for each interconnector (time and energy each way, largest flows, time at a limit)."),
     ("2026-12-22", "1.7.0", "Added /data/summary/spikes/<region>/<year>.json: every day of a year with a 5-minute price above $300, its highest price and each interval above $300."),
+    ("2026-12-22", "1.7.1", "The newest whole day is on hand from midnight, from the figures collected during the day, until the morning's update: its files carry first_figures, provisional, provisional_note and output_step, /data/index.json names those days in first_figures, and /data/status.json gives newest_day. Day files gained output_timing: output is AEMO's reading at the start of each 5-minute interval."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -38,13 +39,13 @@ MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after i
 # group, address, example, holds, main fields, from, updates, size, published (False: allowed, not published now)
 FILES = [
     ("What's on hand", "/data/index.json", "/data/index.json", "The days, months and interconnectors on hand, and gaps in AEMO's records.",
-     "regions, prices, links (first, last), gaps", "–", EACH_DAY, "1 KB", True),
+     "regions, prices, links (first, last), gaps; first_figures: the newest days whose figures are AEMO's first ones, where there are any", "–", EACH_DAY, "1 KB", True),
     ("What's on hand", "/data/generation.json", "/data/generation.json", "Changes whenever anything is updated.",
      "generation, at, files_written", "–", EACH_DAY, "1 KB", True),
     ("What's on hand", "/data/status.json", "/data/status.json", "The newest complete day, and when the files were last updated.",
-     "latest_day, latest_day_provisional, written, skipped, files_on_hand, aemo_refusal", "–", EACH_DAY, "1 KB", True),
+     "latest_day (the newest day the daily update brought in), latest_day_provisional; newest_day where a newer whole day is on hand from the figures collected during the day; written, skipped, files_on_hand, aemo_refusal", "–", EACH_DAY, "1 KB", True),
     ("A day on the grid", "/data/day/<region>/<date>.json", "/data/day/sa/2026-12-17.json", "A day in 5-minute steps: price, demand, net imports, output by fuel and rooftop solar.",
-     "price ($/MWh, rounded to the cent, so 0 can be a small amount above or below $0); demand (AEMO's scheduled demand, which leaves out smaller non-scheduled generators and rooftop solar), net_imports, charging (MW); output: coal, gas, hydro (with pumped hydro's generation), wind, solar, battery, other (MW); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end", "1 November 2010", DAILY, "20 KB", True),
+     "price ($/MWh, rounded to the cent, so 0 can be a small amount above or below $0); demand (AEMO's scheduled demand, which leaves out smaller non-scheduled generators and rooftop solar), net_imports, charging (MW); output: coal, gas, hydro (with pumped hydro's generation), wind, solar, battery, other (MW; output and charging are AEMO's readings at the start of each interval); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end; provisional and first_figures while the figures are AEMO's first ones", "1 November 2010", DAILY, "20 KB", True),
     ("A day on the grid", "/data/summary/<region>/<year>.json", "/data/summary/sa/2025.json", "A value per day for a year: prices, demand and energy by fuel.",
      "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
     ("Prices", "/data/summary/spikes/<region>/<year>.json", "/data/summary/spikes/sa/2025.json", "Every day of a year with a 5-minute price above $300: its highest price and each interval above $300.",

@@ -30,6 +30,7 @@
 // the company AEMO lists for it, as the bid pages do).
 
 import { cachePolicy, edgeKey, edgeOrigin, generation, remembered, shared } from "./cache.js";
+import { kindOf, newest as newestFigures } from "./newest.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -62,6 +63,8 @@ export const RELEASES = [
   ["1.12.3", "2026-12-22", "interconnector_flows at 5-minute detail gives power_flows' rows (a row per interval: flow, both limits, the price at each end), two interconnector-days a page, in place of a list per figure; prices' description says which interval each value is (the first ends 00:05)"],
   ["1.12.4", "2026-12-22", "Wording: interconnector_flows' description says its 5-minute detail is power_flows' rows, two interconnector-days a page, and gives the real page size"],
   ["1.12.5", "2026-12-22", "Definitions say that hydro includes pumped hydro's generation, that prices are rounded to the cent (so 0 can be a small amount above or below $0), and that an interconnector's limits are AEMO's as recorded, in a few intervals far more than the link could carry"],
+  ["1.13.0", "2026-12-22", "The newest whole day is on hand from midnight: prices, price_spikes, day_on_the_grid, fuel_mix, power_flows and interconnector_flows use AEMO's first figures for a day until its final ones are in, and data_version names those days (days_with_first_figures)"],
+  ["1.13.1", "2026-12-22", "Wording: output (each fuel, and charging) is AEMO's reading at the start of each 5-minute interval, and dispatch targets are for its end; no figure changed"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -169,9 +172,32 @@ async function read(env, key, seen) {
   const t0 = Date.now();
   // Kept in memory under the data generation too, so a rebuild or correction is read afresh as soon as it is seen.
   const doc = IN_MEMORY[key] ? await remembered(`${(seen && seen.gen) || "0"}:${key}`, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
+  // The newest figures held (src/newest.js): a day the files don't have yet, from the live collector's.
+  const now = (seen && seen.now) || Date.now();
+  const v = kindOf(key, now) ? await newestFigures(env, key, doc, { now, index: () => fetchDoc(env, "index.json", seen) }) : null;
   span(t, IN_MEMORY[key] ? "metadata" : "storage", t0, Date.now());
+  const got = v ? v.doc : doc;
   if (doc && seen) seen.push({ file: `/data/${key}`, built_at: doc.built_at || null });
-  return doc;
+  if (seen && seen.first && key !== "status.json" && key !== "index.json") {
+    if (v) v.first.forEach((d) => { seen.first.add(d); seen.push({ file: `/data/live/${key.includes("link/") ? "link" : "day"}/.../${d}.json`, built_at: got.updated_at || null }); });
+    else if (got && got.provisional && got.date) seen.first.add(got.date);
+  }
+  return got;
+}
+// The newest whole day held, its figures first or final; and the days whose figures are first, for an answer's data version.
+const newestDay = (st) => (st ? st.newest_day || st.latest_day : null);
+const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; final: AEMO's full records";
+const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix"]);
+async function firstDays(env, name, answer, seen, now) {
+  const days = new Set(seen.first), today = nemToday(now);
+  if (seen.some((f) => f.file.startsWith("/data/live/") && f.file.endsWith(`/${today}.json`))) days.add(today);
+  const end = [answer.date, answer.to].find((d) => typeof d === "string" && isDay(d));
+  if (REGION_DAY_TOOLS.has(name) && end) {   // the newest day a build brought in is still from the morning report
+    const st = await read(env, "status.json", { t: seen.t, gen: seen.gen, ctx: seen.ctx, now, push() {} });
+    const start = [answer.date, answer.from].find((d) => typeof d === "string" && isDay(d)) || end;
+    if (st && st.latest_day_provisional && start <= st.latest_day && end >= st.latest_day) days.add(st.latest_day);
+  }
+  return [...days].sort();
 }
 
 async function dataVersion(env, seen) {
@@ -337,7 +363,7 @@ const PRICE_FIRST_DAY = "2009-07-01";
 // through from its own price file. The monthly file holds each month's exact sums (whole numbers of cents and tenths of
 // a MWh, from the same daily figures), so whole months add up exactly as their days would; a file without them, or
 // written against another newest day, is passed over for the price files.
-async function priceUnits(env, r, from, to, byDay, newest, seen) {
+async function priceUnits(env, r, from, to, byDay, newest, seen, final = newest) {
   const months = monthsFrom(from.slice(0, 7), to.slice(0, 7));
   const whole = (m) => from <= `${m}-01` && to >= lastOfMonth(m);
   const fileMonths = byDay ? months : months.filter((m) => !whole(m));
@@ -355,9 +381,12 @@ async function priceUnits(env, r, from, to, byDay, newest, seen) {
   files.forEach(daysOf);
   const wholeMonths = byDay ? [] : months.filter(whole);
   if (wholeMonths.length) {
-    if (mdoc && mdoc.exact && (!newest || mdoc.newest_complete_day === newest)) {
+    if (mdoc && mdoc.exact && (!final || mdoc.newest_complete_day === final)) {
       const at = new Map(mdoc.months.map((m, i) => [m, i]));
-      for (const m of wholeMonths) {
+      // A month with a day the monthly file hasn't got yet (newer than its newest) comes from its own price file.
+      const late = newest && final && newest > final ? final.slice(0, 7) : "9999-99";
+      (await Promise.all(wholeMonths.filter((m) => m >= late).map((m) => read(env, `price/${r}/${m}.json`, seen)))).forEach(daysOf);
+      for (const m of wholeMonths.filter((x) => x < late)) {
         const i = at.get(m);
         if (i === undefined) continue;
         units.push({ key: m, month: m, days: mdoc.days[i], wsum: mdoc.exact.weighted_energy[i], energy: mdoc.exact.energy[i],
@@ -396,7 +425,7 @@ const PRICE_DEFS = {
   weighted_pending: "days with prices but not yet AEMO's native demand figures: the weighted price for them is pending (left out of the weighted figure, kept in the average, highest and lowest) and fills in a day or two later",
   whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
   today_so_far: "today's prices so far for each region, from the live figures; the weighted price for today is pending",
-  newest_complete_day: "the newest day with every figure but possibly the weighted price",
+  newest_complete_day: "the newest whole day on hand, its figures first or final (days_with_first_figures in data_version names the first ones); its weighted price may still be pending",
   page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
   prices: "the region's 5-minute prices for the day, $/MWh, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far; " + TO_THE_CENT,
   trading_prices: "before 1 October 2021, where on hand: AEMO's half-hourly trading price, which settled the market until then, $/MWh; trading_prices[0] is the half-hour ending 00:30 and trading_prices[47] the half-hour ending 24:00",
@@ -428,7 +457,7 @@ tool("prices", "Wholesale prices",
     const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
     const today = nemToday(now);
     const st = await read(env, "status.json", seen);
-    const newest = st && st.latest_day;
+    const newest = newestDay(st), final = st && st.latest_day;
     const wantToday = from <= today && to >= today;
     // Complete days run from July 2009 to the newest complete day; today comes from the live figures.
     const lo = from < PRICE_FIRST_DAY ? PRICE_FIRST_DAY : from, hi = newest && to > newest ? newest : to;
@@ -497,9 +526,9 @@ tool("prices", "Wholesale prices",
     checkPage(pages);
     const mine = keys.slice((page - 1) * per, page * per);
     const [wholes, lives, pageUnits] = await Promise.all([
-      Promise.all(regs.map((r) => (dates.length ? priceUnits(env, r, dates[0], dates[dates.length - 1], false, newest, seen) : []))),
+      Promise.all(regs.map((r) => (dates.length ? priceUnits(env, r, dates[0], dates[dates.length - 1], false, newest, seen, final) : []))),
       Promise.all(regs.map((r) => (wantToday ? read(env, `live/day/${r}/${today}.json`, seen) : null))),
-      byDay && mine.length ? Promise.all(regs.map((r) => priceUnits(env, r, mine[0], mine[mine.length - 1], true, newest, seen))) : null]);
+      byDay && mine.length ? Promise.all(regs.map((r) => priceUnits(env, r, mine[0], mine[mine.length - 1], true, newest, seen, final))) : null]);
     const whole = [], rows = [], todays = [];
     regs.forEach((r, k) => {
       const units = wholes[k];
@@ -577,7 +606,7 @@ tool("price_spikes", "Price spikes",
     const page = Math.max(1, args.page || 1);
     const today = nemToday(now);
     const st = await read(env, "status.json", seen);
-    const newest = st && st.latest_day;
+    const newest = newestDay(st);
     const lo = from < PRICE_FIRST_DAY ? PRICE_FIRST_DAY : from, hi = newest && to > newest ? newest : (to >= today ? addDays(today, -1) : to);
     const years = [];
     for (let y = +lo.slice(0, 4); lo <= hi && y <= +hi.slice(0, 4); y++) years.push(y);
@@ -707,10 +736,11 @@ function dayRows(d, cut) {
   }
   return rows;
 }
+const OUTPUT_START = "Output (each fuel, and charging) is AEMO's reading at the start of the 5-minute interval, though the row is named by its end; dispatch targets are for its end";
 const ROW_DEFINITION = `every 5-minute interval, a row each: price $/MWh (${TO_THE_CENT}); ` + "demand (AEMO's scheduled demand, total demand), net imports "
   + "(above zero imported), each fuel's output and charging (below zero) in MW, as AEMO measured them; rooftop is AEMO's rooftop solar "
   + "estimate, MW, which AEMO makes for each half-hour, so it is the same in each 5 minutes of its half-hour (summing MW/12 over the rows "
-  + "still gives its energy); null where AEMO's records have no figure";
+  + "still gives its energy); null where AEMO's records have no figure. " + OUTPUT_START;
 
 tool("day_on_the_grid", "A day on the grid",
   "One region's day at full 5-minute detail by default: energy from each fuel and its share, price, demand, net imports, charging and pumping, "
@@ -722,7 +752,7 @@ tool("day_on_the_grid", "A day on the grid",
   ["region"], async (env, args, seen, now) => {
     const r = region(args.region);
     let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    if (!date) date = newestDay(await read(env, "status.json", seen));
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const live = date === nemToday(now);
     const d = await read(env, live ? `live/day/${r}/${date}.json` : `day/${r}/${date}.json`, seen);
@@ -735,13 +765,15 @@ tool("day_on_the_grid", "A day on the grid",
     // energy is the average of those readings over the time so far.
     const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
     const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
-    const covered = live ? lastWith(d.price) + 1 : n;
+    // First figures: the mix is read about every 10 minutes, so its energy is the readings' average over the time covered.
+    const first = live || !!d.first_figures;
+    const covered = first ? lastWith(d.price) + 1 : n;
     const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
     const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
     const roofKnown = (i) => !roofMw || roofAt(i) != null;
     const withOutput = [], withBoth = [];
     for (let i = 0; i < covered; i++) if (has(i)) { withOutput.push(i); if (roofKnown(i)) withBoth.push(i); }
-    const scale = live && withOutput.length ? covered / withOutput.length : 1;
+    const scale = first && withOutput.length ? covered / withOutput.length : 1;
     const fuels = {};
     fuelsIn.forEach((f) => { fuels[f] = r1((sum(withOutput.map((i) => d.output[f][i])) * scale) / 12); });
     const roofHalves = roofMw ? roofMw.filter((v) => v != null) : [];
@@ -752,7 +784,7 @@ tool("day_on_the_grid", "A day on the grid",
     const share = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
     const notes = [...(d.notes || [])];
     const lackOut = n - withOutput.length, lackRoof = roofMw ? 48 - roofHalves.length : 0;
-    if (!live && (lackOut || lackRoof)) {
+    if (!first && (lackOut || lackRoof)) {
       notes.push(`AEMO's own records lack ${[lackOut ? `unit output for ${lackOut} of the day's 288 intervals` : "", lackRoof ? `rooftop solar for ${lackRoof} of its 48 half-hours` : ""].filter(Boolean).join(" and ")}: `
         + `each figure counts the intervals it has, and the shares of generation are of the ${withBoth.length} intervals with both.`);
     }
@@ -782,12 +814,12 @@ tool("day_on_the_grid", "A day on the grid",
         net_imports_mwh: mwh(d.net_imports), charging_mwh: charging,
         ...(hourly(args) ? { hourly_averages: hours } : { intervals }), notes },
       definitions: {
-        energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
+        energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
         share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %; on a day with gaps, of the intervals with both unit output and rooftop solar (as on the grid page)",
         price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals; " + TO_THE_CENT,
         demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
-        ...(hourly(args) ? { hourly_averages: "average MW in each hour (price in $/MWh)" }
+        ...(hourly(args) ? { hourly_averages: `average MW in each hour (price in $/MWh). ${OUTPUT_START}` }
           : { intervals: ROW_DEFINITION }),
       },
       page: `${SITE_URL}/#${r}/${date}`,
@@ -853,7 +885,7 @@ tool("fuel_mix", "Fuel mix over a period",
     const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
     const today = nemToday(now);
     const st = await read(env, "status.json", seen);
-    const newest = st && st.latest_day;
+    const newest = newestDay(st);
     const lo = from < MIX_FIRST_DAY ? MIX_FIRST_DAY : from, hi = newest && to > newest ? newest : to;
     const dates = [];
     for (let d = lo; d <= hi && d < today; d = addDays(d, 1)) dates.push(d);
@@ -865,7 +897,7 @@ tool("fuel_mix", "Fuel mix over a period",
     const defs = {
       regions: "the regions asked, in the usual order", from: "first day of the whole answer", to: "last day of the whole answer",
       page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
-      newest_complete_day: "the newest day with every figure",
+      newest_complete_day: "the newest whole day on hand, its figures first or final (days_with_first_figures in data_version names the first ones)",
     };
 
     if (detail === "5min") {
@@ -948,7 +980,7 @@ tool("fuel_mix", "Fuel mix over a period",
       definitions: { ...defs,
         period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
         days: "days with figures in the row",
-        energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
+        energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
         share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar; charging and imports not counted), %",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported",
         demand_mwh: "AEMO's scheduled demand (total demand) added up over the row, MWh", demand_average_mw: "average of the days' average scheduled demand, MW",
@@ -974,7 +1006,7 @@ tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
   + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures.",
   { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1), or its common name (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect)." },
-    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest day (flows run about two days behind)." },
+    date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest whole day." },
     detail: DETAIL_ARG },
   ["link"], async (env, args, seen, now) => {
     const ix = await read(env, "index.json", seen);  // kept in memory: no wait in most cases
@@ -983,7 +1015,7 @@ tool("power_flows", "Power flows between regions",
     const key = linkNamed(links, want);
     if (!key) throw new AskError(`Unknown interconnector "${args.link}". Use one of: ${linkChoices(links)}.`);
     let date = args.date;
-    if (!date) date = links[key].last;  // interconnector flows run about two days behind the other figures
+    if (!date) date = links[key].last;
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const live = date === nemToday(now);
     const d = await read(env, live ? `live/link/${key}/${date}.json` : `link/${key}/${date}.json`, seen);
@@ -1094,7 +1126,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
   + "interconnector-days a page (about 76 KB of answer, which a response carries twice, as structured content and as its text copy), the "
   + "first page in full, how many pages there are, and the page to ask for next. detail: daily or monthly gives, for each day or "
   + "month and interconnector, the hours and energy each way, the largest flow each way, the hours with no flow, and the hours at a limit "
-  + "or held by one each way, with each interconnector's whole period. From July 2009 (flows run about two days behind the other figures); "
+  + "or held by one each way, with each interconnector's whole period. From July 2009 to the newest whole day; "
   + "today so far from the live figures at 5-minute detail. power_flows gives one day with its own summary.",
   { link: { type: "string", description: "Optional: an interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1) or by its common name (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
@@ -1328,7 +1360,7 @@ tool("unit_bids", "A unit's bids on a day",
           ? { max_availability: "the most the unit offered in the hour on average, MW", mw_by_band: "average MW offered in each of the ten bands, in band order, MW",
               dispatch_target_hourly: "AEMO's dispatch target, average MW; consumption below zero; from AEMO's physical run during an intervention" }
           : { intervals: "every 5-minute interval, by the time it ends (NEM time)", max_availability: "the most the unit offered in the interval, MW",
-              mw_by_band: "MW offered in each of the ten bands, in band order, MW", dispatch_target: "AEMO's dispatch target for each 5-minute interval, MW; consumption below zero; from AEMO's physical run during an intervention" }),
+              mw_by_band: "MW offered in each of the ten bands, in band order, MW", dispatch_target: "AEMO's dispatch target for the end of each 5-minute interval, MW; consumption below zero; from AEMO's physical run during an intervention" }),
         company: "the participant AEMO lists for the unit at the end of the month, which may trade the unit for its owners",
       },
       words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
@@ -1452,7 +1484,7 @@ tool("unit_history", "A unit or station over a period",
             avg_price_received: "estimated revenue over energy dispatched, $/MWh", revenue: "dispatch target times the regional price, $",
             intervals_offering_below_zero: "intervals in which some of the unit's offer to generate, within its availability, was priced below $0",
             share_offered_below_zero_pct: "MW offered below $0 within availability, over its maximum availability, across the day, %", intervals: "intervals with a dispatch target on hand" }
-        : { intervals: "each 5-minute interval, by the time it ends (NEM time), in the order of interval_columns", dispatch_target: "AEMO's dispatch target, MW; consumption below zero",
+        : { intervals: "each 5-minute interval, by the time it ends (NEM time), in the order of interval_columns", dispatch_target: "AEMO's dispatch target for the end of the interval, MW; consumption below zero",
             price: "the regional price, $/MWh, " + TO_THE_CENT, gen_mw_by_band: "MW offered to generate in each of the ten bands, in band order", load_mw_by_band: "MW bid to consume in each band",
             band_prices_by_trading_day: "the ten band prices for each trading day the day spans (AEMO's trading day runs from 4 am), $/MWh" },
       ...credit };
@@ -1957,13 +1989,14 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   }
   const t = TOOL_BY_NAME[name];
   const seen = [];
-  seen.t = timing; seen.gen = gen; seen.ctx = ctx;
+  seen.t = timing; seen.gen = gen; seen.ctx = ctx; seen.now = now; seen.first = new Set();
   let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
     if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
+    const first = await firstDays(env, name, out.answer || {}, seen, now);
     const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
-      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
+      data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
   } catch (e) {

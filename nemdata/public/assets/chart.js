@@ -81,7 +81,7 @@
 
   // ---- Choices ----
   function defaults() {
-    const last = (status && status.latest_day) || addDays(marketToday(), -1);
+    const last = (status && (status.newest_day || status.latest_day)) || addDays(marketToday(), -1);
     return { measure: "price", regions: ["nsw"], fuels: ["all"], from: addDays(last, -364), to: last, time: "all", group: "auto", type: "auto" };
   }
   function fromHash() {
@@ -638,7 +638,7 @@
     opt("c-time", Object.entries(TIMES).map(([k, v]) => [k, v[0]]), state.time);
     opt("c-group", Object.entries(GROUPS), state.group);
     opt("c-type", [["auto", "Best fit"], ...Object.entries(TYPES)], state.type);
-    const last = (status && status.latest_day) || addDays(marketToday(), -1);
+    const last = (status && (status.newest_day || status.latest_day)) || addDays(marketToday(), -1);
     $("c-from").min = "2009-07-01"; $("c-to").min = "2009-07-01"; $("c-from").max = marketToday(); $("c-to").max = marketToday();
     $("c-last").textContent = `Figures to ${longDay(last)}; today from AEMO's first figures.`;
   }

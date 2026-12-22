@@ -48,7 +48,8 @@ METHOD = (
     "charging (batteries charging and pumped hydro pumping, positive) over those intervals, net_imports (below zero: sent "
     "out) over every interval, and rooftop (rooftop solar) over the half-hours with AEMO's estimate. On a day with gaps in "
     "AEMO's records each figure counts the intervals it has (the MCP server's day_on_the_grid does the same; the grid page's "
-    "shares are of the intervals with both unit output and rooftop solar); AEMO's gaps are listed in index.json. Null: no "
+    "shares are of the intervals with both unit output and rooftop solar); AEMO's gaps are listed in index.json. Output is AEMO's "
+    "reading at the start of each 5-minute interval. Null: no "
     "figure for that day.")
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
 LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES, DISPATCHPRICE"

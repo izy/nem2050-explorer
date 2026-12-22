@@ -468,10 +468,10 @@ console.log(JSON.stringify({
         self.assertEqual(out["fuelsTo1"], 4, "up to the slot asked for")
         self.assertNotIn("Rooftop solar", [r["label"] for r in a["rows"]], "no rooftop row without AEMO's estimate")
         self.assertEqual((a["price"], a["demand"], a["imports"], a["charging"], a["note"]), (48, 1002, 30, 20, ""))
-        self.assertEqual(out["at3"]["note"], "Output by fuel as measured at 12:15 am.", "between readings, the one 5 minutes before")
+        self.assertEqual(out["at3"]["note"], "Output by fuel as measured at 12:10 am.", "between readings, the one 5 minutes before")
         self.assertEqual(out["at3"]["imports"], -40)
         self.assertEqual((out["at5"]["price"], out["at5"]["rows"][-1]["mw"]), (None, 600), "a missed run: no price, never zero")
-        self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:35 am.", "the live chart looks up to 15 minutes back")
+        self.assertEqual(out["back2"]["note"], "Output by fuel as measured at 12:30 am.", "the live chart looks up to 15 minutes back")
         self.assertEqual(out["back3"]["note"], "No reading of output by fuel for this time.", "never further back than asked")
         self.assertEqual(out["day3"]["note"], "No reading of output by fuel for this time.", "the latest day never looks back")
         gap = out["gap4"]

@@ -8,7 +8,9 @@
 //   ai       a request through an AI service, named: via Claude, via Grok Bot, via Grok's sandbox, via ChatGPT ...
 //   search   search engines' crawlers
 //   scanner  an address that probed for secrets or admin pages (.env, .git, keys, wp-admin ...) in the range
-//   visitor  everyone else: real visitors
+//   program  not a person's browser on a home, work or phone network: a user agent that isn't a browser's or names itself
+//            a bot, or any address on a cloud or hosting network (HOSTING). A person using a VPN can land here too
+//   visitor  everyone else: real visitors, meant to be people
 //
 // The raw fields (address, network, user agent, city) stay in the log and on the page underneath.
 
@@ -18,7 +20,7 @@ const like = (col, pats) => pats.map((p) => `${col} LIKE ${quote(p)}`).join(" OR
 // The AI services, first match wins.
 export const SERVICES = [
   ["Grok Bot", like("r.user_agent", ["Cursor%GrokBot%", "Cursor/1.0.0%", "%GrokBot%"])],
-  ["Grok's sandbox", "(r.network LIKE 'Fastly%' OR r.network = 'Private Customer' OR r.asn = 394192) AND r.user_agent LIKE 'curl/%'"],
+  ["Grok's sandbox", "(r.network LIKE 'Fastly%' OR r.network = 'Private Customer' OR r.asn = 394192 OR r.network LIKE 'SpaceX Services%') AND r.user_agent LIKE 'curl/%'"],
   ["Claude", `r.network LIKE 'Anthropic%' OR ${like("r.user_agent", ["%Claude-User%", "%ClaudeBot%", "%Claude-SearchBot%", "%anthropic%"])}`],
   ["ChatGPT", `r.network LIKE '%OpenAI%' OR ${like("r.user_agent", ["%ChatGPT%", "%OAI-SearchBot%", "%GPTBot%", "%openai%"])}`],
   ["Gemini", like("r.user_agent", ["%Google-Extended%", "%GoogleOther%", "%Gemini%", "%Google-CloudVertexBot%"])],
@@ -33,6 +35,16 @@ export const SERVICES = [
   ["Google Cloud (a program)", "r.network LIKE 'Google%' AND NOT coalesce(r.user_agent, '') LIKE 'Mozilla%'"],
 ];
 const SEARCH = like("r.user_agent", ["%Googlebot%", "%bingbot%", "%Applebot%", "%DuckDuckBot%", "%YandexBot%", "%Baiduspider%", "%Slurp%", "%SeznamBot%"]);
+// Cloud and hosting networks: by number for the big ones, by name for the rest.
+const HOSTING_ASN = [396982, 15169, 19527, 43515, 14618, 16509, 8987, 8075, 14061, 16276, 24940, 213230, 51167, 9009, 212238, 60068, 62240, 20473, 63949, 31898, 45102, 37963,
+  132203, 45090, 55286, 211298, 218785, 42708, 51747, 199457, 54600, 154896, 18779, 203061, 62874, 398324, 398705, 398722, 6939];
+const HOSTING_NAME = like("r.network", ["%Hosting%", "%Datacent%", "%Data Cent%", "%Datacamp%", "%Cloud Comput%", "%VPS%", "%Dedicated%", "%Colocation%", "%Server%"]);
+// Cloudflare's, Akamai's and Fastly's networks also carry people using Apple's Private Relay, so Safari there is a visitor.
+const RELAY = "(r.network LIKE 'Cloudflare%' OR r.network LIKE 'Akamai%' OR r.network LIKE 'Fastly%')";
+const SAFARI = "(r.user_agent LIKE '%Version/%' AND r.user_agent LIKE '%Safari/%')";
+const HOSTING = `(r.asn IN (${HOSTING_ASN.join(", ")}) OR ${HOSTING_NAME} OR (${RELAY} AND NOT ${SAFARI}))`;
+const NOT_A_BROWSER = `(coalesce(r.user_agent, '') NOT LIKE 'Mozilla/%' OR r.user_agent = 'Mozilla/5.0' OR ${like("r.user_agent", ["%+http%", "%bot/%", "%crawler%", "%spider%", "%scrap%", "%checker%", "%HeadlessChrome%"])})`;
+const PROGRAM = `(coalesce(${HOSTING}, 0) OR ${NOT_A_BROWSER})`;
 const PROBES = like("p.path", ["/.env%", "%/.git%", "%.php%", "/wp-%", "%/wp-%", "%id_rsa%", "%.pem", "%.key", "%/.aws%", "%/.ssh%", "%.sql%",
   "%/config.json%", "%/.DS_Store%", "%/server-status%", "%/actuator%", "%.bak", "%/cgi-bin%", "%/phpmyadmin%"]);
 
@@ -44,7 +56,7 @@ const OURS_LABEL = `CASE WHEN r.test = 1 THEN 'checks (test header)' WHEN ${TOOL
   ELSE (SELECT k.label FROM known_sources k WHERE ${MATCH} LIMIT 1) END`;
 export const VIA = `CASE ${SERVICES.map(([name, cond]) => `WHEN ${cond} THEN ${quote(`via ${name}`)}`).join(" ")} ELSE NULL END`;
 const SCANNER = `r.ip IN (SELECT p.ip FROM requests p WHERE p.ts >= ?1 AND p.ts < ?2 AND (${PROBES}))`;
-export const WHO = `CASE WHEN ${OURS} THEN 'ours' WHEN (${VIA}) IS NOT NULL THEN 'ai' WHEN ${SEARCH} THEN 'search' WHEN ${SCANNER} THEN 'scanner' ELSE 'visitor' END`;
+export const WHO = `CASE WHEN ${OURS} THEN 'ours' WHEN (${VIA}) IS NOT NULL THEN 'ai' WHEN ${SEARCH} THEN 'search' WHEN ${SCANNER} THEN 'scanner' WHEN ${PROGRAM} THEN 'program' ELSE 'visitor' END`;
 
 // Every row in [?1, ?2) with who, via and (for ours) which of ours. Use it as a table: SELECT ... FROM (TAGGED) t.
 export const TAGGED = `SELECT r.*, ${WHO} AS who, ${VIA} AS via, CASE WHEN ${OURS} THEN ${OURS_LABEL} END AS ours_label FROM requests r WHERE r.ts >= ?1 AND r.ts < ?2`;
@@ -69,6 +81,7 @@ export async function summary(env, start, end) {
   const [row] = await all(env, `WITH t AS MATERIALIZED (${TAGGED_SLIM}) SELECT
     (SELECT json_object('visitors', COUNT(DISTINCT CASE WHEN who = 'visitor' THEN ip END),
       'visitor_pages', coalesce(SUM(who = 'visitor' AND route = 'page'), 0), 'visitor_files', coalesce(SUM(who = 'visitor' AND route = 'data'), 0),
+      'programs', COUNT(DISTINCT CASE WHEN who = 'program' THEN ip END), 'program_calls', coalesce(SUM(who = 'program'), 0), 'program_pages', coalesce(SUM(who = 'program' AND route = 'page'), 0),
       'our_addresses', COUNT(DISTINCT CASE WHEN who = 'ours' THEN ip END), 'our_calls', coalesce(SUM(who = 'ours'), 0),
       'search_calls', coalesce(SUM(who = 'search'), 0),
       'scanners', COUNT(DISTINCT CASE WHEN who = 'scanner' THEN ip END), 'scanner_calls', coalesce(SUM(who = 'scanner'), 0),
@@ -80,7 +93,7 @@ export async function summary(env, start, end) {
         COUNT(DISTINCT ip) AS addresses, coalesce(SUM(CASE WHEN who <> 'ours' THEN bytes END), 0) AS bytes,
         coalesce(SUM(route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ('initialize', 'tools/list', 'ping', 'server/discover', 'batch')), 0) AS tool_calls
         FROM t WHERE who = 'ai' GROUP BY via ORDER BY calls DESC)) AS ai,
-    (SELECT json_object('calls', COUNT(*), 'addresses', COUNT(DISTINCT ip)) FROM t WHERE who IN ('visitor', 'search', 'scanner') AND route = 'mcp') AS mcp_other,
+    (SELECT json_object('calls', COUNT(*), 'addresses', COUNT(DISTINCT ip)) FROM t WHERE who IN ('visitor', 'program', 'search', 'scanner') AND route = 'mcp') AS mcp_other,
     (SELECT json_group_array(json_object('reading', reading, 'changed', changed)) FROM t WHERE who <> 'ours' AND route = 'chart') AS q`, start, end);
   const parse = (j, empty) => { try { return JSON.parse(j) ?? empty; } catch { return empty; } };
   const w = parse(row && row.w, {}), ai = parse(row && row.ai, []), mcpOther = parse(row && row.mcp_other, null), q = parse(row && row.q, []);

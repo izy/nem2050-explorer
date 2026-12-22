@@ -38,6 +38,7 @@
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
+import { kindOf, newest } from "./newest.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
 import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
@@ -125,17 +126,43 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
   let found = edge ? await edge.match(cacheKey) : null;
   if (!found) {
     const object = await env.SITE.get(key);
-    if (!object) return plain(404, "Not found\n", crossSite(request));
-    const kept = { ...fixed, "Cache-Control": policy.edge };
-    if (object.httpEtag) kept.ETag = object.httpEtag;
-    found = new Response(object.body, { status: 200, headers: kept });
-    if (edge) {
+    if (object) {
+      const copied = { ...fixed, "Cache-Control": policy.edge };
+      if (object.httpEtag) copied.ETag = object.httpEtag;
+      found = new Response(object.body, { status: 200, headers: copied });
+    }
+    if (edge && found) {
       const copy = found.clone();
       const put = edge.put(cacheKey, copy);
       if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
     }
   }
-  const etag = found.headers.get("ETag");
+  return await newestAnswer(request, env, key, found, now, fixed) || kept(request, found, fixed, policy);
+}
+
+// A file that lacks a day the live collector holds (between midnight and the morning build, mostly), with that day put in
+// (src/newest.js): never kept at the edge, and a minute in browsers. Null where the stored file stands as it is.
+async function newestAnswer(request, env, key, found, now, fixed) {
+  if (!kindOf(key, now)) return null;
+  const json = async (o) => (o ? JSON.parse(await o.text()) : null);
+  let v = null;
+  try { v = await newest(env, key, found ? await found.clone().json() : null, { now, index: async () => json(await env.SITE.get("index.json")) }); }
+  catch (e) { console.error(JSON.stringify({ newest: String((e && e.message) || e), key })); }   // the stored file still goes out
+  if (!v) return null;
+  const text = JSON.stringify(v.doc) + "\n";
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  const etag = `W/"newest-${text.length}-${(h >>> 0).toString(36)}"`;
+  const headers = { ...fixed, ...crossSite(request), "Cache-Control": "public, max-age=60", ETag: etag };
+  if (etagMatches(request.headers.get("If-None-Match"), etag)) {
+    return new Response(null, { status: 304, headers: { ...crossSite(request), "Cache-Control": headers["Cache-Control"], ETag: etag, ...COMMON } });
+  }
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
+function kept(request, found, fixed, policy) {
+  if (!found) return plain(404, "Not found\n", crossSite(request));
+  const head = request.method === "HEAD", etag = found.headers.get("ETag");
   const headers = { ...fixed, ...crossSite(request), "Cache-Control": policy.browser };
   if (etag) headers.ETag = etag;
   if (etagMatches(request.headers.get("If-None-Match"), etag)) {
