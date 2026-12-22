@@ -120,10 +120,11 @@ units AS (
   FROM scada s JOIN {p('DUDETAILSUMMARY')} d ON d.DUID = s.DUID AND s.t >= d.START_DATE AND s.t < d.END_DATE
   LEFT JOIN f ON f.DUID = s.DUID LEFT JOIN own_use w ON w.duid = s.DUID
   WHERE coalesce(d.DISPATCHTYPE, 'GENERATOR') <> 'LOAD' AND coalesce(f.grp, 'other') <> 'battery'
-  QUALIFY row_number() OVER (PARTITION BY s.t, s.DUID ORDER BY d.START_DATE DESC) = 1)
-SELECT region, t, {", ".join(f"sum(CASE WHEN grp = '{g}' THEN mw * coalesce(factor, 0) ELSE 0 END) AS {g}" for g in FUELS)},
+  QUALIFY row_number() OVER (PARTITION BY s.t, s.DUID ORDER BY d.START_DATE DESC) = 1),
+n AS (SELECT t, count(*) AS nem_units FROM scada GROUP BY t)
+SELECT region, t, any_value(nem_units) AS nem_units, {", ".join(f"sum(CASE WHEN grp = '{g}' THEN mw * coalesce(factor, 0) ELSE 0 END) AS {g}" for g in FUELS)},
        sum(mw) AS mw, sum(CASE WHEN factor IS NULL AND kind IN ('coal', 'gas') THEN mw ELSE 0 END) AS mw_no_factor
-FROM units GROUP BY region, t ORDER BY region, t"""
+FROM units JOIN n USING (t) GROUP BY region, t ORDER BY region, t"""
 
 
 def month_days(m: str) -> int:
@@ -151,7 +152,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         if len(p) == 5 and p[3].startswith("month=") and k.endswith(".parquet") and size:
             parts[p[3].removeprefix("month=")].append(k)
     todo = sorted(m for m in parts if m >= FIRST_MONTH and (months is None or m in months))
-    rec = {"built_at": built_at, "without_factors": [], "months": [], "files": 0, "bytes_written": 0, "snapshots": [min(snaps), max(snaps), len(snaps)]}
+    rec = {"built_at": built_at, "without_factors": [], "thin_intervals": 0, "months": [], "files": 0, "bytes_written": 0, "snapshots": [min(snaps), max(snaps), len(snaps)]}
     days: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)   # (region, year) -> day -> figures
     held = None
     foot = {"source": SOURCE, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0", "built_at": built_at}
@@ -193,9 +194,13 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         first = datetime.fromisoformat(f"{m}-01")
         n = month_days(m) * PER_DAY
         by_region: dict[str, dict] = {}
-        for region, t, *vals in rows:
+        # Where AEMO's records hold only a few units for an interval, there is no figure (never a low one), as in the day files.
+        few = build.thin_intervals([((t - timedelta(minutes=5)).date(), t, u) for _, t, u, *_ in rows], ["day", "t", "nem_units"])
+        thin = {t for ts in few.values() for t in ts}
+        rec["thin_intervals"] += len(thin)
+        for region, t, _, *vals in rows:
             i = round((t - first).total_seconds() / 300) - 1
-            if region not in build.REGIONS or not 0 <= i < n:
+            if region not in build.REGIONS or not 0 <= i < n or t in thin:
                 continue
             b = by_region.setdefault(region, {k: [None] * n for k in (*FUELS, "mw", "no_factor")})
             for k, v in zip((*FUELS, "mw", "no_factor"), vals):
