@@ -141,9 +141,9 @@ class Today(unittest.TestCase):
 
     def test_rooftop_solar_the_day_after(self):
         part, whole = self.r["after"]
-        self.assertEqual((part[0], part[2]), (46, [5, None]), "energy for the day only once it's all in")
+        self.assertEqual((part[0], part[2]), (46, [5, None]))
         self.assertIn("2 of the day's 48 half hours", part[1][1])
-        self.assertEqual((whole[0], len(whole[1]), whole[2]), (48, 1, [5, 240]))
+        self.assertEqual((whole[0], len(whole[1]), whole[2]), (48, 1, [5, None]), "the yearly file waits for the whole month")
 
     def test_without_the_panels_file(self):
         d, k = self.r["only"]

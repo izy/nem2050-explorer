@@ -21,7 +21,8 @@ intervals listed in output_missing and the file's note naming them (index.json a
 day's figures come early from AEMO's next-morning daily report (scripts/aemo/provisional.py: unit
 output there is each unit's measured output as dispatch recorded it); such a day is marked
 "provisional" with a note, and the next build after the bundles arrive rewrites it from them.
-Rooftop solar arrives later (with AEMO's monthly archive), so a day without
+Rooftop solar in AEMO's monthly archive arrives later; until then a day has the estimates as AEMO first published them, where
+the data site's collectors have the whole day (collected_rooftop). A day without
 all 48 half-hours of it is written with rooftop solar left empty and a note, and filled in by a later
 build.
 For each region and month it writes price/<region>/<YYYY-MM>.json, the data behind "prices weighted by
@@ -337,6 +338,28 @@ def rooftop_note(day: date, rf: list, built_at: str) -> str:
     if (built - day).days <= 60:
         return "AEMO's rooftop solar estimate for this day isn't stored yet; it comes with AEMO's monthly archive."
     return "AEMO's records have no rooftop solar estimate for this day, so rooftop solar isn't included."
+
+
+ROOF_FIRST_NOTE = "Rooftop solar is AEMO's estimate as it first published it, half hour by half hour; its monthly archive replaces it."
+
+
+def collected_rooftop(site_bucket, days: list[date]) -> dict[tuple[str, date], list[float]]:
+    """The 48 half-hours of rooftop solar the data site's collectors kept as AEMO published them (nemdata/src/collect.js), for
+    each region and day they have in full: AEMO's measurement-based estimate, else its satellite one. AEMO's monthly archive has
+    these days weeks later, and stands as soon as it is in (build_days)."""
+    prefix, out = f"{COLLECTED}rooftop/", {}
+    held = set(site_bucket.list(prefix)) if site_bucket is not None else set()
+    for day in days:
+        key = f"{prefix}{day.isoformat()}.json"
+        if key not in held:
+            continue
+        doc = json.loads(site_bucket.get_bytes(key))
+        for short in REGIONS.values():
+            first, second = ((doc.get(k) or {}).get(short) or [None] * 48 for k in ("measurement", "satellite"))
+            mw = [r1(a if a is not None else b) for a, b in zip(first, second)]
+            if len(mw) == 48 and None not in mw:
+                out[(short, day)] = mw
+    return out
 
 
 def rooftop_sql(root: str) -> str:
@@ -691,8 +714,9 @@ def r2(v):
     return None if v is None else round(float(v), 2)
 
 
-def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[str, dict], list[dict]]:
-    """{key: file content} for every complete region-day, and the skipped ones with their reasons."""
+def build_days(store_dir: str, days: list[date], built_at: str, first_roof: dict | None = None) -> tuple[dict[str, dict], list[dict]]:
+    """{key: file content} for every complete region-day, and the skipped ones with their reasons. first_roof: rooftop solar as
+    first published (collected_rooftop), for a day AEMO's archive doesn't have yet."""
     import duckdb
 
     root = os.path.abspath(store_dir)
@@ -739,7 +763,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 continue
             start = datetime.combine(day, datetime.min.time()) + timedelta(minutes=5)
             roof_note = roof_gaps.get(day.isoformat()) if 0 < len(rf) < 48 else None
-            roof_mw = [r1(mw) for _, mw in rf] if len(rf) == 48 else rooftop_slots(day, rf) if roof_note else None
+            early_roof = (first_roof or {}).get((short, day)) if not rf else None
+            roof_mw = [r1(mw) for _, mw in rf] if len(rf) == 48 else rooftop_slots(day, rf) if roof_note else early_roof
             files[f"day/{short}/{day.isoformat()}.json"] = {
                 "region": region, "date": day.isoformat(), "time": TIME_NOTE,
                 "interval_minutes": 5, "first_interval_end": start.isoformat(timespec="minutes"),
@@ -749,8 +774,8 @@ def build_days(store_dir: str, days: list[date], built_at: str) -> tuple[dict[st
                 "output": {g: [None if r["t"] in blank else r1(r[g]) for r in recs] for g in GROUPS},
                 "charging": [None if r["t"] in blank else r1(r["charging"]) for r in recs],
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
-                                   "mw": roof_mw} if roof_mw is not None else None),
-                "notes": ([] if len(rf) == 48 else [roof_note] if roof_note else [rooftop_note(day, rf, built_at)])
+                                   "mw": roof_mw, **({"first_published": True} if early_roof else {})} if roof_mw is not None else None),
+                "notes": ([] if len(rf) == 48 else [ROOF_FIRST_NOTE] if early_roof else [roof_note] if roof_note else [rooftop_note(day, rf, built_at)])
                          + ([PROVISIONAL_NOTE] if day.isoformat() in early else [])
                          + ([note] if blank else []),
                 "provisional": day.isoformat() in early,
@@ -968,7 +993,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     days = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1)
             if (first + timedelta(days=i)).strftime("%Y-%m") in months]
     full = only != "prices"
-    files, skipped = build_days(store_dir, days, built_at) if keys and full else ({}, [])
+    files, skipped = build_days(store_dir, days, built_at, collected_rooftop(site_bucket, days)) if keys and full else ({}, [])
     pfiles, pskipped = build_prices(store_dir, days, built_at) if keys else ({}, [])
     lfiles, lskipped = build_links(store_dir, days, built_at) if keys and full else ({}, [])
     ends = link_ends(os.path.abspath(store_dir)) if keys and full else {}
@@ -1120,7 +1145,7 @@ def run_days(read_bucket, site_bucket, store_dir: str, out_dir: str, days: list[
     wanted = [date.fromisoformat(d) for d in sorted(days)]
     first = date.fromisoformat(months[0] + "-01")
     whole = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1) if (first + timedelta(days=i)).strftime("%Y-%m") in months]
-    files, skipped = build_days(store_dir, wanted, built_at)
+    files, skipped = build_days(store_dir, wanted, built_at, collected_rooftop(site_bucket, wanted))
     pfiles, pskipped = build_prices(store_dir, whole, built_at)
     lfiles, lskipped = build_links(store_dir, wanted, built_at)
     ends, units = link_ends(os.path.abspath(store_dir)), build_units(store_dir, built_at)

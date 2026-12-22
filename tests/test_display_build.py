@@ -171,6 +171,21 @@ class Build(unittest.TestCase):
         self.assertIn("rooftop solar", tas["notes"][0])
         self.assertEqual(self.nsw["notes"], [])
 
+    def test_rooftop_solar_as_first_published_until_the_archive_has_it(self):
+        from display import summary
+        site = r2.LocalBucket(os.path.join(self.tmp.name, "roofsite"))
+        est = {k: [10.04] * 48 for k in ("nsw", "qld", "sa", "tas", "vic")}
+        part = {"sa": [None] * 48, "tas": [20.0] + [None] * 47}
+        site.put_bytes(f"_collect/rooftop/{DAY}.json", json.dumps({"date": DAY, "measurement": {**est, "tas": [None] + [12.0] * 47, "sa": [None] * 48}, "satellite": {**part}}).encode())
+        build.run(self.raw, site, os.path.join(self.tmp.name, "roofstore"), os.path.join(self.tmp.name, "roofout"), ["2026-11"], NOW, held=set())
+        day = lambda r: json.loads(site.get_bytes(f"day/{r}/{DAY}.json"))  # noqa: E731
+        tas = day("tas")
+        self.assertEqual((tas["rooftop_solar"]["mw"], tas["rooftop_solar"]["first_published"]), ([20.0] + [12.0] * 47, True), "the satellite estimate where the first is missing")
+        self.assertIn("as it first published it", tas["notes"][0])
+        self.assertEqual(day("nsw")["rooftop_solar"], self.nsw["rooftop_solar"], "AEMO's archive stands where it has the day")
+        self.assertEqual((summary.day_figures(tas, [])["mwh.rooftop"], summary.day_figures(day("nsw"), [])["mwh.rooftop"] is None), (None, False), "a month's total waits for all its days")
+        self.assertEqual(build.collected_rooftop(site, [date.fromisoformat(DAY)]).keys() & {("sa", date.fromisoformat(DAY))}, set(), "a day not held in full is left out")
+
     def test_credit_licence_and_status(self):
         self.assertIn("AEMO", self.nsw["credit"])
         self.assertIn("CC BY 4.0", self.nsw["licence"])
