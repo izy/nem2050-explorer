@@ -3455,6 +3455,14 @@
    "error_total": 7.782382135035785e-11,
    "error_sums_vs_rows": -1.7637846154472322e-16,
    "error_reported": 6.975328309661002e-11
+  },
+  {
+   "system": "C20:price_430_r10",
+   "solved": 49766560767.730286,
+   "repriced": 49766560768.89218,
+   "error_total": 2.3346916765574914e-11,
+   "error_sums_vs_rows": -1.5330363226584349e-16,
+   "error_reported": 1.7354644171620722e-11
   }
  ],
  "held_back": [

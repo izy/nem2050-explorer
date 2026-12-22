@@ -937,7 +937,7 @@
    "held_back": []
   },
   "batch_p34": {
-   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure. The three runs kept aside that are used were 0.1% to 0.3% off. Two cases ended just over HiGHS's final check and wait to be loaded back into GAMS: 430 dollars at a 10% borrowing rate, and at 430 dollars with gas at 11 dollars (kept aside).",
+   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure. The three runs kept aside that are used were 0.1% to 0.3% off. Two cases ended just over HiGHS's final check: 430 dollars at a 10% borrowing rate was solved again with crossover and is Optimal; 430 dollars with gas at 11 dollars (kept aside) waits for the same.",
    "stored": [
     "C01:csiro_price_250_r3",
     "C20:price_430_r3",
@@ -6134,8 +6134,7 @@
     "carbon": 430.0,
     "rate": 0.1
    },
-   "source": "batch P34",
-   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 122 times its tolerance against HiGHS's allowance of 100); to be loaded back into GAMS before it is used"
+   "source": "batch P34, solved again with crossover (Optimal)"
   },
   "C01:csiro_price_316_r10": {
    "set": "S3",
@@ -6269,7 +6268,7 @@
     "gas": 11.0
    },
    "source": "batch P34",
-   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 102 times its tolerance against HiGHS's allowance of 100); to be loaded back into GAMS before it is used"
+   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 102 times its tolerance against HiGHS's allowance of 100); GAMS can't check a case with a carbon price, so it waits for a solve with crossover"
   },
   "C01:csiro_price_350_gas_15": {
    "set": "S3",
