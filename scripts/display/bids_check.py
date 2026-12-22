@@ -91,7 +91,7 @@ SELECT po.dir, strftime(po.t, '%Y-%m-%d %H:%M'), po.MAXAVAIL, list_value({bands}
 FROM po LEFT JOIN pd ON pd.dir IS NOT DISTINCT FROM po.dir AND pd.tday = po.tday""", [duid, duid]).fetchall()
     target = dict(con.execute(f"""SELECT strftime(SETTLEMENTDATE, '%Y-%m-%d %H:%M'), TOTALCLEARED FROM {p('DISPATCHLOAD')}
         WHERE DUID = ? AND INTERVENTION IN (0, 1) AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
-        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE ORDER BY INTERVENTION DESC{nw('DISPATCHLOAD').replace("ORDER BY", ",")}) = 1""", [duid]).fetchall())
+        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {bids.one_target(root)}) = 1""", [duid]).fetchall())
     price = dict(con.execute(f"""SELECT strftime(SETTLEMENTDATE, '%Y-%m-%d %H:%M'), RRP FROM {p('DISPATCHPRICE')}
         WHERE REGIONID = ? AND INTERVENTION = 0 AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
         QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {nw('DISPATCHPRICE')}) = 1""", [region]).fetchall())

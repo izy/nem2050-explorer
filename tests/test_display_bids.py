@@ -401,6 +401,25 @@ class Run(unittest.TestCase):
                 raw = bids_check.from_raw(duckdb.connect(), os.path.abspath(t), "OLDL1", "VIC1", "2022-06-02", True, False)
                 self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()))
 
+    def test_two_copies_of_a_target_always_give_the_same_answer(self):
+        """AEMO's file for some intervals of 2022 holds rows alike in run, time and everything but the target."""
+        import duckdb
+
+        for order in ("ASC", "DESC"):
+            with tempfile.TemporaryDirectory() as t:
+                make_old_month(t, "2022-06", "2022-05-31")
+                path = os.path.join(t, "parquet", "DISPATCHLOAD", "version=1", "month=2022-06", "data.parquet")
+                con = duckdb.connect()
+                con.execute(f"CREATE TABLE a AS SELECT *, 1 AS RUNNO, SETTLEMENTDATE AS LASTCHANGED FROM read_parquet('{path}')")
+                con.execute("INSERT INTO a SELECT * REPLACE (35.5 AS TOTALCLEARED) FROM a WHERE DUID = 'OLDG1' AND SETTLEMENTDATE = TIMESTAMP '2022-06-02 08:35'")
+                con.execute("INSERT INTO a SELECT * REPLACE (99.0 AS TOTALCLEARED, LASTCHANGED - INTERVAL 1 MINUTE AS LASTCHANGED) FROM a WHERE DUID = 'OLDG1' AND SETTLEMENTDATE = TIMESTAMP '2022-06-02 08:40'")
+                con.execute(f"COPY (SELECT * FROM a ORDER BY TOTALCLEARED {order}) TO '{path}.new' (FORMAT parquet)")
+                os.replace(path + ".new", path)
+                con.close()
+                f = bids.build_month(t, "2022-06", "now", build.credit)[0]["bids/unit/oldg1/2022-06.json"]
+                i = 288 + 8 * 12 + 6
+                self.assertEqual(f["target"][i:i + 2], [35.5, 30.0], "the larger of two alike; an older row never stands")
+
     def test_a_two_way_unit_without_directions_is_reported(self):
         import duckdb
 
