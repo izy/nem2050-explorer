@@ -112,7 +112,8 @@ export async function summary(env, start, end) {
 // Alerts, worked out from the log for the outside check (scripts/monitor.py), which opens a GitHub issue for each one
 // that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
 // is left out of every one, and so is the development site's (env dev).
-export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 600, sourceTimes: 10, aiUsd: 5 };
+// sourceMin: requests in an hour from one source. Ordinary downloads by AI services reach 600 to 12,000 an hour, so it is well above them.
+export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiUsd: 5 };
 const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage";
 export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const hour = iso(now - 3600e3), week = iso(now - 7 * 86400e3), end = iso(now);
