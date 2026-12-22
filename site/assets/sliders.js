@@ -81,7 +81,11 @@
     S2: "Building the first nuclear plants isn't available yet: it is still being checked.",
     S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
   };
-  const beyondWords = (top, s) => `With this wind build pace${s.nuclear ? " and the first nuclear plants" : ""}, carbon prices above $${top} aren't available yet: they are still being checked.`;
+  const beyondWords = (top, s) => {
+    const w = [s.weather && s.weather !== "2011" && "another weather year", s.wind_cap != null && "this wind build pace",
+      s.wind_cap != null && s.nuclear && "the first nuclear plants"].filter(Boolean);
+    return `With ${w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0]}, carbon prices above $${top} aren't available yet: they are still being checked.`;
+  };
   function setOf(s) {
     const noTarget = s.carbon != null;
     return noTarget ? (s.nuclear ? "S3" : "S1") : (s.nuclear ? "S2" : "S0");
@@ -139,15 +143,20 @@
     return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
-  // With a wind build limit, the highest carbon price solved in full with that limit (and with or without the first
-  // nuclear plants, as set), when the setting is above it; null when it isn't. No answer is shown above it: nothing
-  // solved there says how the cost rises.
+  // The highest carbon price this combination was solved at, when the setting is above it; null when it isn't. With a wind
+  // build limit: solved in full with that limit (and with or without the first nuclear plants, as set). With another
+  // weather year: the highest price any other year was solved at. No answer is shown above it: nothing solved there says
+  // how the cost, or the weather's effect on it, changes.
   function carbonBeyond(D, s) {
-    if (s.wind_cap == null || s.carbon == null) return null;
-    let top = 0;
-    for (const id in D.systems) {
-      const st = D.systems[id].setting || {};
-      if (st.wind_cap === s.wind_cap && !!st.nuclear === !!s.nuclear && st.carbon > top) top = st.carbon;
+    if (s.carbon == null) return null;
+    let top = s.weather && s.weather !== "2011" && D.weather_carbon_top != null ? D.weather_carbon_top : Infinity;
+    if (s.wind_cap != null) {
+      let wind = 0;
+      for (const id in D.systems) {
+        const st = D.systems[id].setting || {};
+        if (st.wind_cap === s.wind_cap && !!st.nuclear === !!s.nuclear && st.carbon > wind) wind = st.carbon;
+      }
+      top = Math.min(top, wind);
     }
     return s.carbon > top ? top : null;
   }
@@ -247,13 +256,17 @@
       && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables)
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
+  // Whether our model was run in full at this setting, so the figure is a run's own and not an estimate.
+  const ranInFull = (D, s) => Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
 
   // How far the shown cost steps beside a setting (slider_estimate.step_beside). The estimate picks the stored grid with
   // the lowest full cost, but the page shows cost without the carbon payments, which steps where the pick changes. The
   // true shown cost lies between the grids on either side, so the estimate can be out by as much as the whole step.
   // "Beside": the next grid up and down in carbon price on the slider, and any grid within STEP_TIE of the lowest full
-  // cost (the pick could change with any slider there).
-  const STEP_TIE = 0.002, CARBON_TOP = 517;
+  // cost (the pick could change with any slider there). Above STEP_FAR dollars a tonne with another slider moved too,
+  // few runs were solved close by and near-equal grids differ most in the cost shown: STEP_TIE_FAR there.
+  const STEP_TIE = 0.002, STEP_TIE_FAR = 0.006, STEP_FAR = 150, CARBON_TOP = 517;
+  const othersMoved = (s) => !sameSetting({ ...s, carbon: null, wind_cap: null, weather: null, nuclear: s.nuclear === "csiro" ? null : s.nuclear }, {});
   function stepBeside(D, s) {
     const allowed = CANDIDATES[setOf(s)], priced = s.carbon != null, flat = priced ? { ...s, carbon: 0 } : s, c = s.carbon || 0;
     const grids = [];
@@ -266,10 +279,10 @@
       if (!at || a + c * g.e < at.a + c * at.e) at = g;
     }
     if (!at) return 0;
-    const lowest = at.a + c * at.e;
+    const lowest = at.a + c * at.e, tie = c > STEP_FAR && othersMoved(s) ? STEP_TIE_FAR : STEP_TIE;
     let widest = 0, up = CARBON_TOP, down = 0, above = null, below = null;
     for (const g of grids) {
-      if ((g.a + c * g.e) / lowest - 1 <= STEP_TIE) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
+      if ((g.a + c * g.e) / lowest - 1 <= tie) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
       if (!priced) continue;
       if (g.e < at.e && (g.a - at.a) / (at.e - g.e) < up) { up = (g.a - at.a) / (at.e - g.e); above = g; }
       if (g.e > at.e && (at.a - g.a) / (g.e - at.e) > down) { down = (at.a - g.a) / (g.e - at.e); below = g; }
@@ -316,7 +329,7 @@
     return { kind: "kind", z: pctOf(Math.max(...need.map((v) => v.worst))) };
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, ranInFull, feasible, weatherFactor, weatherMeasured,
     closeness, tested, stepBeside, carbonBeyond, beyondWords, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
@@ -535,7 +548,7 @@
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
         Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
       // One line on how the figure was got: a full run at exactly these settings, or the estimate.
-      const exact = Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
+      const exact = ranInFull(D, s);
       el("sl-exact").hidden = !exact;
       el("sl-exact").textContent = "Our model was run in full at these settings.";
       el("sl-how").hidden = exact;

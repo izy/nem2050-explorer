@@ -1,0 +1,88 @@
+{
+ "about": "Sweep 1, batch P32: Slider batch P32 (22 December 2026, standard tolerance): more carbon prices with no wind limit, with and without the first nuclear plants, where the estimate steps most between solved prices",
+ "scenario": "Ren70",
+ "status": "solved and judged 22 December 2026 (pyomo-sem run 50965090928), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 50965099186), stored in data/results/batch-p32/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "50965090928",
+  "runs": "pyomo-sem run 50965090928: model d3df054, dispatched by the ops batch workflow (run 50965048016) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "50234097767",
+  "base": "Renewable 70% solve of pyomo-sem run 50234097767"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "50965100167",
+  "date": "22 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C01:csiro_price_340",
+   "C20:price_360",
+   "C01:csiro_price_360",
+   "C20:price_340",
+   "C01:csiro_price_430",
+   "C20:price_380",
+   "C01:csiro_price_380",
+   "C20:price_410",
+   "C01:csiro_price_460",
+   "C20:price_200",
+   "C01:csiro_price_200",
+   "C20:price_280",
+   "C01:csiro_price_280",
+   "C20:price_350",
+   "C01:csiro_price_370",
+   "C01:csiro_price_390_r10"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C01",
+   "name": "If the first nuclear plants are built",
+   "low": null,
+   "high": null,
+   "extra": [
+    "csiro_price_340",
+    "csiro_price_360",
+    "csiro_price_430",
+    "csiro_price_380",
+    "csiro_price_460",
+    "csiro_price_200",
+    "csiro_price_280",
+    "csiro_price_370",
+    "csiro_price_390_r10"
+   ],
+   "nuc_sample": null
+  },
+  {
+   "test": "C20",
+   "name": "A fixed mix, or the cheapest mix",
+   "low": null,
+   "high": null,
+   "extra": [
+    "price_360",
+    "price_340",
+    "price_380",
+    "price_410",
+    "price_200",
+    "price_280",
+    "price_350"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}

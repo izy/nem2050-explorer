@@ -164,7 +164,7 @@
       if (!a.ready) return { ok: false, why: notReady(Ask.estSetting(s, C)), changed, link };
       const e = Ask.estSetting(s, C);
       const est = SE.estimateReported(D, e);
-      const full = Object.values(D.systems).some((sy) => sy.setting && SE.sameSetting(sy.setting, e));
+      const full = SE.ranInFull(D, e);
       const sure = Ask.howSure(SE, C, s);
       const same = Math.abs(a.d) < 0.05;
       const mix = D.systems[est.from].mix || {};
