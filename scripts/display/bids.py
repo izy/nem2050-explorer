@@ -139,8 +139,13 @@ WHERE kind = 'LOAD' AND sub <> 'WDR'"""
 
 def with_dir(root: str, table: str, has_dir: bool) -> str:
     """A bid table with each row's direction, dir: AEMO's DIRECTION where the row has one; else LOAD for a unit registered as
-    a load that bids to consume (table loads), and GEN for the rest."""
+    a load that bids to consume (table loads), and GEN for the rest. The rebuilt months' files say GEN where AEMO's revision
+    has no direction (standing offers years old, such as its reserve trader units'), so there GEN counts as none for a load."""
     given = "nullif(trim(CAST(r.DIRECTION AS VARCHAR)), '')" if has_dir else "NULL"
+    if has_dir:
+        last = bounds(REBUILT[1])[1] - timedelta(days=1)
+        given = (f"CASE WHEN l.DUID IS NOT NULL AND r.DIRECTION = 'GEN' AND CAST(r.SETTLEMENTDATE AS DATE) BETWEEN DATE '{REBUILT[0]}-01' "
+                 f"AND DATE '{last:%Y-%m-%d}' THEN NULL ELSE {given} END")
     return f"(SELECT r.*, coalesce({given}, CASE WHEN l.DUID IS NULL THEN 'GEN' ELSE 'LOAD' END) AS dir FROM {_p(root, table)} r LEFT JOIN loads l ON l.DUID = r.DUID)"
 
 

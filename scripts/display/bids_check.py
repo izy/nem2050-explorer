@@ -107,7 +107,9 @@ FROM po LEFT JOIN pd ON pd.dir IS NOT DISTINCT FROM po.dir AND pd.tday = po.tday
         kind, sub = con.execute(f"""SELECT upper(coalesce(DISPATCHTYPE, '')), {sub_col} FROM {p('DUDETAILSUMMARY')}
             WHERE DUID = ? AND START_DATE < TIMESTAMP '{month_end}' ORDER BY START_DATE DESC LIMIT 1""", [duid]).fetchone() or ("", "")
     undirected = "LOAD" if kind == "LOAD" and sub != "WDR" else "GEN"
-    offers = [(d or undirected, *rest) for d, *rest in offers]
+    # The rebuilt months' files say GEN where AEMO's revision has no direction.
+    unsaid = lambda d, t: not d or (d == "GEN" and bids.rebuilt((datetime.fromisoformat(t) - timedelta(minutes=245)).strftime("%Y-%m")))  # noqa: E731
+    offers = [(undirected if unsaid(d, t) else d, t, *rest) for d, t, *rest in offers]
     return {"offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
             "target": {k: f(v) for k, v in target.items()}, "price": {k: f(v) for k, v in price.items()}, "tp": {k: f(v) for k, v in tp.items()}}
 
