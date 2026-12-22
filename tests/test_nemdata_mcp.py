@@ -671,7 +671,7 @@ class Mcp(unittest.TestCase):
         self.assertTrue(t["live_so_far"].startswith("to 08:20"), "today from the live figures, to the last interval on hand")
         self.assertEqual(t["energy_mwh"], {"gas": round(700 * 100 / 12, 1), "wind": round(700 * 100 / 12, 1)},
                          "the mix read every 10 minutes: its average over the time so far, not half of it")
-        self.assertTrue(any("comes later" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
+        self.assertTrue(any("isn't on hand yet" in n for n in t["notes"]), "says rooftop solar isn't in today's figures")
         self.assertEqual(len(t["intervals"]), 100, "only the intervals so far (to 08:20)")
         self.assertEqual(t["intervals"][-1]["interval_ending"], "08:20")
         self.assertIsNone(t["intervals"][0]["rooftop"], "no rooftop solar in today's figures yet: null, the same keys as any day")

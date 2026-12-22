@@ -68,8 +68,9 @@ const liveLink = (env, link, d) => liveFile(env, `live/link/${link}/${d}.json`);
 // output_step says output by fuel was read about every second interval for some of the day.
 export function asDay(d) {
   const n = held(d.price).length, ten = FUELS.map((f) => held((d.output || {})[f]).length).reduce((a, b) => Math.max(a, b), 0) < 0.9 * n;
-  const note = ten ? TEN_NOTE : FIRST_NOTE;
-  return { ...d, rooftop_solar: null, notes: [note, "AEMO's rooftop solar estimate for this day isn't included yet."], provisional: true,
+  const note = ten ? TEN_NOTE : FIRST_NOTE, roof = d.rooftop_solar && held(d.rooftop_solar.mw).length ? d.rooftop_solar : null, lack = roof ? 48 - held(roof.mw).length : 48;
+  return { ...d, rooftop_solar: roof, notes: [note, ...(!roof ? ["AEMO's rooftop solar estimate for this day isn't included yet."]
+    : lack ? [`AEMO's rooftop solar estimate isn't out yet, or wasn't collected, for ${lack} of the day's 48 half hours; the shares are of the rest of the day.`] : [])], provisional: true,
     first_figures: true, provisional_note: note, ...(ten ? { output_step: 2 } : {}) };
 }
 // Which reading of output by fuel stands for each interval up to `upTo`: its own, else the one just before or after (output was
@@ -97,7 +98,8 @@ export function dayFigures(d, caps = []) {
   const mwh = Object.fromEntries(FUELS.map((f) => [f, energy(out[f] || [])]));
   mwh.charging = d.charging && read.length ? Math.round(-(sum(read.map((i) => d.charging[i] || 0)) / read.length) * hours) : null;
   mwh.net_imports = net.length ? Math.round(sum(net) / 12) : null;
-  mwh.rooftop = null;
+  const roof = d.rooftop_solar ? held(d.rooftop_solar.mw) : [];
+  mwh.rooftop = roof.length === 48 ? Math.round(sum(roof) / 2) : null;   // the whole day's, or none
   const f = priceFigures(d);
   return { price_avg: f.avg5, price_weighted: null, price_high: f.max5, price_low: f.min5, price_energy: null, below_0: f.below_0, at_or_below_0: f.at_or_below_0,
     demand_avg: dem.length ? r(sum(dem) / dem.length, 10) : null, demand_max: dem.length ? Math.max(...dem) : null, demand_mwh: dem.length ? Math.round(sum(dem) / 12) : null,

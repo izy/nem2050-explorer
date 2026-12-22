@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -34,6 +34,7 @@ CHANGELOG = [
     ("2026-12-22", "1.8.1", "Correction to /data/bids/stats/<month>.json, every month: revenue, avg_price_received and avg_price_paid use average output over each 5 minutes (the dispatch targets at its start and end, averaged); before, the target for the end alone. Seventeen months also catch up with corrections already made to the unit files: from 2020-07 to 2021-02 four pumps and five batteries' charging units count as consumption (energy_mwh, consumed_mwh, ran_pct, consumed_pct, offered_mw, demand_response), and 2009-11, 2009-12, 2014-12, 2015-02, 2016-12, 2017-02, 2017-03, 2017-04, 2020-12 and 2024-11 use the dispatched targets during AEMO's interventions."),
     ("2026-12-23", "1.8.2", "/data/live/day/<region>/<date>.json: output by fuel every 5 minutes (it was about every 10), and output_minutes says how far apart the latest readings are; a day of first figures carries output_step only where some of its output was read about every 10 minutes."),
     ("2026-12-23", "1.9.0", "Bids for March 2021 to July 2024 added: /data/bids/unit, price, stack and stats now cover every month from July 2009. AEMO's monthly archive has no final bids for those months, so they are rebuilt from its record of every bid and rebid; their files carry rebuilt: true. In /data/bids/units.json and /data/bids/stats/series.json, gap is now empty and rebuilt names the months. August 2024's offered_mw rises by about 0.6%: its first four hours belong to July's last trading day and were counted as nothing offered."),
+    ("2026-12-23", "1.10.0", "/data/live/day/<region>/<date>.json gained rooftop_solar, as the day files have it: AEMO's estimate for each half hour, out about 35 minutes after it ends; rooftop_solar.to is how far it goes, and a half hour not out yet is null. The day after, until AEMO's next-morning report, has it too."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -73,7 +74,7 @@ FILES = [
     ("Live", "/data/live/now.json", "/data/live/now.json", "The grid right now.",
      "price_demand (per region), mix, label", "18 December 2026", LIVE, "1 KB", True),
     ("Live", "/data/live/day/<region>/<date>.json", "/data/live/day/sa/2026-12-19.json", "Today so far for a region.",
-     "as the day files; label, output_minutes, updated_at", "18 December 2026", LIVE, "15 KB", True),
+     "as the day files; label, output_minutes, updated_at; rooftop_solar.to, the end of the newest half hour estimated", "18 December 2026", LIVE, "15 KB", True),
     ("Live", "/data/live/link/<interconnector>/<date>.json", "/data/live/link/v-sa/2026-12-19.json", "Today so far for an interconnector.",
      "as the link files; label, live, updated_at", "19 December 2026", LIVE, "8 KB", True),
     ("Live", "/data/live/status.json", "/data/live/status.json", "When the live figures were last read from AEMO.",

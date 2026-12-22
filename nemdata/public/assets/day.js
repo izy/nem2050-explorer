@@ -53,14 +53,14 @@
 
   // Each source's share of the day's energy, over the intervals with figures.
   // A half-hour AEMO's rooftop solar estimate is missing for (a known gap).
-  const roofGapAny = (d) => !!(d.rooftop_solar && d.rooftop_solar.mw && d.rooftop_solar.mw.some((v) => v == null));
+  const roofGapAny = (d) => !window.DayChart.roofComing(d) && !!(d.rooftop_solar && d.rooftop_solar.mw && d.rooftop_solar.mw.some((v) => v == null));
 
   function shares(d) {
     const gaps = gapsOf(d), energy = {};
     for (const [k] of STACK) energy[k] = 0;
     for (let i = 0; i < d.price.length; i += 1) {
       const m = mixAt(d, i, gaps);
-      if (m) for (const [k] of STACK) energy[k] += m[k] / 12;
+      if (m && m.rooftop !== null) for (const [k] of STACK) energy[k] += m[k] / 12;
     }
     const total = Object.values(energy).reduce((a, v) => a + v, 0), pct = {};
     for (const k in energy) pct[k] = total > 0 ? (100 * energy[k]) / total : 0;
@@ -100,7 +100,7 @@
     const early = d.provisional_note ? d.provisional_note : d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
     // Why rooftop solar is missing: the day file says (not yet out, AEMO's records lack it, or part of it).
     const fileNote = (d.notes || []).find((n) => /rooftop/i.test(n) && /isn't included|missing|no rooftop/.test(n));
-    const roof = hasRoof ? "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."
+    const roof = hasRoof ? (d.notes || []).find((n) => /rooftop solar estimate isn't out yet/.test(n)) || "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."
       : fileNote || "AEMO's rooftop solar estimate for this day isn't out yet, so rooftop solar isn't included.";
     const prices = d.price.filter((v) => v != null), avg = prices.reduce((a, v) => a + v, 0) / prices.length;
     const peak = d.demand.reduce((b, v, i) => ((v || 0) > (d.demand[b] || 0) ? i : b), 0);
