@@ -13,6 +13,10 @@ only. GENCONDATA holds each constraint's description, the kind of limit and AEMO
 
   constraints/words.json          each constraint that has bound in the months built so far: [description, limit type, reason], for
                                   the ones the data site's collectors read minutes after each interval (nemdata/src/recent.js)
+                                  and for later builds; not_found: the ones no table held describes, as of the newest table
+
+Each month's GENCONDATA has only the constraints added or changed that month, so a constraint's words can be in any earlier
+month's: they are looked for newest first, once, and kept in words.json.
 
 Rows are from AEMO's pricing run (INTERVENTION 0). A description is the constraint's version in force in that interval, else
 its latest version held.
@@ -83,8 +87,9 @@ def day_docs(con) -> dict[date, dict]:
     """{day: {constraints, intervals}} from rows and defs."""
     got = con.execute("""
         WITH v AS (SELECT DISTINCT id, eff, ver FROM rows),
-        latest AS (SELECT id, arg_max(description, (eff, ver)) AS description, arg_max(limit_type, (eff, ver)) AS limit_type,
-                          arg_max(reason, (eff, ver)) AS reason FROM defs GROUP BY id),
+        held AS (SELECT id, arg_max(description, (eff, ver)) AS description, arg_max(limit_type, (eff, ver)) AS limit_type,
+                        arg_max(reason, (eff, ver)) AS reason FROM defs GROUP BY id),
+        latest AS (FROM held UNION ALL SELECT * FROM known k WHERE NOT EXISTS (SELECT 1 FROM held h WHERE h.id = k.id)),
         w AS (SELECT v.*, CASE WHEN d.id IS NOT NULL THEN d.description ELSE l.description END AS description,
                      CASE WHEN d.id IS NOT NULL THEN d.limit_type ELSE l.limit_type END AS limit_type,
                      CASE WHEN d.id IS NOT NULL THEN d.reason ELSE l.reason END AS reason
@@ -121,25 +126,37 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     todo = [m for m in parts if months is None or m in months]
     con = duckdb.connect()
     con.execute("CREATE TABLE defs (id VARCHAR, eff TIMESTAMP, ver BIGINT, description VARCHAR, limit_type VARCHAR, reason VARCHAR)")
-    _load_defs(con, read_bucket, root, snaps[max(snaps)])
-    loaded = {max(snaps)}
+    con.execute("CREATE TABLE known (id VARCHAR, description VARCHAR, limit_type VARCHAR, reason VARCHAR)")
+    con.execute("CREATE TABLE none_found (id VARCHAR)")
+    newest = max(snaps)
+    _load_defs(con, read_bucket, root, snaps[newest])
+    loaded = {newest}
     rec = {"built_at": built_at, "months": [], "files": 0, "bytes_written": 0, "largest_file": 0}
     try:
-        words = json.loads(site_bucket.get_bytes("constraints/words.json"))["constraints"]
+        kept = json.loads(site_bucket.get_bytes("constraints/words.json"))
     except Exception:  # noqa: BLE001 - none yet
-        words = {}
+        kept = {}
+    words = kept.get("constraints", {})
+    if words:
+        con.executemany("INSERT INTO known VALUES (?, ?, ?, ?)", [(cid, *w) for cid, w in words.items()])
+    if kept.get("newest_table") == newest and kept.get("not_found"):   # looked for in every table held already
+        con.executemany("INSERT INTO none_found VALUES (?)", [(cid,) for cid in kept["not_found"]])
     foot = {"words": WORDS, "method": METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0", "built_at": built_at}
     for m in todo:
         shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
         for k in parts[m]:
             read_bucket.download(k, os.path.join(root, *k.split("/")))
         month_rows(con, root)
-        lacking = "SELECT count(*) FROM (SELECT DISTINCT id FROM rows) r WHERE NOT EXISTS (SELECT 1 FROM defs d WHERE d.id = r.id)"
-        if con.execute(lacking).fetchone()[0]:   # a constraint the newest table no longer lists: the month's own
-            own = max((s for s in snaps if s <= m), default=min(snaps))
-            if own not in loaded:
-                _load_defs(con, read_bucket, root, snaps[own])
-                loaded.add(own)
+        lacking = ("SELECT DISTINCT id FROM rows r WHERE NOT EXISTS (SELECT 1 FROM defs d WHERE d.id = r.id) "
+                   "AND NOT EXISTS (SELECT 1 FROM known k WHERE k.id = r.id)")
+        looking = f"SELECT count(*) FROM ({lacking}) l WHERE NOT EXISTS (SELECT 1 FROM none_found n WHERE n.id = l.id)"
+        own = max((s for s in snaps if s <= m), default=min(snaps))   # the month's own table first, then newest to oldest
+        for snap in [own, *sorted(snaps, reverse=True)]:
+            if snap not in loaded and con.execute(looking).fetchone()[0]:
+                _load_defs(con, read_bucket, root, snaps[snap])
+                loaded.add(snap)
+        if loaded == set(snaps):
+            con.execute(f"INSERT INTO none_found SELECT id FROM ({lacking}) l WHERE NOT EXISTS (SELECT 1 FROM none_found n WHERE n.id = l.id)")
         docs = day_docs(con)
         for day, d in sorted(docs.items()):
             words.update({cid: w for cid, *w in d["constraints"] if any(w)})   # the latest day's words stand
@@ -152,16 +169,18 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             rec["files"] += 1
             rec["bytes_written"] += len(blob)
             rec["largest_file"] = max(rec["largest_file"], len(blob))
-        r = con.execute(f"""SELECT count(*), count(DISTINCT id), count(DISTINCT t), ({lacking}),
+        r = con.execute(f"""SELECT count(*), count(DISTINCT id), count(DISTINCT t), (SELECT count(*) FROM ({lacking})),
             (SELECT count(*) FROM (SELECT DISTINCT id, eff, ver FROM rows) v JOIN defs d USING (id, eff, ver)),
             (SELECT count(*) FROM (SELECT DISTINCT id, eff, ver FROM rows)) FROM rows""").fetchone()
         t = {"month": m, "rows": r[0], "constraints": r[1], "intervals": r[2], "constraints_without_words": r[3], "versions_matched": r[4], "versions": r[5], "days": len(docs)}
         rec["months"].append(t)
         print(f"  {m}: {t['rows']} binding rows, {t['constraints']} constraints ({t['constraints_without_words']} without a description; "
               f"{t['versions_matched']} of {t['versions']} versions matched), {t['days']} days", flush=True)
+    not_found = sorted({r[0] for r in con.execute("SELECT id FROM none_found").fetchall()} - set(words))
     site_bucket.put_bytes("constraints/words.json", (json.dumps({"built_at": built_at, "holds": "each constraint: AEMO's description, limit type and reason", "constraints": dict(sorted(words.items())),
+                                                                 "newest_table": newest, "not_found": not_found,
                                                                  "source": SOURCE, "credit": build.credit(now.year)}, separators=(",", ":")) + "\n").encode())
-    rec["words"] = len(words)
+    rec["words"], rec["not_found"], rec["tables_read"] = len(words), len(not_found), len(loaded)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "constraints-record.json"), "w") as fh:
         json.dump(rec, fh, indent=1)
