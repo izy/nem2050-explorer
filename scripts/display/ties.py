@@ -40,6 +40,57 @@ def count(con, files: list[str], table: str) -> dict:
     return out
 
 
+def bids(con, root: str, m: str) -> dict:
+    """The same for a month's energy bids, as the bid build reads them (bids.py with_dir): for each table, how many readings have
+    more than one copy in the same direction and with the same LASTCHANGED, how many of those differ, which units, and what
+    DIRECTION AEMO's own rows gave."""
+    from . import bids as b
+    from . import build
+
+    con.execute("CREATE OR REPLACE TEMP TABLE loads AS " + b.loads_sql(root, m, "DISPATCHSUBTYPE" in build.columns(root, "DUDETAILSUMMARY")))
+    out = {}
+    for table, time, used in (("BIDPEROFFER_D", "INTERVAL_DATETIME", ("MAXAVAIL", *(f"BANDAVAIL{k}" for k in range(1, 11)))),
+                              ("BIDDAYOFFER_D", "SETTLEMENTDATE", tuple(f"PRICEBAND{k}" for k in range(1, 11)))):
+        cols = build.columns(root, table)
+        given = "coalesce(CAST(DIRECTION AS VARCHAR), 'none')" if "DIRECTION" in cols else "'none'"
+        q = f"""CREATE OR REPLACE TEMP TABLE t AS SELECT DUID, dir, {time} AS t, LASTCHANGED, count(*) AS n, count(DISTINCT [{', '.join(used)}]) AS v,
+            string_agg(DISTINCT {given}, '+' ORDER BY {given}) AS given{''.join(f", count(DISTINCT {c}) AS d_{c}" for c in ("OFFERDATE", "VERSIONNO", "ENTRYTYPE") if c in cols)}
+            FROM {b.with_dir(root, table, "DIRECTION" in cols)} WHERE BIDTYPE = 'ENERGY' GROUP BY DUID, dir, {time}, LASTCHANGED HAVING count(*) > 1"""
+        con.execute(q)
+        ties, real = con.execute("SELECT count(*), count(*) FILTER (v > 1) FROM t").fetchone()
+        out[table] = {"ties": ties, "ties_that_differ": real,
+                      "units": [list(map(str, r)) for r in con.execute("SELECT DUID, dir, given, count(*), min(t), max(t) FROM t WHERE v > 1 GROUP BY ALL ORDER BY 4 DESC LIMIT 12").fetchall()],
+                      "settled_by": {c: con.execute(f"SELECT count(*) FILTER (d_{c} = n) FROM t WHERE v > 1").fetchone()[0] for c in ("OFFERDATE", "VERSIONNO", "ENTRYTYPE") if c in cols}}
+    return out
+
+
+def run_bids(read_bucket, store_dir: str, months: list[str]) -> dict:
+    import duckdb
+
+    from . import bids as b
+
+    con, out = duckdb.connect(), {}
+    listing = {}
+    for t in (*b.BID_TABLES, "DUDETAILSUMMARY"):
+        listing.update(read_bucket.list(f"parquet/{t}/"))
+    snaps = [k for k in listing if k.split("/")[1] == "DUDETAILSUMMARY" and k.endswith(".parquet") and listing[k]]
+    newest = max(k.split("/")[3] for k in snaps)
+    root = os.path.abspath(store_dir)
+    get = lambda k: (os.makedirs(os.path.dirname(os.path.join(root, *k.split("/"))), exist_ok=True), read_bucket.download(k, os.path.join(root, *k.split("/"))))  # noqa: E731
+    for k in snaps:
+        if k.split("/")[3] == newest:
+            get(k)
+    for m in months:
+        for t in b.BID_TABLES:
+            shutil.rmtree(os.path.join(root, "parquet", t), ignore_errors=True)
+        for k, size in listing.items():
+            if k.split("/")[1] in b.BID_TABLES and k.split("/")[3].removeprefix("month=")[:7] == m and k.endswith(".parquet") and size:
+                get(k)
+        out[m] = bids(con, root, m)
+        print(f"bids {m}: {out[m]}", flush=True)
+    return out
+
+
 def run(read_bucket, store_dir: str, months: list[str] | None, tables=tuple(KEYS)) -> dict:
     import duckdb
 
