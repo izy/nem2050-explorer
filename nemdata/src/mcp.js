@@ -68,6 +68,7 @@ export const RELEASES = [
   ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
   ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes; both tools' note says the same, and intensity's definition says how it compares with AEMO's own index"],
+  ["1.15.2", "2026-12-22", "Correction: a unit's or company's revenue and average prices (unit_history, rank_units) now use average output over each 5 minutes, the dispatch targets at its start and end averaged, times the price; before, the target for the end alone. unit_history's daily rows also now take off what charging or pumping cost and settle on the half-hourly price before 1 October 2021, as its monthly rows always have"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1633,6 +1634,8 @@ async function unitsFor(env, args, seen) {
   return hits.sort((a, b) => a.duid.localeCompare(b.duid));
 }
 
+const UNIT_REVENUE = "estimated market revenue, $: average output over each 5 minutes (the dispatch targets at its start and end, averaged) times the regional price "
+  + "(before 1 October 2021, the half-hourly trading price), less what energy consumed cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income";
 tool("unit_history", "A unit or station over a period",
   "One unit, or every unit of a station, over a period of days or months, at full 5-minute detail by default: for each interval its "
   + "dispatch target, the regional price, its maximum availability and the MW offered in each of its ten bands, with each day's band prices; "
@@ -1678,7 +1681,7 @@ tool("unit_history", "A unit or station over a period",
       return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, price_ranges: ranges, rows },
         definitions: { energy_mwh: "energy dispatched (dispatch target above zero, a twelfth of an hour an interval), MWh", consumed_mwh: "energy consumed (target below zero), MWh",
           ran_pct: "share of the month's intervals with a dispatch target of 1 MW or more, %", capacity_factor_pct: "energy dispatched over registered capacity for every hour of the month, %",
-          avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", revenue: "estimated market revenue: dispatch target times the regional price, $",
+          avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", revenue: UNIT_REVENUE,
           offered_mw_by_range: "average MW offered in each price range (price_ranges), within the unit's availability", on_hand: "false where the month's figures aren't on hand for the unit",
           company: "the participant AEMO listed for the unit at the end of the month" }, ...credit };
     }
@@ -1697,21 +1700,29 @@ tool("unit_history", "A unit or station over a period",
       const dirs = Object.keys(b.bids || {});
       const per = Object.fromEntries(dirs.map((dir) => [dir, runsOf(dir)]));
       const bandPrices = Object.fromEntries(dirs.map((dir) => [dir, Object.fromEntries([prev, d].filter((t) => b.bids[dir].prices[t]).map((t) => [t, b.bids[dir].prices[t]]))]));
+      // Before 1 October 2021 energy settled on the half-hourly trading price, as in the monthly statistics.
+      const settle = (i) => (pf && pf.trading_price ? pf.trading_price[Math.floor((i0 + i) / 6)] : price[i]);
       const tgt = b.target.slice(i0, i0 + PER_DAY), price = pf ? pf.price.slice(i0, i0 + PER_DAY) : new Array(PER_DAY).fill(null);
       const pricesAt = (dir, i) => (b.bids[dir].prices[i < 48 ? prev : d]) || null;
       if (detail === "daily") {
-        let mwh = 0, used = 0, run = 0, zero = 0, consuming = 0, rev = 0, below = 0, belowMw = 0, availSum = 0, n = 0;
+        let mwh = 0, used = 0, run = 0, zero = 0, consuming = 0, rev = 0, earned = 0, across = 0, below = 0, belowMw = 0, availSum = 0, n = 0;
         for (let i = 0; i < PER_DAY; i += 1) {
-          const t = tgt[i], p = price[i];
+          const t = tgt[i], p = settle(i);
           if (t == null) continue;
           n += 1;
-          if (t > 0) { mwh += t / 12; if (p != null) rev += (t * p) / 12; } else if (t < 0) { used += -t / 12; consuming += 1; }
+          if (t > 0) mwh += t / 12; else if (t < 0) { used += -t / 12; consuming += 1; }
+          // A target is for its interval's end: revenue uses the mean of the target before it and its own, each side on its own
+          // (scripts/display/stats.py, across).
+          const before = i0 + i > 0 && b.target[i0 + i - 1] != null ? b.target[i0 + i - 1] : t;
+          const up = (Math.max(before, 0) + Math.max(t, 0)) / 2, down = (Math.max(-before, 0) + Math.max(-t, 0)) / 2;
+          across += up / 12;
+          if (p != null) { earned += (up * p) / 12; rev += ((up - down) * p) / 12; }
           if (t >= 1) run += 1; else if (t === 0) zero += 1;
           const g = (per.GEN || [])[i], bp = (b.bids.GEN || {}).prices ? pricesAt("GEN", i) : null;
           if (g && bp) { let left = g[0] == null ? Infinity : g[0], mw = 0; for (let k = 0; k < 10; k += 1) { const a = Math.max(0, Math.min(g[k + 1] || 0, left)); left -= a; if (bp[k] < 0) mw += a; } if (mw > 0) { below += 1; belowMw += mw; } availSum += g[0] || 0; }
         }
         return { date: d, unit: x.duid, energy_mwh: r1(mwh), consumed_mwh: r1(used), hours_running: r1(run / 12), hours_at_zero: r1(zero / 12), hours_consuming: r1(consuming / 12),
-          avg_price_received: mwh > 0 ? Math.round((rev / mwh) * 100) / 100 : null, revenue: Math.round(rev), intervals_offering_below_zero: below,
+          avg_price_received: across > 0 ? Math.round((earned / across) * 100) / 100 : null, revenue: Math.round(rev), intervals_offering_below_zero: below,
           share_offered_below_zero_pct: availSum > 0 ? r1((100 * belowMw) / availSum) : null, intervals: n };
       }
       return { date: d, unit: x.duid, band_prices_by_trading_day: bandPrices,
@@ -1722,7 +1733,7 @@ tool("unit_history", "A unit or station over a period",
       definitions: detail === "daily"
         ? { energy_mwh: "energy dispatched (dispatch target above zero, a twelfth of an hour an interval), MWh", consumed_mwh: "energy consumed (target below zero), MWh",
             hours_running: "hours with a dispatch target of 1 MW or more", hours_at_zero: "hours with a dispatch target of exactly zero", hours_consuming: "hours with a target below zero",
-            avg_price_received: "estimated revenue over energy dispatched, $/MWh", revenue: "dispatch target times the regional price, $",
+            avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", revenue: UNIT_REVENUE,
             intervals_offering_below_zero: "intervals in which some of the unit's offer to generate, within its availability, was priced below $0",
             share_offered_below_zero_pct: "MW offered below $0 within availability, over its maximum availability, across the day, %", intervals: "intervals with a dispatch target on hand" }
         : { intervals: "each 5-minute interval, by the time it ends (NEM time), in the order of interval_columns", dispatch_target: "AEMO's dispatch target for the end of the interval, MW; consumption below zero",
@@ -1850,7 +1861,7 @@ tool("rank_units", "Units ranked",
         consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW",
         capacity_factor_pct: "energy dispatched over registered capacity for every hour counted, %",
         avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", avg_price_paid: "the same for energy consumed, $/MWh",
-        revenue: "estimated market revenue: dispatch target times the regional price (before 1 October 2021, the half-hourly trading price), energy only, before loss factors, fees, frequency-service income and contracts; not a company's income, $",
+        revenue: UNIT_REVENUE,
         offered_mw_by_range: "average MW offered to generate in each price range (price_ranges, in order) over every interval counted, up to the maximum availability, cheapest first; none offered counts as zero",
         mw_offered_below_zero: "average MW offered below $0", share_offered_below_zero_pct: "share of the MW offered that was offered below $0, %",
         price_ranges: "the price ranges of offered_mw_by_range, in order", notes: "what the months counted leave out",

@@ -25,9 +25,10 @@ RANGES = [(-float("inf"), 0.0, "Below $0"), (0.0, 50.0, "$0 to $50"), (50.0, 100
 METHOD = ("Energy is AEMO's dispatch target for each 5-minute interval, a twelfth of an hour each (intervention pricing runs "
           "left out): above zero as energy dispatched, below zero as energy consumed. Ran: the share of the month's intervals "
           "with a dispatch target of 1 MW or more. Capacity factor: energy dispatched over the unit's registered capacity, as "
-          "AEMO lists it now, for every hour of the month. Average price received: estimated revenue from energy dispatched "
-          "over that energy; average price paid likewise for energy consumed. Estimated market revenue: dispatch target times "
-          "the regional price (before 1 October 2021, the half-hourly trading price), energy only, before loss factors, fees, "
+          "AEMO lists it now, for every hour of the month. Estimated market revenue: average output over each 5-minute interval "
+          "(the dispatch targets at its start and its end, averaged) times the regional price (before 1 October 2021, the "
+          "half-hourly trading price), less what energy consumed cost. Average price received: revenue from energy dispatched "
+          "over that energy; average price paid likewise for energy consumed. Revenue is energy only, before loss factors, fees, "
           "frequency-service income and contracts; it is not a company's income. On offer: the average megawatts offered to "
           "generate in each price range over every interval of the month (none offered counts as zero), up to the maximum "
           "availability, cheapest first. Companies: the participant AEMO lists for each unit at the end of the month, which "
@@ -102,12 +103,21 @@ def on_offer(f: dict, n: int, offer_n: int | None = None) -> list[float]:
     return [round(sum(h[k] for h in by_hour) / k_n, 1) if k_n else 0.0 for k in range(len(RANGES))]
 
 
+def across(target: list, i: int) -> tuple[float, float]:
+    """Average MW dispatched and consumed over interval i. A dispatch target is for its interval's end, so the output across
+    the interval is the mean of the target before it and its own (its own alone for the month's first interval, or where the
+    one before isn't on hand). Each side is averaged on its own, so a battery's energy adds up as its targets do."""
+    t = target[i]
+    before = target[i - 1] if i and target[i - 1] is not None else t
+    return (max(before, 0) + max(t, 0)) / 2, (max(-before, 0) + max(-t, 0)) / 2
+
+
 def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = None, offer_n: int | None = None) -> dict:
     """One unit's month. Averages and capacity factors are over the intervals on hand (disp_n for dispatch,
     offer_n for offers; a finished month: all of them)."""
     n = len(f["target"])
     tp = p.get("trading_price")
-    gen = con = rev = rev_gen = cost_con = 0.0
+    gen = con = rev = rev_gen = cost_con = gen_across = con_across = 0.0
     ran = consumed = seen = 0
     for i, t in enumerate(f["target"]):
         if t is None:
@@ -120,11 +130,14 @@ def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = No
             consumed += 1
         gen += max(t, 0) / 12
         con += max(-t, 0) / 12
+        up, down = across(f["target"], i)
+        gen_across += up / 12
+        con_across += down / 12
         if settle is None:
             continue
-        rev_gen += max(t, 0) * settle / 12
-        cost_con += max(-t, 0) * settle / 12
-        rev += t * settle / 12
+        rev_gen += up * settle / 12
+        cost_con += down * settle / 12
+        rev += (up - down) * settle / 12
     hours = (disp_n or n) / 12
     cf = round(100 * gen / (capacity * hours), 1) if capacity and f.get("type") != "LOAD" and hours else None
     return {
@@ -134,9 +147,9 @@ def unit_stats(f: dict, p: dict, capacity: float | None, disp_n: int | None = No
         "energy_mwh": round(gen), "consumed_mwh": round(con), "ran_pct": round(100 * ran / seen, 1) if seen else None,
         "consumed_pct": round(100 * consumed / seen, 1) if seen else None,
         "capacity_mw": round(capacity, 1) if capacity else None, "capacity_factor_pct": cf,
-        "avg_price_received": round(rev_gen / gen, 2) if gen >= 1 else None,
-        "avg_price_paid": round(cost_con / con, 2) if con >= 1 else None,
-        "revenue": round(rev), "_rev_gen": rev_gen, "_cost_con": cost_con, "_gen": gen, "_con": con,
+        "avg_price_received": round(rev_gen / gen_across, 2) if gen_across >= 1 else None,
+        "avg_price_paid": round(cost_con / con_across, 2) if con_across >= 1 else None,
+        "revenue": round(rev), "_rev_gen": rev_gen, "_cost_con": cost_con, "_gen": gen, "_con": con, "_gen_across": gen_across, "_con_across": con_across,
         "offered_mw": on_offer(f, n, offer_n),
         "_by_hour": offered(f, n), "_n": n,
     }
@@ -146,10 +159,10 @@ def company_stats(units: list[dict]) -> list[dict]:
     by: dict[tuple, dict] = {}
     for u in units:
         key = (u.get("participant") or "", u.get("company") or "")
-        c = by.setdefault(key, {"company": key[1] or None, "participant": key[0] or None, "units": 0, "_gen": 0.0, "_con": 0.0,
+        c = by.setdefault(key, {"company": key[1] or None, "participant": key[0] or None, "units": 0, "_gen": 0.0, "_con": 0.0, "_gen_across": 0.0, "_con_across": 0.0,
                                 "_rev_gen": 0.0, "_cost_con": 0.0, "revenue": 0, "offered_mw": [0.0] * len(RANGES), "regions": set(), "fuels": set()})
         c["units"] += 1
-        for k in ("_gen", "_con", "_rev_gen", "_cost_con"):
+        for k in ("_gen", "_con", "_gen_across", "_con_across", "_rev_gen", "_cost_con"):
             c[k] += u[k]
         c["revenue"] += u["revenue"]
         c["offered_mw"] = [a + b for a, b in zip(c["offered_mw"], u["offered_mw"])]
@@ -161,8 +174,8 @@ def company_stats(units: list[dict]) -> list[dict]:
         out.append({"company": c["company"], "participant": c["participant"], "units": c["units"],
                     "regions": sorted(c["regions"]), "fuels": sorted(c["fuels"]),
                     "energy_mwh": round(c["_gen"]), "consumed_mwh": round(c["_con"]),
-                    "avg_price_received": round(c["_rev_gen"] / c["_gen"], 2) if c["_gen"] >= 1 else None,
-                    "avg_price_paid": round(c["_cost_con"] / c["_con"], 2) if c["_con"] >= 1 else None,
+                    "avg_price_received": round(c["_rev_gen"] / c["_gen_across"], 2) if c["_gen_across"] >= 1 else None,
+                    "avg_price_paid": round(c["_cost_con"] / c["_con_across"], 2) if c["_con_across"] >= 1 else None,
                     "revenue": c["revenue"], "offered_mw": [round(v, 1) for v in c["offered_mw"]]})
     return sorted(out, key=lambda c: (c["company"] or "", c["participant"] or ""))
 
@@ -227,7 +240,7 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
         for fuel, cell in reg.items():
             reg[fuel] = [[round(v / per_hour[h], 1) if per_hour[h] else 0.0 for v in row] for h, row in enumerate(cell)]
     for u in units:
-        for k in ("_rev_gen", "_cost_con", "_gen", "_con", "participant", "_by_hour", "_n"):
+        for k in ("_rev_gen", "_cost_con", "_gen", "_con", "_gen_across", "_con_across", "participant", "_by_hour", "_n"):
             u.pop(k, None)
     first = files[0]
     return {"month": m, "first_day": first["first_day"], "days": first["days"], "time": first["time"],
