@@ -50452,6 +50452,96 @@
      "NucLarge": 2900.1420340000004
     }
    }
+  },
+  "C20:price_430_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 430.0,
+    "rate": 0.1
+   },
+   "source": "batch P34, solved again with crossover (Optimal)",
+   "objective": 49766560767.730286,
+   "reported": 48179372391.0,
+   "model_status": "Optimal",
+   "model_commit": "b6258f1b52fe4ce9d937ffef76e717e846159293",
+   "quantities": "quantities/C20-price_430_r10.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 12119.077016087931,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.0,
+     "RecipH2": 7684.380711,
+     "SolLargePV": 46590.64293525774,
+     "WindOn": 51691.372987869494,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 6106760825.87242,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.0,
+     "RecipH2": 4382342684.288768,
+     "SolLargePV": 12912680601.418013,
+     "WindOn": 13237648568.567045,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 27496636263.14587,
+    "sto_regcap": {
+     "BattStor02": 383.8972714248781,
+     "BattStor04": 11021.500574819074,
+     "BattStor08": 156810.27978565486,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 18523661.721150488,
+     "BattStor04": 273279034.15399605,
+     "BattStor08": 1869167836.744927,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 17466088895.909374,
+    "fixed": 10180676840.111277,
+    "gas_gj": {
+     "CCGTgas": 0.0,
+     "OCGTgas": 62939167.956756756,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.0
+    },
+    "emissions_t": 3691135.7605954595,
+    "coal_gj": 0.0,
+    "new_mw": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 11830.438320000001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.0,
+     "RecipH2": 7684.380711,
+     "SolLargePV": 45537.790723,
+     "WindOn": 48747.071473,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
   }
  }
 }
