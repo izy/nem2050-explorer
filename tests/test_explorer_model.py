@@ -160,13 +160,24 @@ class SameAsThePage(unittest.TestCase):
             get = lambda pat: (re.search(pat, dom) or [None, None])[1]
             return {"answer": get(r'id="sl-answer"[^>]*>([^<]*)<'), "cost": get(r'id="sl-answer"[^>]*data-cost="([^"]+)"'),
                     "diff": get(r'id="sl-diff"[^>]*>([^<]*)<'), "exact_hidden": bool(re.search(r'id="sl-exact"[^>]*hidden', dom)),
-                    "how_hidden": bool(re.search(r'id="sl-how"[^>]*hidden', dom))}
+                    "how_hidden": bool(re.search(r'id="sl-how"[^>]*hidden', dom)), "how": get(r'id="sl-how"[^>]*>([^<]*)<')}
         with ThreadPoolExecutor(4) as pool:
             cls.pages = list(pool.map(page, cls.cases))
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
+
+    def test_the_page_states_the_same_closeness_as_the_module(self):
+        """One figure for each combination of settings, never one for all: the module's, on the page's own line."""
+        seen = set()
+        for case, a, pg in zip(self.cases, self.answers, self.pages):
+            if a["ok"] and a["basis"] == "estimate":
+                m = re.search(r"it was within ([0-9.]+)%", pg["how"])
+                self.assertIsNotNone(m, (case, pg["how"]))
+                self.assertEqual(float(m[1]), a["within_pct"], (case, pg["how"]))
+                seen.add(a["within_pct"])
+        self.assertGreater(len(seen), 2, seen)
 
     def test_enough_settings(self):
         self.assertGreaterEqual(len(self.cases), 28)

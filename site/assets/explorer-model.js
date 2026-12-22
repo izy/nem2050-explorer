@@ -163,7 +163,7 @@
       const e = Ask.estSetting(s, C);
       const est = SE.estimateReported(D, e);
       const full = Object.values(D.systems).some((sy) => sy.setting && SE.sameSetting(sy.setting, e));
-      const sure = Ask.howSure(C, s);
+      const sure = Ask.howSure(SE, C, s);
       const same = Math.abs(a.d) < 0.05;
       const mix = D.systems[est.from].mix || {};
       const total = Object.values(mix).reduce((x, y) => x + y, 0);
