@@ -81,6 +81,7 @@
     S2: "Building the first nuclear plants isn't available yet: it is still being checked.",
     S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
   };
+  const beyondWords = (top, s) => `With this wind build pace${s.nuclear ? " and the first nuclear plants" : ""}, carbon prices above $${top} aren't available yet: they are still being checked.`;
   function setOf(s) {
     const noTarget = s.carbon != null;
     return noTarget ? (s.nuclear ? "S3" : "S1") : (s.nuclear ? "S2" : "S0");
@@ -123,8 +124,8 @@
     if (s.carbon != null && s.nuclear && s.wind_cap != null) {
       const t = (D.weather_wind_both || {})[String(s.wind_cap)];
       const n = ((((D.weather_wind_nuclear || {}).reported || {})[String(s.wind_cap)]) || {})[s.weather];
-      return n != null && !!(t && t.prices && t.prices.length
-        && t.prices.every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
+      return n != null && !!(t && t.prices && t.prices.length  // needed: the prices solved for more than one year
+        && (t.needed || t.prices).every((p) => ((t.reported || {})[String(p)] || {})[s.weather] != null));
     }
     // With both a carbon price and nuclear: the change with nuclear alone, and with both at every solved price (P23 on).
     if (s.carbon != null && s.nuclear) {
@@ -136,6 +137,19 @@
     if (s.carbon == null) return true;
     const wc = D.weather_carbon;
     return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
+  }
+
+  // With a wind build limit, the highest carbon price solved in full with that limit (and with or without the first
+  // nuclear plants, as set), when the setting is above it; null when it isn't. No answer is shown above it: nothing
+  // solved there says how the cost rises.
+  function carbonBeyond(D, s) {
+    if (s.wind_cap == null || s.carbon == null) return null;
+    let top = 0;
+    for (const id in D.systems) {
+      const st = D.systems[id].setting || {};
+      if (st.wind_cap === s.wind_cap && !!st.nuclear === !!s.nuclear && st.carbon > top) top = st.carbon;
+    }
+    return s.carbon > top ? top : null;
   }
 
   function windWeather(D, s, basis) {
@@ -234,9 +248,40 @@
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
 
+  // How far the shown cost steps beside a setting (slider_estimate.step_beside). The estimate picks the stored grid with
+  // the lowest full cost, but the page shows cost without the carbon payments, which steps where the pick changes. The
+  // true shown cost lies between the grids on either side, so the estimate can be out by as much as the whole step.
+  // "Beside": the next grid up and down in carbon price on the slider, and any grid within STEP_TIE of the lowest full
+  // cost (the pick could change with any slider there).
+  const STEP_TIE = 0.002, CARBON_TOP = 517;
+  function stepBeside(D, s) {
+    const allowed = CANDIDATES[setOf(s)], priced = s.carbon != null, flat = priced ? { ...s, carbon: 0 } : s, c = s.carbon || 0;
+    const grids = [];
+    let at = null;
+    for (const id in D.systems) {
+      const sy = D.systems[id];
+      if (!allowed.includes(sy.set) || !feasible(sy, s)) continue;
+      const a = price(D, flat, sy.sums), g = { a, e: sy.sums.emissions_t, r: reported(D, flat, sy.sums, a) };
+      grids.push(g);
+      if (!at || a + c * g.e < at.a + c * at.e) at = g;
+    }
+    if (!at) return 0;
+    const lowest = at.a + c * at.e;
+    let widest = 0, up = CARBON_TOP, down = 0, above = null, below = null;
+    for (const g of grids) {
+      if ((g.a + c * g.e) / lowest - 1 <= STEP_TIE) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
+      if (!priced) continue;
+      if (g.e < at.e && (g.a - at.a) / (at.e - g.e) < up) { up = (g.a - at.a) / (at.e - g.e); above = g; }
+      if (g.e > at.e && (at.a - g.a) / (g.e - at.e) > down) { down = (at.a - g.a) / (g.e - at.e); below = g; }
+    }
+    for (const g of [above, below]) if (g) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
+    return widest;
+  }
+
   // How close the estimate came to full runs kept aside to test it, for settings like these: the widest gap for this
-  // combination of limits and for each slider with a check of its own. "kind": such runs were tested; "less": none like
-  // these yet, so the widest gap of all; "overall": the data has one figure only; "unknown": still being checked.
+  // combination of limits and for each slider with a check of its own, or the step in cost beside the setting where
+  // that is wider. "step": the step is the wider; "kind": such runs were tested; "less": none like these yet, so the
+  // widest gap of all; "overall": the data has one figure only; "unknown": still being checked.
   const NUCLEAR_TESTED_HIGH = 24e6;  // $/MW; dearer than this has its own check (slider_estimate.py)
   const pctOf = (w) => Math.max(0.1, Math.ceil(w * 1000 - 1e-9) / 10);
   function tested(D) {  // every run kept aside whose combination the page shows: how many, and the widest gap
@@ -249,6 +294,12 @@
     return { count, z: pctOf(worst) };
   }
   function closeness(D, s) {
+    const c = testedGap(D, s);
+    if (c.z == null) return c;
+    const step = stepBeside(D, s);
+    return pctOf(step) > c.z ? { kind: "step", z: pctOf(step) } : c;
+  }
+  function testedGap(D, s) {
     const all = tested(D);
     if (!all) return { kind: "unknown", z: null };
     if (!D.accuracy_sets) return { kind: "overall", z: all.z };
@@ -266,7 +317,7 @@
   }
 
   const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
-    closeness, tested, NOT_READY };
+    closeness, tested, stepBeside, carbonBeyond, beyondWords, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -456,8 +507,9 @@
       const windUntested = (s.wind_cap != null && !(nsr.wind_cap || {})[setOf(s)]) || bothUntested;
       const weatherUntested = (!!s.weather && (!(nsr.weather || {})[setOf(s)] || !weatherMeasured(D, s))) || bothUntested;
       const untested = windUntested || weatherUntested;
+      const beyond = untested ? null : carbonBeyond(D, s);
       const est0 = untested ? null : estimateReported(D, s);
-      const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && est0.from !== null;
+      const open = (!D.sets_ready || D.sets_ready[setOf(s)] !== false) && !untested && beyond === null && est0.from !== null;
       el("sl-mix-box").hidden = !open;
       if (!open) {
         const limits = s.carbon != null && s.nuclear ? "a carbon price and the first nuclear plants" : s.carbon != null ? "a carbon price" : "the first nuclear plants";
@@ -470,7 +522,7 @@
         delete el("sl-answer").dataset.cost;
         el("sl-how").hidden = true;  // no answer, so no line on how close it is
         el("sl-exact").hidden = true;
-        show("—", untested ? msg
+        show("—", untested ? msg : beyond !== null ? beyondWords(beyond, s)
           : NOT_READY[setOf(s)] || "These settings aren't available yet: they are still being checked.", "");
         return;
       }
@@ -489,7 +541,8 @@
       el("sl-how").hidden = exact;
       const sure = closeness(D, s);
       el("sl-how").textContent = `An estimate from ${Object.keys(D.systems).length} grids our model has worked out in full. `
-        + (sure.kind === "kind" ? `Tested against full runs with settings like these, it was within ${fmt(sure.z, 1)}%.`
+        + (sure.kind === "step" ? `The grid changes near these settings, so it could be out by up to ${fmt(sure.z, 1)}%.`
+          : sure.kind === "kind" ? `Tested against full runs with settings like these, it was within ${fmt(sure.z, 1)}%.`
           : sure.kind === "less" ? `Settings like these haven't been tested against full runs yet; where others have, it was within ${fmt(sure.z, 1)}%.`
             : sure.kind === "overall" ? `Tested against full runs, it was within ${fmt(sure.z, 1)}%.` : "How close it gets is still being checked.");
       drawMix(D.systems[est.from].mix);

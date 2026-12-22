@@ -93,7 +93,7 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C08:2022_price_75 | 33,662.3 | 33,669.7 | +0.022% | 32,089.8 | 32,135.2 | +0.141% | C20:price_75 |
 | C08:2013_price_150 | 35,279.9 | 35,218.4 | -0.174% | 32,591.4 | 32,535.3 | -0.172% | C20:price_150 |
 | C08:2015_nuc_r5 | 29,593.4 | 29,574.0 | -0.066% | 29,224.6 | 29,220.3 | -0.015% | C01:csiro_gas_high |
-| C19:wind_1_3_nuc_price_100 | 39,730.2 | 39,802.7 | +0.182% | 37,651.8 | 37,978.3 | +0.867% | C19:wind_1_3_nuc_price_150 |
+| C19:wind_1_3_nuc_price_100 | 39,730.2 | 39,740.5 | +0.026% | 37,651.8 | 37,546.9 | -0.279% | C19:wind_1_3_nuc_price_80 |
 | C08:2016_price_25 | 32,908.7 | 33,046.7 | +0.419% | 31,916.0 | 31,988.0 | +0.226% | C20:price_20 |
 | C08:2021_price_60 | 33,499.9 | 33,522.4 | +0.067% | 32,127.8 | 32,428.0 | +0.935% | C20:price_75 |
 | C08:2023_nuc_r5 | 29,963.4 | 30,028.9 | +0.218% | 29,579.6 | 29,641.3 | +0.209% | C01:csiro_gas_high |
@@ -110,13 +110,24 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C19:wind_1_3_w2023_nuc_r5 | 30,056.0 | 30,152.7 | +0.322% | 29,676.7 | 29,739.0 | +0.210% | C19:wind_1_3_nuc_r3 |
 | C19:wind_1_5_w2017_nuc_r10 | 45,736.4 | 45,835.0 | +0.216% | 45,619.2 | 45,862.8 | +0.534% | C19:wind_1_3_nuc_r10 |
 | C19:wind_1_3_w2016_nuc_price_25 | 36,888.1 | 37,132.9 | +0.664% | 35,830.8 | 35,636.6 | -0.542% | C19:wind_1_3_nuc |
-| C19:wind_1_5_w2021_nuc_price_100 | 38,032.9 | 38,005.1 | -0.073% | 36,012.2 | 36,316.4 | +0.845% | C19:wind_1_5_nuc_price_100 |
+| C19:wind_1_5_w2021_nuc_price_100 | 38,032.9 | 38,000.1 | -0.086% | 36,012.2 | 36,025.8 | +0.038% | C19:wind_1_5_nuc_price_100 |
 | C20:low_upper (published card, another solve) | | | | 32,822.4 | 32,765.7 | -0.173% | C20:price_38 |
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C02:cost_25000 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,728.9 | -0.000% | C02:cost_25000 |
 
-Held back: 105 runs, mean error 0.233%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.834%.
+Held back: 105 runs, mean error 0.221%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.834%.
 
 By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 13 held back, worst 0.182%, shown; S1 32 held back, worst 0.834%, shown; S2 13 held back, worst 0.140%, shown; S3 18 held back, worst 0.633%, shown. The page shows the combinations that pass: 76 runs held back, worst 0.834%.
 
-The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.867%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.845%, shown.
+The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.279%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.664%, shown.
+
+How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 111 of 111 runs kept aside to test the estimate, counting those stored since:
+
+| kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |
+| --- | --- | --- | --- |
+| C01:csiro_price_400 | +4.060% | 8.276% | 8.276% |
+| C19:wind_1_3_nuc_price_80 | +1.149% | 2.640% | 2.640% |
+| C19:wind_1_5_nuc_price_70 | +0.385% | 1.375% | 1.375% |
+| C19:wind_1_5_price_200 | +1.129% | 2.006% | 2.006% |
+| C19:wind_1_5_w2021_nuc_price_70 | +1.195% | 1.375% | 1.375% |
+| C20:price_430 | +0.858% | 4.343% | 4.343% |

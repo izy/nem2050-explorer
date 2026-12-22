@@ -264,7 +264,7 @@ class Readings(unittest.TestCase):
         by_kind = "accuracy_sets" in json.loads(PAGE.read_text())
         for got in self.out["cases"]:
             if "sure" in got:
-                self.assertIn(got["sure"]["kind"], ("kind", "less", "unknown") if by_kind else ("overall", "unknown"))
+                self.assertIn(got["sure"]["kind"], ("kind", "step", "less", "unknown") if by_kind else ("overall", "unknown"))
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")
