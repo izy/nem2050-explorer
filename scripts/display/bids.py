@@ -546,11 +546,23 @@ def main(argv=None) -> int:
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
     p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
     p.add_argument("--collected", metavar="DAY", help="compare a day the collectors gathered with the live panel's files, and with AEMO's records if the store has them (scripts/display/collected.py)")
+    p.add_argument("--same", action="store_true", help="compare production's bid files for --months with development's (scripts/display/same.py) instead; reads only")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.same:
+        from display import same
+
+        key, secret = build.site_keys()
+        site = build.site_bucket(key, secret)
+        rec = same.compare(site.prod, site.dev, build.months_for(a.months, build.market_today()))
+        print("\n".join(same.words(rec)))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "same.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+        return 0
     if a.collected:
         from display import collected
 
