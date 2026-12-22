@@ -339,7 +339,7 @@ process.stdout.write(JSON.stringify([
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 16, "the sixteen tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 18, "the eighteen tools, a line each")
         for words in ("Changes that can break an older client", "hours_towards_to", "hours_VIC1_to_SA1", "the same rows as <code>power_flows</code>"):
             self.assertIn(words, dev, "renamed fields and changed shapes, for anyone with an older client")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
