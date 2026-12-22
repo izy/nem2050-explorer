@@ -963,7 +963,7 @@
    ]
   },
   "batch_p35": {
-   "about": "Slider batch P35 (22 December 2026, standard tolerance): carbon prices of 200 to 375 dollars with onshore wind held to 1.3 and 1.5 GW a year, with and without the first nuclear plants, where the cost climbs fastest",
+   "about": "Slider batch P35 (22 December 2026, standard tolerance): carbon prices of 200 to 375 dollars with onshore wind held to 1.3 and 1.5 GW a year, with and without the first nuclear plants, where the cost climbs fastest. The two runs kept aside were 0.3% and 0.9% off.",
    "stored": [
     "C19:wind_1_5_price_350",
     "C19:wind_1_5_nuc_price_350",
