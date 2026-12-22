@@ -453,7 +453,8 @@ class Mcp(unittest.TestCase):
             self.assertTrue(c["data_version"]["files_read"], k)
             self.assertEqual(c["time"], "NEM time (AEST, no daylight saving)", k)
             self.assertEqual(c["credit"], build.CREDIT, k)
-            self.assertEqual(c["note"], "This shows what happened, as AEMO records it. It says nothing about why.", k)
+            self.assertEqual(c["note"], "These are estimates worked out from AEMO's records. They say nothing about why." if k.startswith(("em_", "rev_"))
+                             else "This shows what happened, as AEMO records it. It says nothing about why.", k)
             self.assertTrue(c["page"].startswith("https://nemdata.gencost2050.au/"), k)
             self.assertEqual(json.loads(raw["content"][0]["text"]), c, "the text and the structured answer are the same")
 
@@ -558,6 +559,8 @@ class Mcp(unittest.TestCase):
         self.assertEqual((len(rows), rows[1]["total"], rows[1]["intensity"]), (288, None, None))
         self.assertEqual(rows[2], {"interval_ending": "00:15", "coal": 0, "gas": 250, "other": 1.5, "total": 251.5, "sent_out_mw": 1000, "intensity": 0.252})
         self.assertIn("an estimate, not a measurement", self.c["em_5"]["definitions"]["method"])
+        for k in ("em_5", "em_monthly_all"):
+            self.assertIn("a little above AEMO's own published index: about 2% for the NEM and 7% in South Australia", self.c[k]["definitions"]["intensity"])
         d = self.c["em_daily"]["answer"]
         self.assertEqual([(r["period"], r["region"], r["tonnes"]["total"]) for r in d["rows"]], [("2026-11-01", "South Australia", 422), ("2026-11-01", "Victoria", 822),
                                                                                                 ("2026-11-02", "South Australia", 633), ("2026-11-02", "Victoria", 1233)])

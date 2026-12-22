@@ -25,7 +25,7 @@
 //
 // Every tool's answer carries what the figures mean (definitions), the data version (/data/version.json and
 // the built_at of each file read), NEM time, the AEMO credit, and "This shows what happened, as AEMO records
-// it. It says nothing about why." The data site's wording rules apply to every text here: say what the data
+// it. It says nothing about why." (emissions and fuel_revenue say they are estimates instead). The data site's wording rules apply to every text here: say what the data
 // records, never why; name fuels and regions in summaries, never rank companies (a unit's own answer gives
 // the company AEMO lists for it, as the bid pages do).
 
@@ -67,7 +67,7 @@ export const RELEASES = [
   ["1.13.1", "2026-12-22", "Wording: output (each fuel, and charging) is AEMO's reading at the start of each 5-minute interval, and dispatch targets are for its end; no figure changed"],
   ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
-  ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes"],
+  ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes; both tools' note says the same, and intensity's definition says how it compares with AEMO's own index"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -77,6 +77,9 @@ const META_VERSION = "io.modelcontextprotocol/protocolVersion";
 export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. "
   + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
+// The tools whose figures are worked out here, not recorded by AEMO.
+const ESTIMATES = new Set(["emissions", "fuel_revenue"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
+const noteFor = (name) => (ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
 const TIME = "NEM time (AEST, no daylight saving)";
 const SITE_URL = "https://nemdata.gencost2050.au";
 const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
@@ -1184,7 +1187,7 @@ tool("emissions", "Estimated emissions",
     if (!dates.length) throw none();
     const common = { estimate: EMISSION_ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
     const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: EMISSION_METHOD,
-      intensity: "tonnes of CO2-e for each MWh the region's power stations sent out (total over energy sent out)" };
+      intensity: "tonnes of CO2-e for each MWh the region's power stations sent out (total over energy sent out). It runs a little above AEMO's own published index: about 2% for the NEM and 7% in South Australia in 2026, because AEMO counts more energy sent out" };
     const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
 
     if (detail === "5min") {
@@ -2208,7 +2211,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     timing.cache = "none";
     // The generation and version come from memory or the edge (no file from the bucket in most cases).
     const g = await generation(env, now);
-    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY, data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
+    const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
     timing.total = Date.now() - started; settle(timing);
     return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
@@ -2233,13 +2236,13 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     const out = await t.run(env, args || {}, seen, now);
     if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
     const first = await firstDays(env, name, out.answer || {}, seen, now);
-    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: WHAT_NOT_WHY,
+    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: noteFor(name),
       data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
-    const body = { tool: name, asked: args || {}, error: e.message, note: WHAT_NOT_WHY,
+    const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name),
       data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
