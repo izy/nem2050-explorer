@@ -3,16 +3,17 @@
 //
 //   live/units/<region>/<day>.json       every unit's output, each 5 minutes
 //   live/frequency/<region>/<day>.json   the prices of the ten frequency services, each 5 minutes
+//   live/notices/<day>.json              AEMO's market notices made that day, in its own words (kept for good, not 31 days)
 //
 // Each is put together as it is asked for; nothing is written. They start on 22 December 2026 at 2:05 pm (the 5 minutes to then) and
 // go back 31 days. Slot 0 is the 5 minutes ending 00:05 NEM time. A slot with no reading is null, never zero.
 
 import { remembered } from "./cache.js";
 import { REGIONS, SLOTS } from "./live.js";
-import { fcasKey, unitsKey } from "./today.js";
+import { fcasKey, noticesKey, unitsKey } from "./today.js";
 
 export const RECENT_FROM = "2026-12-22", RECENT_DAYS = 31;
-export const RECENT_FILE = /^live\/(units|frequency)\/(nsw|qld|sa|tas|vic)\/(\d{4}-\d{2}-\d{2})\.json$/;
+export const RECENT_FILE = /^live\/(?:(units|frequency)\/(nsw|qld|sa|tas|vic)|(notices))\/(\d{4}-\d{2}-\d{2})\.json$/;
 const TIME = "NEM time (AEST, no daylight saving)";
 const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
@@ -51,9 +52,16 @@ export async function frequencyDoc(env, region, day) {
     updated_at: f.updated_at, source: "AEMO NEMWEB current reports: DispatchIS (regional prices of the frequency services)", credit: CREDIT };
 }
 
+export async function noticesDoc(env, day) {
+  const f = await remembered(`notices:${day}`, 30e3, () => parsed(env, noticesKey(day)));
+  if (!f || !Array.isArray(f.notices)) return null;
+  return { date: day, time: TIME, notices: f.notices.map((x) => ({ id: x.id, created: x.created, type: x.type, type_words: x.type_words, reference: x.reference, text: x.text })),
+    label: "AEMO's market notices, in its own words, as it issued them", updated_at: f.updated_at, source: "AEMO NEMWEB current reports: Market_Notice", credit: CREDIT };
+}
+
 // The file a name stands for, or null if there is nothing for it.
 export async function recentDoc(env, key) {
   const m = RECENT_FILE.exec(key);
   if (!m) return null;
-  return m[1] === "units" ? unitsDoc(env, m[2], m[3]) : frequencyDoc(env, m[2], m[3]);
+  return m[3] ? noticesDoc(env, m[4]) : m[1] === "units" ? unitsDoc(env, m[2], m[4]) : frequencyDoc(env, m[2], m[4]);
 }
