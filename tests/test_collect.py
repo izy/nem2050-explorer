@@ -282,17 +282,22 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   out.handed.push({ calls: calls.length, kept: none.m.has(C.keyFor("dispatch", "2026-12-18T09:05")) });
 }
 {
-  // The morning's files: at 5:28 am nothing; from 5:33 a listing a run with a request to spare, each folder once; one not in yet again an hour later.
+  // The morning's files: at 5:08 am nothing; from 5:13 a listing a run with a request to spare, each folder once; one not in yet again an hour later.
   const day = "2026-12-24", at = (h, m) => Date.parse(`${day}T00:00:00Z`) + (h * 60 + m) * 60e3 - 10 * 3600e3;
   const B = bucket({ "_collect/status.json": { ...quiet(at(5, 0)), rebids: { [day]: { kept: true } } } }), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
   let late = true;
   const folders = (url) => "<pre>" + row("23, 2026  4:16 AM", "PUBLIC_OLD_20261222_1.zip") + (url.includes("Bidmove") && late ? "" : row(url.includes("SPARSE") ? "24, 2026 5:07 AM" : url.includes("Bidmove") ? "24, 2026 12:59 PM" : "24, 2026  4:15 AM", "PUBLIC_NEW_20261223_2.zip")) + "</pre>";
   const go = async (h, m) => { const now = at(h, m); B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3] }))); const n = calls.length; const st = await C.collect({ SITE: B }, now, nemweb({ folders }, calls), nopause); return { asked: calls.slice(n).map((c) => c[0]).filter((u) => !u.includes("ispatch")), note: st.note }; };
-  await go(5, 23);   // the first run lists unit output; every later one has a request to spare
-  out.morning = { before: await go(5, 28), runs: [] };
-  for (let i = 0; i < 5; i += 1) out.morning.runs.push(await go(5, 33 + 5 * i));
+  await go(5, 3);   // the first run lists unit output; every later one has a request to spare
+  out.morning = { before: await go(5, 8), runs: [] };
+  for (let i = 0; i < 5; i += 1) out.morning.runs.push(await go(5, 13 + 5 * i));
   late = false;
-  out.morning.soon = await go(6, 3); out.morning.later = await go(6, 48); out.morning.done = await go(6, 53);
+  out.morning.soon = await go(5, 43); out.morning.later = await go(6, 28); out.morning.done = await go(6, 33);
+  {  // The rebids' folder, whose file isn't out yet, is looked at every ten minutes.
+    const B = bucket({ "_collect/status.json": { ...quiet(at(5, 0)), morning: { [day]: Object.fromEntries(["daily_report", "unit_targets", "final_bids"].map((k) => [k, { at: `${day}T05:00`, looked: "x" }])) } } }), asked = [];
+    for (let i = 0; i < 8; i += 1) { const now = at(5, 13 + 5 * i), calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3], scada: {} }))); await C.collect({ SITE: B }, now, nemweb({ folders: () => row("23, 2026  5:09 AM", "PUBLIC_OLD_1.zip") }, calls), nopause); asked.push(calls.filter(([u]) => u.includes("SPARSE")).length); }
+    out.morning.rebids = asked;
+  }
   out.morning.health = (await C.collectHealth({ SITE: B })).morning;
   {  // The day's rebids: refused by size, tried three times, kept once.
     const key = C.rebidsKey(day), run = async (bytes, statuses) => {
@@ -402,7 +407,7 @@ class Collectors(unittest.TestCase):
     def test_after_the_panel_within_the_budget_and_on_its_own_keys(self):
         b = self.r["both"]
         self.assertEqual((self.r["constants"]["per"], self.r["constants"]["total"]), (3, 6))
-        self.assertEqual([c[0] for c in b["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/" + self.job["s"], "Daily_Reports/"],
+        self.assertEqual([c[0] for c in b["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/" + self.job["s"], "Next_Day_Offer_Energy_SPARSE/"],
                          "the names the panel already has: no listing, so the third request goes to a morning file's folder")
         self.assertTrue(all(re.match(r"nem2050-explorer/collector \(\+https://nemdata\.gencost2050\.au\)$", c[1]) for c in b["calls"]), b["calls"])
         self.assertEqual(b["files"], ["_collect/day/2026-12-18.json", "_collect/dispatch/2026-12-18/108.json", "_collect/fcas/2026-12-18.json", "_collect/limits/2026-12-18/09.json",
@@ -456,7 +461,7 @@ class Collectors(unittest.TestCase):
 
     def test_rooftop_solar_each_half_hour_and_new_notices(self):
         m = self.r["more"]
-        rest = [[x for x in run if "ispatch" not in x and "Daily" not in x] for run in m["runs"]]
+        rest = [[x for x in run if "ispatch" not in x and "Daily" not in x and "SPARSE" not in x] for run in m["runs"]]
         folder, note = "ROOFTOP_PV/ACTUAL/", "Market_Notice/NEMITWEB1_MKTNOTICE_20261218.R"
         file = lambda kind, stamp: f"{folder}PUBLIC_ROOFTOP_PV_ACTUAL_{kind}_20261218{stamp}00.zip"  # noqa: E731
         self.assertTrue(all(len(run) <= 3 for run in m["runs"]), m["runs"])
@@ -512,7 +517,8 @@ class Collectors(unittest.TestCase):
     def test_when_the_morning_files_landed(self):
         m = self.r["morning"]
         self.assertEqual((m["before"]["asked"], [r["asked"] for r in m["runs"]]),
-                         ([], [["Daily_Reports/"], [], ["Bidmove_Complete/"], ["Next_Day_Offer_Energy_SPARSE/"], []]), "one a run, from 5:30 am, each folder once (Next_Day_Dispatch is the second)")
+                         ([], [["Next_Day_Offer_Energy_SPARSE/"], ["Daily_Reports/"], [], ["Bidmove_Complete/"], []]), "one a run, from 5:12 am, each folder once (Next_Day_Dispatch is the third)")
+        self.assertEqual(m["rebids"], [1, 0, 1, 0, 1, 0, 1, 0], "the rebids' folder every ten minutes until today's is there")
         self.assertEqual((m["soon"]["asked"], m["later"]["asked"], m["done"]["asked"]), ([], ["Bidmove_Complete/"], []), "a file not in yet is looked for again an hour later")
         self.assertEqual(m["health"], {"2026-12-24": {"daily_report": "04:15", "unit_targets": "04:15", "final_bids": "12:59", "energy_rebids": "05:07"}})
         self.assertEqual(self.r["landed"][1], {"at": "2026-12-22T12:05", "file": "A.zip", "bytes": 22004}, "12:05 pm is after 12:05 am")

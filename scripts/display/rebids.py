@@ -83,6 +83,8 @@ def look(site_bucket, day: str, work: str) -> dict:
 
 KEY = re.compile(r"^rebids/(?:unit/[a-z0-9][a-z0-9-]{0,40}|region/(?:nsw|qld|sa|tas|vic))/(\d{4}-\d{2}-\d{2})\.json$")
 PER_DAY, BANDS = 288, 10
+SAME_LEAST = 99.5  # per cent of intervals whose offer in force must agree with AEMO's final bids: some lodged within seconds of an interval's start don't
+CHECKED = build.COLLECTED + "rebids-check.json"   # {trading day: the check's per cent}, for the daily audit
 LAG = 20          # seconds before an interval starts by which an offer must be in to count for it (scripts/aemo/bidgap.py LAG_5MS)
 OTHER = (("FIXEDLOAD", "fixed load"), ("RAMPUPRATE", "ramp up rate"), ("RAMPDOWNRATE", "ramp down rate"), ("PASAAVAILABILITY", "PASA availability"),
          ("ENERGYLIMIT", "energy limit"), ("RECALL_PERIOD", "recall period"))
@@ -265,7 +267,9 @@ def check(site_bucket, day: date, units: dict, info: dict) -> dict:
     its Bidmove_Complete file). Counts and unit codes only."""
     import numpy as np
 
-    rec = {"intervals": 0, "same": 0, "units": 0, "no_final_bids": 0, "apart": {}}
+    rec = {"intervals": 0, "same": 0, "units": 0, "no_final_bids": 0, "apart": {}, "same_pct": None}
+    if (json.loads(site_bucket.get_bytes("bids/units.json")).get("latest_day") or "") < day.isoformat():
+        return {**rec, "note": "AEMO's final bids for the day aren't in yet"}
     docs: dict[str, dict | None] = {}
 
     def final(sl, month):
@@ -336,11 +340,17 @@ def run(site_bucket, work: str, days: list[str] | None = None, now: datetime | N
         with ThreadPoolExecutor(16) as pool:
             list(pool.map(lambda x: site_bucket.put_bytes(*x), blobs.items()))
         rec = {"morning": morning, "trading_day": day.isoformat(), **rec, "files": len(blobs), "bytes": sum(map(len, blobs.values())), "largest": max(map(len, blobs.values())), "largest_region": max(len(b) for k, b in blobs.items() if "/region/" in k), "check": check(site_bucket, day, units, info)}
-        if not rec["check"]["intervals"] or rec["check"]["same_pct"] < 99.5:
+        if rec["check"]["same_pct"] is not None and rec["check"]["same_pct"] < SAME_LEAST:
             print(f"::warning::rebids {day}: {rec['check']['same_pct']}% of intervals agree with AEMO's final bids", flush=True)
         out.append(rec)
         print(json.dumps(rec), flush=True)
     if out:
+        try:
+            checked = json.loads(site_bucket.get_bytes(CHECKED))
+        except Exception:  # noqa: BLE001 - none yet
+            checked = {}
+        checked |= {r["trading_day"]: r["check"]["same_pct"] for r in out}
+        site_bucket.put_bytes(CHECKED, (json.dumps(dict(sorted(checked.items())[-60:])) + "\n").encode())
         held = sorted({k.rsplit("/", 1)[-1][:10] for k in site_bucket.list("rebids/region/")})
         site_bucket.put_bytes("rebids/index.json", (json.dumps({"built_at": out[-1] and (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"), "trading_days": held, "source": SOURCE, "credit": build.credit(int(held[-1][:4]))}, separators=(",", ":")) + "\n").encode())
     return out

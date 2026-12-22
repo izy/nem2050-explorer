@@ -1828,7 +1828,7 @@ export const REBIDS_PAGE_BYTES = 52000;   // the most a page of offers holds, ab
 const REBID_KINDS = { P: "plant or physical change", A: "AEMO forecast or dispatch change", F: "financial or commercial change", E: "to address an error" };
 const tradingEnd = (p) => ending((p * 5 + 240 - 5) % 1440 / 5);   // interval 1 to 288 of a trading day, the 5 minutes ending 04:05 to 04:00
 tool("rebids", "Every bid and rebid lodged for a day",
-  "Every offer a company lodged for a trading day (4 am to 4 am, NEM time), in the order lodged: the daily offer and each rebid after it, "
+  "Every offer companies lodged for a trading day (4 am to 4 am, NEM time), in the order lodged: daily offers and every rebid after them, "
   + "with the time, the unit, the reason the company stated, the unit's ten band prices and what the offer changed. For one unit, in full: "
   + "each run of 5-minute intervals changed, with the new maximum availability and MW in each band. For a region, a company or everything, a row an "
   + "offer: how many intervals it changed, the first and last, and the largest change in availability. From the trading day of 22 December "
@@ -1853,14 +1853,14 @@ tool("rebids", "Every bid and rebid lodged for a day",
     if (lo && hi && hi < lo) throw new AskError("Give from no later than to; a trading day runs from 04:00 to 03:59 the next morning.");
     const lodged = (t) => (!lo || t >= lo) && (!hi || t.slice(0, 16) <= hi), page = args.page || 1;
     const NOTE = { words: "This shows what each company lodged and the reason it stated, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/bids` };
-    const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: the offer for the trading day; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
+    const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: an offer for the trading day as a whole; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
       category: `the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`, event_time: "as the company gave it", aware_time: "when the company said it became aware, as given", decision_time: "when the company said it decided, as given",
       also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors" };
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
-    const paged = (list, size) => {   // pages by their length, an offer never cut
+    const paged = (list, size, turn = () => {}) => {   // pages by their length, an offer never cut
       const pages = [[]];
       let n = 0;
-      for (const x of list) { const k = size(x); if (n && n + k > REBIDS_PAGE_BYTES) { pages.push([]); n = 0; } pages[pages.length - 1].push(x); n += k; }
+      for (const x of list) { let k = size(x); if (n && n + k > REBIDS_PAGE_BYTES) { pages.push([]); n = 0; turn(); k = size(x); } pages[pages.length - 1].push(x); n += k; }
       checkPage(page, pages.length);
       return [pages[page - 1], { found: list.length, page, pages: pages.length, next_page: page < pages.length ? page + 1 : null }];
     };
@@ -1899,7 +1899,8 @@ tool("rebids", "Every bid and rebid lodged for a day",
         definitions: { ...defs, found: "how many units match, over all pages", offers: "offers lodged for the day, the daily one and every rebid", rebids: "of those, the rebids", by_category: `rebids by the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}` }, ...NOTE };
     }
     const row = ([o, reasons]) => [o[0], o[1], o[2].toLowerCase(), o[3], o[4] == null ? null : reasons[o[4]], Object.fromEntries(o[5].map(([d, n, a, b, mx]) => [d, n ? [n, tradingEnd(a), tradingEnd(b), mx] : [0]])), ...(o[6] ? [o[6]] : [])];
-    const [mine, p] = paged(list.map(row), (x) => JSON.stringify(x).length + 12), used = [...new Set(mine.map((x) => x[1]))].sort();
+    const named = new Set(), cost = (x) => { const n = JSON.stringify(x).length + 12; if (named.has(x[1])) return n; named.add(x[1]); return n + JSON.stringify(units[x[1]]).length + 14; };   // a unit's details come once a page
+    const [mine, p] = paged(list.map(row), cost, () => named.clear()), used = [...new Set(mine.map((x) => x[1]))].sort();
     return { answer: { ...where, ...p, columns: ["lodged", "unit", "kind", "category", "reason", "changed", "also_changed"], offers: mine, units: Object.fromEntries(used.map((u) => [u, units[u]])) },
       definitions: { ...defs, offers: "each offer in the order lodged, its values in the order of columns", changed: `by direction: how many 5-minute intervals it changed, the ends of the first and the last (00:05 to 04:00 are the next morning) and the largest change in maximum availability (MW; null for the day's first offer); [0] where it changed nothing ahead. ${COMPARED}. Ask for the unit to see each interval's MW by band`,
         units: "each unit on this page" }, ...NOTE };

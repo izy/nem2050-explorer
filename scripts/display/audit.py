@@ -17,6 +17,8 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
               out afresh from every price file: exact match, field by field
   long_periods  random periods of two months to fifteen years asked of the live MCP server (whole months from the
               monthly files), against the same periods worked out day by day from the price files: exact match
+  rebids      the newest trading day with rebids is no more than a day behind, and the offers in force worked out from it agree with
+              AEMO's own final bids
   statistics  two random units of every month: their published statistics against the same sums worked out now from
               their bid files and the month's prices, so statistics left behind by a rebuild of the bid files show up
   qed, aer    the summaries against AEMO's quarterly figures, and the monthly price files against the AER's monthly
@@ -626,6 +628,21 @@ def long_ranges(site_bucket, latest: str | None, rng: random.Random, pool, url: 
             "note": "Long periods asked of the live MCP server against the same periods worked out day by day from the price files: an exact match is required."}
 
 
+# ---- every rebid: the newest day on hand, and whether it gives AEMO's own final bids ----
+
+def rebids_check(site_bucket, latest: str) -> dict:
+    """The newest trading day with rebids is at most a day behind the newest day (AEMO's file lands after the first morning run), and
+    the offers in force worked out from it agree with AEMO's final bids (scripts/display/rebids.py)."""
+    from . import rebids
+
+    days = (get_json(site_bucket, "rebids/index.json") or {}).get("trading_days") or []
+    if not days:
+        return {"pass": True, "note": "no rebids on hand yet"}
+    same = (get_json(site_bucket, rebids.CHECKED) or {}).get(days[-1])
+    behind = (date.fromisoformat(latest) - date.fromisoformat(days[-1])).days
+    return {"pass": behind <= 1 and (same is None or same >= rebids.SAME_LEAST), "newest": days[-1], "days": len(days), "same_as_final_bids_pct": same}
+
+
 # ---- unit statistics against the bid files they come from ----
 STATS_FIELDS = ("type", "demand_response", "energy_mwh", "consumed_mwh", "ran_pct", "consumed_pct", "avg_price_received", "avg_price_paid", "revenue")
 
@@ -764,6 +781,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
         rec["checks"]["monthly"] = monthly_check(site_bucket, status.get("latest_day"), mpool)
         rec["checks"]["statistics"] = statistics_check(site_bucket, rng, mpool)
         rec["checks"]["long_periods"] = long_ranges(site_bucket, status.get("latest_day"), rng, mpool, mcp_url, ask)
+    rec["checks"]["rebids"] = rebids_check(site_bucket, latest)
     rec["checks"]["qed"] = qed_check(site_bucket)
     rec["checks"]["aer"] = aer_check(site_bucket)
     rec["pass"] = all(c.get("pass") for c in rec["checks"].values())
