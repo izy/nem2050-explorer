@@ -84,7 +84,7 @@
   const beyondWords = (top, s) => {
     const w = [s.weather && s.weather !== "2011" && "another weather year", s.wind_cap != null && "this wind build pace",
       s.wind_cap != null && s.nuclear && "the first nuclear plants"].filter(Boolean);
-    return `With ${w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0]}, carbon prices above $${top} aren't available yet: they are still being checked.`;
+    return `Our model hasn't been run with ${w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0]} at carbon prices above $${top} a tonne yet, so there's no answer here.`;
   };
   function setOf(s) {
     const noTarget = s.carbon != null;
