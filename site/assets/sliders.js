@@ -247,6 +247,8 @@
       && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables)
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
+  // Whether our model was run in full at this setting, so the figure is a run's own and not an estimate.
+  const ranInFull = (D, s) => Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
 
   // How far the shown cost steps beside a setting (slider_estimate.step_beside). The estimate picks the stored grid with
   // the lowest full cost, but the page shows cost without the carbon payments, which steps where the pick changes. The
@@ -316,7 +318,7 @@
     return { kind: "kind", z: pctOf(Math.max(...need.map((v) => v.worst))) };
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, feasible, weatherFactor, weatherMeasured,
+  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, ranInFull, feasible, weatherFactor, weatherMeasured,
     closeness, tested, stepBeside, carbonBeyond, beyondWords, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
@@ -535,7 +537,7 @@
         : `$${fmt(Math.abs(d), 1)} ${d > 0 ? "more" : "less"} than CSIRO's $${fmt(base, 1)} (${pct > 0 ? "+" : "−"}${fmt(Math.abs(pct), 1)}%)`,
         Math.abs(d) < 0.05 ? "" : d > 0 ? "sl-up" : "sl-down");
       // One line on how the figure was got: a full run at exactly these settings, or the estimate.
-      const exact = Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
+      const exact = ranInFull(D, s);
       el("sl-exact").hidden = !exact;
       el("sl-exact").textContent = "Our model was run in full at these settings.";
       el("sl-how").hidden = exact;
