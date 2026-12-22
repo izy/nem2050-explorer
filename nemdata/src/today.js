@@ -34,6 +34,15 @@ export const blankDay = (d) => ({ date: d, held: { dispatch: none, scada: none }
 export const HALVES = 48;
 export const blankRoof = (d) => ({ date: d, measurement: Object.fromEntries(REGION_KEYS.map((k) => [k, empty(HALVES)])), satellite: Object.fromEntries(REGION_KEYS.map((k) => [k, empty(HALVES)])) });
 export function putRoof(doc, i, d) { for (const k of REGION_KEYS) if (d.regions[k] != null) doc[d.type][k][i] = d.regions[k]; }
+// A region's estimate as a day file gives it: the measurement-based figure, else the satellite one (as the daily build has it).
+// `to` is the end of the newest half hour out so far. A half hour with none is not out yet, or was missed: null, never zero.
+export function roofOf(doc, region) {
+  const a = doc && doc.measurement && doc.measurement[region], b = doc && doc.satellite && doc.satellite[region];
+  if (!a && !b) return null;
+  const mw = empty(HALVES).map((_, i) => r1((a && a[i]) ?? (b && b[i]) ?? null)), last = mw.reduce((x, v, i) => (v != null ? i : x), -1);
+  if (last < 0) return null;
+  return { interval_minutes: 30, first_interval_end: `${doc.date}T00:30`, mw, to: new Date(Date.parse(`${doc.date}T00:00:00Z`) + (last + 1) * 18e5).toISOString().slice(0, 16) };
+}
 
 // Output by fuel for each region from every unit's output, by the live panel's own rules (src/live.js readScada): a load's
 // use, and a two-way unit's output below zero, count as charging. map: {DUID: [region, fuel group, G|L|B]}.
@@ -122,15 +131,16 @@ export function outputMinutes(output, upTo) {
   for (let i = from; i <= upTo; i += 1) if (g[i] != null) n += 1;
   return upTo >= from && n >= 0.75 * (upTo - from + 1) ? 5 : 10;
 }
-export function joinDay(panel, doc, region) {
+export function joinDay(panel, doc, region, roof = null) {
   const o = doc && doc.regions && doc.regions[region];
   if (!o) return panel;
   const p = panel || {}, output = Object.fromEntries(GROUPS.map((g) => [g, over(o.output[g], (p.output || {})[g])]));
   const price = over(o.price, p.price);
   return { region: REGION_ID[region], date: doc.date, time: TIME, interval_minutes: 5, first_interval_end: `${doc.date}T00:05`, ...p,
     price, demand: over(o.demand, p.demand), net_imports: over(o.net_imports, p.net_imports), output, charging: over(o.charging, p.charging),
-    output_minutes: outputMinutes(output, Math.max(0, lastOf(price))), label: "AEMO's dispatch figures, without rooftop solar", units: "MW, except price in $/MWh",
-    source: "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)", credit: CREDIT, updated_at: [p.updated_at, doc.updated_at].filter(Boolean).sort().pop() };
+    output_minutes: outputMinutes(output, Math.max(0, lastOf(price))), rooftop_solar: roof,
+    label: roof ? "AEMO's dispatch figures, and its half-hourly estimate of rooftop solar" : "AEMO's dispatch figures, without rooftop solar", units: "MW, except price in $/MWh",
+    source: `AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)${roof ? ", ROOFTOP_PV ACTUAL (rooftop solar)" : ""}`, credit: CREDIT, updated_at: [p.updated_at, doc.updated_at].filter(Boolean).sort().pop() };
 }
 // ends: { id, from, to }, from the build's index.json, needed only where the panel hasn't started the day's file.
 export function joinLink(panel, doc, link, ends) {
@@ -149,6 +159,8 @@ const parsed = async (env, key) => { const o = await env.SITE.get(key); if (!o) 
 // Whether today is on the panel's figures alone (looked at every 20 seconds), and a day's gathered file (kept 15 seconds).
 export const presentOnly = (env) => remembered("today:present", 20e3, async () => !!(await env.SITE.head(PRESENT)));
 export const gathered = (env, day) => remembered(`today:${day}`, 15e3, () => parsed(env, dayKey(day)));
+// The day's rooftop solar (kept a minute); a fault reading it leaves only rooftop solar out.
+const gatheredRoof = (env, day) => remembered(`roof:${day}`, 60e3, () => parsed(env, roofKey(day))).catch(() => null);
 // The collectors' day, or null while the switch is off, there is none, or anything goes wrong reading it: the panel's then stand.
 async function collectors(env, day) {
   try { return (await presentOnly(env)) ? null : await gathered(env, day); }
@@ -163,7 +175,7 @@ export async function liveDoc(env, key) {
   const [panel, doc] = await Promise.all([parsed(env, key), collectors(env, day)]);
   if (!doc) return panel;
   try {
-    if (kind === "day") return joinDay(panel, doc, name);
+    if (kind === "day") return joinDay(panel, doc, name, roofOf(await gatheredRoof(env, day), name));
     const ends = panel ? null : (((await parsed(env, "index.json")) || {}).links || {})[name];
     return joinLink(panel, doc, name, ends);
   } catch (e) { console.error(JSON.stringify({ today: String((e && e.message) || e), key })); return panel; }
