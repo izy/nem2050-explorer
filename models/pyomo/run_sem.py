@@ -530,9 +530,10 @@ def read_raw_solution(path: Path):
     return status, objective, names, values
 
 
-def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path):
+def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path, after=None):
     """Solve the LP file with an external HiGHS executable (--highs-binary). Same options as the
-    highspy path, through an options file; the log goes to highs.log as usual."""
+    highspy path, through an options file; the log goes to highs.log as usual. after(), if given, is called once
+    the solver has ended, and what it returns comes back last."""
     import re
     import inputs
     binary = args.highs_binary.resolve()
@@ -558,6 +559,7 @@ def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path):
     log = (tmp / "highs.log").read_text(errors="replace") if (tmp / "highs.log").exists() else ""
     m = re.search(r"^Model status\s*:\s*(.+?)\s*$", log, re.M)
     status = m.group(1) if m else f"no model status (rc {rc})"
+    kept = after() if after else None  # the build's data, back only now that the solver has ended
     names, values, objective = [], [], None
     if sol.exists():
         sol_status, objective, names, values = read_raw_solution(sol)
@@ -578,7 +580,111 @@ def _solve_with_binary(args, record, options, lp_path: Path, tmp: Path):
         "max_dual_infeasibility": None,
         "binary_return_code": rc,
     }
-    return status, names, values
+    return status, names, values, kept
+
+
+def _read_inputs(args, record):
+    import inputs
+    t = time.time()
+    sv, param_data, prov = inputs.load_gdx(args.gdx)
+    record["inputs"] = prov
+    if args.test:  # nem2050 change T1: a both-ways test case, applied after the scenario's own data
+        import overrides
+        args.case_def = overrides.get_case(overrides.load(args.tests_file), args.test, args.case)
+        if args.case_def.get("report_only"):
+            raise SystemExit(f"{args.test} {args.case} needs no solve: run {args.case_def['report_only']} on a run's results.csv")
+        if not overrides.run_ready(args.case_def):
+            raise SystemExit(f"{args.test} {args.case} is not run-ready: it needs {args.case_def['requires']}")
+        sv = overrides.apply_scalars(args.case_def, sv)
+        record["test"] = args.case_def  # its "log" (values set per change) is filled in when the data are built
+    record["stages"]["read_inputs"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    return sv, param_data
+
+
+def _build_linopy(args, record, tmp, sv, param_data):
+    """Build the case with the linopy port and write the file the solver reads: its path, the scenario's data, the
+    LP-to-GAMS names of the columns the report reads, and the hourly balance rows to check."""
+    lp_path = tmp / f"{args.scenario}.lp"
+    # The linopy port (models/linopy/sem_linopy.py): the same LP, built with linopy. Its file names
+    # columns x<label> and rows c<label>; rename maps the columns the report reads to GAMS's names.
+    sys.path.insert(0, str(ROOT / "models" / "linopy"))
+    import linopy
+    import sem_linopy
+    record["versions"]["linopy"] = linopy.__version__
+    t = time.time()
+    lmodel, pd_ = sem_linopy.build(sv, param_data, args.scenario, obj_scale=args.obj_scale,
+                                   split_fossil=args.split_fossil, case=args.case_def)
+    record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                 "columns": int(lmodel.nvars), "rows": int(lmodel.ncons)}
+    t = time.time()
+    if args.split_dense is not None:
+        lp_path = write_split(lmodel, lp_path, args, record)
+    else:
+        sem_linopy.write_lp(lmodel, lp_path)
+    record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
+                                    "bytes": lp_path.stat().st_size}
+    t = time.time()
+    rename = dict(sem_linopy.label_names(lmodel, "var", WANTED_FAMILIES))
+    if getattr(args, "keep_solution", False):
+        args._gams_names = {"cols": dict(sem_linopy.label_names(lmodel, "var")),
+                            "rows": dict(sem_linopy.label_names(lmodel, "con", GAMS_DUAL_ROWS))}
+        (tmp / "case-gams.json").write_text(json.dumps(case_inputs_for_gams(args.case_def or {}, pd_, sv), indent=1) + "\n")
+        scale = args.obj_scale
+        (tmp / "solution-lp.json").write_text(json.dumps({
+            "scenario": args.scenario, "model_commit": record.get("model_commit"),
+            "objective_scaled_by": "1/1" if scale == 1 else f"1/{scale:.0e}".replace("e+0", "e").replace("e+", "e"),
+            "case": None if not args.case_def else f"{args.test} {args.case}", "builder": "linopy",
+            "note": "our model's LP (linopy), not one gams-reference exported: column and row names mapped to GAMS's"}, indent=1) + "\n")
+    if args.keep_lp or args.build_only:
+        sem_linopy.write_names(lmodel, lp_path.with_suffix(".names"))
+    balance_rows = _balance_rows(lmodel)
+    del lmodel
+    gc.collect()
+    record["stages"]["names"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    return lp_path, pd_, rename, balance_rows
+
+
+def _build_apart(args, record, tmp) -> Path:
+    """_read_inputs and _build_linopy in a child process that ends, and gives its memory back, before the solve. What
+    the solve needs comes back in build.json; what the report needs waits in build.pkl (_load_build)."""
+    import multiprocessing
+    child = multiprocessing.get_context("fork").Process(target=_build_child, args=(args, record, tmp))
+    child.start()
+    child.join()
+    if child.exitcode != 0:
+        raise SystemExit(f"the build ended with {child.exitcode}")
+    light = json.loads((tmp / "build.json").read_text())
+    (tmp / "build.json").unlink()
+    t0 = record["_t0"]
+    record.clear()
+    record.update(light["record"], _t0=t0)
+    return Path(light["lp_path"])
+
+
+def _build_child(args, record, tmp):
+    import pickle
+    _pdeathsig_kill()
+    sv, param_data = _read_inputs(args, record)
+    lp_path, pd_, rename, balance_rows = _build_linopy(args, record, tmp, sv, param_data)
+    with open(tmp / "build.pkl", "wb") as f:
+        pickle.dump({"sv": sv, "param_data": param_data, "pd_": pd_, "rename": rename, "balance_rows": balance_rows,
+                     "case_def": args.case_def, "gams_names": getattr(args, "_gams_names", None), "test": record.get("test")},
+                    f, protocol=pickle.HIGHEST_PROTOCOL)
+    record["stages"]["hand_over"] = {"peak_mem_mb": round(peak_mb()), "bytes": (tmp / "build.pkl").stat().st_size}
+    (tmp / "build.json").write_text(json.dumps({"lp_path": str(lp_path), "record": record}, default=str))
+
+
+def _load_build(args, record, tmp) -> dict:
+    import pickle
+    with open(tmp / "build.pkl", "rb") as f:
+        b = pickle.load(f)
+    (tmp / "build.pkl").unlink()
+    args.case_def = b["case_def"]
+    if b["gams_names"] is not None:
+        args._gams_names = b["gams_names"]
+    if b["test"] is not None:
+        record["test"] = b["test"]
+    return b
 
 
 def main() -> int:
@@ -693,28 +799,26 @@ def main() -> int:
         record["workflow"] = f"pyomo-{args.solver}"
         return run_solve_stage(args, record, tmp)
 
-    t = time.time()
-    sv, param_data, prov = inputs.load_gdx(args.gdx)
-    record["inputs"] = prov
-    if args.test:  # nem2050 change T1: a both-ways test case, applied after the scenario's own data
-        import overrides
-        args.case_def = overrides.get_case(overrides.load(args.tests_file), args.test, args.case)
-        if args.case_def.get("report_only"):
-            raise SystemExit(f"{args.test} {args.case} needs no solve: run {args.case_def['report_only']} on a run's results.csv")
-        if not overrides.run_ready(args.case_def):
-            raise SystemExit(f"{args.test} {args.case} is not run-ready: it needs {args.case_def['requires']}")
-        sv = overrides.apply_scalars(args.case_def, sv)
-        record["test"] = args.case_def  # its "log" (values set per change) is filled in when the data are built
-    record["stages"]["read_inputs"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+    # With the solver in a process of its own, the inputs and the build are in one too: it ends before the solve
+    # starts, so this process waits out the solve without holding them (about 1.6 GB), and loads what the report needs
+    # afterwards.
+    apart = args.builder == "linopy" and args.highs_binary is not None and not (args.build_only or args.keep_lp)
+    if apart:
+        lp_path = _build_apart(args, record, tmp)
+    else:
+        sv, param_data = _read_inputs(args, record)
     if args.solver != "highs":
         if args.from_lp or args.build_only or args.keep_lp:
             raise SystemExit("--from-lp, --build-only and --keep-lp are for --solver highs: the in-memory paths write no file")
         record["workflow"] = f"pyomo-{args.solver}"
         return run_arrays(args, record, tmp, out, sv, param_data)
 
-    lp_path = tmp / f"{args.scenario}.lp"
+    if not apart:
+        lp_path = tmp / f"{args.scenario}.lp"
     rename = None  # LP name to GAMS name, for the linopy builder's x<label> columns
-    if args.from_lp:
+    if apart:
+        pass
+    elif args.from_lp:
         if args.build_only:
             raise SystemExit("--from-lp and --build-only do not go together")
         # The report needs only the scenario's parameter data, not the Pyomo instance.
@@ -725,42 +829,7 @@ def main() -> int:
     elif getattr(args, "keep_solution", False) and args.builder != "linopy":
         raise SystemExit("--keep-solution needs the linopy builder (it maps the LP's x<label> and c<label> names to GAMS's)")
     elif args.builder == "linopy":
-        # The linopy port (models/linopy/sem_linopy.py): the same LP, built with linopy. Its file names
-        # columns x<label> and rows c<label>; rename maps the columns the report reads to GAMS's names.
-        sys.path.insert(0, str(ROOT / "models" / "linopy"))
-        import linopy
-        import sem_linopy
-        record["versions"]["linopy"] = linopy.__version__
-        t = time.time()
-        lmodel, pd_ = sem_linopy.build(sv, param_data, args.scenario, obj_scale=args.obj_scale,
-                                       split_fossil=args.split_fossil, case=args.case_def)
-        record["stages"]["build"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
-                                     "columns": int(lmodel.nvars), "rows": int(lmodel.ncons)}
-        t = time.time()
-        if args.split_dense is not None:
-            lp_path = write_split(lmodel, lp_path, args, record)
-        else:
-            sem_linopy.write_lp(lmodel, lp_path)
-        record["stages"]["write_lp"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb()),
-                                        "bytes": lp_path.stat().st_size}
-        t = time.time()
-        rename = dict(sem_linopy.label_names(lmodel, "var", WANTED_FAMILIES))
-        if getattr(args, "keep_solution", False):
-            args._gams_names = {"cols": dict(sem_linopy.label_names(lmodel, "var")),
-                                "rows": dict(sem_linopy.label_names(lmodel, "con", GAMS_DUAL_ROWS))}
-            (tmp / "case-gams.json").write_text(json.dumps(case_inputs_for_gams(args.case_def or {}, pd_, sv), indent=1) + "\n")
-            scale = args.obj_scale
-            (tmp / "solution-lp.json").write_text(json.dumps({
-                "scenario": args.scenario, "model_commit": record.get("model_commit"),
-                "objective_scaled_by": "1/1" if scale == 1 else f"1/{scale:.0e}".replace("e+0", "e").replace("e+", "e"),
-                "case": None if not args.case_def else f"{args.test} {args.case}", "builder": "linopy",
-                "note": "our model's LP (linopy), not one gams-reference exported: column and row names mapped to GAMS's"}, indent=1) + "\n")
-        if args.keep_lp or args.build_only:
-            sem_linopy.write_names(lmodel, lp_path.with_suffix(".names"))
-        balance_rows = _balance_rows(lmodel)
-        del lmodel
-        gc.collect()
-        record["stages"]["names"] = {"seconds": round(time.time() - t, 2), "peak_mem_mb": round(peak_mb())}
+        lp_path, pd_, rename, balance_rows = _build_linopy(args, record, tmp, sv, param_data)
     else:
         t = time.time()
         model = sem.build_abstract_model(sv, obj_scale=args.obj_scale, split_fossil=args.split_fossil)
@@ -788,7 +857,10 @@ def main() -> int:
     record["solver"] = {"name": "HiGHS", "options": options}
 
     if args.highs_binary is not None:
-        status, names, values = _solve_with_binary(args, record, options, lp_path, tmp)
+        after = (lambda: _load_build(args, record, tmp)) if apart else None
+        status, names, values, b = _solve_with_binary(args, record, options, lp_path, tmp, after)
+        if apart:
+            sv, param_data, pd_, rename, balance_rows = (b[k] for k in ("sv", "param_data", "pd_", "rename", "balance_rows"))
         if not args.keep_lp:
             lp_path.unlink()
         ok = _judge_lp_answer(args, record, tmp, status, names, values, balance_rows)
