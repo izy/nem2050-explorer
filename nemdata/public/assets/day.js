@@ -59,7 +59,10 @@
     const gaps = gapsOf(d), energy = {};
     for (const [k] of STACK) energy[k] = 0;
     for (let i = 0; i < d.price.length; i += 1) {
-      const m = mixAt(d, i, gaps);
+      // A day of first figures can lack a reading (or have them 10 minutes apart for part of it): the nearest one stands, so that
+      // stretch doesn't weigh less than the rest.
+      const at = !d.first_figures ? i : [i, i - 1, i + 1, i - 2, i + 2].find((k) => k >= 0 && k < d.price.length && mixAt(d, k, gaps));
+      const m = at === undefined ? null : mixAt(d, at, gaps);
       if (m && m.rooftop !== null) for (const [k] of STACK) energy[k] += m[k] / 12;
     }
     const total = Object.values(energy).reduce((a, v) => a + v, 0), pct = {};
