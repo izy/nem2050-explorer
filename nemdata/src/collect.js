@@ -28,7 +28,8 @@
 //      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
 //   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
 //   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
-//      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched.
+//      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched;
+//   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
 // Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
@@ -51,6 +52,9 @@ export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_
 export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
 export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
 export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
+// Before that, back to the first day AEMO's monthly archive doesn't have: from AEMO's weekly bundles, and until a week's is out,
+// from the half-hour files still in its folder.
+export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 48;   // hours; half hours queued from a listing; files of a bundle read in one run
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -109,6 +113,31 @@ export function roofNames(listing) {
     if (!t[iv] || m[0] > t[iv]) t[iv] = m[0];
   }
   return out;
+}
+const WEEK_FILE = "_collect/rooftop-week.zip";
+// The weekly bundles a listing names, oldest first: [the first day in the name, file name]. One holds the half-hour files whose names
+// fall in its seven days, so the half hours ending from 30 minutes before the first day begins.
+export function roofWeeks(listing) {
+  const seen = new Map();
+  for (const m of String(listing).matchAll(/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_(\d{4})(\d{2})(\d{2})\.zip/gi)) seen.set(`${m[1]}-${m[2]}-${m[3]}`, m[0]);
+  return [...seen].sort();
+}
+// `count` files of a zip from the `from`th, as bytes: { files, more }, more being whether there are others after them.
+export async function unzipSome(buffer, from, count) {
+  const b = new Uint8Array(buffer), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
+  let end = b.length - 22;
+  while (end >= 0 && dv.getUint32(end, true) !== 0x06054b50) end -= 1;
+  if (end < 0) throw new Error("not a zip file");
+  const all = dv.getUint16(end + 10, true);
+  for (let n = 0, at = dv.getUint32(end + 16, true); n < Math.min(all, from + count); n += 1, at += 46 + dv.getUint16(at + 28, true) + dv.getUint16(at + 30, true) + dv.getUint16(at + 32, true)) {
+    if (dv.getUint32(at, true) !== 0x02014b50) throw new Error("zip: no central directory");
+    if (n < from) continue;
+    const method = dv.getUint16(at + 10, true), size = dv.getUint32(at + 20, true), local = dv.getUint32(at + 42, true);
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true), data = b.slice(start, start + size);
+    if (method !== 0 && method !== 8) throw new Error(`zip: compression method ${method}`);
+    out.push(method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()));
+  }
+  return { files: out, more: from + count < all };
 }
 // A market notice, as AEMO writes it: its number, when it was made (NEM time), its type, its reference line and its words.
 export function readNotice(text) {
@@ -259,6 +288,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       if (!body) return false;
       const n = roofNames(new TextDecoder().decode(body)), keep = (o) => Object.fromEntries(due.filter((x) => o[x]).map((x) => [x, o[x]]));
       r.files = { measurement: keep(n.measurement), satellite: keep(n.satellite) }; r.looks += 1;
+      await queueEarlier(n);
     }
     for (const iv of missing) {
       for (const type of r.half.includes(iv) ? ["satellite"] : ["measurement", "satellite"]) {
@@ -278,6 +308,62 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
         if (type === "satellite" && !(right && regions.every((x) => d.regions[x] != null))) r.skip = [...r.skip, iv].slice(-ROOF_BACK);   // neither has it all
         break;
       }
+    }
+    return true;
+  }
+  // Rooftop solar for the days before ROOF_FROM. What a half-hour listing (asked for anyway) still names is queued, newest first; the
+  // weekly bundles are looked for every WEEKS_EVERY hours while a half hour is missing. All with requests nothing else wants.
+  async function queueEarlier(names) {
+    const e = (st.earlier = { waiting: null, queue: [], weeks: [], bundles: [], looked: null, skip: [], ...(st.earlier || {}) });
+    if (e.waiting === 0) return;
+    const last = minutesOf(e.until || ROOF_FROM) - 30, missing = [], docs = {};
+    for (let m = last; m >= minutesOf(`${e.from || ROOF_DAYS_FROM}T00:30`); m -= 30) {
+      const iv = intervalOf(m), [d, i] = slotOf(iv);
+      if (!(d in docs)) docs[d] = (await whole(roofKey(d))) || blankRoof(d);
+      if (!e.skip.includes(iv) && Object.values(REGIONS).some((x) => docs[d].measurement[x][Math.floor(i / 6)] == null && docs[d].satellite[x][Math.floor(i / 6)] == null)) missing.push(iv);
+    }
+    e.waiting = missing.length; e.first = missing[missing.length - 1] || null;
+    e.queue = missing.filter((iv) => names.measurement[iv]).slice(0, EARLIER_AT_ONCE).map((iv) => [iv, names.measurement[iv], names.satellite[iv] || null]);
+  }
+  async function earlier() {
+    const e = st.earlier;
+    if (!e || !e.waiting) return true;
+    const keep = async (list) => {   // estimates into their day files, each read and written once
+      const docs = {};
+      for (const d of list) { const [day, i] = slotOf(d.interval); docs[day] = docs[day] || (await whole(roofKey(day))) || blankRoof(day); putRoof(docs[day], Math.floor(i / 6), d); docs[day].updated_at = iso(now); }
+      for (const x of Object.values(docs)) await write(roofKey(x.date), x);
+    };
+    if (left > 0 && !e.bundles.length && (!e.looked || now - Date.parse(e.looked) >= WEEKS_EVERY * 3600e3)) {
+      const body = await ask(ROOF_WEEKS_DIR, "rooftop weeks listing");
+      if (!body) return false;
+      e.looked = iso(now);
+      const from = Date.parse(`${e.first.slice(0, 10)}T00:00:00Z`) - 7 * 864e5;
+      e.bundles = roofWeeks(new TextDecoder().decode(body)).filter(([d]) => !e.weeks.includes(d) && Date.parse(`${d}T00:00:00Z`) >= from);
+    }
+    // A bundle is kept as it came and read a part at a time, WEEK_PART files a run, to stay well inside a run's processing time.
+    if (left > 0 && e.bundles.length && !e.open) {
+      const [d, name] = e.bundles[0], body = await ask(ROOF_WEEKS_DIR + name, "rooftop week");
+      if (!body) return false;
+      await S.put(WEEK_FILE, body); e.open = [d, 0];
+    } else if (e.open) {
+      const [d, at] = e.open, o = await S.get(WEEK_FILE), got = [];
+      if (!o) { e.open = null; return true; }
+      const part = await unzipSome(await o.arrayBuffer(), at, WEEK_PART);
+      for (const f of part.files) { const x = readRoof(f[0] === 0x50 && f[1] === 0x4b ? await unzipFirst(f) : new TextDecoder().decode(f)); if (x.interval && x.type === "measurement" && x.interval >= `${e.from || ROOF_DAYS_FROM}T00:30`) got.push(x); }
+      await keep(got);
+      if (part.more) e.open = [d, at + WEEK_PART];
+      else { e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; await S.delete([WEEK_FILE]); }
+      e.queue = e.queue.filter(([iv]) => !got.some((x) => x.interval === iv));
+      e.waiting = Math.max(1, e.waiting - got.length);   // counted again at the next listing
+    }
+    while (left > 0 && e.queue.length) {
+      const [iv, name, second] = e.queue[0], body = await ask(ROOFTOP_DIR + name, "rooftop, an earlier day");
+      if (!body) return false;
+      e.queue.shift();
+      const d = readRoof(await unzipFirst(body)), whole_ = d.interval === iv && Object.values(REGIONS).every((x) => d.regions[x] != null);
+      if (d.interval === iv) { await keep([d]); e.waiting = Math.max(1, e.waiting - 1); }
+      if (whole_) continue;
+      if (second && name !== second) e.queue.unshift([iv, second, second]); else e.skip = [...e.skip, iv];   // neither has it all
     }
     return true;
   }
@@ -347,6 +433,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     }
     for (const d of Object.keys(st.morning).sort().slice(0, -KEEP_DAYS)) delete st.morning[d];
   }
+  if (!(await earlier())) return done("ended early: a request failed");
   return done();
 }
 
@@ -417,7 +504,7 @@ export async function collectHealth(env) {
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
     // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
-    rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip } : null,
+    rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip, earlier: s.earlier ? { waiting: s.earlier.waiting, first: s.earlier.first || null, weeks: s.earlier.weeks } : null } : null,
     notices: s.notices ? { newest: s.notices.newest || null, looked: s.notices.looked, waiting: s.notices.queue.length, unread: (s.notices.unread || []).length } : null,
     gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
