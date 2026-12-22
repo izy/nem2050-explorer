@@ -488,7 +488,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "record.json"), "w") as fh:
         json.dump(rec, fh, indent=1, default=str)
-    extra = sorted(k for k in site_bucket.list("") if not build.SITE_KEYS.match(k))
+    extra = build.unexpected(site_bucket.list(""))
     if extra:
         raise SystemExit(f"the public bucket holds {len(extra)} file(s) the builds don't make: {extra[:10]}")
     return rec

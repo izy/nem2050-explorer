@@ -129,6 +129,15 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
                        r"|audit/(?:latest|\d{4}-\d{2}-\d{2})\.json"
                        r"|index\.json|status\.json|version\.json)$")
+# The collectors' own files (nemdata/src/collect.js), written by the data site's Worker beside the builds' and served to no
+# one: the data route refuses a name that starts with an underscore.
+COLLECTED = "_collect/"
+
+
+def unexpected(keys) -> list[str]:
+    """The files in the public bucket that neither the builds nor the data site's timers make."""
+    return sorted(k for k in keys if not SITE_KEYS.match(k) and not k.startswith(COLLECTED))
+
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 WITHHELD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "display", "withheld.txt")
 TIME_NOTE = "NEM time (AEST, no daylight saving)"
@@ -1019,7 +1028,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     image = day_image(site_bucket, status["latest_day"])
     summaries = summaries_for(read_bucket, site_bucket, store_dir, months, now)
 
-    extra = sorted(k for k in site_bucket.list("") if not SITE_KEYS.match(k))
+    extra = unexpected(site_bucket.list(""))
     record = {"built_at": built_at, "months": months, "raw_files": len(keys), "raw_bytes": sum(keys.values()),
               "days_written": counts["day"], "written": counts, "bytes_written": sum(len(b) for b in blobs.values()),
               "skipped": skipped_all, "latest_day": status["latest_day"], "days_on_hand": len(on_hand), "monthly": monthly,

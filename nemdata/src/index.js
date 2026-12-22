@@ -1,6 +1,6 @@
 // The data site's Worker, at nemdata.gencost2050.au. The pages are the static files in public/.
 // This code answers four kinds of address itself:
-//   /health      a small "ok" answer for checks;
+//   /health      a small "ok" answer for checks (/health/collect: how the collectors' last run went, no figures);
 //   /data/...    the ready-made data files, read from the public bucket once it is bound as SITE;
 //   /mcp         the MCP server for AI tools (src/mcp.js), answering from the same files;
 //   /log/chart   Make a chart's record of a question (src/log.js);
@@ -38,6 +38,7 @@
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
+import { COLLECT_CRON, collect, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
@@ -186,7 +187,7 @@ async function serveLive(request, env, head) {
 // The alerts the outside check reads every 10 minutes (scripts/monitor.py, which opens a GitHub issue for each one that
 // fires, so the repository owner gets an email): each a kind, a plain sentence and the page to look at, never an address. Worked out from
 // the private log at most once a minute in each Worker instance.
-export const ALERTS_PATH = "/health/alerts";
+export const ALERTS_PATH = "/health/alerts", COLLECT_HEALTH = "/health/collect";
 let alertMemo = null;
 async function serveAlerts(request, env, now = Date.now()) {
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
@@ -234,9 +235,12 @@ function sized(res) {
   return { res: new Response(a, { status: res.status, statusText: res.statusText, headers: res.headers }), size };
 }
 
-function health(request) {
+async function health(request, env, pathname) {
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
-  const body = JSON.stringify({ ok: true, site: "nemdata" }) + "\n";
+  if (pathname === COLLECT_HEALTH && env.SCRAPE && !(await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" })).success) {
+    return plain(429, "Too many requests: please wait a minute.\n", { "Retry-After": "60" });
+  }
+  const body = JSON.stringify(pathname === COLLECT_HEALTH && env.SITE ? await collectHealth(env) : { ok: true, site: "nemdata" }) + "\n";
   return new Response(request.method === "HEAD" ? null : body, {
     headers: { ...COMMON, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
@@ -260,7 +264,7 @@ export function count(env, route, path, status, what = "", parts = {}) {
 
 // Which kind of address a path is, for the records.
 export function routeOf(pathname) {
-  if (pathname === "/health") return "health";
+  if (pathname === "/health" || pathname === COLLECT_HEALTH) return "health";
   if (pathname === ALERT_EMAIL_PATH) return "alertmail";
   if (pathname === ALERTS_PATH) return "alerts";
   if (pathname === "/data" || pathname.startsWith("/data/")) return "data";
@@ -277,6 +281,11 @@ export default {
   // after 3 am NEM time also deletes log rows older than 12 months.
   async scheduled(event, env, ctx) {
     if (isDev(env)) return;  // the development site never collects data (it has no timers either)
+    // The collectors' own timer (src/collect.js): a run apart from the panel's and everything below.
+    if (event.cron === COLLECT_CRON) {
+      ctx.waitUntil(collect(env, event.scheduledTime).catch((e) => cronFailed(env, "collect", e, event.scheduledTime)));
+      return;
+    }
     const t = new Date(event.scheduledTime + 10 * 3600e3);
     const jobs = [["tick", () => tick(env, event.scheduledTime)]];
     if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) jobs.push(["prune", () => prune(env, event.scheduledTime)]);
@@ -307,7 +316,7 @@ async function handle(request, env, ctx, started) {
     env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
   }
   let res;
-  if (route === "health") res = health(request);
+  if (route === "health") res = await health(request, env, pathname);
   else if (route === "alerts") res = await serveAlerts(request, env);
   else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev });
   else if (route === "data") res = await serveData(request, env, pathname, ctx);
