@@ -359,6 +359,7 @@ class EarlyDay(unittest.TestCase):
     def test_every_generator_counts_where_the_collectors_hold_the_day(self):
         """AEMO's next-morning report has only the units it dispatches; the collectors' files have every unit."""
         import duckdb
+        from unittest import mock
 
         def early(t, held=288, drop="WIND1"):
             raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
@@ -394,6 +395,8 @@ class EarlyDay(unittest.TestCase):
         self.assertLess(sum(part["nsw"]["output"].get("wind", [0.0])), 1, "the report's, where the collectors lack an interval")
         self.assertEqual((whole["nsw"]["provisional"], whole["nsw"]["provisional_note"], part["nsw"]["provisional_note"]), (True, build.WHOLE_UNITS_NOTE, build.PROVISIONAL_NOTE))
         self.assertEqual(year, final_year, "the yearly file follows")
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(build, "collected_units", side_effect=KeyError("held")):
+            self.assertEqual(early(t)[0]["nsw"]["provisional_note"], build.PROVISIONAL_NOTE, "a fault there leaves the day as the report has it")
 
 
 class BeforeFiveMinuteSettlement(unittest.TestCase):
