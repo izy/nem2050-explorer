@@ -30,6 +30,9 @@ for (let i = 0; i < UP; i += 1) {
   items.push({ kind: "dispatch", d: { interval: iv, links: {}, constraints: [], regions: Object.fromEntries(RE.map((r) => [r, { price: 50, demand: 1, net_imports: 0, services: SERVICES.map((_, n) => (i === 10 && n === 4 ? 299.004 : n + (r === "sa" ? 0.5 : 0))) }])) } });
 }
 await T.gather({ read: async (k) => objects[k] || null, write: async (k, v) => { objects[k] = v; }, map, services: SERVICES, stamp: "2026-12-22T23:03:00Z" }, items);
+const note = (id, day, at, type, text) => ({ id, created: `${day}T${at}`, type, type_words: "w", reference: `ref ${id}`, text, file: "NEMITWEB1_X" });
+objects[T.noticesKey("2026-12-22")] = { date: "2026-12-22", updated_at: "u", notices: [note(1, "2026-12-22", "20:30:00", "RESERVE NOTICE", "Lack of reserve in SA1"), note(2, "2026-12-22", "20:31:00", "PRICES UNCHANGED", "x")] };
+objects[T.noticesKey(D)] = { date: D, updated_at: "u", notices: Array.from({ length: 40 }, (_, i) => note(10 + i, D, `08:${String(i).padStart(2, "0")}:00`, "RECLASSIFY CONTINGENCY", `Victoria ${"y".repeat(1900)}`)) };
 const env = { SITE: { async get(k) { return k in objects ? { text: async () => JSON.stringify(objects[k]), body: JSON.stringify(objects[k]) } : null; }, async head(k) { return k in objects ? {} : null; } } };
 const get = async (p) => { const r = await serveData(new Request(`https://nemdata.test/data/${p}`), env, `/data/${p}`, null, now); const t = await r.text(); return { status: r.status, cache: r.headers.get("Cache-Control"), j: t[0] === "{" ? JSON.parse(t) : t, n: t.length }; };
 let id = 0;
@@ -40,6 +43,8 @@ out.none = [(await get("live/units/sa/2026-12-24.json")).status, (await get("liv
 out.er = await call("unit_output", { station: "eraring" }); out.one = await call("unit_output", { unit: "hpr1" }); out.tiny = await call("unit_output", { unit: "tiny" }); out.pump = await call("unit_output", { unit: "PUMP1" });
 out.torr = await call("unit_output", { station: "Torrens" }); out.torrLast = await call("unit_output", { station: "Torrens", page: out.torr.answer.pages });
 out.fp = await call("frequency_prices", {}); out.fp3 = await call("frequency_prices", { page: 3 }); out.fsa = await call("frequency_prices", { region: "SA" });
+out.notices = await call("market_notices", {}); out.notices2 = await call("market_notices", { page: 2 }); out.sa1 = await call("market_notices", { about: "sa1" }); out.one22 = await call("market_notices", { from: "2026-12-22", to: "2026-12-22" });
+out.nfile = await get("live/notices/2026-12-22.json"); out.nerr = [(await call("market_notices", { from: "2026-12-01", to: "2026-12-10" })).error, (await call("market_notices", { page: 9 })).error];
 out.err = [];
 for (const [n, a] of [["unit_output", {}], ["unit_output", { unit: "NOPE" }], ["unit_output", { unit: "OLD1" }], ["unit_output", { unit: "ER01", date: "2026-12-01" }], ["unit_output", { unit: "ER01", date: "2026-12-25" }], ["frequency_prices", { date: "2026-12-22" }], ["frequency_prices", { page: 4 }], ["unit_output", { unit: "ER01", date: "yesterday" }]]) out.err.push((await call(n, a)).error);
 process.stdout.write(JSON.stringify(out));
@@ -101,9 +106,21 @@ class Recent(unittest.TestCase):
         self.assertEqual(([d["region"] for d in self.r["fp3"]["answer"]["days"]], self.r["fp3"]["answer"]["next_page"]), (["Victoria"], None))
         self.assertEqual(self.r["fsa"]["answer"]["days"][0]["average"]["lower_regulation"], 9.5)
 
+    def test_market_notices(self):
+        a, b = self.r["notices"]["answer"], self.r["notices2"]["answer"]
+        self.assertEqual((a["from"], a["to"], a["found"], a["pages"], a["next_page"], b["next_page"]), ("2026-12-22", "2026-12-23", 42, 2, 2, None))
+        self.assertEqual((a["notices"][0]["id"], b["notices"][-1]["id"], len(a["notices"]) + len(b["notices"])), (49, 1, 42), "newest first, none lost between pages")
+        self.assertLess(len(json.dumps(self.r["notices"])), 60000)
+        self.assertEqual([x["id"] for x in self.r["sa1"]["answer"]["notices"]], [1])
+        self.assertEqual([x["id"] for x in self.r["one22"]["answer"]["notices"]], [2, 1])
+        f = self.r["nfile"]["j"]
+        self.assertEqual((f["notices"][0], "file" in f["notices"][0]), ({"id": 1, "created": "2026-12-22T20:30:00", "type": "RESERVE NOTICE", "type_words": "w", "reference": "ref 1", "text": "Lack of reserve in SA1"}, False))
+        self.assertIn("from 2026-12-22", self.r["nerr"][0])
+        self.assertIn("page 1 to 2", self.r["nerr"][1])
+
     def test_what_cant_be_answered_says_why(self):
         e = self.r["err"]
-        for got, want in zip(e, ("Give a unit code", "No bids on hand for a unit", "no output for", "go back to 2026-12-22", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
+        for got, want in zip(e, ("Give a unit code", 'no unit with the code "NOPE"', 'no unit with the code "OLD1"', "go back to 2026-12-22", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
             self.assertIn(want, got)
 
 
