@@ -168,7 +168,7 @@ out.cases = job.cases.map((q) => {
     const e = A.estSetting(r.settings, C);
     const est = SE.estimateReported(D, e);
     res.answer = a; res.direct = est.reported / D.base_reported;
-    res.sure = A.howSure(C, r.settings);
+    res.sure = A.howSure(SE, C, r.settings);
     res.ways = A.bothWays(SE, C, r.settings).map((w) => ({ key: w.key, value: w.value, other: w.other.map((o) => ({ value: o.value, end: !!o.end })) }));
   }
   return res;
