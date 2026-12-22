@@ -56,6 +56,12 @@ const quiet = await src.alerts(env, now);
 for (let i = 0; i < 30; i += 1) row(10, "198.51.100." + i, "Somewhere", 1, "Mozilla/5.0", "data", "/data/x.json", { status: 500, outcome: "error" });
 for (let i = 0; i < 12; i += 1) row(9, "44.1.1.1", "Amazon", 14618, "Cursor/1.0.0", "mcp", "/mcp", { tool: "prices", outcome: "tool_error" });
 for (let i = 0; i < 700; i += 1) row(5, "151.101.2." + (i % 250), "Fastly, Inc.", 394192, "curl/8.14.1", "data", "/data/bids/z" + i + ".json");
+const ordinary = (await src.alerts(env, now)).map((a) => a.kind);
+const more = (n) => db.prepare("INSERT INTO requests (ts, ip, network, asn, user_agent, route, path, status, outcome) WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?) "
+  + "SELECT ?, '151.101.2.9', 'Fastly, Inc.', 394192, 'curl/8.14.1', 'data', '/data/bids/y.json', 200, 'answered' FROM k").run(n, at(5));
+more(49999 - 702);  // 702 so far: the burst above and its two requests in the quiet log
+const under = (await src.alerts(env, now)).map((a) => a.kind);
+more(1);
 // Our own burst never alerts.
 for (let i = 0; i < 900; i += 1) row(5, "34.1.1.1", "Anthropic, PBC", 396982, "HeadlessChrome", "page", "/", { test: 1, status: 500, outcome: "error" });
 db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999)").run();
@@ -105,7 +111,7 @@ logged.length = 0; waits.length = 0;
 await worker.scheduled({ scheduledTime: now + 7 * 60e3 }, { LOG: LOGW, SITE: { get: async () => boom("tick"), head: async () => boom("tick") } }, ctx);
 await Promise.all(waits);
 const cronRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
-process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
+process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, ordinary, under, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
   alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, crashed, crashRows, cronRows, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
 """
 
@@ -157,12 +163,14 @@ class Sources(unittest.TestCase):
 
     def test_alerts(self):
         self.assertEqual(self.r["quiet"], [])
+        self.assertEqual((self.r["ordinary"], self.r["under"]), (["errors", "tool_errors"], ["errors", "tool_errors"]), "700 or 49,999 requests in an hour from one source is ordinary downloading")
         kinds = [a["kind"] for a in self.r["loud"]]
         self.assertEqual(kinds, ["errors", "tool_errors", "hot_source", "exceptions", "ai_spend"])
         for a in self.r["loud"]:
             self.assertEqual(a["page"], "https://nemdata.gencost2050.au/admin/usage")
             self.assertNotRegex(a["text"], r"\d+\.\d+\.\d+\.\d+", "never an address")
         self.assertIn("30 in the last hour", self.r["loud"][0]["text"], "our own 900 errors left out")
+        self.assertIn("50,000 requests in the last hour", self.r["loud"][2]["text"])
         self.assertIn("US$5.20", self.r["loud"][4]["text"])
         self.assertIn("failed 1 time in the last hour", self.r["loud"][3]["text"], "ours counted, the development site's left out")
 

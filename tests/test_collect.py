@@ -107,7 +107,15 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": status };
   for (let m = 30; m <= 60; m += 5) if (m !== 45) { const iv = m < 60 ? `2026-12-18T08:${m}` : "2026-12-18T09:00"; files[C.keyFor("dispatch", iv)] = "{}"; files[C.keyFor("scada", iv)] = "{}"; }
   const r = await run(files);
-  out.gaps = { ...show(r), left: r.st.gaps, filled: r.B.m.has(C.keyFor("dispatch", "2026-12-18T08:45")) };
+  out.gaps = { ...show(r), left: r.st.gaps, filled: r.B.m.has(C.keyFor("dispatch", "2026-12-18T08:45")), newest: r.st.last };
+  // The next run, before AEMO has published anything newer: the unit output gap is filled, and the newest files aren't fetched again.
+  const calls = [], now = T0 + 300e3;
+  r.B.m.set("live/status.json", JSON.stringify(live(now - 40e3)));
+  const next = await C.collect({ SITE: r.B }, now, nemweb({}, calls), nopause);
+  const calls2 = [], later = T0 + 600e3;
+  r.B.m.set("live/status.json", JSON.stringify(live(later - 40e3)));
+  await C.collect({ SITE: r.B }, later, nemweb({}, calls2), nopause);
+  out.afterGaps = { calls: calls.map((c) => c[0]), newest: next.last, again: calls2.map((c) => c[0]) };
 }
 {
   // The Worker: the collectors' timer runs only them, the panel's never runs them; the health line; the files are never served.
@@ -200,6 +208,12 @@ class Collectors(unittest.TestCase):
                          "a look for a newer unit output file, then the listing that names the dispatch gap, then its file")
         self.assertTrue(g["filled"])
         self.assertEqual(g["left"], {"dispatch": [], "scada": ["2026-12-18T08:45"]}, "the unit output file on the next run")
+        a = self.r["afterGaps"]
+        self.assertIn("Dispatch_SCADA/" + name("DISPATCHSCADA", "202612180845"), a["calls"])
+        for newest in (g["newest"], a["newest"]):
+            self.assertEqual({k: v["interval"] for k, v in newest.items()}, {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"}, "a filled gap is never the newest")
+        for calls in (a["calls"], a["again"]):
+            self.assertFalse([c for c in calls if c.endswith("202612180905_0000000501234567.zip")], "a file already held isn't fetched again")
 
     def test_its_own_timer_and_nothing_served(self):
         self.assertEqual(self.r["timer"], {"jobs": 1, "puts": ["_collect/status.json"]}, "not the panel's run, the log's or the summary's")

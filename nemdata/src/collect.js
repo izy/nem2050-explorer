@@ -121,7 +121,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (d.interval) {
       const key = keyFor(kind, d.interval), day = key.split("/")[2];
       await write(key, { ...d, file: name, read_at: iso(now) });
-      st.last[kind] = { file: name, interval: d.interval, at: iso(now) };
+      if (!st.last[kind] || d.interval > st.last[kind].interval) st.last[kind] = { file: name, interval: d.interval, at: iso(now) };  // a filled gap is never the newest
       const h = (st.held[day] = st.held[day] || { dispatch: 0, scada: 0 });
       h[kind] += 1;
     }
