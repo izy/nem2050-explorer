@@ -103,6 +103,45 @@ class OneDay(unittest.TestCase):
         self.one(site, [b, a])
         self.same(whole, site)
 
+    def test_which_days_are_new(self):
+        """The days just in: one the site lacks, one shown from the early report whose full records have come, one whose
+        interconnectors have; and none once they are built."""
+        today = datetime(2026, 11, 19, 22, 0, tzinfo=timezone.utc)   # 8 am on the 20th, NEM time
+        site = self.build("site")
+        self.assertEqual(build.new_days(self.raw, site, today), [], "a day only in the month's archive isn't new")
+        new = another_day(self.raw.root, 3, 30.0)
+        folder = lambda t: os.path.join(self.raw.root, "parquet", t, "version=1", "month=2026-11")  # noqa: E731
+        for t in ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA"):
+            os.rename(os.path.join(folder(t), f"day-{new}__x.parquet"), os.path.join(folder(t), f"day-{new}__provisional__x.parquet"))
+        flows = os.path.join(folder("DISPATCHINTERCONNECTORRES"), f"day-{new}__x.parquet")
+        os.rename(flows, flows + ".later")
+        self.assertEqual(build.new_days(self.raw, site, today), [new], "AEMO's next-morning report")
+        self.one(site, [new])
+        self.assertTrue(json.loads(site.get_bytes(f"day/nsw/{new}.json"))["provisional"])
+        self.assertEqual(build.new_days(self.raw, site, today), [], "the same files again change nothing")
+        os.rename(flows + ".later", flows)
+        self.assertEqual(build.new_days(self.raw, site, today), [new], "its interconnectors")
+        self.one(site, [new])
+        self.assertEqual(build.new_days(self.raw, site, today), [])
+        for t in ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA"):
+            os.rename(os.path.join(folder(t), f"day-{new}__provisional__x.parquet"), os.path.join(folder(t), f"day-{new}__x.parquet"))
+        self.assertEqual(build.new_days(self.raw, site, today), [new], "AEMO's full records")
+        self.one(site, [new])
+        self.assertFalse(json.loads(site.get_bytes(f"day/nsw/{new}.json"))["provisional"])
+        self.assertEqual(build.new_days(self.raw, site, today), [])
+        self.assertEqual(build.new_days(self.raw, site, datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc)), [], "not looked for after a week")
+
+    def test_the_morning_runs_build_the_new_day_first(self):
+        """The workflow: the new day on its own straight after the update, then the full build, which doesn't wait on its success."""
+        import re
+        daily = (ROOT / ".github/workflows/aemo-daily.yml").read_text(encoding="utf-8")
+        job = lambda n: re.search(rf"\n  {n}:\n(.*?)(?=\n  [a-z]+:\n|\Z)", daily, re.S).group(1)  # noqa: E731
+        self.assertRegex(job("newday"), r"uses: \./\.github/workflows/display-build\.yml\n    with:\n      days: new\n    secrets: inherit")
+        self.assertIn("needs: [gate, update, newday]", job("display"))
+        self.assertIn("!cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0'", job("display"))
+        self.assertNotIn("inputs.early", job("newday") + job("display"), "the 4:31 run too")
+        self.assertIn('${DAYS:+--days "$DAYS"}', (ROOT / ".github/workflows/display-build.yml").read_text(encoding="utf-8"))
+
     def test_only_the_days_own_raw_files_are_read(self):
         another_day(self.raw.root, 2, 20.0)
         new = another_day(self.raw.root, 3, 30.0)
