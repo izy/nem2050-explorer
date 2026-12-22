@@ -111,7 +111,10 @@
       }
       const target = file.target[i], price = prices.price[i];
       const tp = before5 && prices.trading_price ? prices.trading_price[Math.floor(i / 6)] : price;
-      if (target != null && tp != null) { revenue += (target * tp) / 12; any = true; }
+      // A target is for its interval's end, so revenue uses the mean of the target before it and its own (its own
+      // alone for the month's first interval), as the statistics do (scripts/display/stats.py, across).
+      const before = i > 0 && file.target[i - 1] != null ? file.target[i - 1] : target;
+      if (target != null && tp != null) { revenue += ((before + target) / 2) * tp / 12; any = true; }
       out.push({ ...row, target, price, revenue: any ? revenue : null });
     }
     return out;
