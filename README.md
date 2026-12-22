@@ -1,8 +1,13 @@
 # NEM 2050 scenario explorer
 
-An independent, open replication of the 2050 electricity-system modelling in CSIRO's GenCost report, with tests of its assumptions and a public scenario explorer.
+An open replication of the 2050 electricity-system modelling in CSIRO's GenCost report, with tests of its assumptions, and a public record of the National Electricity Market (NEM) built from AEMO's data.
 
-**Status:** our copy of CSIRO's model reproduces its thirteen published 2050 scenarios. Assumption tests are under way, and the public website is in [`site/`](site/).
+- **[gencost2050.au](https://gencost2050.au)**: CSIRO's 2050 answer, and how each assumption moves it. Change the settings with sliders, or type a question.
+- **[nemdata.gencost2050.au](https://nemdata.gencost2050.au)**: prices, generation, bids and flows from AEMO's records, back to 2009. [Data for developers](https://nemdata.gencost2050.au/developers) lists the open files and the connection for AI tools.
+
+This is one person's project, built with AI tools. It is checked against CSIRO's and AEMO's published figures, and it isn't peer-reviewed. If you find a mistake, please use the address on the [corrections page](https://nemdata.gencost2050.au/corrections), or open an issue here.
+
+**Status:** our copy of CSIRO's model reproduces its thirteen published 2050 scenarios. Both sites are live, and assumption tests continue.
 
 ## What this project does
 
@@ -27,13 +32,12 @@ Run HiGHS (highspy) with jemalloc as the memory allocator; the Dockerfile instal
 
 CSIRO's model files are not stored here. [data/sem/README.md](data/sem/README.md) explains how to download them and which version matches which GenCost report.
 
-## Website
+## Websites
 
-[`site/`](site/) is the public website: one static page that reads `site/data/site.json`. No framework and no build step on the host.
-
-- `python3 scripts/build_site.py` rebuilds `site/data/site.json` from the page's words and settings ([`data/site/content.json`](data/site/content.json)), CSIRO's published results ([`data/targets/`](data/targets/)) and our stored runs ([`data/runs/`](data/runs/)). `tests/test_site.py` fails if the committed file is stale.
-- To look at it locally: `cd site && python3 -m http.server`, then open http://localhost:8000.
-- Hosting: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](wrangler.jsonc). Cloudflare's Git integration deploys on every push to `main`, so merging is the only way to deploy.
+- [`site/`](site/) is gencost2050.au: static pages that read the files in `site/data/`. `python3 scripts/build_site.py` rebuilds `site/data/site.json` from the page's words and settings ([`data/site/content.json`](data/site/content.json)), CSIRO's published results ([`data/targets/`](data/targets/)) and our stored runs ([`data/runs/`](data/runs/)). `tests/test_site.py` fails if the committed file is stale.
+- [`nemdata/`](nemdata/) is nemdata.gencost2050.au: its pages, and the Worker that serves the data files and the AI connection. [`scripts/aemo/`](scripts/aemo/) collects AEMO's data and [`scripts/display/`](scripts/display/) builds the files.
+- To look at the first site locally: `cd site && python3 -m http.server`, then open http://localhost:8000.
+- Hosting: Cloudflare Workers. Changes land on the `dev` branch, which builds the development sites, and reach the public sites when `dev` is released to `main`.
 
 ## Independence and attribution
 
