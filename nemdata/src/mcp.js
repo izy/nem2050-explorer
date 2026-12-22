@@ -65,6 +65,9 @@ export const RELEASES = [
   ["1.12.5", "2026-12-22", "Definitions say that hydro includes pumped hydro's generation, that prices are rounded to the cent (so 0 can be a small amount above or below $0), and that an interconnector's limits are AEMO's as recorded, in a few intervals far more than the link could carry"],
   ["1.13.0", "2026-12-22", "The newest whole day is on hand from midnight: prices, price_spikes, day_on_the_grid, fuel_mix, power_flows and interconnector_flows use AEMO's first figures for a day until its final ones are in, and data_version names those days (days_with_first_figures)"],
   ["1.13.1", "2026-12-22", "Wording: output (each fuel, and charging) is AEMO's reading at the start of each 5-minute interval, and dispatch targets are for its end; no figure changed"],
+  ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
+  ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
+  ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -94,6 +97,7 @@ const COMMON = { "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, 
 // ---- small helpers ----
 const r1 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 100) / 100);
+const r3 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 1000) / 1000);
 const sum = (a) => a.reduce((s, v) => s + (v || 0), 0);
 
 // One day of a price file as whole numbers: the weighted price in cents times the energy in tenths of a MWh, the
@@ -309,6 +313,8 @@ function checkArguments(t, args) {
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
 const CHECK = {
   interconnector_flows: (a) => { if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
+  fuel_revenue: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
+  emissions: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   price_spikes: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
@@ -989,6 +995,238 @@ tool("fuel_mix", "Fuel mix over a period",
         whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
         whole_period_note: "why the whole period isn't added up in this answer" },
       page: `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`,
+    };
+  });
+
+// A period's days, from the first the figures start on to the newest complete one, and its bounds.
+async function periodDays(env, args, seen, first) {
+  let from = args.from, to = args.to || args.from;
+  if (isMonth(from)) from = `${from}-01`;
+  if (isMonth(to)) to = lastOfMonth(to);
+  if (!isDay(from) || !isDay(to) || from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+  if (daysBetween(from, to) > 7320) throw new AskError("Ask for at most 20 years at a time.");
+  const st = await read(env, "status.json", seen);
+  const newest = st && st.latest_day, dates = [];
+  for (let d = from < first ? first : from, hi = newest && to > newest ? newest : to; d <= hi; d = addDays(d, 1)) dates.push(d);
+  return { from, to, newest, dates };
+}
+const checkPage = (page, pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); };
+const PAGE_DEFS = {
+  regions: "the regions asked, in the usual order", from: "first day of the whole answer", to: "last day of the whole answer",
+  page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
+};
+export const YEAR_FILES = 25;  // yearly files a page of rows, or a whole period, reads at most
+
+// Daily or monthly rows, and each region's whole period, from yearly files: file(region, year) is a file's key, dayOf(doc, i)
+// one day of it (with its date) or null, and roll(list, label, regionName, wholeNem) a row from a list of days.
+async function yearlyRows(env, seen, { regs, dates, byDay, page, rowsPerPage, file, dayOf, roll }) {
+  const all = regs.length === 5, sets = regs.length + (all ? 1 : 0);
+  const keys = byDay ? dates : monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7));
+  const per = byDay ? Math.max(1, Math.floor(rowsPerPage / sets))
+    : Math.max(1, Math.min(Math.floor(rowsPerPage / sets), 12 * (Math.floor(YEAR_FILES / regs.length) - 1)));
+  const pages = Math.max(1, Math.ceil(keys.length / per));
+  checkPage(page, pages);
+  const mine = keys.slice((page - 1) * per, page * per), end = dates[dates.length - 1], lastKey = mine[mine.length - 1];
+  const a = byDay ? mine[0] : (`${mine[0]}-01` < dates[0] ? dates[0] : `${mine[0]}-01`);
+  const b = byDay ? lastKey : (lastOfMonth(lastKey) > end ? end : lastOfMonth(lastKey));
+  const years = (x, y) => { const o = []; for (let v = +x.slice(0, 4); v <= +y.slice(0, 4); v++) o.push(v); return o; };
+  const withWhole = regs.length * years(dates[0], end).length <= YEAR_FILES;
+  const wanted = new Set([...years(a, b), ...(withWhole ? years(dates[0], end) : [])]);
+  const docs = {};
+  await Promise.all(regs.flatMap((r) => [...wanted].map(async (y) => { docs[`${r}/${y}`] = await read(env, file(r, y), seen); })));
+  const daysOf = (r, x, y) => years(x, y).flatMap((v) => {
+    const doc = docs[`${r}/${v}`];
+    return doc && doc.dates ? doc.dates.flatMap((d, i) => { const one = d >= x && d <= y ? dayOf(doc, i) : null; return one ? [one] : []; }) : [];
+  });
+  const group = (list) => { const g = new Map(); list.forEach((x) => { const k = byDay ? x.date : x.date.slice(0, 7); if (!g.has(k)) g.set(k, []); g.get(k).push(x); }); return g; };
+  const rows = [], whole = [], pageDays = regs.map((r) => daysOf(r, a, b));
+  regs.forEach((r, k) => group(pageDays[k]).forEach((list, g) => rows.push(roll(list, g, REGIONS[r], false))));
+  if (all) group(pageDays.flat()).forEach((list, g) => rows.push(roll(list, g, "the NEM", true)));
+  if (withWhole) {
+    const w = regs.map((r) => daysOf(r, dates[0], end));
+    regs.forEach((r, k) => { if (w[k].length) whole.push(roll(w[k], "whole period", REGIONS[r], false)); });
+    if (all && w.flat().length) whole.push(roll(w.flat(), "whole period", "the NEM", true));
+  }
+  const order = Object.fromEntries([...regs.map((r) => REGIONS[r]), "the NEM"].map((n, i) => [n, i]));
+  rows.sort((x, y) => (x.period < y.period ? -1 : x.period > y.period ? 1 : order[x.region] - order[y.region]));
+  return { rows, pages, whole: withWhole ? whole : null,
+    note: withWhole ? null : `The whole period isn't added up for ${regs.length} regions over ${years(dates[0], end).length} years in one answer: add up the rows, or ask fewer regions or years.` };
+}
+
+export const REVENUE_REGION_DAYS_PER_PAGE = 1;  // region-days of 5-minute rows a page holds (about 50 KB)
+export const REVENUE_ROWS_PER_PAGE = 100;       // daily or monthly rows a page holds
+const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
+const REVENUE_METHOD = "an estimate of what each fuel earned from the energy market: its output over each 5-minute interval (the average of AEMO's readings "
+  + "of each unit at its start and its end, added up by fuel; the reading at its start alone where the next one is missing) times the region's price for it. The price is the 5-minute price from 1 October 2021, and before that the average of the "
+  + "half-hour's six 5-minute prices, which is what the market settled at. It is before contracts (which decide what many companies actually "
+  + "receive), loss factors, fees and frequency-service payments, and it counts all a station generates, though the part it uses itself "
+  + "(about 5 to 10% at a coal station) isn't sold. Rooftop solar isn't paid through this market, so it isn't counted";
+const REVENUE_ESTIMATE = "These are estimates: average output over each 5 minutes times price. They leave out contracts, loss factors, fees and frequency-service payments, and include the power stations use themselves, which isn't sold.";
+// The price each interval's energy settled at (scripts/display/summary.py, settled).
+function settledPrices(price, day) {
+  if (day >= FIVE_MINUTE_SETTLEMENT) return price;
+  return price.map((_, i) => { const six = price.slice(i - (i % 6), i - (i % 6) + 6); return six.length === 6 && six.every((v) => v != null) ? sum(six) / 6 : null; });
+}
+// Average output over each interval from readings at each interval's start (scripts/display/summary.py, over_interval).
+const overInterval = (starts, after) => starts.map((a, i) => { const b = i + 1 < starts.length ? starts[i + 1] : after; return a == null || b == null ? a : (a + b) / 2; });
+function revenueDay(doc, i) {
+  return { date: doc.dates[i], rev: Object.fromEntries(FUELS.map((f) => [f, doc.revenue[f][i]])), mwh: Object.fromEntries(FUELS.map((f) => [f, doc.energy_mwh[f][i]])),
+    paid: doc.charging_paid[i], took: doc.charging_mwh[i], short: doc.intervals[i] < PER_DAY };
+}
+function rollRevenue(list, label, regionName) {
+  const add = (pick) => Object.fromEntries(FUELS.map((f) => [f, sum(list.map((x) => x[pick][f]))]));
+  const rev = add("rev"), mwh = add("mwh"), total = sum(Object.values(rev)), energy = sum(Object.values(mwh));
+  const paid = sum(list.map((x) => x.paid)), took = sum(list.map((x) => x.took)), short = [...new Set(list.filter((x) => x.short).map((x) => x.date))];
+  return { period: label, region: regionName, days: new Set(list.map((x) => x.date)).size, revenue: { ...rev, total },
+    share_of_revenue_pct: Object.fromEntries(FUELS.map((f) => [f, total > 0 ? r1((100 * rev[f]) / total) : null])),
+    energy_mwh: { ...Object.fromEntries(FUELS.map((f) => [f, Math.round(mwh[f])])), total: Math.round(energy) },
+    average_price_received: { ...Object.fromEntries(FUELS.map((f) => [f, mwh[f] >= 1 ? r2(rev[f] / mwh[f]) : null])), all: energy >= 1 ? r2(total / energy) : null },
+    charging: { paid, mwh: Math.round(took), average_price_paid: took >= 1 ? r2(paid / took) : null }, ...(short.length ? { days_lacking_unit_output: short } : {}) };
+}
+
+tool("fuel_revenue", "Estimated market revenue by fuel",
+  "Estimated energy market revenue by fuel in one region, several or all five (the default), over any period from November 2010: coal, gas, hydro, wind farms, "
+  + "solar farms, batteries and other, and what batteries charging and pumped hydro pumping paid. Full detail by default: a row for every 5-minute "
+  + "interval with the price and each fuel's dollars, one region-day a page (the first page in full, how many pages there are, and the page to ask "
+  + "for next). detail: daily or monthly gives each fuel's revenue, its share, its energy and the average price it received for each day or month "
+  + "and region (and the whole NEM when all five are asked), with each region's whole period. Before contracts, loss factors, fees, frequency "
+  + "services and what stations use themselves. For one unit's or company's revenue, use unit_history or rank_units.",
+  { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+    from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute interval, or daily or monthly for a row for each day or month." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen) => {
+    const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "5min";
+    const { from, to, newest, dates } = await periodDays(env, args, seen, MIX_FIRST_DAY);
+    const none = () => new AskError(`No revenue figures for ${regs.length === 5 ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 November 2010 to the newest complete day (${newest || "see whats_available"}).`);
+    if (!dates.length) throw none();
+    const common = { estimate: REVENUE_ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
+    const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: REVENUE_METHOD };
+    const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
+
+    if (detail === "5min") {
+      const items = dates.flatMap((d) => regs.map((r) => [d, r])), pages = Math.ceil(items.length / REVENUE_REGION_DAYS_PER_PAGE);
+      checkPage(page, pages);
+      const mine = items.slice((page - 1) * REVENUE_REGION_DAYS_PER_PAGE, page * REVENUE_REGION_DAYS_PER_PAGE), days = [], lacking = [];
+      for (const [d, r] of mine) {
+        const f = await read(env, `day/${r}/${d}.json`, seen);
+        if (!f || !f.output || !f.price) { lacking.push(`${d} ${REGIONS[r]}`); continue; }
+        const then = (await read(env, `day/${r}/${addDays(d, 1)}.json`, seen)) || {}, first = (v) => (v && v.length ? v[0] : null);
+        const out = Object.fromEntries(FUELS.map((k) => [k, f.output[k] ? overInterval(f.output[k], first(then.output && then.output[k])) : null]));
+        const took = f.charging ? overInterval(f.charging, first(then.charging)) : null;
+        const price = settledPrices(f.price, d), earn = (mw, i) => (mw == null || price[i] == null ? null : Math.round((mw * price[i]) / 12));
+        days.push({ date: d, region: REGIONS[r], intervals: price.map((p, i) => ({ interval_ending: ending(i), price: r2(p),
+          ...Object.fromEntries(FUELS.map((k) => [k, earn(out[k] ? out[k][i] : null, i)])),
+          charging_paid: took && took[i] != null ? earn(-took[i], i) : null })) });
+      }
+      return {
+        answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, days, ...(lacking.length ? { days_without_figures: lacking } : {}) },
+        definitions: { ...defs, days: "this page's region-day (a page holds one: the whole answer runs by date, then region)",
+          intervals: "every 5-minute interval, a row each: price, $/MWh, as the energy settled; each fuel's revenue in the 5 minutes, $ (below zero when the price is below $0); charging_paid, what batteries charging and pumped hydro pumping paid in the 5 minutes, $ (below zero when they were paid to take power); null where AEMO's records have no output",
+          days_without_figures: "region-days on this page with no figures on hand" },
+        page: link,
+      };
+    }
+    const y = await yearlyRows(env, seen, { regs, dates, byDay: detail === "daily", page, rowsPerPage: REVENUE_ROWS_PER_PAGE,
+      file: (r, v) => `summary/revenue/${r}/${v}.json`, dayOf: revenueDay, roll: rollRevenue });
+    if (!y.rows.length && y.pages === 1) throw none();
+    return {
+      answer: { ...common, page, pages: y.pages, next_page: page < y.pages ? page + 1 : null, whole_period: y.whole, ...(y.note ? { whole_period_note: y.note } : {}),
+        rows_by: detail === "daily" ? "day" : "month", rows: y.rows },
+      definitions: { ...defs, period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
+        days: "days with figures in the row", revenue: "$ over the row, by fuel, and their total", share_of_revenue_pct: "each fuel's share of the total, %",
+        energy_mwh: "the energy that revenue was for, MWh, from the same average of readings (day_on_the_grid and fuel_mix add up the readings at each interval's start, so theirs can differ slightly)", average_price_received: "revenue over energy, $/MWh; null for a fuel with less than 1 MWh",
+        charging: "batteries charging and pumped hydro pumping: what they paid ($), the energy they took (MWh) and the average price ($/MWh)",
+        days_lacking_unit_output: "days when AEMO's own records lack output for some intervals: the row counts the intervals it has",
+        whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
+        whole_period_note: "why the whole period isn't added up in this answer" },
+      page: link,
+    };
+  });
+
+export const EMISSION_REGION_DAYS_PER_PAGE = 2;  // region-days of 5-minute rows a page holds (about 60 KB)
+export const EMISSION_ROWS_PER_PAGE = 240;       // daily or monthly rows a page holds
+const EMISSION_FIRST_DAY = "2010-12-01";
+const EMISSION_FUELS = ["coal", "gas", "other"];
+const EMISSION_ESTIMATE = "These are estimates, not measurements: each power station's output times AEMO's registered emission factor for it.";
+const EMISSION_METHOD = "an estimate, not a measurement: each unit's output as AEMO measured it at the start of each 5 minutes, less the share a coal, gas or other fuelled station uses itself "
+  + "(AEMO's 2018 planning figures; the average for its fuel where they have none), times the unit's emission factor in AEMO's registration "
+  + "tables (tonnes of CO2-e per MWh sent out). Only power stations are counted: not rooftop solar, batteries, mining or gas supply, or the "
+  + "emissions behind power brought in from other regions";
+function emissionDay(doc, i) {
+  const t = { coal: doc.coal_t[i], gas: doc.gas_t[i], other: doc.other_t[i] };
+  return t.coal == null ? null : { date: doc.dates[i], t, mwh: doc.sent_out_mwh[i], short: doc.intervals[i] < PER_DAY };
+}
+function rollEmissions(list, label, regionName) {
+  const t = Object.fromEntries(EMISSION_FUELS.map((f) => [f, sum(list.map((x) => x.t[f]))]));
+  const total = sum(Object.values(t)), mwh = sum(list.map((x) => x.mwh));
+  const short = [...new Set(list.filter((x) => x.short).map((x) => x.date))];
+  return { period: label, region: regionName, days: new Set(list.map((x) => x.date)).size, tonnes: { ...t, total },
+    sent_out_mwh: mwh, intensity: mwh ? r3(total / mwh) : null, ...(short.length ? { days_lacking_unit_output: short } : {}) };
+}
+
+tool("emissions", "Estimated emissions",
+  "Estimated emissions from the power stations in one region, several or all five (the default), over any period from December 2010. Full detail by "
+  + "default: a row for every 5-minute interval with tonnes of CO2-e an hour from coal, gas and other fuels, their total, the MW sent out and the "
+  + "emissions intensity (tonnes per MWh), two region-days a page (the first page in full, how many pages there are, and the page to ask for next). "
+  + "detail: daily or monthly gives tonnes by fuel, the energy sent out and the intensity for each day or month and region (and the whole NEM when "
+  + "all five are asked), with each region's whole period. It is an estimate from AEMO's measured output and its registered emission factors.",
+  { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+    from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute interval, or daily or monthly for a row for each day or month." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  ["from"], async (env, args, seen) => {
+    const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "5min";
+    const { from, to, newest, dates } = await periodDays(env, args, seen, EMISSION_FIRST_DAY);
+    const none = () => new AskError(`No emissions figures for ${regs.length === 5 ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 December 2010 to the newest complete day (${newest || "see whats_available"}).`);
+    if (!dates.length) throw none();
+    const common = { estimate: EMISSION_ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
+    const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: EMISSION_METHOD,
+      intensity: "tonnes of CO2-e for each MWh the region's power stations sent out (total over energy sent out)" };
+    const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
+
+    if (detail === "5min") {
+      const items = dates.flatMap((d) => regs.map((r) => [d, r]));
+      const pages = Math.ceil(items.length / EMISSION_REGION_DAYS_PER_PAGE);
+      checkPage(page, pages);
+      const mine = items.slice((page - 1) * EMISSION_REGION_DAYS_PER_PAGE, page * EMISSION_REGION_DAYS_PER_PAGE);
+      const files = {};
+      await Promise.all([...new Set(mine.map(([d, r]) => `${r}/${d.slice(0, 7)}`))].map(async (k) => { files[k] = await read(env, `emissions/${k}.json`, seen); }));
+      const days = [], lacking = [];
+      for (const [d, r] of mine) {
+        const f = files[`${r}/${d.slice(0, 7)}`], at = (+d.slice(8) - 1) * PER_DAY, intervals = [];
+        if (f) for (let i = 0; i < PER_DAY; i++) {
+          const t = EMISSION_FUELS.map((k) => f[k][at + i]), mw = f.sent_out_mw[at + i];
+          const total = t.some((v) => v == null) ? null : r1(sum(t));
+          intervals.push({ interval_ending: ending(i), coal: t[0] ?? null, gas: t[1] ?? null, other: t[2] ?? null, total, sent_out_mw: mw ?? null, intensity: total != null && mw ? r3(total / mw) : null });
+        }
+        if (!intervals.some((x) => x.total != null)) lacking.push(`${d} ${REGIONS[r]}`);
+        else days.push({ date: d, region: REGIONS[r], factors_from: f.factors_from, intervals });
+      }
+      return {
+        answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, days, ...(lacking.length ? { days_without_figures: lacking } : {}) },
+        definitions: { ...defs, days: "this page's region-days (a page holds two: the whole answer runs by date, then region)",
+          intervals: "every 5-minute interval, a row each: coal, gas, other and total in tonnes of CO2-e an hour (over 12 for the tonnes in the 5 minutes), from the output read at the start of the interval; sent_out_mw, the power stations' output less what they use themselves, MW (batteries and rooftop solar left out); intensity; null where AEMO's records have no output",
+          factors_from: "the month of AEMO's registration tables the emission factors came from",
+          days_without_figures: "region-days on this page with no emissions figures on hand" },
+        page: link,
+      };
+    }
+    const y = await yearlyRows(env, seen, { regs, dates, byDay: detail === "daily", page, rowsPerPage: EMISSION_ROWS_PER_PAGE,
+      file: (r, v) => `summary/emissions/${r}/${v}.json`, dayOf: emissionDay, roll: rollEmissions });
+    if (!y.rows.length && y.pages === 1) throw none();
+    return {
+      answer: { ...common, page, pages: y.pages, next_page: page < y.pages ? page + 1 : null, whole_period: y.whole, ...(y.note ? { whole_period_note: y.note } : {}),
+        rows_by: detail === "daily" ? "day" : "month", rows: y.rows },
+      definitions: { ...defs, period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
+        days: "days with figures in the row", tonnes: "tonnes of CO2-e over the row, by fuel, and their total",
+        sent_out_mwh: "the power stations' output less what they use themselves, MWh (batteries and rooftop solar left out)",
+        days_lacking_unit_output: "days when AEMO's own records lack output for some intervals: the row counts the intervals it has",
+        whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
+        whole_period_note: "why the whole period isn't added up in this answer" },
+      page: link,
     };
   });
 
