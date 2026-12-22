@@ -128,6 +128,7 @@ class Newest(unittest.TestCase):
         t = self.r["tools"]
         for k, v in t.items():
             self.assertNotIn("error", v, k)
+        self.assertEqual((t["what"]["answer"]["newest_complete_day"], t["what"]["answer"]["days_by_region"]["sa"]["last"]), ("2026-12-22", "2026-12-22"), "the list of what's on hand names the same newest day")
         first = lambda k: t[k]["data_version"].get("days_with_first_figures")  # noqa: E731
         p = t["prices_5"]["answer"]
         self.assertEqual([(d["date"], d["prices"][0], d.get("so_far")) for d in p["days"]], [("2026-12-21", 50, None), ("2026-12-22", 100, None), ("2026-12-23", 77, "00:05")])

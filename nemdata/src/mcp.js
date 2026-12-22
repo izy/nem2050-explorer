@@ -351,7 +351,7 @@ tool("whats_available", "What's available",
     const span = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { first: v.first, last: v.last, missing: (v.missing || []).length }]));
     return {
       answer: {
-        newest_complete_day: st ? st.latest_day : null,
+        newest_complete_day: newestDay(st),
         today_so_far: `Today (${nemToday(now)}) is answered from the live figures, as AEMO first publishes them.`,
         days_by_region: span(ix.regions), price_months_by_region: span(ix.prices),
         interconnectors: Object.fromEntries(Object.entries(ix.links || {}).map(([k, v]) => [k, { from: v.from, to: v.to, first: v.first, last: v.last }])),
@@ -361,7 +361,8 @@ tool("whats_available", "What's available",
         tools: TOOLS.map((t) => t.name),
         bulk: `For many files or whole years of figures, read the files directly: ${SITE_URL}/developers lists every one.`,
       },
-      definitions: { first: "first day or month on hand", last: "last day or month on hand", missing: "how many days or months in between aren't on hand" },
+      definitions: { newest_complete_day: "the newest whole day on hand, its figures first or final (AEMO's next-morning report replaces first figures); emissions run to the day before until then",
+        first: "first day or month on hand", last: "last day or month on hand", missing: "how many days or months in between aren't on hand" },
       page: `${SITE_URL}/developers`,
     };
   });
