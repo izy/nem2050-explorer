@@ -28,7 +28,8 @@
 //      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
 //   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
 //   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
-//      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched;
+//      listing gives the time each file landed, so nothing is watched; of those files only the day's rebids are fetched, once,
+//      and kept as they came for a build to read (_collect/rebids/);
 //   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
 // Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
@@ -56,6 +57,9 @@ export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the fir
 // from the half-hour files still in its folder.
 export const BIG = 200e3;   // bytes of listings read in a run after which the extra steps start no more of them
 export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 12, TRIES = 3;   // hours; half hours queued from a listing; files of a bundle read in one run; tries at a file or a part of a bundle
+// The day's rebids: the largest file taken, in bytes, and the longest it may take, in milliseconds.
+export const REBIDS_MOST = 45e6, REBIDS_MS = 90e3;
+export const rebidsKey = (d) => `_collect/rebids/${d}.zip`;   // by the morning it came out
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -227,11 +231,11 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   // limits: once a run has read BIG bytes of them, the extra steps leave theirs for the next run.
   let listings = 0;
   const room = () => listings < BIG;
-  const ask = async (url, what) => {
+  const ask = async (url, what, within = TIMEOUT_MS) => {
     left -= 1;
     const t0 = Date.now();
     let res;
-    try { res = await fetcher(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(TIMEOUT_MS) }); }
+    try { res = await fetcher(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(within) }); }
     catch (e) { st.requests.push({ what, ok: false, error: String((e && e.name) || e), ms: Date.now() - t0 }); return null; }
     const body = res.ok ? await res.arrayBuffer() : null;
     st.requests.push({ what, status: res.status, ms: Date.now() - t0, bytes: body ? body.byteLength : 0 });
@@ -476,7 +480,23 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     for (const d of Object.keys(st.morning).sort().slice(0, -KEEP_DAYS)) delete st.morning[d];
     return true;
   }
-  if (!(await extra("the morning's files", morning)) || !(await extra("rooftop solar, earlier days", earlier))) return done("ended early: a request failed");
+  // Every rebid of the trading day just ended, in one file each morning: kept as it came. Up to TRIES times, each noted before it is
+  // tried. A file larger than REBIDS_MOST is left, and noted.
+  async function rebids() {
+    const today = new Date(now + 10 * 3600e3).toISOString().slice(0, 10), n = (st.morning[today] || {}).energy_rebids;
+    const r = (st.rebids = st.rebids || {}), mine = r[today];
+    if (left <= 0 || !n || !n.at || (mine && (mine.kept || mine.left_out || mine.tries >= TRIES))) return true;
+    if (n.bytes > REBIDS_MOST) { r[today] = { left_out: true, bytes: n.bytes }; return true; }
+    r[today] = { tries: ((mine || {}).tries || 0) + 1 };
+    await save();
+    const body = await ask(`${CURRENT}${MORNING.energy_rebids}/${n.file}`, "energy rebids", REBIDS_MS);
+    if (!body) return false;
+    await S.put(rebidsKey(today), body, { customMetadata: { name: n.file } });
+    r[today] = { kept: true, bytes: body.byteLength, file: n.file };
+    for (const d of Object.keys(r).sort().slice(0, -KEEP_DAYS)) delete r[d];
+    return true;
+  }
+  if (!(await extra("the morning's files", morning)) || !(await extra("the day's rebids", rebids)) || !(await extra("rooftop solar, earlier days", earlier))) return done("ended early: a request failed");
   return done();
 }
 
@@ -546,6 +566,8 @@ export async function collectHealth(env) {
   return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
+    // Each morning's rebids: the file's size once kept, or how many times it has been tried.
+    rebids: Object.fromEntries(Object.entries(s.rebids || {}).map(([d, x]) => [d, { kept: !!x.kept, bytes: x.bytes || null, tries: x.tries || null }])),
     // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
     rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip, earlier: s.earlier ? { waiting: s.earlier.waiting, first: s.earlier.first || null, weeks: s.earlier.weeks, left_out: s.earlier.left_out || [] } : null } : null,
     extra_error: s.extra_error || null, unreadable: s.unreadable || null,
