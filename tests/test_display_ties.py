@@ -27,6 +27,21 @@ class Ties(unittest.TestCase):
         self.assertEqual((r["columns_differing"], r["settled_by"]), ({"RUNNO": 1, "TOTALCLEARED": 1}, {"RUNNO": 1}))
         self.assertEqual(r["first"], [["2022-02-01 18:30:00", "A"]])
 
+    def test_which_copy_fits_the_regions_total(self):
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            def put(table, sql, part="month=2022-06"):
+                f = Path(t) / f"b/parquet/{table}/version=4/{part}/x.parquet"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                duckdb.connect().execute(f"COPY ({sql}) TO '{f}' (FORMAT parquet)")
+            at = "TIMESTAMP '2022-06-14 08:35'"
+            put("DISPATCHLOAD", f"SELECT * FROM (VALUES ({at}, 'A', 0, {at}, 100.0), ({at}, 'B', 0, {at}, 50.0), ({at}, 'A', 0, {at}, 90.0), ({at}, 'B', 0, {at}, 55.0), ({at}, 'C', 0, {at}, 9.0)) v(SETTLEMENTDATE, DUID, INTERVENTION, LASTCHANGED, TOTALCLEARED)")
+            put("DISPATCHREGIONSUM", f"SELECT {at} AS SETTLEMENTDATE, 'NSW1' AS REGIONID, 0 AS INTERVENTION, 154.0 AS DISPATCHABLEGENERATION, 0.0 AS DISPATCHABLELOAD")
+            put("DUDETAILSUMMARY", "SELECT DUID, 'NSW1' AS REGIONID, 'GENERATOR' AS DISPATCHTYPE, TIMESTAMP '2018-01-01' AS START_DATE, TIMESTAMP '2999-12-31' AS END_DATE FROM (VALUES ('A'), ('B'), ('C')) v(DUID)", "snapshot=2026-11")
+            r = ties.settle(r2.LocalBucket(f"{t}/b"), f"{t}/s", ["2022-06"])["2022-06"]
+        self.assertEqual((r["times"], r["regions_compared"], [r[k]["within_half_a_MW"] for k in ("first", "last", "larger", "smaller")]), (1, 1, [0, 1, 0, 0]), "90 + 55 + 9 is AEMO's 154")
+
     def test_a_charging_unit_with_an_offer_each_way(self):
         import duckdb
 
