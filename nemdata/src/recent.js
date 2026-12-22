@@ -1,0 +1,59 @@
+// The last month's figures as AEMO first published them, minutes after each interval, from what the collectors keep
+// (src/collect.js, src/today.js), as files anyone can ask for:
+//
+//   live/units/<region>/<day>.json       every unit's output, each 5 minutes
+//   live/frequency/<region>/<day>.json   the prices of the ten frequency services, each 5 minutes
+//
+// Each is put together as it is asked for; nothing is written. They start on 22 December 2026 at 2:05 pm (the 5 minutes to then) and
+// go back 31 days. Slot 0 is the 5 minutes ending 00:05 NEM time. A slot with no reading is null, never zero.
+
+import { remembered } from "./cache.js";
+import { REGIONS, SLOTS } from "./live.js";
+import { fcasKey, unitsKey } from "./today.js";
+
+export const RECENT_FROM = "2026-12-22", RECENT_DAYS = 31;
+export const RECENT_FILE = /^live\/(units|frequency)\/(nsw|qld|sa|tas|vic)\/(\d{4}-\d{2}-\d{2})\.json$/;
+const TIME = "NEM time (AEST, no daylight saving)";
+const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
+// The ten services, in the collectors' order (src/collect.js SERVICES).
+export const SERVICE_KEYS = ["raise_1_second", "raise_6_second", "raise_60_second", "raise_5_minute", "raise_regulation", "lower_1_second", "lower_6_second", "lower_60_second", "lower_5_minute", "lower_regulation"];
+export const FIRST_FIGURES = "AEMO's figures as first published. Any it revises later aren't changed here.";
+
+const parsed = async (env, key) => { const o = await env.SITE.get(key); if (!o) return null; try { return JSON.parse(await o.text()); } catch { return null; } };
+const head = (region, day) => ({ region: REGION_ID[region], date: day, time: TIME, interval_minutes: 5, first_interval_end: `${day}T00:05`, label: FIRST_FIGURES });
+
+// A day's 24 files of units (an hour each), kept a minute.
+const hours = (env, day) => remembered(`units:${day}`, 60e3, () => Promise.all(Array.from({ length: 24 }, (_, h) => parsed(env, unitsKey(day, h)))));
+
+export async function unitsDoc(env, region, day) {
+  const [files, list] = await Promise.all([hours(env, day), remembered("units:list", 300e3, () => parsed(env, "live/units.json"))]);
+  if (!files.some(Boolean)) return null;
+  const map = (list && list.units) || {}, units = {}, kinds = {};
+  let updated = null;
+  files.forEach((f, h) => {
+    if (!f) return;
+    if (!updated || f.updated_at > updated) updated = f.updated_at;
+    for (const [duid, mw] of Object.entries(f.units)) {
+      if (!map[duid] || map[duid][0] !== region) continue;
+      const a = (units[duid] = units[duid] || new Array(SLOTS).fill(null));
+      mw.forEach((v, i) => { a[h * 12 + i] = v == null ? null : Math.round(v * 100) / 100; });
+      kinds[duid] = { fuel: map[duid][1], kind: { G: "generator", L: "load", B: "bidirectional" }[map[duid][2]] || null };
+    }
+  });
+  return { ...head(region, day), about: kinds, units, units_are: "MW: each unit's output as AEMO read it at the start of the 5 minutes; below zero, a battery charging; a load's figure is what it used",
+    updated_at: updated, source: "AEMO NEMWEB current reports: Dispatch SCADA (unit output)", credit: CREDIT };
+}
+export async function frequencyDoc(env, region, day) {
+  const f = await remembered(`fcas:${day}`, 30e3, () => parsed(env, fcasKey(day)));
+  if (!f || !f.regions || !f.regions[region]) return null;
+  return { ...head(region, day), prices: Object.fromEntries(SERVICE_KEYS.map((k, n) => [k, f.regions[region][n]])), units_are: "$/MW for an hour of the service, each 5 minutes",
+    updated_at: f.updated_at, source: "AEMO NEMWEB current reports: DispatchIS (regional prices of the frequency services)", credit: CREDIT };
+}
+
+// The file a name stands for, or null if there is nothing for it.
+export async function recentDoc(env, key) {
+  const m = RECENT_FILE.exec(key);
+  if (!m) return null;
+  return m[1] === "units" ? unitsDoc(env, m[2], m[3]) : frequencyDoc(env, m[2], m[3]);
+}
