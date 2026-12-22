@@ -1062,6 +1062,36 @@ def in_span(span: dict | None, day: str) -> dict:
     return {"first": lo, "last": hi, "missing": sorted(missing + extra)}
 
 
+DAYS_BACK = 6  # how far back new_days looks: AEMO's full records come about two days after a day, later after a holiday
+
+
+def new_days(read_bucket, site_bucket, now: datetime | None = None) -> list[str]:
+    """The recent whole days the store has more of than the data site shows, for run_days: a day the site lacks, a day it shows
+    from AEMO's next-morning report that now has its full records, and a day whose interconnectors have come in."""
+    today = market_today(now or datetime.now(timezone.utc))
+    days = [(today - timedelta(days=n)).isoformat() for n in range(DAYS_BACK, 0, -1)]
+    stored: dict[tuple[str, str], bool] = {}   # (table, day): whether its full records are in (else only the early ones)
+    for t in ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA", "DISPATCHINTERCONNECTORRES"):
+        for k in read_bucket.list(f"parquet/{t}/"):
+            name = k.split("/")[-1]
+            if name.startswith("day-") and name.endswith(".parquet") and name[4:14] in days:
+                stored[(t, name[4:14])] = stored.get((t, name[4:14]), False) or "__provisional__" not in name
+    index = json.loads(site_bucket.get_bytes("index.json"))
+    shown = lambda s, d: bool(s) and s["first"] <= d <= s["last"] and d not in (s.get("missing") or [])  # noqa: E731
+    out = []
+    for d in days:
+        whole = [stored.get((t, d)) for t in ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA")]
+        if None in whole:
+            continue
+        if not all(shown(index["regions"].get(r), d) for r in REGIONS.values()):
+            out.append(d)
+        elif stored.get(("DISPATCHINTERCONNECTORRES", d)) and not all(shown(x, d) for x in index["links"].values()):
+            out.append(d)
+        elif all(whole) and json.loads(site_bucket.get_bytes(f"day/nsw/{d}.json")).get("provisional"):
+            out.append(d)
+    return out
+
+
 def run_days(read_bucket, site_bucket, store_dir: str, out_dir: str, days: list[str], now: datetime | None = None, held: set[str] | None = None) -> dict:
     """Only what these days change, for a morning's files as they land: their day and link files, their months' price files,
     and their place in the index, the status, the monthly and yearly files and the shared image. It gives the same files as
@@ -1193,7 +1223,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--months", default="recent")
     p.add_argument("--only", choices=("prices",), help="rebuild the price files alone")
-    p.add_argument("--days", help="only what these days change (YYYY-MM-DD, or several separated by commas), quickly")
+    p.add_argument("--days", help="only what these days change (YYYY-MM-DD, several separated by commas, or new: the days the store has more of than the site shows), quickly")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
@@ -1202,7 +1232,10 @@ def main(argv=None) -> int:
     key, secret = site_keys()
     site = site_bucket(key, secret)
     if a.days:
-        days = [date.fromisoformat(d).isoformat() for d in a.days.split(",")]
+        days = new_days(read, site) if a.days == "new" else [date.fromisoformat(d).isoformat() for d in a.days.split(",")]
+        if not days:
+            print("no new days: the data site already shows all the store has")
+            return 0
         rec = run_days(read, site, a.store, a.out, days)
         print(f"{', '.join(days)}: read {rec['raw_files']} files ({rec['raw_bytes'] / 1e6:.1f} MB); wrote {rec['written']}, {rec['summaries']['files']} yearly files; "
               f"latest complete day {rec['latest_day']}; seconds {rec['seconds']}, {sum(rec['seconds'].values()):.0f} in all")
