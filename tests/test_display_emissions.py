@@ -27,7 +27,7 @@ def make(root: str) -> None:
           "(SELECT TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO)", "DUALLOC", "snapshot=2024-03")
     for snap, coal in (("2024-02", 0.9), ("2024-03", 1.0)):   # the coal unit's factor changes
         write(f"""SELECT * FROM (VALUES ('G1', 'Black coal', 500.0, {coal}), ('G2', 'Natural Gas (Pipeline)', 100.0, 0.4), ('G3', 'Natural Gas (Pipeline)', 300.0, 0.6),
-                  ('G4', 'Wind', 100.0, 0.0), ('G5', 'Battery Storage', 100.0, 0.5), ('G6', 'Natural Gas (Pipeline)', 50.0, NULL), ('G7', 'Diesel oil', 50.0, 1.2))
+                  ('G4', 'Wind', 100.0, 0.0), ('G5', 'Battery Storage', 100.0, 0.5), ('G6', 'Natural Gas (Pipeline)', 50.0, NULL), ('G7', 'Diesel oil', 50.0, {'1.2' if snap == '2024-03' else 'NULL'}))
                   v(GENSETID, CO2E_ENERGY_SOURCE, REGISTEREDCAPACITY, CO2E_EMISSIONS_FACTOR)""", "GENUNITS", f"snapshot={snap}")
     write("SELECT 'G1' AS GENSETID, 500.0 AS REGISTEREDCAPACITY", "GENUNITS", "snapshot=2023-12")
     write("""SELECT DUID, REGIONID, DISPATCHTYPE, TIMESTAMP '2000-01-01' AS START_DATE, TIMESTAMP '2999-12-31' AS END_DATE
@@ -67,28 +67,36 @@ class Emissions(unittest.TestCase):
 
     def test_every_interval(self):
         d = self.doc("emissions/nsw/2024-03.json")
-        self.assertEqual((len(d["coal"]), d["coal"][0], d["coal"][143], d["coal"][144], d["coal"][576]), (31 * 288, 400.0, 400.0, 0.0, None),
+        self.assertEqual((len(d["coal"]), d["coal"][0], d["coal"][143], d["coal"][144], d["coal"][576]), (31 * 288, 372.0, 372.0, 0.0, None),
                          "the newest copy counts; a reading below zero is no output; no reading is null, not zero")
         s = self.doc("emissions/sa/2024-03.json")
-        self.assertEqual((s["gas"][0], s["other"][0], s["coal"][0]), (55.0, 6.0, 0.0),
-                         "two sets' factors weighted by capacity; batteries never counted")
+        # GAS1: 100 MW less 2% own use at 0.55 (two sets' factors weighted by capacity). GAS2 (10 MW): no factor in March, none newer.
+        self.assertEqual((s["gas"][0], s["other"][0], s["coal"][0], s["sent_out_mw"][0]), (53.9, 5.9, 0.0, 163),
+                         "own use taken off fuelled stations only; batteries never counted")
+        self.assertEqual(len(d["sent_out_mw"]), 31 * 288)
 
     def test_the_factor_in_force(self):
-        self.assertEqual(self.doc("emissions/nsw/2024-02.json")["coal"][0], 360.0, "February's factor, not March's")
+        self.assertEqual(self.doc("emissions/nsw/2024-02.json")["coal"][0], 334.8, "February's factor, not March's")
+        self.assertEqual(self.doc("emissions/sa/2024-02.json")["other"][0], 5.9, "no factor in February's table: the newest one's")
         jan = self.doc("emissions/nsw/2024-01.json")
-        self.assertEqual((jan["coal"][0], jan["factors_from"]), (360.0, "2024-02"), "before the snapshots begin: the earliest held")
+        self.assertEqual((jan["coal"][0], jan["factors_from"]), (334.8, "2024-02"), "before the snapshots begin: the earliest held")
         self.assertIn("before 2024-02, the earliest AEMO's tables carry", jan["method"])
         self.assertNotIn("before 2024-02", self.doc("emissions/nsw/2024-02.json")["method"])
         self.assertEqual(emissions.snapshot_order("2024-02", ["2024-01", "2024-02", "2024-03"]), ["2024-02", "2024-01", "2024-03"])
         self.assertEqual(self.rec["without_factors"], ["2023-12"], "AEMO's earliest snapshots carry no factors: never read as zero emissions")
 
+    def test_own_use(self):
+        t = emissions.own_use()
+        self.assertEqual((t["BW01"], t["LYA1"], t["TORRA1"] if "TORRA1" in t else 5.0), (6.0, 9.0, 5.0))
+        self.assertTrue(all(0 < v <= 10 for v in t.values()))
+
     def test_the_days(self):
         y = self.doc("summary/emissions/sa/2024.json")
         i = y["dates"].index("2024-03-01")
-        self.assertEqual((y["gas_t"][i], y["other_t"][i], y["coal_t"][i], y["generation_mwh"][i], y["intervals"][i]), (1320, 144, 0, 3960, 288),
+        self.assertEqual((y["gas_t"][i], y["other_t"][i], y["coal_t"][i], y["sent_out_mwh"][i], y["intervals"][i]), (1294, 141, 0, 3905, 288),
                          "batteries and pumping left out of the generation the intensity uses")
         m = self.rec["months"][-1]
-        self.assertEqual((m["month"], m["mwh_no_factor"]), ("2024-03", 480), "a gas unit with no factor is reported, not hidden")
+        self.assertEqual((m["month"], m["mwh_no_factor"]), ("2024-03", 470), "a gas unit with no factor is reported, not hidden")
 
     def test_part_of_a_year_keeps_the_other_months(self):
         before = self.doc("summary/emissions/sa/2024.json")

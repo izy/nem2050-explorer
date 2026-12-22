@@ -1,22 +1,26 @@
 """Estimated emissions from the grid's power stations, by region and fuel, every 5 minutes.
 
 For each generating unit and 5-minute interval: AEMO's measured output (DISPATCH_UNIT_SCADA, which begins in
-November 2010) times the unit's emission factor in AEMO's registration tables (GENUNITS, CO2E_EMISSIONS_FACTOR,
-tonnes of CO2-e per MWh), added up by region and fuel. The factor is the one in the registration snapshot in force
-for the month, or the earliest held for months before AEMO's tables carry them (June 2011). A unit made of several generating sets
+November 2010), less the share a coal, gas or other fuelled station uses itself (own_use.csv), times the unit's
+emission factor in AEMO's registration tables (GENUNITS, CO2E_EMISSIONS_FACTOR, tonnes of CO2-e per MWh sent out),
+added up by region and fuel. The factor is the one in the registration snapshot in force
+for the month, or the earliest held for months before AEMO's tables carry them (June 2011); a unit with none in that
+snapshot takes the newest snapshot's. A unit made of several generating sets
 takes their factors weighted by registered capacity. Batteries and charging have none; rooftop solar isn't counted.
 
-AEMO's factors are per MWh sent out, and its measured output is at the generator for coal and gas units, before the
-power a station uses itself, so an estimate made this way sits a little above AEMO's own published totals. QED below
-holds AEMO's totals (Quarterly Energy Dynamics) and every build compares the quarters it has whole.
+AEMO's factors are per MWh sent out, and its measured output is at the generator, before the power a station uses
+itself. Without taking that off, the estimate came out 7.0% to 7.7% above AEMO's own published totals in all five
+quarters compared (December 2026). QED below holds AEMO's totals (Quarterly Energy Dynamics), and every build compares
+the quarters it has whole.
 
-  emissions/<region>/<month>.json           tonnes an hour by fuel, every 5 minutes
+  emissions/<region>/<month>.json           tonnes an hour by fuel, and the MW sent out, every 5 minutes
   summary/emissions/<region>/<year>.json    each day's tonnes by fuel and the energy they came with
 
     rec = run(read_bucket, site_bucket, store_dir, out_dir, months)   # months None: every month on hand
 """
 from __future__ import annotations
 
+import csv
 import json
 import os
 import shutil
@@ -28,16 +32,21 @@ from . import build
 TABLE = "DISPATCH_UNIT_SCADA"
 STANDING = ("DUALLOC", "DUDETAILSUMMARY")
 FACTORS = "GENUNITS"
+NEWEST = "GENUNITS_NEWEST"   # the newest snapshot, beside the month's own
+OWN_USE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "own_use.csv")
+# A station not in own_use.csv (closed before 2018, or opened since): the average of those burning the same fuel, to the whole %.
+OWN_USE_BLACK, OWN_USE_BROWN, OWN_USE_GAS, OWN_USE_OTHER = 7, 9, 2, 2
 FIRST_MONTH = "2010-12"     # the first whole month of AEMO's measured output for each unit
 FUELS = ("coal", "gas", "other")
 PER_DAY = 288
 # AEMO's published NEM totals, million tonnes CO2-e, from its Quarterly Energy Dynamics reports.
 QED = {"2025-Q1": 27.4, "2025-Q3": 28.1, "2025-Q4": 23.4, "2026-Q1": 26.0, "2026-Q2": 27.1}
-SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: GENUNITS (CO2E_EMISSIONS_FACTOR), DUALLOC, DUDETAILSUMMARY"
-METHOD = ("An estimate: each unit's measured output, every 5 minutes, times its emission factor in AEMO's registration tables "
-          "(tonnes of CO2-e per MWh, the factor in force that month{early}), added up by region and fuel. Rooftop solar, batteries "
-          "and power brought in from other regions aren't counted. AEMO's factors are for power sent out, and AEMO measures "
-          "coal and gas units before the power the station uses itself, so these come out a little above AEMO's own totals.")
+SOURCE = ("AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: GENUNITS (CO2E_EMISSIONS_FACTOR), DUALLOC, DUDETAILSUMMARY; stations' own use: "
+          "AEMO, 2018 Integrated System Plan assumptions workbook, as compiled in NEMED (UNSW)")
+METHOD = ("An estimate: each unit's measured output, every 5 minutes, less the share a coal, gas or other fuelled station uses "
+          "itself (AEMO's 2018 planning figures; the average for its fuel where they have none), times its emission factor in AEMO's "
+          "registration tables (tonnes of CO2-e per MWh sent out, the factor in force that month{early}), added up by region and "
+          "fuel. Rooftop solar, batteries and power brought in from other regions aren't counted.")
 
 
 EARLY = "; before {}, the earliest AEMO's tables carry"
@@ -71,9 +80,14 @@ def quarter(month: str) -> str:
     return f"{month[:4]}-Q{(int(month[5:7]) + 2) // 3}"
 
 
+def own_use() -> dict[str, float]:
+    with open(OWN_USE, newline="") as fh:
+        return {r["duid"]: float(r["own_use_pct"]) for r in csv.DictReader(x for x in fh if not x.startswith("#"))}
+
+
 def month_sql(root: str, m: str) -> str:
-    """One row per region and interval: tonnes an hour by fuel, the output that came with a factor, and the output of
-    coal, gas and other units with none."""
+    """One row per region and interval: tonnes an hour by fuel, the MW sent out, and the MW of coal and gas units with no
+    factor. Needs the table own_use(duid, pct)."""
     p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
     src = f"read_parquet('{root}/parquet/{TABLE}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
     fuel = build.fuel_case("mode(nullif(trim(g.CO2E_ENERGY_SOURCE), ''))")
@@ -84,18 +98,27 @@ WITH scada AS (
   QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, DUID {build.newest(root, TABLE)}) = 1),
 gens AS (
   SELECT DUID, GENSETID FROM {p('DUALLOC')} QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
-gu AS (
+gx AS (
   SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS CO2E_ENERGY_SOURCE, max(try_cast(CO2E_EMISSIONS_FACTOR AS DOUBLE)) AS factor,
-         max(coalesce(try_cast(REGISTEREDCAPACITY AS DOUBLE), 0)) AS cap FROM {p(FACTORS)} GROUP BY GENSETID),
+         max(coalesce(try_cast(REGISTEREDCAPACITY AS DOUBLE), 0)) AS cap, 1 AS o FROM {p(FACTORS)} GROUP BY GENSETID
+  UNION ALL
+  SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE), max(try_cast(CO2E_EMISSIONS_FACTOR AS DOUBLE)),
+         max(coalesce(try_cast(REGISTEREDCAPACITY AS DOUBLE), 0)), 2 FROM {p(NEWEST)} GROUP BY GENSETID),
+gu AS (   -- the month's own figures, and the newest snapshot's where it has none
+  SELECT GENSETID, arg_min(CO2E_ENERGY_SOURCE, o) FILTER (WHERE nullif(trim(CO2E_ENERGY_SOURCE), '') IS NOT NULL) AS CO2E_ENERGY_SOURCE,
+         arg_min(factor, o) FILTER (WHERE factor IS NOT NULL) AS factor, coalesce(arg_min(cap, o) FILTER (WHERE cap > 0), 0) AS cap
+  FROM gx GROUP BY GENSETID),
 f AS (
-  SELECT DUID, {fuel} AS grp,
+  SELECT DUID, {fuel} AS grp, mode(lower(trim(g.CO2E_ENERGY_SOURCE))) AS source,
          CASE WHEN sum(cap) FILTER (WHERE factor IS NOT NULL) > 0
               THEN sum(factor * cap) FILTER (WHERE factor IS NOT NULL) / sum(cap) FILTER (WHERE factor IS NOT NULL) ELSE avg(factor) END AS factor
   FROM gens JOIN gu g USING (GENSETID) GROUP BY DUID),
 units AS (
-  SELECT s.t, s.DUID, s.mw, d.REGIONID AS region, f.factor, f.grp AS kind, {grp} AS grp
+  SELECT s.t, s.DUID, d.REGIONID AS region, f.factor, f.grp AS kind, {grp} AS grp,
+         s.mw * (1 - CASE WHEN f.grp IN ('hydro', 'wind', 'solar') THEN 0 ELSE coalesce(w.pct, CASE f.grp WHEN 'gas' THEN {OWN_USE_GAS}
+           WHEN 'coal' THEN CASE WHEN f.source = 'brown coal' THEN {OWN_USE_BROWN} ELSE {OWN_USE_BLACK} END ELSE {OWN_USE_OTHER} END) END / 100.0) AS mw
   FROM scada s JOIN {p('DUDETAILSUMMARY')} d ON d.DUID = s.DUID AND s.t >= d.START_DATE AND s.t < d.END_DATE
-  LEFT JOIN f ON f.DUID = s.DUID
+  LEFT JOIN f ON f.DUID = s.DUID LEFT JOIN own_use w ON w.duid = s.DUID
   WHERE coalesce(d.DISPATCHTYPE, 'GENERATOR') <> 'LOAD' AND coalesce(f.grp, 'other') <> 'battery'
   QUALIFY row_number() OVER (PARTITION BY s.t, s.DUID ORDER BY d.START_DATE DESC) = 1)
 SELECT region, t, {", ".join(f"sum(CASE WHEN grp = '{g}' THEN mw * coalesce(factor, 0) ELSE 0 END) AS {g}" for g in FUELS)},
@@ -140,6 +163,10 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         rec["bytes_written"] += len(blob)
 
     con = duckdb.connect()
+    con.execute("CREATE TABLE own_use (duid VARCHAR, pct DOUBLE)")
+    con.executemany("INSERT INTO own_use VALUES (?, ?)", sorted(own_use().items()))
+    for k in snaps[max(snaps)]:
+        read_bucket.download(k, os.path.join(root, *k.replace(f"/{FACTORS}/", f"/{NEWEST}/").split("/")))
     empty: set[str] = set()   # snapshots found without factors
     used: dict[str, str] = {}  # each month's snapshot
     for m in todo:
@@ -178,7 +205,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             short = build.REGIONS[region]
             put(f"emissions/{short}/{m}.json", {
                 "region": region, "month": m, "time": build.TIME_NOTE, "interval_minutes": 5, "units": "tonnes of CO2-e an hour",
-                "factors_from": snap, **{k: [None if v is None else round(v, 1) for v in b[k]] for k in FUELS}, "method": method, **foot})
+                "factors_from": snap, **{k: [None if v is None else round(v, 1) for v in b[k]] for k in FUELS},
+                "sent_out_mw": [None if v is None else round(v) for v in b["mw"]], "method": method, **foot})
             for d in range(month_days(m)):
                 s = slice(d * PER_DAY, (d + 1) * PER_DAY)
                 have = sum(1 for v in b["mw"][s] if v is not None)
@@ -199,13 +227,13 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         old, froms = {}, {m: s for m, s in used.items() if m[:4] == y}
         if months is not None and key in site_bucket.list(key):   # a part of a year: the other months keep the days they had
             was = json.loads(site_bucket.get_bytes(key))           # a failed read stops the build, so no month is lost
-            old = {d: {"coal": was["coal_t"][i], "gas": was["gas_t"][i], "other": was["other_t"][i], "mw": was["generation_mwh"][i],
+            old = {d: {"coal": was["coal_t"][i], "gas": was["gas_t"][i], "other": was["other_t"][i], "mw": was["sent_out_mwh"][i],
                        "intervals": was["intervals"][i]} for i, d in enumerate(was["dates"]) if d[:7] not in todo}
             froms = {**was["factors_from"], **froms}
         whole = {**old, **dd}
         order = sorted(whole)
         put(key, {"region": short, "year": int(y), "time": build.TIME_NOTE, "units": "tonnes of CO2-e; MWh", "dates": order,
-                  **{f"{k}_t": [round(whole[d][k]) for d in order] for k in FUELS}, "generation_mwh": [round(whole[d]["mw"]) for d in order],
+                  **{f"{k}_t": [round(whole[d][k]) for d in order] for k in FUELS}, "sent_out_mwh": [round(whole[d]["mw"]) for d in order],
                   "intervals": [whole[d]["intervals"] for d in order],
                   "factors_from": dict(sorted(froms.items())),
                   "method": METHOD.format(early=EARLY.format(max(froms.values())) if any(s > m for m, s in froms.items()) else ""), **foot})
