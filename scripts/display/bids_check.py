@@ -76,20 +76,22 @@ def from_raw(con, root: str, duid: str, region: str, day: str, has_dir: bool, tr
     d_col = "nullif(trim(DIRECTION), '')" if has_dir else "CAST(NULL AS VARCHAR)"
     bands = ", ".join(f"BANDAVAIL{k}" for k in range(1, 11))
     pbands = ", ".join(f"PRICEBAND{k}" for k in range(1, 11))
+    # When each offer was made: with no direction and with LOAD, a load can have two for an interval, and the later one is in force.
+    since = lambda t: "[" + ", ".join(f"CAST({c} AS VARCHAR)" for c in ("BIDSETTLEMENTDATE", "OFFERDATE") if c in build.columns(root, t)) + "]"  # noqa: E731
     offers = con.execute(f"""
 WITH po AS (
-  SELECT {d_col} AS dir, INTERVAL_DATETIME AS t, CAST(SETTLEMENTDATE AS DATE) AS tday, MAXAVAIL, {bands}
+  SELECT {d_col} AS dir, INTERVAL_DATETIME AS t, CAST(SETTLEMENTDATE AS DATE) AS tday, MAXAVAIL, {bands}, {since('BIDPEROFFER_D')} AS since
   FROM {p('BIDPEROFFER_D')} WHERE DUID = ? AND BIDTYPE = 'ENERGY' AND INTERVAL_DATETIME > TIMESTAMP '{lo}' AND INTERVAL_DATETIME <= TIMESTAMP '{hi}'
   QUALIFY row_number() OVER (PARTITION BY {d_col}, INTERVAL_DATETIME {nw('BIDPEROFFER_D')}) = 1),
 pd AS (
   SELECT {d_col} AS dir, CAST(SETTLEMENTDATE AS DATE) AS tday, {pbands}
   FROM {p('BIDDAYOFFER_D')} WHERE DUID = ? AND BIDTYPE = 'ENERGY'
   QUALIFY row_number() OVER (PARTITION BY {d_col}, CAST(SETTLEMENTDATE AS DATE) {nw('BIDDAYOFFER_D')}) = 1)
-SELECT po.dir, strftime(po.t, '%Y-%m-%d %H:%M'), po.MAXAVAIL, list_value({bands}), list_value({', '.join('pd.' + c for c in pbands.split(', '))})
+SELECT po.dir, strftime(po.t, '%Y-%m-%d %H:%M'), po.MAXAVAIL, list_value({bands}), list_value({', '.join('pd.' + c for c in pbands.split(', '))}), po.since
 FROM po LEFT JOIN pd ON pd.dir IS NOT DISTINCT FROM po.dir AND pd.tday = po.tday""", [duid, duid]).fetchall()
     target = dict(con.execute(f"""SELECT strftime(SETTLEMENTDATE, '%Y-%m-%d %H:%M'), TOTALCLEARED FROM {p('DISPATCHLOAD')}
         WHERE DUID = ? AND INTERVENTION IN (0, 1) AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
-        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE ORDER BY INTERVENTION DESC{nw('DISPATCHLOAD').replace("ORDER BY", ",")}) = 1""", [duid]).fetchall())
+        QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {bids.one_target(root)}) = 1""", [duid]).fetchall())
     price = dict(con.execute(f"""SELECT strftime(SETTLEMENTDATE, '%Y-%m-%d %H:%M'), RRP FROM {p('DISPATCHPRICE')}
         WHERE REGIONID = ? AND INTERVENTION = 0 AND SETTLEMENTDATE > TIMESTAMP '{lo}' AND SETTLEMENTDATE <= TIMESTAMP '{hi}'
         QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE {nw('DISPATCHPRICE')}) = 1""", [region]).fetchall())
@@ -110,6 +112,7 @@ FROM po LEFT JOIN pd ON pd.dir IS NOT DISTINCT FROM po.dir AND pd.tday = po.tday
     # The rebuilt months' files say GEN where AEMO's revision has no direction.
     unsaid = lambda d, t: not d or (d == "GEN" and bids.rebuilt((datetime.fromisoformat(t) - timedelta(minutes=245)).strftime("%Y-%m")))  # noqa: E731
     offers = [(undirected if unsaid(d, t) else d, t, *rest) for d, t, *rest in offers]
+    offers = [x[:-1] for x in sorted(offers, key=lambda x: (x[1], x[0], [str(v or "") for v in x[-1]]))]   # the later offer last: it stands
     return {"offers": [(d, t, f(mx), [f(x) for x in b], [f(x) for x in pr] if pr is not None else [None] * 10) for d, t, mx, b, pr in offers],
             "target": {k: f(v) for k, v in target.items()}, "price": {k: f(v) for k, v in price.items()}, "tp": {k: f(v) for k, v in tp.items()}}
 

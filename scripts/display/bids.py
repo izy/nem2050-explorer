@@ -149,6 +149,17 @@ def with_dir(root: str, table: str, has_dir: bool) -> str:
     return f"(SELECT r.*, coalesce({given}, CASE WHEN l.DUID IS NULL THEN 'GEN' ELSE 'LOAD' END) AS dir FROM {_p(root, table)} r LEFT JOIN loads l ON l.DUID = r.DUID)"
 
 
+def newest_offer(root: str, table: str) -> str:
+    """ORDER BY that keeps the offer in force, as AEMO does: the one for the latest trading day bid for, then the latest offer.
+    The rebuilt months can hold two for a load: one of its old offers with no direction, and one that says LOAD. with_dir puts both
+    under LOAD, and their LASTCHANGED is no guide."""
+    from display import build
+
+    have = build.columns(root, table)
+    cols = [c for c in ("BIDSETTLEMENTDATE", "OFFERDATE", "LASTCHANGED", "VERSIONNO") if c in have]
+    return "ORDER BY " + ", ".join(f"{c} DESC NULLS LAST" for c in cols) if cols else ""
+
+
 def bids_sql(root: str, m: str, has_dir: bool, newest: str) -> str:
     """Change points of each unit's offer over the month's 5-minute intervals: (DUID, dir, i, mx, b1..b10),
     with a row of nulls where a run of intervals has no bid at all."""
@@ -184,7 +195,18 @@ ORDER BY 1, 2, 3
 """
 
 
-def targets_sql(root: str, m: str, newest: str) -> str:
+def one_target(root: str) -> str:
+    """ORDER BY for the one dispatch target that stands for a unit and interval: AEMO's physical run, then its newest row, then the
+    later run. From February to June 2022 AEMO's own file holds up to four copies of some rows, alike in all of these but not in the
+    target (2,613 readings, in 238 intervals); its regional totals fit the larger one best (360 of 543 region-intervals, against 253
+    to 330 for the first, the last or the smaller), so that one is used, and a build always gives the same answer."""
+    from display import build
+
+    have = build.columns(root, "DISPATCHLOAD")
+    return "ORDER BY INTERVENTION DESC" + "".join(f", {c} DESC NULLS LAST" for c in ("LASTCHANGED", "RUNNO") if c in have) + ", TOTALCLEARED DESC NULLS LAST"
+
+
+def targets_sql(root: str, m: str) -> str:
     s, e = bounds(m)
     return f"""
 WITH dl AS (
@@ -192,7 +214,7 @@ WITH dl AS (
   FROM {_p(root, 'DISPATCHLOAD')}
   WHERE INTERVENTION IN (0, 1) AND SETTLEMENTDATE > TIMESTAMP '{s}' AND SETTLEMENTDATE <= TIMESTAMP '{e}'
     AND DUID IN (SELECT DISTINCT DUID FROM bidders)
-  QUALIFY row_number() OVER (PARTITION BY DUID, SETTLEMENTDATE ORDER BY INTERVENTION DESC{newest.replace("ORDER BY", ",") if newest else ""}) = 1)
+  QUALIFY row_number() OVER (PARTITION BY DUID, SETTLEMENTDATE {one_target(root)}) = 1)
 SELECT DUID, list(i ORDER BY i), list(mw ORDER BY i) FROM dl GROUP BY DUID ORDER BY DUID
 """
 
@@ -276,9 +298,9 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                                                  if build.has_table(root, "DUDETAILSUMMARY") else "SELECT NULL::VARCHAR AS DUID WHERE false"))
     con.execute(f"""CREATE TEMP TABLE bidders AS SELECT DISTINCT DUID FROM {_p(root, 'BIDPEROFFER_D')}
                     WHERE BIDTYPE = 'ENERGY' AND INTERVAL_DATETIME > TIMESTAMP '{s}' AND INTERVAL_DATETIME <= TIMESTAMP '{e}'""")
-    runs = con.execute(bids_sql(root, m, has_dir["BIDPEROFFER_D"], build.newest(root, "BIDPEROFFER_D"))).fetchall()
-    bprices = con.execute(band_prices_sql(root, m, has_dir["BIDDAYOFFER_D"], build.newest(root, "BIDDAYOFFER_D"))).fetchall()
-    targets = {duid: (idx, mw) for duid, idx, mw in con.execute(targets_sql(root, m, build.newest(root, "DISPATCHLOAD"))).fetchall()}
+    runs = con.execute(bids_sql(root, m, has_dir["BIDPEROFFER_D"], newest_offer(root, "BIDPEROFFER_D"))).fetchall()
+    bprices = con.execute(band_prices_sql(root, m, has_dir["BIDDAYOFFER_D"], newest_offer(root, "BIDDAYOFFER_D"))).fetchall()
+    targets = {duid: (idx, mw) for duid, idx, mw in con.execute(targets_sql(root, m)).fetchall()}
     trading = m < FIVE_MINUTE_SETTLEMENT and build.has_table(root, "TRADINGPRICE")
     prices = con.execute(prices_sql(root, m, trading, build.newest(root, "DISPATCHPRICE"),
                                     build.newest(root, "TRADINGPRICE") if trading else "")).fetchall()
@@ -459,7 +481,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     from concurrent.futures import ThreadPoolExecutor
     from datetime import timezone
 
-    from display import build
+    from display import build, fit
 
     now = now or datetime.now(timezone.utc)
     built_at = now.isoformat(timespec="seconds")
@@ -502,7 +524,16 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
             rec["bytes_written"] += sum(len(b) for b in blobs.values())
             rec.setdefault("by_month", {})[m] = {"units": sum(1 for k in blobs if k.startswith("bids/unit/")),
                                                   "bytes": sum(len(b) for b in blobs.values())}
-            print(f"  {m}: {rec['by_month'][m]['units']} units, {rec['by_month'][m]['bytes'] / 1e6:.1f} MB", flush=True)
+            # Offers against what the units were dispatched to do, which owes nothing to how an offer was chosen (fit.py).
+            sums = {"GEN": [0, 0], "LOAD": [0, 0]}
+            for k, f in files.items():
+                if k.startswith("bids/unit/"):
+                    for d, c in fit.count(f).items():
+                        sums[d] = [x + y for x, y in zip(sums[d], c)]
+            rec["by_month"][m]["above_offer_pct"] = {d: fit.share(c) for d, c in sums.items()}
+            print(f"  {m}: {rec['by_month'][m]['units']} units, {rec['by_month'][m]['bytes'] / 1e6:.1f} MB; dispatched above the offer: generating {fit.share(sums['GEN'])}%, charging or pumping {fit.share(sums['LOAD'])}%", flush=True)
+            if fit.faults({m: sums}):
+                print(f"::warning::{m}: {fit.share(sums['LOAD'])}% of charging and pumping intervals are above the offer; its offers may be the wrong ones (scripts/display/fit.py)", flush=True)
         for k in raw_keys(listing, part):
             if k.split("/")[1] not in STANDING_TABLES:
                 path = os.path.join(store_dir, *k.split("/"))
@@ -546,11 +577,44 @@ def main(argv=None) -> int:
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
     p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
     p.add_argument("--collected", metavar="DAY", help="compare a day the collectors gathered with the live panel's files, and with AEMO's records if the store has them (scripts/display/collected.py)")
+    p.add_argument("--fit", action="store_true", help="how often units were dispatched above their published offers (scripts/display/fit.py) for --months (or all) instead; reads only")
+    p.add_argument("--same", action="store_true", help="compare production's bid files for --months with development's (scripts/display/same.py) instead; reads only")
+    p.add_argument("--ties", action="store_true", help="count rows of AEMO's that a build can't tell apart (scripts/display/ties.py) for --months (or all) instead, or with --record, in the bids, or with --setters, which copy of a dispatch target fits AEMO's own totals; reads only")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.ties:
+        from display import ties
+
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = ties.settle(read, a.store, months or []) if a.setters else ties.run_bids(read, a.store, months or []) if a.record else ties.run(read, a.store, months)
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "ties.json"), "w") as fh:
+            json.dump(rec, fh, indent=1, default=str)
+        return 0
+    if a.fit:
+        from display import fit
+
+        key, secret = build.site_keys()
+        rec = fit.run(build.site_bucket(key, secret), None if a.months in ("", "all") else build.months_for(a.months, build.market_today()))
+        print(f"fit: {len(rec)} months; offers that don't fit: {fit.faults(rec) or 'none'}")
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "fit.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+        return 0
+    if a.same:
+        from display import same
+
+        key, secret = build.site_keys()
+        site = build.site_bucket(key, secret)
+        rec = same.compare(site.prod, site.dev, build.months_for(a.months, build.market_today()))
+        print("\n".join(same.words(rec)))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "same.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+        return 0
     if a.collected:
         from display import collected
 

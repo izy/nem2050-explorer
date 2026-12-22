@@ -3,6 +3,12 @@
   "corrections": [
     {
       "date": "2026-12-23",
+      "page": "A unit's bids, AI connection",
+      "what": "Bids to consume from about 20 batteries' charging units and pumps, February to July 2024, now show the offer in force. From 1:33 am on 23 December, when those months were added, until they were rebuilt later that morning, many showed an older one.",
+      "why": "AEMO began recording whether each offer was to generate or to consume in February 2024, and our files could hold an old offer beside the current one."
+    },
+    {
+      "date": "2026-12-23",
       "page": "How power is offered, Units and companies, AI connection",
       "what": "Average megawatts on offer in August 2024 rise by about 0.6%.",
       "why": "The bids for the month's first four hours were missing, and counted as nothing on offer."

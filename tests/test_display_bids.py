@@ -371,6 +371,55 @@ class Run(unittest.TestCase):
             raw = bids_check.from_raw(duckdb.connect(), os.path.abspath(t), "OLDL1", "VIC1", "2022-06-02", True, False)
             self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()))
 
+    def test_a_load_with_an_old_offer_and_a_new_one_uses_the_new_one(self):
+        """The rebuilt months can hold a load's old offer with no direction (GEN there) beside the one in force, which says LOAD, with no
+        LASTCHANGED on either. The later one stands, whichever comes first in the file."""
+        import duckdb
+
+        from display import bids_check
+
+        for order in ("GEN", "LOAD"):
+            with tempfile.TemporaryDirectory() as t:
+                make_old_month(t, "2022-06", "2022-05-31")
+                for table in bids.BID_TABLES:
+                    path = os.path.join(t, "parquet", table, "version=1", "month=2022-06", "data.parquet")
+                    con = duckdb.connect()
+                    con.execute(f"CREATE TABLE a AS SELECT *, NULL::TIMESTAMP AS LASTCHANGED FROM read_parquet('{path}')")
+                    con.execute("CREATE TABLE b AS SELECT *, 'GEN' AS DIRECTION, TIMESTAMP '2020-01-01' AS BIDSETTLEMENTDATE, TIMESTAMP '2019-12-30 10:00' AS OFFERDATE FROM a")
+                    new = "MAXAVAIL + 7 AS MAXAVAIL" if table == "BIDPEROFFER_D" else "PRICEBAND1 - 5 AS PRICEBAND1"
+                    con.execute(f"INSERT INTO b SELECT * REPLACE ({new}, 'LOAD' AS DIRECTION, TIMESTAMP '2022-05-30' AS BIDSETTLEMENTDATE, TIMESTAMP '2022-05-29 10:00' AS OFFERDATE) FROM b WHERE DUID = 'OLDL1'")
+                    con.execute(f"COPY (SELECT * FROM b ORDER BY DIRECTION = '{order}' DESC) TO '{path}.new' (FORMAT parquet)")
+                    os.replace(path + ".new", path)
+                    con.close()
+                files, *_ = bids.build_month(t, "2022-06", "now", build.credit)
+                f, p = files["bids/unit/oldl1/2022-06.json"], files["bids/price/vic/2022-06.json"]
+                with tempfile.TemporaryDirectory() as t0:
+                    make_old_month(t0, "2022-06", "2022-05-31")
+                    was = bids.build_month(t0, "2022-06", "now", build.credit)[0]["bids/unit/oldl1/2022-06.json"]["bids"]["LOAD"]
+                self.assertEqual({r[1] for r in f["bids"]["LOAD"]["runs"] if r[1] is not None}, {r[1] + 7 for r in was["runs"] if r[1] is not None}, f"{order} first")
+                self.assertEqual({v[0] for v in f["bids"]["LOAD"]["prices"].values()}, {v[0] - 5 for v in was["prices"].values()})
+                raw = bids_check.from_raw(duckdb.connect(), os.path.abspath(t), "OLDL1", "VIC1", "2022-06-02", True, False)
+                self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()))
+
+    def test_two_copies_of_a_target_always_give_the_same_answer(self):
+        """AEMO's file for some intervals of 2022 holds rows alike in run, time and everything but the target."""
+        import duckdb
+
+        for order in ("ASC", "DESC"):
+            with tempfile.TemporaryDirectory() as t:
+                make_old_month(t, "2022-06", "2022-05-31")
+                path = os.path.join(t, "parquet", "DISPATCHLOAD", "version=1", "month=2022-06", "data.parquet")
+                con = duckdb.connect()
+                con.execute(f"CREATE TABLE a AS SELECT *, 1 AS RUNNO, SETTLEMENTDATE AS LASTCHANGED FROM read_parquet('{path}')")
+                con.execute("INSERT INTO a SELECT * REPLACE (35.5 AS TOTALCLEARED) FROM a WHERE DUID = 'OLDG1' AND SETTLEMENTDATE = TIMESTAMP '2022-06-02 08:35'")
+                con.execute("INSERT INTO a SELECT * REPLACE (99.0 AS TOTALCLEARED, LASTCHANGED - INTERVAL 1 MINUTE AS LASTCHANGED) FROM a WHERE DUID = 'OLDG1' AND SETTLEMENTDATE = TIMESTAMP '2022-06-02 08:40'")
+                con.execute(f"COPY (SELECT * FROM a ORDER BY TOTALCLEARED {order}) TO '{path}.new' (FORMAT parquet)")
+                os.replace(path + ".new", path)
+                con.close()
+                f = bids.build_month(t, "2022-06", "now", build.credit)[0]["bids/unit/oldg1/2022-06.json"]
+                i = 288 + 8 * 12 + 6
+                self.assertEqual(f["target"][i:i + 2], [35.5, 30.0], "the larger of two alike; an older row never stands")
+
     def test_a_two_way_unit_without_directions_is_reported(self):
         import duckdb
 
