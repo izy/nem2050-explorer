@@ -18,6 +18,7 @@
    '*' (every period) or five comma-separated 64-bit words, bit p-1 for period p.
    TABLE may name several tables, comma-separated (from March 2021 AEMO files BIDOFFERPERIOD, in a newer layout
    with TRADINGDATE and OFFERDATETIME, under the BIDPEROFFER name). Prints a JSON summary to standard output;
+   max_period is the highest period seen (48: half-hours; 288: five-minute periods);
    order_breaks counts revisions out of AEMO's usual order, which make the summaries untrustworthy (the kept rows
    don't depend on the order). */
 #include <stdint.h>
@@ -197,7 +198,7 @@ int main(int argc, char **argv) {
 
     int c_duid = -1, c_type = -1, c_dir = -1, c_day = -1, c_off = -1, c_pid = -1, c_mx = -1, c_band[10];
     int header_written = 0; char header_text[4096] = "";
-    long long rows = 0, kept = 0, other = 0, headers = 0;
+    long long rows = 0, kept = 0, other = 0, headers = 0; int max_period = 0;
     while (fgets(line, sizeof line, stdin)) {
         size_t n = strlen(line);
         while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
@@ -248,6 +249,7 @@ int main(int argc, char **argv) {
         }
         int pid = 0;
         for (size_t i = 0; i < fl[c_pid] && fs[c_pid][i] >= '0' && fs[c_pid][i] <= '9'; i++) pid = pid * 10 + (fs[c_pid][i] - '0');
+        if (pid > max_period) max_period = pid;
         if (pid >= 1 && pid <= MAXP) {
             uint64_t h = 1469598103934665603ULL;
             if (c_mx >= 0) h = fnv(fs[c_mx], fl[c_mx], h);
@@ -269,7 +271,7 @@ int main(int argc, char **argv) {
     }
     finish_version();
     fclose(rout); fclose(vout);
-    printf("{\"headers\": %lld, \"rows\": %lld, \"kept\": %lld, \"versions\": %lld, \"other_rows\": %lld, \"order_breaks\": %lld, \"wanted\": %zu}\n",
-           headers, rows, kept, versions, other, order_breaks, wn);
+    printf("{\"headers\": %lld, \"rows\": %lld, \"kept\": %lld, \"versions\": %lld, \"other_rows\": %lld, \"order_breaks\": %lld, \"wanted\": %zu, \"max_period\": %d}\n",
+           headers, rows, kept, versions, other, order_breaks, wn, max_period);
     return 0;  /* order_breaks > 0: the revision summaries compare the wrong revisions; the kept rows are unaffected */
 }

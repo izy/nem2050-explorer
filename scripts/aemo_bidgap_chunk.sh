@@ -9,9 +9,9 @@ m="$1"; last="$2"; budget=$(( $3 * 60 )); start=$(date +%s)
 carry="$STORE/runs/bidgap/carry/latest"
 mkdir -p record
 next=""
-pull() {  # the month's store copy, the bid gap's own files, and the price setters and dispatch targets for the spot check
+pull() {  # the month's store copy, the bid gap's own files, the price setters and dispatch targets for the spot check, and AEMO's registration
   python3 -I scripts/aemo_r2.py pull --store "$STORE" --months "$1" --also runs/bidgap/ \
-    --data-table PRICESETTER --data-table DISPATCHLOAD --out "record/pull-$1.json"
+    --data-table PRICESETTER --data-table DISPATCHLOAD --snapshot-table DUDETAILSUMMARY --out "record/pull-$1.json"
 }
 # No gap month is written before the newer layout's check (August 2024, which has AEMO's finals) has passed.
 if [[ "$m" < "2024-08" ]]; then

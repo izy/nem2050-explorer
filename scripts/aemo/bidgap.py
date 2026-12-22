@@ -12,7 +12,10 @@ interval is the unit's latest revision for that trading day lodged at least LAG 
 starts (60 seconds before five-minute settlement began on 1 October 2021, 20 after; these pick AEMO's own
 version for 99.986% and 99.845% of final rows). Where a unit has no revision for the day yet, its latest
 revision for the latest earlier trading day stays in force, however old. A day's final daily offer is the
-one in force for its first interval.
+one in force for its first interval. A unit leaves the table when its registration ends (DUDETAILSUMMARY).
+A few of AEMO's final rows name an offer its revision files don't hold (August 2024: 19,222 rows of 14.96
+million, all of one battery's first five days as a two-way unit), so no rebuild can match them; the
+comparison counts them apart.
 
 Months are built in order, each passing a carry to the next: every unit's latest offer (its daily row and
 per-period rows), the per-period rows of the next month's first trading day (AEMO files those in the month
@@ -284,12 +287,18 @@ def keyed_periods(con, rel_sql: str, name: str, cols: list[str]) -> None:
         trim("OFFERDATE") AS offer_txt, CAST("PERIODID" AS INTEGER) AS pid FROM {rel_sql}""")
 
 
-def read_kept(con, path: str, name: str) -> list[str]:
+def read_kept(con, path: str, name: str, max_period: int) -> list[str]:
+    """The rows the stream kept, each with np, the periods its revision has (48 half-hours or 288 five-minute periods). That
+    can't be read off the kept rows (those of a revision replaced by 8 am all have periods up to 48 either way): AEMO's
+    newer layout has one count for the whole file, its highest period (max_period); the older one follows the trading day."""
     src = f"read_csv({_q(path)}, header=true, all_varchar=true, quote='\"', escape='\"', strict_mode=false, null_padding=true)"
     raw = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()]
     sel = ", ".join(f'"{c}" AS "{NEW_LAYOUT.get(c, c)}"' for c in raw)
     cols = [NEW_LAYOUT.get(c, c) for c in raw]
     keyed_periods(con, f"(SELECT {sel} FROM {src})", name, cols)
+    np = str(288 if max_period > 48 else 48) if "TRADINGDATE" in raw else f"CASE WHEN bday >= DATE '{FIVE_MINUTE_FROM}' THEN 288 ELSE 48 END"
+    con.execute(f"ALTER TABLE {name} ADD COLUMN np INTEGER")
+    con.execute(f"UPDATE {name} SET np = {np}")
     return cols
 
 
@@ -341,6 +350,21 @@ def carry_save(con, folder: str, meta: dict) -> dict:
 
 # ---- choosing each interval's offer ----
 
+def registration(con, store: str) -> bool:
+    """registered: when AEMO's registration (DUDETAILSUMMARY, the newest snapshot in the store copy) has each unit in the market.
+    Empty (and False) when the store copy has none."""
+    import glob
+    con.execute("CREATE OR REPLACE TABLE registered (duid VARCHAR, a DATE, b DATE)")
+    fs = [f for f in glob.glob(os.path.join(store or "-", "parquet", "DUDETAILSUMMARY", "version=*", "snapshot=*", "*.parquet")) if os.path.getsize(f)]
+    if not fs:
+        return False
+    newest = max(f.split("snapshot=")[1].split(os.sep)[0] for f in fs)
+    lst = "[" + ", ".join(_q(f) for f in fs if f"snapshot={newest}{os.sep}" in f) + "]"
+    con.execute(f"""INSERT INTO registered SELECT trim(DUID), CAST(START_DATE AS DATE), CAST(coalesce(END_DATE, TIMESTAMP '2999-12-31') AS DATE)
+        FROM read_parquet({lst}, union_by_name=true)""")
+    return True
+
+
 def choose(con, month: str, from_day: date | None = None) -> None:
     """chosen: for every unit, trading day of the month (from from_day) and the next month's first day, and every
     5-minute interval, the offer in force: (bday_c, day_txt_c, offer_txt_c, src) where src is 'day' (a revision
@@ -359,11 +383,19 @@ def choose(con, month: str, from_day: date | None = None) -> None:
     con.execute("CREATE OR REPLACE TABLE vers AS SELECT k, bday, offer, any_value(offer_txt) AS offer_txt, any_value(day_txt) AS day_txt "
                 f"FROM revs WHERE offer IS NOT NULL AND bday BETWEEN DATE '{month_days(month)[0]}' AND DATE '{end}' GROUP BY ALL")
     # A unit is in the table from its first revision on, and stays (AEMO keeps carrying its latest offer).
-    con.execute("""CREATE OR REPLACE TABLE unit_days AS
+    # It leaves the table when its registration ends (a station closes, or a battery's two halves become one two-way unit,
+    # from June 2024): AEMO's finals stop there, though revisions lodged ahead can run on. A unit the registration
+    # doesn't list is kept.
+    con.execute("""CREATE OR REPLACE TABLE unit_days_all AS
         WITH ks AS (SELECT k, min(bday) AS f FROM vers GROUP BY k
                     UNION ALL SELECT k, DATE '1900-01-01' AS f FROM carry_state_day),
              k1 AS (SELECT k, min(f) AS f FROM ks GROUP BY k)
-        SELECT days.d, k1.k FROM days JOIN k1 ON k1.f <= days.d""")
+        SELECT days.d, k1.k, split_part(k1.k, '|', 1) AS duid FROM days JOIN k1 ON k1.f <= days.d""")
+    if not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'registered'").fetchone()[0]:
+        con.execute("CREATE TABLE registered (duid VARCHAR, a DATE, b DATE)")
+    con.execute("""CREATE OR REPLACE TABLE unit_days AS SELECT d, k FROM unit_days_all u
+        WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)
+           OR EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid AND u.d >= r.a AND u.d < r.b)""")
     con.execute("CREATE OR REPLACE TABLE grid AS SELECT u.k, i.d, i.idx, i.e, i.pid, i.gate FROM unit_days u JOIN ivals i USING (d)")
     con.execute("""CREATE OR REPLACE TABLE lastv AS SELECT k, bday, max(offer) AS offer, arg_max(offer_txt, offer) AS offer_txt,
         any_value(day_txt) AS day_txt FROM vers GROUP BY k, bday""")
@@ -378,6 +410,14 @@ def choose(con, month: str, from_day: date | None = None) -> None:
             CASE WHEN s_offer IS NOT NULL THEN s_offer WHEN p_offer IS NOT NULL THEN p_offer ELSE st.offer_txt END AS offer_txt_c,
             CASE WHEN s_offer IS NOT NULL THEN 'day' WHEN p_offer IS NOT NULL THEN 'earlier' ELSE 'state' END AS src
         FROM p LEFT JOIN carry_state_day st ON st.k = p.k""")
+
+
+def left_out(con, month: str) -> dict:
+    """The units whose offers were not carried past the end of their registration, and the first day left out."""
+    r = con.execute(f"""SELECT u.duid, min(u.d), count(DISTINCT u.d) FROM unit_days_all u ANTI JOIN unit_days k USING (d, k)
+        WHERE u.d <= DATE '{month_days(month)[1]}' GROUP BY 1 ORDER BY 1""").fetchall()
+    n = con.execute("SELECT count(DISTINCT duid) FROM unit_days_all u WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)").fetchone()[0]
+    return {"units": len(r), "first_day_and_days": {d: [str(a), c] for d, a, c in r}, "units_not_in_registration": n}
 
 
 def write_wanted(con, month: str, path: str, chosen_from: date | None = None) -> dict:
@@ -412,7 +452,10 @@ def make_pool(con) -> None:
         WHERE pid IS NOT NULL
         QUALIFY __src = min(__src) OVER (PARTITION BY k, bday, offer_txt)
             AND row_number() OVER (PARTITION BY k, bday, offer_txt, pid ORDER BY __src) = 1""")
-    con.execute("CREATE OR REPLACE TABLE vperiods AS SELECT k, bday, offer_txt, max(pid) AS vmax FROM pool GROUP BY ALL")
+    # np is missing only on rows carried from before it was kept (February 2021's half-hours) and on the seed's finals,
+    # which have every period.
+    np = "coalesce(np, 0)" if "np" in columns(con, "pool") else "0"
+    con.execute(f"CREATE OR REPLACE TABLE vperiods AS SELECT k, bday, offer_txt, greatest(max(pid), max({np})) AS vmax FROM pool GROUP BY ALL")
 
 
 def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None = None) -> dict:
@@ -436,6 +479,8 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
             p_sel.append("split_part(c.k, '|', 3) AS DIRECTION")
         elif c in ("DUID", "BIDTYPE"):
             p_sel.append(f"split_part(c.k, '|', {1 if c == 'DUID' else 2}) AS {c}")
+        elif c == "FIXEDLOAD" and c in pool_cols:   # none: blank in AEMO's newer revisions, 0 in its final tables
+            p_sel.append("coalesce(nullif(trim(p.FIXEDLOAD), ''), '0') AS FIXEDLOAD")
         elif c in pool_cols:
             p_sel.append(f"p.\"{c}\"")
         else:
@@ -471,7 +516,10 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
     r = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_per").fetchone()
     rd = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_day").fetchone()
     srcs = dict(con.execute("SELECT __src, count(*) FROM fin_per GROUP BY 1").fetchall())
-    return {"per_rows": r[0], "per_missing": r[1], "per_by_source": srcs, "day_rows": rd[0], "day_missing": rd[1],
+    # The rows whose offer's periods or daily row weren't in the revisions, by unit: left out, never guessed.
+    by_unit = {k: dict(con.execute(f"SELECT DUID, count(*) FROM {t} WHERE __missing GROUP BY 1 ORDER BY 2 DESC, 1").fetchall())
+               for k, t in (("per_missing_units", "fin_per"), ("day_missing_units", "fin_day"))}
+    return {**by_unit, "per_rows": r[0], "per_missing": r[1], "per_by_source": srcs, "day_rows": rd[0], "day_missing": rd[1],
             "units": con.execute("SELECT count(DISTINCT DUID) FROM fin_day").fetchone()[0],
             "per_missing_pct": round(100 * r[1] / max(1, r[0]), 4),
             "day_missing_pct": round(100 * rd[1] / max(1, rd[0]), 4)}
@@ -486,6 +534,18 @@ def write_finals(con, tmp: str, has_dir: bool) -> dict[str, tuple[str, list[str]
         con.execute(f"COPY (SELECT {sel} FROM {rel} WHERE NOT __missing) TO {_q(path)} (HEADER, DELIMITER ',')")
         out[table] = (path, cols, ver)
     return out
+
+
+def _not_on_file(con, aemo_rows: int, identical: int) -> dict:
+    """AEMO's final rows (ak) whose offer is in none of its revisions read here, so can't be rebuilt from them, by unit; and
+    the share of the rest rebuilt exactly."""
+    known = "SELECT DISTINCT k, bday, offer FROM revs" + (" UNION SELECT k, bday, offer FROM carry_state_day" if "offer" in columns(con, "carry_state_day") else "")
+    rows = con.execute(f"""SELECT split_part(a.k, '|', 1), count(*) FROM ak a WHERE NOT EXISTS (SELECT 1 FROM ({known}) v
+        WHERE v.k = a.k AND v.bday = CAST({_ts('BIDSETTLEMENTDATE').replace('"BIDSETTLEMENTDATE"', 'a."BIDSETTLEMENTDATE"')} AS DATE)
+          AND v.offer = {_ts('OFFERDATE').replace('"OFFERDATE"', 'a."OFFERDATE"')}) GROUP BY 1 ORDER BY 2 DESC""").fetchall()
+    n = sum(c for _, c in rows)
+    return {"offer_not_on_file": n, "offer_not_on_file_pct": round(100 * n / max(1, aemo_rows), 3),
+            "offer_not_on_file_units": dict(rows[:20]), "identical_pct_of_offers_on_file": round(100 * identical / max(1, aemo_rows - n), 3)}
 
 
 def compare_finals(con, from_day: date | None = None) -> dict:
@@ -521,7 +581,7 @@ def compare_finals(con, from_day: date | None = None) -> dict:
             FROM fk f FULL JOIN ak a ON {join}""").fetchone()
         res = {"aemo_rows": r[0], "rebuilt_rows": r[1], "both": r[2], "identical": r[3],
                **({"aemo_rows_all": con.execute(f"SELECT count(*) FROM {aemo}").fetchone()[0]} if from_day else {}),
-               "identical_pct": round(100 * r[3] / max(1, r[0]), 3),
+               "identical_pct": round(100 * r[3] / max(1, r[0]), 3), **_not_on_file(con, r[0], r[3]),
                "differ_by_column": {c: n for c, n in zip(cols, r[4:]) if n}}
         res["sample_differences"] = [list(map(str, x)) for x in con.execute(f"""SELECT f.k, f.d, f.e, f.OFFERDATE, a.OFFERDATE
             FROM fk f JOIN ak a ON {join} WHERE NOT ({same}) ORDER BY random() LIMIT 8""").fetchall()]
@@ -544,8 +604,9 @@ def _store_files(store: str, table: str, month: str) -> list[str]:
 
 def spot_check(con, store: str, month: str, per: str) -> dict:
     """Does the offer in force fit AEMO's own record of who set the price? For each day's intervals ending at
-    SPOT_TIMES and each region, the unit AEMO's dispatch engine names as setting the energy price (one unit, its
-    band, NemPriceSetter): in the per-interval offers `per`, that band must have MW available, and the unit's
+    SPOT_TIMES and each region, the unit AEMO's dispatch engine names as setting the energy price with an offer to
+    generate (one unit, its band, NemPriceSetter; a frequency-service offer that moved the energy price names a band of
+    that offer, and a bid to consume fills the other way, so neither counts): in the per-interval offers `per`, that band must have MW available, and the unit's
     dispatch target (DISPATCHLOAD) must fall within that band, filling its offer cheapest first: the fill ends in
     the band that set the price."""
     ps, dl = _store_files(store, "PRICESETTER", month), _store_files(store, "DISPATCHLOAD", month)
@@ -555,7 +616,7 @@ def spot_check(con, store: str, month: str, per: str) -> dict:
     times = ", ".join(_q(t) for t in SPOT_TIMES)
     con.execute(f"""CREATE OR REPLACE TABLE spot_setters AS SELECT DISTINCT REGIONID, UNIT, CAST(PERIODID AS TIMESTAMP) AS e, BANDNO, RRNBANDPRICE, PRICE
         FROM read_parquet({lst(ps)}, union_by_name=true)
-        WHERE MARKET = 'Energy' AND RUNTYPE = 'DISPATCH' AND BANDNO IS NOT NULL AND UNIT NOT LIKE '%,%' AND INCREASE > 0.5
+        WHERE MARKET = 'Energy' AND DISPATCHEDMARKET IN ('ENOF', 'BDOF,GEN') AND RUNTYPE = 'DISPATCH' AND BANDNO IS NOT NULL AND UNIT NOT LIKE '%,%' AND INCREASE > 0.5
           AND strftime(CAST(PERIODID AS TIMESTAMP), '%H:%M:%S') IN ({times})""")
     con.execute(f"""CREATE OR REPLACE TABLE spot_targets AS SELECT DUID, CAST(SETTLEMENTDATE AS TIMESTAMP) AS e, max(CAST(TOTALCLEARED AS DOUBLE)) AS target
         FROM read_parquet({lst(dl)}, union_by_name=true)

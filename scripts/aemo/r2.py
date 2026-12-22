@@ -180,17 +180,23 @@ DATA_KEY = re.compile(r"^parquet/([A-Z0-9_]+)/version=\d+/month=(\d{4}-\d{2})/")
 
 
 def pull(bucket, store: str, months: set[str] | None = None, prefixes: tuple[str, ...] = ("coverage/", "manifest/"),
-         data: bool = True, always: tuple[str, ...] = (), data_tables: tuple[str, ...] = ()) -> Pulled:
+         data: bool = True, always: tuple[str, ...] = (), data_tables: tuple[str, ...] = (), snapshot_tables: tuple[str, ...] = ()) -> Pulled:
     """Mirror the bucket into `store`: placeholders for data files (real copies for the tables in
-    `data_tables`, for `months`), real copies of the small files in `prefixes` for `months` (None: every
+    `data_tables`, for `months`, and the newest snapshot of those in `snapshot_tables`), real copies of the small files in `prefixes` for `months` (None: every
     month) and of every file under `always`. Records what was there so `push` can tell what changed."""
     listing = bucket.list("")
     got = Pulled(listing)
     hashes = {}
+    snaps: dict[str, str] = {}
+    for key in listing:
+        p = key.split("/")
+        if len(p) == 5 and p[0] == "parquet" and p[1] in snapshot_tables and p[3].startswith("snapshot="):
+            snaps[p[1]] = max(snaps.get(p[1], ""), p[3])
     for key, size in sorted(listing.items()):
         local = os.path.join(store, *key.split("/"))
         dk = DATA_KEY.match(key) if data_tables else None
-        if dk and dk.group(1) in data_tables and (months is None or dk.group(2) in months):
+        if (dk and dk.group(1) in data_tables and (months is None or dk.group(2) in months)
+                or snaps and key.startswith("parquet/") and snaps.get(key.split("/")[1]) == key.split("/")[3]):
             if not os.path.exists(local) or os.path.getsize(local) != size:
                 os.makedirs(os.path.dirname(local), exist_ok=True)
                 bucket.download(key, local)
