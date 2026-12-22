@@ -1,6 +1,6 @@
 # The data site's build (scripts/display/build.py): ready-made files for nemdata.gencost2050.au from the
 # stored AEMO data. Called as the last job of aemo-daily once the day's data has been copied up, and
-# startable by hand (months: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM). It reads the private bucket
+# startable by hand (months: recent, last13, YYYY-MM or YYYY-MM..YYYY-MM; or days: only what those days change). It reads the private bucket
 # with the read-only key and writes only to the public bucket nemdata-site; both keys are in the
 # aemo-data environment, which only main may use. The log shows counts, dates and sizes, never AEMO's
 # figures, because this repository is public.
@@ -13,6 +13,10 @@ on:
         type: string
         required: false
         default: recent
+      days:
+        type: string
+        required: false
+        default: ""
   workflow_dispatch:
     inputs:
       months:
@@ -21,6 +25,10 @@ on:
         default: recent
       only:
         description: "Blank for everything, or prices to rebuild the price files alone"
+        required: false
+        default: ""
+      days:
+        description: "Instead of months, only what some days change, in under a minute: YYYY-MM-DD, or new for the days just in"
         required: false
         default: ""
 
@@ -53,12 +61,13 @@ jobs:
           R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
           MONTHS: ${{ inputs.months }}
           ONLY: ${{ inputs.only }}
-        run: python3 -I scripts/display_build.py --months "${MONTHS:-recent}" ${ONLY:+--only "$ONLY"} --store "$RUNNER_TEMP/store" --out build-out
+          DAYS: ${{ inputs.days }}
+        run: python3 -I scripts/display_build.py --months "${MONTHS:-recent}" ${ONLY:+--only "$ONLY"} ${DAYS:+--days "$DAYS"} --store "$RUNNER_TEMP/store" --out build-out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: display-build-record
+          name: display-build-record${{ inputs.days && '-days' || '' }}
           path: build-out/
           retention-days: 14
           if-no-files-found: ignore
