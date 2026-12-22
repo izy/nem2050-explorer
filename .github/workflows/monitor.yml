@@ -1,6 +1,7 @@
 # The outside check (scripts/monitor.py), every 10 minutes: gencost2050.au, nemdata.gencost2050.au and the AI
 # connection (/mcp) answer from outside Cloudflare; the data site's alerts (server or tool errors well above normal,
-# one source far above its normal use, the AI spending past US$5); and the latest daily data update didn't fail.
+# one source far above its normal use, the AI spending past US$5); the latest daily data update didn't fail; and the data
+# site's own check of its files passed and is less than a day and a half old.
 # Each alert opens one issue, "Alert: ...", saying what happened and linking the page (the record), and is sent as its own
 # email from alerts@gencost2050.au through the data site; the issue is commented on and closed when the alert clears,
 # with a "Cleared:" email. A run that can't make its checks fails, which emails too.
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "Test only: open and close a 'Test:' issue and send a TEST ALERT email for this alert (main_site, data_site, mcp, ask, errors, tool_errors, hot_source, daily_update, ai_spend, exceptions, or all)"
+        description: "Test only: open and close a 'Test:' issue and send a TEST ALERT email for this alert (main_site, data_site, mcp, ask, errors, tool_errors, hot_source, daily_update, ai_spend, exceptions, data_check, or all)"
         required: false
         default: ""
 
