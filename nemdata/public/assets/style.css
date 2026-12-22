@@ -318,6 +318,16 @@ main details:not(.howto) > summary { padding: 11px 0; }
 /* The development site's banner (nemdata/src/dev.js adds it to every page there). */
 .devbanner { margin: 0; padding: 10px 20px; background: #f2c14e; color: #111; font-weight: 600; text-align: center; font-size: .95rem; }
 
+/* From 1180 to 1499 px the menu is on one row beside the name: words at their full size in sentence case, no chevrons, and each
+   link a target 44 px tall that meets its neighbours. */
+@media (min-width: 1180px) and (max-width: 1499px) {
+  .brand { white-space: nowrap; }
+  .topbar { gap: 20px; }
+  .site-nav ul { flex-wrap: nowrap; gap: 0; margin-right: -10px; }
+  .site-nav a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 66px; min-height: 44px; padding: 0 10px; text-transform: none; }
+  .site-nav a::after { display: none; }
+}
+
 /* Reading width: paragraphs and list items keep to about 75 characters at any screen width, notes under charts included.
    Wide screens, 1500 px and over: the page grows to about 1,440 px; charts, tables and the live panel use the width, and
    the headline is a little smaller and runs wider. */
@@ -325,5 +335,7 @@ main p, main li, main dd { max-width: 62ch; }
 @media (min-width: 1500px) {
   .wrap { max-width: 1520px; }
   h1 { font-size: 3rem; max-width: 30ch; }
+  .brand { white-space: nowrap; }
+  .site-nav ul { gap: 6px 26px; }
   .now-table-wrap, .now-mix, .bidtables { max-width: none; }
 }
