@@ -541,6 +541,10 @@ class Mcp(unittest.TestCase):
         self.assertEqual(sa["charging"], {"paid": 100, "mwh": 4, "average_price_paid": 25})
         self.assertEqual((nem["revenue"]["coal"], nem["revenue"]["total"], nem["days"], nem["days_lacking_unit_output"]), (40000, 55000, 2, ["2026-11-02"]))
         self.assertIn("before contracts", self.c["rev_5"]["definitions"]["method"])
+        for k in ("rev_5", "rev_monthly"):
+            self.assertRegex(self.c[k]["answer"]["estimate"], "^These are estimates: .*contracts, loss factors, fees and frequency-service payments.*use themselves")
+        for k in ("em_5", "em_daily", "em_monthly_all"):
+            self.assertIn("estimates, not measurements", self.c[k]["answer"]["estimate"])
 
     def test_emissions(self):
         a = self.c["em_5"]["answer"]
