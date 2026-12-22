@@ -2,6 +2,12 @@
   "note": "The data site's corrections, newest first. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py. How a fix reaches every copy (the data generation, at most a minute; browsers five minutes) and the checks on long periods are in the operations repo's runbook (Corrections process).",
   "corrections": [
     {
+      "date": "2026-12-23",
+      "page": "How power is offered, Units and companies, AI connection",
+      "what": "Average megawatts on offer in August 2024 rise by about 0.6%.",
+      "why": "The bids for the month's first four hours were missing, and counted as nothing on offer."
+    },
+    {
       "date": "2026-12-22",
       "page": "Units and companies, A unit's bids, AI connection",
       "what": "What a unit or company earned, and its average price, now use its average output across each 5 minutes. Of the monthly figures above $200,000, 87% moved by less than 0.5% and 1% by more than 5%. Batteries moved most: 14% by more than 5%.",
