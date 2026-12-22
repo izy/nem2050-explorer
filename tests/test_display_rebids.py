@@ -4,6 +4,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -118,6 +120,39 @@ class Build(unittest.TestCase):
         c = self.rec[0]["check"]
         self.assertEqual((c["intervals"], c["same"], c["apart"]), (864, 849, {"BATT1 LOAD": 10, "COAL1 GEN": 5}), "the battery's ten differ on purpose, and five the unit's record above doesn't have")
         self.assertEqual((self.rec[0]["no_region"], self.rec[0]["offers"], self.rec[0]["rebids"]), (["GHOST"], 6, 4))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_ai_connection_s_answers(self):
+        """The rebids tool on the files built above."""
+        js = r"""
+import { serveMcp } from "%s";
+import { readFileSync, existsSync } from "node:fs";
+const root = process.argv[1], SITE = { async get(k) { const f = `${root}/${k}`; return existsSync(f) ? { text: async () => readFileSync(f, "utf8"), json: async () => JSON.parse(readFileSync(f, "utf8")) } : null; } };
+const call = async (args) => { const r = await serveMcp(new Request("https://nemdata.gencost2050.au/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "rebids", arguments: args } }) }), { SITE }, Date.parse("2026-12-23T00:00:00Z")); return JSON.parse((await r.json()).result.content[0].text); };
+const out = {};
+for (const [k, a] of Object.entries({ unit: { unit: "coal1" }, batt: { unit: "BATT1", from: "05:00", to: "05:00" }, all: {}, sa: { region: "SA", category: "A" }, company: { company: "coal co", from: "18:00", to: "03:59" }, counts: { detail: "counts" }, none: { unit: "NOPE" }, day: { date: "2026-12-21" }, late: { date: "2026-12-23" }, back: { from: "03:00", to: "16:00" } })) out[k] = await call(a);
+process.stdout.write(JSON.stringify(out));
+""" % (Path(__file__).resolve().parents[1] / "nemdata/src/mcp.js").as_uri()
+        r = subprocess.run(["node", "--input-type=module", "-e", js, os.path.join(self.tmp.name, "site")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        o = json.loads(r.stdout)
+        u = o["unit"]["answer"]
+        self.assertEqual((u["trading_day"], u["unit"], u["region"], u["found"], u["pages"], u["band_prices"]), ("2026-12-22", "COAL1", "New South Wales", 4, 1, {"GEN": PRICES}))
+        self.assertEqual(u["offers"][1], {"lodged": "2026-12-22T16:02:14", "kind": "rebid", "category": "A", "reason": '1600 A forecast, "SA" price', "decision_time": "16:01", "changed": {"GEN": [["16:35", "18:30", 600, [200, 0, 0, 0, 0, 0, 0, 0, 0, 400]]]}})
+        self.assertEqual(u["offers"][2]["changed"]["GEN"], [["18:40", "19:00", 0, [0] * 10], ["19:05", "04:00", 550, [200, 0, 0, 0, 350, 0, 0, 0, 0, 0]]], "it starts at 6:35 pm, the first interval after 6:31 pm")
+        self.assertEqual((u["offers"][3]["changed"], u["offers"][2]["also_changed"]), ({"GEN": []}, ["ramp up rate"]))
+        self.assertIn("before it for the same trading day", o["unit"]["definitions"]["changed"])
+        self.assertEqual([x["changed"]["LOAD"] for x in o["batt"]["answer"]["offers"]], [[["05:45", "04:00", 80, [0] * 9 + [80]]]])
+        a = o["all"]["answer"]
+        self.assertEqual((a["found"], [x[1] for x in a["offers"]]), (6, ["COAL1", "BATT1", "BATT1", "COAL1", "COAL1", "COAL1"]), "every region, in the order lodged")
+        self.assertEqual(a["offers"][3], ["2026-12-22T16:02:14", "COAL1", "rebid", "A", '1600 A forecast, "SA" price', {"GEN": [24, "16:35", "18:30", 0]}])
+        self.assertEqual(a["units"]["BATT1"]["band_prices"], {"GEN": PRICES, "LOAD": PRICES})
+        self.assertEqual((o["sa"]["answer"]["found"], [x[0] for x in o["company"]["answer"]["offers"]]), (1, ["2026-12-22T18:31:00", "2026-12-23T03:58:14"]), "times after midnight are the next morning")
+        c = o["counts"]["answer"]
+        self.assertEqual((c["offers_in_all"], c["rebids_in_all"], c["units"][0]["unit"], c["units"][0]["by_category"]), (6, 4, "COAL1", {"A": 1, "P": 2}))
+        self.assertEqual([k for k in ("none", "day", "late", "back") if "error" not in o[k]], [])
+        self.assertIn("The newest is 2026-12-22", o["late"]["error"])
 
     def test_names_and_nothing_built_twice(self):
         for k in self.site.list("rebids/"):

@@ -80,6 +80,7 @@ export const RELEASES = [
   ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
   ["1.21.1", "2026-12-23", "A new day's output by fuel counts every generator AEMO gives readings for, from 23 December 2026; where it comes from AEMO's next-morning report alone, the answer says that leaves out some smaller generators"],
   ["1.21.2", "2026-12-23", "Where an answer's rows are lists of values, its definitions now cover the columns (network_limits, bid_stack, unit_history)"],
+  ["1.22.0", "2026-12-23", "rebids: every offer and rebid lodged for a trading day, with the time, the unit, the company's stated reason, its band prices and what it changed, from 22 December 2026"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1819,6 +1820,87 @@ tool("market_notices", "AEMO's market notices",
         reference: "AEMO's one-line reference", text: "the notice in full, in AEMO's words", found: "how many notices match, over all pages" },
       page: `${SITE_URL}/developers`,
     };
+  });
+
+export const REBIDS_PAGE_BYTES = 52000;   // the most a page of offers holds, about
+const REBID_KINDS = { P: "plant or physical change", A: "AEMO forecast or dispatch change", F: "financial or commercial change", E: "to address an error" };
+const tradingEnd = (p) => ending((p * 5 + 240 - 5) % 1440 / 5);   // interval 1 to 288 of a trading day, the 5 minutes ending 04:05 to 04:00
+tool("rebids", "Every bid and rebid lodged for a day",
+  "Every offer a company lodged for a trading day (4 am to 4 am, NEM time), in the order lodged: the daily offer and each rebid after it, "
+  + "with the time, the unit, the reason the company stated, the unit's ten band prices and what the offer changed. For one unit, in full: "
+  + "each run of 5-minute intervals changed, with the new maximum availability and MW in each band. For a region, a company or everything, a row an "
+  + "offer: how many intervals it changed, the first and last, and the largest change in availability. From the trading day of 22 December "
+  + "2026; each day's arrive by about 7 am the next morning. Paged. For the final offers only, use unit_bids or bid_stack.",
+  { date: { type: "string", description: "Optional: the trading day, YYYY-MM-DD, which runs from 4 am to 4 am the next day. Defaults to the newest on hand." },
+    unit: { type: "string", description: "Optional: AEMO's unit code, for example ER01, for its offers in full. Find codes with search." },
+    region: { type: "string", description: "Optional: only this region, for example South Australia or SA. Defaults to all five." },
+    company: { type: "string", description: "Optional: only units with this in their company or station name." },
+    from: { type: "string", description: "Optional: only offers lodged from this time, HH:MM NEM time on the trading day (00:00 to 03:59 is the next morning). Without it, offers lodged on earlier days are included." },
+    to: { type: "string", description: "Optional: only offers lodged up to this time, HH:MM, on the same rule." },
+    category: { type: "string", enum: Object.keys(REBID_KINDS), description: `Optional: only rebids with this category: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k} (${v})`).join(", ")}.` },
+    detail: { type: "string", enum: ["offers", "counts"], description: "Optional: offers (the default), or counts for how many offers and rebids each unit lodged, by category." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  [], async (env, args, seen) => {
+    const ix = await read(env, "rebids/index.json", seen), days = (ix && ix.trading_days) || [];
+    if (!days.length) throw new AskError("No rebids on hand yet.");
+    const day = args.date == null ? days[days.length - 1] : args.date;
+    if (!isDay(day)) throw new AskError("Give the date as YYYY-MM-DD.");
+    if (!days.includes(day)) throw new AskError(day < days[0] ? `Rebids are on hand from the trading day of ${days[0]}.` : `No rebids on hand for the trading day of ${day}. The newest is ${days[days.length - 1]}; each day's arrive by about 7 am the next morning.`);
+    const at = (v, name) => { if (v == null) return null; const t = clock(v); if (t == null) throw new AskError(`Give ${name} as HH:MM, NEM time; for example 16:00.`); const m = t % 1440; return `${m < 240 ? addDays(day, 1) : day}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+    const lo = at(args.from, "from"), hi = at(args.to, "to");
+    if (lo && hi && hi < lo) throw new AskError("Give from no later than to; a trading day runs from 04:00 to 03:59 the next morning.");
+    const lodged = (t) => (!lo || t >= lo) && (!hi || t.slice(0, 16) <= hi), page = args.page || 1;
+    const NOTE = { words: "This shows what each company lodged and the reason it stated, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/bids` };
+    const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: the offer for the trading day; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
+      category: `the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`, event_time: "as the company gave it", aware_time: "when the company said it became aware, as given", decision_time: "when the company said it decided, as given",
+      also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors" };
+    const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
+    const paged = (list, size) => {   // pages by their length, an offer never cut
+      const pages = [[]];
+      let n = 0;
+      for (const x of list) { const k = size(x); if (n && n + k > REBIDS_PAGE_BYTES) { pages.push([]); n = 0; } pages[pages.length - 1].push(x); n += k; }
+      checkPage(page, pages.length);
+      return [pages[page - 1], { found: list.length, page, pages: pages.length, next_page: page < pages.length ? page + 1 : null }];
+    };
+    const asked = { trading_day: day, lodged_from: args.from || null, lodged_to: args.to || null, category: args.category || null };
+    if (args.unit && args.detail !== "counts") {
+      const units = await read(env, "bids/units.json", seen), sl = args.unit.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), info = units && units.units[sl];
+      if (!info) throw new AskError(`No unit "${args.unit}". Use search to find a unit's code.`);
+      const f = await read(env, `rebids/unit/${sl}/${day}.json`, seen);
+      if (!f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}.`);
+      const several = Object.values(f.prices).some((p) => p.length > 1);
+      const list = f.offers.filter((o) => lodged(o.at) && (!args.category || o.category === args.category)).map((o) => ({ lodged: o.at, kind: o.kind.toLowerCase(), category: o.category || null, reason: o.reason || null,
+        ...(o.event ? { event_time: o.event } : {}), ...(o.aware ? { aware_time: o.aware } : {}), ...(o.decision ? { decision_time: o.decision } : {}),
+        changed: Object.fromEntries(Object.keys(f.prices).filter((d) => o[d]).map((d) => [d, o[d].changed.map(([a, b, mx, ...mw]) => [tradingEnd(a), tradingEnd(b), mx, Array.from({ length: 10 }, (_, k) => mw[k] || 0)])])),
+        ...(several ? { band_prices_set: Object.fromEntries(Object.keys(f.prices).filter((d) => o[d]).map((d) => [d, o[d].prices + 1])) } : {}), ...(o.also_changed ? { also_changed: o.also_changed } : {}) }));
+      const [mine, p] = paged(list, (o) => JSON.stringify(o).length);
+      return { answer: { ...asked, unit: f.duid, station: f.station, region: REGIONS[RID[f.region]] || f.region, fuel: info.fuel || f.fuel, ...(info.fuel_detail ? { fuel_detail: info.fuel_detail } : {}), company: f.company, ...p,
+        band_prices: several ? f.prices : Object.fromEntries(Object.entries(f.prices).map(([d, x]) => [d, x[0]])), changed_columns: ["first interval ending", "last interval ending", "max_availability", "mw_by_band"], offers: mine },
+      definitions: { ...defs, offers: "each offer in the order lodged; the first is the day's opening offer, with every interval it covers", changed: `by direction, each run of intervals whose offer it changed: the ends of the first and last 5 minutes (00:05 to 04:00 are the next morning), the new maximum availability (MW) and the new MW in bands 1 to 10; empty where it changed nothing ahead. ${COMPARED}`,
+        band_prices_set: "which of the sets in band_prices it used, from 1, by direction" }, ...NOTE };
+    }
+    const regs = regionList(args.region), docs = (await Promise.all(regs.map((r) => read(env, `rebids/region/${r}/${day}.json`, seen)))).filter(Boolean);
+    const words = String(args.company || "").trim().toLowerCase(), code = String(args.unit || "").toUpperCase(), units = {}, list = [];
+    for (const d of docs) {
+      const want = {};
+      for (const [k, u] of Object.entries(d.units)) if ((!words || [u.company, u.station].some((v) => String(v || "").toLowerCase().includes(words))) && (!code || k === code)) want[k] = units[k] = { station: u.station, company: u.company, region: REGIONS[RID[d.region]] || d.region, fuel: u.fuel, band_prices: u.prices };
+      for (const o of d.offers) if (want[o[1]] && lodged(o[0]) && (!args.category || o[3] === args.category)) list.push([o, d.reasons]);
+    }
+    if (docs.length > 1) list.sort(([a], [b]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1));
+    const where = { ...asked, regions: regs.map((r) => REGIONS[r]), company: args.company || null, unit: args.unit || null };
+    if (args.detail === "counts") {
+      const by = {};
+      for (const [o] of list) { const x = (by[o[1]] = by[o[1]] || { offers: 0, rebids: 0, by_category: {} }); x.offers += 1; if (o[2] === "REBID") { x.rebids += 1; const c = o[3] || "none given"; x.by_category[c] = (x.by_category[c] || 0) + 1; } }
+      const rows = Object.entries(by).sort((a, b) => b[1].rebids - a[1].rebids || (a[0] < b[0] ? -1 : 1)).map(([u, x]) => { const { band_prices, ...who } = units[u]; return { unit: u, ...who, ...x }; });
+      const [mine, p] = paged(rows, (o) => JSON.stringify(o).length);
+      return { answer: { ...where, ...p, offers_in_all: list.length, rebids_in_all: rows.reduce((n, x) => n + x.rebids, 0), units: mine },
+        definitions: { ...defs, found: "how many units match, over all pages", offers: "offers lodged for the day, the daily one and every rebid", rebids: "of those, the rebids", by_category: `rebids by the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}` }, ...NOTE };
+    }
+    const row = ([o, reasons]) => [o[0], o[1], o[2].toLowerCase(), o[3], o[4] == null ? null : reasons[o[4]], Object.fromEntries(o[5].map(([d, n, a, b, mx]) => [d, n ? [n, tradingEnd(a), tradingEnd(b), mx] : [0]])), ...(o[6] ? [o[6]] : [])];
+    const [mine, p] = paged(list.map(row), (x) => JSON.stringify(x).length + 12), used = [...new Set(mine.map((x) => x[1]))].sort();
+    return { answer: { ...where, ...p, columns: ["lodged", "unit", "kind", "category", "reason", "changed", "also_changed"], offers: mine, units: Object.fromEntries(used.map((u) => [u, units[u]])) },
+      definitions: { ...defs, offers: "each offer in the order lodged, its values in the order of columns", changed: `by direction: how many 5-minute intervals it changed, the ends of the first and the last (00:05 to 04:00 are the next morning) and the largest change in maximum availability (MW; null for the day's first offer); [0] where it changed nothing ahead. ${COMPARED}. Ask for the unit to see each interval's MW by band`,
+        units: "each unit on this page" }, ...NOTE };
   });
 
 const UNIT_REVENUE = "estimated market revenue, $: average output over each 5 minutes (the dispatch targets at its start and end, averaged) times the regional price "
