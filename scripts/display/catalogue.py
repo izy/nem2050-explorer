@@ -29,7 +29,7 @@ CHANGELOG = [
     ("2026-12-21", "1.5.0", "Added /data/setters/units/<region>/<month>.json: which units' offers set the price in each 5 minutes; /data/setters/<month>.json gained counts by unit and by company (units, companies, unit_info)."),
     ("2026-12-21", "1.6.0", "Added /data/summary/link/<interconnector>/<year>.json: a value per day for each interconnector (time and energy each way, largest flows, time at a limit)."),
     ("2026-12-22", "1.7.0", "Added /data/summary/spikes/<region>/<year>.json: every day of a year with a 5-minute price above $300, its highest price and each interval above $300."),
-    ("2026-12-22", "1.8.0", "Added /data/emissions/<region>/<month>.json and /data/summary/emissions/<region>/<year>.json: estimated emissions from power stations by fuel, every 5 minutes and each day. Added /data/summary/revenue/<region>/<year>.json: what each fuel earned from the energy market each day."),
+    ("2026-12-22", "1.8.0", "Added /data/emissions/<region>/<month>.json and /data/summary/emissions/<region>/<year>.json: estimated emissions from power stations by fuel, every 5 minutes and each day. Added /data/summary/revenue/<region>/<year>.json: what each fuel earned from the energy market each day. Added /data/constraints/<day>.json: the network and system limits binding in each 5-minute interval."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -50,6 +50,8 @@ FILES = [
      "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
     ("Prices", "/data/summary/revenue/<region>/<year>.json", "/data/summary/revenue/sa/2025.json", "What each fuel earned from the energy market a day, for a year, and what charging and pumping paid.",
      "dates; revenue: each fuel ($); energy_mwh: each fuel; charging_paid ($), charging_mwh; intervals; before contracts, loss factors, fees and frequency services", "November 2010", "Daily (this year)", "50 KB", True),
+    ("Network limits", "/data/constraints/<day>.json", "/data/constraints/2026-12-20.json", "The network and system limits that were binding in each 5-minute interval of a day, with AEMO's description of each.",
+     "constraints: id, description, limit type, reason; intervals: 288 lists of [index in constraints, marginal value ($/MWh), limit, dispatched, violated by], the largest marginal value first", "July 2009", "Daily", "150 KB", True),
     ("Emissions", "/data/emissions/<region>/<month>.json", "/data/emissions/sa/2026-06.json", "Estimated emissions from power stations by fuel, every 5 minutes.",
      "coal, gas, other (tonnes of CO2-e an hour; null where AEMO's records lack output); sent_out_mw (power stations' output less what they use themselves, batteries left out); factors_from (the registration snapshot the factors came from)", "December 2010", "Monthly", "250 KB", True),
     ("Emissions", "/data/summary/emissions/<region>/<year>.json", "/data/summary/emissions/sa/2026.json", "Estimated emissions a value per day for a year, by fuel, with the output they came with.",
