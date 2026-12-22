@@ -3,6 +3,7 @@
 //
 //   live/units/<region>/<day>.json       every unit's output, each 5 minutes
 //   live/frequency/<region>/<day>.json   the prices of the ten frequency services, each 5 minutes
+//   live/limits/<day>.json               the network and system limits binding in each 5 minutes, as constraints/<day>.json has them
 //   live/notices/<day>.json              AEMO's market notices made that day, in its own words (kept for good, not 31 days)
 //
 // Each is put together as it is asked for; nothing is written. They start on 22 December 2026 at 2:05 pm (the 5 minutes to then) and
@@ -10,10 +11,10 @@
 
 import { remembered } from "./cache.js";
 import { REGIONS, SLOTS } from "./live.js";
-import { fcasKey, noticesKey, unitsKey } from "./today.js";
+import { fcasKey, limitsKey, noticesKey, unitsKey } from "./today.js";
 
 export const RECENT_FROM = "2026-12-22", RECENT_DAYS = 31;
-export const RECENT_FILE = /^live\/(?:(units|frequency)\/(nsw|qld|sa|tas|vic)|(notices))\/(\d{4}-\d{2}-\d{2})\.json$/;
+export const RECENT_FILE = /^live\/(?:(units|frequency)\/(nsw|qld|sa|tas|vic)|(notices|limits))\/(\d{4}-\d{2}-\d{2})\.json$/;
 const TIME = "NEM time (AEST, no daylight saving)";
 const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
@@ -59,9 +60,31 @@ export async function noticesDoc(env, day) {
     label: "AEMO's market notices, in its own words, as it issued them", updated_at: f.updated_at, source: "AEMO NEMWEB current reports: Market_Notice", credit: CREDIT };
 }
 
+// The binding or violated constraints of each interval, the largest marginal value first, with AEMO's own words for each where the
+// daily build has them (scripts/display/constraints.py); a constraint new since then has none yet.
+export async function limitsDoc(env, day) {
+  const [files, w] = await Promise.all([remembered(`limits:${day}`, 60e3, () => Promise.all(Array.from({ length: 24 }, (_, h) => parsed(env, limitsKey(day, h))))),
+    remembered("constraints:words", 600e3, () => parsed(env, "constraints/words.json"))]);
+  if (!files.some(Boolean)) return null;
+  const words = (w && w.constraints) || {}, index = new Map(), constraints = [], intervals = Array.from({ length: SLOTS }, () => null), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+  let updated = null;
+  for (const f of files) {
+    if (!f) continue;
+    if (!updated || f.updated_at > updated) updated = f.updated_at;
+    for (const [i, rows] of Object.entries(f.slots)) intervals[i] = [...rows].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1)).map(([id, mv, rhs, lhs, vio]) => {
+      if (!index.has(id)) { index.set(id, constraints.length); constraints.push([id, ...(words[id] || [null, null, null])]); }
+      return [index.get(id), r2(mv), r2(rhs), r2(lhs), r2(vio) || 0];
+    });
+  }
+  return { date: day, time: TIME, interval_minutes: 5, first_interval_end: `${day}T00:05`, label: FIRST_FIGURES, constraints, intervals,
+    units_are: "marginal values in $/MWh; limits, dispatched and violated in the constraint's units, usually MW", updated_at: updated,
+    source: "AEMO NEMWEB current reports: DispatchIS (constraint solution); GENCONDATA (descriptions)", credit: CREDIT };
+}
+
 // The file a name stands for, or null if there is nothing for it.
 export async function recentDoc(env, key) {
   const m = RECENT_FILE.exec(key);
   if (!m) return null;
+  if (m[3] === "limits") return limitsDoc(env, m[4]);
   return m[3] ? noticesDoc(env, m[4]) : m[1] === "units" ? unitsDoc(env, m[2], m[4]) : frequencyDoc(env, m[2], m[4]);
 }

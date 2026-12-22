@@ -11,6 +11,9 @@ only. GENCONDATA holds each constraint's description, the kind of limit and AEMO
     intervals:   288 lists of [index in constraints, marginal value, limit, dispatched, violated by], for each binding or
                  violated constraint, the largest marginal value first (trailing nulls and zeros dropped)
 
+  constraints/words.json          each constraint that has bound in the months built so far: [description, limit type, reason], for
+                                  the ones the data site's collectors read minutes after each interval (nemdata/src/recent.js)
+
 Rows are from AEMO's pricing run (INTERVENTION 0). A description is the constraint's version in force in that interval, else
 its latest version held.
 
@@ -121,6 +124,10 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     _load_defs(con, read_bucket, root, snaps[max(snaps)])
     loaded = {max(snaps)}
     rec = {"built_at": built_at, "months": [], "files": 0, "bytes_written": 0, "largest_file": 0}
+    try:
+        words = json.loads(site_bucket.get_bytes("constraints/words.json"))["constraints"]
+    except Exception:  # noqa: BLE001 - none yet
+        words = {}
     foot = {"words": WORDS, "method": METHOD, "source": SOURCE, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0", "built_at": built_at}
     for m in todo:
         shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
@@ -135,6 +142,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
                 loaded.add(own)
         docs = day_docs(con)
         for day, d in sorted(docs.items()):
+            words.update({cid: w for cid, *w in d["constraints"] if any(w)})   # the latest day's words stand
             if day.isoformat()[:7] != m:   # the first interval of the next month's 1st belongs to that month's file
                 continue
             blob = (json.dumps({"date": day.isoformat(), "time": build.TIME_NOTE, "interval_minutes": 5,
@@ -151,6 +159,9 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         rec["months"].append(t)
         print(f"  {m}: {t['rows']} binding rows, {t['constraints']} constraints ({t['constraints_without_words']} without a description; "
               f"{t['versions_matched']} of {t['versions']} versions matched), {t['days']} days", flush=True)
+    site_bucket.put_bytes("constraints/words.json", (json.dumps({"built_at": built_at, "holds": "each constraint: AEMO's description, limit type and reason", "constraints": dict(sorted(words.items())),
+                                                                 "source": SOURCE, "credit": build.credit(now.year)}, separators=(",", ":")) + "\n").encode())
+    rec["words"] = len(words)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "constraints-record.json"), "w") as fh:
         json.dump(rec, fh, indent=1)
