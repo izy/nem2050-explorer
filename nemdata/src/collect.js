@@ -21,7 +21,7 @@
 // it makes at most PER_RUN requests, and no more than TOTAL_PER_RUN with the panel's, never retried within the run:
 //   1. the dispatch file the panel has just read: the panel's own copy (src/live.js HANDOVER), so no request; else by the name
 //      the panel recorded (no listing needed);
-//   2. the newest unit output file: by the name in the panel's last listing when that is new, else from a listing of its own;
+//   2. the newest unit output file: by the names in the panel's listing of a minute ago (NAMES), else from a listing of its own;
 //   3. with a request to spare, a missing interval from the last 24 hours (its name from a listing first), one passed over because
 //      AEMO listed it late among them;
 //   4. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
@@ -34,7 +34,7 @@
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
 
-import { DISPATCH_DIR, HANDOVER, REGIONS, SCADA_DIR, fileFor, linkKey, newest, slotOf, tables, unzipFirst } from "./live.js";
+import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, namesIn, slotOf, tables, unzipFirst } from "./live.js";
 import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
@@ -232,9 +232,12 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     return body;
   };
   const givenUp = (name) => (st.bad || {})[name] >= TRIES;   // a file that couldn't be read, TRIES times
-  // The panel's own copy of a dispatch file, if that is the file wanted.
-  const handed = async (name) => {
-    try { const o = await S.get(HANDOVER); return o && o.customMetadata && o.customMetadata.name === name ? await o.arrayBuffer() : null; } catch { return null; }
+  // The panel's own copy of a file, if that is the file wanted.
+  const handed = async (kind, name) => {
+    for (const k of [kind, "fill"]) {
+      try { const o = await S.get(HANDOVER[k]); if (o && o.customMetadata && o.customMetadata.name === name) return await o.arrayBuffer(); } catch { /* asked for instead */ }
+    }
+    return null;
   };
   // AEMO sometimes lists a file late: the run after finds a newer one, and the one between would be passed over. Every interval
   // between the last held and a newer one goes into the gaps there and then, newest first, to be filled with the next request to spare.
@@ -245,7 +248,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   };
   // A file, kept under its interval. False ends the run.
   const take = async (kind, name) => {
-    const body = (kind === "dispatch" ? await handed(name) : null) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
+    const body = (await handed(kind, name)) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
     if (!body) return false;
     const d = (await readable(async () => { const text = await unzipFirst(body); return kind === "dispatch" ? readAll(text) : readUnits(text); })) || { interval: null };
     if (!d.interval) st.bad = Object.fromEntries([...Object.entries(st.bad || {}), [name, ((st.bad || {})[name] || 0) + 1]].slice(-20));   // tried TRIES times in all
@@ -263,15 +266,21 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     delete st.names[kind][iv];
     return true;
   };
-  const listedNow = new Set();   // the folders listed in this run
+  // What a folder holds, by interval: from the panel's listing of a minute ago, or one of this run's own. Every interval passed over
+  // is noted before the gaps' names are read. The newest file's name comes back.
+  const listedNow = new Set();
+  const noted = (kind, names) => {
+    const top = Object.keys(names).sort().pop();
+    listedNow.add(kind);
+    passed(kind, top);
+    st.names[kind] = Object.fromEntries(st.gaps[kind].map((iv) => [iv, names[iv]]).filter(([, n]) => n));
+    return top ? { name: names[top] } : null;
+  };
+  const told = async (kind) => { const o = await whole(NAMES[kind]); return o && o.at === live.checked_at && o.names ? noted(kind, o.names) : null; };
   const list = async (kind) => {
     const body = await ask(FILES[kind][0], `${kind} listing`);
     if (!body) return null;
-    const text = new TextDecoder().decode(body), top = newest(text, FILES[kind][1]);
-    listedNow.add(kind);
-    passed(kind, top && intervalIn(top.name));   // before the names are read, so one passed over is named from the same listing
-    st.names[kind] = Object.fromEntries(st.gaps[kind].map((iv) => [iv, fileFor(text, FILES[kind][1], iv)]).filter(([, n]) => n));
-    return top;
+    return noted(kind, namesIn(new TextDecoder().decode(body), FILES[kind][1], now)) || {};
   };
   const isNew = (kind, name) => !!name && !givenUp(name) && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
 
@@ -413,10 +422,13 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   // Once an hour: what each day really holds, the last 24 hours' gaps, and the day KEEP_DAYS back removed.
   if (new Date(now).getUTCMinutes() < 5 || !st.counted_at || !st.backlog) await count(S, st, now, whole);
 
+  await told("dispatch");
+  const units = await told("scada");
   if (isNew("dispatch", live.dispatch && live.dispatch.file) && !(await take("dispatch", live.dispatch.file)) && left > 0) return done("ended early: a request failed");
-  if (left > 0 && isNew("scada", live.scada && live.scada.next)) {
-    if (!(await take("scada", live.scada.next))) return done("ended early: a request failed");
-  } else if (left > 1) {
+  const next = units ? units.name : live.scada && live.scada.next;
+  if (left > 0 && isNew("scada", next)) {
+    if (!(await take("scada", next))) return done("ended early: a request failed");
+  } else if (left > 1 && !units) {
     const n = await list("scada");
     if (!n) return done("ended early: a request failed");
     if (isNew("scada", n.name) && !(await take("scada", n.name))) return done("ended early: a request failed");

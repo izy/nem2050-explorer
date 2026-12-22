@@ -268,10 +268,10 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 {
   // The dispatch file handed over by the panel: read from the bucket, not asked for again; a different one is asked for.
   const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": quiet(T0) };
-  const go = async (name) => { const B = bucket(files), calls = []; await B.put(L.HANDOVER, bytes(job.files[job.d]).buffer, { customMetadata: { name } }); const st = await C.collect({ SITE: B }, T0, nemweb({}, calls), nopause); return { calls: calls.map((c) => c[0]), kept: B.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), note: st.note }; };
+  const go = async (name) => { const B = bucket(files), calls = []; await B.put(L.HANDOVER.dispatch, bytes(job.files[job.d]).buffer, { customMetadata: { name } }); const st = await C.collect({ SITE: B }, T0, nemweb({}, calls), nopause); return { calls: calls.map((c) => c[0]), kept: B.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), note: st.note }; };
   out.handed = [await go(job.d), await go("PUBLIC_DISPATCHIS_202612180900_0000000501234567.zip")];
   const none = bucket({ ...files, "live/status.json": live(T0 - 40e3, { requests: [1, 2, 3, 4, 5, 6] }) }), calls = [];
-  await none.put(L.HANDOVER, bytes(job.files[job.d]).buffer, { customMetadata: { name: job.d } });
+  await none.put(L.HANDOVER.dispatch, bytes(job.files[job.d]).buffer, { customMetadata: { name: job.d } });
   await C.collect({ SITE: none }, T0, nemweb({}, calls), nopause);
   out.handed.push({ calls: calls.length, kept: none.m.has(C.keyFor("dispatch", "2026-12-18T09:05")) });
 }
