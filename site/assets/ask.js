@@ -39,6 +39,7 @@
     eachWay: "Each change on its own, both ways",
     forComparison: "for comparison,",
     sure: (z) => `How sure: tested against full runs kept aside, within ${z}% for these kinds of settings.`,
+    sureFull: "How sure: our model was run in full at these settings.",
     sureStep: (z) => `How sure: the grid changes near these settings, so the estimate could be out by up to ${z}%.`,
     sureOverall: (z) => `How sure: tested against full runs kept aside, within ${z}% across every kind of setting tested.`,
     lessSure: (z) => `How sure: less sure. This combination hasn't been tested against full runs yet; across the kinds that have, the estimate was within ${z}%.`,
@@ -640,15 +641,19 @@
     const est = SE.estimateReported(D, e);
     if (est.from === null) return { ready: false, set };
     const avg = C.base * est.reported / D.base_reported;
-    return { ready: true, set, avg, d: avg - C.base, pct: (est.reported / D.base_reported - 1) * 100 };
+    // z: how far out this figure could be, in percent (0 for a full run), so each change is judged by its own.
+    return { ready: true, set, avg, d: avg - C.base, pct: (est.reported / D.base_reported - 1) * 100, z: howSure(SE, C, s).z };
   }
 
   // How sure: the widest gap to full runs kept aside, for this combination and each slider with a check of its own
   // (sliders.js closeness, so the ask box, the sliders and the model module all give the same figure).
-  function howSure(SE, C, s) { return SE.closeness(C.D, estSetting(s, C)); }
+  function howSure(SE, C, s) {
+    const e = estSetting(s, C);
+    return SE.ranInFull(C.D, e) ? { kind: "full", z: 0 } : SE.closeness(C.D, e);
+  }
   function sureWords(sure) {
     const z = sure.z == null ? null : fmt(sure.z, 1);
-    return sure.kind === "step" ? TEXT.sureStep(z) : sure.kind === "kind" ? TEXT.sure(z) : sure.kind === "overall" ? TEXT.sureOverall(z)
+    return sure.kind === "full" ? TEXT.sureFull : sure.kind === "step" ? TEXT.sureStep(z) : sure.kind === "kind" ? TEXT.sure(z) : sure.kind === "overall" ? TEXT.sureOverall(z)
       : sure.kind === "less" ? TEXT.lessSure(z) : TEXT.sureUnknown;
   }
 
@@ -726,9 +731,9 @@
   }
 
   const signed = (p) => `${p >= 0 ? "+" : "−"}${fmt(Math.abs(p), 1)}%`;
-  function effectWords(a, z) {
+  function effectWords(a) {
     if (!a.ready) return "not on the sliders yet";
-    if (z != null && Math.abs(a.pct) < z) return `${signed(a.pct)} (no clear change)`;
+    if (a.z != null && Math.abs(a.pct) < a.z) return `${signed(a.pct)} (no clear change)`;
     return signed(a.pct);
   }
 
@@ -870,14 +875,14 @@
           const head = w.key === "nuclear" ? `Nuclear built (${NUC_SHORT[w.value]}), $${fmt(w.cost, 0)} per kW`
             : w.key === "life" ? `${LABEL.life}: ${LIFE_SHORT[w.value]}`
             : w.key === "carbon" ? `No 30% rule and a carbon price of $${fmt(w.value, 0)} a tonne` : `${LABEL[w.key]} at ${valueWords(C, w.key, w.value, s)}`;
-          li.append(make("span", { class: "ask-way" }, `${head}: ${effectWords(w.effect, sure.z)}`));
+          li.append(make("span", { class: "ask-way" }, `${head}: ${effectWords(w.effect)}`));
           const bits = w.other.map((o) => {
-            if (w.key === "carbon") return `with no 30% rule and no carbon price: ${effectWords(o.effect, sure.z)}`;
-            if (w.key === "life") return `${LIFE_SHORT[o.value]}: ${effectWords(o.effect, sure.z)}`;
-            if (o.choice) return `${NUC_SHORT[o.value]}: ${effectWords(o.effect, sure.z)}`;
+            if (w.key === "carbon") return `with no 30% rule and no carbon price: ${effectWords(o.effect)}`;
+            if (w.key === "life") return `${LIFE_SHORT[o.value]}: ${effectWords(o.effect)}`;
+            if (o.choice) return `${NUC_SHORT[o.value]}: ${effectWords(o.effect)}`;
             const where = o.end ? "the slider's end" : "the same distance the other side of CSIRO's";
             const v = w.key === "nuclear" ? `$${fmt(o.value, 0)} per kW` : valueWords(C, w.key, o.value, s);
-            return `${v}, ${where}: ${effectWords(o.effect, sure.z)}`;
+            return `${v}, ${where}: ${effectWords(o.effect)}`;
           });
           if (bits.length) li.append(make("span", { class: "ask-cmp" }, ` ${TEXT.forComparison} ${bits.join("; ")}`));
           ul.append(li);
