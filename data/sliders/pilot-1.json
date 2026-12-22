@@ -936,6 +936,32 @@
     "C19:wind_1_5_nuc_price_316",
     "C19:wind_1_3_price_350"
    ]
+  },
+  "batch_p34": {
+   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure",
+   "stored": [
+    "C01:csiro_price_250_r3",
+    "C20:price_430_r3",
+    "C01:csiro_price_400_r3",
+    "C20:price_430_r10",
+    "C01:csiro_price_316_r10",
+    "C20:price_380_r10",
+    "C01:csiro_price_460_r10",
+    "C20:price_400_gas_low",
+    "C01:csiro_price_316_gas_low",
+    "C20:price_460_gas_low",
+    "C01:csiro_price_430_gas_low",
+    "C20:price_380_gas_high",
+    "C01:csiro_price_316_gas_high",
+    "C20:price_250_gas_high",
+    "C01:csiro_price_380_gas_high"
+   ],
+   "held_back": [
+    "C20:price_350_r5",
+    "C01:csiro_price_300_r8",
+    "C20:price_430_gas_11",
+    "C01:csiro_price_350_gas_15"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -6053,6 +6079,187 @@
     "carbon": 350.0
    },
    "source": "batch P33"
+  },
+  "C01:csiro_price_250_r3": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 250.0,
+    "rate": 0.03
+   },
+   "source": "batch P34"
+  },
+  "C20:price_430_r3": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 430.0,
+    "rate": 0.03
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_400_r3": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 400.0,
+    "rate": 0.03
+   },
+   "source": "batch P34"
+  },
+  "C20:price_430_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 430.0,
+    "rate": 0.1
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_316_r10": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 316.0,
+    "rate": 0.1
+   },
+   "source": "batch P34"
+  },
+  "C20:price_380_r10": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 380.0,
+    "rate": 0.1
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_460_r10": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 460.0,
+    "rate": 0.1
+   },
+   "source": "batch P34"
+  },
+  "C20:price_400_gas_low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 400.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_316_gas_low": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 316.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P34"
+  },
+  "C20:price_460_gas_low": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 460.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_430_gas_low": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 430.0,
+    "gas": 9.3386865119637
+   },
+   "source": "batch P34"
+  },
+  "C20:price_380_gas_high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 380.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_316_gas_high": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 316.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P34"
+  },
+  "C20:price_250_gas_high": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "carbon": 250.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_380_gas_high": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 380.0,
+    "gas": 17.44741429983381
+   },
+   "source": "batch P34"
+  },
+  "C20:price_350_r5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 350.0,
+    "rate": 0.05
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_300_r8": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 300.0,
+    "rate": 0.08
+   },
+   "source": "batch P34"
+  },
+  "C20:price_430_gas_11": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 430.0,
+    "gas": 11.0
+   },
+   "source": "batch P34"
+  },
+  "C01:csiro_price_350_gas_15": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 350.0,
+    "gas": 15.0
+   },
+   "source": "batch P34"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
