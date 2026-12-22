@@ -75,6 +75,7 @@ export const RELEASES = [
   ["1.16.0", "2026-12-23", "Bids for March 2021 to July 2024: unit_bids, unit_history, bid_stack and rank_units cover every month from July 2009. AEMO's monthly archive has no final bids for those 41 months, so they are rebuilt from its record of every bid and rebid; an answer that uses them says so in notes"],
   ["1.18.0", "2026-12-23", "unit_output: what any unit, or every unit of a station, is putting out, every 5 minutes, a few minutes after each reading; frequency_prices: the price of each of the ten frequency services in each region, every 5 minutes. Both from 22 December 2026 and for the last 31 days"],
   ["1.18.1", "2026-12-23", "Correction: bids to consume from batteries' charging units and pumps, February to July 2024 (unit_bids, unit_history, bid_stack), show the offer in force; for a few hours after those months were added, some showed an older one. And where AEMO's file holds two dispatch targets for the same unit, interval and run (238 intervals from February to June 2022), the larger is always used, the one its regional totals fit best"],
+  ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -814,7 +815,8 @@ tool("day_on_the_grid", "A day on the grid",
         + `each figure counts the intervals it has, and the shares of generation are of the ${withBoth.length} intervals with both.`);
     }
     if (live && d.output_minutes !== 5) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
-    if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today comes later.");
+    if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today isn't on hand yet.");
+    if (live && roofMw) notes.push(`Rooftop solar is AEMO's estimate for each half hour, out about 35 minutes after it ends: to ${String(d.rooftop_solar.to || "").slice(11, 16)} so far. Its energy is to then, and the shares are of the intervals with it.`);
 
     const charging = d.charging ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null;
     const at = (a, pick) => { let j = -1; a.forEach((v, i) => { if (v != null && (j < 0 || pick(v, a[j]))) j = i; }); return j < 0 ? null : { value: a[j], interval_ending: ending(j) }; };

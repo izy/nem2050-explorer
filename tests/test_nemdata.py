@@ -516,6 +516,25 @@ console.log(JSON.stringify({
         self.assertIn("sel = largest();", (PUBLIC / "assets" / "links.js").read_text(encoding="utf-8"), "a link's day opens on its largest flow")
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_rooftop_solar_still_coming(self):
+        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        script = "globalThis.window = globalThis;\n" + js + r"""
+const C = window.DayChart, n = 288, all = (v) => new Array(n).fill(v);
+const d = { date: "2026-12-23", price: all(50), demand: all(1000), net_imports: all(0), charging: all(0), output: Object.fromEntries(C.STACK.filter(([k]) => k !== "rooftop").map(([k]) => [k, all(k === "coal" ? 700 : 0)])),
+  rooftop_solar: { interval_minutes: 30, mw: Array.from({ length: 48 }, (_, k) => (k < 20 ? 300 : null)), to: "2026-12-23T10:00" } };
+const row = (p, k) => p.rows.find((r) => r.key === k), final = { ...d, rooftop_solar: { ...d.rooftop_solar, to: undefined } };
+const a = C.point(d, 119), b = C.point(d, 120);
+console.log(JSON.stringify({ gaps: [C.gapsOf(d).size, C.gapsOf(final).size], a: [row(a, "rooftop").share, row(a, "coal").share, a.note], b: [row(b, "rooftop").mw, row(b, "rooftop").share, row(b, "coal").share, b.note],
+  csv: [C.csvOf(d)[1][119].at(-1), C.csvOf(d)[1][120].at(-1), C.csvOf(d)[1][120][4]], fuels: C.fuelsOf(d).map((f) => f.key) }));
+"""
+        out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out["gaps"], [0, 168], "not out yet isn't a gap in AEMO's records; in a finished day it is")
+        self.assertEqual(out["a"], [30, 70, ""])
+        self.assertEqual(out["b"][:3], [None, None, 100], "never zero, and the shares are of the rest")
+        self.assertIn("isn't out yet", out["b"][3])
+        self.assertEqual((out["csv"], out["fuels"]), ([300, None, 700], ["rooftop", "coal"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_day_csv(self):
         js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
         script = "globalThis.window = globalThis;\n" + js + r"""
@@ -623,8 +642,8 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
                 self.assertRegex(html, rf'<p class="download"><a id="{i}" href="#[a-z-]+">Download (this day|this year|today so far) \(CSV\)</a></p>', page)
         publish = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertNotIn("usually two days old", publish)
-        for words in ("Yesterday appears by about 5 am as early figures", "11 to 28 days after the month ends",
-                      "Interconnector flows run about two days behind", "The grid right now updates every 5 minutes.",
+        for words in ("Each day is up from midnight, as collected through the day", "11 to 28 days after the month ends",
+                      "its full records, with the flows, about two days later", "The grid right now and today so far update every 5 minutes.",
                       "more than 3 days old"):  # What we publish, When they change
             self.assertIn(words, publish)
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")

@@ -55,11 +55,14 @@
   }
 
   const hasRoof = (d) => !!(d.rooftop_solar && Array.isArray(d.rooftop_solar.mw));
+  // Today's estimate, and a day's of first figures, comes half an hour at a time (`to` is how far it goes): a half-hour with
+  // none isn't out yet, so only rooftop solar is left out there, and nothing is shaded.
+  const roofComing = (d) => hasRoof(d) && !!d.rooftop_solar.to;
   // AEMO's gaps: intervals its records lack unit output for, and the 5 minutes of any half-hour its rooftop solar
   // estimate is missing (both listed in known-gaps.csv); left blank and shaded, and out of the day's shares.
   const gapsOf = (d) => {
     const g = new Set(d.output_missing || []);
-    if (hasRoof(d)) d.rooftop_solar.mw.forEach((v, k) => { if (v == null) for (let i = k * 6; i < k * 6 + 6; i += 1) g.add(i); });
+    if (hasRoof(d) && !roofComing(d)) d.rooftop_solar.mw.forEach((v, k) => { if (v == null) for (let i = k * 6; i < k * 6 + 6; i += 1) g.add(i); });
     return g;
   };
 
@@ -73,7 +76,8 @@
       if (v == null) return null;
       o[k] = Math.max(0, v);
     }
-    o.rooftop = hasRoof(d) ? Math.max(0, d.rooftop_solar.mw[Math.floor(i / 6)] || 0) : 0;
+    const roof = hasRoof(d) ? d.rooftop_solar.mw[Math.floor(i / 6)] : 0;
+    o.rooftop = roof == null && roofComing(d) ? null : Math.max(0, roof || 0);
     o.charging = Math.min(0, (d.charging || [])[i] || 0);
     return o;
   }
@@ -150,10 +154,11 @@
     }
     if (!m) note = gaps.has(i) ? "AEMO's records have no output figures for this interval." : "No reading of output by fuel for this time.";
     const keys = STACK.filter(([k]) => k !== "rooftop" || hasRoof(d));
-    const total = m ? keys.reduce((a, [k]) => a + m[k], 0) : 0;
+    if (m && m.rooftop === null) note = `${note} Rooftop solar isn't out yet for this time (AEMO's estimate comes about 35 minutes after each half hour); the shares are of the rest.`.trim();
+    const total = m ? keys.reduce((a, [k]) => a + (m[k] || 0), 0) : 0;
     // In stacking order, top of the stack first, so each row sits where its band does.
     const rows = keys.map(([key, label, colour]) => ({
-      key, label, colour, mw: m ? m[key] : null, share: m && total > 0 ? (100 * m[key]) / total : null,
+      key, label, colour, mw: m ? m[key] : null, share: m && m[key] != null && total > 0 ? (100 * m[key]) / total : null,
     })).reverse();
     return {
       time: clock(i), rows, note, price: d.price[i] ?? null, demand: d.demand[i] ?? null,
@@ -298,10 +303,11 @@
       const base = g.map(() => 0);
       for (const [k, , colour] of STACK) {
         if (k === "rooftop" && !roof) continue;
-        const upper = g.map((i, j) => base[j] + mix.get(i)[k]);
-        if (g.some((i) => mix.get(i)[k] > 0)) {
-          const top = pts(g, (i, j) => my(upper[j]));
-          const bot = pts(g, (i, j) => my(base[j])).reverse();
+        const upper = g.map((i, j) => base[j] + (mix.get(i)[k] || 0)), at = new Map(g.map((i, j) => [i, j]));
+        // Every fuel has a figure at each of these slots but rooftop solar, which stops where AEMO's estimate does.
+        for (const run of k === "rooftop" ? groups(g.filter((i) => mix.get(i)[k] != null), step) : [g]) {
+          if (!run.some((i) => mix.get(i)[k] > 0)) continue;
+          const top = pts(run, (i) => my(upper[at.get(i)])), bot = pts(run, (i) => my(base[at.get(i)])).reverse();
           el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: colour, class: "area" }, svg);
         }
         upper.forEach((v, j) => { base[j] = v; });
@@ -430,6 +436,6 @@
     };
   }
 
-  window.DayChart = { STACK, CHARGE, SLOTS, SETBY, setters, setText, clock, num, money, signed, ticks, groups, mixAt, gapsOf, fuelsOf, point, peakOf, csvOf,
+  window.DayChart = { STACK, CHARGE, SLOTS, SETBY, setters, setText, clock, num, money, signed, ticks, groups, mixAt, gapsOf, roofComing, fuelsOf, point, peakOf, csvOf,
     offerCsv, draw, create };
 })();

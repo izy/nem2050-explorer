@@ -2,6 +2,8 @@
 fake public bucket: everything kept from a dispatch file and a unit output file; one request at a time, after the panel's
 run, at most three, and six with the panel's; gaps filled from the last 24 hours; stopped for good by any refusal; their own
 off switch; and their files let past the builds' check, never served."""
+import base64
+import io
 import json
 import re
 import shutil
@@ -9,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,7 +86,7 @@ function bucket(files = {}) {
   const m = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
   const raw = new Map();
   return { m, raw, puts: [], async get(k) { if (raw.has(k)) return { ...raw.get(k), arrayBuffer: async () => raw.get(k).body }; return m.has(k) ? { text: async () => m.get(k) } : null; }, async head(k) { return m.has(k) ? {} : null; },
-    async put(k, v, o = {}) { if (typeof v === "string") m.set(k, v); else raw.set(k, { body: v, customMetadata: o.customMetadata }); this.puts.push(k); }, async delete(ks) { [].concat(ks).forEach((k) => m.delete(k)); },
+    async put(k, v, o = {}) { if (typeof v === "string") m.set(k, v); else raw.set(k, { body: v, customMetadata: o.customMetadata }); this.puts.push(k); }, async delete(ks) { [].concat(ks).forEach((k) => { m.delete(k); raw.delete(k); }); },
     async list({ prefix, limit }) { return { objects: [...m.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) }; } };
 }
 // One request at a time: a second one while the first is open is an error. Files are made up for the time in their name.
@@ -98,6 +102,7 @@ function nemweb(state, calls) {
     if (url === L.SCADA_DIR) return new Response(state.scada ? state.scada() : job.slist);
     if (url === L.DISPATCH_DIR) return new Response(state.dispatch ? state.dispatch() : job.dlist);
     if (url === C.ROOFTOP_DIR) return new Response(state.roof ? state.roof() : "");
+    if (url === C.ROOF_WEEKS_DIR) return new Response(state.weeks ? state.weeks() : "");
     if (url === C.NOTICES_DIR) return new Response(state.notices ? state.notices() : "");
     if (url.startsWith(C.NOTICES_DIR)) return new Response(job.notice.replaceAll("147533", url.split(".R")[1]));
     if (url.endsWith("/")) return new Response(state.folders ? state.folders(url) : "");
@@ -110,7 +115,7 @@ const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), disp
 const nopause = async () => {};
 // Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
 const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
-const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" } });
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" }, earlier: { waiting: 0 } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
 const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
@@ -206,7 +211,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
-  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, earlier: { waiting: 0 } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
   const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
   let out0900 = false, notes = [147531, 147532, 147533];
   const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
@@ -220,6 +225,45 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   let st; for (const m of [35, 40, 45]) st = await go(m);
   const day = JSON.parse(B.m.get("_collect/rooftop/2026-12-18.json")), nd = JSON.parse(B.m.get("_collect/notices/2026-12-22.json"));
   out.more = { runs, roof: [15, 16].map((i) => [day.measurement.nsw[i], day.measurement.sa[i], day.satellite.sa[i]]), notices: nd.notices.map((x) => x.id), one: nd.notices[0], health: await C.collectHealth({ SITE: B }), names: C.roofNames(roof()), state: st.roof };
+}
+{
+  // Rooftop solar for earlier days: 1 December 12:30 am to 5 December midnight, but for half hours already held. A bundle of the week to
+  // 30 November's last file and the next one; the half-hour files of 5 December still in the folder, one of them blank in South Australia.
+  const e = { from: "2026-12-01", until: "2026-12-06T00:30" }, B = bucket({ "_collect/status.json": { ...quiet(T0), roof: { since: "2026-12-18T07:30" }, earlier: e } }), runs = [];
+  const roofs = () => Object.keys(job.files).filter((k) => k.startsWith("PUBLIC_ROOFTOP") && !/MEASUREMENT_\d{8}\.zip$/.test(k)).map((n) => `<A HREF="/x/${n}">${n}</A>`).join("<br>");
+  const weeks = () => ["20261119", "20261126", "20261203"].map((d) => `<A HREF="/x/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_${d}.zip">x</A>`).join("<br>");
+  let st, i = 0;
+  for (; i < 90; i += 1) { const now = T0 + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: {} }))); st = await C.collect({ SITE: B }, now, nemweb({ roof: roofs, weeks }, calls), nopause); runs.push(calls.map((c) => c[0])); if (st.earlier.waiting === 0) break; }
+  const day = (d) => JSON.parse(B.m.get(`_collect/rooftop/2026-12-0${d}.json`) || "null"), n = (d, r, t = "measurement") => (day(d) ? day(d)[t][r].filter((v) => v != null).length : 0);
+  out.earlier = { runs, held: [1, 2, 3, 4, 5].map((d) => [n(d, "nsw"), n(d, "sa"), n(d, "sa", "satellite")]), first: day(1).measurement.nsw.slice(0, 2), state: st.earlier, health: (await C.collectHealth({ SITE: B })).rooftop.earlier, left: B.m.has("_collect/rooftop-week.zip") || B.raw.has("_collect/rooftop-week.zip"), asked: runs.flat() };
+}
+{
+  // Faults in the extra steps. Each time the run's own readings and status must be saved, before the step and after it.
+  const go = async (B, state, i, first = T0) => { const now = first + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: {} }))); B.puts.length = 0;
+    const st = await C.collect({ SITE: B }, now, async (url, init) => { calls.push([url, B.puts.includes("_collect/status.json"), B.puts.includes("_collect/day/2026-12-18.json")]); return nemweb(state, [])(url, init); }, nopause); return { st, calls }; };
+  const junk = btoa("this is not a zip file, but it is long enough to be looked at as one"), faults = {}, keep = { ...job.files };
+  // A damaged weekly bundle: three tries, then left out.
+  { job.files["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"] = junk;
+    const B = bucket({ "_collect/status.json": { ...quiet(T0), earlier: { from: "2026-12-01", until: "2026-12-02T00:30", waiting: 48, first: "2026-12-01T00:30", queue: [], weeks: [], bundles: [["2026-11-26", "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"]], skip: [], looked: new Date(T0).toISOString() } } });
+    const runs = []; for (let i = 0; i < 7; i += 1) { const { st, calls } = await go(B, {}, i); runs.push({ open: st.earlier.open, saved: JSON.parse(B.m.get("_collect/status.json")).checked_at === new Date(T0 + i * 300e3).toISOString().replace(".000", ""), error: st.extra_error, week: calls.filter(([u]) => u.includes("20261126")) }); }
+    const h = (await C.collectHealth({ SITE: B })); faults.bundle = { runs, left_out: h.rooftop.earlier && h.rooftop.earlier.left_out, error: h.extra_error, day: !!B.m.get("_collect/day/2026-12-18.json") }; }
+  Object.assign(job.files, keep);
+  // A damaged half-hour file: the satellite one stands in.
+  { const f = "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261218090000_0000000555426092.zip"; job.files[f] = junk;
+    const names = Object.keys(job.files).filter((k) => /20261218\d{6}_\d+\.zip$/.test(k) && k.includes("ROOFTOP")), B = bucket({ "_collect/status.json": { ...quiet(T0), roof: { since: "2026-12-18T08:30" } } });
+    for (let i = 0; i < 4; i += 1) await go(B, { roof: () => names.join(" ") }, i);
+    const d = JSON.parse(B.m.get("_collect/rooftop/2026-12-18.json")); faults.half = [d.measurement.nsw[16], d.satellite.nsw[16], (await C.collectHealth({ SITE: B })).unreadable !== null]; }
+  Object.assign(job.files, keep);
+  // A step that throws (the bucket fails it): the steps after it still run.
+  { const B = bucket({ "_collect/status.json": { roof: { since: "2099" }, earlier: { waiting: 0 }, notices: { last: 147530, queue: [[147531, "NEMITWEB1_MKTNOTICE_20261218.R147531"]] } } }), get = B.get.bind(B), put = B.put.bind(B);
+    B.put = async (k, v, o) => { if (k.includes("notices/")) throw new Error("the bucket said no"); return put(k, v, o); };
+    await go(B, {}, 1); const again = await go(B, {}, 2); faults.step = [again.st.extra_error, again.st.note, JSON.parse(B.m.get("_collect/status.json")).last.scada.interval]; }
+  // A damaged unit output file: the run is saved, and the file is given up after three tries.
+  { const f = job.s; job.files[f] = junk; const B = bucket({ "_collect/status.json": quiet(T0) }), asked = [];
+    for (let i = 0; i < 6; i += 1) { const { st, calls } = await go(B, {}, i); asked.push(calls.filter(([u]) => u.endsWith(f)).length); faults.scada = [st.last.dispatch.interval, st.unreadable !== null]; }
+    faults.asked = asked; }
+  Object.assign(job.files, keep);
+  out.faults = faults;
 }
 {
   // The dispatch file handed over by the panel: read from the bucket, not asked for again; a different one is asked for.
@@ -281,6 +325,22 @@ class Collectors(unittest.TestCase):
                 mw = lambda reg: "" if (kind, iv, reg) == ("MEASUREMENT", "08:00", "SA1") else ("700.5" if kind == "SATELLITE" else "650.125")  # noqa: B023,E731
                 rows = [f'D,ROOFTOP,ACTUAL,2,"2026/12/18 {iv}:00",{reg},{mw(reg)},1,{kind},"x"' for reg in ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")]
                 files[f"PUBLIC_ROOFTOP_PV_ACTUAL_{kind}_20261218{h:02d}{m:02d}00_0000000555426092.zip"] = zipped("R.CSV", "\r\n".join(["C,X", "I,ROOFTOP,ACTUAL,2,INTERVAL_DATETIME,REGIONID,POWER,QI,TYPE,LASTCHANGED", *rows, "C,END"]))
+        # AEMO's weekly bundles of the measurement-based files (zips in a zip), by the time in each file's name; the half hour inside ends 30 minutes before.
+        def roof(at, kind, blank=False):
+            iv = at - timedelta(minutes=30)
+            rows = [f'D,ROOFTOP,ACTUAL,2,"{iv:%Y/%m/%d %H:%M}:00",{reg},{"" if blank and reg == "SA1" else iv.hour * 10 + iv.minute / 10},1,{kind},"x"' for reg in ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")]
+            return zipped("R.CSV", "\r\n".join(["C,X", "I,ROOFTOP,ACTUAL,2,INTERVAL_DATETIME,REGIONID,POWER,QI,TYPE,LASTCHANGED", *rows, "C,END"]))
+        for first in (datetime(2026, 11, 26), datetime(2026, 12, 3)):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+                for k in range(48 * 2 if first.month == 12 else 336):
+                    at = first + timedelta(minutes=30 * k)
+                    z.writestr(f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{at:%Y%m%d%H%M%S}_0000000555{k:06d}.zip", base64.b64decode(roof(at, "MEASUREMENT")))
+            files[f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{first:%Y%m%d}.zip"] = base64.b64encode(buf.getvalue()).decode()
+        for k in range(48):   # 5 December, half hours ending 00:30 to midnight
+            at = datetime(2026, 12, 5, 1) + timedelta(minutes=30 * k)
+            files[f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{at:%Y%m%d%H%M%S}_0000000666{k:06d}.zip"] = roof(at, "MEASUREMENT", k == 20)
+            files[f"PUBLIC_ROOFTOP_PV_ACTUAL_SATELLITE_{at:%Y%m%d%H%M%S}_0000000777{k:06d}.zip"] = roof(at, "SATELLITE")
         job = {"notice": NOTICE, "d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
                "dlist": listing("DispatchIS_Reports", [name("DISPATCHIS", s) for s in stamps]),
                "slist": listing("Dispatch_SCADA", [name("DISPATCHSCADA", s) for s in stamps])}
@@ -395,6 +455,29 @@ class Collectors(unittest.TestCase):
         self.assertEqual((m["health"]["rooftop"]["newest"], m["health"]["notices"]["newest"]["id"], m["health"]["notices"]["waiting"]), ("2026-12-18T08:30", 147534, 0))
         self.assertEqual(list(m["names"]["measurement"]), ["2026-12-18T07:30", "2026-12-18T08:00", "2026-12-18T08:30"], "a file is for the half hour before the time in its name")
 
+    def test_rooftop_solar_for_earlier_days_with_requests_to_spare(self):
+        e = self.r["earlier"]
+        self.assertTrue(all(len(r) <= 3 for r in e["runs"]))
+        self.assertEqual(e["held"], [[48, 48, 0], [48, 48, 0], [48, 48, 0], [46, 46, 0], [48, 47, 1]], "the bundles to 4 December 11 pm; the folder's files for the 5th; what neither has stays missing")
+        self.assertEqual(e["first"], [3, 10], "30 minutes before the time in the file's name")
+        weeks = [x for x in e["asked"] if "Archive" in x or "MEASUREMENT_20261126.zip" in x or "MEASUREMENT_20261203.zip" in x]
+        self.assertEqual(len([x for x in weeks if x.endswith(".zip")]), 2, "each bundle once, and none from before 1 December")
+        self.assertEqual(len([x for x in e["asked"] if "SATELLITE" in x and "20261205" in x]), 1, "the satellite estimate only for the blank")
+        self.assertEqual((e["state"]["waiting"], e["state"]["first"], e["health"]["weeks"]), (2, "2026-12-04T23:30", ["2026-11-26", "2026-12-03"]))
+        self.assertFalse(e["left"], "the bundle isn't kept once read")
+
+    def test_a_fault_in_an_extra_step_never_loses_the_run(self):
+        f = self.r["faults"]
+        b = f["bundle"]
+        self.assertTrue(all(r["saved"] for r in b["runs"]) and b["day"], "status saved every run")
+        self.assertEqual([r.get("open") and r["open"][2] for r in b["runs"]], [None, 0, 1, 2, 3, None, None], "the try is noted before the part is read")
+        self.assertEqual((b["left_out"], b["error"]["step"]), (["2026-11-26"], "rooftop solar, earlier days"), "left out after three, and said")
+        asked = [w for r in b["runs"] for w in r["week"]]
+        self.assertEqual([w[1] for w in asked], [True], "asked for once, after the run's status was saved")
+        self.assertEqual(f["half"], [None, 700.5, True], "the satellite estimate stands in for a file that can't be read")
+        self.assertEqual((f["step"][0]["step"], f["step"][1:]), ("notices", [None, "2026-12-18T09:05"]))
+        self.assertEqual((f["scada"], f["asked"]), (["2026-12-18T09:05", True], [1, 1, 1, 0, 0, 0]), "the dispatch file is kept all the same, and the damaged one given up after three tries")
+
     def test_the_panels_dispatch_file_isnt_asked_for_twice(self):
         same, other, full = self.r["handed"]
         self.assertFalse([c for c in same["calls"] if "DISPATCHIS_2" in c])
@@ -421,7 +504,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):

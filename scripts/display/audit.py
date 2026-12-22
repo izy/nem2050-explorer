@@ -276,7 +276,7 @@ def recompute(read_bucket, site_bucket, store_dir: str, rng: random.Random, mont
         first = date.fromisoformat(m + "-01")
         all_days = [first + timedelta(days=i) for i in range(31) if (first + timedelta(days=i)).strftime("%Y-%m") == m]
         days = sorted(rng.sample(all_days[:-1], min(days_n, len(all_days) - 1)))
-        files, _ = build.build_days(root, days, "audit")
+        files, _ = build.build_days(root, days, "audit", build.collected_rooftop(site_bucket, days))
         lfiles, _ = build.build_links(root, days, "audit")
         pfiles, _ = build.build_prices(root, all_days, "audit")
         out["months"].append(m)
