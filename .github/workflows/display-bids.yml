@@ -176,7 +176,7 @@ jobs:
           MONTHS: ${{ inputs.months }}
         run: python3 -I scripts/display_bids.py --stats --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store" --out bids-out
 
-      - name: Emissions for the months just built
+      - name: Emissions for the months just built, and the network limits that bound
         if: ${{ inputs.emissions_after == 'true' }}
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
@@ -184,7 +184,9 @@ jobs:
           R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
           R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
           MONTHS: ${{ inputs.months }}
-        run: python3 -I scripts/display_bids.py --emissions --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store-emissions" --out bids-out
+        run: |
+          python3 -I scripts/display_bids.py --emissions --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store-emissions" --out bids-out
+          python3 -I scripts/display_bids.py --constraints --months "${MONTHS:-recent}" --store "$RUNNER_TEMP/store-limits" --out bids-out || echo "::warning::the network limits weren't built; yesterday's words for them stand"
 
       - uses: actions/upload-artifact@v4
         if: always()

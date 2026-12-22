@@ -30,6 +30,10 @@ for (let i = 0; i < UP; i += 1) {
   items.push({ kind: "dispatch", d: { interval: iv, links: {}, constraints: [], regions: Object.fromEntries(RE.map((r) => [r, { price: 50, demand: 1, net_imports: 0, services: SERVICES.map((_, n) => (i === 10 && n === 4 ? 299.004 : n + (r === "sa" ? 0.5 : 0))) }])) } });
 }
 await T.gather({ read: async (k) => objects[k] || null, write: async (k, v) => { objects[k] = v; }, map, services: SERVICES, stamp: "2026-12-22T23:03:00Z" }, items);
+// Limits: one through the day (stronger at 8:00 am), one violated twice, twenty more from 8:30 am.
+objects["constraints/words.json"] = { constraints: { "V::N_HEYWOOD": ["Out= Nil, limit on the Heywood link", "Transient stability", "Trip of a line"] } };
+await T.gather({ read: async (k) => objects[k] || null, write: async (k, v) => { objects[k] = v; }, map, services: SERVICES, stamp: "2026-12-22T23:03:00Z" }, Array.from({ length: UP }, (_, i) => ({ kind: "dispatch", d: { interval: new Date(Date.parse(`${D}T00:00:00Z`) + (i + 1) * 3e5).toISOString().slice(0, 16), links: {}, regions: {},
+  constraints: [["V::N_HEYWOOD", i === 95 ? -500.123 : -20, 250.555, 250.555, 0], ...(i === 3 || i === 4 ? [["BROKEN", 0, 10, 13, 3]] : []), ...(i >= 102 ? Array.from({ length: 100 }, (_, k) => [`C${k}`, 1 + k, 5, 5, 0]) : [])] } })));
 const note = (id, day, at, type, text) => ({ id, created: `${day}T${at}`, type, type_words: "w", reference: `ref ${id}`, text, file: "NEMITWEB1_X" });
 objects[T.noticesKey("2026-12-22")] = { date: "2026-12-22", updated_at: "u", notices: [note(1, "2026-12-22", "20:30:00", "RESERVE NOTICE", "Lack of reserve in SA1"), note(2, "2026-12-22", "20:31:00", "PRICES UNCHANGED", "x")] };
 objects[T.noticesKey(D)] = { date: D, updated_at: "u", notices: Array.from({ length: 40 }, (_, i) => note(10 + i, D, `08:${String(i).padStart(2, "0")}:00`, "RECLASSIFY CONTINGENCY", `Victoria ${"y".repeat(1900)}`)) };
@@ -45,6 +49,8 @@ out.torr = await call("unit_output", { station: "Torrens" }); out.torrLast = awa
 out.fp = await call("frequency_prices", {}); out.fp3 = await call("frequency_prices", { page: 3 }); out.fsa = await call("frequency_prices", { region: "SA" });
 out.notices = await call("market_notices", {}); out.notices2 = await call("market_notices", { page: 2 }); out.sa1 = await call("market_notices", { about: "sa1" }); out.one22 = await call("market_notices", { from: "2026-12-22", to: "2026-12-22" });
 out.nfile = await get("live/notices/2026-12-22.json"); out.nerr = [(await call("market_notices", { from: "2026-12-01", to: "2026-12-10" })).error, (await call("market_notices", { page: 9 })).error];
+out.lfile = await get(`live/limits/${D}.json`); out.lim = await call("network_limits", {}); out.lim2 = await call("network_limits", { page: 2 }); out.hey = await call("network_limits", { constraint: "heywood", start: "07:55", end: "08:05" }); out.sum = await call("network_limits", { detail: "constraints" });
+out.lerr = [(await call("network_limits", { start: "10:00", end: "09:00" })).error, (await call("network_limits", { date: "2026-12-22" })).error];
 out.err = [];
 for (const [n, a] of [["unit_output", {}], ["unit_output", { unit: "NOPE" }], ["unit_output", { unit: "OLD1" }], ["unit_output", { unit: "ER01", date: "2026-12-01" }], ["unit_output", { unit: "ER01", date: "2026-12-25" }], ["frequency_prices", { date: "2026-12-22" }], ["frequency_prices", { page: 4 }], ["unit_output", { unit: "ER01", date: "yesterday" }]]) out.err.push((await call(n, a)).error);
 process.stdout.write(JSON.stringify(out));
@@ -105,6 +111,22 @@ class Recent(unittest.TestCase):
         self.assertEqual((a["days"][0]["newest"], a["days"][0]["intervals"][0], a["days"][0]["highest"]["raise_regulation"]), ("09:05", ["00:05", *range(10)], 299))
         self.assertEqual(([d["region"] for d in self.r["fp3"]["answer"]["days"]], self.r["fp3"]["answer"]["next_page"]), (["Victoria"], None))
         self.assertEqual(self.r["fsa"]["answer"]["days"][0]["average"]["lower_regulation"], 9.5)
+
+    def test_network_limits(self):
+        f = self.r["lfile"]["j"]
+        self.assertEqual((f["constraints"][0], f["intervals"][0], f["intervals"][3][1], f["intervals"][109]), (["V::N_HEYWOOD", "Out= Nil, limit on the Heywood link", "Transient stability", "Trip of a line"], [[0, -20, 250.56, 250.56, 0]], [1, 0, 10, 13, 3], None),
+                         "as the daily files have them, an interval not on hand null")
+        a, b = self.r["lim"]["answer"], self.r["lim2"]["answer"]
+        self.assertEqual((a["pages"], a["next_page"], b["next_page"], len(a["intervals"]) + len(b["intervals"]), a["intervals_held"]), (2, 2, None, 109, 109))
+        self.assertEqual(a["intervals"][3]["limits"][1], ["BROKEN", 0, 10, 13, 3])
+        self.assertEqual((a["constraints"]["BROKEN"]["description"], b["intervals"][-1]["limits"][0][0]), (None, "C99"), "no words on hand yet; the largest marginal value first")
+        self.assertLess(max(len(json.dumps(self.r[k])) for k in ("lim", "lim2")), 62000)
+        h = self.r["hey"]["answer"]
+        self.assertEqual([(x["interval_ending"], x["limits"][0][1]) for x in h["intervals"]], [("08:00", -500.12), ("08:05", -20)])
+        s = self.r["sum"]["answer"]["constraints"]
+        self.assertEqual((s[0]["constraint"], s[0]["intervals_binding"], s[0]["largest_marginal_value"], s[0]["largest_at"], next(x for x in s if x["constraint"] == "BROKEN")["intervals_violated"]), ("V::N_HEYWOOD", 109, -500.12, "08:00", 2))
+        self.assertIn("start before end", self.r["lerr"][0])
+        self.assertIn("No binding limits on hand", self.r["lerr"][1])
 
     def test_market_notices(self):
         a, b = self.r["notices"]["answer"], self.r["notices2"]["answer"]

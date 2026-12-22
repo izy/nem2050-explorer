@@ -77,6 +77,7 @@ export const RELEASES = [
   ["1.18.1", "2026-12-23", "Correction: bids to consume from batteries' charging units and pumps, February to July 2024 (unit_bids, unit_history, bid_stack), show the offer in force; for a few hours after those months were added, some showed an older one. And where AEMO's file holds two dispatch targets for the same unit, interval and run (238 intervals from February to June 2022), the larger is always used, the one its regional totals fit best"],
   ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
   ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
+  ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1737,6 +1738,51 @@ tool("frequency_prices", "Frequency service prices",
         average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held", note_on_revisions: FIRST_FIGURES },
       page: `${SITE_URL}/#${mine[0]}`,
     };
+  });
+
+export const LIMIT_ROWS_PER_PAGE = 600;   // binding limits a page holds (about 50 KB)
+tool("network_limits", "Binding network limits",
+  "The limits that were binding in AEMO's dispatch in each 5-minute interval, a few minutes after it: on lines, interconnectors, groups of "
+  + "units and frequency services. Each has its marginal value (how much the cost of dispatch would change with one more MW of the limit), "
+  + `the limit, what was dispatched against it and how far it was exceeded, with AEMO's own words for it. ${RECENT_WORDS}; today so far by `
+  + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values.",
+  { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
+    constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
+    detail: { type: "string", enum: ["5min", "constraints"], description: "Optional: 5min (the default) for every interval, or constraints for one row a constraint." },
+    page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+  [], async (env, args, seen, now) => {
+    const date = recentDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
+    if (f == null || t == null || t <= f) throw new AskError("Give start and end as HH:MM, NEM time, with start before end; for example 16:00 and 18:00.");
+    const d = await read(env, `live/limits/${date}.json`, seen);
+    if (!d) throw new AskError(`No binding limits on hand for ${date} yet.`);
+    const words = String(args.constraint || "").trim().toLowerCase();
+    const want = d.constraints.map((c) => !words || c.some((v) => String(v || "").toLowerCase().includes(words)));
+    const held = [];
+    d.intervals.forEach((rows, i) => { if (rows && i * 5 >= f && (i + 1) * 5 <= t) held.push([i, rows.filter(([c]) => want[c])]); });
+    const about = (c) => ({ description: d.constraints[c][1], limit_type: d.constraints[c][2], reason: d.constraints[c][3] });
+    const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
+    const check = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { page, pages, next_page: page < pages ? page + 1 : null }; };
+    const defs = { constraint: "AEMO's code for the constraint equation", description: "AEMO's own words for it; null for one newer than the descriptions on hand", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
+      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding", limit: "the limit, in the constraint's units, usually MW",
+      dispatched: "what was dispatched against it, in the same units", violated_by: "how far it was exceeded, 0 if it wasn't", intervals_held: "how many 5-minute intervals of the time asked for are on hand",
+      note_on_revisions: FIRST_FIGURES };
+    const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
+    if (args.detail === "constraints") {
+      const sums = new Map();
+      for (const [i, rows] of held) for (const [c, mv, , , vio] of rows) { const x = sums.get(c) || { n: 0, sum: 0, top: 0, at: null, vio: 0 }; x.n += 1; x.sum += mv || 0; if (Math.abs(mv || 0) > Math.abs(x.top)) { x.top = mv; x.at = i; } if (vio) x.vio += 1; sums.set(c, x); }
+      const list = [...sums].sort((a, b) => b[1].n - a[1].n || (d.constraints[a[0]][0] < d.constraints[b[0]][0] ? -1 : 1)), per = 150, p = check(Math.max(1, Math.ceil(list.length / per)));
+      return { answer: { ...common, ...p, found: list.length, constraints: list.slice((page - 1) * per, page * per).map(([c, x]) => ({ constraint: d.constraints[c][0], ...about(c), intervals_binding: x.n, average_marginal_value: r2(x.sum / x.n),
+        largest_marginal_value: x.top, largest_at: x.at == null ? null : ending(x.at), intervals_violated: x.vio })) },
+      definitions: { ...defs, intervals_binding: "5-minute intervals it was binding or exceeded, of those held", average_marginal_value: "over those intervals, $/MWh", largest_marginal_value: "furthest from zero, $/MWh", largest_at: "the end of that interval", intervals_violated: "intervals it was exceeded" }, ...NOTE };
+    }
+    const pagesOf = [[]];
+    let n = 0;
+    for (const x of held) { if (n && n + x[1].length > LIMIT_ROWS_PER_PAGE) { pagesOf.push([]); n = 0; } pagesOf[pagesOf.length - 1].push(x); n += x[1].length; }
+    const p = check(pagesOf.length), mine = pagesOf[page - 1], used = [...new Set(mine.flatMap(([, rows]) => rows.map(([c]) => c)))];
+    return { answer: { ...common, ...p, columns: ["constraint", "marginal_value", "limit", "dispatched", "violated_by"], intervals: mine.map(([i, rows]) => ({ interval_ending: ending(i), limits: rows.map(([c, ...rest]) => [d.constraints[c][0], ...rest]) })),
+      constraints: Object.fromEntries(used.map((c) => [d.constraints[c][0], about(c)])) },
+    definitions: { ...defs, columns: "what each value in a row of limits is, in order", intervals: "each 5-minute interval, the largest marginal value first", constraints: "AEMO's words for each constraint on this page" }, ...NOTE };
   });
 
 export const NOTICES_PAGE_BYTES = 45000;   // the words of the notices a page holds, about
