@@ -29,6 +29,7 @@ def make(root: str) -> None:
         write(f"""SELECT * FROM (VALUES ('G1', 'Black coal', 500.0, {coal}), ('G2', 'Natural Gas (Pipeline)', 100.0, 0.4), ('G3', 'Natural Gas (Pipeline)', 300.0, 0.6),
                   ('G4', 'Wind', 100.0, 0.0), ('G5', 'Battery Storage', 100.0, 0.5), ('G6', 'Natural Gas (Pipeline)', 50.0, NULL), ('G7', 'Diesel oil', 50.0, 1.2))
                   v(GENSETID, CO2E_ENERGY_SOURCE, REGISTEREDCAPACITY, CO2E_EMISSIONS_FACTOR)""", "GENUNITS", f"snapshot={snap}")
+    write("SELECT 'G1' AS GENSETID, 500.0 AS REGISTEREDCAPACITY", "GENUNITS", "snapshot=2023-12")
     write("""SELECT DUID, REGIONID, DISPATCHTYPE, TIMESTAMP '2000-01-01' AS START_DATE, TIMESTAMP '2999-12-31' AS END_DATE
              FROM (VALUES ('COAL1', 'NSW1', 'GENERATOR'), ('GAS1', 'SA1', 'GENERATOR'), ('GAS2', 'SA1', 'GENERATOR'), ('WIND1', 'SA1', 'GENERATOR'),
                           ('BAT1', 'SA1', 'BIDIRECTIONAL'), ('OIL1', 'SA1', 'GENERATOR'), ('PUMP1', 'NSW1', 'LOAD')) v(DUID, REGIONID, DISPATCHTYPE)""",
@@ -76,8 +77,10 @@ class Emissions(unittest.TestCase):
         self.assertEqual(self.doc("emissions/nsw/2024-02.json")["coal"][0], 360.0, "February's factor, not March's")
         jan = self.doc("emissions/nsw/2024-01.json")
         self.assertEqual((jan["coal"][0], jan["factors_from"]), (360.0, "2024-02"), "before the snapshots begin: the earliest held")
-        self.assertIn("before 2024-02, the earliest held", jan["method"])
-        self.assertEqual(emissions.snapshot_for("2024-05", ["2024-02", "2024-03"]), "2024-03")
+        self.assertIn("before 2024-02, the earliest AEMO's tables carry", jan["method"])
+        self.assertNotIn("before 2024-02", self.doc("emissions/nsw/2024-02.json")["method"])
+        self.assertEqual(emissions.snapshot_order("2024-02", ["2024-01", "2024-02", "2024-03"]), ["2024-02", "2024-01", "2024-03"])
+        self.assertEqual(self.rec["without_factors"], ["2023-12"], "AEMO's earliest snapshots carry no factors: never read as zero emissions")
 
     def test_the_days(self):
         y = self.doc("summary/emissions/sa/2024.json")
