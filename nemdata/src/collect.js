@@ -9,7 +9,9 @@
 //   _collect/status.json                 what the last run did, how much each day holds, and the stop below
 //   _collect/compare.json                each day against AEMO's final figures, by the morning's audit (scripts/display/collected.py)
 //
-// One small file per interval (slot 000 is the 5 minutes ending 00:05 NEM time), so no run rewrites a day's figures. No
+//   _collect/day/, fcas/, units/, limits/  the same readings gathered into day and hour files (src/today.js)
+//
+// One small file per interval (slot 000 is the 5 minutes ending 00:05 NEM time) is the record; the day files are made from it. No
 // page, download or tool reads them, and the data route refuses the names (they start with an underscore, src/index.js KEY).
 //
 // It runs on its own timer, a minute after the panel's, as its own Worker run (about 10 ms of processing, 30 on a first run,
@@ -25,12 +27,14 @@
 // while the panel is off or paused, or the daily job has recorded a refusal.
 
 import { DISPATCH_DIR, REGIONS, SCADA_DIR, fileFor, linkKey, newest, slotOf, tables, unzipFirst } from "./live.js";
+import { dayKey, fcasKey, gather } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
 export const PREFIX = "_collect/";
 export const UA = "nem2050-explorer/collector (+https://nemdata.gencost2050.au)";
 export const PER_RUN = 3, TOTAL_PER_RUN = 6, KEEP_DAYS = 31, FILL_WITHIN = 24 * 60, FILL_AFTER = 15;  // minutes
 export const RESUME_AFTER = "2026-12-22T00:00:00Z";  // a refusal recorded before this no longer stops it
+export const CATCH_UP = 24;  // intervals held but not yet in their day file that one run puts in
 const REFUSED = new Set([401, 403, 429]), TIMEOUT_MS = 15000, SLOTS = 288;
 export const SERVICES = ["RAISE1SEC", "RAISE6SEC", "RAISE60SEC", "RAISE5MIN", "RAISEREG", "LOWER1SEC", "LOWER6SEC", "LOWER60SEC", "LOWER5MIN", "LOWERREG"];
 const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR, "PUBLIC_DISPATCHSCADA"] };
@@ -102,9 +106,22 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   const S = env.SITE;
   const read = async (k) => { const o = await S.get(k); return o ? JSON.parse(await o.text()) : null; };
   const write = (k, v) => S.put(k, JSON.stringify(v) + "\n", { httpMetadata: { contentType: "application/json; charset=utf-8" } });
+  const whole = async (k) => { try { return await read(k); } catch { return null; } };   // a damaged day file counts as none, and is made again
   const st = Object.assign(fresh(), (await read(`${PREFIX}status.json`)) || {});
   st.checked_at = iso(now); st.started_at = st.started_at || iso(now); st.requests = []; st.note = null;
-  const done = async (note = null) => { st.note = note; await write(`${PREFIX}status.json`, st); return st; };
+  // Every run ends here: what it read goes into the day files, with some of any backlog, and then its status is saved. A fault
+  // in the day files is noted and the readings stay in their own files, to be put in by a later run.
+  const got = [];
+  let running = false;
+  const done = async (note = null) => {
+    st.note = note;
+    if (running) {
+      try { await gatherUp(S, st, got, whole, write, iso(now)); st.gather_error = null; }
+      catch (e) { st.gather_error = String((e && e.message) || e); }
+    }
+    await write(`${PREFIX}status.json`, st);
+    return st;
+  };
 
   if (await S.head(`${PREFIX}off.json`)) return done("switched off");
   if (st.stopped && Date.parse(st.stopped.at) >= Date.parse(RESUME_AFTER)) return done("stopped after a refusal from AEMO");
@@ -119,6 +136,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     return done("stopped after a refusal from AEMO");
   }
   if (live.off || live.paused) return done("waiting: the live panel is off or paused");
+  running = true;
 
   let left = Math.min(PER_RUN, TOTAL_PER_RUN - (live.requests || []).length);
   const ask = async (url, what) => {
@@ -140,6 +158,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (d.interval) {
       const key = keyFor(kind, d.interval), day = key.split("/")[2];
       await write(key, { ...d, file: name, read_at: iso(now) });
+      got.push({ kind, d });
       if (!st.last[kind] || d.interval > st.last[kind].interval) st.last[kind] = { file: name, interval: d.interval, at: iso(now) };  // a filled gap is never the newest
       const h = (st.held[day] = st.held[day] || { dispatch: 0, scada: 0 });
       h[kind] += 1;
@@ -159,7 +178,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   const isNew = (kind, name) => !!name && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
 
   // Once an hour: what each day really holds, the last 24 hours' gaps, and the day KEEP_DAYS back removed.
-  if (new Date(now).getUTCMinutes() < 5 || !st.counted_at) await count(S, st, now);
+  if (new Date(now).getUTCMinutes() < 5 || !st.counted_at || !st.backlog) await count(S, st, now, whole);
 
   if (left > 0 && isNew("dispatch", live.dispatch && live.dispatch.file) && !(await take("dispatch", live.dispatch.file))) return done("ended early: a request failed");
   if (left > 0 && isNew("scada", live.scada && live.scada.next)) {
@@ -196,17 +215,41 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   return done();
 }
 
-async function count(S, st, now) {
+// This run's readings, and up to CATCH_UP intervals held but not yet in their day file, into the day files (src/today.js).
+async function gatherUp(S, st, got, read, write, stamp) {
+  const items = [...got], late = [];
+  for (const kind of ["dispatch", "scada"]) {
+    const line = (st.backlog || {})[kind] || [], take = line.slice(0, CATCH_UP / 2);
+    late.push(...(await Promise.all(take.map(async (iv) => ({ kind, d: await read(keyFor(kind, iv)) })))).filter((x) => x.d));
+    if (st.backlog) st.backlog[kind] = line.slice(take.length);
+  }
+  items.push(...late);
+  if (!items.length) return;
+  const map = async () => ((await read("live/units.json")) || {}).units || {};
+  st.gathered = { ...(st.gathered || {}), ...(await gather({ read, write, map, services: SERVICES, stamp }, items)) };
+  for (const d of Object.keys(st.gathered).sort().slice(0, -KEEP_DAYS)) delete st.gathered[d];
+}
+
+async function count(S, st, now, read) {
   const day = (n) => new Date(now + 10 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
   const nowM = Math.floor((now / 60000 + 600) / 5) * 5, startM = Math.ceil((Date.parse(st.started_at) / 60000 + 600) / 5) * 5;
   const have = { dispatch: new Set(), scada: new Set() };
   const held = {};
+  st.backlog = { dispatch: [], scada: [] };
   for (const d of [day(1), day(0)]) {
     held[d] = {};
     for (const kind of ["dispatch", "scada"]) {
       const l = await S.list({ prefix: `${PREFIX}${kind}/${d}/`, limit: 1000 });
       l.objects.forEach((o) => have[kind].add(o.key));
       held[d][kind] = l.objects.length;
+    }
+    // Held, but not in the day's file yet.
+    const doc = await read(dayKey(d));
+    for (const kind of ["dispatch", "scada"]) {
+      for (let i = 0; i < SLOTS; i += 1) {
+        const iv = intervalOf(Date.parse(`${d}T00:05:00Z`) / 60000 + i * 5);
+        if (have[kind].has(keyFor(kind, iv)) && !(doc && doc.held[kind][i] === "1")) st.backlog[kind].push(iv);
+      }
     }
   }
   st.held = { ...st.held, ...held };
@@ -219,6 +262,11 @@ async function count(S, st, now) {
     const old = await S.list({ prefix: `${PREFIX}${kind}/${day(KEEP_DAYS + 1)}/`, limit: SLOTS });
     if (old.objects.length) await S.delete(old.objects.map((o) => o.key));
   }
+  for (const kind of ["units", "limits"]) {
+    const old = await S.list({ prefix: `${PREFIX}${kind}/${day(KEEP_DAYS + 1)}/`, limit: 24 });
+    if (old.objects.length) await S.delete(old.objects.map((o) => o.key));
+  }
+  await S.delete([dayKey(day(KEEP_DAYS + 1)), fcasKey(day(KEEP_DAYS + 1))]);
   st.counted_at = iso(now);
 }
 
@@ -232,5 +280,7 @@ export async function collectHealth(env) {
   return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
+    // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
+    gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
 }
