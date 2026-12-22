@@ -30,7 +30,8 @@
 // the company AEMO lists for it, as the bid pages do).
 
 import { cachePolicy, edgeKey, edgeOrigin, generation, remembered, shared } from "./cache.js";
-import { kindOf, newest as newestFigures } from "./newest.js";
+import { kindOf, newest as newestFigures, readings } from "./newest.js";
+import { LIVE_FILE, liveDoc } from "./today.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -69,6 +70,7 @@ export const RELEASES = [
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
   ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes; both tools' note says the same, and intensity's definition says how it compares with AEMO's own index"],
   ["1.15.2", "2026-12-22", "Correction: a unit's or company's revenue and average prices (unit_history, rank_units) now use average output over each 5 minutes, the dispatch targets at its start and end averaged, times the price; before, the target for the end alone. unit_history's daily rows also now take off what charging or pumping cost and settle on the half-hourly price before 1 October 2021, as its monthly rows always have. From July 2020 to February 2021, monthly rows for four pumps and five batteries' charging units now count as consumption, and ten months with AEMO interventions show what was dispatched"],
+  ["1.15.3", "2026-12-23", "Today's output by fuel is read every 5 minutes (it was about every 10), in day_on_the_grid and fuel_mix; prices, demand and flows as before. Each fuel's energy so far counts every interval once"],
   ["1.16.0", "2026-12-23", "Bids for March 2021 to July 2024: unit_bids, unit_history, bid_stack and rank_units cover every month from July 2009. AEMO's monthly archive has no final bids for those 41 months, so they are rebuilt from its record of every bid and rebid; an answer that uses them says so in notes"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
@@ -156,6 +158,7 @@ async function fetchDoc(env, key, seen) {
   return shared(k, () => fetchDocOnce(env, key, seen, k));
 }
 async function fetchDocOnce(env, key, seen, k) {
+  if (LIVE_FILE.test(key)) return liveDoc(env, key);   // today's figures (src/today.js)
   const edge = typeof caches !== "undefined" ? caches.default : null;
   const policy = cachePolicy(key);
   if (edge && policy) {
@@ -777,25 +780,24 @@ tool("day_on_the_grid", "A day on the grid",
     // On a day with gaps in AEMO's records each figure counts the intervals it has, as the daily summaries do: unit
     // output (each fuel, and charging) the 5-minute intervals with unit output; rooftop solar the half-hours with
     // AEMO's estimate; net imports every interval. Shares of generation are of the intervals with both unit output and
-    // rooftop solar, as on the grid page. In today's live file the mix is read about every 10 minutes: each fuel's
-    // energy is the average of those readings over the time so far.
+    // rooftop solar, as on the grid page. For today, and a day of first figures, each fuel's energy is the average of its
+    // readings over the time covered: one for each interval, the next nearest where one is missing (src/newest.js readings).
     const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
     const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
-    // First figures: the mix is read about every 10 minutes, so its energy is the readings' average over the time covered.
     const first = live || !!d.first_figures;
     const covered = first ? lastWith(d.price) + 1 : n;
     const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
     const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
     const roofKnown = (i) => !roofMw || roofAt(i) != null;
-    const withOutput = [], withBoth = [];
-    for (let i = 0; i < covered; i++) if (has(i)) { withOutput.push(i); if (roofKnown(i)) withBoth.push(i); }
+    const read_ = first ? readings(d.output || {}, covered) : Array.from({ length: covered }, (_, i) => [i, i]).filter(([i]) => has(i));
+    const withOutput = read_.map(([, at]) => at), both_ = read_.filter(([i]) => roofKnown(i)), withBoth = both_.map(([, at]) => at);
     const scale = first && withOutput.length ? covered / withOutput.length : 1;
     const fuels = {};
     fuelsIn.forEach((f) => { fuels[f] = r1((sum(withOutput.map((i) => d.output[f][i])) * scale) / 12); });
     const roofHalves = roofMw ? roofMw.filter((v) => v != null) : [];
     const roof = roofMw ? r1(sum(roofHalves) / 2) : null;
     const both = Object.fromEntries(fuelsIn.map((f) => [f, sum(withBoth.map((i) => d.output[f][i]))]));
-    if (roofMw) both.rooftop = sum(withBoth.map((i) => roofAt(i)));
+    if (roofMw) both.rooftop = sum(both_.map(([i]) => roofAt(i)));
     const gen = sum(Object.values(both));
     const share = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
     const notes = [...(d.notes || [])];
@@ -804,7 +806,7 @@ tool("day_on_the_grid", "A day on the grid",
       notes.push(`AEMO's own records lack ${[lackOut ? `unit output for ${lackOut} of the day's 288 intervals` : "", lackRoof ? `rooftop solar for ${lackRoof} of its 48 half-hours` : ""].filter(Boolean).join(" and ")}: `
         + `each figure counts the intervals it has, and the shares of generation are of the ${withBoth.length} intervals with both.`);
     }
-    if (live) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
+    if (live && d.output_minutes !== 5) notes.push("Today so far: the mix is read about every 10 minutes, so each fuel's energy is the average of those readings over the time so far.");
     if (live && !roofMw) notes.push("Rooftop solar isn't included: AEMO's estimate for today comes later.");
 
     const charging = d.charging ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null;
@@ -941,7 +943,7 @@ tool("fuel_mix", "Fuel mix over a period",
         definitions: { ...defs,
           days: "this page's region-day (a page holds one: the whole answer runs by date, then region)",
           region_days_on_page: "how many region-days this page covers",
-          intervals: ROW_DEFINITION + ". Each fuel's output is AEMO's measured output of each unit added up by fuel (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other). Today's live figures are read about every 10 minutes, so every other interval's output is null",
+          intervals: ROW_DEFINITION + ". Each fuel's output is AEMO's measured output of each unit added up by fuel (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other). An interval with no reading is null",
           so_far: "today only: the latest 5-minute interval with figures, from the live figures as AEMO first publishes them",
           notes: "AEMO's own gaps on that day", days_without_figures: "region-days on this page with no figures on hand (AEMO's own records lack them)" },
         page: `${SITE_URL}/#${(mine[0] || [null, regs[0]])[1]}/${(mine[0] || [days[0]])[0]}`,

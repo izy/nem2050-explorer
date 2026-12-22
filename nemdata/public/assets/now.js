@@ -103,7 +103,8 @@
     const clockAt = window.DayChart.clock(upTo);
     $("today-label").textContent = `${date === marketToday() ? "Today" : weekday(date)}, to ${clockAt}`;
     $("today-summary").textContent = `${REGIONS[region]}, ${date === marketToday() ? "today" : weekday(date)} from midnight to ${clockAt}, NEM time: `
-      + "each 5-minute price, demand and net imports, and output by fuel about every 10 minutes, as AEMO's current figures gave them.";
+      + (d.output_minutes === 5 ? "each 5-minute price, demand, net imports and output by fuel, as AEMO's current figures gave them."
+        : "each 5-minute price, demand and net imports, and output by fuel about every 10 minutes, as AEMO's current figures gave them.");
     const [head, rows] = window.DayChart.csvOf(d, upTo, date);
     window.DayChart.offerCsv("today-csv", `nem-${region}-${date}-so-far.csv`, head, rows);
   }
