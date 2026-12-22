@@ -51,8 +51,9 @@
   // leave Cloudflare; spending capped by src/budget.js.
   "ai": { "binding": "AI" },
   // The live panel's timer (src/live.js): two minutes after each 5-minute mark, when AEMO has usually
-  // published. Processing is capped per run so a fault can't run up time (Workers Paid).
-  "triggers": { "crons": ["2-59/5 * * * *"] },
+  // published. The second timer is the collectors' (src/collect.js), a minute later and as a run of its own, so a fault there
+  // can't reach the panel's. Processing is capped per run so a fault can't run up time (Workers Paid).
+  "triggers": { "crons": ["2-59/5 * * * *", "3-59/5 * * * *"] },
   "limits": { "cpu_ms": 50 },
   // Workers Logs: every request and timer run, with any error and its stack, kept 7 days in Cloudflare (private). About
   // 2 to 3 million events a month at today's traffic, a few GB, inside the Workers Paid allowance (50 GB ingested a month).
