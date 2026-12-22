@@ -876,6 +876,18 @@
     "C19:wind_1_5_nuc_price_100"
    ],
    "held_back": []
+  },
+  "batch_p31": {
+   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there",
+   "stored": [],
+   "held_back": [
+    "C19:wind_1_3_nuc_price_80",
+    "C19:wind_1_5_nuc_price_70",
+    "C19:wind_1_5_price_200",
+    "C20:price_430",
+    "C01:csiro_price_400",
+    "C19:wind_1_5_w2021_nuc_price_70"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -5619,6 +5631,63 @@
     "carbon": 100.0
    },
    "source": "batch P30"
+  },
+  "C19:wind_1_3_nuc_price_80": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 80.0
+   },
+   "source": "batch P31"
+  },
+  "C19:wind_1_5_nuc_price_70": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 70.0
+   },
+   "source": "batch P31"
+  },
+  "C19:wind_1_5_price_200": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 200.0
+   },
+   "source": "batch P31"
+  },
+  "C20:price_430": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 430.0
+   },
+   "source": "batch P31"
+  },
+  "C01:csiro_price_400": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 400.0
+   },
+   "source": "batch P31"
+  },
+  "C19:wind_1_5_w2021_nuc_price_70": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 70.0
+   },
+   "source": "batch P31"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3)."
