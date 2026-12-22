@@ -188,6 +188,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         used[m] = snap
         for k in parts[m]:
             read_bucket.download(k, os.path.join(root, *k.split("/")))
+        build.whole_units(root, site_bucket)   # an early day's smaller generators, as in the day files
         rows = con.execute(month_sql(root, m)).fetchall()
         shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
         method = METHOD.format(early=EARLY.format(snap) if snap > m else "")

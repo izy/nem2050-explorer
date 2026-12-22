@@ -100,7 +100,7 @@
     const d = data, hasRoof = !!d.rooftop_solar, { pct, ws } = shares(d);
     const name = REGIONS[region], when = fmtDate(d.date);
     $("headline").textContent = headline(pct, ws, hasRoof, name, when);
-    const early = d.provisional_note ? d.provisional_note : d.provisional ? "These are early figures from AEMO's next-morning report; its full records replace them about two days later." : "";
+    const early = d.provisional_note ? d.provisional_note : d.provisional ? "These are early figures from AEMO's next-morning report, which leaves out some smaller generators; its full records replace them about two days later." : "";
     // Why rooftop solar is missing: the day file says (not yet out, AEMO's records lack it, or part of it).
     const fileNote = (d.notes || []).find((n) => /rooftop/i.test(n) && /isn't included|missing|no rooftop/.test(n));
     const roof = hasRoof ? (d.notes || []).find((n) => /rooftop solar estimate isn't out yet/.test(n)) || "" : d.date < "2016-08-01" ? "AEMO's rooftop solar estimates begin in August 2016, so rooftop solar isn't included."

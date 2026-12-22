@@ -377,8 +377,10 @@ ORDER BY region, t
 """
 
 
-PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning daily report, with each unit's output as AEMO's dispatch "
-                    "recorded it. They are replaced by AEMO's full dispatch records about two days after the day.")
+PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning report, which leaves out some smaller generators, so output by fuel is a "
+                    "little low. AEMO's full records replace them about two days after the day.")
+WHOLE_UNITS_NOTE = ("Early figures: prices, demand and net imports from AEMO's next-morning report, and output as AEMO published every unit's "
+                    "through the day. AEMO's full records replace them about two days after the day.")
 PROVISIONAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA")
 
 
@@ -389,6 +391,56 @@ def provisional_days(root: str) -> set[str]:
         for f in glob.glob(os.path.join(root, "parquet", t, "version=*", "month=*", "day-*__provisional__*.parquet")):
             out.add(os.path.basename(f)[4:14])
     return out
+
+
+def whole_units(store_dir: str, site_bucket) -> list[str]:
+    """AEMO's next-morning report has only the units it dispatches; its 5-minute files, which the data site's collectors keep
+    (nemdata/src/collect.js), have every unit it reads. For each early day in the local store that the collectors hold in full, puts
+    their readings in place of the report's (the same figures for the units both have), so everything worked out from unit output
+    counts the smaller generators too. Changes the local copy only. The days done."""
+    import csv
+    import duckdb
+
+    root = os.path.join(os.path.abspath(store_dir), "parquet", "DISPATCH_UNIT_SCADA")
+    early: dict[str, list[str]] = {}
+    for f in glob.glob(os.path.join(root, "version=*", "month=*", "day-*__provisional__*.parquet")):
+        if not f.endswith("__provisional__collected.parquet"):
+            early.setdefault(os.path.basename(f)[4:14], []).append(f)
+    if not early or site_bucket is None:
+        return []
+    held, done = set(site_bucket.list(f"{COLLECTED}day/")), []
+    for day, files in sorted(early.items()):
+        key = f"{COLLECTED}day/{day}.json"
+        if key not in held:
+            continue
+        if json.loads(site_bucket.get_bytes(key))["held"]["scada"].count("1") != 288:
+            continue
+        with ThreadPoolExecutor(8) as pool:
+            hours = list(pool.map(lambda h: json.loads(site_bucket.get_bytes(f"{COLLECTED}units/{day}/{h:02d}.json")), range(24)))
+        start, tmp = datetime.fromisoformat(f"{day}T00:05:00"), os.path.join(root, f"collected-{day}.csv")
+        with open(tmp, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["t", "duid", "mw"])
+            for h, doc in enumerate(hours):
+                for duid, mw in doc["units"].items():
+                    w.writerows([(start + timedelta(minutes=5 * (h * 12 + i))).isoformat(sep=" "), duid, v] for i, v in enumerate(mw) if v is not None)
+        out = os.path.join(os.path.dirname(files[0]), f"day-{day}__provisional__collected.parquet")
+        con = duckdb.connect()
+        con.execute(f"""COPY (WITH ours AS (SELECT CAST(t AS TIMESTAMP) AS t, duid, mw FROM read_csv('{tmp}', header=true, columns={{'t': 'TIMESTAMP', 'duid': 'VARCHAR', 'mw': 'DOUBLE'}}))
+            SELECT t AS SETTLEMENTDATE, duid AS DUID, mw AS SCADAVALUE, NULL::TIMESTAMP AS LASTCHANGED FROM ours
+            UNION ALL SELECT CAST(r.SETTLEMENTDATE AS TIMESTAMP), r.DUID, CAST(r.SCADAVALUE AS DOUBLE), NULL::TIMESTAMP FROM read_parquet({files!r}, union_by_name=true) r
+            WHERE NOT EXISTS (SELECT 1 FROM ours o WHERE o.t = r.SETTLEMENTDATE AND o.duid = r.DUID)) TO '{out}' (FORMAT parquet)""")
+        con.close()
+        os.remove(tmp)
+        for f in files:
+            os.remove(f)
+        done.append(day)
+    return done
+
+
+def whole_unit_days(root: str) -> set[str]:
+    """The early days whose unit output is the collectors' (whole_units)."""
+    return {os.path.basename(f)[4:14] for f in glob.glob(os.path.join(root, "parquet", "DISPATCH_UNIT_SCADA", "version=*", "month=*", "day-*__provisional__collected.parquet"))}
 
 
 KNOWN_GAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "aemo", "known-gaps.csv")
@@ -737,7 +789,8 @@ def build_days(store_dir: str, days: list[date], built_at: str, first_roof: dict
     rby: dict[tuple, list] = {}
     for day, t, region, mw in roof:
         rby.setdefault((region, day), []).append((t, mw))
-    early = provisional_days(root)
+    early, whole = provisional_days(root), whole_unit_days(root)
+    early_note = lambda day: None if day not in early else WHOLE_UNITS_NOTE if day in whole else PROVISIONAL_NOTE  # noqa: E731
     gaps = unit_output_gaps()
     roof_gaps = unit_output_gaps(table="ROOFTOP_PV_ACTUAL")
     thin = thin_intervals(rows, cols)
@@ -777,9 +830,9 @@ def build_days(store_dir: str, days: list[date], built_at: str, first_roof: dict
                 "rooftop_solar": ({"interval_minutes": 30, "first_interval_end": (start + timedelta(minutes=25)).isoformat(timespec="minutes"),
                                    "mw": roof_mw, **({"first_published": True} if early_roof else {})} if roof_mw is not None else None),
                 "notes": ([] if len(rf) == 48 else [ROOF_FIRST_NOTE] if early_roof else [roof_note] if roof_note else [rooftop_note(day, rf, built_at)])
-                         + ([PROVISIONAL_NOTE] if day.isoformat() in early else [])
+                         + ([early_note(day.isoformat())] if day.isoformat() in early else [])
                          + ([note] if blank else []),
-                "provisional": day.isoformat() in early,
+                "provisional": day.isoformat() in early, **({"provisional_note": early_note(day.isoformat())} if day.isoformat() in early else {}),
                 **({"output_missing": [i for i, r in enumerate(recs) if r["t"] in blank], "output_missing_note": note}
                    if blank else {}),
                 "units": "MW, except price in $/MWh", "output_timing": OUTPUT_TIMING,
@@ -990,6 +1043,8 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     keys = raw_keys(listing, months)
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
+    if keys and only != "prices":
+        whole_units(store_dir, site_bucket)
     first = date.fromisoformat(months[0] + "-01")
     days = [first + timedelta(days=i) for i in range((market_today(now) - first).days + 1)
             if (first + timedelta(days=i)).strftime("%Y-%m") in months]
@@ -1142,6 +1197,7 @@ def run_days(read_bucket, site_bucket, store_dir: str, out_dir: str, days: list[
     keys = {k: v for k, v in raw_keys(listing, months).items() if not other(k)}
     with ThreadPoolExecutor(16) as pool:
         list(pool.map(lambda k: read_bucket.download(k, os.path.join(store_dir, *k.split("/"))), sorted(keys)))
+    whole_units(store_dir, site_bucket)
     lap("read")
     wanted = [date.fromisoformat(d) for d in sorted(days)]
     first = date.fromisoformat(months[0] + "-01")
