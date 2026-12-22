@@ -128,6 +128,24 @@ const objects = {
         bids: { GEN: { prices: { "2026-12-16": arr(10, (b) => 10 * (b + 1)), "2026-12-17": arr(10, (b) => 10 * (b + 1)) }, runs: [[0, 50, ...arr(10, () => 5)]] } },
         target: arr(288, () => 20) })),
     ] },
+  // A day before five-minute settlement: the first half-hour's six prices average $100 (one of $600), the rest $50. The battery
+  // reads 60 MW at the start of the day's last interval and 180 MW at the start of the next day.
+  "day/sa/2019-01-24.json": { built_at: "d9", price: arr(288, (i) => (i < 5 ? 0 : i === 5 ? 600 : 50)), demand: arr(288, () => 1500), net_imports: arr(288, () => 0), charging: arr(288, () => -12),
+    output: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, arr(288, (i) => (f === "gas" ? 120 : f === "battery" && i === 287 ? 60 : 0))])), notes: [] },
+  "day/sa/2019-01-25.json": { built_at: "d9b", price: arr(288, () => 50), demand: arr(288, () => 1500), net_imports: arr(288, () => 0), charging: arr(288, () => -12),
+    output: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, arr(288, () => (f === "gas" ? 120 : f === "battery" ? 180 : 0))])), notes: [] },
+  // What each fuel earned on two days: gas and wind in SA, coal in the others.
+  ...Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((r) => [`summary/revenue/${r}/2026.json`, { built_at: "rv1", region: r, year: 2026, dates: ["2026-11-01", "2026-11-02"], intervals: [288, 287],
+    revenue: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, f === "wind" ? [-500, 1500] : f === (r === "sa" ? "gas" : "coal") ? [4000, 6000] : [0, 0]])),
+    energy_mwh: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, f === "wind" ? [50, 50] : f === (r === "sa" ? "gas" : "coal") ? [40, 60] : [0, 0]])),
+    charging_paid: [-20, 120], charging_mwh: [2, 2] }])),
+  // Emissions: SA in December (its 17th from the third interval on; the 1st to 16th empty here), and two regions' yearly files.
+  "emissions/sa/2026-12.json": { built_at: "em1", region: "SA1", month: "2026-12", factors_from: "2026-11", coal: arr(31 * 288, (i) => (i < 16 * 288 + 2 || i >= 17 * 288 ? null : 0)),
+    gas: arr(31 * 288, (i) => (i < 16 * 288 + 2 || i >= 17 * 288 ? null : 250)), other: arr(31 * 288, (i) => (i < 16 * 288 + 2 || i >= 17 * 288 ? null : 1.5)),
+    sent_out_mw: arr(31 * 288, (i) => (i < 16 * 288 + 2 || i >= 17 * 288 ? null : 1000)) },
+  ...Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((r, k) => [`summary/emissions/${r}/2026.json`, { built_at: "ey1", region: r, year: 2026,
+    dates: ["2026-10-31", "2026-11-01", "2026-11-02"], coal_t: [100 * k, 200 * k, 300 * k], gas_t: [10, 20, 30], other_t: [1, 2, 3], sent_out_mwh: [1000, 1000, 2000], intervals: [288, 288, 280],
+    factors_from: { "2026-10": "2026-10", "2026-11": "2026-11" } }])),
   "setters/day/sa/2026-12.json": { built_at: "sd1", days: { "2026-12-17": "zz--" + "02".repeat(286) } },
   "setters/2026-11.json": { built_at: "s1", month: "2026-11", labels: { coal: "Coal", gas: "Gas", battery: "Batteries" }, words: "This shows which offers set the price, as AEMO records them. It says nothing about why.",
     regions: { all: { intervals: 8640, no_offer: 0, adjusted: 0, missing: 0, share: { coal: 50, gas: 30, battery: 20 }, by_hour: { coal: arr(24, () => 50) }, avg_offer: { coal: 80, gas: 120, battery: 150 } },
@@ -185,6 +203,12 @@ out.calls = {
   mix_5: await call("fuel_mix", { region: "sa", from: "2026-12-17" }),
   mix_5_all: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 8 }),
   mix_5_gap: await call("fuel_mix", { from: "2026-12-16", to: "2026-12-17", page: 2 }),
+  rev_5: await call("fuel_revenue", { region: "sa", from: "2026-12-17" }),
+  rev_5_old: await call("fuel_revenue", { region: "sa", from: "2019-01-24" }),
+  rev_monthly: await call("fuel_revenue", { from: "2026-11", detail: "monthly" }),
+  em_5: await call("emissions", { region: "sa", from: "2026-12-16", to: "2026-12-17" }),
+  em_daily: await call("emissions", { region: "vic, sa", from: "2026-11", detail: "daily" }),
+  em_monthly_all: await call("emissions", { from: "2026-10", to: "2026-11", detail: "monthly" }),
   mix_today: await call("fuel_mix", { region: "sa", from: today }),
   mix_daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }),
   mix_monthly_all: await call("fuel_mix", { from: "2026-10", to: "2026-11", detail: "monthly" }),
@@ -412,7 +436,7 @@ class Mcp(unittest.TestCase):
 
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "power_flows", "interconnector_flows", "search", "unit_bids",
+        self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_revenue", "emissions", "power_flows", "interconnector_flows", "search", "unit_bids",
                                                        "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
@@ -429,7 +453,8 @@ class Mcp(unittest.TestCase):
             self.assertTrue(c["data_version"]["files_read"], k)
             self.assertEqual(c["time"], "NEM time (AEST, no daylight saving)", k)
             self.assertEqual(c["credit"], build.CREDIT, k)
-            self.assertEqual(c["note"], "This shows what happened, as AEMO records it. It says nothing about why.", k)
+            self.assertEqual(c["note"], "These are estimates worked out from AEMO's records. They say nothing about why." if k.startswith(("em_", "rev_"))
+                             else "This shows what happened, as AEMO records it. It says nothing about why.", k)
             self.assertTrue(c["page"].startswith("https://nemdata.gencost2050.au/"), k)
             self.assertEqual(json.loads(raw["content"][0]["text"]), c, "the text and the structured answer are the same")
 
@@ -504,6 +529,49 @@ class Mcp(unittest.TestCase):
                          ("month", 1, "2026-12", 2, 10, 8))
         self.assertEqual(m["whole_period"][0]["mwh_VIC1_to_SA1"], 4000)
         self.assertIn("/data/summary/link/v-sa/2026.json", [f["file"] for f in self.c["fl_monthly"]["data_version"]["files_read"]])
+
+    def test_what_each_fuel_earned(self):
+        a = self.c["rev_5"]["answer"]
+        rows = a["days"][0]["intervals"]
+        self.assertEqual((a["pages"], len(rows)), (1, 288))
+        self.assertEqual(rows[200], {"interval_ending": "16:45", "price": 500, "coal": 0, "gas": 25000, "hydro": 0, "wind": 25000, "solar": 0, "battery": 0, "other": 0, "charging_paid": 1000})
+        old = self.c["rev_5_old"]["answer"]["days"][0]["intervals"]
+        self.assertEqual([(old[i]["price"], old[i]["gas"], old[i]["charging_paid"]) for i in (0, 5, 6)], [(100, 1000, 100), (100, 1000, 100), (50, 500, 50)],
+                         "settled on the half-hour's average before October 2021")
+        self.assertEqual([old[i]["battery"] for i in (285, 286, 287)], [0, 125, 500], "30 MW and 120 MW on average at $50: output is the mean of the readings at the interval's start and end")
+        rows = {r["region"]: r for r in self.c["rev_monthly"]["answer"]["rows"]}
+        sa, nem = rows["South Australia"], rows["the NEM"]
+        self.assertEqual((sa["revenue"]["gas"], sa["revenue"]["wind"], sa["revenue"]["total"], sa["share_of_revenue_pct"]["wind"]), (10000, 1000, 11000, 9.1))
+        self.assertEqual((sa["average_price_received"]["gas"], sa["average_price_received"]["wind"], sa["average_price_received"]["coal"], sa["average_price_received"]["all"]), (100, 10, None, 55))
+        self.assertEqual(sa["charging"], {"paid": 100, "mwh": 4, "average_price_paid": 25})
+        self.assertEqual((nem["revenue"]["coal"], nem["revenue"]["total"], nem["days"], nem["days_lacking_unit_output"]), (40000, 55000, 2, ["2026-11-02"]))
+        self.assertIn("before contracts", self.c["rev_5"]["definitions"]["method"])
+        for k in ("rev_5", "rev_monthly"):
+            self.assertRegex(self.c[k]["answer"]["estimate"], "^These are estimates: .*contracts, loss factors, fees and frequency-service payments.*use themselves")
+        for k in ("em_5", "em_daily", "em_monthly_all"):
+            self.assertIn("estimates, not measurements", self.c[k]["answer"]["estimate"])
+
+    def test_emissions(self):
+        a = self.c["em_5"]["answer"]
+        self.assertEqual((a["page"], a["pages"], a["next_page"], a["days_without_figures"], len(a["days"])), (1, 1, None, ["2026-12-16 South Australia"], 1),
+                         "two region-days a page; a day without output is named, never shown as zero")
+        rows = a["days"][0]["intervals"]
+        self.assertEqual((len(rows), rows[1]["total"], rows[1]["intensity"]), (288, None, None))
+        self.assertEqual(rows[2], {"interval_ending": "00:15", "coal": 0, "gas": 250, "other": 1.5, "total": 251.5, "sent_out_mw": 1000, "intensity": 0.252})
+        self.assertIn("an estimate, not a measurement", self.c["em_5"]["definitions"]["method"])
+        for k in ("em_5", "em_monthly_all"):
+            self.assertIn("a little above AEMO's own published index: about 2% for the NEM and 7% in South Australia", self.c[k]["definitions"]["intensity"])
+        d = self.c["em_daily"]["answer"]
+        self.assertEqual([(r["period"], r["region"], r["tonnes"]["total"]) for r in d["rows"]], [("2026-11-01", "South Australia", 422), ("2026-11-01", "Victoria", 822),
+                                                                                                ("2026-11-02", "South Australia", 633), ("2026-11-02", "Victoria", 1233)])
+        self.assertEqual(d["rows"][2]["days_lacking_unit_output"], ["2026-11-02"])
+        m = self.c["em_monthly_all"]["answer"]
+        nem = [r for r in m["rows"] if r["region"] == "the NEM"]
+        self.assertEqual([(r["period"], r["days"], r["tonnes"], r["sent_out_mwh"], r["intensity"]) for r in nem],
+                         [("2026-10", 1, {"coal": 1000, "gas": 50, "other": 5, "total": 1055}, 5000, 0.211),
+                          ("2026-11", 2, {"coal": 5000, "gas": 250, "other": 25, "total": 5275}, 15000, 0.352)])
+        whole = [r for r in m["whole_period"] if r["region"] == "the NEM"][0]
+        self.assertEqual((whole["tonnes"]["total"], whole["days"]), (6330, 3), "the regions and the days add up")
 
     def test_fuel_mix_over_a_period(self):
         a = self.c["mix_5"]["answer"]

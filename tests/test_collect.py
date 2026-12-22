@@ -211,7 +211,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests"})
+        self.assertEqual(set(h), {"running", "compared", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):

@@ -130,7 +130,7 @@ class Build(unittest.TestCase):
         self.assertEqual(keys, sorted([f"day/{r}/{DAY}.json" for r in regions] + [f"price/{r}/2026-11.json" for r in regions]
                                       + [f"link/vic1-nsw1/{DAY}.json", "live/units.json", "index.json", "status.json", "version.json", "img/day/latest.png"]
                                       + [f"summary/{r}/2026.json" for r in regions] + [f"monthly/{r}.json" for r in regions]
-                                      + [f"summary/spikes/{r}/2026.json" for r in regions] + ["summary/link/vic1-nsw1/2026.json"]))
+                                      + [f"summary/{k}/{r}/2026.json" for k in ("spikes", "revenue") for r in regions] + ["summary/link/vic1-nsw1/2026.json"]))
         self.assertEqual(self.rec["image"], f"img/day/latest.png for {DAY}", "the newest complete day, for sharing")
         why = {(s["region"], s["day"]): s["why"] for s in self.rec["skipped"] if s.get("kind", "day") == "day"}
         self.assertIn("100 of 288", why[("nsw", "2026-11-16")])
