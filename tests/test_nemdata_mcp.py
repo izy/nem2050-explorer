@@ -128,9 +128,12 @@ const objects = {
         bids: { GEN: { prices: { "2026-12-16": arr(10, (b) => 10 * (b + 1)), "2026-12-17": arr(10, (b) => 10 * (b + 1)) }, runs: [[0, 50, ...arr(10, () => 5)]] } },
         target: arr(288, () => 20) })),
     ] },
-  // A day before five-minute settlement: the first half-hour's six prices average $100 (one of $600), the rest $50.
+  // A day before five-minute settlement: the first half-hour's six prices average $100 (one of $600), the rest $50. The battery
+  // reads 60 MW at the start of the day's last interval and 180 MW at the start of the next day.
   "day/sa/2019-01-24.json": { built_at: "d9", price: arr(288, (i) => (i < 5 ? 0 : i === 5 ? 600 : 50)), demand: arr(288, () => 1500), net_imports: arr(288, () => 0), charging: arr(288, () => -12),
-    output: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, arr(288, () => (f === "gas" ? 120 : 0))])), notes: [] },
+    output: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, arr(288, (i) => (f === "gas" ? 120 : f === "battery" && i === 287 ? 60 : 0))])), notes: [] },
+  "day/sa/2019-01-25.json": { built_at: "d9b", price: arr(288, () => 50), demand: arr(288, () => 1500), net_imports: arr(288, () => 0), charging: arr(288, () => -12),
+    output: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, arr(288, () => (f === "gas" ? 120 : f === "battery" ? 180 : 0))])), notes: [] },
   // What each fuel earned on two days: gas and wind in SA, coal in the others.
   ...Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((r) => [`summary/revenue/${r}/2026.json`, { built_at: "rv1", region: r, year: 2026, dates: ["2026-11-01", "2026-11-02"], intervals: [288, 287],
     revenue: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, f === "wind" ? [-500, 1500] : f === (r === "sa" ? "gas" : "coal") ? [4000, 6000] : [0, 0]])),
@@ -534,6 +537,7 @@ class Mcp(unittest.TestCase):
         old = self.c["rev_5_old"]["answer"]["days"][0]["intervals"]
         self.assertEqual([(old[i]["price"], old[i]["gas"], old[i]["charging_paid"]) for i in (0, 5, 6)], [(100, 1000, 100), (100, 1000, 100), (50, 500, 50)],
                          "settled on the half-hour's average before October 2021")
+        self.assertEqual([old[i]["battery"] for i in (285, 286, 287)], [0, 125, 500], "30 MW and 120 MW on average at $50: output is the mean of the readings at the interval's start and end")
         rows = {r["region"]: r for r in self.c["rev_monthly"]["answer"]["rows"]}
         sa, nem = rows["South Australia"], rows["the NEM"]
         self.assertEqual((sa["revenue"]["gas"], sa["revenue"]["wind"], sa["revenue"]["total"], sa["share_of_revenue_pct"]["wind"]), (10000, 1000, 11000, 9.1))
