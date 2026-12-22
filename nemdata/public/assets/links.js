@@ -372,12 +372,13 @@
       b.onclick = () => show(k, day);
       $("links").appendChild(b);
     }
-    const age = status.latest_day ? daysBetween(status.latest_day, marketToday()) : null;
+    const newest = status.newest_day || status.latest_day;
+    const age = newest ? daysBetween(newest, marketToday()) : null;
     if (age === null || age > 3) {
       const b = $("stale");
       b.hidden = false;
-      b.textContent = status.latest_day
-        ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
+      b.textContent = newest
+        ? `The newest day here is ${fmtDate(newest)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
         : "No complete day is available yet.";
     }
     $("link-t").addEventListener("input", () => select(Number($("link-t").value)));

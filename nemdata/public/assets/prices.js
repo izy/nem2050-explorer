@@ -301,12 +301,13 @@
     const [status, idx] = await Promise.all([getJSON("/data/status.json"), getJSON("/data/index.json")]);
     index = idx;
     if (!index.prices) throw new Error("no prices in the index yet");
-    const age = status.latest_day ? daysBetween(status.latest_day, marketToday()) : null;
+    const newest = status.newest_day || status.latest_day;
+    const age = newest ? daysBetween(newest, marketToday()) : null;
     if (age === null || age > 3) {
       const b = $("stale");
       b.hidden = false;
-      b.textContent = status.latest_day
-        ? `The newest day here is ${fmtDate(status.latest_day)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
+      b.textContent = newest
+        ? `The newest day here is ${fmtDate(newest)}, ${age} days ago. The daily update may have stopped, so these figures are not current.`
         : "No complete day is available yet.";
     }
     $("price-t").addEventListener("input", () => select(Number($("price-t").value)));
