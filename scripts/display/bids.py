@@ -195,7 +195,18 @@ ORDER BY 1, 2, 3
 """
 
 
-def targets_sql(root: str, m: str, newest: str) -> str:
+def one_target(root: str) -> str:
+    """ORDER BY for the one dispatch target that stands for a unit and interval: AEMO's physical run, then its newest row, then the
+    later run. From February to June 2022 AEMO's own file holds up to four copies of some rows, alike in all of these but not in the
+    target (2,613 readings, in 238 intervals); its regional totals fit the larger one best (360 of 543 region-intervals, against 253
+    to 330 for the first, the last or the smaller), so that one is used, and a build always gives the same answer."""
+    from display import build
+
+    have = build.columns(root, "DISPATCHLOAD")
+    return "ORDER BY INTERVENTION DESC" + "".join(f", {c} DESC NULLS LAST" for c in ("LASTCHANGED", "RUNNO") if c in have) + ", TOTALCLEARED DESC NULLS LAST"
+
+
+def targets_sql(root: str, m: str) -> str:
     s, e = bounds(m)
     return f"""
 WITH dl AS (
@@ -203,7 +214,7 @@ WITH dl AS (
   FROM {_p(root, 'DISPATCHLOAD')}
   WHERE INTERVENTION IN (0, 1) AND SETTLEMENTDATE > TIMESTAMP '{s}' AND SETTLEMENTDATE <= TIMESTAMP '{e}'
     AND DUID IN (SELECT DISTINCT DUID FROM bidders)
-  QUALIFY row_number() OVER (PARTITION BY DUID, SETTLEMENTDATE ORDER BY INTERVENTION DESC{newest.replace("ORDER BY", ",") if newest else ""}) = 1)
+  QUALIFY row_number() OVER (PARTITION BY DUID, SETTLEMENTDATE {one_target(root)}) = 1)
 SELECT DUID, list(i ORDER BY i), list(mw ORDER BY i) FROM dl GROUP BY DUID ORDER BY DUID
 """
 
@@ -289,7 +300,7 @@ def build_month(store_dir: str, m: str, built_at: str, credit) -> tuple[dict[str
                     WHERE BIDTYPE = 'ENERGY' AND INTERVAL_DATETIME > TIMESTAMP '{s}' AND INTERVAL_DATETIME <= TIMESTAMP '{e}'""")
     runs = con.execute(bids_sql(root, m, has_dir["BIDPEROFFER_D"], newest_offer(root, "BIDPEROFFER_D"))).fetchall()
     bprices = con.execute(band_prices_sql(root, m, has_dir["BIDDAYOFFER_D"], newest_offer(root, "BIDDAYOFFER_D"))).fetchall()
-    targets = {duid: (idx, mw) for duid, idx, mw in con.execute(targets_sql(root, m, build.newest(root, "DISPATCHLOAD"))).fetchall()}
+    targets = {duid: (idx, mw) for duid, idx, mw in con.execute(targets_sql(root, m)).fetchall()}
     trading = m < FIVE_MINUTE_SETTLEMENT and build.has_table(root, "TRADINGPRICE")
     prices = con.execute(prices_sql(root, m, trading, build.newest(root, "DISPATCHPRICE"),
                                     build.newest(root, "TRADINGPRICE") if trading else "")).fetchall()
