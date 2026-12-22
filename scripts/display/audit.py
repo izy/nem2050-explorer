@@ -196,7 +196,7 @@ def agree_built(doc: dict) -> list[str]:
 
 # ---- recomputed from AEMO's raw tables ----
 # Fields added to the build after some files were written, with the value an older file means by leaving them out.
-ADDED_LATER = {"provisional": False}
+ADDED_LATER = {"provisional": False, "output_timing": build.OUTPUT_TIMING}
 
 
 STEP = 0.1  # the last digit the output and energy figures show (MW, MWh); prices show cents
