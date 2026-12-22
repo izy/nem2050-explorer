@@ -240,8 +240,7 @@ def run_month(args, rec: dict, tmp: str) -> int:
             rec["compared"] = bidgap.compare_finals(con)
             passed = all(v["identical_pct"] >= bidgap.PASS_PCT for v in rec["compared"].values())
         if mode == "gap":
-            bad = rec["rebuilt"]["per_missing_pct"] > bidgap.MISSING_MAX_PCT or rec["rebuilt"]["day_missing_pct"] > bidgap.MISSING_MAX_PCT
-            if bad:
+            if bidgap.too_many_missing(rec["rebuilt"]):
                 rec["problem"] = "too many intervals whose offer was not found in the revisions"
                 return 2
             rec["spot_check"] = bidgap.spot_check(con, args.store, m, "fin_per")
