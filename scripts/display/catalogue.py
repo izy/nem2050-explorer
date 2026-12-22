@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.14.1"
+VERSION = "1.15.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -40,9 +40,11 @@ CHANGELOG = [
     ("2026-12-23", "1.13.0", "Added /data/live/notices/<date>.json: AEMO's market notices made that day, in its own words, a few minutes after each, from 22 December 2026."),
     ("2026-12-23", "1.14.0", "Added /data/live/limits/<date>.json: the network and system limits binding in each 5 minutes, a few minutes after each interval, from 22 December 2026 and for the last 31 days; and /data/constraints/words.json, AEMO's words for each constraint."),
     ("2026-12-23", "1.14.1", "Correction to /data/day/<region>/<date>.json and the daily and monthly figures made from it, for the newest two days: output by fuel counts every generator AEMO gives readings for, from 23 December 2026; before, AEMO's next-morning report left out some smaller ones until its full records arrived. provisional_note says where a day's figures come from."),
+    ("2026-12-23", "1.15.0", "Added /data/rebids/unit/<unit>/<date>.json and /data/rebids/region/<region>/<date>.json: every offer and rebid lodged for a trading day, with when it was lodged, the company's stated reason, the band prices and what it changed, from the trading day of 22 December 2026; and /data/rebids/index.json, the trading days on hand."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
+REBIDS = "Daily, by about 7 am NEM time"
 EACH_DAY = "Daily, by about 5:30 am NEM time"
 MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends)"
 
@@ -104,6 +106,11 @@ FILES = [
      "price, trading_price ($/MWh); first_interval_end", "July 2009", DAILY, "50 KB", True),
     ("Bids", "/data/bids/stack/<region>/<day>.json", "/data/bids/stack/sa/2026-12-15.json", "Every unit's bids and dispatch targets in a region for a day, with the price.",
      "units (unit, station, company, fuel, kind, bids by direction: band prices per trading day, change points; target); price; rebuilt (true for March 2021 to July 2024)", "July 2009", DAILY, "250 KB", True),
+    ("Bids", "/data/rebids/unit/<unit>/<date>.json", "/data/rebids/unit/er01/2026-12-22.json", "Every offer and rebid one unit lodged for a trading day (4 am to 4 am), with the company's stated reason.",
+     "prices (by direction: each set of ten band prices); offers, in the order lodged: at, kind (DAILY or REBID), reason, category, event, aware, decision; for GEN and LOAD: prices (which set) and changed ([first interval, last, maximum availability, MW in bands 1 to 10]; interval 1 ends 04:05); also_changed", "22 December 2026", REBIDS, "150 KB", True),
+    ("Bids", "/data/rebids/region/<region>/<date>.json", "/data/rebids/region/sa/2026-12-22.json", "Every offer and rebid lodged for a trading day in a region, in the order lodged.",
+     "units (station, company, fuel, type, band prices); reasons; offers: a row each, its values named in columns", "22 December 2026", REBIDS, "2 MB", True),
+    ("Bids", "/data/rebids/index.json", "/data/rebids/index.json", "The trading days with rebids on hand.", "trading_days", "22 December 2026", REBIDS, "1 KB", True),
     ("Bids", "/data/bids/stats/<month>.json", "/data/bids/stats/2026-11.json", "A month's energy dispatched, prices received and capacity offered, by unit and company.",
      "ranges; units; companies (energy_mwh, avg_price_received, offered_mw by range); offered_by_hour", "July 2009", DAILY, "300 KB", True),
     ("Bids", "/data/bids/stats/index.json", "/data/bids/stats/index.json", "The months on hand.", "months, ranges, newest_covers", "July 2009", DAILY, "1 KB", True),
