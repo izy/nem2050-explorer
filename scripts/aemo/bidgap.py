@@ -516,7 +516,10 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
     r = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_per").fetchone()
     rd = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_day").fetchone()
     srcs = dict(con.execute("SELECT __src, count(*) FROM fin_per GROUP BY 1").fetchall())
-    return {"per_rows": r[0], "per_missing": r[1], "per_by_source": srcs, "day_rows": rd[0], "day_missing": rd[1],
+    # The rows whose offer's periods or daily row weren't in the revisions, by unit: left out, never guessed.
+    by_unit = {k: dict(con.execute(f"SELECT DUID, count(*) FROM {t} WHERE __missing GROUP BY 1 ORDER BY 2 DESC, 1").fetchall())
+               for k, t in (("per_missing_units", "fin_per"), ("day_missing_units", "fin_day"))}
+    return {**by_unit, "per_rows": r[0], "per_missing": r[1], "per_by_source": srcs, "day_rows": rd[0], "day_missing": rd[1],
             "units": con.execute("SELECT count(DISTINCT DUID) FROM fin_day").fetchone()[0],
             "per_missing_pct": round(100 * r[1] / max(1, r[0]), 4),
             "day_missing_pct": round(100 * rd[1] / max(1, rd[0]), 4)}
