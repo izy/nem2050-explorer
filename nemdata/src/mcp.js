@@ -64,6 +64,7 @@ export const RELEASES = [
   ["1.12.4", "2026-12-22", "Wording: interconnector_flows' description says its 5-minute detail is power_flows' rows, two interconnector-days a page, and gives the real page size"],
   ["1.13.0", "2026-12-22", "The newest whole day is on hand from midnight: prices, price_spikes, day_on_the_grid, fuel_mix, power_flows and interconnector_flows use AEMO's first figures for a day until its final ones are in, and data_version names those days (days_with_first_figures)"],
   ["1.13.1", "2026-12-22", "Wording: output (each fuel, and charging) is AEMO's reading at the start of each 5-minute interval, and dispatch targets are for its end; no figure changed"],
+  ["1.13.2", "2026-12-22", "Definitions say that hydro includes pumped hydro's generation, that prices are rounded to the cent (so 0 can be a small amount above or below $0), and that an interconnector's limits are AEMO's as recorded, in a few intervals far more than the link could carry"],
   ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
   ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out"],
@@ -87,7 +88,7 @@ const FUELS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
 // One set of fuel names in every answer: coal, gas, hydro, wind (wind farms), solar (solar farms), battery, other, and rooftop
 // (rooftop solar) where it's counted; the same words the fuel arguments take.
 const FUEL_KEYS_ALL = ["coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"];
-const FUEL_WORDS = "one of coal, gas, hydro, wind (wind farms), solar (solar farms), battery, other (see fuel_detail), and rooftop (rooftop solar) where it's counted: the same names in every tool";
+const FUEL_WORDS = "one of coal, gas, hydro (including pumped hydro's generation), wind (wind farms), solar (solar farms), battery, other (see fuel_detail), and rooftop (rooftop solar) where it's counted: the same names in every tool";
 const PER_DAY = 288;
 const BID_GAP = ["2021-03", "2024-07"];  // AEMO's archive has no final bids for these months
 
@@ -421,6 +422,7 @@ function todayPrices(lv, today, regionName) {
     below_0_share_pct: r2((100 * ps.filter((v) => v < 0).length) / ps.length), weighted: null, weighted_pending: [today],
     note: "Today so far, from the live figures as AEMO first publishes them; the weighted price comes with AEMO's figures for the day, a day or two later." };
 }
+const TO_THE_CENT = "rounded to the cent, so a price of 0 can be a small amount above or below $0";
 const PRICE_DEFS = {
   weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
   average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
@@ -431,7 +433,7 @@ const PRICE_DEFS = {
   today_so_far: "today's prices so far for each region, from the live figures; the weighted price for today is pending",
   newest_complete_day: "the newest whole day on hand, its figures first or final (days_with_first_figures in data_version names the first ones); its weighted price may still be pending",
   page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
-  prices: "the region's 5-minute prices for the day, $/MWh, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far",
+  prices: "the region's 5-minute prices for the day, $/MWh, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far; " + TO_THE_CENT,
   trading_prices: "before 1 October 2021, where on hand: AEMO's half-hourly trading price, which settled the market until then, $/MWh; trading_prices[0] is the half-hour ending 00:30 and trading_prices[47] the half-hour ending 24:00",
   so_far: "today only: the latest 5-minute interval with a price, from the live figures as AEMO first publishes them",
   days_without_prices: "days in the period with no 5-minute prices on hand for a region (AEMO's own records lack them)",
@@ -741,7 +743,7 @@ function dayRows(d, cut) {
   return rows;
 }
 const OUTPUT_START = "Output (each fuel, and charging) is AEMO's reading at the start of the 5-minute interval, though the row is named by its end; dispatch targets are for its end";
-const ROW_DEFINITION = "every 5-minute interval, a row each: price $/MWh; demand (AEMO's scheduled demand, total demand), net imports "
+const ROW_DEFINITION = `every 5-minute interval, a row each: price $/MWh (${TO_THE_CENT}); ` + "demand (AEMO's scheduled demand, total demand), net imports "
   + "(above zero imported), each fuel's output and charging (below zero) in MW, as AEMO measured them; rooftop is AEMO's rooftop solar "
   + "estimate, MW, which AEMO makes for each half-hour, so it is the same in each 5 minutes of its half-hour (summing MW/12 over the rows "
   + "still gives its energy); null where AEMO's records have no figure. " + OUTPUT_START;
@@ -820,7 +822,7 @@ tool("day_on_the_grid", "A day on the grid",
       definitions: {
         energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
         share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %; on a day with gaps, of the intervals with both unit output and rooftop solar (as on the grid page)",
-        price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals",
+        price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals; " + TO_THE_CENT,
         demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
         ...(hourly(args) ? { hourly_averages: `average MW in each hour (price in $/MWh). ${OUTPUT_START}` }
@@ -1231,7 +1233,7 @@ function flowRows(d, upto) {
   for (let i = 0; i < upto; i++) rows.push({ interval_ending: ending(i), flow: v(d.flow, i), export_limit: v(d.export_limit, i), import_limit: v(d.import_limit, i), price_from: v(d.price_from, i), price_to: v(d.price_to, i) });
   return rows;
 }
-const FLOW_ROW_DEFINITION = "every 5-minute interval, a row each, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh; null where AEMO's records have no figure";
+const FLOW_ROW_DEFINITION = "every 5-minute interval, a row each, by the time it ends (NEM time): the flow and its two limits in MW and the price at each end in $/MWh (rounded to the cent, so 0 can be a small amount above or below $0); null where AEMO's records have no figure";
 
 tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
@@ -1286,7 +1288,7 @@ tool("power_flows", "Power flows between regions",
       definitions: {
         flow: `AEMO's dispatch target for the interconnector, MW: above zero from ${from} to ${to}, below zero the other way; from AEMO's physical run during an intervention`,
         direction: "which way the link's figures run: above zero from its first region to its second, as AEMO counts it",
-        export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero`,
+        export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW, as AEMO's records give it (in a few 5-minute intervals since 2009, far more than the link could carry)`, import_limit: `the most the other way, MW, as a number below zero`,
         hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
         hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
         hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit); with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
@@ -1716,7 +1718,7 @@ tool("unit_history", "A unit or station over a period",
             intervals_offering_below_zero: "intervals in which some of the unit's offer to generate, within its availability, was priced below $0",
             share_offered_below_zero_pct: "MW offered below $0 within availability, over its maximum availability, across the day, %", intervals: "intervals with a dispatch target on hand" }
         : { intervals: "each 5-minute interval, by the time it ends (NEM time), in the order of interval_columns", dispatch_target: "AEMO's dispatch target for the end of the interval, MW; consumption below zero",
-            price: "the regional price, $/MWh", gen_mw_by_band: "MW offered to generate in each of the ten bands, in band order", load_mw_by_band: "MW bid to consume in each band",
+            price: "the regional price, $/MWh, " + TO_THE_CENT, gen_mw_by_band: "MW offered to generate in each of the ten bands, in band order", load_mw_by_band: "MW bid to consume in each band",
             band_prices_by_trading_day: "the ten band prices for each trading day the day spans (AEMO's trading day runs from 4 am), $/MWh" },
       ...credit };
   });

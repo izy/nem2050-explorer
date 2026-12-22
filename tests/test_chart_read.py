@@ -47,6 +47,18 @@ class ChartRead(unittest.TestCase):
         wrong = [(q, w) for q, w in json.loads(run.stdout) if w]
         self.assertEqual(wrong, [])
 
+    def test_one_big_spike_is_the_highest_price(self):
+        """One spike asked for by its size draws the highest 5-minute price, as "highest price ever in SA" does; spikes in general
+        still draw how often prices passed $300."""
+        highest = ["biggest price spike ever", "highest price ever in SA", "what was the biggest spike in the price", "worst price spike in Queensland",
+                   "largest ever price spike", "record price spike in victoria last year", "highest spike in NSW", "tallest price spike", "how high did prices spike in 2022"]
+        often = ["price spikes in SA", "how often did prices spike in SA in 2024", "which month had the most price spikes", "worst year for price spikes",
+                 "largest number of price spikes", "record number of price spikes in SA"]
+        run = subprocess.run(["node", "-e", "const R=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map((q)=>R.read(q,'2026-12-22').choices.measure)))",
+                              str(ROOT / "nemdata/public/assets/chart-read.js"), json.dumps(highest + often)], capture_output=True, text=True, check=True)
+        got = dict(zip(highest + often, json.loads(run.stdout)))
+        self.assertEqual(got, {**{q: "price_high" for q in highest}, **{q: "high_share" for q in often}})
+
     def test_unused_words_are_listed(self):
         run = subprocess.run(["node", "-e", "const R=require(process.argv[1]);console.log(JSON.stringify(R.read('wind in south australia for my cats','2026-12-19').unused))",
                               str(ROOT / "nemdata/public/assets/chart-read.js")], capture_output=True, text=True, check=True)
