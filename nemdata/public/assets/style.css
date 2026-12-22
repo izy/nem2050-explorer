@@ -309,7 +309,9 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .devpage .toollist li { margin: 0 0 4px; }
 .checklist { padding-left: 1.2em; }
 .checklist .failed { color: #f5b841; }
-.corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }
+.corrtable { max-width: 900px; } .corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }
+/* On a phone each correction reads down the page: date, page, then what changed at full width. */
+@media (max-width: 600px) { .corrtable, .corrtable tbody, .corrtable tr, .corrtable th, .corrtable td { display: block; } .corrtable thead { display: none; } .corrtable th[scope=row] { padding-bottom: 0; } .corrtable td { padding-top: 2px; padding-bottom: 2px; text-align: left; border: 0; } .corrtable th[scope=row] { border: 0; } .corrtable tr { border-bottom: 1px solid var(--rule); padding: 10px 0; } .corrtable td:nth-of-type(1) { color: var(--text-secondary); } }
 
 /* The front page's links to Make a chart and Data for developers. */
 .morelist { padding-left: 1.2em; margin: 0 0 8px; max-width: 62ch; }
