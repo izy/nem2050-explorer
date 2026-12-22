@@ -878,16 +878,16 @@
    "held_back": []
   },
   "batch_p31": {
-   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there",
-   "stored": [],
-   "held_back": [
+   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there. Two were over 1% off and three more over 1% with a wind limit, so all six are now stored; the check still counts them, each batch left out in turn.",
+   "stored": [
     "C19:wind_1_3_nuc_price_80",
     "C19:wind_1_5_nuc_price_70",
     "C19:wind_1_5_price_200",
     "C20:price_430",
     "C01:csiro_price_400",
     "C19:wind_1_5_w2021_nuc_price_70"
-   ]
+   ],
+   "held_back": []
   },
   "batch_p32": {
    "about": "Slider batch P32 (22 December 2026, standard tolerance): more carbon prices with no wind limit, with and without the first nuclear plants, where the estimate steps most between solved prices",
@@ -5682,60 +5682,66 @@
   },
   "C19:wind_1_3_nuc_price_80": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "nuclear": "csiro",
     "carbon": 80.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C19:wind_1_5_nuc_price_70": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "nuclear": "csiro",
     "carbon": 70.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C19:wind_1_5_price_200": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "carbon": 200.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C20:price_430": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "carbon": 430.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C01:csiro_price_400": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "nuclear": "csiro",
     "carbon": 400.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C19:wind_1_5_w2021_nuc_price_70": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "weather": "2021",
     "nuclear": "csiro",
     "carbon": 70.0
    },
-   "source": "batch P31"
+   "source": "batch P31",
+   "kept_aside_first": "P31"
   },
   "C01:csiro_price_340": {
    "set": "S3",
