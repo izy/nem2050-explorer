@@ -3,7 +3,7 @@
 For each generating unit and 5-minute interval: AEMO's measured output (DISPATCH_UNIT_SCADA, which begins in
 November 2010) times the unit's emission factor in AEMO's registration tables (GENUNITS, CO2E_EMISSIONS_FACTOR,
 tonnes of CO2-e per MWh), added up by region and fuel. The factor is the one in the registration snapshot in force
-for the month, or the earliest held for months before the snapshots begin. A unit made of several generating sets
+for the month, or the earliest held for months before AEMO's tables carry them (June 2011). A unit made of several generating sets
 takes their factors weighted by registered capacity. Batteries and charging have none; rooftop solar isn't counted.
 
 AEMO's factors are per MWh sent out, and its measured output is at the generator for coal and gas units, before the
@@ -40,6 +40,9 @@ METHOD = ("An estimate: each unit's measured output, every 5 minutes, times its 
           "coal and gas units before the power the station uses itself, so these come out a little above AEMO's own totals.")
 
 
+EARLY = "; before {}, the earliest AEMO's tables carry"
+
+
 def snapshots(read_bucket) -> dict[str, list[str]]:
     """The registration snapshots of the factors: {YYYY-MM: keys}."""
     out: dict[str, list[str]] = defaultdict(list)
@@ -50,10 +53,18 @@ def snapshots(read_bucket) -> dict[str, list[str]]:
     return dict(sorted(out.items()))
 
 
-def snapshot_for(month: str, have: list[str]) -> str | None:
-    """The newest snapshot no later than the month, else the earliest held."""
-    before = [s for s in have if s <= month]
-    return before[-1] if before else (have[0] if have else None)
+def snapshot_order(month: str, have: list[str]) -> list[str]:
+    """The snapshots in the order to try them for a month: the newest no later than it and back, then the ones after it.
+    (AEMO's earliest snapshots have no factors, so the first with any is used.)"""
+    return [s for s in reversed(have) if s <= month] + [s for s in have if s > month]
+
+
+def count_factors(con, root: str) -> int:
+    src = f"read_parquet('{root}/parquet/{FACTORS}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"
+    cols = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {src}").fetchall()}
+    if not {"CO2E_EMISSIONS_FACTOR", "CO2E_ENERGY_SOURCE"} <= cols:
+        return 0
+    return con.execute(f"SELECT count(*) FROM {src} WHERE try_cast(CO2E_EMISSIONS_FACTOR AS DOUBLE) > 0").fetchone()[0]
 
 
 def quarter(month: str) -> str:
@@ -117,7 +128,7 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         if len(p) == 5 and p[3].startswith("month=") and k.endswith(".parquet") and size:
             parts[p[3].removeprefix("month=")].append(k)
     todo = sorted(m for m in parts if m >= FIRST_MONTH and (months is None or m in months))
-    rec = {"built_at": built_at, "months": [], "files": 0, "bytes_written": 0, "snapshots": [min(snaps), max(snaps), len(snaps)]}
+    rec = {"built_at": built_at, "without_factors": [], "months": [], "files": 0, "bytes_written": 0, "snapshots": [min(snaps), max(snaps), len(snaps)]}
     days: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)   # (region, year) -> day -> figures
     held = None
     foot = {"source": SOURCE, "credit": build.credit(now.year), "licence": "Calculations: CC BY 4.0", "built_at": built_at}
@@ -129,18 +140,29 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         rec["bytes_written"] += len(blob)
 
     con = duckdb.connect()
+    empty: set[str] = set()   # snapshots found without factors
+    used: dict[str, str] = {}  # each month's snapshot
     for m in todo:
-        snap = snapshot_for(m, list(snaps))
-        if snap != held:
-            shutil.rmtree(os.path.join(root, "parquet", FACTORS), ignore_errors=True)
-            for k in snaps[snap]:
-                read_bucket.download(k, os.path.join(root, *k.split("/")))
-            held = snap
+        for snap in snapshot_order(m, list(snaps)):
+            if snap in empty:
+                continue
+            if snap != held:
+                shutil.rmtree(os.path.join(root, "parquet", FACTORS), ignore_errors=True)
+                for k in snaps[snap]:
+                    read_bucket.download(k, os.path.join(root, *k.split("/")))
+                held = snap
+                if not count_factors(con, root):
+                    empty.add(snap)
+                    continue
+            break
+        else:
+            raise SystemExit("no snapshot with emission factors in the bucket")
+        used[m] = snap
         for k in parts[m]:
             read_bucket.download(k, os.path.join(root, *k.split("/")))
         rows = con.execute(month_sql(root, m)).fetchall()
         shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
-        method = METHOD.format(early="; before " + min(snaps) + ", the earliest held" if m < min(snaps) else "")
+        method = METHOD.format(early=EARLY.format(snap) if snap > m else "")
         first = datetime.fromisoformat(f"{m}-01")
         n = month_days(m) * PER_DAY
         by_region: dict[str, dict] = {}
@@ -174,17 +196,20 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
               f"{tot['mwh_no_factor']:.0f} MWh of coal and gas without a factor; factors {snap}", flush=True)
     for (short, y), dd in sorted(days.items()):
         key = f"summary/emissions/{short}/{y}.json"
-        old = {}
+        old, froms = {}, {m: s for m, s in used.items() if m[:4] == y}
         if months is not None and key in site_bucket.list(key):   # a part of a year: the other months keep the days they had
             was = json.loads(site_bucket.get_bytes(key))           # a failed read stops the build, so no month is lost
             old = {d: {"coal": was["coal_t"][i], "gas": was["gas_t"][i], "other": was["other_t"][i], "mw": was["generation_mwh"][i],
                        "intervals": was["intervals"][i]} for i, d in enumerate(was["dates"]) if d[:7] not in todo}
+            froms = {**was["factors_from"], **froms}
         whole = {**old, **dd}
         order = sorted(whole)
         put(key, {"region": short, "year": int(y), "time": build.TIME_NOTE, "units": "tonnes of CO2-e; MWh", "dates": order,
                   **{f"{k}_t": [round(whole[d][k]) for d in order] for k in FUELS}, "generation_mwh": [round(whole[d]["mw"]) for d in order],
                   "intervals": [whole[d]["intervals"] for d in order],
-                  "method": METHOD.format(early="; before " + min(snaps) + ", the earliest held" if f"{y}-01" < min(snaps) else ""), **foot})
+                  "factors_from": dict(sorted(froms.items())),
+                  "method": METHOD.format(early=EARLY.format(max(froms.values())) if any(s > m for m, s in froms.items()) else ""), **foot})
+    rec["without_factors"] = sorted(empty)
     # Against AEMO's published quarters, where all three months were built.
     q: dict[str, list] = defaultdict(list)
     for t in rec["months"]:
