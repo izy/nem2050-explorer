@@ -154,7 +154,7 @@ export function region(x) {
 
 // Small index files kept in the Worker's memory (milliseconds): a question without a date reads status.json or
 // index.json first, so keeping them saves a trip to the bucket before the data.
-const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json": 60e3, "bids/units.json": 60e3,
+const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json": 60e3, "rebids/index.json": 60e3, "bids/units.json": 60e3,
   "bids/stats/index.json": 60e3, "version.json": 300e3 };
 
 // One file, parsed, with a note of its build time for the answer's data version. Data files come from the edge
@@ -342,6 +342,7 @@ const CHECK = {
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   unit_output: (a) => { if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
+  rebids: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -358,7 +359,7 @@ tool("whats_available", "What's available",
   "What the NEM data covers: the days and months on hand for each region and interconnector, AEMO's known gaps, the newest complete day, "
   + "the newest month of price-setter figures, and the data version. Call this first to see what can be asked.",
   {}, [], async (env, args, seen, now) => {
-    const [ix, st, se, bs] = await Promise.all(["index.json", "status.json", "setters/index.json", "bids/stats/index.json"].map((k) => read(env, k, seen)));
+    const [ix, st, se, bs, rb] = await Promise.all(["index.json", "status.json", "setters/index.json", "bids/stats/index.json", "rebids/index.json"].map((k) => read(env, k, seen)));
     if (!ix) throw new AskError("The index of files isn't on hand right now.");
     const span = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { first: v.first, last: v.last, missing: (v.missing || []).length }]));
     return {
@@ -370,6 +371,7 @@ tool("whats_available", "What's available",
         known_gaps_in_aemo_records: ix.gaps || {},
         price_setter_months: se ? { first: se.months[0], newest: se.newest } : null,
         bid_months: bs ? { first: bs.months[0], last: bs.months[bs.months.length - 1], note: bs.months.includes(REBUILT[0]) ? REBUILT_NOTE : "No final bids from March 2021 to July 2024 in AEMO's archive." } : null,
+        ...(rb && rb.trading_days.length ? { rebid_days: { first: rb.trading_days[0], last: rb.trading_days[rb.trading_days.length - 1] } } : {}),
         tools: TOOLS.map((t) => t.name),
         bulk: `For many files or whole years of figures, read the files directly: ${SITE_URL}/developers lists every one.`,
       },
