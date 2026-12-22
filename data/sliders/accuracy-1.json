@@ -4219,8 +4219,8 @@
   "shown_count": 76,
   "shown_worst": 0.008337791100941263,
   "page_ok": true,
-  "aside_count": 114,
-  "aside_within_1pct": 110,
+  "aside_count": 121,
+  "aside_within_1pct": 113,
   "aside_worst": 0.04059509765102409
  },
  "closeness": [
@@ -5136,5 +5136,14 @@
    "said": 0.04342642716157652,
    "covered": true
   }
- ]
+ ],
+ "kept_aside_earlier": {
+  "C08:2017_price_100": 0.011382,
+  "C08:2019_price_50": 0.000418,
+  "C08:2019_nuc": -0.01511,
+  "C08:2019_nuc_price_50": 0.010936,
+  "C19:wind_1_3_w2019": 0.012455,
+  "C19:wind_1_5_w2015": 0.005537,
+  "C19:wind_1_3_w2019_price_50": -0.009993
+ }
 }
