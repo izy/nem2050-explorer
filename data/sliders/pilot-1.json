@@ -878,7 +878,7 @@
    "held_back": []
   },
   "batch_p31": {
-   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there. Two were over 1% off and three more over 1% with a wind limit, so all six are now stored; the check still counts them, each batch left out in turn.",
+   "about": "Slider batch P31 (22 December 2026, standard tolerance): held-back runs at the carbon prices where the estimate steps most between solved prices, to test how close it is there. Four were over 1% off (the widest 4.1%), so all six are now stored; the check still counts them, all six left out together.",
    "stored": [
     "C19:wind_1_3_nuc_price_80",
     "C19:wind_1_5_nuc_price_70",

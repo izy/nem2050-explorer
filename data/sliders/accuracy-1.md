@@ -121,7 +121,7 @@ By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon p
 
 The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.279%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.664%, shown.
 
-How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 111 of 111 runs kept aside to test the estimate, counting those stored since:
+How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 114 of 114 runs kept aside to test the estimate, counting those below, stored since:
 
 | kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |
 | --- | --- | --- | --- |

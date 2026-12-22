@@ -149,7 +149,7 @@ class Estimator(unittest.TestCase):
         """The page's own closeness covers every run kept aside to test the estimate, those stored since included
         (each batch left out as it was then), and the page's script gives the same step as Python."""
         acc = json.loads((se.DIR / "accuracy-1.json").read_text())
-        aside = {k for k, v in self.systems.items() if v["role"] == "held_back" or v.get("kept_aside_first")}
+        aside = {k for k, v in self.systems.items() if v["role"] in ("held_back", "held_back_published") or v.get("kept_aside_first")}
         self.assertEqual({x["system"] for x in acc["closeness"]}, aside)
         self.assertEqual([x["system"] for x in acc["closeness"] if not x["covered"]], [])
         self.assertGreaterEqual(sum(x["stored_since"] for x in acc["closeness"]), 6)
@@ -213,7 +213,7 @@ class Page(unittest.TestCase):
         # On the cards' basis (no carbon payments) the estimate can be a little below a full run (C20 low_upper:
         # -0.5%), so the page doesn't claim "never below" (Claude's call, 16 Dec, 11:50 pm).
         js = (ROOT / "site" / "assets" / "sliders.js").read_text()
-        self.assertIn("It can come out a little above or below a full run of the model", js)
+        self.assertIn("It can come out above or below a full run of the model", js)
         self.assertNotIn("never below", js)
 
     def test_unchecked_combinations_are_not_shown(self):
