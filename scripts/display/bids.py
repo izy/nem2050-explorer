@@ -575,6 +575,7 @@ def main(argv=None) -> int:
     p.add_argument("--audit", choices=("daily", "full"), help="run audit part A (scripts/display/audit.py) instead")
     p.add_argument("--summary", action="store_true", help="build every year's daily summaries (scripts/display/summary.py) instead")
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
+    p.add_argument("--constraints", action="store_true", help="build the binding limits (scripts/display/constraints.py) for --months (or all) instead")
     p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
     p.add_argument("--collected", metavar="DAY", help="compare a day the collectors gathered with the live panel's files, and with AEMO's records if the store has them (scripts/display/collected.py)")
     p.add_argument("--fit", action="store_true", help="how often units were dispatched above their published offers (scripts/display/fit.py) for --months (or all) instead; reads only")
@@ -670,6 +671,14 @@ def main(argv=None) -> int:
         rec = curtail.run(read, build.site_bucket(key, secret), a.store, a.out)
         print(f"curtailment: {rec['months']} months of dispatch records read, {rec['months_with_forecast']} with AEMO's forecast; "
               f"{rec['bytes_written'] / 1e3:.0f} KB written")
+        return 0
+    if a.constraints:
+        from display import constraints
+
+        key, secret = build.site_keys()
+        months = None if a.months in ("", "all") else build.months_for(a.months, build.market_today())
+        rec = constraints.run(read, build.site_bucket(key, secret), a.store, a.out, months)
+        print(f"constraints: {len(rec['months'])} months, {rec['files']} files, {rec['bytes_written'] / 1e6:.1f} MB written; largest {rec['largest_file'] / 1e3:.0f} KB")
         return 0
     if a.emissions:
         from display import emissions
