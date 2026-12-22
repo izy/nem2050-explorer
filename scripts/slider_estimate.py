@@ -944,6 +944,9 @@ def cmd_page(args) -> int:
         "weather_wind_carbon": weather_wind_carbon(book, data["systems"]),
         "weather_wind_nuclear": weather_wind_nuclear(book, data["systems"]),
         "weather_wind_both": weather_wind_both(book, data["systems"]),
+        # The highest carbon price any other weather year was solved at, kept aside or stored: the page stops there.
+        "weather_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
+                                   and v["setting"].get("carbon") is not None), default=None),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
