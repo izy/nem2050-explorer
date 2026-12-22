@@ -116,6 +116,10 @@ class Collected(unittest.TestCase):
         r = collected.report_day(self.read, self.site, os.path.join(self.tmp.name, "w"), DAY)
         self.assertEqual((r["pass"], r["records"], sorted(r["checks"])), (True, "early (AEMO's next-morning report)", ["demand", "net_imports", "prices", "service_prices", "unit_output"]), "what the report has, for the intervals held")
         self.assertEqual(r["checks"]["prices"]["compared"], 240)
+        self.assertEqual(r["checks"]["unit_output"]["units_not_in_the_report"], 0)
+        self.put(lambda s, d, u: (d, {**u, "units": {**u["units"], "SMALLWF": 7.5}}) if s >= 168 else (None, None))
+        r = collected.report_day(self.read, self.site, os.path.join(self.tmp.name, "w3"), DAY)
+        self.assertEqual((r["pass"], r["checks"]["unit_output"]["units_not_in_the_report"]), (True, 1), "a unit the report leaves out is counted, not a fault")
         self.assertIsNone(collected.report_day(self.read, self.site, os.path.join(self.tmp.name, "w2"), "2026-12-21"))
 
     def test_against_the_live_panel_and_the_day_file(self):

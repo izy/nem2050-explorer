@@ -354,6 +354,49 @@ class EarlyDay(unittest.TestCase):
             self.assertTrue(nsw["provisional"])
             self.assertEqual(nsw["notes"][-1], build.PROVISIONAL_NOTE)
             self.assertTrue(json.loads(site.get_bytes("status.json"))["latest_day_provisional"])
+            self.assertEqual(nsw["provisional_note"], build.PROVISIONAL_NOTE, "it says the report leaves some generators out")
+
+    def test_every_generator_counts_where_the_collectors_hold_the_day(self):
+        """AEMO's next-morning report has only the units it dispatches; the collectors' files have every unit."""
+        import duckdb
+        from unittest import mock
+
+        def early(t, held=288, drop="WIND1"):
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            folder = os.path.join(raw.root, "parquet", "DISPATCH_UNIT_SCADA", "version=1", "month=2026-11")
+            con, old = duckdb.connect(), os.path.join(folder, "month__t.parquet")
+            rows = con.execute(f"SELECT SETTLEMENTDATE, DUID, SCADAVALUE FROM read_parquet('{old}') WHERE SETTLEMENTDATE > TIMESTAMP '{DAY}' AND SETTLEMENTDATE <= TIMESTAMP '{DAY}' + INTERVAL 1 DAY").fetchall()
+            con.execute(f"COPY (SELECT * FROM read_parquet('{old}') WHERE DUID <> '{drop}') TO '{os.path.join(folder, f'day-{DAY}__provisional__PUBLIC_DAILY_x.parquet')}' (FORMAT parquet)")
+            os.remove(old)
+            hours = [{} for _ in range(24)]
+            for at, duid, mw in rows:
+                i = round((at - datetime.fromisoformat(DAY)).total_seconds() / 300) - 1
+                if duid != "GASQ":   # one the collectors lack: the report's stands
+                    hours[i // 12].setdefault(duid, [None] * 12)[i % 12] = float(mw)
+            for h, u in enumerate(hours):
+                site.put_bytes(f"_collect/units/{DAY}/{h:02d}.json", json.dumps({"date": DAY, "hour": h, "units": u}).encode())
+            site.put_bytes(f"_collect/day/{DAY}.json", json.dumps({"date": DAY, "held": {"scada": "1" * held + "0" * (288 - held)}}).encode())
+            build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            return {r: json.loads(site.get_bytes(f"day/{r}/{DAY}.json")) for r in ("nsw", "vic", "qld")}, json.loads(site.get_bytes("summary/nsw/2026.json"))
+        with tempfile.TemporaryDirectory() as t:
+            whole, year = early(t)
+        with tempfile.TemporaryDirectory() as t:
+            part, _ = early(t, held=287)
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = r2.LocalBucket(os.path.join(t, "raw")), r2.LocalBucket(os.path.join(t, "site"))
+            make_raw(raw.root)
+            build.run(raw, site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"], now=NOW)
+            final = {r: json.loads(site.get_bytes(f"day/{r}/{DAY}.json")) for r in ("nsw", "vic", "qld")}
+            final_year = json.loads(site.get_bytes("summary/nsw/2026.json"))
+        for r in ("nsw", "vic", "qld"):
+            self.assertEqual((whole[r]["output"], whole[r]["charging"]), (final[r]["output"], final[r]["charging"]), f"{r}: as AEMO's full records will have it")
+        self.assertGreater(sum(final["nsw"]["output"]["wind"]), 0)
+        self.assertLess(sum(part["nsw"]["output"].get("wind", [0.0])), 1, "the report's, where the collectors lack an interval")
+        self.assertEqual((whole["nsw"]["provisional"], whole["nsw"]["provisional_note"], part["nsw"]["provisional_note"]), (True, build.WHOLE_UNITS_NOTE, build.PROVISIONAL_NOTE))
+        self.assertEqual(year, final_year, "the yearly file follows")
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(build, "collected_units", side_effect=KeyError("held")):
+            self.assertEqual(early(t)[0]["nsw"]["provisional_note"], build.PROVISIONAL_NOTE, "a fault there leaves the day as the report has it")
 
 
 class BeforeFiveMinuteSettlement(unittest.TestCase):

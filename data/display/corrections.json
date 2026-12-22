@@ -3,6 +3,12 @@
   "corrections": [
     {
       "date": "2026-12-23",
+      "page": "The grid, Make a chart, AI connection",
+      "what": "A new day's output by fuel now counts every generator AEMO gives readings for, from 23 December. Until now, each new day left out some smaller ones for about two days. The largest gap was Victoria's wind, about 200 MW too low on average on 22 December.",
+      "why": "AEMO's next-morning report has only the generators it dispatches. We now use its 5-minute readings until its full records arrive."
+    },
+    {
+      "date": "2026-12-23",
       "page": "A unit's bids, AI connection",
       "what": "Bids to consume from about 30 batteries' charging units and pumps, February to July 2024, now show the offer in force. From 1:33 am on 23 December, when those months were added, until they were rebuilt later that morning, many showed an older one.",
       "why": "AEMO began recording whether each offer was to generate or to consume in February 2024, and our files could hold an old offer beside the current one."

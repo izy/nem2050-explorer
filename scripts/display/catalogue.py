@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.14.0"
+VERSION = "1.14.1"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -39,6 +39,7 @@ CHANGELOG = [
     ("2026-12-23", "1.12.0", "/data/live/day/<region>/<date>.json gained rooftop_solar, as the day files have it: AEMO's estimate for each half hour, out about 35 minutes after it ends; rooftop_solar.to is how far it goes, and a half hour not out yet is null. The day files (/data/day/...) have it from the next morning, marked first_published, until AEMO's monthly archive replaces it."),
     ("2026-12-23", "1.13.0", "Added /data/live/notices/<date>.json: AEMO's market notices made that day, in its own words, a few minutes after each, from 22 December 2026."),
     ("2026-12-23", "1.14.0", "Added /data/live/limits/<date>.json: the network and system limits binding in each 5 minutes, a few minutes after each interval, from 22 December 2026 and for the last 31 days; and /data/constraints/words.json, AEMO's words for each constraint."),
+    ("2026-12-23", "1.14.1", "Correction to /data/day/<region>/<date>.json and the daily and monthly figures made from it, for the newest two days: output by fuel counts every generator AEMO gives readings for, from 23 December 2026; before, AEMO's next-morning report left out some smaller ones until its full records arrived. provisional_note says where a day's figures come from."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
