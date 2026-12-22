@@ -67,10 +67,43 @@ class Summaries(unittest.TestCase):
         for k in self.site.list("summary/"):
             self.assertRegex(k, build.SITE_KEYS)
         self.assertEqual(self.rec["years"], [2009, 2025])
-        self.assertEqual(self.rec["files"], 5, "only regions and interconnectors with files, each region-year with its spike file")
-        self.assertEqual((self.rec["link_files"], self.rec["spike_files"]), (1, 2))
+        self.assertEqual(self.rec["files"], 6, "only regions and interconnectors with files, each region-year with its spike file and, with output, its revenue file")
+        self.assertEqual((self.rec["link_files"], self.rec["spike_files"], self.rec["revenue_files"]), (1, 2, 1))
         for k in self.site.list("monthly/"):
             self.assertRegex(k, build.SITE_KEYS)
+
+    def test_what_each_fuel_earned(self):
+        doc = json.loads(self.site.get_bytes("summary/revenue/nsw/2025.json"))
+        self.assertEqual((doc["dates"], doc["intervals"]), (["2025-07-01", "2025-07-02"], [287, 288]))
+        y = json.loads(self.site.get_bytes("summary/nsw/2025.json"))
+        d = json.loads(self.site.get_bytes("day/nsw/2025-07-01.json"))
+        for g in build.GROUPS:
+            out = d["output"][g]   # the last interval has no reading, so the one before it keeps the reading at its start
+            mean = [(out[i] + (out[i] if out[i + 1] is None else out[i + 1])) / 2 for i in range(287)]
+            self.assertEqual(doc["energy_mwh"][g][0], round(sum(mean) / 12, 1), g)
+            self.assertAlmostEqual(doc["energy_mwh"][g][0], y["mwh"][g][0], delta=max(1, 0.01 * y["mwh"][g][0]), msg=g)
+            self.assertEqual(doc["revenue"][g][0], round(sum(m * p for m, p in zip(mean, d["price"])) / 12), g)
+        # 24 MW of charging: at -$10 for 24 intervals (paid to take power), then $500, $100 and one interval at the cap.
+        self.assertEqual((doc["charging_mwh"][0], doc["charging_paid"][0]), (574.0, round(24 * sum(d["price"][:287]) / 12)))
+
+    def test_settled_on_the_half_hour_before_october_2021(self):
+        price = [0.0, 0.0, 0.0, 0.0, 0.0, 600.0] + [None] + [50.0] * 5
+        self.assertEqual(summary.settled(price, "2021-09-30"), [100.0] * 6 + [None] * 6)
+        self.assertEqual(summary.settled(price, "2021-10-01"), price)
+        day = {"price": price, "output": {g: [12.0 if g == "gas" else 0.0] * 12 for g in build.GROUPS}, "charging": [0.0] * 12}
+        got = summary.revenue_days({"2021-09-30": day, "2021-10-01": day})
+        self.assertEqual((got["revenue"]["gas"], got["energy_mwh"]["gas"], got["intervals"]), ([600, 850], [6.0, 11.0], [6, 11]))
+
+    def test_output_over_an_interval_is_the_mean_of_the_readings_at_its_start_and_end(self):
+        self.assertEqual(summary.over_interval([0.0, 60.0, None, 30.0], 90.0), [30.0, 60.0, None, 60.0], "a missing next reading: the start's alone")
+        self.assertEqual(summary.over_interval([10.0, 20.0]), [15.0, 20.0])
+        self.assertEqual(summary.over_interval([]), [])
+        day = lambda mw: {"price": [0.0] * 11 + [120.0], "output": {g: [mw if g == "battery" else 0.0] * 12 for g in build.GROUPS}, "charging": [0.0] * 12}  # noqa: E731
+        got = summary.revenue_days({"2025-12-30": day(0.0), "2025-12-31": day(100.0)}, after=day(200.0))
+        self.assertEqual(got["revenue"]["battery"], [500, 1500], "the last interval ends at the next day's first reading, into the next year too")
+        self.assertEqual(summary.revenue_days({"2025-12-30": day(0.0), "2025-12-31": day(100.0)})["revenue"]["battery"], [500, 1000])
+        self.assertEqual(summary.revenue_days({"2025-12-29": day(100.0), "2025-12-31": day(0.0)}, after=day(50.0))["revenue"]["battery"], [1000, 250],
+                         "a day not on hand is never skipped over")
 
     def test_the_spike_days(self):
         days = {"2025-07-02": {"price": [100, 301, None, 5000, 300]}, "2025-07-01": {"price": [100, 300]}, "2025-07-03": {"price": [-50, 1000]}}

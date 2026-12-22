@@ -261,6 +261,7 @@ jobs:
     with:
       months: recent
       stats_after: "true"
+      emissions_after: "true"
     secrets: inherit
 
   audit:
