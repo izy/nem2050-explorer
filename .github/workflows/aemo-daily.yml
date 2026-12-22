@@ -9,7 +9,7 @@
 #   5. Copy the new files up behind the 60 GB size guard (scripts/aemo/r2.py), with the run record,
 #      which carries the bucket's size and how many history months are loaded (the status page's
 #      "AEMO data" tile, through the ops watchdog).
-#   6. Once the new files are copied up, the data site's build (display-build.yml, a separate job): it
+#   6. Once the new files are copied up, the new day alone goes on the data site (the newday job, about a minute), then its full build (display-build.yml, a separate job): it
 #      reads the bucket with the read-only key and writes only to the public bucket nemdata-site. It runs
 #      even if a check failed elsewhere, as long as the copy-up worked; not when the gate skips, and not
 #      when the run is cancelled.
@@ -249,9 +249,19 @@ jobs:
           echo "(2: a check failed or a schema surprise; 3: NEMWEB refused; 4: the size guard or a push rule refused)"
           exit 1
 
-  display:
-    # The data site's build, after the day's data is copied up (display-build.yml).
+  newday:
+    # The days just in, on their own (scripts/display/build.py new_days and run_days): the new day shows within a couple of
+    # minutes of its data being copied up. The full two-month build below follows as the check.
     needs: [gate, update]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    uses: ./.github/workflows/display-build.yml
+    with:
+      days: new
+    secrets: inherit
+
+  display:
+    # The data site's build, after the day's data is copied up (display-build.yml). It runs even if the new day's own build failed.
+    needs: [gate, update, newday]
     # The build's keys come from the aemo-data environment its own job names. A called workflow only
     # sees an environment's secrets when the caller passes `secrets: inherit` (without it, its first run
     # on 18 Dec 2026 got empty keys), so it stays, and the build reads only the four it names.
