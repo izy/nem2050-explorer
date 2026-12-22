@@ -17,7 +17,8 @@ from datetime import datetime, timedelta
 
 from display import bids
 
-SITE = "https://nemdata.gencost2050.au"
+# A development build (NEMDATA_TARGET) is checked on the development site, which serves its files.
+SITE = "https://nemdata-dev.gencost2050.au" if os.environ.get("NEMDATA_TARGET") == "development" else "https://nemdata.gencost2050.au"
 UA = "nem2050-explorer bid check (https://gencost2050.au)"
 TOL = {"mw": 0.051, "price": 0.0051, "target": 0.051}
 
