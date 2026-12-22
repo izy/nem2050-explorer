@@ -7,6 +7,7 @@
 //   _collect/scada/<day>/<slot>.json     every unit's output, read at the start of the interval (the panel keeps output by fuel,
 //                                        every 10 minutes)
 //   _collect/status.json                 what the last run did, how much each day holds, and the stop below
+//   _collect/compare.json                each day against AEMO's final figures, by the morning's audit (scripts/display/collected.py)
 //
 // One small file per interval (slot 000 is the 5 minutes ending 00:05 NEM time), so no run rewrites a day's figures. No
 // page, download or tool reads them, and the data route refuses the names (they start with an underscore, src/index.js KEY).
@@ -192,7 +193,9 @@ async function count(S, st, now) {
 export async function collectHealth(env) {
   const o = await env.SITE.get(`${PREFIX}status.json`);
   if (!o) return { running: false };
-  const s = JSON.parse(await o.text());
-  return { running: true, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
+  const s = JSON.parse(await o.text()), c = await env.SITE.get(`${PREFIX}compare.json`);
+  // The days compared with AEMO's final figures (scripts/display/collected.py): counts and gaps only.
+  const compared = c ? JSON.parse(await c.text()).days : {};
+  return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
 }

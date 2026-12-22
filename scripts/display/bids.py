@@ -527,6 +527,17 @@ def main(argv=None) -> int:
         for name, c in rec["checks"].items():
             print(f"audit {name}: {'pass' if c.get('pass') else 'FAIL'}")
         print(f"audit ({a.audit}): {'pass' if rec['pass'] else 'FAIL'}; proposed balance tolerances (MW): {rec['proposed_tolerance_mw']}")
+        # The collectors' days against AEMO's finals (scripts/display/collected.py). Nothing uses their figures yet, so a
+        # failure here is said, and never fails the audit.
+        from display import collected
+
+        try:
+            res = collected.run(read, build.site_bucket(key, secret), os.path.join(a.store, "collected"))
+            for d in res["compared"]:
+                print("collected " + collected.line(d, res["days"][d]))
+            print(f"collected: {len(res['compared'])} days compared, {len(res['waiting'])} waiting for AEMO's finals")
+        except Exception as e:  # noqa: BLE001
+            print(f"::warning::the collectors' comparison failed: {type(e).__name__}: {e}")
         return 0
     if a.summary:
         from display import summary
