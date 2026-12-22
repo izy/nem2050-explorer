@@ -77,7 +77,7 @@ export async function limitsDoc(env, day) {
     });
   }
   return { date: day, time: TIME, interval_minutes: 5, first_interval_end: `${day}T00:05`, label: FIRST_FIGURES, constraints, intervals,
-    units_are: "marginal values in $/MWh; limits, dispatched and violated in the constraint's units, usually MW", updated_at: updated,
+    units_are: "marginal values in $/MWh (one in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays); limits, dispatched and violated in the constraint's units, usually MW", updated_at: updated,
     source: "AEMO NEMWEB current reports: DispatchIS (constraint solution); GENCONDATA (descriptions)", credit: CREDIT };
 }
 

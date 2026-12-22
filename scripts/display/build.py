@@ -377,8 +377,8 @@ ORDER BY region, t
 """
 
 
-PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning report, which leaves out some smaller generators, so output by fuel is a "
-                    "little low. AEMO's full records replace them about two days after the day.")
+PROVISIONAL_NOTE = ("Early figures from AEMO's next-morning report, which leaves out some smaller generators, so output by "
+                    "fuel is low, Victoria's wind most of all. AEMO's full records replace them about two days after the day.")
 WHOLE_UNITS_NOTE = ("Early figures: prices, demand and net imports from AEMO's next-morning report, and output as AEMO published every unit's "
                     "through the day. AEMO's full records replace them about two days after the day.")
 PROVISIONAL_TABLES = ("DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA")

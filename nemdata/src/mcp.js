@@ -1765,7 +1765,7 @@ tool("network_limits", "Binding network limits",
     const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
     const check = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { page, pages, next_page: page < pages ? page + 1 : null }; };
     const defs = { constraint: "AEMO's code for the constraint equation", description: "AEMO's own words for it; null for one newer than the descriptions on hand", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
-      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding", limit: "the limit, in the constraint's units, usually MW",
+      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
       dispatched: "what was dispatched against it, in the same units", violated_by: "how far it was exceeded, 0 if it wasn't", intervals_held: "how many 5-minute intervals of the time asked for are on hand",
       note_on_revisions: FIRST_FIGURES };
     const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
