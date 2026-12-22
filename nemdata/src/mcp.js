@@ -1286,7 +1286,7 @@ tool("power_flows", "Power flows between regions",
       definitions: {
         flow: `AEMO's dispatch target for the interconnector, MW: above zero from ${from} to ${to}, below zero the other way; from AEMO's physical run during an intervention`,
         direction: "which way the link's figures run: above zero from its first region to its second, as AEMO counts it",
-        export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW, as AEMO's records give it (in a few 5-minute intervals since 2009, far more than the link could carry)`, import_limit: `the most the other way, MW, as a number below zero`,
+        export_limit: `the most AEMO's dispatch would let flow from ${from} to ${to}, MW`, import_limit: `the most the other way, MW, as a number below zero. Both limits are as AEMO's records give them: in a few 5-minute intervals since 2009, one is far more than the link could carry`,
         hours_at_a_limit: "hours when power flowed that way at the most AEMO's dispatch allowed that way: the flow within 1 MW of that limit, or past it",
         hours_held_by_a_limit: "hours when a limit was on the far side of zero, so AEMO's dispatch required power to flow that way, and the flow sat at it (within 1 MW, or past it); with hours_at_a_limit, every hour the link was at one of its limits",
         hours_no_flow: "hours with a flow of exactly zero, counted only here (not as at a limit); with the hours each way, the whole day", price_from: `price in ${from}, $/MWh`, price_to: `price in ${to}, $/MWh`,
