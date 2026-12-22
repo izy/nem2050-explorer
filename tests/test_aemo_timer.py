@@ -23,6 +23,8 @@ const withToken = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron:
 const store = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: { get: async () => "tok2" } }, { cron: "17 23 * * *" }, fakeFetch);
 const live = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "47 */2 * * *" }, fakeFetch);
 const unknown = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "x" }, fakeFetch);
+const early = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "31 18 * * *" }, fakeFetch);
+const whole = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "8 19 * * *" }, fakeFetch);
 const none = await startWorkflow({}, { cron: "41 20 * * *" }, fakeFetch);
 const passed = [];
 const res = await worker.fetch(new Request("https://x/missing.json"), { ASSETS: { fetch: async (r) => { passed.push(r.url); return new Response("404 page", { status: 404 }); } } });
@@ -36,18 +38,21 @@ class TimerTests(unittest.TestCase):
         out = subprocess.run(["node", "--input-type=module", "-e", HARNESS % (ROOT / "worker" / "index.js").as_uri()],
                              capture_output=True, text=True, timeout=60, check=True)
         r = json.loads(out.stdout)
-        self.assertEqual(len(r["calls"]), 3, "no call without a token")
+        self.assertEqual(len(r["calls"]), 5, "no call without a token")
+        self.assertEqual([json.loads(r["calls"][i]["body"]) for i in (3, 4)],
+                         [{"ref": "main", "inputs": {"early": "true", "force": "true"}}, {"ref": "main", "inputs": {"force": "true"}}],
+                         "4:31 am without the bids, 5:08 am the whole update")
         self.assertEqual(r["calls"][2]["url"], "https://api.github.com/repos/izy/nem2050-explorer/actions/workflows/aemo-watchdog.yml/dispatches")
         self.assertEqual(json.loads(r["calls"][2]["body"]), {"ref": "main", "inputs": {"live_only": "true"}}, "every 2 hours: the live panel alone")
         c = r["calls"][0]
         self.assertEqual(c["url"], "https://api.github.com/repos/izy/nem2050-explorer/actions/workflows/aemo-daily.yml/dispatches")
-        self.assertEqual((c["method"], c["auth"], json.loads(c["body"])), ("POST", "Bearer tok", {"ref": "main"}))
+        self.assertEqual((c["method"], c["auth"], json.loads(c["body"])), ("POST", "Bearer tok", {"ref": "main", "inputs": {"force": "true"}}))
         self.assertEqual(r["calls"][1]["url"], "https://api.github.com/repos/izy/nem2050-explorer/actions/workflows/aemo-watchdog.yml/dispatches")
         self.assertEqual(r["calls"][1]["auth"], "Bearer tok2")
         self.assertEqual(r["unknown"]["answer"], "no workflow for this timer")
         self.assertEqual((r["withToken"]["status"], r["withToken"]["answer"]), (204, "started"))
         self.assertEqual(r["none"]["answer"], "GH_AEMO_DISPATCH_TOKEN is not set")
-        self.assertEqual(len(r["logs"]), 5)
+        self.assertEqual(len(r["logs"]), 7)
         crons = json.loads("\n".join(l for l in (ROOT / "wrangler.jsonc").read_text().splitlines()
                                       if not l.lstrip().startswith("//")))["triggers"]["crons"]
         self.assertEqual(sorted(r["workflows"]), sorted(crons), "every timer in wrangler.jsonc has a workflow")
