@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -29,6 +29,7 @@ CHANGELOG = [
     ("2026-12-21", "1.5.0", "Added /data/setters/units/<region>/<month>.json: which units' offers set the price in each 5 minutes; /data/setters/<month>.json gained counts by unit and by company (units, companies, unit_info)."),
     ("2026-12-21", "1.6.0", "Added /data/summary/link/<interconnector>/<year>.json: a value per day for each interconnector (time and energy each way, largest flows, time at a limit)."),
     ("2026-12-22", "1.7.0", "Added /data/summary/spikes/<region>/<year>.json: every day of a year with a 5-minute price above $300, its highest price and each interval above $300."),
+    ("2026-12-22", "1.7.1", "The newest whole day is on hand from midnight, from the figures collected during the day, until the morning's update: its files carry first_figures, provisional, provisional_note and output_step, /data/index.json names those days in first_figures, and /data/status.json gives newest_day. Day files gained output_timing: output is AEMO's reading at the start of each 5-minute interval."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
