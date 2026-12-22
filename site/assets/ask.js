@@ -14,7 +14,7 @@
     placeholder: "What if borrowing cost 5% and transmission lines cost twice as much?",
     read: "Read it",
     examples: "For example:",
-    privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. Nothing is kept.",
+    privacy: "Fixed rules read your words in your browser. When they can't, your words go to an AI that Cloudflare runs for this site, which can only pick slider settings. What you type isn't kept.",
     reading: "Reading your question…",
     aiLate: "The AI reader didn't answer in time, so this is what the fixed rules read.",
     aiOff: "The AI reader isn't available just now, so this is what the fixed rules read.",

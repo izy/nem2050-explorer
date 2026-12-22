@@ -290,10 +290,19 @@ class WhatMattersMost(unittest.TestCase):
     def test_how_we_know_and_the_second_button(self):
         html = (SITE / "index.html").read_text()
         hero = html[html.index('class="wrap hero-band"'):html.index("<main")]
-        self.assertIn("How we know it's right:", hero)
+        self.assertIn("How it's checked:", hero)
         self.assertIn("46 checks on each", hero)
         self.assertIn('href="https://github.com/izy/nem2050-explorer"', hero)
         self.assertIn('href="sliders.html">Try your own settings</a>', hero)
+
+    def test_first_page_claims_no_more_than_was_done(self):
+        """No "right", no "early version" once every assumption has results, and the not-peer-reviewed line near the top."""
+        html = (SITE / "index.html").read_text()
+        self.assertNotIn("it's right", html)
+        site = json.loads((SITE / "data" / "site.json").read_text())["site"]
+        self.assertIn("Not peer-reviewed", site["notice"])
+        self.assertNotIn("Early version", site["notice"])
+        self.assertIn("Biggest single swings, without nuclear", (SITE / "assets" / "app.js").read_text())
 
     def test_the_chart_is_on_the_page(self):
         html = (SITE / "index.html").read_text()
