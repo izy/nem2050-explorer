@@ -75,6 +75,7 @@ export const RELEASES = [
   ["1.16.0", "2026-12-23", "Bids for March 2021 to July 2024: unit_bids, unit_history, bid_stack and rank_units cover every month from July 2009. AEMO's monthly archive has no final bids for those 41 months, so they are rebuilt from its record of every bid and rebid; an answer that uses them says so in notes"],
   ["1.17.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail; the day after, until AEMO's next-morning report, has it too"],
   ["1.18.0", "2026-12-23", "unit_output: what any unit, or every unit of a station, is putting out, every 5 minutes, a few minutes after each reading; frequency_prices: the price of each of the ten frequency services in each region, every 5 minutes. Both from 22 December 2026 and for the last 31 days"],
+  ["1.18.1", "2026-12-23", "Correction: bids to consume from batteries' charging units and pumps, February to July 2024 (unit_bids, unit_history, bid_stack), show the offer in force; for a few hours after those months were added, some showed an older one. And where AEMO's file holds two dispatch targets for the same unit, interval and run (238 intervals from February to June 2022), the larger is always used, the one its regional totals fit best"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
