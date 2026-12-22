@@ -34,7 +34,7 @@
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
 
-import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, namesIn, slotOf, tables, unzipFirst } from "./live.js";
+import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, listingEnd, namesIn, slotOf, tables, unzipFirst } from "./live.js";
 import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
@@ -68,7 +68,8 @@ export const keyFor = (kind, interval) => { const [day, i] = slotOf(interval); r
 // Everything kept from a dispatch file, as AEMO gives it (not rounded). Prices and constraints from AEMO's pricing run
 // (INTERVENTION 0); net imports and flows from the physical run (1 during an intervention, else 0).
 export function readAll(text) {
-  const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES", "DISPATCH,CONSTRAINT"]);
+  const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES", "DISPATCH,CONSTRAINT"],
+    { "DISPATCH,CONSTRAINT": (f, at) => num(f[at.MARGINALVALUE]) || num(f[at.VIOLATIONDEGREE]) });   // about 900 a file, 15 of them binding
   const out = { interval: null, regions: {}, links: {}, constraints: [] };
   const pricing = (rows) => rows.filter((r) => String(r.INTERVENTION) === "0");
   const physical = (rows) => rows.filter((r) => ["0", "1"].includes(String(r.INTERVENTION))).sort((a, b) => Number(a.INTERVENTION) - Number(b.INTERVENTION));
@@ -149,16 +150,17 @@ export function readNotice(text) {
     reference: f("External Reference"), text: words ? words[1].trim() : null };
 }
 // The notices a listing names, newest last: [number, file name].
-export function noticeNames(listing) {
-  const seen = new Map();
-  for (const m of String(listing).matchAll(/NEMITWEB1_MKTNOTICE_\d{8}\.R(\d+)/g)) seen.set(Number(m[1]), m[0]);
+export function noticeNames(listing, last = 0) {
+  const all = String(listing), read = (t) => { const seen = new Map(); for (const m of t.matchAll(/NEMITWEB1_MKTNOTICE_\d{8}\.R(\d+)/g)) seen.set(Number(m[1]), m[0]); return seen; };
+  let seen = read(listingEnd(all, "NEMITWEB1_MKTNOTICE_\\d{8}\\.R\\d+", 20000));   // about the last 100
+  if (all.length > 20000 && !(Math.min(...seen.keys()) <= last)) seen = read(all);
   return [...seen].sort((a, b) => a[0] - b[0]);
 }
 
 // The newest zip in a NEMWEB folder listing: when it landed ("YYYY-MM-DDTHH:MM", NEM time), its name and its size.
 export function newestLanded(listing) {
   let best = null;
-  for (const m of String(listing).matchAll(/(\w+) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}) ([AP])M\s+(\d+)\s+<A HREF="[^"]*\/([^"/]+\.zip)"/gi)) {
+  for (const m of listingEnd(listing, '[^"/]+\\.zip', 12000).matchAll(/(\w+) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}) ([AP])M\s+(\d+)\s+<A HREF="[^"]*\/([^"/]+\.zip)"/gi)) {
     const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[1].slice(0, 3)) / 3 + 1;
     if (month < 1 || month % 1) continue;
     const two = (n) => String(n).padStart(2, "0"), hour = (Number(m[4]) % 12) + (m[6].toUpperCase() === "P" ? 12 : 0);
@@ -409,7 +411,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       const body = await ask(NOTICES_DIR, "notices listing");
       if (!body) return false;
       n.looked = iso(now);
-      const names = noticeNames(new TextDecoder().decode(body));
+      const names = noticeNames(new TextDecoder().decode(body), n.last);
       n.queue = names.filter(([id]) => id > n.last).slice(n.last ? 0 : -NOTICES_FIRST);
     }
     while (left > 0 && n.queue.length) {
