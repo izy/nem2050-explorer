@@ -264,7 +264,7 @@ class Readings(unittest.TestCase):
         by_kind = "accuracy_sets" in json.loads(PAGE.read_text())
         for got in self.out["cases"]:
             if "sure" in got:
-                self.assertIn(got["sure"]["kind"], ("kind", "step", "less", "unknown") if by_kind else ("overall", "unknown"))
+                self.assertIn(got["sure"]["kind"], ("full", "kind", "step", "less", "unknown") if by_kind else ("overall", "unknown"))
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")
@@ -273,17 +273,29 @@ class HowSure(unittest.TestCase):
         acc = json.loads(ACCURACY.read_text())
         sets = {k: {"count": v["count"], "worst": v["worst"]} for k, v in acc["sets"].items()}
         levers = {k: {"count": v["count"], "worst": v["worst"]} for k, v in acc["levers"].items()}
-        out = run(["a 5% discount rate", "transmission lines costing twice as much", "a carbon price of $100 a tonne"],
+        out = run(["a 5% discount rate", "transmission lines costing 1.8 times as much", "a carbon price of $100 a tonne"],
                   {"sets": sets, "levers": levers})
         rate, tx, carbon = (c["sure"] for c in out["cases"])
         pct = lambda w: max(0.1, -(-w * 1000 // 1) / 10)
-        self.assertEqual(rate["kind"], "kind")
-        self.assertAlmostEqual(rate["z"], pct(sets["S0"]["worst"]))
+        self.assertEqual(rate, {"kind": "full", "z": 0})  # solved in full, so not an estimate
         self.assertAlmostEqual(tx["z"], pct(max(sets["S0"]["worst"], levers["tx"]["worst"])))
         self.assertAlmostEqual(carbon["z"], pct(sets["S1"]["worst"]))
         levers["tx"]["count"] = 0
-        out = run(["transmission lines costing twice as much"], {"sets": sets, "levers": levers})
+        out = run(["transmission lines costing 1.8 times as much"], {"sets": sets, "levers": levers})
         self.assertEqual(out["cases"][0]["sure"]["kind"], "less")
+
+    def test_each_change_is_judged_by_its_own_figure(self):
+        """A wide figure for the whole combination doesn't turn a clear change on its own into "no clear change"."""
+        js = ("const A = require(process.argv[1]), SE = require(process.argv[2]), D = require(process.argv[3]), site = require(process.argv[4]);"
+              "const C = A.context(D, site); const s = { ...C.csiro, carbon: 350, nuclear: 'csiro' };"
+              "const w = A.bothWays(SE, C, s), nuc = w.find((x) => x.key === 'nuclear');"
+              "console.log(JSON.stringify([[nuc.effect].concat(nuc.other.map((o) => o.effect)), w.map((x) => A.effectWords(x.effect)),"
+              " A.effectWords({ ready: true, pct: 0.4, z: 0.9 }), A.effectWords({ ready: true, pct: 3, z: 0.9 })]));")
+        out = json.loads(subprocess.run(["node", "-e", js, str(ASK), str(SLIDERS), str(PAGE), str(SITE)], capture_output=True, text=True, check=True).stdout)
+        for a in out[0]:
+            self.assertLess(a["z"], 1.0)  # nuclear alone keeps CSIRO's 30% rule, where the estimate is close
+        self.assertFalse(any("no clear" in x for x in out[1]), out[1])
+        self.assertEqual(out[2:], ["+0.4% (no clear change)", "+3.0%"])
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")

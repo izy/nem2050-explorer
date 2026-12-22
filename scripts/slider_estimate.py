@@ -467,9 +467,18 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
 # page shows cost without the carbon payments, which steps where the pick changes. The true shown cost lies between
 # the grids on either side of the step, so the estimate can be out by as much as the whole step. "Beside" is the
 # next grid up and down in carbon price on the slider, and any grid within STEP_TIE of the lowest full cost (the
-# pick could change with any slider there). sliders.js stepBeside is the same rule.
-STEP_TIE = 0.002
+# pick could change with any slider there). Above STEP_FAR dollars a tonne with another slider moved too, few runs
+# were solved close by, and grids nearly equal in full cost differ most in the cost shown: STEP_TIE_FAR there, about
+# twice the widest gap in full cost found at such settings. sliders.js stepBeside is the same rule.
+STEP_TIE, STEP_TIE_FAR, STEP_FAR = 0.002, 0.006, 150.0
 CARBON_TOP = 517.0
+
+
+def others_moved(setting: dict) -> bool:
+    """Whether a slider besides the carbon price, the first nuclear plants, the wind limit and the weather year is moved."""
+    return bool(abs((setting.get("rate") or 0.07) - 0.07) > 1e-9 or setting.get("gas") is not None
+                or (setting.get("life") or "csiro") != "csiro" or abs((setting.get("tx") or 1) - 1) > 1e-9 or setting.get("renewables")
+                or (setting.get("nuclear") and (setting["nuclear"] != "csiro" or setting.get("nuclear_cost"))))
 
 
 def step_beside(book: dict, systems: dict, setting: dict, leave_out: tuple | frozenset = ()) -> float:
@@ -487,7 +496,8 @@ def step_beside(book: dict, systems: dict, setting: dict, leave_out: tuple | fro
         return 0.0
     a0, e0, r0 = min(grids, key=lambda g: g[0] + c * g[1])
     t0 = a0 + c * e0
-    beside = [r for a, e, r in grids if (a + c * e) / t0 - 1 <= STEP_TIE]
+    tie = STEP_TIE_FAR if c > STEP_FAR and others_moved(setting) else STEP_TIE
+    beside = [r for a, e, r in grids if (a + c * e) / t0 - 1 <= tie]
     if setting.get("carbon") is not None:
         up, down = (CARBON_TOP, None), (0.0, None)
         for a, e, r in grids:
@@ -774,8 +784,10 @@ def cmd_check(args) -> int:
         err = published[cid] if cid in published else rep / sy["reported"] - 1
         out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": err,
                                  "step_beside": step, "said": said, "covered": abs(err) <= said + 1e-9})
-    out["kept_aside_earlier"] = json.loads(PLAN.read_text()).get("kept_aside_earlier", {}).get("error_reported", {})
-    gaps = [abs(x["error_reported"]) for x in out["closeness"]] + [abs(e) for e in out["kept_aside_earlier"].values()]
+    # Each run kept aside counts once: with its error now while it is still aside, and with the error recorded while it was
+    # aside if it has been stored since (worked out again today it would gain from the runs added after it).
+    out["stored_since"] = json.loads(PLAN.read_text())["stored_since"]["error_reported"]
+    gaps = [abs(x["error_reported"]) for x in out["closeness"] if not x["stored_since"]] + [abs(e) for e in out["stored_since"].values()]
     out["summary"] |= {"aside_count": len(gaps), "aside_within_1pct": sum(g < 0.01 for g in gaps), "aside_worst": max(gaps) if gaps else None}
     new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year', 'wind_cap+weather': 'Both together'}[lev] }: " + "; ".join(
         f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
@@ -806,13 +818,17 @@ def cmd_check(args) -> int:
     if new_lines:
         lines += ["", "The newest sliders, judged on their own by combination (their held-back runs aren't counted above): " + ". ".join(new_lines) + "."]
     cl = out["closeness"]
+    since = out["stored_since"]
     lines += ["", f"How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers "
-              f"{sum(x['covered'] for x in cl)} of {len(cl)} runs kept aside to test the estimate, counting those below, stored since:", "",
-              "| kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |", "| --- | --- | --- | --- |"]
-    lines += [f"| {x['system']} | {x['error_reported'] * 100:+.3f}% | {x['step_beside'] * 100:.3f}% | {x['said'] * 100:.3f}% |" for x in cl if x["stored_since"]]
-    if out["kept_aside_earlier"]:
-        lines += ["", "Weather runs kept aside earlier and stored since, with the error recorded while they were aside (without them the page "
-                  "would not offer those years): " + "; ".join(f"{k} {e * 100:+.3f}%" for k, e in out["kept_aside_earlier"].items()) + "."]
+              f"{sum(x['covered'] for x in cl)} of the {len(cl)} runs kept aside that can be worked out again, counting those stored since "
+              "(each batch left out in turn, with the other runs solved by now):", "",
+              "| kept aside first, stored since | error recorded while aside | worked out again without it | step beside it | the page would say, within |",
+              "| --- | --- | --- | --- | --- |"]
+    lines += [f"| {x['system']} | {since[x['system']] * 100:+.3f}% | {x['error_reported'] * 100:+.3f}% | {x['step_beside'] * 100:.3f}% | {x['said'] * 100:.3f}% |"
+              for x in cl if x["stored_since"]]
+    again = {x["system"] for x in cl}
+    lines += ["", "Weather runs stored since that can't be worked out again (without them the page would not offer those years), with the error "
+              "recorded while they were aside: " + "; ".join(f"{k} {e * 100:+.3f}%" for k, e in since.items() if k not in again) + "."]
     lines += ["", f"In all, {sm['aside_within_1pct']} of {sm['aside_count']} full runs kept aside to test the estimate were within 1% of it, "
               f"and the widest gap was {sm['aside_worst'] * 100:.1f}%."]
     text = "\n".join(lines) + "\n"
@@ -928,6 +944,9 @@ def cmd_page(args) -> int:
         "weather_wind_carbon": weather_wind_carbon(book, data["systems"]),
         "weather_wind_nuclear": weather_wind_nuclear(book, data["systems"]),
         "weather_wind_both": weather_wind_both(book, data["systems"]),
+        # The highest carbon price any other weather year was solved at, kept aside or stored: the page stops there.
+        "weather_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
+                                   and v["setting"].get("carbon") is not None), default=None),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
