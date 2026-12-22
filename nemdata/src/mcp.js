@@ -78,6 +78,7 @@ export const RELEASES = [
   ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
   ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
   ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
+  ["1.21.1", "2026-12-23", "A new day's output by fuel counts every generator AEMO gives readings for, from 23 December 2026; where it comes from AEMO's next-morning report alone, the answer says that leaves out some smaller generators"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -210,7 +211,7 @@ async function read(env, key, seen) {
 }
 // The newest whole day held, its figures first or final; and the days whose figures are first, for an answer's data version.
 const newestDay = (st) => (st ? st.newest_day || st.latest_day : null);
-const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; final: AEMO's full records";
+const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; where a day's output by fuel comes from that report alone it leaves out some smaller generators, and the day's notes say so; final: AEMO's full records";
 const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix"]);
 async function firstDays(env, name, answer, seen, now) {
   const days = new Set(seen.first), today = nemToday(now);
