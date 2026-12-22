@@ -83,7 +83,14 @@ const objects = {
   "summary/link/v-sa/2026.json": { built_at: "sl1", link: "v-sa", year: 2026, from: "VIC1", to: "SA1", dates: ["2026-12-16", "2026-12-17"],
     intervals: [288, 288], to_intervals: [49, 144], from_intervals: [238, 144], still_intervals: [1, 0], mwh_to: [400, 3600], mwh_from: [1791.7, 2400],
     max_to: [100, 300], max_from: [150, 200], at_limit_to: [48, 72], at_limit_from: [0, 0], held_to: [0, 0], held_from: [96, 0] },
-  "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", units: {
+  // June 2022: rebuilt from AEMO's bid revisions; the unit list still names the gap (as before every month was in).
+  "bids/unit/hpr1/2022-06.json": { built_at: "h0", duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "GENERATOR", company: "An Example Pty Ltd",
+    first_day: "2022-06-01", days: 30, rebuilt: true, bids: { GEN: { prices: { "2022-06-13": arr(10, (k) => k * 10), "2022-06-14": arr(10, (k) => k * 10) }, runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40]] } },
+    target: arr(30 * 288, () => 60) },
+  "bids/price/sa/2022-06.json": { built_at: "bp6", region: "SA1", month: "2022-06", first_day: "2022-06-01", days: 30, price: arr(30 * 288, () => 300) },
+  "bids/stack/sa/2022-06-14.json": { built_at: "s6", region: "SA1", date: "2022-06-14", price: arr(288, () => 300), rebuilt: true, units: [{ unit: "HPR1", station: "Hornsdale Power Reserve",
+    company: "An Example Pty Ltd", fuel: "battery", kind: "GENERATOR", demand_response: false, bids: { GEN: { prices: { "2022-06-13": arr(10, (k) => k * 10), "2022-06-14": arr(10, (k) => k * 10) }, runs: [[0, 100, 60, 0, 0, 0, 0, 0, 0, 0, 0, 40]] } }, target: arr(288, () => 60) }] },
+  "bids/units.json": { built_at: "u1", latest_day: "2026-12-17", gap: ["2021-03", "2024-07"], units: {
     hpr1: { duid: "HPR1", station: "Hornsdale Power Reserve", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL", company: "An Example Pty Ltd", first: "2017-11", last: "2026-12", missing: ["2021-03"] },
     aaa1: { duid: "AAA1", station: "Ararat Wind Farm", region: "VIC1", fuel: "wind", type: "GENERATOR", company: "Another Co", first: "2017-01", last: "2026-12", missing: [] },
     dies1: { duid: "DIES1", station: "A Diesel Station", region: "QLD1", fuel: "other", fuel_detail: "liquid fuel (diesel)", type: "GENERATOR", company: "Diesel Co", first: "2020-01", last: "2026-12", missing: [] } } },
@@ -280,6 +287,9 @@ out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12
   time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
   missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }),
   gap: await call("bid_stack", { region: "sa", date: "2022-06-13" }) };
+out.rebuilt = { bids: await call("unit_bids", { unit: "HPR1", date: "2022-06-14" }), stack: await call("bid_stack", { region: "sa", date: "2022-06-14", start: "16:00", end: "16:30" }),
+  daily: await call("unit_history", { unit: "HPR1", from: "2022-06-14", detail: "daily" }), five: await call("unit_history", { unit: "HPR1", from: "2022-06-14" }),
+  now: await call("unit_bids", { unit: "HPR1", date: "2026-12-17" }) };
 // A question the words alone rule out reads no file.
 const r1_ = reads;
 out.checkAnswer = await call("search", { query: "h" });
@@ -1038,6 +1048,14 @@ class Mcp(unittest.TestCase):
         for k in ("mix_5", "mix_daily", "mix_monthly_all", "day"):
             self.assertNotIn("operational demand", json.dumps(self.c[k]["definitions"]), k)
         self.assertIn("scheduled demand", self.c["mix_daily"]["definitions"]["demand_mwh"])
+
+    def test_rebuilt_months_say_so(self):
+        got = {k: v["structuredContent"]["answer"] for k, v in self.r["rebuilt"].items()}
+        for k in ("bids", "stack", "daily", "five"):
+            self.assertTrue(any("rebuilt here from AEMO's record of every bid and rebid" in n for n in got[k]["notes"]), k)
+        self.assertNotIn("notes", got["now"])
+        self.assertEqual(got["daily"]["rows"][0]["revenue"], 60 * 24 * 300)
+        self.assertEqual(got["bids"]["energy_dispatched_mwh"], 1440)
 
     def test_bid_gap_named(self):
         g = json.loads(self.r["errors"]["gap"]["content"][0]["text"])["error"]

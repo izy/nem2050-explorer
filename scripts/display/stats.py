@@ -247,7 +247,7 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
             # The figures run to the end of these intervals: the month's end once it's over.
             "dispatch_to": interval_end(first["first_day"], disp_n), "offers_to": interval_end(first["first_day"], offer_n),
             "ranges": [r[2] for r in RANGES], "units": sorted(units, key=lambda u: (u["station"] or u["duid"], u["duid"])),
-            "companies": companies, "offered_by_hour": by_hour, "method": METHOD, "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
+            "companies": companies, "offered_by_hour": by_hour, **({"rebuilt": True} if bids.rebuilt(m) else {}), "method": METHOD + (" " + bids.REBUILT_NOTE if bids.rebuilt(m) else ""), "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
             "credit": first.get("credit"), "licence": first.get("licence"), "built_at": built_at}
 
 
@@ -263,8 +263,6 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
         if hit:
             by_month.setdefault(hit.group(2), []).append(k)
     for m in (sorted(by_month) if months is None else months):
-        if bids.in_gap(m):
-            continue
         out = build_month(site_bucket, m, sorted(by_month.get(m, [])), caps, built_at)
         if not out:
             continue
@@ -292,10 +290,10 @@ def run(read_bucket, site_bucket, store_dir: str, out_dir: str, months: list[str
     covers = {k: newest.get(k) for k in ("dispatch_to", "offers_to")}
     site_bucket.put_bytes("bids/stats/series.json", (json.dumps({"months": on_hand, "ranges": [r[2] for r in RANGES], "built_at": built_at,
                                                                 "newest_covers": covers,
-                                                                "gap": list(bids.GAP), "gap_note": bids.GAP_NOTE, "series": series},
+                                                                "gap": [], "gap_note": "", "rebuilt": list(bids.REBUILT), "rebuilt_note": bids.REBUILT_NOTE, "series": series},
                                                                separators=(",", ":")) + "\n").encode())
     site_bucket.put_bytes("bids/stats/index.json", (json.dumps({"months": on_hand, "built_at": built_at, "ranges": [r[2] for r in RANGES],
-                                                                "newest_covers": covers},
+                                                                "newest_covers": covers, "rebuilt": list(bids.REBUILT), "rebuilt_note": bids.REBUILT_NOTE},
                                                                separators=(",", ":")) + "\n").encode())
     rec["on_hand"] = len(on_hand)
     os.makedirs(out_dir, exist_ok=True)
