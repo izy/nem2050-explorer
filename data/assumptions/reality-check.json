@@ -2023,7 +2023,7 @@
    "gap": null,
    "confidence": "not applicable",
    "card": {
-    "record_line": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by -3.8% to +2.5%.",
+    "record_line": "Electricity use in 2050 is a forecast; there is no record to check it against yet. AEMO's lower and higher forecasts move the cost by −3.8% to +2.5%.",
     "sources": [
      {
       "name": "CSIRO, GenCost 2026-27 draft",

@@ -360,7 +360,8 @@ function drawCards(data) {
         t.unlike.length ? t.unlike.map(pctText).join(", ") : ""]);
     });
   });
-  box.append(el("p", { class: "tnote" }, "Bars are in per cent of CSIRO's cost. A dashed end is an estimate until a run backs it."));
+  box.append(el("p", { class: "tnote" }, "Bars are in per cent of CSIRO's cost."
+    + (data.reality && data.reality.cards.some((c) => (c.size.about_ends || []).length) ? " A dashed end is an estimate until a run backs it." : "")));
   box.append(tableView("Show as a table", ["Assumption", "Going by what has happened", "Our tests, lowest to highest", "Not like for like"], tableRows));
 }
 function fitLabels(box) {
@@ -514,7 +515,7 @@ function drawCombined(data) {
     const top = (main ? main.ids : []).map((i) => byId[i]).filter((c) => c && c.size.low_pct != null).slice(0, 2);
     if (top.length) {
       sw.textContent = "";
-      sw.append(el("span", { class: "answer-k" }, "Biggest single swings"), document.createTextNode(` ${top.map(swingText).join("; ")}.`));
+      sw.append(el("span", { class: "answer-k" }, "Biggest single swings, without nuclear"), document.createTextNode(` ${top.map(swingText).join("; ")}.`));
       sw.hidden = false;
     }
   }
@@ -641,6 +642,9 @@ function render(data) {
   const br = document.createDocumentFragment();
   br.append(badge("published"), document.createTextNode(" "), badge("reproduced"));
   document.querySelectorAll('[data-fill="base-confidence"]').forEach((n) => { n.textContent = ""; n.append(br.cloneNode(true)); });
+  // The key lists a level only while some assumption is at it.
+  const level = (a) => ((a.cases || []).some((c) => c.confidence === "checked") ? "checked" : a.being_checked ? "being_checked" : "not_tested");
+  for (const li of document.querySelectorAll("li[data-level]")) li.hidden = !data.assumptions.some((a) => level(a) === li.dataset.level || (li.dataset.level === "being_checked" && a.being_checked));
   if (site.notice) { const n = document.getElementById("notice"); n.textContent = site.notice; n.hidden = false; }
   // The name in the shared header is written by scripts/shared_chrome.py; nothing to fill in here.
   document.getElementById("repo-link").href = site.repository;

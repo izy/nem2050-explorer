@@ -160,7 +160,7 @@ td.num, th.num { text-align: right; }
 .jump ul { list-style: none; display: flex; gap: 22px; margin: 0; padding: 0; }
 .jump ul a { color: var(--text-secondary); text-decoration: none; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
 .jump ul a:hover { color: var(--brand); }
-@media (max-width: 700px) { .jump ul { gap: 14px; } .jump ul li:not(:nth-child(2)), .jump .jl { display: none; } .jump-home { font-size: .82rem; } }
+@media (max-width: 760px) { .jump ul { gap: 14px; } .jump ul li:not(:nth-child(2)), .jump .jl { display: none; } .jump-home { font-size: .82rem; } }
 html { scroll-behavior: smooth; }
 section[id], article[id], details[id] { scroll-margin-top: 64px; }
 .lead { font-size: 1.05rem; max-width: 72ch; }

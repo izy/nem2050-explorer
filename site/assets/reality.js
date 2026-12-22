@@ -116,7 +116,7 @@ function glance(data) {
   const box = document.getElementById("rc-groups");
   box.textContent = "";
   const byId = Object.fromEntries(data.cards.map((c) => [c.id, c]));
-  data.groups.forEach((g) => {
+  data.groups.filter((g) => g.ids.length).forEach((g) => {
     const col = el("div", { class: "rc-group" });
     col.append(el("h3", {}, `${g.title} (${g.ids.length})`));
     const ul = el("ul");

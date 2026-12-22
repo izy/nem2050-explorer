@@ -4,7 +4,7 @@
     "title": "NEM 2050 explorer",
     "title_note": "",
     "tagline": "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?",
-    "notice": "Early version: results appear as each one is double-checked.",
+    "notice": "One person's work, built with AI tools and checked against published figures. Not peer-reviewed.",
     "repository": "https://github.com/izy/nem2050-explorer",
     "what_matters": {
       "combined": {
@@ -433,7 +433,7 @@
     {
       "id": "C04",
       "title": "How long power plants are paid off over",
-      "csiro": "25 to 30 years.",
+      "csiro": "25 to 30 years for coal, gas and nuclear; 40 for pumped hydro.",
       "cases": [
         {
           "case": "low",
