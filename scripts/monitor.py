@@ -2,7 +2,8 @@
 """The outside check, every 10 minutes (.github/workflows/monitor.yml, started by the Cloudflare timer in the site's
 Worker): from a GitHub runner, outside Cloudflare, it checks that gencost2050.au, nemdata.gencost2050.au and the AI
 connection (/mcp) answer; reads the data site's alerts (/health/alerts: server or tool errors well above normal, one
-source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail.
+source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail, and
+that the data site's own automatic check of its files (/data/audit/latest.json) passed and is less than CHECK_HOURS old.
 
 Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, assigned to the
 repository owner; the issue is commented on and closed when the alert clears, and stays open (no new emails) while it lasts.
@@ -36,7 +37,8 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "data_check"]
+CHECK_HOURS = 36
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
     "data_site": "nemdata.gencost2050.au isn't answering",
@@ -48,6 +50,7 @@ TITLES = {
     "daily_update": "The daily data update failed",
     "ai_spend": "Make a chart's AI spending has passed US$5 this month",
     "exceptions": "The data site's code failed (an uncaught error)",
+    "data_check": "The automatic check of the data site's files found something",
 }
 
 
@@ -142,6 +145,31 @@ def usage_alerts(url: str = f"{DATA}/health/alerts") -> tuple[list[dict], str | 
         return [], f"{url} didn't hold JSON"
 
 
+def data_check(url: str = f"{DATA}/data/audit/latest.json", now: datetime | None = None) -> tuple[dict | None, str | None]:
+    """The data site's automatic check of its files: an alert if any part failed or none has run for CHECK_HOURS, and why the
+    result couldn't be read, if it couldn't."""
+    status, body, _ = fetch(url)
+    if status != 200:   # once more, 20 seconds on: once is a blip
+        time.sleep(20)
+        status, body, _ = fetch(url)
+    if status != 200:
+        return None, f"{url} answered {status if status else 'nothing'}, twice"
+    try:
+        rec = json.loads(body)
+        built = datetime.fromisoformat(str(rec["built_at"]).replace("Z", "+00:00"))
+        failed = [k for k, c in rec["checks"].items() if not c.get("pass")]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        return None, f"{url} couldn't be understood ({type(e).__name__})"
+    when = built.astimezone(BRISBANE).strftime("%-I:%M %p").lower() + built.astimezone(BRISBANE).strftime(", %-d %b")
+    hours = ((now or datetime.now(timezone.utc)) - built).total_seconds() / 3600
+    text = []
+    if rec.get("pass") is False or failed:
+        text.append(f"The check at {when} failed on: {', '.join(failed) or 'not said'}. The site's footers say so until a check passes.")
+    if hours > CHECK_HOURS:
+        text.append(f"The last check was at {when}, {hours:.0f} hours ago; one runs every morning.")
+    return ({"kind": "data_check", "text": " ".join(text), "page": f"{DATA}/publish#checks"} if text else None), None
+
+
 def gh(method: str, path: str, token: str, body: dict | None = None):
     req = urllib.request.Request(f"https://api.github.com{path}", data=json.dumps(body).encode() if body is not None else None, method=method,
                                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
@@ -218,10 +246,15 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
             firing.append(d)
     except Exception as e:  # noqa: BLE001
         broken.append(f"The daily data update's runs couldn't be read: {e}")
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions"):
+    found, bad = data_check()
+    if bad:
+        broken.append(f"The data site's automatic check couldn't be read: {bad}")
+    if found:
+        firing.append(found)
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "data_check"):
         if kind in t and not any(a["kind"] == kind for a in firing):
-            firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": f"{DATA}/admin/usage" if kind != "daily_update" else
-                           f"https://github.com/{repo}/actions/workflows/aemo-daily.yml"})
+            firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": {"daily_update": f"https://github.com/{repo}/actions/workflows/aemo-daily.yml",
+                                                     "data_check": f"{DATA}/publish#checks"}.get(kind, f"{DATA}/admin/usage")})
     return firing, broken
 
 

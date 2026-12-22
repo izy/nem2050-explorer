@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -226,6 +227,7 @@ class Monitor(unittest.TestCase):
         self.m.time.sleep = lambda s: None
         self.issues, self.calls = {}, []
         self.down, self.alerts, self.daily = set(), [], "success"
+        self.check = {"built_at": datetime.now(timezone.utc).isoformat(), "pass": True, "checks": {"coverage": {"pass": True}, "monthly": {"pass": True}}}
 
         def fetch(url, data=None, headers=None, timeout=20):
             self.calls.append((url, (headers or {}).get("X-Nemdata-Test") or self.m.HEADERS.get("X-Nemdata-Test")))
@@ -237,6 +239,8 @@ class Monitor(unittest.TestCase):
                 return 200, json.dumps({"result": {"serverInfo": {"name": "nemdata"}}}), {}
             if url.endswith("/api/ask"):
                 return 400, json.dumps({"error": "No question", "ai": False}), {}
+            if url.endswith("/data/audit/latest.json"):
+                return 200, json.dumps(self.check), {}
             if url.endswith(".json"):
                 return 200, "{}", {}
             return 200, "<title>NEM 2050 explorer</title>", {}
@@ -299,6 +303,24 @@ class Monitor(unittest.TestCase):
         self.assertEqual(self.run_once(), 0)
         self.assertTrue(all(i["state"] == "closed" and i["comments"][0].startswith("Cleared:") for i in self.issues.values()))
         self.assertEqual(sorted(e[0] for e in self.emails), ["alert"] * 3 + ["cleared"] * 3, "an email when each opens and each clears, none while it lasts")
+
+    def test_the_data_sites_own_check(self):
+        self.check["checks"]["monthly"]["pass"] = self.check["pass"] = False
+        self.assertEqual(self.run_once(), 0)
+        (issue,) = self.issues.values()
+        self.assertEqual(issue["title"], "Alert: The automatic check of the data site's files found something")
+        self.assertIn("failed on: monthly.", issue["body"])
+        self.assertNotIn("coverage", issue["body"])
+        self.check["checks"]["monthly"]["pass"] = self.check["pass"] = True
+        self.assertEqual(self.run_once(), 0)
+        self.assertEqual((issue["state"], self.emails), ("closed", [("alert", "data_check", 1), ("cleared", "data_check", 1)]))
+        self.check["built_at"] = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+        self.assertIsNone(self.m.data_check()[0], "yesterday morning's is still in time")
+        self.check["built_at"] = (datetime.now(timezone.utc) - timedelta(hours=40)).isoformat()
+        self.assertIn("40 hours ago", self.m.data_check()[0]["text"], "a morning with no check")
+        self.down = {"/data/audit/latest.json"}
+        self.assertEqual(self.m.data_check()[0], None)
+        self.assertNotEqual(self.run_once(), 0, "a result that can't be read fails the run, which emails too")
 
     def test_every_kind_tested_once(self):
         self.assertEqual(self.run_once("--test", "all"), 0)
