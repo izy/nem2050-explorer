@@ -227,6 +227,12 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   out.more = { runs, roof: [15, 16].map((i) => [day.measurement.nsw[i], day.measurement.sa[i], day.satellite.sa[i]]), notices: nd.notices.map((x) => x.id), one: nd.notices[0], health: await C.collectHealth({ SITE: B }), names: C.roofNames(roof()), state: st.roof };
 }
 {
+  // The same, with listings as long as AEMO's and the next half hour not out: one long one a run, and neither kept waiting for long.
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, earlier: { waiting: 0 } } }), runs = [], long = (n) => () => " ".repeat(n);
+  for (let i = 0; i < 24; i += 1) { const now = T0 + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3))); await C.collect({ SITE: B }, now, nemweb({ roof: long(337e3), notices: long(309e3) }, calls), nopause); runs.push(calls.map((c) => c[0]).filter((x) => x === "ROOFTOP_PV/ACTUAL/" || x === "Market_Notice/")); }
+  out.long = runs;
+}
+{
   // Rooftop solar for earlier days: 1 December 12:30 am to 5 December midnight, but for half hours already held. A bundle of the week to
   // 30 November's last file and the next one; the half-hour files of 5 December still in the folder, one of them blank in South Australia.
   const e = { from: "2026-12-01", until: "2026-12-06T00:30" }, B = bucket({ "_collect/status.json": { ...quiet(T0), roof: { since: "2026-12-18T07:30" }, earlier: e } }), runs = [];
@@ -454,6 +460,14 @@ class Collectors(unittest.TestCase):
                                     "text": "AEMO ELECTRICITY MARKET NOTICE\n\nRegion: VIC1\n\nDuration: 22/12/2026 23:14 until further notice", "file": "NEMITWEB1_MKTNOTICE_20261218.R147531"})
         self.assertEqual((m["health"]["rooftop"]["newest"], m["health"]["notices"]["newest"]["id"], m["health"]["notices"]["waiting"]), ("2026-12-18T08:30", 147534, 0))
         self.assertEqual(list(m["names"]["measurement"]), ["2026-12-18T07:30", "2026-12-18T08:00", "2026-12-18T08:30"], "a file is for the half hour before the time in its name")
+
+    def test_one_long_listing_a_run(self):
+        """AEMO's two longest listings take most of a run's processing time each, so never both, and notices wait at most 15 minutes."""
+        runs = self.r["long"]
+        self.assertEqual({len(r) for r in runs}, {0, 1})
+        at = [i for i, r in enumerate(runs) if r == ["Market_Notice/"]]
+        self.assertLessEqual(max(b - a for a, b in zip(at, at[1:])) * 5, 15)
+        self.assertEqual(sum(r == ["ROOFTOP_PV/ACTUAL/"] for r in runs), 12, "three looks each half hour")
 
     def test_rooftop_solar_for_earlier_days_with_requests_to_spare(self):
         e = self.r["earlier"]

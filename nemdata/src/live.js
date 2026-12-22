@@ -41,11 +41,22 @@ const LABEL = "AEMO's dispatch figures, without rooftop solar";
 
 // ------------------------------------------------------------------ reading AEMO's files
 
+// The end of a listing, from about `size` characters back: NEMWEB lists a folder in the order of its names, so its newest files come
+// last, and reading all of it takes most of a run's processing time. The whole listing if it is short, or if its first name (by
+// the pattern given) doesn't come before its last.
+export function listingEnd(listing, pattern, size) {
+  const t = String(listing);
+  if (t.length <= size) return t;
+  const re = new RegExp(pattern, "i"), a = re.exec(t.slice(0, 4000)), b = re.exec(t.slice(-4000));
+  return a && b && a[0].toUpperCase() < b[0].toUpperCase() ? t.slice(-size) : t;
+}
+const A_DAY = 90000;   // characters: a day of 5-minute files is about 60,000
+
 // The newest file in a NEMWEB folder listing, by the 12-digit time in its name.
 export function newest(listing, prefix) {
   const re = new RegExp(`${prefix}_(\\d{12})_\\d+\\.zip`, "gi");
   let best = null;
-  for (const m of String(listing).matchAll(re)) {
+  for (const m of listingEnd(listing, `${prefix}_\\d{12}_`, 8000).matchAll(re)) {
     const name = m[0].toUpperCase().replace(/\.ZIP$/, ".zip");
     if (!best || m[1] > best.stamp || (m[1] === best.stamp && name > best.name)) best = { name, stamp: m[1] };
   }
@@ -72,7 +83,17 @@ export async function unzipFirst(buffer) {
   return new TextDecoder().decode(out);
 }
 
-function fields(line) {
+export function fields(line) {
+  if (!line.includes('""')) {   // nearly every line: quotes, if any, round a whole field with no comma inside
+    const parts = line.split(",");
+    let plain = true;
+    for (let k = 0; k < parts.length; k += 1) {
+      const s = parts[k];
+      if (!s.includes('"')) continue;
+      if (s.length > 1 && s[0] === '"' && s.indexOf('"', 1) === s.length - 1) parts[k] = s.slice(1, -1); else { plain = false; break; }
+    }
+    if (plain) return parts;
+  }
   const out = [];
   let cur = "", quoted = false;
   for (let i = 0; i < line.length; i += 1) {
@@ -86,22 +107,20 @@ function fields(line) {
   return out;
 }
 
-// The rows of the named tables in an AEMO CSV file ("I" rows name the columns, "D" rows carry data).
-export function tables(text, names) {
-  const want = names.map((n) => [n, `I,${n},`, `D,${n},`]);
-  const cols = {}, rows = {};
-  for (const n of names) rows[n] = [];
-  for (const line of String(text).split(/\r?\n/)) {
-    if (line[0] !== "I" && line[0] !== "D") continue;
-    for (const [n, i, d] of want) {
-      if (line.startsWith(i)) { cols[n] = fields(line).slice(4); break; }
-      if (line.startsWith(d) && cols[n]) {
-        const f = fields(line), o = {};
-        cols[n].forEach((c, k) => { o[c] = f[4 + k]; });
-        rows[n].push(o);
-        break;
-      }
-    }
+// The rows of the named tables in an AEMO CSV file ("I" rows name the columns, "D" rows carry data). wanted: for a table, a test of
+// a row's fields and where each column is, so that rows nobody reads aren't built.
+export function tables(text, names, wanted = {}) {
+  const cols = {}, rows = Object.fromEntries(names.map((n) => [n, []])), at = {};
+  for (const l of String(text).split("\n")) {
+    if ((l[0] !== "I" && l[0] !== "D") || l[1] !== ",") continue;
+    const n = l.slice(2, l.indexOf(",", l.indexOf(",", 2) + 1));   // report and table, "DISPATCH,PRICE"
+    if (!Object.hasOwn(rows, n)) continue;
+    const f = fields(l.endsWith("\r") ? l.slice(0, -1) : l);
+    if (l[0] === "I") { cols[n] = f.slice(4); at[n] = Object.fromEntries(cols[n].map((c, k) => [c, 4 + k])); continue; }
+    if (!cols[n] || (wanted[n] && !wanted[n](f, at[n]))) continue;
+    const o = {};
+    cols[n].forEach((c, k) => { o[c] = f[4 + k]; });
+    rows[n].push(o);
   }
   return rows;
 }
@@ -289,7 +308,7 @@ export function fileFor(listing, prefix, interval) {
 // The last day's files in a listing, by the interval each is for.
 export function namesIn(listing, prefix, now) {
   const from = intervalOf(now / 60000 + 600 - FILL_WITHIN), out = {};
-  for (const m of String(listing).matchAll(new RegExp(`${prefix}_\\d{12}_\\d+\\.zip`, "gi"))) {
+  for (const m of listingEnd(listing, `${prefix}_\\d{12}_`, A_DAY).matchAll(new RegExp(`${prefix}_\\d{12}_\\d+\\.zip`, "gi"))) {
     const name = m[0].toUpperCase().replace(/\.ZIP$/, ".zip"), iv = nameInterval(name);
     if (iv >= from && (!out[iv] || name > out[iv])) out[iv] = name;
   }
@@ -302,24 +321,21 @@ export function namesIn(listing, prefix, now) {
 // A day with no file yet is skipped.
 export async function emptySlots(S, now) {
   const files = new Map(), out = { price: [], mix: [] };
-  const at = async (m) => {
-    const [day, i] = slotOf(intervalOf(m));
-    if (!files.has(day)) {
-      const o = await S.get(`live/day/nsw/${day}.json`);
-      files.set(day, o ? JSON.parse(await o.text()) : null);
-    }
-    return [files.get(day), i];
-  };
-  const hasMix = async (m) => {
-    const [f, i] = await at(m);
+  const nowM = Math.floor((now / 60000 + 600) / 5) * 5;  // NEM time, to the 5 minutes
+  for (const day of new Set([nowM - FILL_WITHIN - 5, nowM - 5, nowM + 5].map((m) => slotOf(intervalOf(m))[0]))) {
+    const o = await S.get(`live/day/nsw/${day}.json`);
+    files.set(day, o ? JSON.parse(await o.text()) : null);
+  }
+  const at = (m) => { const [day, i] = slotOf(intervalOf(m)); return [files.get(day) || null, i]; };
+  const hasMix = (m) => {
+    const [f, i] = at(m);
     return !!f && (GROUPS.some((g) => ((f.output || {})[g] || [])[i] != null) || (f.charging || [])[i] != null);
   };
-  const nowM = Math.floor((now / 60000 + 600) / 5) * 5;  // NEM time, to the 5 minutes
   for (let m = nowM - FILL_AFTER.price; m > nowM - FILL_WITHIN; m -= 5) {
-    const [f, i] = await at(m);
+    const [f, i] = at(m);
     if (!f) continue;
     if (f.price[i] == null || f.demand[i] == null) out.price.push(intervalOf(m));
-    if (m <= nowM - FILL_AFTER.mix && !(await hasMix(m)) && !(await hasMix(m - 5)) && !(await hasMix(m + 5))) out.mix.push(intervalOf(m));
+    if (m <= nowM - FILL_AFTER.mix && !hasMix(m) && !hasMix(m - 5) && !hasMix(m + 5)) out.mix.push(intervalOf(m));
   }
   return out;
 }

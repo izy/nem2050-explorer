@@ -27,13 +27,13 @@ function bucket(files) {
     async list({ prefix, limit = 1000 }) { return { objects: [...m.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) }; } };
 }
 const nem = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 16), T0 = Date.parse("2026-12-17T23:02:00Z");   // 9:02 am
-const out = {};
+const out = {}, SIZE = { DISPATCHIS: 125e3, DISPATCHSCADA: 126e3, ROOFTOP: 337e3, MKTNOTICE: 309e3 };   // AEMO's listings, bytes
 for (const [mode, late, stop] of [["on time", () => 0, 1e9], ["late", (k) => (k % 2 ? 9 : 0), 1e9], ["collectors stop", () => 0, 12]]) {
   const B = bucket({ "live/units.json": { units: job.units }, "_collect/status.json": { roof: { since: "2026-12-18T08:30" }, earlier: { waiting: 0 }, notices: { last: 1000, looked: new Date(T0).toISOString(), queue: [] }, started_at: "2026-12-17T22:58:00Z", counted_at: "2026-12-17T22:58:00Z", backlog: { dispatch: [], scada: [] } } });
   const asked = [], runs = [], serve = (now, who) => async (url) => {
     asked.push([nem(now), who, url.split("/Reports/Current/")[1] || url]);
     const t = nem(now), out_ = (n) => job.at[n] && new Date(Date.parse(`${job.at[n]}:00Z`) + (/DISPATCH/.test(n) ? late(job.order[n]) : 1) * 60e3).toISOString().slice(0, 16) <= t;
-    if (url.endsWith("/")) { const want = { [L.DISPATCH_DIR]: "DISPATCHIS", [L.SCADA_DIR]: "DISPATCHSCADA", [C.ROOFTOP_DIR]: "ROOFTOP", [C.NOTICES_DIR]: "MKTNOTICE" }[url]; return new Response(Object.keys(job.at).filter((n) => want && n.includes(want) && out_(n)).join("<br>")); }
+    if (url.endsWith("/")) { const want = { [L.DISPATCH_DIR]: "DISPATCHIS", [L.SCADA_DIR]: "DISPATCHSCADA", [C.ROOFTOP_DIR]: "ROOFTOP", [C.NOTICES_DIR]: "MKTNOTICE" }[url]; return new Response(Object.keys(job.at).filter((n) => want && n.includes(want) && out_(n)).join("<br>") + " ".repeat(SIZE[want] || 0)); }
     const n = url.split("/").pop();
     return n.includes("MKTNOTICE") ? new Response(job.notice.replaceAll("147533", n.split(".R")[1])) : job.files[n] && out_(n) ? new Response(bytes(job.files[n])) : new Response(null, { status: 404 });
   };

@@ -34,7 +34,7 @@
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
 
-import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, namesIn, slotOf, tables, unzipFirst } from "./live.js";
+import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, listingEnd, namesIn, slotOf, tables, unzipFirst } from "./live.js";
 import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
@@ -50,10 +50,11 @@ const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR
 // The files the morning's update waits for, by the folder each lands in.
 export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
 export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
-export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
+export const NOTICES_EVERY = 10, NOTICES_LATEST = 15, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS = 3;   // minutes; half hours (twelve hours) looked back for a missed estimate
 export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
 // Before that, back to the first day AEMO's monthly archive doesn't have: from AEMO's weekly bundles, and until a week's is out,
 // from the half-hour files still in its folder.
+export const BIG = 200e3;   // bytes of listings read in a run after which the extra steps start no more of them
 export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 12, TRIES = 3;   // hours; half hours queued from a listing; files of a bundle read in one run; tries at a file or a part of a bundle
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
@@ -67,7 +68,8 @@ export const keyFor = (kind, interval) => { const [day, i] = slotOf(interval); r
 // Everything kept from a dispatch file, as AEMO gives it (not rounded). Prices and constraints from AEMO's pricing run
 // (INTERVENTION 0); net imports and flows from the physical run (1 during an intervention, else 0).
 export function readAll(text) {
-  const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES", "DISPATCH,CONSTRAINT"]);
+  const t = tables(text, ["DISPATCH,PRICE", "DISPATCH,REGIONSUM", "DISPATCH,INTERCONNECTORRES", "DISPATCH,CONSTRAINT"],
+    { "DISPATCH,CONSTRAINT": (f, at) => num(f[at.MARGINALVALUE]) || num(f[at.VIOLATIONDEGREE]) });   // about 900 a file, 15 of them binding
   const out = { interval: null, regions: {}, links: {}, constraints: [] };
   const pricing = (rows) => rows.filter((r) => String(r.INTERVENTION) === "0");
   const physical = (rows) => rows.filter((r) => ["0", "1"].includes(String(r.INTERVENTION))).sort((a, b) => Number(a.INTERVENTION) - Number(b.INTERVENTION));
@@ -148,16 +150,17 @@ export function readNotice(text) {
     reference: f("External Reference"), text: words ? words[1].trim() : null };
 }
 // The notices a listing names, newest last: [number, file name].
-export function noticeNames(listing) {
-  const seen = new Map();
-  for (const m of String(listing).matchAll(/NEMITWEB1_MKTNOTICE_\d{8}\.R(\d+)/g)) seen.set(Number(m[1]), m[0]);
+export function noticeNames(listing, last = 0) {
+  const all = String(listing), read = (t) => { const seen = new Map(); for (const m of t.matchAll(/NEMITWEB1_MKTNOTICE_\d{8}\.R(\d+)/g)) seen.set(Number(m[1]), m[0]); return seen; };
+  let seen = read(listingEnd(all, "NEMITWEB1_MKTNOTICE_\\d{8}\\.R\\d+", 20000));   // about the last 100
+  if (all.length > 20000 && !(Math.min(...seen.keys()) <= last)) seen = read(all);
   return [...seen].sort((a, b) => a[0] - b[0]);
 }
 
 // The newest zip in a NEMWEB folder listing: when it landed ("YYYY-MM-DDTHH:MM", NEM time), its name and its size.
 export function newestLanded(listing) {
   let best = null;
-  for (const m of String(listing).matchAll(/(\w+) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}) ([AP])M\s+(\d+)\s+<A HREF="[^"]*\/([^"/]+\.zip)"/gi)) {
+  for (const m of listingEnd(listing, '[^"/]+\\.zip', 12000).matchAll(/(\w+) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}) ([AP])M\s+(\d+)\s+<A HREF="[^"]*\/([^"/]+\.zip)"/gi)) {
     const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[1].slice(0, 3)) / 3 + 1;
     if (month < 1 || month % 1) continue;
     const two = (n) => String(n).padStart(2, "0"), hour = (Number(m[4]) % 12) + (m[6].toUpperCase() === "P" ? 12 : 0);
@@ -220,6 +223,10 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   running = true;
 
   let left = Math.min(PER_RUN, TOTAL_PER_RUN - (live.requests || []).length);
+  // Reading a long listing (AEMO's run to 340 KB) or a part of a weekly bundle is most of a run's processing time, which the Worker
+  // limits: once a run has read BIG bytes of them, the extra steps leave theirs for the next run.
+  let listings = 0;
+  const room = () => listings < BIG;
   const ask = async (url, what) => {
     left -= 1;
     const t0 = Date.now();
@@ -228,6 +235,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     catch (e) { st.requests.push({ what, ok: false, error: String((e && e.name) || e), ms: Date.now() - t0 }); return null; }
     const body = res.ok ? await res.arrayBuffer() : null;
     st.requests.push({ what, status: res.status, ms: Date.now() - t0, bytes: body ? body.byteLength : 0 });
+    if (body && url.endsWith("/")) listings += body.byteLength;
     if (REFUSED.has(res.status)) st.stopped = { at: iso(now), what, status: res.status };
     return body;
   };
@@ -301,7 +309,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       if (regions.some((x) => doc.measurement[x][i] == null && doc.satellite[x][i] == null)) missing.push(iv);
     }
     if (!missing.length) return true;
-    if (missing.some((iv) => !r.files.measurement[iv]) && r.looks < ROOF_LOOKS) {
+    if (room() && missing.some((iv) => !r.files.measurement[iv]) && r.looks < ROOF_LOOKS) {
       const body = await ask(ROOFTOP_DIR, "rooftop listing");
       if (!body) return false;
       const n = roofNames(new TextDecoder().decode(body)), keep = (o) => Object.fromEntries(due.filter((x) => o[x]).map((x) => [x, o[x]]));
@@ -351,7 +359,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       for (const d of list) { const [day, i] = slotOf(d.interval); docs[day] = docs[day] || (await whole(roofKey(day))) || blankRoof(day); putRoof(docs[day], Math.floor(i / 6), d); docs[day].updated_at = iso(now); }
       for (const x of Object.values(docs)) await write(roofKey(x.date), x);
     };
-    if (left > 0 && !e.bundles.length && (!e.looked || now - Date.parse(e.looked) >= WEEKS_EVERY * 3600e3)) {
+    if (left > 0 && room() && !e.bundles.length && (!e.looked || now - Date.parse(e.looked) >= WEEKS_EVERY * 3600e3)) {
       const body = await ask(ROOF_WEEKS_DIR, "rooftop weeks listing");
       if (!body) return false;
       e.looked = iso(now);
@@ -364,7 +372,8 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       const [d, name] = e.bundles[0], body = await ask(ROOF_WEEKS_DIR + name, "rooftop week");
       if (!body) return false;
       await S.put(WEEK_FILE, body); e.open = [d, 0, 0];
-    } else if (e.open) {
+    } else if (e.open && room()) {
+      listings += BIG;
       const [d, at, tries] = e.open, got = [];
       if (tries >= TRIES) {
         e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; e.left_out = [...(e.left_out || []), d];
@@ -398,11 +407,11 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   // the newest NOTICES_FIRST, not the 60 days AEMO's folder holds.
   async function notices() {
     const n = (st.notices = { last: 0, looked: null, queue: [], ...(st.notices || {}) });
-    if (left > 0 && !n.queue.length && (!n.looked || now - Date.parse(n.looked) >= NOTICES_EVERY * 60e3 - 30e3)) {
+    if (left > 0 && room() && !n.queue.length && (!n.looked || now - Date.parse(n.looked) >= NOTICES_EVERY * 60e3 - 30e3)) {
       const body = await ask(NOTICES_DIR, "notices listing");
       if (!body) return false;
       n.looked = iso(now);
-      const names = noticeNames(new TextDecoder().decode(body));
+      const names = noticeNames(new TextDecoder().decode(body), n.last);
       n.queue = names.filter(([id]) => id > n.last).slice(n.last ? 0 : -NOTICES_FIRST);
     }
     while (left > 0 && n.queue.length) {
@@ -448,12 +457,13 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (!(await list(kind)) || !(await fill())) return done("ended early: a request failed");
   }
   await save();
-  if (!(await extra("rooftop solar", rooftop))) return done("ended early: a request failed");
-  if (!(await extra("notices", notices))) return done("ended early: a request failed");
+  const looked = st.notices && st.notices.looked, first = [["rooftop solar", rooftop], ["notices", notices]];
+  if (looked && now - Date.parse(looked) >= NOTICES_LATEST * 60e3 - 30e3) first.reverse();   // rooftop solar can be looked for three runs in a row
+  for (const [step, run] of first) if (!(await extra(step, run))) return done("ended early: a request failed");
   // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
   async function morning() {
     const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
-    if (left <= 0 || minute < MORNING_FROM || minute >= MORNING_TO) return true;
+    if (left <= 0 || !room() || minute < MORNING_FROM || minute >= MORNING_TO) return true;
     const seen = (st.morning[today] = st.morning[today] || {});
     const key = Object.keys(MORNING).find((k) => !seen[k] || (!seen[k].at && now - Date.parse(seen[k].looked) >= 3600e3));
     if (key) {
