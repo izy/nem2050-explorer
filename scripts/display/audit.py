@@ -17,6 +17,8 @@ and the tolerance used. The log and the files hold counts, dates and pass or fai
               out afresh from every price file: exact match, field by field
   long_periods  random periods of two months to fifteen years asked of the live MCP server (whole months from the
               monthly files), against the same periods worked out day by day from the price files: exact match
+  statistics  two random units of every month: their published statistics against the same sums worked out now from
+              their bid files and the month's prices, so statistics left behind by a rebuild of the bid files show up
   qed, aer    the summaries against AEMO's quarterly figures, and the monthly price files against the AER's monthly
               prices weighted by demand (data/display/qed-reference.csv, aer-reference.csv): within 0.5%
   change      what the daily update recorded over the last 31 days (runs/daily/ in the private bucket): AEMO
@@ -609,6 +611,37 @@ def long_ranges(site_bucket, latest: str | None, rng: random.Random, pool, url: 
             "note": "Long periods asked of the live MCP server against the same periods worked out day by day from the price files: an exact match is required."}
 
 
+# ---- unit statistics against the bid files they come from ----
+STATS_FIELDS = ("type", "demand_response", "energy_mwh", "consumed_mwh", "ran_pct", "consumed_pct", "avg_price_received", "avg_price_paid", "revenue")
+
+
+def statistics_check(site_bucket, rng: random.Random, pool, per_month: int = 2) -> dict:
+    """Random units of every month: published statistics against the same sums done now from their bid files."""
+    from . import stats
+
+    months = (get_json(site_bucket, "bids/stats/index.json") or {}).get("months") or []
+    docs = dict(zip(months, pool.map(lambda m: get_json(site_bucket, f"bids/stats/{m}.json"), months)))
+    picks = [(m, u) for m in months if docs[m] for u in rng.sample(docs[m]["units"], min(per_month, len(docs[m]["units"])))]
+    files = list(pool.map(lambda x: get_json(site_bucket, f"bids/unit/{x[1]['slug']}/{x[0]}.json"), picks))
+    wanted = sorted({f["price_file"].removeprefix("/data/") for f in files if f})
+    prices = dict(zip(wanted, pool.map(lambda k: get_json(site_bucket, k), wanted)))
+    out = {"months": len(months), "compared": 0, "differ": 0, "missing": sum(1 for m in months if not docs[m]), "examples": []}
+    for (m, u), f in zip(picks, files):
+        p = prices.get(f["price_file"].removeprefix("/data/")) if f else None
+        if not p:
+            out["missing"] += 1
+            continue
+        now = stats.unit_stats(f, p, None)
+        fields = [k for k in STATS_FIELDS if u.get(k) != now[k]]
+        out["compared"] += 1
+        if fields:
+            out["differ"] += 1
+            out["examples"].append({"month": m, "unit": u["duid"], "fields": fields})
+    out["examples"] = out["examples"][:20]
+    out["pass"] = out["differ"] == 0 and out["missing"] == 0
+    return out
+
+
 def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None,
         read_bucket=None, store_dir: str | None = None, mcp_url: str | None = None, ask=mcp_prices) -> dict:
     now = now or datetime.now(timezone.utc)
@@ -714,6 +747,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
             rec["checks"]["change"] = {"pass": True, "note": f"no record read: {type(e).__name__}"}
     with ThreadPoolExecutor(16) as mpool:
         rec["checks"]["monthly"] = monthly_check(site_bucket, status.get("latest_day"), mpool)
+        rec["checks"]["statistics"] = statistics_check(site_bucket, rng, mpool)
         rec["checks"]["long_periods"] = long_ranges(site_bucket, status.get("latest_day"), rng, mpool, mcp_url, ask)
     rec["checks"]["qed"] = qed_check(site_bucket)
     rec["checks"]["aer"] = aer_check(site_bucket)
