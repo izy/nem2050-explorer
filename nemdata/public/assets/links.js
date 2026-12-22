@@ -19,6 +19,12 @@
   const SHORT = { "nsw1-qld1": "Qld–NSW (QNI)", "n-q-mnsp1": "NSW–Qld (Terranora)", "vic1-nsw1": "Vic–NSW", "v-sa": "Vic–SA (Heywood)",
     "v-s-mnsp1": "Vic–SA (Murraylink)", "nsw1-sa1": "NSW–SA (EnergyConnect)", "t-v-mnsp1": "Tas–Vic (Basslink)" };
   const ORDER = ["nsw1-qld1", "n-q-mnsp1", "vic1-nsw1", "v-sa", "v-s-mnsp1", "nsw1-sa1", "t-v-mnsp1"];
+  // The most each link has carried, either way, since July 2009, in MW (EnergyConnect: what it is built to carry). In a few
+  // 5-minute intervals AEMO's records give a limit many times that (28,819 MW on Basslink), which no link could carry: a limit
+  // more than twice the figure here is left off the chart, and the page says so. The files and the CSV keep AEMO's figure.
+  const MOST = { "nsw1-qld1": 1377, "n-q-mnsp1": 239, "vic1-nsw1": 1935, "v-sa": 719, "v-s-mnsp1": 270, "nsw1-sa1": 800, "t-v-mnsp1": 597 };
+  const odd = (v) => v != null && MOST[link] != null && Math.abs(v) > 2 * MOST[link];
+  const drawn = (a) => a.map((v) => (odd(v) ? null : v));
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
   let index = null, link = null, day = null, data = null, sel = 0, moveLine = () => {}, timer = null;
@@ -145,7 +151,8 @@
       el("path", { d: pathOf(vals, x, py), class: cls }, svg);
     }
     // Flow and limits
-    const lims = d.export_limit ? known([...d.export_limit, ...d.import_limit]) : [];
+    const exp = d.export_limit ? drawn(d.export_limit) : null, imp = d.export_limit ? drawn(d.import_limit) : null;
+    const lims = exp ? known([...exp, ...imp]) : [];
     const top = Math.max(...known(d.flow), ...lims, 1), bottom = Math.min(...known(d.flow), ...lims, -1);
     const ft = ticks(bottom, top, 6), lo = ft[0], hi = ft[ft.length - 1];
     const my = (v) => M1 - ((v - lo) * (M1 - M0)) / (hi - lo || 1);
@@ -159,15 +166,15 @@
       let run = [];
       const band = () => {
         if (run.length > 1) {
-          const up = run.map((i) => `${x(i).toFixed(1)},${my(d.export_limit[i]).toFixed(1)}`);
-          const down = run.map((i) => `${x(i).toFixed(1)},${my(d.import_limit[i]).toFixed(1)}`).reverse();
+          const up = run.map((i) => `${x(i).toFixed(1)},${my(exp[i]).toFixed(1)}`);
+          const down = run.map((i) => `${x(i).toFixed(1)},${my(imp[i]).toFixed(1)}`).reverse();
           el("path", { d: `M${up.join("L")}L${down.join("L")}Z`, class: "band" }, svg);
         }
         run = [];
       };
-      d.export_limit.forEach((v, i) => { if (v == null || d.import_limit[i] == null) band(); else run.push(i); });
+      exp.forEach((v, i) => { if (v == null || imp[i] == null) band(); else run.push(i); });
       band();
-      for (const vals of [d.export_limit, d.import_limit]) el("path", { d: pathOf(vals, x, my), class: "limit" }, svg);
+      for (const vals of [exp, imp]) el("path", { d: pathOf(vals, x, my), class: "limit" }, svg);
     }
     el("path", { d: pathOf(d.flow, x, my), class: "flow" }, svg);
     // A live day whose figures began after midnight says so in the empty part of the chart.
@@ -208,9 +215,9 @@
     const rows = [["Flow", f == null ? "No figure yet" : Math.abs(f) < 0.5 ? "No flow" : `${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`]];
     if (d.export_limit) {
       // A limit below zero means the link had to carry power the other way: say so in words.
-      const most = (v, other) => (v == null ? "–" : v < -0.5 ? `None; at least ${num(-v)} MW had to flow towards ${other}` : mw(Math.max(0, v)));
+      const most = (v, other) => (v == null ? "–" : odd(v) ? `AEMO's records say ${num(Math.abs(v))} MW, which isn't believable` : v < -0.5 ? `None; at least ${num(-v)} MW had to flow towards ${other}` : mw(Math.max(0, v)));
       rows.push([`Most it could carry towards ${to}`, most(d.export_limit[i], from)], [`Most it could carry towards ${from}`, most(d.import_limit[i] == null ? null : -d.import_limit[i], to)],
-        ["At one of its limits", !lim ? "No" : lim.startsWith("held") ? `Yes: it had to carry power towards ${lim === "held-to" ? to : from}` : `Yes, towards ${lim === "to" ? to : from}`]);
+        ["At one of its limits", odd(d.export_limit[i]) || odd(d.import_limit[i]) ? "Not clear: a limit isn't believable" : !lim ? "No" : lim.startsWith("held") ? `Yes: it had to carry power towards ${lim === "held-to" ? to : from}` : `Yes, towards ${lim === "to" ? to : from}`]);
     }
     rows.push([`Price in ${from}`, `${money(d.price_from[i])}/MWh`], [`Price in ${to}`, `${money(d.price_to[i])}/MWh`]);
     const body = $("link-rows");
@@ -227,7 +234,7 @@
       const where = f == null ? `the white line has no point yet` : Math.abs(f) < 0.5 ? "the white line is at zero: no flow"
         : `the white line is ${f > 0 ? "above" : "below"} zero, at ${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`;
       const known = d.export_limit && (d.export_limit[i] != null || d.import_limit[i] != null);
-      const edge = !known ? "" : lim ? `; it touches the band's edge, so the link was carrying all it could towards ${lim === "to" ? to : from}`
+      const edge = !known ? "" : odd(d.export_limit[i]) || odd(d.import_limit[i]) ? "; AEMO's records give a limit here that isn't believable, so the chart leaves it out" : lim ? `; it touches the band's edge, so the link was carrying all it could towards ${lim === "to" ? to : from}`
         : "; it's inside the band, so the link could have carried more";
       window.howto("link-howto-now", `At ${clock(i)}, ${where}${f == null ? "" : edge}. The price was ${money(d.price_from[i])}/MWh in ${from} `
         + `and ${money(d.price_to[i])}/MWh in ${to}.`);
@@ -270,6 +277,13 @@
         + `to ${num(Math.abs(Math.max(...flows)))} MW towards ${Math.max(...flows) < 0 ? from : to}. Average price ${money(avg(d.price_from))}/MWh `
         + `in ${from} and ${money(avg(d.price_to))}/MWh in ${to}.`;
     }
+    // Limits no link could carry: said under the chart, with where AEMO's figure is kept.
+    const strange = d.export_limit ? d.export_limit.map((v, i) => (odd(v) || odd(d.import_limit[i]) ? i : -1)).filter((i) => i >= 0) : [];
+    const worst = strange.reduce((m, i) => Math.max(m, ...[d.export_limit[i], d.import_limit[i]].filter(odd).map(Math.abs)), 0);
+    $("oddnote").hidden = !strange.length;
+    $("oddnote").textContent = !strange.length ? "" : `AEMO's records give a limit of ${strange.length > 1 ? "up to " : ""}${num(worst)} MW `
+      + `${strange.length > 1 ? `in ${strange.length} of this day's 5-minute intervals` : `for the 5 minutes to ${clock(strange[0])}`}. ${link === "nsw1-sa1" ? "This link is built to carry" : "This link has never carried more than"} about `
+      + `${num(MOST[link])} MW, so the chart leaves ${strange.length > 1 ? "those limits" : "that limit"} out. The files keep AEMO's figure${strange.length > 1 ? "s" : ""}.`;
     $("download").href = d.live ? `/data/live/link/${link}/${d.date}.json` : `/data/link/${link}/${d.date}.json`;
     const next = addDays(d.date, 1), endOf = (i) => {
       const m = (i + 1) * 5;
