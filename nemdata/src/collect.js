@@ -119,7 +119,7 @@ const WEEK_FILE = "_collect/rooftop-week.zip";
 // fall in its seven days, so the half hours ending from 30 minutes before the first day begins.
 export function roofWeeks(listing) {
   const seen = new Map();
-  for (const m of String(listing).matchAll(/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_(\d{4})(\d{2})(\d{2})\.zip/gi)) seen.set(`${m[1]}-${m[2]}-${m[3]}`, m[0]);
+  for (const m of String(listing).matchAll(/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_(\d{4})(\d{2})(\d{2})(?:_\d+)?\.zip/gi)) seen.set(`${m[1]}-${m[2]}-${m[3]}`, m[0]);
   return [...seen].sort();
 }
 // `count` files of a zip from the `from`th, as bytes: { files, more }, more being whether there are others after them.
