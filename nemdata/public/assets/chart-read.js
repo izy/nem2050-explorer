@@ -27,6 +27,8 @@
     ["cap_share", /\b((hit|hits|reach|reached|hitting|at) the (market )?(price )?cap|market price cap|price cap)\b/],
     ["zero_share", /\b(at or below|zero or (below|less|negative)|or less than) (zero|\$?0)\b/],
     ["neg_share", /\b(negative|below (zero|\$?0)|under (zero|\$?0)|less than (zero|\$?0)|minus)\b/],
+    // One spike asked for by its size ("the biggest price spike ever") is the highest price; spikes in general are how often.
+    ["price_high", /\b(biggest|largest|highest|tallest|worst|record|top|max(imum)?|most (extreme|expensive)) (ever |all[- ]time |single |5[- ]minute |\w+ )?(price )?spikes?\b|\bspikes?( in (the )?prices?)? (record|peak)\b|\bhow (high|big) (did|was|were|has|have) .*\bspik(e|es|ed)\b/],
     ["high_share", /\b(above|over|more than) \$?300\b|\b(price )?spikes?\b|\bvery (high|expensive)\b/],
     ["price_high", /\b(highest|max(imum)?|(?<!(evening|morning|daily) )peak|top|record( high)?) (ever |all[- ]time )?(5[- ]minute )?prices?\b|\bprice (peaks?|records?)\b/],
     ["price_low", /\b(lowest|min(imum)?|record low) (ever |all[- ]time )?prices?\b/],
