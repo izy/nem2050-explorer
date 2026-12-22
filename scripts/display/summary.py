@@ -168,8 +168,8 @@ FIVE_MINUTE_SETTLEMENT = "2021-10-01"   # settled on each 5-minute price from th
 REVENUE_METHOD = ("Each fuel's output in each 5-minute interval (AEMO's measurement of each unit, added up by fuel) times the region's price for "
                   "it, added up over the day: the 5-minute price from 1 October 2021; before then the average of the half-hour's six 5-minute "
                   "prices, which is the price the market settled at. charging: what batteries charging and pumped hydro pumping paid, worked out "
-                  "the same way (below zero when they were paid to take power). Energy market only: before contracts, loss factors, fees and "
-                  "frequency-service payments. Intervals without output or a price are left out of both the revenue and the energy.")
+                  "the same way (below zero when they were paid to take power). An estimate, for the energy market only: before contracts, loss factors, fees "
+                  "and frequency-service payments, and counting all a station generates, though the part it uses itself isn't sold. Intervals without output or a price are left out of both the revenue and the energy.")
 
 
 def settled(price: list, day: str) -> list:
