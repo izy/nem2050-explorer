@@ -150,6 +150,11 @@ class Pages(unittest.TestCase):
                          (ROOT / "site" / "assets" / "nav.js").read_text(encoding="utf-8"), "the same script as the explorer's")
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         self.assertIn("@media (max-width: 700px) {\n  .menu-js .topbar", css, "the explorer's breakpoint")
+        # From 1180 px the menu is on one row beside the name, the same on both sites, with targets no smaller than before.
+        site_css = (ROOT / "site" / "assets" / "style.css").read_text(encoding="utf-8")
+        row = re.search(r"@media \(min-width: 1180px\) and \(max-width: 1499px\) \{.*?\n\}", css, re.S)[0]
+        self.assertIn(row, site_css)
+        self.assertIn("min-width: 66px; min-height: 44px;", row)
         self.assertIn(".menu-js .site-nav.open a { display: block; min-height: 44px;", css, "links a thumb can hit")
         self.assertIn(".menu-button { display: none; align-items: center; gap: 10px; min-height: 44px;", css)
 

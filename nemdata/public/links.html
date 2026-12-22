@@ -74,6 +74,7 @@
     </div>
     <p class="datenote" id="datenote" role="status" hidden></p>
     <p class="datenote" id="livenote" hidden></p>
+    <p class="datenote" id="oddnote" hidden></p>
     <figure class="daychart">
       <svg id="chart" viewBox="0 0 960 520" role="img" aria-labelledby="chart-summary"></svg>
       <figcaption>
@@ -114,7 +115,7 @@
     <p class="download"><a id="link-csv" href="#chart">Download this day (CSV)</a></p>
     <details>
       <summary>Data and method</summary>
-      <p>Flow, limits and prices are AEMO's figures as published. Flow is AEMO's dispatch target for the interval (its "MW flow"), and the limits are its export and import limits for the same interval; prices are each region's 5-minute price. Prices come from AEMO's pricing run; when AEMO intervenes in the market it runs dispatch twice, and the flow and limits then come from its physical (intervention) run, as AEMO's data model describes. A day appears only when every 5-minute interval of flow and of both prices is present. Days go back to July 2009; EnergyConnect appears from when AEMO first lists it. "At one of its limits" counts intervals with the flow within 1 MW of a limit.</p>
+      <p>Flow, limits and prices are AEMO's figures as published. Flow is AEMO's dispatch target for the interval (its "MW flow"), and the limits are its export and import limits for the same interval; prices are each region's 5-minute price. Prices come from AEMO's pricing run; when AEMO intervenes in the market it runs dispatch twice, and the flow and limits then come from its physical (intervention) run, as AEMO's data model describes. A day appears only when every 5-minute interval of flow and of both prices is present. Days go back to July 2009; EnergyConnect appears from when AEMO first lists it. "At one of its limits" counts intervals with the flow within 1 MW of a limit. In about 120 of the 11 million 5-minute figures since July 2009, AEMO's records give a limit no link could carry, such as 28,819 MW on Basslink. A limit more than twice the most the link has ever carried (for EnergyConnect, twice what it's built to carry) is left off the chart; the files keep it.</p>
       <p class="muted">Download this day's figures: <a id="download" href="/data/index.json">the data file</a> (JSON). <a href="/publish">What we publish</a> lists every kind of file.</p>
     </details>
   </section>
