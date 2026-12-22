@@ -36,6 +36,39 @@ DISPATCH_CSV = "\r\n".join([
 ]) + "\r\n"
 
 
+NOTICE = """-------------------------------------------------------------------
+                           MARKET NOTICE
+-------------------------------------------------------------------
+
+From :              AEMO
+To   :              NEMITWEB1
+Creation Date :     22/12/2026     23:14:11
+
+-------------------------------------------------------------------
+
+Notice ID               :         147533
+Notice Type ID          :         RECLASSIFY CONTINGENCY
+Notice Type Description :         Reclassify contingency events
+Issue Date              :         22/12/2026
+External Reference      :         Reclassification: a line in VIC1 due to Lightning.
+
+-------------------------------------------------------------------
+
+Reason :
+
+AEMO ELECTRICITY MARKET NOTICE
+
+Region: VIC1
+
+Duration: 22/12/2026 23:14 until further notice
+
+
+-------------------------------------------------------------------
+END OF REPORT
+-------------------------------------------------------------------
+"""
+
+
 def name(kind: str, stamp: str) -> str:
     return f"PUBLIC_{kind}_{stamp}_0000000501234567.zip"
 
@@ -47,8 +80,9 @@ const job = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
 const bytes = (b64) => Uint8Array.from(Buffer.from(b64, "base64"));
 function bucket(files = {}) {
   const m = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  return { m, puts: [], async get(k) { return m.has(k) ? { text: async () => m.get(k) } : null; }, async head(k) { return m.has(k) ? {} : null; },
-    async put(k, v) { m.set(k, String(v)); this.puts.push(k); }, async delete(ks) { [].concat(ks).forEach((k) => m.delete(k)); },
+  const raw = new Map();
+  return { m, raw, puts: [], async get(k) { if (raw.has(k)) return { ...raw.get(k), arrayBuffer: async () => raw.get(k).body }; return m.has(k) ? { text: async () => m.get(k) } : null; }, async head(k) { return m.has(k) ? {} : null; },
+    async put(k, v, o = {}) { if (typeof v === "string") m.set(k, v); else raw.set(k, { body: v, customMetadata: o.customMetadata }); this.puts.push(k); }, async delete(ks) { [].concat(ks).forEach((k) => m.delete(k)); },
     async list({ prefix, limit }) { return { objects: [...m.keys()].filter((k) => k.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) }; } };
 }
 // One request at a time: a second one while the first is open is an error. Files are made up for the time in their name.
@@ -63,6 +97,9 @@ function nemweb(state, calls) {
     if (status) return new Response(null, { status });
     if (url === L.SCADA_DIR) return new Response(job.slist);
     if (url === L.DISPATCH_DIR) return new Response(job.dlist);
+    if (url === C.ROOFTOP_DIR) return new Response(state.roof ? state.roof() : "");
+    if (url === C.NOTICES_DIR) return new Response(state.notices ? state.notices() : "");
+    if (url.startsWith(C.NOTICES_DIR)) return new Response(job.notice.replaceAll("147533", url.split(".R")[1]));
     if (url.endsWith("/")) return new Response(state.folders ? state.folders(url) : "");
     const key = url.split("/").pop();
     return key in job.files ? new Response(bytes(job.files[key])) : new Response(null, { status: 404 });
@@ -71,8 +108,11 @@ function nemweb(state, calls) {
 const T0 = Date.parse("2026-12-17T23:03:00Z");  // 9:03 am NEM time
 const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), dispatch: { file: job.d }, scada: { next: job.s }, requests: [1, 2, 3], ...extra });
 const nopause = async () => {};
+// Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
+const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { from: "2099" } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
-const run = async (files, state = {}, now = T0) => { const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
+const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
 {
   const r = await run({ "live/status.json": live(T0 - 40e3) });
@@ -107,11 +147,11 @@ const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, re
   const late = await run({ ...base, [C.keyFor("dispatch", "2026-12-18T08:55")]: older, "_collect/status.json": { started_at: "2026-12-17T22:00:00Z", counted_at: "2026-12-17T22:55:00Z", last: {} } });
   out.late = { calls: late.calls.length === first, held: J(late.B, "_collect/day/2026-12-18.json").held.dispatch.slice(104, 110), price: J(late.B, "_collect/day/2026-12-18.json").regions.nsw.price.slice(106, 109), left: late.st.backlog };
   const damaged = await run({ ...base, "_collect/day/2026-12-18.json": "not json" });
-  const full = bucket(base), put = full.put.bind(full), calls = [];
-  full.put = async (k, v) => { if (k.startsWith("_collect/day/")) throw new Error("no room"); return put(k, v); };
-  const st = await C.collect({ SITE: full }, T0, nemweb({}, calls), nopause);
+  const small = bucket({ ...base, "_collect/status.json": quiet(T0) }), put = small.put.bind(small), calls = [];
+  small.put = async (k, v) => { if (k.startsWith("_collect/day/")) throw new Error("no room"); return put(k, v); };
+  const st = await C.collect({ SITE: small }, T0, nemweb({}, calls), nopause);
   out.fault = { damaged: [damaged.st.gather_error, J(damaged.B, "_collect/day/2026-12-18.json").regions.nsw.price[108]],
-    full: [st.gather_error, full.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), full.m.has("_collect/status.json"), st.note, calls.length] };
+    full: [st.gather_error, small.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), small.m.has("_collect/status.json"), st.note, calls.length] };
 }
 out.listed = show(await run({ "live/status.json": live(T0 - 40e3, { scada: { next: null } }) }));
 out.budget = show(await run({ "live/status.json": live(T0 - 40e3, { requests: [1, 2, 3, 4, 5] }) }));
@@ -149,9 +189,36 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   out.afterGaps = { calls: calls.map((c) => c[0]), newest: next.last, again: calls2.map((c) => c[0]) };
 }
 {
+  // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
+  const B = bucket(), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
+  let out0900 = false, notes = [147531, 147532, 147533];
+  const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
+  const list = () => notes.map((n) => `<A HREF="/x/NEMITWEB1_MKTNOTICE_20261218.R${n}">NEMITWEB1_MKTNOTICE_20261218.R${n}</A>`).join("<br>");
+  const go = async (mins) => { const now = T0 + mins * 60e3; B.m.set("live/status.json", JSON.stringify(live(now - 40e3))); const n = calls.length; const st = await C.collect({ SITE: B }, now, nemweb({ roof, notices: list }, calls), nopause);
+    runs.push(calls.slice(n).map((c) => c[0].replace(/_\d{10,}\.zip/, ".zip"))); return st; };
+  for (const m of [0, 5, 10]) await go(m);
+  out0900 = true;
+  for (const m of [15, 20, 25, 30]) await go(m);
+  notes = [...notes, 147534];
+  let st; for (const m of [35, 40, 45]) st = await go(m);
+  const day = JSON.parse(B.m.get("_collect/rooftop/2026-12-18.json")), nd = JSON.parse(B.m.get("_collect/notices/2026-12-22.json"));
+  out.more = { runs, roof: [15, 16].map((i) => [day.measurement.nsw[i], day.measurement.sa[i], day.satellite.sa[i]]), notices: nd.notices.map((x) => x.id), one: nd.notices[0], health: await C.collectHealth({ SITE: B }), names: C.roofNames(roof()), state: st.roof };
+}
+{
+  // The dispatch file handed over by the panel: read from the bucket, not asked for again; a different one is asked for.
+  const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": quiet(T0) };
+  const go = async (name) => { const B = bucket(files), calls = []; await B.put(L.HANDOVER, bytes(job.files[job.d]).buffer, { customMetadata: { name } }); const st = await C.collect({ SITE: B }, T0, nemweb({}, calls), nopause); return { calls: calls.map((c) => c[0]), kept: B.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), note: st.note }; };
+  out.handed = [await go(job.d), await go("PUBLIC_DISPATCHIS_202612180900_0000000501234567.zip")];
+  const none = bucket({ ...files, "live/status.json": live(T0 - 40e3, { requests: [1, 2, 3, 4, 5, 6] }) }), calls = [];
+  await none.put(L.HANDOVER, bytes(job.files[job.d]).buffer, { customMetadata: { name: job.d } });
+  await C.collect({ SITE: none }, T0, nemweb({}, calls), nopause);
+  out.handed.push({ calls: calls.length, kept: none.m.has(C.keyFor("dispatch", "2026-12-18T09:05")) });
+}
+{
   // The morning's files: at 5:28 am nothing; from 5:33 a listing a run with a request to spare, each folder once; one not in yet again an hour later.
   const day = "2026-12-24", at = (h, m) => Date.parse(`${day}T00:00:00Z`) + (h * 60 + m) * 60e3 - 10 * 3600e3;
-  const B = bucket(), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
+  const B = bucket({ "_collect/status.json": quiet(at(5, 0)) }), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
   let late = true;
   const folders = (url) => "<pre>" + row("23, 2026  4:16 AM", "PUBLIC_OLD_20261222_1.zip") + (url.includes("Bidmove") && late ? "" : row(url.includes("SPARSE") ? "24, 2026 5:07 AM" : url.includes("Bidmove") ? "24, 2026 12:59 PM" : "24, 2026  4:15 AM", "PUBLIC_NEW_20261223_2.zip")) + "</pre>";
   const go = async (h, m) => { const now = at(h, m); B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3] }))); const n = calls.length; const st = await C.collect({ SITE: B }, now, nemweb({ folders }, calls), nopause); return { asked: calls.slice(n).map((c) => c[0]).filter((u) => !u.includes("ispatch")), note: st.note }; };
@@ -192,7 +259,13 @@ class Collectors(unittest.TestCase):
             t = f"2026/12/18 {s[8:10]}:{s[10:]}:00"
             files[name("DISPATCHIS", s)] = zipped("D.CSV", DISPATCH_CSV.replace("2026/12/18 09:05:00", t))
             files[name("DISPATCHSCADA", s)] = zipped("S.CSV", SCADA_CSV.replace("2026/12/18 09:05:00", t))
-        job = {"d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
+        # Rooftop solar for the half hours to 7:30, 8:00 and 8:30 am; South Australia's is blank in the 8:00 am one's measurement.
+        for (h, m), iv in {(8, 0): "07:30", (8, 30): "08:00", (9, 0): "08:30"}.items():
+            for kind in ("MEASUREMENT", "SATELLITE"):
+                mw = lambda reg: "" if (kind, iv, reg) == ("MEASUREMENT", "08:00", "SA1") else ("700.5" if kind == "SATELLITE" else "650.125")  # noqa: B023,E731
+                rows = [f'D,ROOFTOP,ACTUAL,2,"2026/12/18 {iv}:00",{reg},{mw(reg)},1,{kind},"x"' for reg in ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")]
+                files[f"PUBLIC_ROOFTOP_PV_ACTUAL_{kind}_20261218{h:02d}{m:02d}00_0000000555426092.zip"] = zipped("R.CSV", "\r\n".join(["C,X", "I,ROOFTOP,ACTUAL,2,INTERVAL_DATETIME,REGIONID,POWER,QI,TYPE,LASTCHANGED", *rows, "C,END"]))
+        job = {"notice": NOTICE, "d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
                "dlist": listing("DispatchIS_Reports", [name("DISPATCHIS", s) for s in stamps]),
                "slist": listing("Dispatch_SCADA", [name("DISPATCHSCADA", s) for s in stamps])}
         src = ROOT / "nemdata" / "src"
@@ -279,6 +352,30 @@ class Collectors(unittest.TestCase):
         for calls in (a["calls"], a["again"]):
             self.assertFalse([c for c in calls if c.endswith("202612180905_0000000501234567.zip")], "a file already held isn't fetched again")
 
+    def test_rooftop_solar_each_half_hour_and_new_notices(self):
+        m = self.r["more"]
+        rest = [[x for x in run if "ispatch" not in x and "Daily" not in x] for run in m["runs"]]
+        folder, note = "ROOFTOP_PV/ACTUAL/", "Market_Notice/NEMITWEB1_MKTNOTICE_20261218.R"
+        file = lambda kind, stamp: f"{folder}PUBLIC_ROOFTOP_PV_ACTUAL_{kind}_20261218{stamp}00.zip"  # noqa: E731
+        self.assertTrue(all(len(run) <= 3 for run in m["runs"]), m["runs"])
+        self.assertEqual(rest, [[folder], [folder, file("MEASUREMENT", "0830")], [folder, file("SATELLITE", "0830")],   # 9:03, 9:08, 9:13 am: the 9:00 file isn't out
+                                ["Market_Notice/", note + "147531"], [note + "147532", note + "147533"], ["Market_Notice/"],
+                                [folder, file("MEASUREMENT", "0900")], [folder, "Market_Notice/"], [folder, note + "147534"], ["Market_Notice/"]],   # from 9:33 am, the next half hour
+                         "at most three looks a half hour, a notice asked for once")
+        self.assertEqual(m["roof"], [[650.125, None, 700.5], [650.125, 650.125, None]], "the satellite estimate only where the measurement-based one has a blank")
+        self.assertEqual(m["notices"], [147531, 147532, 147533, 147534], "each once")
+        self.assertEqual(m["one"], {"id": 147531, "created": "2026-12-22T23:14:11", "type": "RECLASSIFY CONTINGENCY", "type_words": "Reclassify contingency events", "reference": "Reclassification: a line in VIC1 due to Lightning.",
+                                    "text": "AEMO ELECTRICITY MARKET NOTICE\n\nRegion: VIC1\n\nDuration: 22/12/2026 23:14 until further notice", "file": "NEMITWEB1_MKTNOTICE_20261218.R147531"})
+        self.assertEqual((m["health"]["rooftop"]["newest"], m["health"]["notices"]["newest"]["id"], m["health"]["notices"]["waiting"]), ("2026-12-18T08:30", 147534, 0))
+        self.assertEqual(list(m["names"]["measurement"]), ["2026-12-18T07:30", "2026-12-18T08:00", "2026-12-18T08:30"], "a file is for the half hour before the time in its name")
+
+    def test_the_panels_dispatch_file_isnt_asked_for_twice(self):
+        same, other, full = self.r["handed"]
+        self.assertFalse([c for c in same["calls"] if "DISPATCHIS_2" in c])
+        self.assertTrue(same["kept"])
+        self.assertIn("DispatchIS_Reports/" + self.job["d"], other["calls"])
+        self.assertEqual(full, {"calls": 0, "kept": True}, "kept even when the panel has used every request")
+
     def test_when_the_morning_files_landed(self):
         m = self.r["morning"]
         self.assertEqual((m["before"]["asked"], [r["asked"] for r in m["runs"]]),
@@ -298,7 +395,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):
