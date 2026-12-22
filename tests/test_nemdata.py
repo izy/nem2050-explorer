@@ -624,7 +624,7 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         publish = (PUBLIC / "publish.html").read_text(encoding="utf-8")
         self.assertNotIn("usually two days old", publish)
         for words in ("Yesterday appears by about 5 am as early figures", "11 to 28 days after the month ends",
-                      "Interconnector flows run about two days behind", "every 5 minutes, and the mix of fuels about every 10 minutes",
+                      "Interconnector flows run about two days behind", "The grid right now updates every 5 minutes.",
                       "more than 3 days old"):  # What we publish, When they change
             self.assertIn(words, publish)
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
@@ -784,7 +784,9 @@ class Routes(unittest.TestCase):
         for path in REFUSED:
             x = self.by[(path, "GET")]
             self.assertEqual((x["status"], x["type"]), (404, "text/plain; charset=utf-8"), path)
-        self.assertEqual(sorted(set(self.r["asked"])), sorted(["bids/unit/bw01/2014-08.json", "day/nsw/2026-11-30.json", f"day/nsw/{self.r['thisMonth']}-01.json",
+        ours = {k for k in self.r["asked"] if k.startswith("_collect/")}
+        self.assertTrue(all(re.match(r"_collect/(day/\d{4}-\d\d-\d\d|present)\.json$", k) for k in ours), "the collectors' day files and their switch, for today's figures, and nothing else of theirs")
+        self.assertEqual(sorted(set(self.r["asked"]) - ours), sorted(["bids/unit/bw01/2014-08.json", "day/nsw/2026-11-30.json", f"day/nsw/{self.r['thisMonth']}-01.json",
                                                               "generation.json", "img/a.png", "live/day/nsw/2026-12-19.json", "live/now.json", "live/status.json", "status.json"]),
                          "the listed files, and generation.json for the edge copies' key (kept a minute in memory)")
         self.assertIsNone(self.r["deep"], "no more than six folders deep")

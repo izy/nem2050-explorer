@@ -32,6 +32,7 @@ CHANGELOG = [
     ("2026-12-22", "1.7.1", "The newest whole day is on hand from midnight, from the figures collected during the day, until the morning's update: its files carry first_figures, provisional, provisional_note and output_step, /data/index.json names those days in first_figures, and /data/status.json gives newest_day. Day files gained output_timing: output is AEMO's reading at the start of each 5-minute interval."),
     ("2026-12-22", "1.8.0", "Added /data/emissions/<region>/<month>.json and /data/summary/emissions/<region>/<year>.json: estimated emissions from power stations by fuel, every 5 minutes and each day. Added /data/summary/revenue/<region>/<year>.json: what each fuel earned from the energy market each day."),
     ("2026-12-22", "1.8.1", "Correction to /data/bids/stats/<month>.json, every month: revenue, avg_price_received and avg_price_paid use average output over each 5 minutes (the dispatch targets at its start and end, averaged); before, the target for the end alone. Seventeen months also catch up with corrections already made to the unit files: from 2020-07 to 2021-02 four pumps and five batteries' charging units count as consumption (energy_mwh, consumed_mwh, ran_pct, consumed_pct, offered_mw, demand_response), and 2009-11, 2009-12, 2014-12, 2015-02, 2016-12, 2017-02, 2017-03, 2017-04, 2020-12 and 2024-11 use the dispatched targets during AEMO's interventions."),
+    ("2026-12-23", "1.8.2", "/data/live/day/<region>/<date>.json: output by fuel every 5 minutes (it was about every 10), and output_minutes says how far apart the latest readings are; a day of first figures carries output_step only where some of its output was read about every 10 minutes."),
     ("2026-12-23", "1.9.0", "Bids for March 2021 to July 2024 added: /data/bids/unit, price, stack and stats now cover every month from July 2009. AEMO's monthly archive has no final bids for those months, so they are rebuilt from its record of every bid and rebid; their files carry rebuilt: true. In /data/bids/units.json and /data/bids/stats/series.json, gap is now empty and rebuilt names the months. August 2024's offered_mw rises by about 0.6%: its first four hours belong to July's last trading day and were counted as nothing offered."),
 ]
 DAILY = "Daily, at about 6:45 am NEM time (this month and last)"
@@ -70,7 +71,7 @@ FILES = [
     ("Live", "/data/live/now.json", "/data/live/now.json", "The grid right now.",
      "price_demand (per region), mix, label", "18 December 2026", LIVE, "1 KB", True),
     ("Live", "/data/live/day/<region>/<date>.json", "/data/live/day/sa/2026-12-19.json", "Today so far for a region.",
-     "as the day files; label, updated_at", "18 December 2026", LIVE, "15 KB", True),
+     "as the day files; label, output_minutes, updated_at", "18 December 2026", LIVE, "15 KB", True),
     ("Live", "/data/live/link/<interconnector>/<date>.json", "/data/live/link/v-sa/2026-12-19.json", "Today so far for an interconnector.",
      "as the link files; label, live, updated_at", "19 December 2026", LIVE, "8 KB", True),
     ("Live", "/data/live/status.json", "/data/live/status.json", "When the live figures were last read from AEMO.",

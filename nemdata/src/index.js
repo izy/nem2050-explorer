@@ -40,6 +40,7 @@ import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
+import { LIVE_FILE, liveDoc, newestMix } from "./today.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
 import { MCP_PATH, serveMcp } from "./mcp.js";
 import { CHART_LOG, chartRecord, prune, requestParts, writeRow } from "./log.js";
@@ -106,14 +107,19 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
   const key = dataKey(pathname);
   if (!key || !env.SITE) return plain(404, "Not found\n", crossSite(request));
   const head = request.method === "HEAD";
-  if (key === "live/now.json") return serveLive(request, env, head);
+  if (key === "live/now.json") return serveLive(request, env, head, now);
   const policy = cachePolicy(key, now);
   const fixed = {
     ...COMMON,
     "Content-Type": TYPES[key.slice(key.lastIndexOf(".") + 1)],
     "Content-Security-Policy": "default-src 'none'; sandbox",
   };
-  if (!policy) {  // live/: straight from the bucket, never kept
+  if (LIVE_FILE.test(key)) {  // today's figures, and the last month's as they were first read (src/today.js): never kept
+    const doc = await liveDoc(env, key);
+    if (!doc) return plain(404, "Not found\n", crossSite(request));
+    return new Response(head ? null : JSON.stringify(doc) + "\n", { status: 200, headers: { ...fixed, ...crossSite(request), "Cache-Control": "no-store" } });
+  }
+  if (!policy) {  // the rest of live/: straight from the bucket, never kept
     const object = head ? await env.SITE.head(key) : await env.SITE.get(key);
     if (!object) return plain(404, "Not found\n", crossSite(request));
     const headers = { ...fixed, ...crossSite(request), "Cache-Control": "no-store" };
@@ -174,10 +180,12 @@ function kept(request, found, fixed, policy) {
 
 // The live panel's figures: never cached, and any part that has grown too old served as "AEMO data
 // delayed" with no numbers (live.js serveNow).
-async function serveLive(request, env, head) {
+async function serveLive(request, env, head, now = Date.now()) {
   const [n, s] = await Promise.all([env.SITE.get("live/now.json"), env.SITE.get("live/status.json")]);
   if (!n) return plain(404, "Not found\n", crossSite(request));
-  const body = JSON.stringify(serveNow(JSON.parse(await n.text()), s ? JSON.parse(await s.text()) : null)) + "\n";
+  const file = JSON.parse(await n.text());
+  try { file.mix = await newestMix(env, now, file.mix); } catch (e) { console.error(JSON.stringify({ mix: String((e && e.message) || e) })); }   // the panel's stands
+  const body = JSON.stringify(serveNow(file, s ? JSON.parse(await s.text()) : null, now)) + "\n";
   return new Response(head ? null : body, {
     status: 200,
     headers: { ...COMMON, ...crossSite(request), "Content-Type": TYPES.json, "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store" },

@@ -12,6 +12,7 @@
 // run missed is put in later from its own file. Slot 0 is the 5 minutes ending 00:05 NEM time. A slot with no reading is
 // null, never zero.
 
+import { remembered } from "./cache.js";
 import { GROUPS, REGIONS, SLOTS, slotOf } from "./live.js";
 
 export const FOLDER = "_collect/";
@@ -93,3 +94,85 @@ export async function gather({ read, write, map, services, stamp }, items) {
 }
 const ones = (s) => s.split("1").length - 1;
 export const heldCounts = (doc) => ({ dispatch: ones(doc.held.dispatch), scada: ones(doc.held.scada) });
+
+// ------------------------------------------------------------------ today's figures, as everything reads them
+// live/day/<region>/<day>.json and live/link/<link>/<day>.json are what the pages, the downloads and the AI connection ask for.
+// Each interval is the collectors' reading, and the live panel's (src/live.js, which writes the stored files of those names)
+// where they have none. While PRESENT is in the bucket, everything is the panel's alone, as before (scripts/live_switch.py).
+
+export const PRESENT = `${FOLDER}present.json`;
+export const LIVE_FILE = /^live\/(day|link)\/([a-z0-9][a-z0-9-]{0,40})\/(\d{4}-\d{2}-\d{2})\.json$/;
+const TIME = "NEM time (AEST, no daylight saving)";
+const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
+const over = (a, b) => (b ? a.map((v, i) => v ?? b[i] ?? null) : a);   // a's figures, b's where a has none
+const lastOf = (a) => { for (let i = a.length - 1; i >= 0; i -= 1) if (a[i] != null) return i; return -1; };
+
+// How far apart the readings of output by fuel are: 5 minutes once the last two hours have one for (nearly) every interval, else 10.
+export function outputMinutes(output, upTo) {
+  const g = output.gas || Object.values(output)[0] || [], from = Math.max(0, upTo - 23);
+  let n = 0;
+  for (let i = from; i <= upTo; i += 1) if (g[i] != null) n += 1;
+  return upTo >= from && n >= 0.75 * (upTo - from + 1) ? 5 : 10;
+}
+export function joinDay(panel, doc, region) {
+  const o = doc && doc.regions && doc.regions[region];
+  if (!o) return panel;
+  const p = panel || {}, output = Object.fromEntries(GROUPS.map((g) => [g, over(o.output[g], (p.output || {})[g])]));
+  const price = over(o.price, p.price);
+  return { region: REGION_ID[region], date: doc.date, time: TIME, interval_minutes: 5, first_interval_end: `${doc.date}T00:05`, ...p,
+    price, demand: over(o.demand, p.demand), net_imports: over(o.net_imports, p.net_imports), output, charging: over(o.charging, p.charging),
+    output_minutes: outputMinutes(output, Math.max(0, lastOf(price))), label: "AEMO's dispatch figures, without rooftop solar", units: "MW, except price in $/MWh",
+    source: "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)", credit: CREDIT, updated_at: [p.updated_at, doc.updated_at].filter(Boolean).sort().pop() };
+}
+// ends: { id, from, to }, from the build's index.json, needed only where the panel hasn't started the day's file.
+export function joinLink(panel, doc, link, ends) {
+  const o = doc && doc.links && doc.links[link];
+  if (!o || !(panel || ends)) return panel;
+  const p = panel || { link: ends.id, from: ends.from, to: ends.to }, price = (id) => ((doc.regions[REGIONS[id]] || {}).price || empty());
+  return { date: doc.date, time: TIME, interval_minutes: 5, first_interval_end: `${doc.date}T00:05`, ...p,
+    flow: over(o.flow, p.flow), export_limit: over(o.export_limit, p.export_limit), import_limit: over(o.import_limit, p.import_limit),
+    price_from: over(price(p.from), p.price_from), price_to: over(price(p.to), p.price_to),
+    notes: p.notes || ["Flow is AEMO's dispatch target for the interval: positive from the first region to the second. The export limit caps flow towards the second region and the import limit (below zero) caps flow back. Prices are each region's 5-minute price."],
+    label: p.label || "AEMO's 5-minute dispatch figures as first published, replaced by AEMO's final figures once the daily update brings the day in", live: true, units: "MW, except prices in $/MWh",
+    source: "AEMO NEMWEB current reports: DispatchIS (interconnector flows and limits, prices)", credit: CREDIT, updated_at: [p.updated_at, doc.updated_at].filter(Boolean).sort().pop() };
+}
+
+const parsed = async (env, key) => { const o = await env.SITE.get(key); if (!o) return null; try { return JSON.parse(await o.text()); } catch { return null; } };
+// Whether today is on the panel's figures alone (looked at every 20 seconds), and a day's gathered file (kept 15 seconds).
+export const presentOnly = (env) => remembered("today:present", 20e3, async () => !!(await env.SITE.head(PRESENT)));
+export const gathered = (env, day) => remembered(`today:${day}`, 15e3, () => parsed(env, dayKey(day)));
+// The collectors' day, or null while the switch is off, there is none, or anything goes wrong reading it: the panel's then stand.
+async function collectors(env, day) {
+  try { return (await presentOnly(env)) ? null : await gathered(env, day); }
+  catch (e) { console.error(JSON.stringify({ today: String((e && e.message) || e), day })); return null; }
+}
+
+// The file a live/day or live/link name stands for, or null if there is nothing for it.
+export async function liveDoc(env, key) {
+  const m = LIVE_FILE.exec(key);
+  if (!m) return null;
+  const [, kind, name, day] = m;
+  const [panel, doc] = await Promise.all([parsed(env, key), collectors(env, day)]);
+  if (!doc) return panel;
+  try {
+    if (kind === "day") return joinDay(panel, doc, name);
+    const ends = panel ? null : (((await parsed(env, "index.json")) || {}).links || {})[name];
+    return joinLink(panel, doc, name, ends);
+  } catch (e) { console.error(JSON.stringify({ today: String((e && e.message) || e), key })); return panel; }
+}
+
+// live/now.json's mix of fuels: the collectors' newest reading where it is newer than the panel's.
+export async function newestMix(env, now, mix) {
+  const nem = new Date(now + 10 * 3600e3);
+  for (const back of [0, 1]) {
+    const day = new Date(nem.getTime() - back * 864e5).toISOString().slice(0, 10), doc = await collectors(env, day);
+    const i = doc ? doc.held.scada.lastIndexOf("1") : -1;
+    if (i < 0) continue;
+    const interval = new Date(Date.parse(`${day}T00:00:00Z`) + (i + 1) * 3e5).toISOString().slice(0, 16);
+    if (mix && mix.interval && mix.interval >= interval) return mix;
+    return { interval, fetched_at: doc.updated_at, regions: Object.fromEntries(REGION_KEYS.map((k) => [k, { ...Object.fromEntries(GROUPS.map((g) => [g, doc.regions[k].output[g][i]])), charging: doc.regions[k].charging[i] }])),
+      ...(mix && mix.units_left_out != null ? { units_left_out: mix.units_left_out } : {}) };
+  }
+  return mix;
+}

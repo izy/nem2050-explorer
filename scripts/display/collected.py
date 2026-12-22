@@ -52,11 +52,14 @@ class Tally:
                 "pass": self.n > 0 and not self.bad and not self.missing}
 
 
-def final_figures(con, root: str, day: date) -> dict:
-    """AEMO's records for a day, by slot (0: the 5 minutes ending 00:05)."""
+def final_figures(con, root: str, day: date, tables=TABLES) -> dict:
+    """AEMO's records for a day, by slot (0: the 5 minutes ending 00:05), from the tables there are (its next-morning report has no
+    interconnectors or constraints, and no frequency-service prices)."""
     a, b = f"TIMESTAMP '{day}'", f"TIMESTAMP '{day + timedelta(days=1)}'"
 
     def rows(table: str, cols: str, key: str, where: str = "true", physical: bool = False) -> list:
+        if table not in tables:
+            return []
         keep = "INTERVENTION IN (0, 1)" if physical else "INTERVENTION = 0"
         if table == "DISPATCH_UNIT_SCADA":
             keep = "true"
@@ -89,8 +92,106 @@ def final_figures(con, root: str, day: date) -> dict:
     return out
 
 
-def compare_day(final: dict, dispatch: dict[int, dict], scada: dict[int, dict]) -> dict:
-    """One day's collected files ({slot: file}) against final_figures. Intervals not held are counted once, as not held."""
+def _by_slot(site_bucket, kind: str, day: str) -> dict[int, dict]:
+    keys = [k for k in site_bucket.list(f"{build.COLLECTED}{kind}/{day}/") if k.endswith(".json")]
+    with ThreadPoolExecutor(16) as pool:
+        return {int(k.split("/")[3][:-5]): json.loads(b) for k, b in zip(keys, pool.map(site_bucket.get_bytes, keys))}
+
+
+def _json(site_bucket, key: str) -> dict:
+    try:
+        return json.loads(site_bucket.get_bytes(key))
+    except Exception:  # noqa: BLE001 - not there
+        return {}
+
+
+def panel_day(site_bucket, day: str) -> dict:
+    """A day's collected readings, one file an interval, against the live panel's files for the day and against the collectors'
+    own day file (nemdata/src/today.js), which the pages read: every interval from the collectors' first to their last."""
+    dispatch, scada = _by_slot(site_bucket, "dispatch", day), _by_slot(site_bucket, "scada", day)
+    units, whole = _json(site_bucket, "live/units.json").get("units", {}), _json(site_bucket, f"{build.COLLECTED}day/{day}.json")
+    groups = ("coal", "gas", "hydro", "wind", "solar", "battery", "other")
+    mix: dict[tuple, dict] = {}
+    for s, d in scada.items():
+        for r in build.REGIONS.values():
+            mix[(s, r)] = {**dict.fromkeys(groups, 0.0), "charging": 0.0}
+        for duid, mw in d["units"].items():
+            u, mw = units.get(duid), mw or 0.0
+            if not u or (s, u[0]) not in mix:
+                continue
+            o = mix[(s, u[0])]
+            if u[2] == "L":
+                o["charging"] -= max(mw, 0)
+            else:
+                o[u[1] if u[1] in groups else "other"] += max(mw, 0)
+                o["charging"] += min(mw, 0) if u[2] == "B" else 0
+    names = ("prices", "demand", "net_imports", "flows_and_limits", "output_by_fuel")
+    out = {"held": {"dispatch": len(dispatch), "scada": len(scada)}, "from": None, "to": None}
+    if not dispatch and not scada:
+        return {**out, "pass": False}
+    lo, hi = min([*dispatch, *scada]), max([*dispatch, *scada])
+    clock = lambda s: f"{(s + 1) * 5 // 60:02d}:{(s + 1) * 5 % 60:02d}"  # noqa: E731
+    out["from"], out["to"] = clock(lo), clock(hi)
+    sides = {"the live panel's files": (lambda r: _json(site_bucket, f"live/day/{r}/{day}.json"), lambda k: _json(site_bucket, f"live/link/{k}/{day}.json"), False),
+             "the collectors' day file": (lambda r: whole.get("regions", {}).get(r, {}), lambda k: whole.get("links", {}).get(k, {}), True)}
+    for side, (region, link, every) in sides.items():
+        t = {n: Tally(CENT if n == "prices" else TENTH) for n in names}
+        lacking = {"dispatch": 0, "scada": 0}
+        links = {k: link(k) for k in sorted({k for d in dispatch.values() for k in d["links"]})}
+        for r in build.REGIONS.values():
+            f = region(r)
+            at = lambda a, s: (a or [None] * SLOTS)[s]  # noqa: E731
+            for s in range(lo, hi + 1):
+                d = dispatch.get(s)
+                if d and (every or at(f.get("price"), s) is not None):
+                    for n, col in (("prices", "price"), ("demand", "demand"), ("net_imports", "net_imports")):
+                        t[n].add(d["regions"].get(r, {}).get(col), at(f.get(col), s), [clock(s), r])
+                elif not d and at(f.get("price"), s) is not None:
+                    lacking["dispatch"] += 1
+                # The panel reads output about every second interval: only the ones it has.
+                has = any(at((f.get("output") or {}).get(g), s) is not None for g in groups)
+                if (s, r) in mix and (every or has):
+                    for g in (*groups, "charging"):
+                        t["output_by_fuel"].add(mix[(s, r)][g], at(f.get("charging") if g == "charging" else (f.get("output") or {}).get(g), s), [clock(s), r, g])
+                elif has and (s, r) not in mix:
+                    lacking["scada"] += 1
+        for k, f in links.items():
+            for s, d in dispatch.items():
+                if k in d["links"] and (every or (f.get("flow") or [None] * SLOTS)[s] is not None):
+                    for col, x in zip(("flow", "export_limit", "import_limit"), d["links"][k]):
+                        t["flows_and_limits"].add(x, (f.get(col) or [None] * SLOTS)[s], [clock(s), k, col])
+        checks = {n: x.out() for n, x in t.items()}
+        out[side] = {"checks": checks, "they_have_and_the_collectors_lack": lacking, "pass": all(c["pass"] for c in checks.values()) and not any(lacking.values())}
+    out["pass"] = all(out[s]["pass"] for s in sides)
+    return out
+
+
+def report_day(read_bucket, site_bucket, store_dir: str, day: str) -> dict | None:
+    """The same readings against AEMO's own records for the day in the store, early (its next-morning report: prices, demand, net
+    imports and every unit's output) or final. None while the store has none for the day."""
+    import duckdb
+
+    root = os.path.abspath(store_dir)
+    keys = [k for t in TABLES for k, size in read_bucket.list(f"parquet/{t}/").items() if size and os.path.basename(k).startswith(f"day-{day}")]
+    have = {k.split("/")[1] for k in keys}
+    if not {"DISPATCHPRICE", "DISPATCHREGIONSUM", "DISPATCH_UNIT_SCADA"} <= have:
+        return None
+    for k in keys:
+        read_bucket.download(k, os.path.join(root, *k.split("/")))
+    r = compare_day(final_figures(duckdb.connect(), root, date.fromisoformat(day), have), _by_slot(site_bucket, "dispatch", day), _by_slot(site_bucket, "scada", day), early=True)
+    r["records"] = "early (AEMO's next-morning report)" if any("__provisional__" in k for k in keys) else "final"
+    r["pass"] = all(c["pass"] for c in r["checks"].values())   # of the intervals held: a first, part day can pass
+    return r
+
+
+def words(title: str, checks: dict) -> list[str]:
+    return [f"  {title}: {n.replace('_', ' ')}: {c['compared']:,} compared, {c['differ']:,} differ, {c['one_side_only']:,} on one side only, largest gap {c['largest_gap']:g}"
+            + (f", first {c['first'][:3]}" if c["first"] else "") for n, c in checks.items()]
+
+
+def compare_day(final: dict, dispatch: dict[int, dict], scada: dict[int, dict], early: bool = False) -> dict:
+    """One day's collected files ({slot: file}) against final_figures. Intervals not held are counted once, as not held.
+    early: leave out what AEMO's early records don't carry."""
     t = {"prices": Tally(CENT), "service_prices": Tally(CENT), "demand": Tally(TENTH), "net_imports": Tally(TENTH), "flows_and_limits": Tally(TENTH),
          "constraints": Tally(CENT), "unit_output": Tally(TENTH)}
     ours: dict[str, dict] = {k: {} for k in final}
@@ -110,6 +211,9 @@ def compare_day(final: dict, dispatch: dict[int, dict], scada: dict[int, dict]) 
             ours["units"][(s, duid)] = mw
     for name, part, held in (("prices", "price", dispatch), ("service_prices", "services", dispatch), ("demand", "demand", dispatch), ("net_imports", "net_imports", dispatch),
                              ("flows_and_limits", "links", dispatch), ("constraints", "constraints", dispatch), ("unit_output", "units", scada)):
+        if early and not any(v is not None for v in final[part].values()):
+            del t[name]
+            continue
         for k in sorted(set(ours[part]) | {k for k in final[part] if k[0] in held}):
             t[name].add(ours[part].get(k), final[part].get(k), [f"{(k[0] + 1) * 5 // 60:02d}:{(k[0] + 1) * 5 % 60:02d}", *k[1:]])
     checks = {k: v.out() for k, v in t.items()}
