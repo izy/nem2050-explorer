@@ -185,13 +185,15 @@ def report_day(read_bucket, site_bucket, store_dir: str, day: str) -> dict | Non
 
 
 def words(title: str, checks: dict) -> list[str]:
-    return [f"  {title}: {n.replace('_', ' ')}: {c['compared']:,} compared, {c['differ']:,} differ, {c['one_side_only']:,} on one side only, largest gap {c['largest_gap']:g}"
+    return [f"  {title}: {n.replace('_', ' ')}: {c['compared'] - c['one_side_only']:,} compared, {c['differ']:,} differ, {c['one_side_only']:,} on one side only, largest gap {c['largest_gap']:g}"
+            + (f", {c['units_not_in_the_report']} units not in the report" if c.get("units_not_in_the_report") else "")
             + (f", first {c['first'][:3]}" if c["first"] else "") for n, c in checks.items()]
 
 
 def compare_day(final: dict, dispatch: dict[int, dict], scada: dict[int, dict], early: bool = False) -> dict:
     """One day's collected files ({slot: file}) against final_figures. Intervals not held are counted once, as not held.
     early: leave out what AEMO's early records don't carry."""
+    left_out = 0
     t = {"prices": Tally(CENT), "service_prices": Tally(CENT), "demand": Tally(TENTH), "net_imports": Tally(TENTH), "flows_and_limits": Tally(TENTH),
          "constraints": Tally(CENT), "unit_output": Tally(TENTH)}
     ours: dict[str, dict] = {k: {} for k in final}
@@ -214,9 +216,15 @@ def compare_day(final: dict, dispatch: dict[int, dict], scada: dict[int, dict], 
         if early and not any(v is not None for v in final[part].values()):
             del t[name]
             continue
+        if early and part == "units":   # the report has only the units AEMO dispatches: the rest are counted, not compared
+            named = {k[1] for k in final[part]}
+            left_out = len({k[1] for k in ours[part]} - named)
+            ours[part] = {k: v for k, v in ours[part].items() if k[1] in named}
         for k in sorted(set(ours[part]) | {k for k in final[part] if k[0] in held}):
             t[name].add(ours[part].get(k), final[part].get(k), [f"{(k[0] + 1) * 5 // 60:02d}:{(k[0] + 1) * 5 % 60:02d}", *k[1:]])
     checks = {k: v.out() for k, v in t.items()}
+    if early and "unit_output" in checks:
+        checks["unit_output"]["units_not_in_the_report"] = left_out
     held = {"dispatch": len(dispatch), "scada": len(scada)}
     return {"held": held, "of": SLOTS, "checks": checks, "pass": min(held.values()) == SLOTS and all(c["pass"] for c in checks.values())}
 

@@ -78,6 +78,7 @@ export const RELEASES = [
   ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
   ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
   ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
+  ["1.21.1", "2026-12-23", "A new day's output by fuel counts every generator AEMO gives readings for, from 23 December 2026; where it comes from AEMO's next-morning report alone, the answer says that leaves out some smaller generators"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -210,7 +211,7 @@ async function read(env, key, seen) {
 }
 // The newest whole day held, its figures first or final; and the days whose figures are first, for an answer's data version.
 const newestDay = (st) => (st ? st.newest_day || st.latest_day : null);
-const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; final: AEMO's full records";
+const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; where a day's output by fuel comes from that report alone it leaves out some smaller generators, and the day's notes say so; final: AEMO's full records";
 const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix"]);
 async function firstDays(env, name, answer, seen, now) {
   const days = new Set(seen.first), today = nemToday(now);
@@ -1764,7 +1765,7 @@ tool("network_limits", "Binding network limits",
     const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
     const check = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { page, pages, next_page: page < pages ? page + 1 : null }; };
     const defs = { constraint: "AEMO's code for the constraint equation", description: "AEMO's own words for it; null for one newer than the descriptions on hand", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
-      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding", limit: "the limit, in the constraint's units, usually MW",
+      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
       dispatched: "what was dispatched against it, in the same units", violated_by: "how far it was exceeded, 0 if it wasn't", intervals_held: "how many 5-minute intervals of the time asked for are on hand",
       note_on_revisions: FIRST_FIGURES };
     const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
