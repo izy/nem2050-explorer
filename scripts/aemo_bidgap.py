@@ -169,12 +169,12 @@ def run_month(args, rec: dict, tmp: str) -> int:
     con.execute("CREATE OR REPLACE TABLE dayrows AS SELECT * FROM revs UNION ALL BY NAME SELECT * FROM carry_state_day")
     wanted_path = os.path.join(tmp, f"wanted-{m}.tsv")
     if chain:
-        has_reg = bidgap.registration(con, args.store)
+        has_reg = bidgap.registration(con, args.store, m)
         if mode in ("gap", "check") and not has_reg:
             rec["problem"] = "AEMO's registration (DUDETAILSUMMARY) isn't in the store copy: it says when units leave the market"
             return 2
         bidgap.choose(con, m, from_day=chosen_from)
-        rec["registration_ended"] = bidgap.left_out(con, m)
+        rec["not_in_market"] = bidgap.left_out(con, m)
         rec["wanted"] = bidgap.write_wanted(con, m, wanted_path, chosen_from)
     else:
         open(wanted_path, "w").close()
