@@ -17,7 +17,9 @@
 // it makes at most PER_RUN requests, and no more than TOTAL_PER_RUN with the panel's, never retried within the run:
 //   1. the dispatch file the panel has just read, by the name the panel recorded (no listing needed);
 //   2. the newest unit output file: by the name in the panel's last listing when that is new, else from a listing of its own;
-//   3. with a request to spare, a missing interval from the last 24 hours (its name from a listing first).
+//   3. with a request to spare, a missing interval from the last 24 hours (its name from a listing first);
+//   4. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
+//      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched.
 // Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
@@ -32,6 +34,10 @@ export const RESUME_AFTER = "2026-12-22T00:00:00Z";  // a refusal recorded befor
 const REFUSED = new Set([401, 403, 429]), TIMEOUT_MS = 15000, SLOTS = 288;
 export const SERVICES = ["RAISE1SEC", "RAISE6SEC", "RAISE60SEC", "RAISE5MIN", "RAISEREG", "LOWER1SEC", "LOWER6SEC", "LOWER60SEC", "LOWER5MIN", "LOWERREG"];
 const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR, "PUBLIC_DISPATCHSCADA"] };
+
+// The files the morning's update waits for, by the folder each lands in.
+export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
+const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 const nemTime = (s) => String(s || "").replace(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}).*$/, "$1-$2-$3T$4:$5");
@@ -70,13 +76,26 @@ export function readUnits(text) {
   return out;
 }
 
+// The newest zip in a NEMWEB folder listing: when it landed ("YYYY-MM-DDTHH:MM", NEM time), its name and its size.
+export function newestLanded(listing) {
+  let best = null;
+  for (const m of String(listing).matchAll(/(\w+) (\d{1,2}), (\d{4})\s+(\d{1,2}):(\d{2}) ([AP])M\s+(\d+)\s+<A HREF="[^"]*\/([^"/]+\.zip)"/gi)) {
+    const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[1].slice(0, 3)) / 3 + 1;
+    if (month < 1 || month % 1) continue;
+    const two = (n) => String(n).padStart(2, "0"), hour = (Number(m[4]) % 12) + (m[6].toUpperCase() === "P" ? 12 : 0);
+    const at = `${m[3]}-${two(month)}-${two(m[2])}T${two(hour)}:${m[5]}`;
+    if (!best || at > best.at || (at === best.at && m[8] > best.file)) best = { at, file: m[8], bytes: Number(m[7]) };
+  }
+  return best;
+}
+
 // Whether the panel's run for these 5 minutes (two minutes after each 5-minute mark) has finished: it saves its status last.
 export function panelDone(live, now) {
   const due = Math.floor((now - 120e3) / 300e3) * 300e3 + 120e3;
   return !!(live && live.checked_at && Date.parse(live.checked_at) >= due);
 }
 
-const fresh = () => ({ started_at: null, checked_at: null, note: null, stopped: null, last: {}, held: {}, gaps: { dispatch: [], scada: [] }, names: { dispatch: {}, scada: {} }, requests: [] });
+const fresh = () => ({ started_at: null, checked_at: null, note: null, stopped: null, last: {}, held: {}, gaps: { dispatch: [], scada: [] }, names: { dispatch: {}, scada: {} }, requests: [], morning: {} });
 
 // One run. env.SITE is the public bucket; fetcher and pause are the tests' own.
 export async function collect(env, now = Date.now(), fetcher = fetch, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
@@ -160,6 +179,20 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       if (!(await list(kind))) return done("ended early: a request failed");
     }
   }
+  // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
+  const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
+  if (left > 0 && minute >= MORNING_FROM && minute < MORNING_TO) {
+    const seen = (st.morning[today] = st.morning[today] || {});
+    const key = Object.keys(MORNING).find((k) => !seen[k] || (!seen[k].at && now - Date.parse(seen[k].looked) >= 3600e3));
+    if (key) {
+      seen[key] = { at: null, looked: iso(now) };   // before asking, so a folder that fails also waits an hour
+      const body = await ask(`${CURRENT}${MORNING[key]}/`, `${key.replace("_", " ")} listing`);
+      if (!body) return done("ended early: a request failed");
+      const n = newestLanded(new TextDecoder().decode(body));
+      if (n && n.at.slice(0, 10) === today) seen[key] = { ...n, looked: iso(now) };
+    }
+    for (const d of Object.keys(st.morning).sort().slice(0, -KEEP_DAYS)) delete st.morning[d];
+  }
   return done();
 }
 
@@ -197,5 +230,7 @@ export async function collectHealth(env) {
   // The days compared with AEMO's final figures (scripts/display/collected.py): counts and gaps only.
   const compared = c ? JSON.parse(await c.text()).days : {};
   return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
+    // Each day's morning files: when each landed, NEM time.
+    morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
 }
