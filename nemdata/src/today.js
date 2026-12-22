@@ -5,6 +5,7 @@
 //                                      interconnector's flow and limits, every 5 minutes: rounded and grouped as in the live
 //                                      panel's files and the daily build's
 //   _collect/fcas/<day>.json           each region's ten frequency-service prices
+//   _collect/rooftop/<day>.json        AEMO's half-hourly estimates of rooftop solar; _collect/notices/<day>.json its market notices
 //   _collect/units/<day>/<hour>.json   every unit's output, an hour a file (12 intervals)
 //   _collect/limits/<day>/<hour>.json  the binding or violated constraints of each interval, an hour a file
 //
@@ -19,6 +20,7 @@ export const FOLDER = "_collect/";
 const two = (n) => String(n).padStart(2, "0");
 export const dayKey = (d) => `${FOLDER}day/${d}.json`, fcasKey = (d) => `${FOLDER}fcas/${d}.json`;
 export const unitsKey = (d, h) => `${FOLDER}units/${d}/${two(h)}.json`, limitsKey = (d, h) => `${FOLDER}limits/${d}/${two(h)}.json`;
+export const roofKey = (d) => `${FOLDER}rooftop/${d}.json`, noticesKey = (d) => `${FOLDER}notices/${d}.json`;
 const REGION_KEYS = Object.values(REGIONS);
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 const empty = (n = SLOTS) => new Array(n).fill(null);
@@ -27,6 +29,11 @@ const mark = (s, i) => `${s.slice(0, i)}1${s.slice(i + 1)}`;
 
 export const blankDay = (d) => ({ date: d, held: { dispatch: none, scada: none },
   regions: Object.fromEntries(REGION_KEYS.map((k) => [k, { price: empty(), demand: empty(), net_imports: empty(), output: Object.fromEntries(GROUPS.map((g) => [g, empty()])), charging: empty() }])), links: {} });
+
+// AEMO's two half-hourly estimates of rooftop solar for a day, each region: slot 0 is the half hour ending 00:30 NEM time.
+export const HALVES = 48;
+export const blankRoof = (d) => ({ date: d, measurement: Object.fromEntries(REGION_KEYS.map((k) => [k, empty(HALVES)])), satellite: Object.fromEntries(REGION_KEYS.map((k) => [k, empty(HALVES)])) });
+export function putRoof(doc, i, d) { for (const k of REGION_KEYS) if (d.regions[k] != null) doc[d.type][k][i] = d.regions[k]; }
 
 // Output by fuel for each region from every unit's output, by the live panel's own rules (src/live.js readScada): a load's
 // use, and a two-way unit's output below zero, count as charging. map: {DUID: [region, fuel group, G|L|B]}.
