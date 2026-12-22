@@ -12,7 +12,9 @@ interval is the unit's latest revision for that trading day lodged at least LAG 
 starts (60 seconds before five-minute settlement began on 1 October 2021, 20 after; these pick AEMO's own
 version for 99.986% and 99.845% of final rows). Where a unit has no revision for the day yet, its latest
 revision for the latest earlier trading day stays in force, however old. A day's final daily offer is the
-one in force for its first interval. A unit leaves the table when its registration ends (DUDETAILSUMMARY).
+one in force for the unit's first interval that day. A unit is in the table for the intervals it is registered for
+(DUDETAILSUMMARY) or was in AEMO's dispatch for (DISPATCHLOAD: the switch from a battery's two halves to one two-way
+unit came part way through a day), to the 5 minutes, as in AEMO's finals for August 2024.
 A few of AEMO's final rows name an offer its revision files don't hold (August 2024: 19,222 rows of 14.96
 million, all of one battery's first five days as a two-way unit), so no rebuild can match them; the
 comparison counts them apart.
@@ -350,18 +352,27 @@ def carry_save(con, folder: str, meta: dict) -> dict:
 
 # ---- choosing each interval's offer ----
 
-def registration(con, store: str) -> bool:
-    """registered: when AEMO's registration (DUDETAILSUMMARY, the newest snapshot in the store copy) has each unit in the market.
-    Empty (and False) when the store copy has none."""
+def registration(con, store: str, month: str) -> bool:
+    """registered: when AEMO's registration (DUDETAILSUMMARY, the newest snapshot in the store copy) has each unit in the
+    market; in_dispatch: the intervals each unit was in AEMO's dispatch that month (DISPATCHLOAD, where the store copy has
+    it). Both empty (and False) when the store copy has no registration."""
     import glob
-    con.execute("CREATE OR REPLACE TABLE registered (duid VARCHAR, a DATE, b DATE)")
+    con.execute("CREATE OR REPLACE TABLE registered (duid VARCHAR, a TIMESTAMP, b TIMESTAMP)")
+    con.execute("CREATE OR REPLACE TABLE in_dispatch (duid VARCHAR, e TIMESTAMP)")
     fs = [f for f in glob.glob(os.path.join(store or "-", "parquet", "DUDETAILSUMMARY", "version=*", "snapshot=*", "*.parquet")) if os.path.getsize(f)]
     if not fs:
         return False
     newest = max(f.split("snapshot=")[1].split(os.sep)[0] for f in fs)
     lst = "[" + ", ".join(_q(f) for f in fs if f"snapshot={newest}{os.sep}" in f) + "]"
-    con.execute(f"""INSERT INTO registered SELECT trim(DUID), CAST(START_DATE AS DATE), CAST(coalesce(END_DATE, TIMESTAMP '2999-12-31') AS DATE)
+    con.execute(f"""INSERT INTO registered SELECT trim(DUID), CAST(START_DATE AS TIMESTAMP), CAST(coalesce(END_DATE, TIMESTAMP '2999-12-31') AS TIMESTAMP)
         FROM read_parquet({lst}, union_by_name=true)""")
+    # Only units whose registration starts or ends within a few days of the month need their dispatch looked at.
+    first, last = month_days(month)
+    dl = _store_files(store, "DISPATCHLOAD", month)
+    if dl:
+        con.execute(f"""INSERT INTO in_dispatch SELECT DISTINCT trim(DUID), CAST(SETTLEMENTDATE AS TIMESTAMP)
+            FROM read_parquet([{", ".join(_q(f) for f in dl)}], union_by_name=true)
+            WHERE trim(DUID) IN (SELECT duid FROM registered GROUP BY duid HAVING min(a) > TIMESTAMP '{first - timedelta(days=3)}' OR max(b) < TIMESTAMP '{last + timedelta(days=5)}')""")
     return True
 
 
@@ -383,20 +394,27 @@ def choose(con, month: str, from_day: date | None = None) -> None:
     con.execute("CREATE OR REPLACE TABLE vers AS SELECT k, bday, offer, any_value(offer_txt) AS offer_txt, any_value(day_txt) AS day_txt "
                 f"FROM revs WHERE offer IS NOT NULL AND bday BETWEEN DATE '{month_days(month)[0]}' AND DATE '{end}' GROUP BY ALL")
     # A unit is in the table from its first revision on, and stays (AEMO keeps carrying its latest offer).
-    # It leaves the table when its registration ends (a station closes, or a battery's two halves become one two-way unit,
-    # from June 2024): AEMO's finals stop there, though revisions lodged ahead can run on. A unit the registration
-    # doesn't list is kept.
-    con.execute("""CREATE OR REPLACE TABLE unit_days_all AS
+    # But only for the intervals it is registered for or was in dispatch for (a station opens or closes, or a battery's two
+    # halves become one two-way unit, from June 2024): AEMO's finals start and stop there, to the 5 minutes, though
+    # revisions lodged ahead can run on. A unit the registration doesn't list is kept, and so is everything on the next
+    # month's first day, which that month decides.
+    con.execute("""CREATE OR REPLACE TABLE unit_days AS
         WITH ks AS (SELECT k, min(bday) AS f FROM vers GROUP BY k
                     UNION ALL SELECT k, DATE '1900-01-01' AS f FROM carry_state_day),
              k1 AS (SELECT k, min(f) AS f FROM ks GROUP BY k)
         SELECT days.d, k1.k, split_part(k1.k, '|', 1) AS duid FROM days JOIN k1 ON k1.f <= days.d""")
-    if not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'registered'").fetchone()[0]:
-        con.execute("CREATE TABLE registered (duid VARCHAR, a DATE, b DATE)")
-    con.execute("""CREATE OR REPLACE TABLE unit_days AS SELECT d, k FROM unit_days_all u
-        WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)
-           OR EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid AND u.d >= r.a AND u.d < r.b)""")
-    con.execute("CREATE OR REPLACE TABLE grid AS SELECT u.k, i.d, i.idx, i.e, i.pid, i.gate FROM unit_days u JOIN ivals i USING (d)")
+    con.execute("CREATE TABLE IF NOT EXISTS registered (duid VARCHAR, a TIMESTAMP, b TIMESTAMP)")
+    con.execute("CREATE TABLE IF NOT EXISTS in_dispatch (duid VARCHAR, e TIMESTAMP)")
+    # Each unit's days outside its registration, wholly or in part: only those are looked at interval by interval.
+    con.execute(f"""CREATE OR REPLACE TABLE edge AS SELECT DISTINCT u.duid, i.d, i.idx, i.e FROM (
+            SELECT DISTINCT d, duid FROM unit_days u WHERE d <= DATE '{last}' AND EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)
+              AND NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid AND r.a <= CAST(u.d AS TIMESTAMP) + INTERVAL 4 HOUR
+                              AND r.b >= CAST(u.d AS TIMESTAMP) + INTERVAL 28 HOUR)) u JOIN ivals i USING (d)""")
+    con.execute("""CREATE OR REPLACE TABLE out_of_market AS SELECT duid, d, idx FROM edge x
+        WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = x.duid AND x.e - INTERVAL 5 MINUTE >= r.a AND x.e - INTERVAL 5 MINUTE < r.b)
+          AND NOT EXISTS (SELECT 1 FROM in_dispatch p WHERE p.duid = x.duid AND p.e = x.e)""")
+    con.execute("""CREATE OR REPLACE TABLE grid AS SELECT u.k, i.d, i.idx, i.e, i.pid, i.gate FROM unit_days u JOIN ivals i USING (d)
+        ANTI JOIN out_of_market o ON o.duid = u.duid AND o.d = i.d AND o.idx = i.idx""")
     con.execute("""CREATE OR REPLACE TABLE lastv AS SELECT k, bday, max(offer) AS offer, arg_max(offer_txt, offer) AS offer_txt,
         any_value(day_txt) AS day_txt FROM vers GROUP BY k, bday""")
     con.execute("""CREATE OR REPLACE TABLE chosen AS
@@ -413,11 +431,12 @@ def choose(con, month: str, from_day: date | None = None) -> None:
 
 
 def left_out(con, month: str) -> dict:
-    """The units whose offers were not carried past the end of their registration, and the first day left out."""
-    r = con.execute(f"""SELECT u.duid, min(u.d), count(DISTINCT u.d) FROM unit_days_all u ANTI JOIN unit_days k USING (d, k)
-        WHERE u.d <= DATE '{month_days(month)[1]}' GROUP BY 1 ORDER BY 1""").fetchall()
-    n = con.execute("SELECT count(DISTINCT duid) FROM unit_days_all u WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)").fetchone()[0]
-    return {"units": len(r), "first_day_and_days": {d: [str(a), c] for d, a, c in r}, "units_not_in_registration": n}
+    """The units with offers left out because they weren't in the market (not registered, not in dispatch) for the interval: the
+    first day, and how many intervals."""
+    r = con.execute(f"""SELECT duid, min(d), count(*) FROM out_of_market WHERE d <= DATE '{month_days(month)[1]}' GROUP BY 1 ORDER BY 1""").fetchall()
+    n = con.execute("SELECT count(DISTINCT duid) FROM unit_days u WHERE NOT EXISTS (SELECT 1 FROM registered r WHERE r.duid = u.duid)").fetchone()[0]
+    return {"units": len(r), "first_day_and_intervals": {d: [str(a), c] for d, a, c in r}, "units_not_in_registration": n,
+            "units_checked_against_dispatch": con.execute("SELECT count(DISTINCT duid) FROM in_dispatch").fetchone()[0]}
 
 
 def write_wanted(con, month: str, path: str, chosen_from: date | None = None) -> dict:
@@ -512,7 +531,8 @@ def build_finals(con, month: str, has_dir: bool, span: tuple[date, date] | None 
             d_sel.append(f"NULL AS \"{c}\"")
     con.execute(f"""CREATE OR REPLACE TABLE fin_day AS SELECT {', '.join(d_sel)}, r.k IS NULL AS __missing
         FROM chosen c LEFT JOIN dayrows r ON r.k = c.k AND r.bday = c.bday_c AND r.offer_txt = c.offer_txt_c
-        WHERE c.idx = 1 AND c.d BETWEEN DATE '{first}' AND DATE '{last}'""")
+        WHERE c.d BETWEEN DATE '{first}' AND DATE '{last}'
+        QUALIFY row_number() OVER (PARTITION BY c.k, c.d ORDER BY c.idx) = 1""")   # the unit's first interval that day
     r = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_per").fetchone()
     rd = con.execute("SELECT count(*), count(*) FILTER (WHERE __missing) FROM fin_day").fetchone()
     srcs = dict(con.execute("SELECT __src, count(*) FROM fin_per GROUP BY 1").fetchall())
