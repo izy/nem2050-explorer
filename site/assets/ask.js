@@ -132,6 +132,9 @@
       (m, n, s) => `$${n}${s ? " " + s : ""}`);
     t = t.replace(/\b(in|by|for|at|around|from) 2050\b|\b2050'?s?\b/g, " ");
     t = t.replace(/\bco2\b|\bco2e\b/g, " ");
+    // "1.5 GW of wind a year" is a build pace, as "wind at 1.5 GW a year" is.
+    t = t.replace(new RegExp(NUM + String.raw`\s?(?:gw|gigawatts?) of (?:new |more |extra )?(?:onshore )?wind(?: farms?| turbines?| power| capacity)?(?: (?:being )?(?:built|added|installed))? (?:a|per|each|every) year`, "g"),
+      (m, n) => `wind at ${n} gw a year`);
     return t.replace(/\s+/g, " ");
   }
 
