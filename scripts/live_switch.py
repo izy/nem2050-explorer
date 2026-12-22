@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Switch the data site's live panel, or the collectors beside it, off or on: put or remove the switch-off file
-(live/off.json or _collect/off.json) in the public bucket, then check. Each one's timer does nothing while its file
-is there; the collectors also wait while the panel is off.
+"""Switch the data site's live panel, the collectors beside it, or the use of the collectors' figures for today, off or on:
+put or remove the switch-off file (live/off.json, _collect/off.json or _collect/present.json) in the public bucket, then
+check. The panel's and the collectors' timers do nothing while their file is there; the collectors also wait while the
+panel is off. With today off, pages, downloads and the AI connection read today from the live panel alone, within 20 seconds.
 
-    python3 -I scripts/live_switch.py off [panel | collectors]
-    python3 -I scripts/live_switch.py on [panel | collectors]
+    python3 -I scripts/live_switch.py off [panel | collectors | today]
+    python3 -I scripts/live_switch.py on [panel | collectors | today]
 """
 import json
 import os
@@ -16,25 +17,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aemo import r2  # noqa: E402
 from display import build  # noqa: E402
 
-OFF = {"panel": ("live/off.json", "live panel"), "collectors": ("_collect/off.json", "collectors")}
+OFF = {"panel": ("live/off.json", "live panel"), "collectors": ("_collect/off.json", "collectors"),
+       "today": ("_collect/present.json", "today from the collectors")}
 
 
 def switch(site, how: str, now: datetime | None = None, what: str = "panel") -> None:
     if what not in OFF:
-        raise SystemExit("say panel or collectors")
+        raise SystemExit("say panel, collectors or today")
     key, name = OFF[what]
     if how == "off":
         when = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
         site.put_bytes(key, (json.dumps({"off_since": when}) + "\n").encode())
         if key not in site.list(key):
             raise SystemExit("the switch-off file didn't land")
-        print(f"{name} switched off: nothing more is asked of AEMO from the next run")
+        print(f"{name} switched off: " + ("today is the live panel's figures alone, within 20 seconds" if what == "today" else "nothing more is asked of AEMO from the next run"))
     elif how == "on":
         if key in site.list(key):
             site.delete([key])
         if key in site.list(key):
             raise SystemExit("the switch-off file is still there")
-        print(f"{name} switched on: running again from the next 5-minute mark")
+        print(f"{name} switched on" + ("" if what == "today" else ": running again from the next 5-minute mark"))
     else:
         raise SystemExit("say off or on")
 

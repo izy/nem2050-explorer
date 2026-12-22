@@ -4,7 +4,7 @@
 // to be missing, and what is first and not yet final is marked.
 //
 // The builds write final and next-morning figures under the same names (day/, link/, price/, summary/), and the live
-// collector its own (live/day/, live/link/). Between midnight and the morning build, and for a day a build didn't bring
+// collector its own (live/day/, live/link/; src/today.js puts the collectors' readings and the panel's together). Between midnight and the morning build, and for a day a build didn't bring
 // in, the first three don't have the day but the live files do. newest() puts the day into a file as it is read:
 //   day/<region>/<day>.json, link/<link>/<day>.json      the live file, in the final file's shape
 //   price/<region>/<month>.json                          the day's plain average, highest, lowest and counts below $0
@@ -17,6 +17,7 @@
 // a request for anything older costs nothing more.
 
 import { nemDate, remembered } from "./cache.js";
+import { liveDoc } from "./today.js";
 
 export const LIVE_DAYS = 31;  // the live files are kept this long
 const REG = "nsw|qld|sa|tas|vic", REGIONS = REG.split("|"), PER_DAY = 288;
@@ -30,7 +31,8 @@ const KINDS = [
   ["spikes", new RegExp(`^summary/spikes/(${REG})/(\\d{4})\\.json$`)],
   ["index", /^index\.json$/], ["status", /^status\.json$/],
 ];
-export const FIRST_NOTE = "AEMO's first figures, collected during the day, with output by fuel about every 10 minutes. AEMO's next-morning report replaces them.";
+export const FIRST_NOTE = "AEMO's first figures, collected during the day. AEMO's next-morning report replaces them.";
+export const TEN_NOTE = "AEMO's first figures, collected during the day, with output by fuel about every 10 minutes. AEMO's next-morning report replaces them.";
 
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const sum = (a) => a.reduce((x, v) => x + v, 0);
@@ -55,20 +57,27 @@ export function kindOf(key, now) {
 // again except by a filled gap.
 export async function liveFile(env, key) {
   return remembered(`newest:${key}`, 60e3, async () => {
-    const o = await env.SITE.get(key);
-    if (!o) return null;
-    let d = null;
-    try { d = JSON.parse(await o.text()); } catch { return null; }
-    return held(d.price || d.flow).length ? d : null;
+    const d = await liveDoc(env, key);
+    return d && held(d.price || d.flow).length ? d : null;
   });
 }
 const liveDay = (env, region, d) => liveFile(env, `live/day/${region}/${d}.json`);
 const liveLink = (env, link, d) => liveFile(env, `live/link/${link}/${d}.json`);
 
 // ---- a live day in the shape of the final files ----
+// output_step says output by fuel was read about every second interval for some of the day.
 export function asDay(d) {
-  return { ...d, rooftop_solar: null, notes: [FIRST_NOTE, "AEMO's rooftop solar estimate for this day isn't included yet."], provisional: true,
-    first_figures: true, provisional_note: FIRST_NOTE, output_step: 2 };
+  const n = held(d.price).length, ten = FUELS.map((f) => held((d.output || {})[f]).length).reduce((a, b) => Math.max(a, b), 0) < 0.9 * n;
+  const note = ten ? TEN_NOTE : FIRST_NOTE;
+  return { ...d, rooftop_solar: null, notes: [note, "AEMO's rooftop solar estimate for this day isn't included yet."], provisional: true,
+    first_figures: true, provisional_note: note, ...(ten ? { output_step: 2 } : {}) };
+}
+// Which reading of output by fuel stands for each interval up to `upTo`: its own, else the one just before or after (output was
+// read about every 10 minutes for some days, and a file can be missed). [[interval, the reading's], ...]; none within two: left out.
+export function readings(output, upTo) {
+  const has = (i) => i >= 0 && i < PER_DAY && FUELS.some((f) => output[f] && output[f][i] != null), out = [];
+  for (let i = 0; i < upTo; i += 1) { const at = [i, i - 1, i + 1, i - 2, i + 2].find(has); if (at !== undefined) out.push([i, at]); }
+  return out;
 }
 export function asLink(d) { return { ...d, provisional: true, first_figures: true }; }
 
@@ -78,12 +87,12 @@ export function priceFigures(d) {
   return { avg5: r(sum(p) / p.length, 100), max5: Math.max(...p), min5: Math.min(...p), weighted: null, energy: null,
     below_0: p.filter((v) => v < 0).length, at_or_below_0: p.filter((v) => v <= 0).length };
 }
-// Its row in a yearly summary (scripts/display/summary.py day_figures). Output by fuel is read about every 10 minutes,
-// so each fuel's energy is the average of its readings over the time the prices cover.
+// Its row in a yearly summary (scripts/display/summary.py day_figures). Each fuel's energy is the average of its readings (one
+// for each interval, as readings() gives them) over the time the prices cover.
 export function dayFigures(d, caps = []) {
   const p = held(d.price), dem = held(d.demand), net = held(d.net_imports), hours = p.length / 12;
   const cap = caps.filter(([from]) => from <= d.date).map(([, v]) => v).pop();
-  const out = d.output || {}, read = (out.gas || []).map((_, i) => i).filter((i) => FUELS.some((f) => out[f] && out[f][i] != null));
+  const out = d.output || {}, read = readings(out, (d.price || []).reduce((a, v, i) => (v != null ? i + 1 : a), 0)).map(([, at]) => at);
   const energy = (a) => (read.length ? Math.round((sum(read.map((i) => a[i] || 0)) / read.length) * hours) : null);
   const mwh = Object.fromEntries(FUELS.map((f) => [f, energy(out[f] || [])]));
   mwh.charging = d.charging && read.length ? Math.round(-(sum(read.map((i) => d.charging[i] || 0)) / read.length) * hours) : null;
