@@ -14,10 +14,13 @@
 #      even if a check failed elsewhere, as long as the copy-up worked; not when the gate skips, and not
 #      when the run is cancelled.
 #
-# Started each morning at 6:41 am by a Cloudflare cron in the site's Worker (worker/index.js), because
-# GitHub has never started a scheduled run for this account. The schedule below stays in
-# case GitHub's starts working: a second run on the same Brisbane day skips itself (the gate job),
-# unless started by hand with force.
+# Started three times each morning by Cloudflare crons in the site's Worker (worker/index.js), as AEMO's files land:
+#   4:31 am  early: yesterday's prices, demand, flows and output, from the next-morning report (it lands 4:07 to
+#            4:26 am). No bids, statistics or audit: the final bids aren't out yet.
+#   5:08 am  the whole update, with yesterday's final bids (they land 4:59 to 5:04 am).
+#   6:41 am  the whole update again, for anything that landed late.
+# All three use force. GitHub's own schedule below starts hours late; a run without force skips itself (the gate job)
+# when one has already succeeded that Brisbane day.
 #
 # Secrets: R2_AEMO_WRITE_ACCESS_KEY_ID, R2_AEMO_WRITE_SECRET_ACCESS_KEY.
 # GitHub-hosted runner, free in this public repository; no NUC, no paid machine.
@@ -33,6 +36,10 @@ on:
         default: "60"
       force:
         description: Run even if today's update already succeeded
+        type: boolean
+        default: false
+      early:
+        description: Before the final bids are out - the day's grid figures only (no bids, statistics or audit)
         type: boolean
         default: false
       early_test:
@@ -256,7 +263,7 @@ jobs:
     # The bid files for this month and the last (display-bids.yml), then their statistics, from the final
     # bids and unit dispatch the update has just copied up. Same keys and environment as the display job.
     needs: [gate, update]
-    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' && !inputs.early }}
     uses: ./.github/workflows/display-bids.yml
     with:
       months: recent
@@ -268,7 +275,7 @@ jobs:
     # Audit part A on a sample (scripts/display/audit.py): after the day's build and bid files, the last 31 days
     # and 40 random others of every region and link, and random days rebuilt from AEMO's raw tables.
     needs: [gate, update, display, bids]
-    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' }}
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && needs.update.outputs.push_rc == '0' && !inputs.early }}
     uses: ./.github/workflows/display-bids.yml
     with:
       audit: daily
