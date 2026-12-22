@@ -148,6 +148,8 @@
         return bothUntested ? "The wind build pace and weather year sliders aren't available together yet: still being checked."
           : `${which} available yet: still being checked.`;
       }
+      const beyond = SE.carbonBeyond(D, e);
+      if (beyond !== null) return SE.beyondWords(beyond, e);
       return SE.NOT_READY[set] || "These settings aren't available yet: they are still being checked.";
     }
 
@@ -178,8 +180,7 @@
         change_pct: Number(a.pct.toFixed(2)),
         basis: full ? "full model run" : "estimate",
         how_close: full ? "Our model was run in full at these settings."
-          : sure.kind === "kind" ? Ask.TEXT.sure(fmt(sure.z, 1)) : sure.kind === "overall" ? Ask.TEXT.sureOverall(fmt(sure.z, 1))
-          : sure.kind === "less" ? Ask.TEXT.lessSure(fmt(sure.z, 1)) : Ask.TEXT.sureUnknown,
+          : Ask.sureWords(sure),
         within_pct: full ? 0 : sure.z,
         no_clear_change: !full && sure.z != null && !same && Math.abs(a.pct) < sure.z,
         mix_pct: Object.fromEntries(Object.entries(mix).filter(([, v]) => v / total >= 0.005).map(([k, v]) => [k, Number((v / total * 100).toFixed(1))])),

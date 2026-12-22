@@ -236,6 +236,8 @@ def weather_wind_both(book: dict, systems: dict) -> dict:
             t["prices"].append(price)
             t["total"][k] = {str(sy["setting"]["weather"]): round(sy["objective"] / ref_total - 1, 6) for sy in by_price[price]}
             t["reported"][k] = {str(sy["setting"]["weather"]): round(sy["reported"] / ref_rep - 1, 6) for sy in by_price[price]}
+        # A price solved for one year only adds a point to that year's line; the page asks for the others.
+        t["needed"] = [p for p in t["prices"] if len(t["reported"][f"{p:g}"]) > 1]
         out[f"{cap:g}"] = t
     return out
 
@@ -461,6 +463,65 @@ def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str |
     return total * f_total, reported(book, setting, systems[which]["sums"], total) * f_rep, which
 
 
+# How far the shown cost steps beside a setting. The estimate picks the stored grid with the lowest full cost, but the
+# page shows cost without the carbon payments, which steps where the pick changes. The true shown cost lies between
+# the grids on either side of the step, so the estimate can be out by as much as the whole step. "Beside" is the
+# next grid up and down in carbon price on the slider, and any grid within STEP_TIE of the lowest full cost (the
+# pick could change with any slider there). sliders.js stepBeside is the same rule.
+STEP_TIE = 0.002
+CARBON_TOP = 517.0
+
+
+def step_beside(book: dict, systems: dict, setting: dict, leave_out: tuple | frozenset = ()) -> float:
+    """The widest gap in shown cost between the grid picked at this setting and the ones beside it, as a fraction."""
+    flat = dict(setting, carbon=0.0) if setting.get("carbon") is not None else setting
+    c = setting.get("carbon") or 0.0
+    grids = []
+    for cid, sy in systems.items():
+        if (sy["role"] != "stored" or cid in leave_out or weather_grid(sy)
+                or sy["set"] not in CANDIDATE_SETS[set_of(setting)] or not feasible(sy, setting)):
+            continue
+        a = price_sums(book, flat, sy["sums"])
+        grids.append((a, sy["sums"]["emissions_t"], reported(book, flat, sy["sums"], a)))
+    if not grids:
+        return 0.0
+    a0, e0, r0 = min(grids, key=lambda g: g[0] + c * g[1])
+    t0 = a0 + c * e0
+    beside = [r for a, e, r in grids if (a + c * e) / t0 - 1 <= STEP_TIE]
+    if setting.get("carbon") is not None:
+        up, down = (CARBON_TOP, None), (0.0, None)
+        for a, e, r in grids:
+            if e < e0 and (a - a0) / (e0 - e) < up[0]:
+                up = ((a - a0) / (e0 - e), r)
+            elif e > e0 and (a0 - a) / (e - e0) > down[0]:
+                down = ((a0 - a) / (e - e0), r)
+        beside += [r for _, r in (up, down) if r is not None]
+    return max(abs(r / r0 - 1) for r in beside)
+
+
+def kept_aside_gap(checks: dict, setting: dict) -> float | None:
+    """The widest gap to runs kept aside, for this combination and each slider with a check of its own (None: none like it)."""
+    s, new = set_of(setting), checks.get("new_levers", {})
+    need = [checks["sets"].get(s)]
+    lev = checks.get("levers", {})
+    if setting.get("tx") and abs(setting["tx"] - 1) > 1e-9:
+        need.append(lev.get("tx"))
+    if setting.get("renewables"):
+        need.append(lev.get("renewables"))
+    if setting.get("life") == "by_record":
+        need.append(lev.get("life_by_record"))
+    if setting.get("nuclear") and (setting.get("nuclear_cost") or 0) > NUCLEAR_TESTED_HIGH:
+        need.append(lev.get("nuclear_cost_high"))
+    wind, weather = setting.get("wind_cap") is not None, bool(setting.get("weather")) and str(setting["weather"]) != "2011"
+    if wind:
+        need.append(new.get("wind_cap", {}).get(s))
+    if weather:
+        need.append(new.get("weather", {}).get(s))
+    if wind and weather:
+        need.append(new.get("wind_cap+weather", {}).get(s))
+    return None if any(not v for v in need) else max(v["worst"] for v in need)
+
+
 _WC_CACHE: dict = {}
 
 
@@ -549,6 +610,8 @@ def cmd_collect(args) -> int:
         if cid in systems:
             # the plan can move a collected run between roles (a held-back run that becomes stored)
             systems[cid]["role"], systems[cid]["source"] = d["role"], d["source"]
+            if d.get("kept_aside_first"):  # tested the estimate before it was stored: cmd_check still counts it
+                systems[cid]["kept_aside_first"] = d["kept_aside_first"]
             continue
         if d["role"] == "held_back_published":
             systems[cid] = {k: d[k] for k in ("set", "role", "setting", "source")}
@@ -692,6 +755,27 @@ def cmd_check(args) -> int:
                       "under_1pct": bool(errs) and max(errs) < 0.01,
                       "shown_count": len(shown), "shown_worst": max(shown) if shown else None,
                       "page_ok": out["sets"].get("S0", {}).get("ready", False) and bool(shown) and max(shown) < 0.01}
+    # What the page says about how close it is, checked against every run kept aside to test it: those still aside, and
+    # those stored since, with their whole batch left out as it was when they were solved.
+    published = {x["system"]: x["error_reported"] for x in out["held_back_published"] if x["error_reported"] is not None}
+    aside = [(cid, frozenset()) for cid, sy in systems.items() if sy["role"] == "held_back" or cid in published]
+    first = {}
+    for cid, sy in systems.items():
+        if sy.get("kept_aside_first"):
+            first.setdefault(sy["kept_aside_first"], set()).add(cid)
+    aside += [(cid, frozenset(ids)) for ids in first.values() for cid in sorted(ids)]
+    out["closeness"] = []
+    rests = {left: {k: v for k, v in systems.items() if k not in left} for _, left in aside}
+    for cid, left in aside:
+        sy, rest = systems[cid], rests[left]
+        _, rep, which = estimate_reported(book, rest, sy["setting"])
+        gap, step = kept_aside_gap(out, sy["setting"]), step_beside(book, rest, sy["setting"])
+        said = max(gap if gap is not None else out["summary"]["shown_worst"], step)
+        err = published[cid] if cid in published else rep / sy["reported"] - 1
+        out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": err,
+                                 "step_beside": step, "said": said, "covered": abs(err) <= said + 1e-9})
+    gaps = [abs(x["error_reported"]) for x in out["closeness"]]
+    out["summary"] |= {"aside_count": len(gaps), "aside_within_1pct": sum(g < 0.01 for g in gaps), "aside_worst": max(gaps) if gaps else None}
     new_lines = [f"{ {'wind_cap': 'Wind build pace', 'weather': 'Weather year', 'wind_cap+weather': 'Both together'}[lev] }: " + "; ".join(
         f"{k} {v['count']} held back, worst {v['worst']:.3%}, {'shown' if v['ready'] else 'NOT shown'}" for k, v in sets.items())
         for lev, sets in out.get("new_levers", {}).items()]
@@ -720,6 +804,11 @@ def cmd_check(args) -> int:
                   + f". The page shows the combinations that pass: {sm['shown_count']} runs held back, worst {sm['shown_worst'] * 100:.3f}%."]
     if new_lines:
         lines += ["", "The newest sliders, judged on their own by combination (their held-back runs aren't counted above): " + ". ".join(new_lines) + "."]
+    cl = out["closeness"]
+    lines += ["", f"How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers "
+              f"{sum(x['covered'] for x in cl)} of {len(cl)} runs kept aside to test the estimate, counting those below, stored since:", "",
+              "| kept aside first, stored since | error before it was stored | step beside it | the page would have said, within |", "| --- | --- | --- | --- |"]
+    lines += [f"| {x['system']} | {x['error_reported'] * 100:+.3f}% | {x['step_beside'] * 100:.3f}% | {x['said'] * 100:.3f}% |" for x in cl if x["stored_since"]]
     text = "\n".join(lines) + "\n"
     print(text)
     if args.md:
