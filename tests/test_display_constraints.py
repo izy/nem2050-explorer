@@ -56,7 +56,10 @@ class Constraints(unittest.TestCase):
         return json.loads(self.site.get_bytes(f"constraints/{day}.json"))
 
     def test_the_names_are_allowed(self):
-        self.assertEqual(sorted(self.site.list("")), ["constraints/2010-02-01.json", "constraints/2026-11-05.json"])
+        self.assertEqual(sorted(self.site.list("")), ["constraints/2010-02-01.json", "constraints/2026-11-05.json", "constraints/words.json"])
+        words = json.loads(self.site.get_bytes("constraints/words.json"))["constraints"]
+        day = json.loads(self.site.get_bytes("constraints/2026-11-05.json"))["constraints"]
+        self.assertEqual({c[0]: words[c[0]] for c in day if any(c[1:])}, {c[0]: c[1:] for c in day if any(c[1:])}, "the newest day's words for each")
         for k in self.site.list(""):
             self.assertRegex(k, build.SITE_KEYS)
 
