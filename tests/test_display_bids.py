@@ -352,6 +352,25 @@ class Run(unittest.TestCase):
                 raw = bids_check.from_raw(con, os.path.abspath(t), f["duid"], "VIC1", "2022-06-02", False, False)
                 self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()), sl)
 
+    def test_a_load_whose_rebuilt_offers_say_gen_still_bids_to_consume(self):
+        """AEMO's reserve trader units (registered as loads) keep offers from before directions; the rebuilt files say GEN there."""
+        import duckdb
+
+        from display import bids_check
+
+        with tempfile.TemporaryDirectory() as t:
+            make_old_month(t, "2022-06", "2022-05-31")
+            for table in bids.BID_TABLES:
+                path = os.path.join(t, "parquet", table, "version=1", "month=2022-06", "data.parquet")
+                duckdb.connect().execute(f"COPY (SELECT *, 'GEN' AS DIRECTION FROM read_parquet('{path}')) TO '{path}.new' (FORMAT parquet)")
+                os.replace(path + ".new", path)
+            files, *_ = bids.build_month(t, "2022-06", "now", build.credit)
+            got = {f["duid"]: (list(f["bids"]), f["demand_response"]) for k, f in files.items() if k.startswith("bids/unit/")}
+            self.assertEqual(got, {"OLDG1": (["GEN"], False), "OLDL1": (["LOAD"], False), "OLDD1": (["GEN"], True)})
+            f, p = files["bids/unit/oldl1/2022-06.json"], files["bids/price/vic/2022-06.json"]
+            raw = bids_check.from_raw(duckdb.connect(), os.path.abspath(t), "OLDL1", "VIC1", "2022-06-02", True, False)
+            self.assertFalse(any(bids_check.compare(f, bids_check.from_file(f, p, 1), raw).values()))
+
     def test_a_two_way_unit_without_directions_is_reported(self):
         import duckdb
 
