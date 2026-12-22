@@ -67,7 +67,7 @@ export const RELEASES = [
   ["1.13.1", "2026-12-22", "Wording: output (each fuel, and charging) is AEMO's reading at the start of each 5-minute interval, and dispatch targets are for its end; no figure changed"],
   ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
-  ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out"],
+  ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1056,17 +1056,19 @@ async function yearlyRows(env, seen, { regs, dates, byDay, page, rowsPerPage, fi
 export const REVENUE_REGION_DAYS_PER_PAGE = 1;  // region-days of 5-minute rows a page holds (about 50 KB)
 export const REVENUE_ROWS_PER_PAGE = 100;       // daily or monthly rows a page holds
 const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
-const REVENUE_METHOD = "an estimate of what each fuel earned from the energy market: its output in each 5-minute interval (AEMO's measurement of each unit, "
-  + "added up by fuel) times the region's price for it. The price is the 5-minute price from 1 October 2021, and before that the average of the "
+const REVENUE_METHOD = "an estimate of what each fuel earned from the energy market: its output over each 5-minute interval (the average of AEMO's readings "
+  + "of each unit at its start and its end, added up by fuel; the reading at its start alone where the next one is missing) times the region's price for it. The price is the 5-minute price from 1 October 2021, and before that the average of the "
   + "half-hour's six 5-minute prices, which is what the market settled at. It is before contracts (which decide what many companies actually "
   + "receive), loss factors, fees and frequency-service payments, and it counts all a station generates, though the part it uses itself "
   + "(about 5 to 10% at a coal station) isn't sold. Rooftop solar isn't paid through this market, so it isn't counted";
-const REVENUE_ESTIMATE = "These are estimates: output times price. They leave out contracts, loss factors, fees and frequency-service payments, and include the power stations use themselves, which isn't sold.";
+const REVENUE_ESTIMATE = "These are estimates: average output over each 5 minutes times price. They leave out contracts, loss factors, fees and frequency-service payments, and include the power stations use themselves, which isn't sold.";
 // The price each interval's energy settled at (scripts/display/summary.py, settled).
 function settledPrices(price, day) {
   if (day >= FIVE_MINUTE_SETTLEMENT) return price;
   return price.map((_, i) => { const six = price.slice(i - (i % 6), i - (i % 6) + 6); return six.length === 6 && six.every((v) => v != null) ? sum(six) / 6 : null; });
 }
+// Average output over each interval from readings at each interval's start (scripts/display/summary.py, over_interval).
+const overInterval = (starts, after) => starts.map((a, i) => { const b = i + 1 < starts.length ? starts[i + 1] : after; return a == null || b == null ? a : (a + b) / 2; });
 function revenueDay(doc, i) {
   return { date: doc.dates[i], rev: Object.fromEntries(FUELS.map((f) => [f, doc.revenue[f][i]])), mwh: Object.fromEntries(FUELS.map((f) => [f, doc.energy_mwh[f][i]])),
     paid: doc.charging_paid[i], took: doc.charging_mwh[i], short: doc.intervals[i] < PER_DAY };
@@ -1110,10 +1112,13 @@ tool("fuel_revenue", "Estimated market revenue by fuel",
       for (const [d, r] of mine) {
         const f = await read(env, `day/${r}/${d}.json`, seen);
         if (!f || !f.output || !f.price) { lacking.push(`${d} ${REGIONS[r]}`); continue; }
+        const then = (await read(env, `day/${r}/${addDays(d, 1)}.json`, seen)) || {}, first = (v) => (v && v.length ? v[0] : null);
+        const out = Object.fromEntries(FUELS.map((k) => [k, f.output[k] ? overInterval(f.output[k], first(then.output && then.output[k])) : null]));
+        const took = f.charging ? overInterval(f.charging, first(then.charging)) : null;
         const price = settledPrices(f.price, d), earn = (mw, i) => (mw == null || price[i] == null ? null : Math.round((mw * price[i]) / 12));
         days.push({ date: d, region: REGIONS[r], intervals: price.map((p, i) => ({ interval_ending: ending(i), price: r2(p),
-          ...Object.fromEntries(FUELS.map((k) => [k, earn(f.output[k] ? f.output[k][i] : null, i)])),
-          charging_paid: f.charging && f.charging[i] != null ? earn(-f.charging[i], i) : null })) });
+          ...Object.fromEntries(FUELS.map((k) => [k, earn(out[k] ? out[k][i] : null, i)])),
+          charging_paid: took && took[i] != null ? earn(-took[i], i) : null })) });
       }
       return {
         answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, days, ...(lacking.length ? { days_without_figures: lacking } : {}) },
@@ -1131,7 +1136,7 @@ tool("fuel_revenue", "Estimated market revenue by fuel",
         rows_by: detail === "daily" ? "day" : "month", rows: y.rows },
       definitions: { ...defs, period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
         days: "days with figures in the row", revenue: "$ over the row, by fuel, and their total", share_of_revenue_pct: "each fuel's share of the total, %",
-        energy_mwh: "the energy that revenue was for, MWh", average_price_received: "revenue over energy, $/MWh; null for a fuel with less than 1 MWh",
+        energy_mwh: "the energy that revenue was for, MWh, from the same average of readings (day_on_the_grid and fuel_mix add up the readings at each interval's start, so theirs can differ slightly)", average_price_received: "revenue over energy, $/MWh; null for a fuel with less than 1 MWh",
         charging: "batteries charging and pumped hydro pumping: what they paid ($), the energy they took (MWh) and the average price ($/MWh)",
         days_lacking_unit_output: "days when AEMO's own records lack output for some intervals: the row counts the intervals it has",
         whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
@@ -1145,7 +1150,7 @@ export const EMISSION_ROWS_PER_PAGE = 240;       // daily or monthly rows a page
 const EMISSION_FIRST_DAY = "2010-12-01";
 const EMISSION_FUELS = ["coal", "gas", "other"];
 const EMISSION_ESTIMATE = "These are estimates, not measurements: each power station's output times AEMO's registered emission factor for it.";
-const EMISSION_METHOD = "an estimate, not a measurement: each unit's output as AEMO measured it, less the share a coal, gas or other fuelled station uses itself "
+const EMISSION_METHOD = "an estimate, not a measurement: each unit's output as AEMO measured it at the start of each 5 minutes, less the share a coal, gas or other fuelled station uses itself "
   + "(AEMO's 2018 planning figures; the average for its fuel where they have none), times the unit's emission factor in AEMO's registration "
   + "tables (tonnes of CO2-e per MWh sent out). Only power stations are counted: not rooftop solar, batteries, mining or gas supply, or the "
   + "emissions behind power brought in from other regions";
@@ -1203,7 +1208,7 @@ tool("emissions", "Estimated emissions",
       return {
         answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, days, ...(lacking.length ? { days_without_figures: lacking } : {}) },
         definitions: { ...defs, days: "this page's region-days (a page holds two: the whole answer runs by date, then region)",
-          intervals: "every 5-minute interval, a row each: coal, gas, other and total in tonnes of CO2-e an hour (over 12 for the tonnes in the 5 minutes); sent_out_mw, the power stations' output less what they use themselves, MW (batteries and rooftop solar left out); intensity; null where AEMO's records have no output",
+          intervals: "every 5-minute interval, a row each: coal, gas, other and total in tonnes of CO2-e an hour (over 12 for the tonnes in the 5 minutes), from the output read at the start of the interval; sent_out_mw, the power stations' output less what they use themselves, MW (batteries and rooftop solar left out); intensity; null where AEMO's records have no output",
           factors_from: "the month of AEMO's registration tables the emission factors came from",
           days_without_figures: "region-days on this page with no emissions figures on hand" },
         page: link,

@@ -43,7 +43,7 @@ PER_DAY = 288
 QED = {"2025-Q1": 27.4, "2025-Q3": 28.1, "2025-Q4": 23.4, "2026-Q1": 26.0, "2026-Q2": 27.1}
 SOURCE = ("AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: GENUNITS (CO2E_EMISSIONS_FACTOR), DUALLOC, DUDETAILSUMMARY; stations' own use: "
           "AEMO, 2018 Integrated System Plan assumptions workbook, as compiled in NEMED (UNSW)")
-METHOD = ("An estimate: each unit's measured output, every 5 minutes, less the share a coal, gas or other fuelled station uses "
+METHOD = ("An estimate: each unit's measured output, read at the start of every 5 minutes, less the share a coal, gas or other fuelled station uses "
           "itself (AEMO's 2018 planning figures; the average for its fuel where they have none), times its emission factor in AEMO's "
           "registration tables (tonnes of CO2-e per MWh sent out, the factor in force that month{early}), added up by region and "
           "fuel. Rooftop solar, batteries and power brought in from other regions aren't counted.")
