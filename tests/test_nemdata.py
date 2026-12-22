@@ -89,7 +89,7 @@ class Settings(unittest.TestCase):
     def test_live_panel_timer_and_processing_cap(self):
         self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *"]},
                          "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own")
-        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 50})
+        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 150})
 
     def test_rate_limit_for_the_data_route(self):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
