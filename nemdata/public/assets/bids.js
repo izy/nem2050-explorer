@@ -51,7 +51,9 @@
     return `${num(h, h % 1 ? 1 : 0)} hour${h === 1 ? "" : "s"}`;
   };
   const asDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") && !Number.isNaN(utc(s).getTime()) ? addDays(s, 0) : null);
-  const inGap = (m) => units && m >= units.gap[0] && m <= units.gap[1];
+  // The unit list names the gap only while its months aren't on hand; once rebuilt, it names them as rebuilt.
+  const inGap = (m) => Boolean(units && units.gap && units.gap.length && m >= units.gap[0] && m <= units.gap[1]);
+  const inRebuilt = (m) => Boolean(units && units.rebuilt && m >= units.rebuilt[0] && m <= units.rebuilt[1]);
   const sum = (a) => a.reduce((x, v) => x + v, 0);
 
   async function getJSON(path) {
@@ -422,8 +424,9 @@
     $("unit").value = `${NameCase.station(u.station) || u.duid} — ${u.duid}`;
     $("randomnote").hidden = !random;
     const [d, note] = choose(sl, asked);
-    $("datenote").textContent = note;
-    $("datenote").hidden = !note;
+    const said = [note, d && inRebuilt(d.slice(0, 7)) ? "This month's bids are rebuilt from AEMO's record of every bid and rebid." : ""].filter(Boolean).join(" ");
+    $("datenote").textContent = said;
+    $("datenote").hidden = !said;
     if (!d) { unit = sl; $("headline").textContent = "No bids are on hand for this unit yet."; return; }
     const m = d.slice(0, 7);
     const f = await getJSON(`/data/bids/unit/${sl}/${m}.json`);
@@ -511,6 +514,7 @@
   async function start() {
     key();
     units = await getJSON("/data/bids/units.json");
+    if (units.rebuilt_note) $("archive-note").textContent = units.rebuilt_note;
     list = Object.entries(units.units).map(([sl, u]) => ({ sl, duid: u.duid.toLowerCase(), label: `${NameCase.station(u.station) || u.duid} — ${u.duid}` }))
       .sort((a, b) => a.label.localeCompare(b.label));
     const dl = $("units");

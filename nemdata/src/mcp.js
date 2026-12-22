@@ -69,6 +69,7 @@ export const RELEASES = [
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
   ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes; both tools' note says the same, and intensity's definition says how it compares with AEMO's own index"],
   ["1.15.2", "2026-12-22", "Correction: a unit's or company's revenue and average prices (unit_history, rank_units) now use average output over each 5 minutes, the dispatch targets at its start and end averaged, times the price; before, the target for the end alone. unit_history's daily rows also now take off what charging or pumping cost and settle on the half-hourly price before 1 October 2021, as its monthly rows always have. From July 2020 to February 2021, monthly rows for four pumps and five batteries' charging units now count as consumption, and ten months with AEMO interventions show what was dispatched"],
+  ["1.16.0", "2026-12-23", "Bids for March 2021 to July 2024: unit_bids, unit_history, bid_stack and rank_units cover every month from July 2009. AEMO's monthly archive has no final bids for those 41 months, so they are rebuilt from its record of every bid and rebid; an answer that uses them says so in notes"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -94,7 +95,12 @@ const FUELS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
 const FUEL_KEYS_ALL = ["coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"];
 const FUEL_WORDS = "one of coal, gas, hydro (including pumped hydro's generation), wind (wind farms), solar (solar farms), battery, other (see fuel_detail), and rooftop (rooftop solar) where it's counted: the same names in every tool";
 const PER_DAY = 288;
-const BID_GAP = ["2021-03", "2024-07"];  // AEMO's archive has no final bids for these months
+// AEMO's archive has no final bids for these months: they are rebuilt from its record of every bid and rebid
+// (scripts/aemo/bidgap.py), and every answer that uses them says so.
+const REBUILT = ["2021-03", "2024-07"], isRebuilt = (m) => m >= REBUILT[0] && m <= REBUILT[1];
+const REBUILT_NOTE = "AEMO's monthly archive has no final bids for March 2021 to July 2024. For those months they are rebuilt here from AEMO's record of every bid and rebid.";
+// While the unit list on hand is from before they were built (it names the gap), a missing month says they are on the way.
+const beingRebuilt = (units, m) => Boolean(isRebuilt(m) && units && units.gap && units.gap.length);
 
 const COMMON = { "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" };
 
@@ -348,7 +354,7 @@ tool("whats_available", "What's available",
         interconnectors: Object.fromEntries(Object.entries(ix.links || {}).map(([k, v]) => [k, { from: v.from, to: v.to, first: v.first, last: v.last }])),
         known_gaps_in_aemo_records: ix.gaps || {},
         price_setter_months: se ? { first: se.months[0], newest: se.newest } : null,
-        bid_months: bs ? { first: bs.months[0], last: bs.months[bs.months.length - 1], note: "No final bids from March 2021 to July 2024 in AEMO's archive." } : null,
+        bid_months: bs ? { first: bs.months[0], last: bs.months[bs.months.length - 1], note: bs.months.includes(REBUILT[0]) ? REBUILT_NOTE : "No final bids from March 2021 to July 2024 in AEMO's archive." } : null,
         tools: TOOLS.map((t) => t.name),
         bulk: `For many files or whole years of figures, read the files directly: ${SITE_URL}/developers lists every one.`,
       },
@@ -577,7 +583,7 @@ export function spikePages(found, today, noFiles = false) {
   let cur = null;
   for (const x of found) {
     const [d, r, bound] = x, m = d.slice(0, 7);
-    const file = d === today ? `live/${r}` : m >= BID_GAP[0] && m <= BID_GAP[1] ? `day/${r}/${d}` : `${r}/${m}`;
+    const file = d === today ? `live/${r}` : isRebuilt(m) ? `day/${r}/${d}` : `${r}/${m}`;
     const cost = 100 + 20 * bound;
     if (!cur || (cur.days.length && (cur.bytes + cost > SPIKE_PAGE_BYTES || (!noFiles && !cur.files.has(file) && cur.files.size >= SPIKE_FILES_PER_PAGE)))) {
       cur = { days: [], bytes: 0, files: new Set() };
@@ -1538,7 +1544,7 @@ tool("unit_bids", "A unit's bids on a day",
   "One unit's final bids for a day as AEMO records them, at full 5-minute detail by default: the ten band prices for each trading day, and "
   + "every 5-minute interval of its maximum availability, the megawatts offered in each band and AEMO's dispatch target (hourly averages only "
   + "if asked), with the energy dispatched. Any unit that bids: coal, gas and hydro, wind farms, solar farms, batteries and loads. From July "
-  + "2009 (no final bids March 2021 to July 2024). Find unit codes with search; for a whole region's offers at once, use bid_stack.",
+  + "2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid). Find unit codes with search; for a whole region's offers at once, use bid_stack.",
   { unit: { type: "string", description: "AEMO's unit code, for example HPR1 or ER01." },
     date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." },
     detail: DETAIL_ARG },
@@ -1551,7 +1557,7 @@ tool("unit_bids", "A unit's bids on a day",
     if (!date) { const st = await read(env, "status.json", seen); date = (st && st.latest_day) || units.latest_day; }
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const m = date.slice(0, 7);
-    const gap = m >= BID_GAP[0] && m <= BID_GAP[1] ? " AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt from AEMO's record of every bid and rebid, and will be added once that is done." : "";
+    const gap = beingRebuilt(units, m) ? " AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt from AEMO's record of every bid and rebid, and will be added once that is done." : "";
     const onHand = `on hand: ${info.first} to ${info.last}${(info.missing || []).length ? `, except ${info.missing.length} month${info.missing.length === 1 ? "" : "s"}` : ""}`;
     if (m < info.first || m > info.last || (info.missing || []).includes(m)) throw new AskError(`No bids on hand for ${info.duid} in ${m} (${onHand}).${gap}`);
     const b = await read(env, `bids/unit/${sl}/${m}.json`, seen);
@@ -1594,6 +1600,7 @@ tool("unit_bids", "A unit's bids on a day",
           ? { dispatch_target_hourly: Array.from({ length: 24 }, (_, h) => { const v = tgt.slice(h * 12, h * 12 + 12).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }) }
           : { dispatch_target: tgt.map((x, i) => ({ interval_ending: ending(i), mw: x == null ? null : x })) }),
         energy_dispatched_mwh: r1(sum(tgt.filter((x) => x != null && x > 0)) / 12), energy_consumed_mwh: r1(-sum(tgt.filter((x) => x != null && x < 0)) / 12),
+        ...(isRebuilt(m) ? { notes: [REBUILT_NOTE] } : {}),
         trading_day_note: "AEMO's trading day runs from 4 am, so a calendar day uses two days' band prices: the earlier until the interval ending 04:00, the later after it." },
       definitions: {
         GEN: "offers to generate", LOAD: "bids to consume (a battery charging, pumped hydro pumping, or a load)",
@@ -1642,7 +1649,7 @@ tool("unit_history", "A unit or station over a period",
   + "paged (the first page in full, how many pages there are, and the page to ask for next). Summaries only if asked: detail: daily (energy "
   + "dispatched and consumed, hours running, at zero and consuming, average price received, estimated revenue, and how often and how much "
   + "it offered below $0) or monthly (adds capacity factor and capacity offered by price range). Any unit that bids: coal, gas and hydro, "
-  + "wind farms, solar farms, batteries and loads. From July 2009 (no final bids March 2021 to July 2024).",
+  + "wind farms, solar farms, batteries and loads. From July 2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid).",
   { unit: { type: "string", description: "AEMO's unit code, for example BARRON-1 or ER01 (or give station)." },
     station: { type: "string", description: "Optional instead of unit: part of a station's name, for every unit at that station." },
     from: { type: "string", description: "The first day (YYYY-MM-DD) or month (YYYY-MM)." },
@@ -1678,7 +1685,8 @@ tool("unit_history", "A unit or station over a period",
         return { month: m, unit: x.duid, energy_mwh: r.energy_mwh, consumed_mwh: r.consumed_mwh, ran_pct: r.ran_pct, consumed_pct: r.consumed_pct, capacity_mw: r.capacity_mw,
           capacity_factor_pct: r.capacity_factor_pct, avg_price_received: r.avg_price_received, avg_price_paid: r.avg_price_paid, revenue: r.revenue, offered_mw_by_range: r.offered_mw, company: r.company };
       });
-      return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, price_ranges: ranges, rows },
+      const rebuiltHere = rows.some((x) => isRebuilt(x.month) && x.on_hand !== false);
+      return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, price_ranges: ranges, ...(rebuiltHere ? { notes: [REBUILT_NOTE] } : {}), rows },
         definitions: { energy_mwh: "energy dispatched (dispatch target above zero, a twelfth of an hour an interval), MWh", consumed_mwh: "energy consumed (target below zero), MWh",
           ran_pct: "share of the month's intervals with a dispatch target of 1 MW or more, %", capacity_factor_pct: "energy dispatched over registered capacity for every hour of the month, %",
           avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", revenue: UNIT_REVENUE,
@@ -1695,6 +1703,7 @@ tool("unit_history", "A unit or station over a period",
     const out = mine.map(([d, x]) => {
       const b = files[`${x.slug}/${d.slice(0, 7)}`], pf = priceFiles[`${RID[x.region]}/${d.slice(0, 7)}`];
       if (!b) { notes.add(`No bids on hand for ${x.duid} in ${d.slice(0, 7)}.`); return { date: d, unit: x.duid, on_hand: false }; }
+      if (isRebuilt(d.slice(0, 7))) notes.add(REBUILT_NOTE);
       const i0 = daysBetween(b.first_day, d) * PER_DAY, prev = addDays(d, -1);
       const runsOf = (dir) => { const rs = (b.bids[dir] || {}).runs || []; const per = new Array(PER_DAY).fill(null); let cur = null, j = 0; for (let i = 0; i < i0 + PER_DAY; i += 1) { while (j < rs.length && rs[j][0] === i) { cur = rs[j][1] == null ? null : rs[j].slice(1); j += 1; } if (i >= i0) per[i - i0] = cur; } return per; };
       const dirs = Object.keys(b.bids || {});
@@ -1787,8 +1796,8 @@ tool("rank_units", "Units ranked",
   + "market revenue, average price received, or how often it ran. Every unit is listed with every figure (station, company, fuel, energy, "
   + "how often it ran, capacity, capacity factor, average price received and paid, revenue, and MW offered in each price range), paged "
   + "(the first page in full, how many pages there are, and the page to ask for next); filters for fuel and kind. Coal, gas, hydro, wind "
-  + "farms, solar farms, batteries and loads are all included. From July 2009 (AEMO's monthly archive has no final bids for March 2021 to "
-  + "July 2024); the newest month so far is included.",
+  + "farms, solar farms, batteries and loads are all included. From July 2009 (March 2021 to July 2024 rebuilt "
+  + "from AEMO's record of every bid and rebid); the newest month so far is included.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     month: { type: "string", description: "Optional: one month, YYYY-MM (or use from and to). Defaults to the newest on hand." },
     from: { type: "string", description: "Optional: the first month, YYYY-MM." },
@@ -1809,7 +1818,7 @@ tool("rank_units", "Units ranked",
     const asked = monthsFrom(m0, m1);
     if (asked.length > RANK_MONTHS) throw new AskError(`A ranking adds up at most ${RANK_MONTHS} months in one answer: ask for a year or less (for example from 2025-01 to 2025-12).`);
     const months = asked.filter((m) => on.includes(m));
-    const inGap = asked.filter((m) => !on.includes(m) && m >= BID_GAP[0] && m <= BID_GAP[1]);
+    const inGap = asked.filter((m) => !on.includes(m) && isRebuilt(m));
     if (!months.length) throw new AskError(inGap.length ? `AEMO's monthly archive has no final bids for March 2021 to July 2024, so there are no unit figures for ${m0}${m1 !== m0 ? ` to ${m1}` : ""}.`
       : `No unit figures for ${m0}${m1 !== m0 ? ` to ${m1}` : ""}: they run from July 2009 to ${newest || "the newest month"}.`);
     const regs = regionList(args.region);
@@ -1843,6 +1852,7 @@ tool("rank_units", "Units ranked",
     const mine = rows.slice((page - 1) * RANK_ROWS_PER_PAGE, page * RANK_ROWS_PER_PAGE).map((r) => ({ rank: r.rank, ...r }));
     const notes = [];
     if (inGap.length) notes.push(`AEMO's monthly archive has no final bids for March 2021 to July 2024, so ${inGap.length === 1 ? inGap[0] : `${inGap.length} of the months asked`} ${inGap.length === 1 ? "isn't" : "aren't"} counted.`);
+    if (months.some(isRebuilt)) notes.push(REBUILT_NOTE);
     const part = covers.filter((c) => c.dispatch_to && c.dispatch_to < `${monthAfter(c.month)}-01T00:00`);
     if (part.length) notes.push(`${part.map((c) => c.month).join(", ")} so far: to ${part.map((c) => c.dispatch_to.replace("T", " ")).join(", ")} (NEM time).`);
     return {
@@ -1864,7 +1874,7 @@ tool("rank_units", "Units ranked",
         revenue: UNIT_REVENUE,
         offered_mw_by_range: "average MW offered to generate in each price range (price_ranges, in order) over every interval counted, up to the maximum availability, cheapest first; none offered counts as zero",
         mw_offered_below_zero: "average MW offered below $0", share_offered_below_zero_pct: "share of the MW offered that was offered below $0, %",
-        price_ranges: "the price ranges of offered_mw_by_range, in order", notes: "what the months counted leave out",
+        price_ranges: "the price ranges of offered_mw_by_range, in order", notes: "what the months counted leave out, and any rebuilt from AEMO's bid revisions",
       },
       words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.",
       page: `${SITE_URL}/bids`,
@@ -1922,7 +1932,7 @@ tool("bid_stack", "A region's bid stack",
   + "target, the regional price and the fuel that set it. Every unit that bids is in it: coal, gas and hydro, wind farms, solar farms, "
   + "batteries and loads. Long answers are paged (the first page in full, how many pages there are, and the page to ask for next); hourly "
   + "averages or groups by fuel or price step only if asked. AEMO publishes each unit's dispatch target, not which band was dispatched: "
-  + "the dispatched MW fill a unit's offers cheapest first up to its target. Every day with final bids: July 2009 to February 2021, and August 2024 on (AEMO's archive lacks the final bids for March 2021 to July 2024).",
+  + "the dispatched MW fill a unit's offers cheapest first up to its target. Every day from July 2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid).",
   { region: REGION_ARG,
     date: { type: "string", description: "The day, YYYY-MM-DD (NEM time). Defaults to the newest complete day." },
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time (intervals ending after it). Defaults to 00:00." },
@@ -1941,8 +1951,8 @@ tool("bid_stack", "A region's bid stack",
     const st = await read(env, `bids/stack/${reg}/${date}.json`, seen);
     if (!st) {
       const m = date.slice(0, 7);
-      if (m >= BID_GAP[0] && m <= BID_GAP[1]) throw new AskError(`No bid stack yet for ${date}: AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024, so they are being rebuilt from AEMO's record of every bid and rebid. These days' bid stacks will be added once that is done; until then, who_set_the_price covers them.`);
-      throw new AskError(`No bid stack on hand for ${REGIONS[reg]} on ${date}. bid_stack covers every day with final bids: July 2009 to February 2021, and August 2024 to the newest complete day.`);
+      if (beingRebuilt(await read(env, "bids/units.json", seen), m)) throw new AskError(`No bid stack yet for ${date}: AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024, so they are being rebuilt from AEMO's record of every bid and rebid. These days' bid stacks will be added once that is done; until then, who_set_the_price covers them.`);
+      throw new AskError(`No bid stack on hand for ${REGIONS[reg]} on ${date}. bid_stack covers every day from July 2009 to the newest complete day.`);
     }
     const set = await read(env, `setters/day/${reg}/${date.slice(0, 7)}.json`, seen);
     const codes = set && set.days ? set.days[date] : null;
@@ -2011,7 +2021,7 @@ tool("bid_stack", "A region's bid stack",
         [hr ? "hours_in_window" : "intervals_in_window"]: slots.length, [hr ? "hours_on_page" : "intervals_on_page"]: out.length,
         offer_columns: group ? [...gcols, "mw_offered", "mw_available", "mw_dispatched", "units"] : ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"],
         ...(group ? {} : { units: unitInfo }),
-        ...(setNote && !hr ? { notes: [setNote] } : {}),
+        ...((() => { const n = [...(isRebuilt(date.slice(0, 7)) ? [REBUILT_NOTE] : []), ...(setNote && !hr ? [setNote] : [])]; return n.length ? { notes: n } : {}; })()),
         ...(hr ? {} : (() => { const k = setterKinds(out.flatMap((row) => (Array.isArray(row.price_set_by) ? row.price_set_by : []))); return Object.keys(k).length ? { setter_kinds: k } : {}; })()),
         [hr ? "hours" : "intervals"]: out },
       definitions: {
