@@ -56,7 +56,11 @@ LAG_BEFORE_5MS, LAG_5MS = 60, 20       # seconds before an interval starts (meas
 TS = "%Y/%m/%d %H:%M:%S"
 SLOW_MIN_BYTES, SLOW_BYTES_PER_SECOND = 50_000_000, 500_000   # a file this big arriving slower than this: stop
 PASS_PCT = 99.0                        # validate: share of AEMO's final rows the rebuild must reproduce exactly
-MISSING_MAX_PCT = 0.01                 # gap: rows whose offer could not be found, at most this share
+# Gap months: rows no offer was found for, at most this share of the 5-minute rows and of the daily rows; they are left out
+# and listed by unit. Most are the hours before a unit's first offer in a service: on 3 May 2021 MSTUART3's first offers in
+# six services were lodged at 10:02 am for a trading day that starts at 4 am, which leaves 73 intervals a service. One unit
+# missing for more than about a week, or a file cut short, goes past this and stops the run.
+MISSING_MAX_PCT = 0.2
 BANDS = [f"BANDAVAIL{i}" for i in range(1, 11)]
 PRICES = [f"PRICEBAND{i}" for i in range(1, 11)]
 
@@ -566,6 +570,11 @@ def _not_on_file(con, aemo_rows: int, identical: int) -> dict:
     n = sum(c for _, c in rows)
     return {"offer_not_on_file": n, "offer_not_on_file_pct": round(100 * n / max(1, aemo_rows), 3),
             "offer_not_on_file_units": dict(rows[:20]), "identical_pct_of_offers_on_file": round(100 * identical / max(1, aemo_rows - n), 3)}
+
+
+def too_many_missing(rebuilt: dict) -> bool:
+    """Whether a rebuilt month (build_finals) has more rows with no offer found than MISSING_MAX_PCT allows."""
+    return max(rebuilt["per_missing_pct"], rebuilt["day_missing_pct"]) > MISSING_MAX_PCT
 
 
 def compare_finals(con, from_day: date | None = None) -> dict:
