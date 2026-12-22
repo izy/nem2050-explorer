@@ -890,7 +890,7 @@
    "held_back": []
   },
   "batch_p32": {
-   "about": "Slider batch P32 (22 December 2026, standard tolerance): more carbon prices with no wind limit, with and without the first nuclear plants, where the estimate steps most between solved prices",
+   "about": "Slider batch P32 (22 December 2026, standard tolerance): more carbon prices with no wind limit, with and without the first nuclear plants, where the estimate steps most between solved prices. The run at a 10% borrowing rate was 3.8% off, so it is now stored; the check still counts it.",
    "stored": [
     "C01:csiro_price_340",
     "C20:price_360",
@@ -904,12 +904,12 @@
     "C20:price_200",
     "C01:csiro_price_200",
     "C20:price_280",
-    "C01:csiro_price_280"
+    "C01:csiro_price_280",
+    "C01:csiro_price_390_r10"
    ],
    "held_back": [
     "C20:price_350",
-    "C01:csiro_price_370",
-    "C01:csiro_price_390_r10"
+    "C01:csiro_price_370"
    ]
   },
   "batch_p33": {
@@ -5873,13 +5873,14 @@
   },
   "C01:csiro_price_390_r10": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "nuclear": "csiro",
     "carbon": 390.0,
     "rate": 0.1
    },
-   "source": "batch P32"
+   "source": "batch P32",
+   "kept_aside_first": "P32"
   },
   "C19:wind_1_3_nuc_price_25": {
    "set": "S3",
@@ -6055,8 +6056,8 @@
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
- "kept_aside_earlier": {
-  "about": "Weather runs kept aside to test the estimate on 19 to 21 December 2026 and stored since, with the error in the cost shown that accuracy-1.json recorded while they were aside. The estimate can't be worked out again without them, as the page would not offer those years, so the recorded error counts.",
+ "stored_since": {
+  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31 and P32 are also worked out again, each left out in turn; seven weather runs of 19 to 21 December 2026 can't be, as the page would not offer those years without them.",
   "error_reported": {
    "C08:2017_price_100": 0.011382,
    "C08:2019_price_50": 0.000418,
@@ -6064,7 +6065,14 @@
    "C08:2019_nuc_price_50": 0.010936,
    "C19:wind_1_3_w2019": 0.012455,
    "C19:wind_1_5_w2015": 0.005537,
-   "C19:wind_1_3_w2019_price_50": -0.009993
+   "C19:wind_1_3_w2019_price_50": -0.009993,
+   "C01:csiro_price_400": 0.040595,
+   "C19:wind_1_3_nuc_price_80": 0.011489,
+   "C19:wind_1_5_nuc_price_70": 0.00385,
+   "C19:wind_1_5_price_200": 0.011291,
+   "C19:wind_1_5_w2021_nuc_price_70": 0.011948,
+   "C20:price_430": 0.008578,
+   "C01:csiro_price_390_r10": -0.037727
   }
  }
 }

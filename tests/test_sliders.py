@@ -153,14 +153,16 @@ class Estimator(unittest.TestCase):
         self.assertEqual({x["system"] for x in acc["closeness"]}, aside)
         self.assertEqual([x["system"] for x in acc["closeness"] if not x["covered"]], [])
         self.assertGreaterEqual(sum(x["stored_since"] for x in acc["closeness"]), 6)
-        earlier = acc["kept_aside_earlier"]  # seven weather runs, stored since: they count, with the error recorded then
-        self.assertEqual(len(earlier), 7)
-        self.assertTrue(all(self.systems[k]["role"] == "stored" for k in earlier))
-        gaps = [abs(x["error_reported"]) for x in acc["closeness"]] + [abs(e) for e in earlier.values()]
+        since = acc["stored_since"]  # every run stored since it was kept aside counts, with the error recorded then
+        self.assertTrue(all(self.systems[k]["role"] == "stored" for k in since))
+        self.assertLessEqual({k for k, v in self.systems.items() if v.get("kept_aside_first")}, set(since))
+        self.assertGreaterEqual(len(since), 14)
+        gaps = [abs(x["error_reported"]) for x in acc["closeness"] if not x["stored_since"]] + [abs(e) for e in since.values()]
         self.assertEqual((acc["summary"]["aside_count"], acc["summary"]["aside_within_1pct"], acc["summary"]["aside_worst"]),
                          (len(gaps), sum(g < 0.01 for g in gaps), max(gaps)))
         rng = random.Random(5)
-        settings = [random_setting(rng) for _ in range(120)] + [{}, {"nuclear": "csiro", "carbon": 350.0}, {"carbon": 420.0, "wind_cap": 36000.0}]
+        settings = [random_setting(rng) for _ in range(120)] + [{}, {"nuclear": "csiro", "carbon": 350.0}, {"carbon": 420.0, "wind_cap": 36000.0},
+                                                                      {"carbon": 390.0, "nuclear": "csiro", "rate": 0.09}, {"carbon": 300.0, "gas": 13.0}]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
               "console.log(JSON.stringify(S.map((s) => [api.stepBeside(D, s), api.closeness(D, s)])));")
         out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),

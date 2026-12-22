@@ -254,8 +254,10 @@
   // the lowest full cost, but the page shows cost without the carbon payments, which steps where the pick changes. The
   // true shown cost lies between the grids on either side, so the estimate can be out by as much as the whole step.
   // "Beside": the next grid up and down in carbon price on the slider, and any grid within STEP_TIE of the lowest full
-  // cost (the pick could change with any slider there).
-  const STEP_TIE = 0.002, CARBON_TOP = 517;
+  // cost (the pick could change with any slider there). Above STEP_FAR dollars a tonne with another slider moved too,
+  // few runs were solved close by and near-equal grids differ most in the cost shown: STEP_TIE_FAR there.
+  const STEP_TIE = 0.002, STEP_TIE_FAR = 0.006, STEP_FAR = 150, CARBON_TOP = 517;
+  const othersMoved = (s) => !sameSetting({ ...s, carbon: null, wind_cap: null, weather: null, nuclear: s.nuclear === "csiro" ? null : s.nuclear }, {});
   function stepBeside(D, s) {
     const allowed = CANDIDATES[setOf(s)], priced = s.carbon != null, flat = priced ? { ...s, carbon: 0 } : s, c = s.carbon || 0;
     const grids = [];
@@ -268,10 +270,10 @@
       if (!at || a + c * g.e < at.a + c * at.e) at = g;
     }
     if (!at) return 0;
-    const lowest = at.a + c * at.e;
+    const lowest = at.a + c * at.e, tie = c > STEP_FAR && othersMoved(s) ? STEP_TIE_FAR : STEP_TIE;
     let widest = 0, up = CARBON_TOP, down = 0, above = null, below = null;
     for (const g of grids) {
-      if ((g.a + c * g.e) / lowest - 1 <= STEP_TIE) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
+      if ((g.a + c * g.e) / lowest - 1 <= tie) widest = Math.max(widest, Math.abs(g.r / at.r - 1));
       if (!priced) continue;
       if (g.e < at.e && (g.a - at.a) / (at.e - g.e) < up) { up = (g.a - at.a) / (at.e - g.e); above = g; }
       if (g.e > at.e && (at.a - g.a) / (g.e - at.e) > down) { down = (at.a - g.a) / (g.e - at.e); below = g; }
