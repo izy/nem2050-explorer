@@ -795,7 +795,7 @@ class Mcp(unittest.TestCase):
     def test_a_unit_over_a_period_in_daily_and_monthly_summaries(self):
         r = self.c["uh_daily"]["answer"]["rows"][1]
         self.assertEqual((r["date"], r["energy_mwh"], r["consumed_mwh"], r["hours_running"], r["hours_consuming"], r["hours_at_zero"]), ("2026-12-17", 60, 30, 1, 1, 22))
-        self.assertEqual((r["avg_price_received"], r["revenue"]), (100, 6000))
+        self.assertEqual((r["avg_price_received"], r["revenue"]), (100, 3000), "60 MWh sold and 30 bought at $100, as in the monthly statistics")
         self.assertEqual((r["intervals_offering_below_zero"], r["share_offered_below_zero_pct"]), (72, 15), "60 MW below $0 until 6 am, of 100 MW available")
         st = self.c["uh_station"]["answer"]
         self.assertEqual((st["station"], list(st["units"]), [x["unit"] for x in st["rows"]]), ("Hornsdale Power Reserve", ["HPR1"], ["HPR1"]))

@@ -2,6 +2,24 @@
   "note": "The data site's corrections, newest first. Written by hand when a fix goes live; nemdata/public/corrections.html is written from this file by scripts/display/corrections.py. How a fix reaches every copy (the data generation, at most a minute; browsers five minutes) and the checks on long periods are in the operations repo's runbook (Corrections process).",
   "corrections": [
     {
+      "date": "2026-12-22",
+      "page": "Units and companies, A unit's bids, AI connection",
+      "what": "What a unit or company earned, and its average price, now use its average output across each 5 minutes. Of the monthly figures above $200,000, 87% moved by less than 0.5% and 1% by more than 5%. Batteries moved most: 14% by more than 5%.",
+      "why": "AEMO's dispatch target is for the end of each 5 minutes. It was counted as the output for all of it."
+    },
+    {
+      "date": "2026-12-22",
+      "page": "Units and companies, AI connection",
+      "what": "From July 2020 to February 2021, four pumps and the charging side of five batteries now count as using power, not sending it out. In ten months with AEMO interventions, unit figures now show what was actually dispatched.",
+      "why": "These months weren't added up again after the bid records behind them were corrected."
+    },
+    {
+      "date": "2026-12-22",
+      "page": "AI connection",
+      "what": "A unit's daily revenue now takes off what it paid for power to charge or pump, and uses the half-hourly price before October 2021, so the days add up to the month.",
+      "why": "The daily figures left out the cost of charging, and used 5-minute prices when energy was still paid for by the half-hour."
+    },
+    {
       "date": "2026-12-19",
       "page": "Prices, Make a chart",
       "what": "Weighted prices before October 2021 now weight each 5-minute price by its demand, as the AER does. Most months moved by less than 0.1%; the most, by 1%.",

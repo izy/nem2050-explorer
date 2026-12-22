@@ -119,6 +119,7 @@ def compare(f: dict, file_day: dict, raw: dict) -> dict[str, int]:
         d = "LOAD" if not raw.get("has_dir", True) and d == "GEN" and f["type"] == "LOAD" else d
         raw_dirs.setdefault(t, {})[d] = (mx, bands_, prices_)
     rev_file = rev_raw = 0.0
+    last_file = last_raw = None
     for t, row in file_day.items():
         got, want = row["dirs"], raw_dirs.get(t, {})
         if set(got) != set(want):
@@ -138,17 +139,20 @@ def compare(f: dict, file_day: dict, raw: dict) -> dict[str, int]:
         rp_ = raw["price"].get(t)
         if (rp_ is None) != (row["price"] is None) or (rp_ is not None and abs(row["price"] - rp_) > TOL["price"]):
             bad["price"] += 1
-        # Running revenue: target times the price that settled it (the half-hourly trading price before
-        # October 2021), energy only, a twelfth of an hour each.
+        # Running revenue: the average of the targets at the interval's start and end (its own alone for the first)
+        # times the price that settled it (the half-hourly trading price before October 2021), energy only, a
+        # twelfth of an hour each.
         half = (datetime.fromisoformat(t) - timedelta(minutes=5)).replace(second=0)
         half_end = half + timedelta(minutes=30 - half.minute % 30)
         raw_settle = raw["tp"].get(half_end.strftime("%Y-%m-%d %H:%M")) if raw["tp"] else rp_
         file_settle = row["tp"] if row["tp"] is not None else row["price"]
         if rt is not None and raw_settle is not None:
             # as published: targets to a tenth of a MW, prices to the cent
-            rev_raw += round(sign * rt, 1) * round(raw_settle, 2) / 12
+            now_raw = round(sign * rt, 1)
+            rev_raw += ((now_raw if last_raw is None else last_raw) + now_raw) / 2 * round(raw_settle, 2) / 12
         if row["target"] is not None and file_settle is not None:
-            rev_file += row["target"] * file_settle / 12
+            rev_file += ((row["target"] if last_file is None else last_file) + row["target"]) / 2 * file_settle / 12
+        last_raw, last_file = None if rt is None else round(sign * rt, 1), row["target"]
     if abs(rev_file - rev_raw) > 0.01:
         bad["revenue"] += 1
     return bad
