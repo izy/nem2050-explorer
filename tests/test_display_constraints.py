@@ -78,6 +78,31 @@ class Constraints(unittest.TestCase):
                                  ("F_I+NIL_RREG", "NEM raise regulation requirement"), ("OLD_ONE", "A limit no longer listed")})
         self.assertEqual([m["constraints_without_words"] for m in self.rec["months"]], [0, 0], "an older table is read for a limit the newest no longer lists")
 
+    def test_each_table_is_looked_in_once(self):
+        """AEMO's monthly table has only what was added or changed that month: older ones are read for the rest, and not again."""
+        import duckdb
+
+        with tempfile.TemporaryDirectory() as t:
+            raw, site = os.path.join(t, "raw"), r2.LocalBucket(os.path.join(t, "site"))
+            make(raw)
+            defs = lambda snap, cid, text: (os.makedirs(os.path.join(raw, "parquet", "GENCONDATA", "version=1", f"snapshot={snap}"), exist_ok=True), duckdb.connect().execute(  # noqa: E731
+                f"COPY (SELECT '{cid}' AS GENCONID, TIMESTAMP '2015-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO, '{text}' AS DESCRIPTION, NULL AS LIMITTYPE, NULL AS REASON) TO "
+                f"'{os.path.join(raw, 'parquet', 'GENCONDATA', 'version=1', f'snapshot={snap}', 'data.parquet')}' (FORMAT parquet)"))
+            for f in ("snapshot=2009-07",):
+                os.remove(os.path.join(raw, "parquet", "GENCONDATA", "version=1", f, "data.parquet"))
+            defs("2009-07", "SOMETHING_ELSE", "x"), defs("2015-01", "OLD_ONE", "A limit from 2015")
+            run = lambda: constraints.run(r2.LocalBucket(raw), site, os.path.join(t, "store"), os.path.join(t, "out"), ["2026-11"])  # noqa: E731
+            words = lambda: json.loads(site.get_bytes("constraints/words.json"))  # noqa: E731
+            old = lambda: next(c for c in json.loads(site.get_bytes("constraints/2026-11-05.json"))["constraints"] if c[0] == "OLD_ONE")  # noqa: E731
+            self.assertEqual((run()["tables_read"], old()[1], words()["not_found"]), (2, "A limit from 2015", []), "newest first, no further than it has to")
+            self.assertEqual((run()["tables_read"], old()[1]), (1, "A limit from 2015"), "kept from the build before")
+            site.put_bytes("constraints/words.json", b"{}")
+            os.remove(os.path.join(raw, "parquet", "GENCONDATA", "version=1", "snapshot=2015-01", "data.parquet"))
+            self.assertEqual((run()["tables_read"], old()[1], words()["not_found"]), (2, None, ["OLD_ONE"]))
+            self.assertEqual((run()["tables_read"], words()["not_found"]), (1, ["OLD_ONE"]), "not looked for again until there is a newer table")
+            defs("2026-12", "OLD_ONE", "Described at last")
+            self.assertEqual((run()["tables_read"], old()[1], words()["not_found"]), (1, "Described at last", []))
+
     def test_an_older_layout(self):
         d = self.doc("2010-02-01")
         self.assertEqual((d["constraints"], d["intervals"][0]), ([["OLD_ONE", "A limit no longer listed", None, None]], [[0, 3.0, 7.0]]))
