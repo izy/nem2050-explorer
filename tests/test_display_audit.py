@@ -285,18 +285,20 @@ class LongPeriods(unittest.TestCase):
             whole = dict(audit.expected_range(prices, frm, to, self.latest))
             whole.update(days=days, weighted=self.summary.js_round(we / e / 100, 2), average=self.summary.js_round(a / days / 100, 2))
             self.assertIsNotNone(part)
-            return {"answer": {"rows_by": "month", "whole_period": whole}}
+            return {"answer": {"rows_by": "month", "whole_period": [whole]}}
         with ThreadPoolExecutor(4) as pool:
             ok = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp", ask=server, per_region=4)
             self.assertTrue(ok["pass"], ok)
             self.assertEqual(len(ok["periods"]), 4)
             off = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp",
-                                    ask=lambda *a: {"answer": {"whole_period": {**server(*a)["answer"]["whole_period"], "weighted": 1.0}}}, per_region=2)
+                                    ask=lambda *a: {"answer": {"whole_period": [{**server(*a)["answer"]["whole_period"][0], "weighted": 1.0}]}}, per_region=2)
             self.assertFalse(off["pass"])
             self.assertEqual(off["differing"][0][3], ["weighted"], "the fields named, never the figures")
             down = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp",
                                      ask=lambda *a: (_ for _ in ()).throw(OSError("unreachable")), per_region=1)
             self.assertFalse(down["pass"])
+            without = audit.long_ranges(self.site, self.latest, random.Random(3), pool, "https://x/mcp", ask=lambda *a: {"answer": {"days": []}}, per_region=1)
+            self.assertEqual((without["pass"], without["periods"], without["differing"][0][3]), (False, [], "the answer had no figures for the whole period"))
 
 
 class Aer(unittest.TestCase):
