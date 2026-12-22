@@ -238,6 +238,34 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   out.earlier = { runs, held: [1, 2, 3, 4, 5].map((d) => [n(d, "nsw"), n(d, "sa"), n(d, "sa", "satellite")]), first: day(1).measurement.nsw.slice(0, 2), state: st.earlier, health: (await C.collectHealth({ SITE: B })).rooftop.earlier, left: B.m.has("_collect/rooftop-week.zip") || B.raw.has("_collect/rooftop-week.zip"), asked: runs.flat() };
 }
 {
+  // Faults in the extra steps. Each time the run's own readings and status must be saved, before the step and after it.
+  const go = async (B, state, i, first = T0) => { const now = first + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: {} }))); B.puts.length = 0;
+    const st = await C.collect({ SITE: B }, now, async (url, init) => { calls.push([url, B.puts.includes("_collect/status.json"), B.puts.includes("_collect/day/2026-12-18.json")]); return nemweb(state, [])(url, init); }, nopause); return { st, calls }; };
+  const junk = btoa("this is not a zip file, but it is long enough to be looked at as one"), faults = {}, keep = { ...job.files };
+  // A damaged weekly bundle: three tries, then left out.
+  { job.files["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"] = junk;
+    const B = bucket({ "_collect/status.json": { ...quiet(T0), earlier: { from: "2026-12-01", until: "2026-12-02T00:30", waiting: 48, first: "2026-12-01T00:30", queue: [], weeks: [], bundles: [["2026-11-26", "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"]], skip: [], looked: new Date(T0).toISOString() } } });
+    const runs = []; for (let i = 0; i < 7; i += 1) { const { st, calls } = await go(B, {}, i); runs.push({ open: st.earlier.open, saved: JSON.parse(B.m.get("_collect/status.json")).checked_at === new Date(T0 + i * 300e3).toISOString().replace(".000", ""), error: st.extra_error, week: calls.filter(([u]) => u.includes("20261126")) }); }
+    const h = (await C.collectHealth({ SITE: B })); faults.bundle = { runs, left_out: h.rooftop.earlier && h.rooftop.earlier.left_out, error: h.extra_error, day: !!B.m.get("_collect/day/2026-12-18.json") }; }
+  Object.assign(job.files, keep);
+  // A damaged half-hour file: the satellite one stands in.
+  { const f = "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261218090000_0000000555426092.zip"; job.files[f] = junk;
+    const names = Object.keys(job.files).filter((k) => /20261218\d{6}_\d+\.zip$/.test(k) && k.includes("ROOFTOP")), B = bucket({ "_collect/status.json": { ...quiet(T0), roof: { since: "2026-12-18T08:30" } } });
+    for (let i = 0; i < 4; i += 1) await go(B, { roof: () => names.join(" ") }, i);
+    const d = JSON.parse(B.m.get("_collect/rooftop/2026-12-18.json")); faults.half = [d.measurement.nsw[16], d.satellite.nsw[16], (await C.collectHealth({ SITE: B })).unreadable !== null]; }
+  Object.assign(job.files, keep);
+  // A step that throws (the bucket fails it): the steps after it still run.
+  { const B = bucket({ "_collect/status.json": { roof: { since: "2099" }, earlier: { waiting: 0 }, notices: { last: 147530, queue: [[147531, "NEMITWEB1_MKTNOTICE_20261218.R147531"]] } } }), get = B.get.bind(B), put = B.put.bind(B);
+    B.put = async (k, v, o) => { if (k.includes("notices/")) throw new Error("the bucket said no"); return put(k, v, o); };
+    await go(B, {}, 1); const again = await go(B, {}, 2); faults.step = [again.st.extra_error, again.st.note, JSON.parse(B.m.get("_collect/status.json")).last.scada.interval]; }
+  // A damaged unit output file: the run is saved, and the file is given up after three tries.
+  { const f = job.s; job.files[f] = junk; const B = bucket({ "_collect/status.json": quiet(T0) }), asked = [];
+    for (let i = 0; i < 6; i += 1) { const { st, calls } = await go(B, {}, i); asked.push(calls.filter(([u]) => u.endsWith(f)).length); faults.scada = [st.last.dispatch.interval, st.unreadable !== null]; }
+    faults.asked = asked; }
+  Object.assign(job.files, keep);
+  out.faults = faults;
+}
+{
   // The dispatch file handed over by the panel: read from the bucket, not asked for again; a different one is asked for.
   const files = { "live/status.json": live(T0 - 40e3), "_collect/status.json": quiet(T0) };
   const go = async (name) => { const B = bucket(files), calls = []; await B.put(L.HANDOVER, bytes(job.files[job.d]).buffer, { customMetadata: { name } }); const st = await C.collect({ SITE: B }, T0, nemweb({}, calls), nopause); return { calls: calls.map((c) => c[0]), kept: B.m.has(C.keyFor("dispatch", "2026-12-18T09:05")), note: st.note }; };
@@ -438,6 +466,18 @@ class Collectors(unittest.TestCase):
         self.assertEqual((e["state"]["waiting"], e["state"]["first"], e["health"]["weeks"]), (2, "2026-12-04T23:30", ["2026-11-26", "2026-12-03"]))
         self.assertFalse(e["left"], "the bundle isn't kept once read")
 
+    def test_a_fault_in_an_extra_step_never_loses_the_run(self):
+        f = self.r["faults"]
+        b = f["bundle"]
+        self.assertTrue(all(r["saved"] for r in b["runs"]) and b["day"], "status saved every run")
+        self.assertEqual([r.get("open") and r["open"][2] for r in b["runs"]], [None, 0, 1, 2, 3, None, None], "the try is noted before the part is read")
+        self.assertEqual((b["left_out"], b["error"]["step"]), (["2026-11-26"], "rooftop solar, earlier days"), "left out after three, and said")
+        asked = [w for r in b["runs"] for w in r["week"]]
+        self.assertEqual([w[1] for w in asked], [True], "asked for once, after the run's status was saved")
+        self.assertEqual(f["half"], [None, 700.5, True], "the satellite estimate stands in for a file that can't be read")
+        self.assertEqual((f["step"][0]["step"], f["step"][1:]), ("notices", [None, "2026-12-18T09:05"]))
+        self.assertEqual((f["scada"], f["asked"]), (["2026-12-18T09:05", True], [1, 1, 1, 0, 0, 0]), "the dispatch file is kept all the same, and the damaged one given up after three tries")
+
     def test_the_panels_dispatch_file_isnt_asked_for_twice(self):
         same, other, full = self.r["handed"]
         self.assertFalse([c for c in same["calls"] if "DISPATCHIS_2" in c])
@@ -464,7 +504,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):

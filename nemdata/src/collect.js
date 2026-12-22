@@ -54,7 +54,7 @@ export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 24, ROOF_LOOKS 
 export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the first whole day kept
 // Before that, back to the first day AEMO's monthly archive doesn't have: from AEMO's weekly bundles, and until a week's is out,
 // from the half-hour files still in its folder.
-export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 48;   // hours; half hours queued from a listing; files of a bundle read in one run
+export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 12, TRIES = 3;   // hours; half hours queued from a listing; files of a bundle read in one run; tries at a file or a part of a bundle
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -183,19 +183,26 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   const whole = async (k) => { try { return await read(k); } catch { return null; } };   // a damaged day file counts as none, and is made again
   const st = Object.assign(fresh(), (await read(`${PREFIX}status.json`)) || {});
   st.checked_at = iso(now); st.started_at = st.started_at || iso(now); st.requests = []; st.note = null;
-  // Every run ends here: what it read goes into the day files, with some of any backlog, and then its status is saved. A fault
-  // in the day files is noted and the readings stay in their own files, to be put in by a later run.
+  // What a run read goes into the day files, with some of any backlog, and its status is saved: once the 5-minute readings are in,
+  // before anything else is tried, and again at the end. A fault in the day files is noted and the readings stay in their own files,
+  // to be put in by a later run.
   const got = [];
-  let running = false;
-  const done = async (note = null) => {
-    st.note = note;
-    if (running) {
+  let running = false, gathered = false;
+  const save = async () => {
+    if (running && !gathered) {
+      gathered = true;
       try { await gatherUp(S, st, got, whole, write, iso(now)); st.gather_error = null; }
       catch (e) { st.gather_error = String((e && e.message) || e); }
     }
     await write(`${PREFIX}status.json`, st);
-    return st;
   };
+  const done = async (note = null) => { st.note = note; await save(); return st; };
+  // The rest (rooftop solar, notices, the morning's files, earlier days) can fail without losing the run: what went wrong is noted.
+  const extra = async (step, run) => {
+    try { return await run(); } catch (e) { st.extra_error = { step, error: String((e && e.message) || e).slice(0, 200), at: iso(now) }; return true; }
+  };
+  // What a file holds, or null if it can't be read (damaged, or not what its name says).
+  const readable = async (read_) => { try { return await read_(); } catch (e) { st.unreadable = { error: String((e && e.message) || e).slice(0, 200), at: iso(now) }; return null; } };
 
   if (await S.head(`${PREFIX}off.json`)) return done("switched off");
   if (st.stopped && Date.parse(st.stopped.at) >= Date.parse(RESUME_AFTER)) return done("stopped after a refusal from AEMO");
@@ -224,6 +231,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (REFUSED.has(res.status)) st.stopped = { at: iso(now), what, status: res.status };
     return body;
   };
+  const givenUp = (name) => (st.bad || {})[name] >= TRIES;   // a file that couldn't be read, TRIES times
   // The panel's own copy of a dispatch file, if that is the file wanted.
   const handed = async (name) => {
     try { const o = await S.get(HANDOVER); return o && o.customMetadata && o.customMetadata.name === name ? await o.arrayBuffer() : null; } catch { return null; }
@@ -239,7 +247,8 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   const take = async (kind, name) => {
     const body = (kind === "dispatch" ? await handed(name) : null) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
     if (!body) return false;
-    const text = await unzipFirst(body), d = kind === "dispatch" ? readAll(text) : readUnits(text);
+    const d = (await readable(async () => { const text = await unzipFirst(body); return kind === "dispatch" ? readAll(text) : readUnits(text); })) || { interval: null };
+    if (!d.interval) st.bad = Object.fromEntries([...Object.entries(st.bad || {}), [name, ((st.bad || {})[name] || 0) + 1]].slice(-20));   // tried TRIES times in all
     if (d.interval) {
       const key = keyFor(kind, d.interval), day = key.split("/")[2];
       await write(key, { ...d, file: name, read_at: iso(now) });
@@ -250,7 +259,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       h[kind] += 1;
     }
     const iv = intervalIn(name);
-    st.gaps[kind] = st.gaps[kind].filter((x) => x !== iv && x !== d.interval);
+    if (d.interval || givenUp(name)) st.gaps[kind] = st.gaps[kind].filter((x) => x !== iv && x !== d.interval);
     delete st.names[kind][iv];
     return true;
   };
@@ -264,7 +273,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     st.names[kind] = Object.fromEntries(st.gaps[kind].map((iv) => [iv, fileFor(text, FILES[kind][1], iv)]).filter(([, n]) => n));
     return top;
   };
-  const isNew = (kind, name) => !!name && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
+  const isNew = (kind, name) => !!name && !givenUp(name) && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
 
   // Rooftop solar: the last ROOF_BACK half hours not held yet, newest first. Each comes out just after the half hour that follows
   // it, so it is looked for from two minutes after that. One listing names the files (up to ROOF_LOOKS a half hour, while the
@@ -297,7 +306,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
         if (left <= 0) return true;
         const body = await ask(ROOFTOP_DIR + name, `rooftop ${type}`);
         if (!body) return false;
-        const d = readRoof(await unzipFirst(body)), right = d.interval === iv && d.type === type;
+        const d = (await readable(async () => readRoof(await unzipFirst(body)))) || { regions: {} }, right = d.interval === iv && d.type === type;
         if (right) {
           const doc = await docOf(iv);
           putRoof(doc, Math.floor(slotOf(iv)[1] / 6), d); doc.updated_at = iso(now);
@@ -340,18 +349,27 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       const from = Date.parse(`${e.first.slice(0, 10)}T00:00:00Z`) - 7 * 864e5;
       e.bundles = roofWeeks(new TextDecoder().decode(body)).filter(([d]) => !e.weeks.includes(d) && Date.parse(`${d}T00:00:00Z`) >= from);
     }
-    // A bundle is kept as it came and read a part at a time, WEEK_PART files a run, to stay well inside a run's processing time.
+    // A bundle is kept as it came and read a part at a time, WEEK_PART files a run, to stay well inside a run's processing time. The
+    // place is noted before a part is read, so a run cut off there is counted, and after TRIES the bundle is left out.
     if (left > 0 && e.bundles.length && !e.open) {
       const [d, name] = e.bundles[0], body = await ask(ROOF_WEEKS_DIR + name, "rooftop week");
       if (!body) return false;
-      await S.put(WEEK_FILE, body); e.open = [d, 0];
+      await S.put(WEEK_FILE, body); e.open = [d, 0, 0];
     } else if (e.open) {
-      const [d, at] = e.open, o = await S.get(WEEK_FILE), got = [];
+      const [d, at, tries] = e.open, got = [];
+      if (tries >= TRIES) {
+        e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; e.left_out = [...(e.left_out || []), d];
+        await S.delete([WEEK_FILE]);
+        return true;
+      }
+      e.open = [d, at, tries + 1];
+      await save();
+      const o = await S.get(WEEK_FILE);
       if (!o) { e.open = null; return true; }
       const part = await unzipSome(await o.arrayBuffer(), at, WEEK_PART);
       for (const f of part.files) { const x = readRoof(f[0] === 0x50 && f[1] === 0x4b ? await unzipFirst(f) : new TextDecoder().decode(f)); if (x.interval && x.type === "measurement" && x.interval >= `${e.from || ROOF_DAYS_FROM}T00:30`) got.push(x); }
       await keep(got);
-      if (part.more) e.open = [d, at + WEEK_PART];
+      if (part.more) e.open = [d, at + WEEK_PART, 0];
       else { e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; await S.delete([WEEK_FILE]); }
       e.queue = e.queue.filter(([iv]) => !got.some((x) => x.interval === iv));
       e.waiting = Math.max(1, e.waiting - got.length);   // counted again at the next listing
@@ -360,7 +378,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       const [iv, name, second] = e.queue[0], body = await ask(ROOFTOP_DIR + name, "rooftop, an earlier day");
       if (!body) return false;
       e.queue.shift();
-      const d = readRoof(await unzipFirst(body)), whole_ = d.interval === iv && Object.values(REGIONS).every((x) => d.regions[x] != null);
+      const d = (await readable(async () => readRoof(await unzipFirst(body)))) || { regions: {} }, whole_ = d.interval === iv && Object.values(REGIONS).every((x) => d.regions[x] != null);
       if (d.interval === iv) { await keep([d]); e.waiting = Math.max(1, e.waiting - 1); }
       if (whole_) continue;
       if (second && name !== second) e.queue.unshift([iv, second, second]); else e.skip = [...e.skip, iv];   // neither has it all
@@ -406,7 +424,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   // A request to spare goes to the gaps first: one whose file is known, else the listing that names it. A gap less than FRESH minutes
   // old is most likely a file AEMO lists late, so its folder may be listed every run; for the rest, one listing an hour.
   const fill = async () => {   // every gap whose file is known, newest first
-    for (const kind of ["dispatch", "scada"]) for (let iv; left > 0 && (iv = st.gaps[kind].find((x) => st.names[kind][x]));) if (!(await take(kind, st.names[kind][iv]))) return false;
+    for (const kind of ["dispatch", "scada"]) for (let iv; left > 0 && (iv = st.gaps[kind].find((x) => st.names[kind][x] && !givenUp(st.names[kind][x])));) if (!(await take(kind, st.names[kind][iv]))) return false;
     return true;
   };
   if (!(await fill())) return done("ended early: a request failed");
@@ -417,23 +435,26 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     st.listed = { ...(st.listed || {}), [kind]: iso(now).slice(0, 13) };
     if (!(await list(kind)) || !(await fill())) return done("ended early: a request failed");
   }
-  if (!(await rooftop())) return done("ended early: a request failed");
-  if (!(await notices())) return done("ended early: a request failed");
+  await save();
+  if (!(await extra("rooftop solar", rooftop))) return done("ended early: a request failed");
+  if (!(await extra("notices", notices))) return done("ended early: a request failed");
   // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
-  const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
-  if (left > 0 && minute >= MORNING_FROM && minute < MORNING_TO) {
+  async function morning() {
+    const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
+    if (left <= 0 || minute < MORNING_FROM || minute >= MORNING_TO) return true;
     const seen = (st.morning[today] = st.morning[today] || {});
     const key = Object.keys(MORNING).find((k) => !seen[k] || (!seen[k].at && now - Date.parse(seen[k].looked) >= 3600e3));
     if (key) {
       seen[key] = { at: null, looked: iso(now) };   // before asking, so a folder that fails also waits an hour
       const body = await ask(`${CURRENT}${MORNING[key]}/`, `${key.replace("_", " ")} listing`);
-      if (!body) return done("ended early: a request failed");
+      if (!body) return false;
       const n = newestLanded(new TextDecoder().decode(body));
       if (n && n.at.slice(0, 10) === today) seen[key] = { ...n, looked: iso(now) };
     }
     for (const d of Object.keys(st.morning).sort().slice(0, -KEEP_DAYS)) delete st.morning[d];
+    return true;
   }
-  if (!(await earlier())) return done("ended early: a request failed");
+  if (!(await extra("the morning's files", morning)) || !(await extra("rooftop solar, earlier days", earlier))) return done("ended early: a request failed");
   return done();
 }
 
@@ -504,7 +525,8 @@ export async function collectHealth(env) {
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
     // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
-    rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip, earlier: s.earlier ? { waiting: s.earlier.waiting, first: s.earlier.first || null, weeks: s.earlier.weeks } : null } : null,
+    rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip, earlier: s.earlier ? { waiting: s.earlier.waiting, first: s.earlier.first || null, weeks: s.earlier.weeks, left_out: s.earlier.left_out || [] } : null } : null,
+    extra_error: s.extra_error || null, unreadable: s.unreadable || null,
     notices: s.notices ? { newest: s.notices.newest || null, looked: s.notices.looked, waiting: s.notices.queue.length, unread: (s.notices.unread || []).length } : null,
     gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
