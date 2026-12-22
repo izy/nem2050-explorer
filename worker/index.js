@@ -2,7 +2,10 @@
 // code here runs. This code adds one thing, timers: GitHub has never started a scheduled run for this
 // account, so Cloudflare crons (wrangler.jsonc) start workflows on main through GitHub's
 // workflow_dispatch, log GitHub's answer, and do nothing else:
-//   6:41 am Brisbane (20:41 UTC)   aemo-daily, the daily AEMO data update;
+//   4:31 am Brisbane (18:31 UTC)   aemo-daily, early: yesterday's prices, demand, flows and output, soon after AEMO's
+//                                  next-morning report lands (4:07 to 4:26 am);
+//   5:08 am Brisbane (19:08 UTC)   aemo-daily, the whole update, soon after the final bids land (4:59 to 5:04 am);
+//   6:41 am Brisbane (20:41 UTC)   aemo-daily again, for anything that landed late;
 //   9:17 am Brisbane (23:17 UTC)   aemo-watchdog, which checks that update completed and the data site's
 //                                  live panel is updating;
 //   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone;
@@ -22,7 +25,10 @@ import { budget } from "../nemdata/src/budget.js";
 const REPO = "izy/nem2050-explorer";
 // Each timer: its workflow, or [workflow, inputs].
 export const WORKFLOWS = {
-  "41 20 * * *": "aemo-daily.yml",
+  // early skips the bids, which AEMO hasn't published yet; force, because the run before it counts as the day's update
+  "31 18 * * *": ["aemo-daily.yml", { early: "true", force: "true" }],
+  "8 19 * * *": ["aemo-daily.yml", { force: "true" }],
+  "41 20 * * *": ["aemo-daily.yml", { force: "true" }],
   "17 23 * * *": "aemo-watchdog.yml",
   "47 */2 * * *": ["aemo-watchdog.yml", { live_only: "true" }],
   "4-59/10 * * * *": "monitor.yml",
