@@ -1,6 +1,7 @@
-# Switches the data site's live panel, or the collectors beside it, off or on with no deploy: "off" puts the
-# switch-off file (live/off.json, or _collect/off.json) in the public bucket, and that timer then asks AEMO for
-# nothing (within 5 minutes); "on" removes it. Started by hand. The write key is in the aemo-data environment (main only).
+# Switches the data site's live panel, the collectors beside it, or the use of the collectors' figures for today, off or on
+# with no deploy: "off" puts the switch-off file (live/off.json, _collect/off.json or _collect/present.json) in the public
+# bucket, and that timer then asks AEMO for nothing (within 5 minutes), or today goes back to the panel's figures alone
+# (within 20 seconds); "on" removes it. Started by hand. The write key is in the aemo-data environment (main only).
 name: live-switch
 
 on:
@@ -12,11 +13,11 @@ on:
         type: choice
         options: ["off", "on"]
       what:
-        description: "the live panel, or the collectors beside it (nemdata/src/collect.js)"
+        description: "the live panel, the collectors beside it (nemdata/src/collect.js), or today from the collectors (src/today.js)"
         required: true
         type: choice
         default: panel
-        options: ["panel", "collectors"]
+        options: ["panel", "collectors", "today"]
 
 permissions:
   contents: read
