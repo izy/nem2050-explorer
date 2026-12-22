@@ -185,7 +185,7 @@ def report_day(read_bucket, site_bucket, store_dir: str, day: str) -> dict | Non
 
 
 def words(title: str, checks: dict) -> list[str]:
-    return [f"  {title}: {n.replace('_', ' ')}: {c['compared']:,} compared, {c['differ']:,} differ, {c['one_side_only']:,} on one side only, largest gap {c['largest_gap']:g}"
+    return [f"  {title}: {n.replace('_', ' ')}: {c['compared'] - c['one_side_only']:,} compared, {c['differ']:,} differ, {c['one_side_only']:,} on one side only, largest gap {c['largest_gap']:g}"
             + (f", first {c['first'][:3]}" if c["first"] else "") for n, c in checks.items()]
 
 
