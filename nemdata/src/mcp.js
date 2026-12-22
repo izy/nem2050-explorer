@@ -79,6 +79,7 @@ export const RELEASES = [
   ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
   ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
   ["1.21.1", "2026-12-23", "A new day's output by fuel counts every generator AEMO gives readings for, from 23 December 2026; where it comes from AEMO's next-morning report alone, the answer says that leaves out some smaller generators"],
+  ["1.21.2", "2026-12-23", "Where an answer's rows are lists of values, its definitions now cover the columns (network_limits, bid_stack, unit_history)"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -2376,7 +2377,7 @@ const SHARED_DEFS = { fuel: `the fuel group: ${FUEL_WORDS}`, fuel_detail: "AEMO'
 const ALWAYS = new Set(["source_price", "groups", "method"]);
 export function onlyPresent(defs, answer) {
   const keys = new Set();
-  const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { keys.add(k); walk(x); } };
+  const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { keys.add(k); if (/(^|_)columns$/.test(k) && Array.isArray(x)) x.forEach((c) => keys.add(c)); walk(x); } };   // rows given as lists: their columns' names too
   walk(answer);
   return Object.fromEntries(Object.entries(defs).filter(([k]) => ALWAYS.has(k) || keys.has(k)));
 }

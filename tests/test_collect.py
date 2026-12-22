@@ -284,7 +284,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 {
   // The morning's files: at 5:28 am nothing; from 5:33 a listing a run with a request to spare, each folder once; one not in yet again an hour later.
   const day = "2026-12-24", at = (h, m) => Date.parse(`${day}T00:00:00Z`) + (h * 60 + m) * 60e3 - 10 * 3600e3;
-  const B = bucket({ "_collect/status.json": quiet(at(5, 0)) }), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
+  const B = bucket({ "_collect/status.json": { ...quiet(at(5, 0)), rebids: { [day]: { kept: true } } } }), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
   let late = true;
   const folders = (url) => "<pre>" + row("23, 2026  4:16 AM", "PUBLIC_OLD_20261222_1.zip") + (url.includes("Bidmove") && late ? "" : row(url.includes("SPARSE") ? "24, 2026 5:07 AM" : url.includes("Bidmove") ? "24, 2026 12:59 PM" : "24, 2026  4:15 AM", "PUBLIC_NEW_20261223_2.zip")) + "</pre>";
   const go = async (h, m) => { const now = at(h, m); B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3] }))); const n = calls.length; const st = await C.collect({ SITE: B }, now, nemweb({ folders }, calls), nopause); return { asked: calls.slice(n).map((c) => c[0]).filter((u) => !u.includes("ispatch")), note: st.note }; };
@@ -294,6 +294,16 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   late = false;
   out.morning.soon = await go(6, 3); out.morning.later = await go(6, 48); out.morning.done = await go(6, 53);
   out.morning.health = (await C.collectHealth({ SITE: B })).morning;
+  {  // The day's rebids: refused by size, tried three times, kept once.
+    const key = C.rebidsKey(day), run = async (bytes, statuses) => {
+      const B = bucket({ "_collect/status.json": { ...quiet(at(5, 0)), morning: { [day]: Object.fromEntries(Object.keys(C.MORNING).map((k) => [k, { at: `${day}T05:07`, file: "PUBLIC_REBIDS.zip", bytes }])) } } }), asked = [];
+      for (let i = 0; i < 6; i += 1) { const now = at(5, 33 + 5 * i), calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3], scada: {} }))); await C.collect({ SITE: B }, now, async (url, init) => {
+        if (!url.includes("PUBLIC_REBIDS")) return nemweb({}, calls)(url, init);
+        asked.push([i, JSON.parse(B.m.get("_collect/status.json")).rebids[day].tries]); const s = statuses.shift(); return s ? new Response(null, { status: s }) : new Response(new Uint8Array(1234)); }, nopause); }
+      return { asked, health: (await C.collectHealth({ SITE: B })).rebids[day], kept: B.raw.has(key) ? [B.raw.get(key).body.byteLength, B.raw.get(key).customMetadata.name] : null };
+    };
+    out.rebids = { ok: await run(9e6, []), second: await run(9e6, [503]), never: await run(9e6, [503, 503, 503, 503]), large: await run(46e6, []) };
+  }
   out.landed = [C.newestLanded(job.dlist), C.newestLanded("<pre>Tuesday, December 22, 2026 12:05 PM        22004 <A HREF=\"/R/A.zip\">A.zip</A><br>   Tuesday, December 22, 2026 12:05 AM  5 <A HREF=\"/R/B.zip\">B.zip</A>"), C.newestLanded("nothing")];
 }
 {
@@ -508,6 +518,13 @@ class Collectors(unittest.TestCase):
         self.assertEqual(self.r["landed"][1], {"at": "2026-12-22T12:05", "file": "A.zip", "bytes": 22004}, "12:05 pm is after 12:05 am")
         self.assertIsNone(self.r["landed"][2])
 
+    def test_the_day_s_rebids_are_kept_once(self):
+        r = self.r["rebids"]
+        self.assertEqual((len(r["ok"]["asked"]), r["ok"]["kept"], r["ok"]["health"]), (1, [1234, "PUBLIC_REBIDS.zip"], {"kept": True, "bytes": 1234, "tries": None}))
+        self.assertEqual((len(r["second"]["asked"]), bool(r["second"]["kept"])), (2, True))
+        self.assertEqual(([t for _, t in r["never"]["asked"]], r["never"]["kept"]), ([1, 2, 3], None), "each try is noted before it is made, and there are three")
+        self.assertEqual((r["large"]["asked"], r["large"]["kept"], r["large"]["health"]["bytes"]), ([], None, 46e6), "too large: left, and its size noted")
+
     def test_its_own_timer_and_nothing_served(self):
         self.assertEqual(self.r["timer"], {"jobs": 1, "puts": ["_collect/status.json"]}, "not the panel's run, the log's or the summary's")
         self.assertEqual(self.r["dev"], 0, "the development site collects nothing")
@@ -518,7 +535,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "rebids", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):

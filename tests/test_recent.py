@@ -121,6 +121,8 @@ class Recent(unittest.TestCase):
         self.assertEqual(a["intervals"][3]["limits"][1], ["BROKEN", 0, 10, 13, 3])
         self.assertEqual((a["constraints"]["BROKEN"]["description"], b["intervals"][-1]["limits"][0][0]), (None, "C99"), "no words on hand yet; the largest marginal value first")
         self.assertLess(max(len(json.dumps(self.r[k])) for k in ("lim", "lim2")), 62000)
+        self.assertIn("the penalty AEMO's dispatch puts on breaking a limit", self.r["lim"]["definitions"]["marginal_value"], "each column is explained, though the rows are lists")
+        self.assertLessEqual({"limit", "dispatched", "violated_by"}, set(self.r["lim"]["definitions"]))
         h = self.r["hey"]["answer"]
         self.assertEqual([(x["interval_ending"], x["limits"][0][1]) for x in h["intervals"]], [("08:00", -500.12), ("08:05", -20)])
         s = self.r["sum"]["answer"]["constraints"]
