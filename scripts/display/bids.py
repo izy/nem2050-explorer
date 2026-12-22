@@ -583,6 +583,8 @@ def main(argv=None) -> int:
     p.add_argument("--ties", action="store_true", help="count rows of AEMO's that a build can't tell apart (scripts/display/ties.py) for --months (or all) instead, or with --record, in the bids, or with --setters, which copy of a dispatch target fits AEMO's own totals; reads only")
     p.add_argument("--rooftop", metavar="DAY..DAY", help="fill the collectors' rooftop solar files for past days from AEMO's weekly bundles and half-hour files (scripts/display/rooftop_fill.py), one file at a time")
     p.add_argument("--most", type=int, help="with --rooftop: stop after this many requests")
+    p.add_argument("--rebids", metavar="DAY", help="build every rebid of a trading day from AEMO's file kept on a morning (YYYY-MM-DD, several separated by commas, or new: those not built yet; scripts/display/rebids.py)")
+    p.add_argument("--look", action="store_true", help="with --rebids: only say what the file holds")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
@@ -604,6 +606,20 @@ def main(argv=None) -> int:
         rec = rooftop_fill.run(build.site_bucket(*build.site_keys()), first, last or first, most=a.most)
         print(json.dumps(rec))
         return 3 if rec["refused"] else 0
+    if a.rebids and a.look:
+        from display import rebids
+
+        rec = rebids.look(build.site_bucket(*build.site_keys()), a.rebids, a.store)
+        for t in rec["tables"]:
+            print(f"{t['report']},{t['subtype']} v{t['version']}: {t['rows']} rows; " + json.dumps({k: v for k, v in t.items() if k not in ("report", "subtype", "version", "rows")}))
+        print(json.dumps({k: v for k, v in rec.items() if k != "tables"}))
+        return 0
+    if a.rebids:
+        from display import rebids
+
+        rec = rebids.run(build.site_bucket(*build.site_keys()), a.store, None if a.rebids == "new" else a.rebids.split(","))
+        print(f"rebids: {len(rec)} trading day{'' if len(rec) == 1 else 's'} built")
+        return 0
     if a.fit:
         from display import fit
 
