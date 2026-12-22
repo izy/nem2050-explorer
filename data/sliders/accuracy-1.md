@@ -88,7 +88,7 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C19:wind_1_5_price_120_gas_15_5 | 37,405.9 | 37,406.5 | +0.002% | 35,067.0 | 35,044.0 | -0.066% | C19:wind_1_5_price_150 |
 | C19:wind_1_3_nuc_r5 | 30,273.8 | 30,361.5 | +0.290% | 29,893.6 | 29,956.7 | +0.211% | C19:wind_1_3_nuc_r3 |
 | C19:wind_1_5_nuc_cost_15000 | 38,616.1 | 38,616.1 | -0.000% | 38,291.6 | 38,291.6 | -0.000% | C19:wind_1_5_nuc_cost_24000 |
-| C19:wind_1_3_price_175 | 38,401.4 | 38,417.1 | +0.041% | 34,879.1 | 34,685.1 | -0.556% | C19:wind_1_3_price_150 |
+| C19:wind_1_3_price_175 | 38,401.4 | 38,413.6 | +0.032% | 34,879.1 | 35,076.6 | +0.566% | C19:wind_1_3_price_200 |
 | C19:wind_1_5_price_85 | 35,904.7 | 35,909.4 | +0.013% | 33,916.7 | 33,848.6 | -0.201% | C19:wind_1_5_price_75 |
 | C08:2022_price_75 | 33,662.3 | 33,669.7 | +0.022% | 32,089.8 | 32,135.2 | +0.141% | C20:price_75 |
 | C08:2013_price_150 | 35,279.9 | 35,218.4 | -0.174% | 32,591.4 | 32,535.3 | -0.172% | C20:price_150 |
@@ -109,7 +109,7 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C01:csiro_price_38 | 37,664.4 | 37,691.5 | +0.072% | 36,477.5 | 36,246.5 | -0.633% | C01:csiro_price_25 |
 | C19:wind_1_3_w2023_nuc_r5 | 30,056.0 | 30,152.7 | +0.322% | 29,676.7 | 29,739.0 | +0.210% | C19:wind_1_3_nuc_r3 |
 | C19:wind_1_5_w2017_nuc_r10 | 45,736.4 | 45,835.0 | +0.216% | 45,619.2 | 45,862.8 | +0.534% | C19:wind_1_3_nuc_r10 |
-| C19:wind_1_3_w2016_nuc_price_25 | 36,888.1 | 37,132.9 | +0.664% | 35,830.8 | 35,636.6 | -0.542% | C19:wind_1_3_nuc |
+| C19:wind_1_3_w2016_nuc_price_25 | 36,888.1 | 37,037.6 | +0.405% | 35,830.8 | 35,982.7 | +0.424% | C19:wind_1_3_nuc_price_25 |
 | C19:wind_1_5_w2021_nuc_price_100 | 38,032.9 | 38,000.1 | -0.086% | 36,012.2 | 36,025.8 | +0.038% | C19:wind_1_5_nuc_price_100 |
 | C20:price_350 | 39,403.2 | 39,405.2 | +0.005% | 35,985.1 | 36,142.7 | +0.438% | C20:price_360 |
 | C01:csiro_price_370 | 42,669.9 | 42,671.8 | +0.004% | 39,522.7 | 39,364.4 | -0.401% | C01:csiro_price_360 |
@@ -117,24 +117,26 @@ Held back: total cost is what the model minimises (carbon payments included), so
 | C01:low (published card, another solve) | | | | 33,127.8 | 33,127.7 | -0.000% | C02:cost_25000 |
 | C01:high (published card, another solve) | | | | 36,728.9 | 36,728.9 | -0.000% | C02:cost_25000 |
 
-Held back: 107 runs, mean error 0.224%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.834%.
+Held back: 107 runs, mean error 0.222%, worst 0.935%: under 1% of total cost. Lowest signed error: total -0.587%, reported -0.834%.
 
 By combination of limits (S0 CSIRO's fixed share; S1 no share target, a carbon price; S2 the first nuclear plants; S3 both): S0 13 held back, worst 0.182%, shown; S1 33 held back, worst 0.834%, shown; S2 13 held back, worst 0.140%, shown; S3 19 held back, worst 0.633%, shown. The page shows the combinations that pass: 78 runs held back, worst 0.834%.
 
-The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.279%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.664%, shown.
+The newest sliders, judged on their own by combination (their held-back runs aren't counted above): Wind build pace: S0 2 held back, worst 0.480%, shown; S1 6 held back, worst 0.599%, shown; S2 2 held back, worst 0.290%, shown; S3 1 held back, worst 0.279%, shown. Weather year: S0 2 held back, worst 0.109%, shown; S1 4 held back, worst 0.935%, shown; S2 3 held back, worst 0.587%, shown; S3 3 held back, worst 0.480%, shown. Both together: S0 2 held back, worst 0.385%, shown; S1 3 held back, worst 0.714%, shown; S2 2 held back, worst 0.534%, shown; S3 2 held back, worst 0.424%, shown.
 
-How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 117 of the 117 runs kept aside that can be worked out again, counting those stored since (each batch left out in turn, with the other runs solved by now):
+How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers 119 of the 119 runs kept aside that can be worked out again, counting those stored since (each batch left out in turn, with the other runs solved by now):
 
 | kept aside first, stored since | error recorded while aside | worked out again without it | step beside it | the page would say, within |
 | --- | --- | --- | --- | --- |
 | C01:csiro_price_400 | +4.059% | -1.649% | 5.805% | 5.805% |
-| C19:wind_1_3_nuc_price_80 | +1.149% | +1.149% | 2.640% | 2.640% |
+| C19:wind_1_3_nuc_price_80 | +1.149% | -0.510% | 1.667% | 1.667% |
 | C19:wind_1_5_nuc_price_70 | +0.385% | +0.385% | 1.375% | 1.375% |
 | C19:wind_1_5_price_200 | +1.129% | +1.129% | 2.006% | 2.006% |
 | C19:wind_1_5_w2021_nuc_price_70 | +1.195% | +1.195% | 1.375% | 1.375% |
 | C20:price_430 | +0.858% | -1.789% | 2.695% | 2.695% |
 | C01:csiro_price_390_r10 | -3.773% | -3.773% | 4.700% | 4.700% |
+| C19:wind_1_3_price_350 | -3.799% | -3.799% | 11.960% | 11.960% |
+| C19:wind_1_5_nuc_price_316 | -1.259% | -1.259% | 7.393% | 7.393% |
 
 Weather runs stored since that can't be worked out again (without them the page would not offer those years), with the error recorded while they were aside: C08:2017_price_100 +1.138%; C08:2019_price_50 +0.042%; C08:2019_nuc -1.511%; C08:2019_nuc_price_50 +1.094%; C19:wind_1_3_w2019 +1.246%; C19:wind_1_5_w2015 +0.554%; C19:wind_1_3_w2019_price_50 -0.999%.
 
-In all, 115 of 124 full runs kept aside to test the estimate were within 1% of it, and the widest gap was 4.1%.
+In all, 115 of 126 full runs kept aside to test the estimate were within 1% of it, and the widest gap was 4.1%.

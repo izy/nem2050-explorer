@@ -81,7 +81,11 @@
     S2: "Building the first nuclear plants isn't available yet: it is still being checked.",
     S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
   };
-  const beyondWords = (top, s) => `With this wind build pace${s.nuclear ? " and the first nuclear plants" : ""}, carbon prices above $${top} aren't available yet: they are still being checked.`;
+  const beyondWords = (top, s) => {
+    const w = [s.weather && s.weather !== "2011" && "another weather year", s.wind_cap != null && "this wind build pace",
+      s.wind_cap != null && s.nuclear && "the first nuclear plants"].filter(Boolean);
+    return `With ${w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0]}, carbon prices above $${top} aren't available yet: they are still being checked.`;
+  };
   function setOf(s) {
     const noTarget = s.carbon != null;
     return noTarget ? (s.nuclear ? "S3" : "S1") : (s.nuclear ? "S2" : "S0");
@@ -139,15 +143,20 @@
     return !!(wc && wc.prices && wc.prices.length && wc.prices.every((p) => ((wc.reported || {})[String(p)] || {})[s.weather] != null));
   }
 
-  // With a wind build limit, the highest carbon price solved in full with that limit (and with or without the first
-  // nuclear plants, as set), when the setting is above it; null when it isn't. No answer is shown above it: nothing
-  // solved there says how the cost rises.
+  // The highest carbon price this combination was solved at, when the setting is above it; null when it isn't. With a wind
+  // build limit: solved in full with that limit (and with or without the first nuclear plants, as set). With another
+  // weather year: the highest price any other year was solved at. No answer is shown above it: nothing solved there says
+  // how the cost, or the weather's effect on it, changes.
   function carbonBeyond(D, s) {
-    if (s.wind_cap == null || s.carbon == null) return null;
-    let top = 0;
-    for (const id in D.systems) {
-      const st = D.systems[id].setting || {};
-      if (st.wind_cap === s.wind_cap && !!st.nuclear === !!s.nuclear && st.carbon > top) top = st.carbon;
+    if (s.carbon == null) return null;
+    let top = s.weather && s.weather !== "2011" && D.weather_carbon_top != null ? D.weather_carbon_top : Infinity;
+    if (s.wind_cap != null) {
+      let wind = 0;
+      for (const id in D.systems) {
+        const st = D.systems[id].setting || {};
+        if (st.wind_cap === s.wind_cap && !!st.nuclear === !!s.nuclear && st.carbon > wind) wind = st.carbon;
+      }
+      top = Math.min(top, wind);
     }
     return s.carbon > top ? top : null;
   }

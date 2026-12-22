@@ -173,6 +173,20 @@ class Estimator(unittest.TestCase):
             gap = se.kept_aside_gap(acc, s)
             self.assertGreaterEqual(said["z"] / 100 + 1e-9, gap if gap is not None else acc["summary"]["shown_worst"], str(s))
 
+    def test_no_answer_above_the_prices_solved_with_another_weather_year(self):
+        D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        top = max(v["setting"]["carbon"] for v in self.systems.values() if v.get("setting") and v["setting"].get("carbon") is not None
+                  and str(v["setting"].get("weather") or "2011") != "2011")
+        self.assertEqual(D["weather_carbon_top"], top)
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const c = +process.argv[3];"
+              "console.log(JSON.stringify([{ weather: '2019', carbon: c }, { weather: '2019', carbon: c + 1 }, { weather: '2011', carbon: c + 1 },"
+              " { weather: '2019', nuclear: 'csiro', wind_cap: 36000, carbon: c + 1 }].map((s) => api.carbonBeyond(D, s))"
+              ".concat(api.beyondWords(c, { weather: '2019', nuclear: 'csiro', wind_cap: 36000 }))));")
+        r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"), str(top)],
+                                      capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(r[:4], [None, top, None, top])
+        self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[4])
+
     def test_no_answer_above_the_prices_solved_with_a_wind_limit(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
         for cap in (36000.0, 31200.0):
