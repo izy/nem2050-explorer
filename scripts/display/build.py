@@ -347,19 +347,47 @@ ROOF_FIRST_NOTE = "Rooftop solar is AEMO's estimate as it first published it, ha
 def collected_rooftop(site_bucket, days: list[date]) -> dict[tuple[str, date], list[float]]:
     """The 48 half-hours of rooftop solar the data site's collectors kept as AEMO published them (nemdata/src/collect.js), for
     each region and day they have in full: AEMO's measurement-based estimate, else its satellite one. AEMO's monthly archive has
-    these days weeks later, and stands as soon as it is in (build_days)."""
+    these days weeks later, and stands as soon as it is in (build_days). AEMO's weekly bundles, where the collectors kept one,
+    fill what its half-hour files don't."""
     prefix, out = f"{COLLECTED}rooftop/", {}
-    held = set(site_bucket.list(prefix)) if site_bucket is not None else set()
+    if site_bucket is None or not days:
+        return out
+    held, weeks = set(site_bucket.list(prefix)), {}
+    for key in sorted(site_bucket.list(f"{COLLECTED}rooftop-weeks/")):
+        start = date.fromisoformat(key.rsplit("/", 1)[-1][:10])
+        if any(start - timedelta(days=1) <= day <= start + timedelta(days=6) for day in days):
+            try:
+                weeks.update(rooftop_week(site_bucket.get_bytes(key)))
+            except Exception as e:  # noqa: BLE001 - a damaged bundle: its days wait for the monthly archive
+                print(f"::warning::rooftop solar: the weekly bundle of {start} couldn't be read: {type(e).__name__}", flush=True)
     for day in days:
         key = f"{prefix}{day.isoformat()}.json"
-        if key not in held:
-            continue
-        doc = json.loads(site_bucket.get_bytes(key))
+        doc = json.loads(site_bucket.get_bytes(key)) if key in held else {}
         for short in REGIONS.values():
             first, second = ((doc.get(k) or {}).get(short) or [None] * 48 for k in ("measurement", "satellite"))
+            first = [weeks.get((short, day, i)) if v is None else v for i, v in enumerate(first)]
             mw = [r1(a if a is not None else b) for a, b in zip(first, second)]
             if len(mw) == 48 and None not in mw:
                 out[(short, day)] = mw
+    return out
+
+
+def rooftop_week(data: bytes) -> dict[tuple[str, date, int], float]:
+    """{(region, day, half hour 0 to 47): MW} from one of AEMO's weekly bundles of measurement-based half-hour files (zips in a zip)."""
+    import csv
+    import io
+
+    from aemo import aemocsv
+
+    out = {}
+    for _name, stream in aemocsv.iter_members(data, "week.zip"):
+        at = {}
+        for row in csv.reader(io.TextIOWrapper(stream, encoding="latin-1", newline="")):
+            if row[:3] == ["I", "ROOFTOP", "ACTUAL"]:
+                at = {c: k for k, c in enumerate(row)}
+            elif row[:3] == ["D", "ROOFTOP", "ACTUAL"] and at and row[at["REGIONID"]] in REGIONS and row[at["POWER"]] != "":
+                end = datetime.strptime(row[at["INTERVAL_DATETIME"]], "%Y/%m/%d %H:%M:%S") - timedelta(minutes=30)
+                out[(REGIONS[row[at["REGIONID"]]], end.date(), end.hour * 2 + end.minute // 30)] = float(row[at["POWER"]])
     return out
 
 

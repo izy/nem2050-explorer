@@ -9,7 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -185,6 +185,34 @@ class Build(unittest.TestCase):
         self.assertEqual(day("nsw")["rooftop_solar"], self.nsw["rooftop_solar"], "AEMO's archive stands where it has the day")
         self.assertEqual((summary.day_figures(tas, [])["mwh.rooftop"], summary.day_figures(day("nsw"), [])["mwh.rooftop"] is None), (None, False), "a month's total waits for all its days")
         self.assertEqual(build.collected_rooftop(site, [date.fromisoformat(DAY)]).keys() & {("sa", date.fromisoformat(DAY))}, set(), "a day not held in full is left out")
+
+    def test_rooftop_solar_from_a_weekly_bundle(self):
+        """AEMO's weekly bundles of half-hour files (zips in a zip), as the collectors keep them: a file's name is 30 minutes after the
+        half hour inside ends, so a bundle runs from half past eleven the night before its first day."""
+        import io
+        import zipfile
+
+        def bundle(first, n=336, blank=None):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                for k in range(n):
+                    end = datetime.fromisoformat(first) + timedelta(minutes=30 * (k - 1))
+                    inner = io.BytesIO()
+                    with zipfile.ZipFile(inner, "w", zipfile.ZIP_DEFLATED) as y:
+                        rows = [f'D,ROOFTOP,ACTUAL,2,"{end:%Y/%m/%d %H:%M}:00",{r},{"" if (r, k) == blank else end.day + end.hour / 100},1,MEASUREMENT,"x"' for r in ("NSW1", "QLD1", "SA1", "TAS1", "VIC1")]
+                        y.writestr("R.CSV", "\r\n".join(["C,X", "I,ROOFTOP,ACTUAL,2,INTERVAL_DATETIME,REGIONID,POWER,QI,TYPE,LASTCHANGED", *rows, "C,END"]))
+                    z.writestr(f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{end + timedelta(minutes=30):%Y%m%d%H%M%S}_{k:016d}.zip", inner.getvalue())
+            return buf.getvalue()
+        site, days = r2.LocalBucket(os.path.join(self.tmp.name, "weeksite")), [date(2026, 12, d) for d in range(1, 12)]
+        site.put_bytes("_collect/rooftop-weeks/2026-11-26.zip", bundle("2026-11-26"))
+        site.put_bytes("_collect/rooftop-weeks/2026-12-03.zip", bundle("2026-12-03", blank=("SA1", 60)))
+        site.put_bytes("_collect/rooftop-weeks/2026-12-10.zip", b"cut short")
+        got = build.collected_rooftop(site, days)
+        self.assertEqual(sorted({d.day for (r, d) in got if r == "nsw"}), [1, 2, 3, 4, 5, 6, 7, 8], "the 9th's last two half hours are in the next bundle, which can't be read")
+        self.assertEqual(sorted({d.day for (r, d) in got if r == "sa"}), [1, 2, 3, 5, 6, 7, 8], "a blank leaves that region's day out")
+        self.assertEqual((got[("nsw", days[1])][:3], got[("nsw", days[1])][-2:]), ([build.r1(2 + h / 100) for h in (0, 1, 1)], [build.r1(2.23), 3.0]), "the half hours in their places, across two bundles")
+        site.put_bytes("_collect/rooftop/2026-12-09.json", json.dumps({"measurement": {r: [None] * 46 + [6.0, 7.0] for r in ("nsw", "qld", "sa", "tas", "vic")}, "satellite": {}}).encode())
+        self.assertEqual(build.collected_rooftop(site, days)[("vic", days[8])][-3:], [build.r1(9.23), 6.0, 7.0], "half hours from their own files beside the bundle's")
 
     def test_credit_licence_and_status(self):
         self.assertIn("AEMO", self.nsw["credit"])

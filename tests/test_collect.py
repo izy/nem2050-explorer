@@ -237,22 +237,22 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   // 30 November's last file and the next one; the half-hour files of 5 December still in the folder, one of them blank in South Australia.
   const e = { from: "2026-12-01", until: "2026-12-06T00:30" }, B = bucket({ "_collect/status.json": { ...quiet(T0), roof: { since: "2026-12-18T07:30" }, earlier: e } }), runs = [];
   const roofs = () => Object.keys(job.files).filter((k) => k.startsWith("PUBLIC_ROOFTOP") && !/MEASUREMENT_\d{8}\.zip$/.test(k)).map((n) => `<A HREF="/x/${n}">${n}</A>`).join("<br>");
-  const weeks = () => ["20261119", "20261126", "20261203"].map((d) => `<A HREF="/x/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_${d}.zip">x</A>`).join("<br>");
+  const weeks = () => ["20261119", "20261126"].map((d) => `<A HREF="/x/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_${d}.zip">x</A>`).join("<br>");
   let st, i = 0;
   for (; i < 90; i += 1) { const now = T0 + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: {} }))); st = await C.collect({ SITE: B }, now, nemweb({ roof: roofs, weeks }, calls), nopause); runs.push(calls.map((c) => c[0])); if (st.earlier.waiting === 0) break; }
   const day = (d) => JSON.parse(B.m.get(`_collect/rooftop/2026-12-0${d}.json`) || "null"), n = (d, r, t = "measurement") => (day(d) ? day(d)[t][r].filter((v) => v != null).length : 0);
-  out.earlier = { runs, held: [1, 2, 3, 4, 5].map((d) => [n(d, "nsw"), n(d, "sa"), n(d, "sa", "satellite")]), first: day(1).measurement.nsw.slice(0, 2), state: st.earlier, health: (await C.collectHealth({ SITE: B })).rooftop.earlier, left: B.m.has("_collect/rooftop-week.zip") || B.raw.has("_collect/rooftop-week.zip"), asked: runs.flat() };
+  out.earlier = { runs, held: [1, 2, 3, 4, 5].map((d) => [n(d, "nsw"), n(d, "sa"), n(d, "sa", "satellite")]), state: st.earlier, health: (await C.collectHealth({ SITE: B })).rooftop.earlier, kept: [...B.raw.keys()].filter((k) => k.includes("rooftop-week")).map((k) => [k, B.raw.get(k).body.byteLength]), asked: runs.flat() };
 }
 {
   // Faults in the extra steps. Each time the run's own readings and status must be saved, before the step and after it.
   const go = async (B, state, i, first = T0) => { const now = first + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: {} }))); B.puts.length = 0;
     const st = await C.collect({ SITE: B }, now, async (url, init) => { calls.push([url, B.puts.includes("_collect/status.json"), B.puts.includes("_collect/day/2026-12-18.json")]); return nemweb(state, [])(url, init); }, nopause); return { st, calls }; };
   const junk = btoa("this is not a zip file, but it is long enough to be looked at as one"), faults = {}, keep = { ...job.files };
-  // A damaged weekly bundle: three tries, then left out.
-  { job.files["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"] = junk;
-    const B = bucket({ "_collect/status.json": { ...quiet(T0), earlier: { from: "2026-12-01", until: "2026-12-02T00:30", waiting: 48, first: "2026-12-01T00:30", queue: [], weeks: [], bundles: [["2026-11-26", "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"]], skip: [], looked: new Date(T0).toISOString() } } });
-    const runs = []; for (let i = 0; i < 7; i += 1) { const { st, calls } = await go(B, {}, i); runs.push({ open: st.earlier.open, saved: JSON.parse(B.m.get("_collect/status.json")).checked_at === new Date(T0 + i * 300e3).toISOString().replace(".000", ""), error: st.extra_error, week: calls.filter(([u]) => u.includes("20261126")) }); }
-    const h = (await C.collectHealth({ SITE: B })); faults.bundle = { runs, left_out: h.rooftop.earlier && h.rooftop.earlier.left_out, error: h.extra_error, day: !!B.m.get("_collect/day/2026-12-18.json") }; }
+  // A weekly bundle an earlier release was part way through reading is kept whole, with no request; the next one is asked for before anything else to spare.
+  { const old = bytes(keep["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"]), B = bucket({ "_collect/status.json": { ...quiet(T0), notices: { last: 1, looked: null, queue: [] }, earlier: { from: "2026-12-01", until: "2026-12-10T00:00", waiting: 400, first: "2026-12-01T00:30", queue: [["2026-12-01T00:30", "PUBLIC_X.zip", null]], weeks: [], open: ["2026-11-26", 24, 1],
+      bundles: [["2026-11-26", "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"], ["2026-12-03", "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261203.zip"]], skip: [], looked: new Date(T0).toISOString() } } });
+    B.raw.set("_collect/rooftop-week.zip", { body: old }); const one = await go(B, { notices: () => "" }, 0), { st, calls } = await go(B, { notices: () => "" }, 1); calls.unshift(...one.calls);   // the first run's requests go to the 5-minute files
+    faults.bundle = { asked: calls.map(([u]) => u.split("/").pop() || u.split("/").slice(-2)[0]), saved: (calls.find(([u]) => u.includes("20261203")) || [])[1], kept: [...B.raw.keys()].filter((k) => k.includes("rooftop-week")).sort(), whole: B.raw.get("_collect/rooftop-weeks/2026-11-26.zip").body.byteLength === old.byteLength, state: [st.earlier.weeks, st.earlier.bundles, st.earlier.open, st.earlier.queue], error: st.extra_error || null }; }
   Object.assign(job.files, keep);
   // A damaged half-hour file: the satellite one stands in.
   { const f = "PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261218090000_0000000555426092.zip"; job.files[f] = junk;
@@ -482,22 +482,20 @@ class Collectors(unittest.TestCase):
     def test_rooftop_solar_for_earlier_days_with_requests_to_spare(self):
         e = self.r["earlier"]
         self.assertTrue(all(len(r) <= 3 for r in e["runs"]))
-        self.assertEqual(e["held"], [[48, 48, 0], [48, 48, 0], [48, 48, 0], [46, 46, 0], [48, 47, 1]], "the bundles to 4 December 11 pm; the folder's files for the 5th; what neither has stays missing")
-        self.assertEqual(e["first"], [3, 10], "30 minutes before the time in the file's name")
-        weeks = [x for x in e["asked"] if "Archive" in x or "MEASUREMENT_20261126.zip" in x or "MEASUREMENT_20261203.zip" in x]
-        self.assertEqual(len([x for x in weeks if x.endswith(".zip")]), 2, "each bundle once, and none from before 1 December")
+        self.assertEqual(e["held"], [[0, 0, 0]] * 4 + [[48, 47, 1]], "the folder's files for the 5th, one by one")
+        self.assertEqual(e["kept"], [["_collect/rooftop-weeks/2026-11-26.zip", len(base64.b64decode(self.job["files"]["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261126.zip"]))]], "the bundle whole, for the builds")
+        weeks = [x for x in e["asked"] if "Archive" in x or "MEASUREMENT_20261126.zip" in x]
+        self.assertEqual(len([x for x in weeks if x.endswith(".zip")]), 1, "once, and none from before 1 December")
+        self.assertLess(e["asked"].index(weeks[-1]), next(i for i, x in enumerate(e["asked"]) if "20261205" in x), "a week for one request goes before any single file")
         self.assertEqual(len([x for x in e["asked"] if "SATELLITE" in x and "20261205" in x]), 1, "the satellite estimate only for the blank")
-        self.assertEqual((e["state"]["waiting"], e["state"]["first"], e["health"]["weeks"]), (2, "2026-12-04T23:30", ["2026-11-26", "2026-12-03"]))
-        self.assertFalse(e["left"], "the bundle isn't kept once read")
+        self.assertEqual((e["state"]["waiting"], e["state"]["first"], e["health"]["weeks"]), (98, "2026-12-02T23:30", ["2026-11-26"]), "what neither has: from half past eleven on the 2nd, the first after the bundle's last")
 
     def test_a_fault_in_an_extra_step_never_loses_the_run(self):
         f = self.r["faults"]
         b = f["bundle"]
-        self.assertTrue(all(r["saved"] for r in b["runs"]) and b["day"], "status saved every run")
-        self.assertEqual([r.get("open") and r["open"][2] for r in b["runs"]], [None, 0, 1, 2, 3, None, None], "the try is noted before the part is read")
-        self.assertEqual((b["left_out"], b["error"]["step"]), (["2026-11-26"], "rooftop solar, earlier days"), "left out after three, and said")
-        asked = [w for r in b["runs"] for w in r["week"]]
-        self.assertEqual([w[1] for w in asked], [True], "asked for once, after the run's status was saved")
+        self.assertEqual((b["whole"], b["kept"], b["error"]), (True, ["_collect/rooftop-weeks/2026-11-26.zip", "_collect/rooftop-weeks/2026-12-03.zip"], None))
+        self.assertEqual((b["asked"][-2:], b["saved"]), (["PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_20261203.zip", "Market_Notice"], True), "the next bundle before the notices, after the run's readings are saved")
+        self.assertEqual(b["state"], [["2026-11-26", "2026-12-03"], [], None, []], "and nothing a bundle holds is asked for again")
         self.assertEqual(f["half"], [None, 700.5, True], "the satellite estimate stands in for a file that can't be read")
         self.assertEqual((f["step"][0]["step"], f["step"][1:]), ("notices", [None, "2026-12-18T09:05"]))
         self.assertEqual((f["scada"], f["asked"]), (["2026-12-18T09:05", True], [1, 1, 1, 0, 0, 0]), "the dispatch file is kept all the same, and the damaged one given up after three tries")

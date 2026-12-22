@@ -30,7 +30,8 @@
 //   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
 //      listing gives the time each file landed, so nothing is watched; of those files only the day's rebids are fetched, once,
 //      and kept as they came for a build to read (_collect/rebids/);
-//   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
+//   7. rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, kept whole for the builds to read, before 4; last of
+//      all, the half-hour files still in its folder, newest first.
 // Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
@@ -56,7 +57,7 @@ export const ROOF_FROM = "2026-12-23T00:30";   // the first half hour of the fir
 // Before that, back to the first day AEMO's monthly archive doesn't have: from AEMO's weekly bundles, and until a week's is out,
 // from the half-hour files still in its folder.
 export const BIG = 200e3;   // bytes of listings read in a run after which the extra steps start no more of them
-export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, WEEK_PART = 12, TRIES = 3;   // hours; half hours queued from a listing; files of a bundle read in one run; tries at a file or a part of a bundle
+export const ROOF_DAYS_FROM = "2026-12-01", ROOF_WEEKS_DIR = "https://nemweb.com.au/Reports/Archive/ROOFTOP_PV/ACTUAL/", WEEKS_EVERY = 12, EARLIER_AT_ONCE = 14, TRIES = 3;   // hours; half hours queued from a listing; tries at a file
 // The day's rebids: the largest file taken, in bytes, and the longest it may take, in milliseconds.
 export const REBIDS_MOST = 45e6, REBIDS_MS = 90e3;
 export const rebidsKey = (d) => `_collect/rebids/${d}.zip`;   // by the morning it came out
@@ -120,30 +121,17 @@ export function roofNames(listing) {
   }
   return out;
 }
-const WEEK_FILE = "_collect/rooftop-week.zip";
+const WEEK_FILE = "_collect/rooftop-week.zip";   // where Release 1.25 to 1.31 kept the one it was reading
+// AEMO's weekly bundles, kept as they come for the builds to read (scripts/display/build.py collected_rooftop), by the first day in the
+// name; and whether one holds a half hour.
+export const weekKey = (d) => `_collect/rooftop-weeks/${d}.zip`;
+const inWeek = (d, iv) => { const m = minutesOf(iv) - (Date.parse(`${d}T00:00:00Z`) / 60000 - 30); return m >= 0 && m < 7 * 1440; };
 // The weekly bundles a listing names, oldest first: [the first day in the name, file name]. One holds the half-hour files whose names
 // fall in its seven days, so the half hours ending from 30 minutes before the first day begins.
 export function roofWeeks(listing) {
   const seen = new Map();
   for (const m of String(listing).matchAll(/PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_(\d{4})(\d{2})(\d{2})(?:_\d+)?\.zip/gi)) seen.set(`${m[1]}-${m[2]}-${m[3]}`, m[0]);
   return [...seen].sort();
-}
-// `count` files of a zip from the `from`th, as bytes: { files, more }, more being whether there are others after them.
-export async function unzipSome(buffer, from, count) {
-  const b = new Uint8Array(buffer), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
-  let end = b.length - 22;
-  while (end >= 0 && dv.getUint32(end, true) !== 0x06054b50) end -= 1;
-  if (end < 0) throw new Error("not a zip file");
-  const all = dv.getUint16(end + 10, true);
-  for (let n = 0, at = dv.getUint32(end + 16, true); n < Math.min(all, from + count); n += 1, at += 46 + dv.getUint16(at + 28, true) + dv.getUint16(at + 30, true) + dv.getUint16(at + 32, true)) {
-    if (dv.getUint32(at, true) !== 0x02014b50) throw new Error("zip: no central directory");
-    if (n < from) continue;
-    const method = dv.getUint16(at + 10, true), size = dv.getUint32(at + 20, true), local = dv.getUint32(at + 42, true);
-    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true), data = b.slice(start, start + size);
-    if (method !== 0 && method !== 8) throw new Error(`zip: compression method ${method}`);
-    out.push(method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()));
-  }
-  return { files: out, more: from + count < all };
 }
 // A market notice, as AEMO writes it: its number, when it was made (NEM time), its type, its reference line and its words.
 export function readNotice(text) {
@@ -227,7 +215,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   running = true;
 
   let left = Math.min(PER_RUN, TOTAL_PER_RUN - (live.requests || []).length);
-  // Reading a long listing (AEMO's run to 340 KB) or a part of a weekly bundle is most of a run's processing time, which the Worker
+  // Reading a long listing (AEMO's run to 340 KB) is most of a run's processing time, which the Worker
   // limits: once a run has read BIG bytes of them, the extra steps leave theirs for the next run.
   let listings = 0;
   const room = () => listings < BIG;
@@ -349,59 +337,48 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const last = minutesOf(e.until || ROOF_FROM) - 30, missing = [], docs = {};
     for (let m = last; m >= minutesOf(`${e.from || ROOF_DAYS_FROM}T00:30`); m -= 30) {
       const iv = intervalOf(m), [d, i] = slotOf(iv);
+      if (e.weeks.some((w) => inWeek(w, iv))) continue;
       if (!(d in docs)) docs[d] = (await whole(roofKey(d))) || blankRoof(d);
       if (!e.skip.includes(iv) && Object.values(REGIONS).some((x) => docs[d].measurement[x][Math.floor(i / 6)] == null && docs[d].satellite[x][Math.floor(i / 6)] == null)) missing.push(iv);
     }
     e.waiting = missing.length; e.first = missing[missing.length - 1] || null;
     e.queue = missing.filter((iv) => names.measurement[iv]).slice(0, EARLIER_AT_ONCE).map((iv) => [iv, names.measurement[iv], names.satellite[iv] || null]);
   }
-  async function earlier() {
+  // The weekly bundles: each is a week of half hours for one request, so they go before any single file and before the notices.
+  async function weeks() {
     const e = st.earlier;
     if (!e || !e.waiting) return true;
-    const keep = async (list) => {   // estimates into their day files, each read and written once
-      const docs = {};
-      for (const d of list) { const [day, i] = slotOf(d.interval); docs[day] = docs[day] || (await whole(roofKey(day))) || blankRoof(day); putRoof(docs[day], Math.floor(i / 6), d); docs[day].updated_at = iso(now); }
-      for (const x of Object.values(docs)) await write(roofKey(x.date), x);
-    };
+    const had = (d) => { e.weeks = [...new Set([...e.weeks, d])]; e.bundles = e.bundles.filter(([x]) => x !== d); e.queue = e.queue.filter(([iv]) => !inWeek(d, iv)); };
+    if (e.open) {   // one fetched before they were kept whole
+      const o = await S.get(WEEK_FILE), d = e.open[0];
+      if (o) { await S.put(weekKey(d), await o.arrayBuffer()); had(d); await S.delete([WEEK_FILE]); }
+      e.open = null;
+    }
     if (left > 0 && room() && !e.bundles.length && (!e.looked || now - Date.parse(e.looked) >= WEEKS_EVERY * 3600e3)) {
       const body = await ask(ROOF_WEEKS_DIR, "rooftop weeks listing");
       if (!body) return false;
       e.looked = iso(now);
-      const from = Date.parse(`${e.first.slice(0, 10)}T00:00:00Z`) - 7 * 864e5;
+      const from = Date.parse(`${e.from || ROOF_DAYS_FROM}T00:00:00Z`) - 6 * 864e5;
       e.bundles = roofWeeks(new TextDecoder().decode(body)).filter(([d]) => !e.weeks.includes(d) && Date.parse(`${d}T00:00:00Z`) >= from);
     }
-    // A bundle is kept as it came and read a part at a time, WEEK_PART files a run, to stay well inside a run's processing time. The
-    // place is noted before a part is read, so a run cut off there is counted, and after TRIES the bundle is left out.
-    if (left > 0 && e.bundles.length && !e.open) {
+    while (left > 0 && e.bundles.length) {
       const [d, name] = e.bundles[0], body = await ask(ROOF_WEEKS_DIR + name, "rooftop week");
       if (!body) return false;
-      await S.put(WEEK_FILE, body); e.open = [d, 0, 0];
-    } else if (e.open && room()) {
-      listings += BIG;
-      const [d, at, tries] = e.open, got = [];
-      if (tries >= TRIES) {
-        e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; e.left_out = [...(e.left_out || []), d];
-        await S.delete([WEEK_FILE]);
-        return true;
-      }
-      e.open = [d, at, tries + 1];
-      await save();
-      const o = await S.get(WEEK_FILE);
-      if (!o) { e.open = null; return true; }
-      const part = await unzipSome(await o.arrayBuffer(), at, WEEK_PART);
-      for (const f of part.files) { const x = readRoof(f[0] === 0x50 && f[1] === 0x4b ? await unzipFirst(f) : new TextDecoder().decode(f)); if (x.interval && x.type === "measurement" && x.interval >= `${e.from || ROOF_DAYS_FROM}T00:30`) got.push(x); }
-      await keep(got);
-      if (part.more) e.open = [d, at + WEEK_PART, 0];
-      else { e.open = null; e.bundles.shift(); e.weeks = [...e.weeks, d]; await S.delete([WEEK_FILE]); }
-      e.queue = e.queue.filter(([iv]) => !got.some((x) => x.interval === iv));
-      e.waiting = Math.max(1, e.waiting - got.length);   // counted again at the next listing
+      await S.put(weekKey(d), body);
+      had(d);
     }
+    return true;
+  }
+  async function earlier() {
+    const e = st.earlier;
+    if (!e || !e.waiting) return true;
+    const keep = async (d) => { const [day, i] = slotOf(d.interval), doc = (await whole(roofKey(day))) || blankRoof(day); putRoof(doc, Math.floor(i / 6), d); doc.updated_at = iso(now); await write(roofKey(day), doc); };
     while (left > 0 && e.queue.length) {
       const [iv, name, second] = e.queue[0], body = await ask(ROOFTOP_DIR + name, "rooftop, an earlier day");
       if (!body) return false;
       e.queue.shift();
       const d = (await readable(async () => readRoof(await unzipFirst(body)))) || { regions: {} }, whole_ = d.interval === iv && Object.values(REGIONS).every((x) => d.regions[x] != null);
-      if (d.interval === iv) { await keep([d]); e.waiting = Math.max(1, e.waiting - 1); }
+      if (d.interval === iv) { await keep(d); e.waiting = Math.max(1, e.waiting - 1); }
       if (whole_) continue;
       if (second && name !== second) e.queue.unshift([iv, second, second]); else e.skip = [...e.skip, iv];   // neither has it all
     }
@@ -461,6 +438,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (!(await list(kind)) || !(await fill())) return done("ended early: a request failed");
   }
   await save();
+  if (!(await extra("rooftop solar, weekly bundles", weeks))) return done("ended early: a request failed");
   const looked = st.notices && st.notices.looked, first = [["rooftop solar", rooftop], ["notices", notices]];
   if (looked && now - Date.parse(looked) >= NOTICES_LATEST * 60e3 - 30e3) first.reverse();   // rooftop solar can be looked for three runs in a row
   for (const [step, run] of first) if (!(await extra(step, run))) return done("ended early: a request failed");
