@@ -27164,6 +27164,464 @@
       "fossil_share": "off",
       "carbon_price": 350.0
      }
+    },
+    "wind_1_5_price_350": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 350.0
+     }
+    },
+    "wind_1_5_nuc_price_350": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 350.0
+     }
+    },
+    "wind_1_3_price_375": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, removes another and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 375.0
+     }
+    },
+    "wind_1_3_nuc_price_350": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 350.0
+     }
+    },
+    "wind_1_5_price_375": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 375.0
+     }
+    },
+    "wind_1_3_nuc_price_200": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 200.0
+     }
+    },
+    "wind_1_3_nuc_price_316": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 316 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 316.0
+     }
+    },
+    "wind_1_5_nuc_price_375": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 375.0
+     }
+    },
+    "wind_1_5_price_330": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 330 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 330 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and changes costs: so either direction",
+      "kinds": [
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 330.0
+     }
+    },
+    "wind_1_3_nuc_price_375": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 375 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit and an option, forces a build, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "adding an option",
+       "forcing a build",
+       "cost scaling"
+      ],
+      "written": "2026-12-22"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 375.0
+     }
     }
    }
   },
