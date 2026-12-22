@@ -545,11 +545,32 @@ def main(argv=None) -> int:
     p.add_argument("--summary", action="store_true", help="build every year's daily summaries (scripts/display/summary.py) instead")
     p.add_argument("--curtail", action="store_true", help="add up wind and solar curtailment (scripts/display/curtail.py) instead")
     p.add_argument("--emissions", action="store_true", help="estimate emissions (scripts/display/emissions.py) for --months (or all) instead")
+    p.add_argument("--collected", metavar="DAY", help="compare a day the collectors gathered with the live panel's files, and with AEMO's records if the store has them (scripts/display/collected.py)")
     p.add_argument("--ask", action="store_true", help="build the question box's tables (scripts/display/ask.py) instead; with --check, check them")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
     read = r2.R2Bucket.from_env()
+    if a.collected:
+        from display import collected
+
+        key, secret = build.site_keys()
+        site = build.site_bucket(key, secret)
+        rec = {"panel": collected.panel_day(site, a.collected), "report": collected.report_day(read, site, a.store, a.collected)}
+        q = rec["panel"]
+        print(f"collected {a.collected}: {q['held']['dispatch']} and {q['held']['scada']} intervals held, {q['from']} to {q['to']}")
+        for side in ("the live panel's files", "the collectors' day file"):
+            if side in q:
+                print(f"against {side}: {'every figure agrees' if q[side]['pass'] else 'SHORT'}; intervals they have and the collectors lack: {q[side]['they_have_and_the_collectors_lack']}")
+                print("\n".join(collected.words(side, q[side]["checks"])))
+        r = rec["report"]
+        print("against AEMO's records: none in the store for the day yet" if r is None else f"against AEMO's records, {r['records']}: {'every figure agrees' if r['pass'] else 'SHORT'}")
+        if r:
+            print("\n".join(collected.words("AEMO", r["checks"])))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "collected.json"), "w") as fh:
+            json.dump(rec, fh, indent=1)
+        return 0
     if a.audit:
         from display import audit
 

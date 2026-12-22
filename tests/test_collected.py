@@ -105,6 +105,47 @@ class Collected(unittest.TestCase):
         rec = self.run_it()
         self.assertEqual((rec["compared"], rec["waiting"]), ([], [DAY]))
 
+    def test_a_part_day_against_the_early_report(self):
+        for t in collected.TABLES:
+            d = os.path.join(self.tmp.name, "raw", "parquet", t, "version=1", "month=2026-12")
+            if t in ("DISPATCHINTERCONNECTORRES", "DISPATCHCONSTRAINT"):
+                os.remove(os.path.join(d, "day-20.parquet"))
+            else:
+                os.rename(os.path.join(d, "day-20.parquet"), os.path.join(d, f"day-{DAY}__provisional__x.parquet"))
+        self.put(lambda s, d, u: (d, u) if s >= 168 else (None, None))   # from 2:05 pm
+        r = collected.report_day(self.read, self.site, os.path.join(self.tmp.name, "w"), DAY)
+        self.assertEqual((r["pass"], r["records"], sorted(r["checks"])), (True, "early (AEMO's next-morning report)", ["demand", "net_imports", "prices", "service_prices", "unit_output"]), "what the report has, for the intervals held")
+        self.assertEqual(r["checks"]["prices"]["compared"], 240)
+        self.assertIsNone(collected.report_day(self.read, self.site, os.path.join(self.tmp.name, "w2"), "2026-12-21"))
+
+    def test_against_the_live_panel_and_the_day_file(self):
+        self.put(lambda s, d, u: (d, u) if s >= 168 else (None, None))
+        full = lambda v: [v] * 288  # noqa: E731
+        zero = {g: full(0) for g in ("coal", "gas", "hydro", "wind", "solar", "battery", "other")}
+        put = lambda k, d: self.site.put_bytes(k, json.dumps(d).encode())  # noqa: E731
+        put("live/units.json", {"units": {"A1": ["sa", "wind", "G"], "B1": ["sa", "battery", "B"]}})
+        region = lambda r: {"price": full(80.12) if r in ("nsw", "sa") else full(None), "demand": [1000] * 99 + [1001] + [1000] * 188 if r in ("nsw", "sa") else full(None), "net_imports": full(50) if r in ("nsw", "sa") else full(None),  # noqa: E731
+                            "output": {**zero, **({"wind": full(55.6), "battery": full(55.5)} if r == "sa" else {})}, "charging": full(0)}
+        link = {"flow": full(120), "export_limit": full(600), "import_limit": full(-500)}
+        for r in build.REGIONS.values():
+            f = region(r)
+            f["output"] = {g: [x if i % 2 == 0 else None for i, x in enumerate(v)] for g, v in f["output"].items()}
+            f["charging"] = [x if i % 2 == 0 else None for i, x in enumerate(f["charging"])]
+            put(f"live/day/{r}/{DAY}.json", f)
+        put(f"live/link/v-sa/{DAY}.json", link)
+        put(f"_collect/day/{DAY}.json", {"regions": {r: region(r) for r in build.REGIONS.values()}, "links": {"v-sa": link}})
+        p = collected.panel_day(self.site, DAY)
+        self.assertTrue(p["pass"], p)
+        self.assertEqual((p["from"], p["to"], p["held"]), ("14:05", "24:00", {"dispatch": 120, "scada": 120}))
+        self.assertEqual((p["the live panel's files"]["checks"]["output_by_fuel"]["compared"], p["the collectors' day file"]["checks"]["output_by_fuel"]["compared"]), (60 * 40, 120 * 40), "the panel's readings, and every one")
+        # A wrong figure in the day file, and an interval the panel has and the collectors lack.
+        d = {"regions": {r: region(r) for r in build.REGIONS.values()}, "links": {"v-sa": link}}
+        d["regions"]["sa"]["output"]["wind"][200] = 60
+        put(f"_collect/day/{DAY}.json", d)
+        self.site.delete([f"_collect/dispatch/{DAY}/210.json"])
+        p = collected.panel_day(self.site, DAY)
+        self.assertEqual((p["pass"], p["the collectors' day file"]["checks"]["output_by_fuel"]["first"], p["the live panel's files"]["they_have_and_the_collectors_lack"]), (False, [["16:45", "sa", "wind"]], {"dispatch": 2, "scada": 0}))
+
     def test_nothing_collected_yet(self):
         self.assertEqual(self.run_it(), {"compared": [], "waiting": [], "days": {}})
         self.assertNotIn(collected.COMPARE, self.site.list(""))
