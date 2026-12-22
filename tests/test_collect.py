@@ -63,6 +63,7 @@ function nemweb(state, calls) {
     if (status) return new Response(null, { status });
     if (url === L.SCADA_DIR) return new Response(job.slist);
     if (url === L.DISPATCH_DIR) return new Response(job.dlist);
+    if (url.endsWith("/")) return new Response(state.folders ? state.folders(url) : "");
     const key = url.split("/").pop();
     return key in job.files ? new Response(bytes(job.files[key])) : new Response(null, { status: 404 });
   };
@@ -116,6 +117,21 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   r.B.m.set("live/status.json", JSON.stringify(live(later - 40e3)));
   await C.collect({ SITE: r.B }, later, nemweb({}, calls2), nopause);
   out.afterGaps = { calls: calls.map((c) => c[0]), newest: next.last, again: calls2.map((c) => c[0]) };
+}
+{
+  // The morning's files: at 5:28 am nothing; from 5:33 a listing a run with a request to spare, each folder once; one not in yet again an hour later.
+  const day = "2026-12-24", at = (h, m) => Date.parse(`${day}T00:00:00Z`) + (h * 60 + m) * 60e3 - 10 * 3600e3;
+  const B = bucket(), calls = [], row = (when, file) => `   Thursday, December ${when}        8542311 <A HREF="/Reports/CURRENT/X/${file}">${file}</A><br>`;
+  let late = true;
+  const folders = (url) => "<pre>" + row("23, 2026  4:16 AM", "PUBLIC_OLD_20261222_1.zip") + (url.includes("Bidmove") && late ? "" : row(url.includes("SPARSE") ? "24, 2026 5:07 AM" : url.includes("Bidmove") ? "24, 2026 12:59 PM" : "24, 2026  4:15 AM", "PUBLIC_NEW_20261223_2.zip")) + "</pre>";
+  const go = async (h, m) => { const now = at(h, m); B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { requests: [1, 2, 3] }))); const n = calls.length; const st = await C.collect({ SITE: B }, now, nemweb({ folders }, calls), nopause); return { asked: calls.slice(n).map((c) => c[0]).filter((u) => !u.includes("ispatch")), note: st.note }; };
+  await go(5, 23);   // the first run lists unit output; every later one has a request to spare
+  out.morning = { before: await go(5, 28), runs: [] };
+  for (let i = 0; i < 5; i += 1) out.morning.runs.push(await go(5, 33 + 5 * i));
+  late = false;
+  out.morning.soon = await go(6, 3); out.morning.later = await go(6, 48); out.morning.done = await go(6, 53);
+  out.morning.health = (await C.collectHealth({ SITE: B })).morning;
+  out.landed = [C.newestLanded(job.dlist), C.newestLanded("<pre>Tuesday, December 22, 2026 12:05 PM        22004 <A HREF=\"/R/A.zip\">A.zip</A><br>   Tuesday, December 22, 2026 12:05 AM  5 <A HREF=\"/R/B.zip\">B.zip</A>"), C.newestLanded("nothing")];
 }
 {
   // The Worker: the collectors' timer runs only them, the panel's never runs them; the health line; the files are never served.
@@ -175,7 +191,8 @@ class Collectors(unittest.TestCase):
     def test_after_the_panel_within_the_budget_and_on_its_own_keys(self):
         b = self.r["both"]
         self.assertEqual((self.r["constants"]["per"], self.r["constants"]["total"]), (3, 6))
-        self.assertEqual([c[0] for c in b["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/" + self.job["s"]], "the names the panel already has: no listing")
+        self.assertEqual([c[0] for c in b["calls"]], ["DispatchIS_Reports/" + self.job["d"], "Dispatch_SCADA/" + self.job["s"], "Daily_Reports/"],
+                         "the names the panel already has: no listing, so the third request goes to a morning file's folder")
         self.assertTrue(all(re.match(r"nem2050-explorer/collector \(\+https://nemdata\.gencost2050\.au\)$", c[1]) for c in b["calls"]), b["calls"])
         self.assertEqual(b["files"], ["_collect/dispatch/2026-12-18/108.json", "_collect/scada/2026-12-18/108.json", "_collect/status.json"])
         self.assertTrue(b["wroteOnlyItsOwn"] and b["panelUntouched"])
@@ -191,7 +208,7 @@ class Collectors(unittest.TestCase):
                 "panelRefused": "stopped after a refusal from AEMO"}
         for k, note in want.items():
             self.assertEqual((self.r[k]["calls"], self.r[k]["note"]), ([], note), k)
-        self.assertEqual(len(self.r["panelRefusedLongAgo"]["calls"]), 2, "a refusal from before the release that started them doesn't count")
+        self.assertEqual(len(self.r["panelRefusedLongAgo"]["calls"]), 3, "a refusal from before the release that started them doesn't count")
 
     def test_a_refusal_stops_it_for_good_and_a_timeout_only_that_run(self):
         r = self.r["refused"]
@@ -215,6 +232,15 @@ class Collectors(unittest.TestCase):
         for calls in (a["calls"], a["again"]):
             self.assertFalse([c for c in calls if c.endswith("202612180905_0000000501234567.zip")], "a file already held isn't fetched again")
 
+    def test_when_the_morning_files_landed(self):
+        m = self.r["morning"]
+        self.assertEqual((m["before"]["asked"], [r["asked"] for r in m["runs"]]),
+                         ([], [["Daily_Reports/"], [], ["Bidmove_Complete/"], ["Next_Day_Offer_Energy_SPARSE/"], []]), "one a run, from 5:30 am, each folder once (Next_Day_Dispatch is the second)")
+        self.assertEqual((m["soon"]["asked"], m["later"]["asked"], m["done"]["asked"]), ([], ["Bidmove_Complete/"], []), "a file not in yet is looked for again an hour later")
+        self.assertEqual(m["health"], {"2026-12-24": {"daily_report": "04:15", "unit_targets": "04:15", "final_bids": "12:59", "energy_rebids": "05:07"}})
+        self.assertEqual(self.r["landed"][1], {"at": "2026-12-22T12:05", "file": "A.zip", "bytes": 22004}, "12:05 pm is after 12:05 am")
+        self.assertIsNone(self.r["landed"][2])
+
     def test_its_own_timer_and_nothing_served(self):
         self.assertEqual(self.r["timer"], {"jobs": 1, "puts": ["_collect/status.json"]}, "not the panel's run, the log's or the summary's")
         self.assertEqual(self.r["dev"], 0, "the development site collects nothing")
@@ -225,7 +251,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):
