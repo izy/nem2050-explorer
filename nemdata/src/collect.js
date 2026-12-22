@@ -6,6 +6,8 @@
 //                                        constraint with its marginal value
 //   _collect/scada/<day>/<slot>.json     every unit's output, read at the start of the interval (the panel keeps output by fuel,
 //                                        every 10 minutes)
+//   _collect/rooftop/<day>.json          AEMO's two rooftop solar estimates for each half hour, each region (src/today.js)
+//   _collect/notices/<day>.json          AEMO's market notices, as issued, by the day they were created
 //   _collect/status.json                 what the last run did, how much each day holds, and the stop below
 //   _collect/compare.json                each day against AEMO's final figures, by the morning's audit (scripts/display/collected.py)
 //
@@ -17,17 +19,21 @@
 // It runs on its own timer, a minute after the panel's, as its own Worker run (about 10 ms of processing, 30 on a first run,
 // of the 50 allowed): an error or a time limit here can't reach the panel's. It starts only once the panel's run for these 5 minutes is over, so AEMO gets one request at a time, and
 // it makes at most PER_RUN requests, and no more than TOTAL_PER_RUN with the panel's, never retried within the run:
-//   1. the dispatch file the panel has just read, by the name the panel recorded (no listing needed);
+//   1. the dispatch file the panel has just read: the panel's own copy (src/live.js HANDOVER), so no request; else by the name
+//      the panel recorded (no listing needed);
 //   2. the newest unit output file: by the name in the panel's last listing when that is new, else from a listing of its own;
-//   3. with a request to spare, a missing interval from the last 24 hours (its name from a listing first);
-//   4. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
+//   3. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
+//      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
+//   4. with a request to spare, a missing interval from the last 24 hours (its name from a listing first);
+//   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
+//   6. with one still to spare, once a day from 5:30 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
 //      listing gives the time each file landed, so nothing is watched and the file itself isn't fetched.
 // Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
 // raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
 // while the panel is off or paused, or the daily job has recorded a refusal.
 
-import { DISPATCH_DIR, REGIONS, SCADA_DIR, fileFor, linkKey, newest, slotOf, tables, unzipFirst } from "./live.js";
-import { dayKey, fcasKey, gather } from "./today.js";
+import { DISPATCH_DIR, HANDOVER, REGIONS, SCADA_DIR, fileFor, linkKey, newest, slotOf, tables, unzipFirst } from "./live.js";
+import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
 export const PREFIX = "_collect/";
@@ -41,6 +47,8 @@ const FILES = { dispatch: [DISPATCH_DIR, "PUBLIC_DISPATCHIS"], scada: [SCADA_DIR
 
 // The files the morning's update waits for, by the folder each lands in.
 export const MORNING = { daily_report: "Daily_Reports", unit_targets: "Next_Day_Dispatch", final_bids: "Bidmove_Complete", energy_rebids: "Next_Day_Offer_Energy_SPARSE" };
+export const ROOFTOP_DIR = "https://nemweb.com.au/Reports/Current/ROOFTOP_PV/ACTUAL/", NOTICES_DIR = "https://nemweb.com.au/Reports/Current/Market_Notice/";
+export const NOTICES_EVERY = 10, NOTICES_FIRST = 12, ROOF_BACK = 12, ROOF_LOOKS = 3;   // minutes; half hours (six hours) looked back for a missed estimate
 const CURRENT = "https://nemweb.com.au/Reports/Current/", MORNING_FROM = 5 * 60 + 30, MORNING_TO = 12 * 60;  // minutes into the day, NEM time
 
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -78,6 +86,41 @@ export function readUnits(text) {
   const out = { interval: null, units: {} };
   for (const r of tables(text, ["DISPATCH,UNIT_SCADA"])["DISPATCH,UNIT_SCADA"]) { out.interval = nemTime(r.SETTLEMENTDATE); out.units[r.DUID] = num(r.SCADAVALUE); }
   return out;
+}
+
+// A rooftop solar file: { interval: the half hour's end, type: "measurement" | "satellite", regions: {nsw: MW, ...} }.
+export function readRoof(text) {
+  const out = { interval: null, type: null, regions: {} };
+  for (const r of tables(text, ["ROOFTOP,ACTUAL"])["ROOFTOP,ACTUAL"]) {
+    const k = REGIONS[r.REGIONID];
+    if (!k) continue;
+    out.interval = nemTime(r.INTERVAL_DATETIME); out.type = String(r.TYPE || "").toLowerCase(); out.regions[k] = num(r.POWER);
+  }
+  return out;
+}
+// The rooftop files a listing names, by type and the half hour each is for: a file's name carries the half hour it came out at,
+// 30 minutes after the end of the one inside.
+export function roofNames(listing) {
+  const out = { measurement: {}, satellite: {} };
+  for (const m of String(listing).matchAll(/PUBLIC_ROOFTOP_PV_ACTUAL_(MEASUREMENT|SATELLITE)_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\d{2}_\d+\.zip/gi)) {
+    const iv = intervalOf(minutesOf(`${m[2]}-${m[3]}-${m[4]}T${m[5]}:${m[6]}`) - 30), t = out[m[1].toLowerCase()];
+    if (!t[iv] || m[0] > t[iv]) t[iv] = m[0];
+  }
+  return out;
+}
+// A market notice, as AEMO writes it: its number, when it was made (NEM time), its type, its reference line and its words.
+export function readNotice(text) {
+  const t = String(text).replace(/\r/g, ""), f = (n) => { const m = new RegExp(`^${n}\\s*:[ \\t]*(.*)$`, "m").exec(t); return m ? m[1].trim() : null; };
+  const c = /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/.exec(f("Creation Date") || "");
+  const words = /\nReason :\n([\s\S]*?)\n-{20,}\nEND OF REPORT/.exec(t);
+  return { id: num(f("Notice ID")), created: c ? `${c[3]}-${c[2]}-${c[1]}T${c[4]}:${c[5]}:${c[6]}` : null, type: f("Notice Type ID"), type_words: f("Notice Type Description"),
+    reference: f("External Reference"), text: words ? words[1].trim() : null };
+}
+// The notices a listing names, newest last: [number, file name].
+export function noticeNames(listing) {
+  const seen = new Map();
+  for (const m of String(listing).matchAll(/NEMITWEB1_MKTNOTICE_\d{8}\.R(\d+)/g)) seen.set(Number(m[1]), m[0]);
+  return [...seen].sort((a, b) => a[0] - b[0]);
 }
 
 // The newest zip in a NEMWEB folder listing: when it landed ("YYYY-MM-DDTHH:MM", NEM time), its name and its size.
@@ -150,9 +193,13 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (REFUSED.has(res.status)) st.stopped = { at: iso(now), what, status: res.status };
     return body;
   };
+  // The panel's own copy of a dispatch file, if that is the file wanted.
+  const handed = async (name) => {
+    try { const o = await S.get(HANDOVER); return o && o.customMetadata && o.customMetadata.name === name ? await o.arrayBuffer() : null; } catch { return null; }
+  };
   // A file, kept under its interval. False ends the run.
   const take = async (kind, name) => {
-    const body = await ask(FILES[kind][0] + name, `${kind} file`);
+    const body = (kind === "dispatch" ? await handed(name) : null) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
     if (!body) return false;
     const text = await unzipFirst(body), d = kind === "dispatch" ? readAll(text) : readUnits(text);
     if (d.interval) {
@@ -177,10 +224,80 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   };
   const isNew = (kind, name) => !!name && (!st.last[kind] || (st.last[kind].file !== name && intervalIn(name) > st.last[kind].interval));
 
+  // Rooftop solar: the last ROOF_BACK half hours not held yet, newest first. Each comes out just after the half hour that follows
+  // it, so it is looked for from two minutes after that. One listing names the files (up to ROOF_LOOKS a half hour, while the
+  // newest isn't out); then the measurement-based estimate, and the satellite one where that has a blank.
+  async function rooftop() {
+    if (left <= 0) return true;
+    const r = (st.roof = { newest: null, mark: null, looks: 0, files: { measurement: {}, satellite: {} }, half: [], skip: [], ...(st.roof || {}) });
+    const mark = Math.floor((now / 60000 + 600 - 2) / 30) * 30, due = Array.from({ length: ROOF_BACK }, (_, k) => intervalOf(mark - 30 * (k + 1)));
+    if (r.mark !== intervalOf(mark)) { r.mark = intervalOf(mark); r.looks = 0; }
+    r.from = r.from || due[1];   // the first run starts with the newest two
+    const docs = {}, regions = Object.values(REGIONS);
+    const docOf = async (iv) => { const d = slotOf(iv)[0]; return (docs[d] = docs[d] || (await whole(roofKey(d))) || blankRoof(d)); };
+    const missing = [];
+    for (const iv of due) {
+      if (iv < r.from || r.skip.includes(iv)) continue;
+      const doc = await docOf(iv), i = Math.floor(slotOf(iv)[1] / 6);
+      if (regions.some((x) => doc.measurement[x][i] == null && doc.satellite[x][i] == null)) missing.push(iv);
+    }
+    if (!missing.length) return true;
+    if (missing.some((iv) => !r.files.measurement[iv]) && r.looks < ROOF_LOOKS) {
+      const body = await ask(ROOFTOP_DIR, "rooftop listing");
+      if (!body) return false;
+      const n = roofNames(new TextDecoder().decode(body)), keep = (o) => Object.fromEntries(due.filter((x) => o[x]).map((x) => [x, o[x]]));
+      r.files = { measurement: keep(n.measurement), satellite: keep(n.satellite) }; r.looks += 1;
+    }
+    for (const iv of missing) {
+      for (const type of r.half.includes(iv) ? ["satellite"] : ["measurement", "satellite"]) {
+        const name = r.files[type][iv];
+        if (!name) break;
+        if (left <= 0) return true;
+        const body = await ask(ROOFTOP_DIR + name, `rooftop ${type}`);
+        if (!body) return false;
+        const d = readRoof(await unzipFirst(body)), right = d.interval === iv && d.type === type;
+        if (right) {
+          const doc = await docOf(iv);
+          putRoof(doc, Math.floor(slotOf(iv)[1] / 6), d); doc.updated_at = iso(now);
+          await write(roofKey(doc.date), doc);
+          if (!r.newest || iv > r.newest) r.newest = iv;
+        }
+        if (type === "measurement" && !(right && regions.every((x) => d.regions[x] != null))) { r.half = [...r.half, iv].slice(-ROOF_BACK); continue; }
+        if (type === "satellite" && !(right && regions.every((x) => d.regions[x] != null))) r.skip = [...r.skip, iv].slice(-ROOF_BACK);   // neither has it all
+        break;
+      }
+    }
+    return true;
+  }
+  // Market notices: which are out, then each new one, oldest first, over as many runs as it takes. The first look starts from
+  // the newest NOTICES_FIRST, not the 60 days AEMO's folder holds.
+  async function notices() {
+    const n = (st.notices = { last: 0, looked: null, queue: [], ...(st.notices || {}) });
+    if (left > 0 && !n.queue.length && (!n.looked || now - Date.parse(n.looked) >= NOTICES_EVERY * 60e3 - 30e3)) {
+      const body = await ask(NOTICES_DIR, "notices listing");
+      if (!body) return false;
+      n.looked = iso(now);
+      const names = noticeNames(new TextDecoder().decode(body));
+      n.queue = names.filter(([id]) => id > n.last).slice(n.last ? 0 : -NOTICES_FIRST);
+    }
+    while (left > 0 && n.queue.length) {
+      const [id, name] = n.queue[0], body = await ask(NOTICES_DIR + name, "notice");
+      if (!body) return false;
+      n.queue.shift(); n.last = Math.max(n.last, id);
+      const d = readNotice(new TextDecoder().decode(body));
+      if (d.id !== id || !d.created) { n.unread = [...(n.unread || []), name].slice(-20); continue; }
+      const key = noticesKey(d.created.slice(0, 10)), doc = (await whole(key)) || { date: d.created.slice(0, 10), notices: [] };
+      doc.notices = [...doc.notices.filter((x) => x.id !== id), { ...d, file: name }].sort((a, b) => a.id - b.id); doc.updated_at = iso(now);
+      await write(key, doc);
+      n.newest = { id, created: d.created };
+    }
+    return true;
+  }
+
   // Once an hour: what each day really holds, the last 24 hours' gaps, and the day KEEP_DAYS back removed.
   if (new Date(now).getUTCMinutes() < 5 || !st.counted_at || !st.backlog) await count(S, st, now, whole);
 
-  if (left > 0 && isNew("dispatch", live.dispatch && live.dispatch.file) && !(await take("dispatch", live.dispatch.file))) return done("ended early: a request failed");
+  if (isNew("dispatch", live.dispatch && live.dispatch.file) && !(await take("dispatch", live.dispatch.file)) && left > 0) return done("ended early: a request failed");
   if (left > 0 && isNew("scada", live.scada && live.scada.next)) {
     if (!(await take("scada", live.scada.next))) return done("ended early: a request failed");
   } else if (left > 1) {
@@ -188,6 +305,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (!n) return done("ended early: a request failed");
     if (isNew("scada", n.name) && !(await take("scada", n.name))) return done("ended early: a request failed");
   }
+  if (!(await rooftop())) return done("ended early: a request failed");
   // A request to spare: a gap whose file is known, else the listing that names it (its file on a later run).
   for (const kind of ["dispatch", "scada"]) {
     while (left > 0 && st.gaps[kind].length) {
@@ -198,6 +316,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       if (!(await list(kind))) return done("ended early: a request failed");
     }
   }
+  if (!(await notices())) return done("ended early: a request failed");
   // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
   const nem = new Date(now + 10 * 3600e3), today = nem.toISOString().slice(0, 10), minute = nem.getUTCHours() * 60 + nem.getUTCMinutes();
   if (left > 0 && minute >= MORNING_FROM && minute < MORNING_TO) {
@@ -266,7 +385,7 @@ async function count(S, st, now, read) {
     const old = await S.list({ prefix: `${PREFIX}${kind}/${day(KEEP_DAYS + 1)}/`, limit: 24 });
     if (old.objects.length) await S.delete(old.objects.map((o) => o.key));
   }
-  await S.delete([dayKey(day(KEEP_DAYS + 1)), fcasKey(day(KEEP_DAYS + 1))]);
+  await S.delete([dayKey(day(KEEP_DAYS + 1)), fcasKey(day(KEEP_DAYS + 1))]);   // rooftop solar and notices are small, and stay
   st.counted_at = iso(now);
 }
 
@@ -281,6 +400,8 @@ export async function collectHealth(env) {
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
     // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
+    rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip } : null,
+    notices: s.notices ? { newest: s.notices.newest || null, looked: s.notices.looked, waiting: s.notices.queue.length, unread: (s.notices.unread || []).length } : null,
     gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
 }

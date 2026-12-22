@@ -12,6 +12,8 @@
 // time, which keeps the mix's readings at most 15 minutes apart. Price and demand gaps go first, newest
 // first, once 10 minutes old; mix gaps (no reading within 5 minutes) once 15 minutes old; both from the
 // last 24 hours. A long outage's gaps are for the live-backfill job.
+// The dispatch file it has just read is left in the bucket as it came (HANDOVER) for the collectors (src/collect.js), so AEMO
+// is asked for it once, not twice; a fault doing that changes nothing here.
 // It sends its own user-agent. Any refusal (401, 403 or 429) stops it for at least 30 minutes; after
 // the first it carries on with the dispatch file alone, and each further refusal doubles the wait, up to
 // 12 hours. A timeout or a server error skips that 5 minutes only. It does nothing at all while the
@@ -25,6 +27,7 @@ export const DISPATCH_DIR = "https://nemweb.com.au/Reports/Current/DispatchIS_Re
 export const SCADA_DIR = "https://nemweb.com.au/Reports/Current/Dispatch_SCADA/";
 export const REGIONS = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1: "vic" };
 export const GROUPS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
+export const HANDOVER = "_collect/latest-dispatch.zip";
 export const LIMITS = { price_demand: 10, mix: 25 };  // minutes behind before "AEMO data delayed"; the mix
 // is read every 10 minutes from a file chosen at the run before, so it is normally up to about 23 minutes behind
 const REFUSED = new Set([401, 403, 429]);
@@ -392,6 +395,7 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
     const f = await ask(DISPATCH_DIR + latest.name, "dispatch file");
     if (f.stop) return save();
     const d = readDispatch(await unzipFirst(f.body));
+    try { await S.put(HANDOVER, f.body, { customMetadata: { name: latest.name } }); } catch { /* the collectors then fetch it themselves */ }
     if (d.interval) {
       nowFile.price_demand = { interval: d.interval, fetched_at: isoNow(now), regions: d.regions, links: d.links };
       readings.push({ kind: "price_demand", interval: d.interval, regions: d.regions, links: linksOf(d) });
