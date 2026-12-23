@@ -81,6 +81,7 @@
         { "pattern": "nemdata-dev.gencost2050.au", "custom_domain": true }
       ],
       "vars": { "SITE_ENV": "dev" },
+      "placement": { "region": "aws:ap-southeast-2" },
       // It hears how its own runs ended too, so the alert can be tried here (src/cutoff.js).
       "tail_consumers": [{ "service": "nemdata-dev" }],
       "observability": { "enabled": true, "head_sampling_rate": 1 },
