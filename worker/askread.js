@@ -184,5 +184,7 @@ export async function serveAsk(request, env, now = Date.now(), options = {}) {
   await note(env, now, site, "answered", Date.now() - t0, test);
   if (budget) await budget.spend(env, now, out && out.usage);
   const { choices, dropped } = validate(replyObject(out));
+  // No extra cost for being first is read only from words about it (or a price): "one nuclear reactor" says neither.
+  if (choices.nuclear === "low" && choices.nuclear_cost == null && !/premium|extra|first|one[- ]off|mature|learn|overrun|cheap|\$/i.test(question)) choices.nuclear = "csiro";
   return json(200, { choices, dropped, ai: true, model });
 }

@@ -52,6 +52,10 @@ out.seen = seen;
 out.limited = (await post({ question: "x" }, { ASK_LIMIT: { async limit() { return { success: false }; } } })).status;
 out.busy = await post({ question: "x" }, { ASK_ALL: { async limit() { return { success: false }; } }, AI: spy.AI }, { model: m.ASK_MODEL });
 out.down = await post({ question: "x" }, { AI: { async run() { throw new Error("down"); } } }, { model: m.ASK_MODEL });
+const low = { AI: { async run() { return { response: { nuclear: "low" } }; } } };
+out.firstCost = [];
+for (const q of ["just one nuclear reactor", "build nuclear, but not at a premium", "nuclear with no extra cost for being first"])
+  out.firstCost.push((await post({ question: q }, low, { model: m.ASK_MODEL })).body.choices.nuclear);
 out.slow = await post({ question: "x" }, { AI: { run() { return new Promise((ok) => setTimeout(() => ok({ response: { rate: 5 } }), 400)); } } }, { model: m.ASK_MODEL, waitMs: 50 });
 // How each call went is counted by day, with no question text: a fake log database records what is written.
 const rows = [];
@@ -182,6 +186,9 @@ class AskReader(unittest.TestCase):
         self.assertNotIn("the ban lifted is nuclear csiro", a["system"])
         self.assertEqual(a["user"], "borrowing at five percent")
         self.assertEqual(a["schema"]["type"], "json_schema")
+
+    def test_no_extra_cost_for_being_first_only_from_words_about_it(self):
+        self.assertEqual(self.o["firstCost"], ["csiro", "low", "low"])
 
     def test_the_endpoint_refuses_and_falls_back(self):
         o = self.o
