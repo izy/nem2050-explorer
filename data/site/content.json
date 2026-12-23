@@ -19,11 +19,11 @@
         "years": {
           "2012": {
             "case": "C11:real_world_2012",
-            "result": null
+            "result": "data/results/batch-review-fixes/results.json"
           },
           "2019": {
             "case": "C11:real_world_2019",
-            "result": null
+            "result": "data/results/batch-review-fixes/results.json"
           }
         },
         "what": "The 70% grid's cost with every measured assumption that differs from the real-world record set to real-world figures, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
@@ -39,7 +39,7 @@
           "Wind and solar farms losing output to network limits inside regions, as recorded in 2024"
         ],
         "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
-        "years_words": "With the same figures, {middle} in {middle_year}'s weather, the middle of the 15 years on record, and {low} in {low_year}'s, the cheapest."
+        "years_words": "With the real-world figures swapped in as well, it's {middle} in {middle_year}'s weather, the middle of the 15 years on record, and {low} in {low_year}'s, the cheapest."
       }
     }
   },
@@ -281,7 +281,7 @@
           "case": "low",
           "label": "The first nuclear plants are built, with no extra cost for being first",
           "confidence": "checked",
-          "result": "data/results/trial-1/results.json",
+          "result": "data/results/batch-review-fixes/results.json",
           "short": "Built, no extra cost for being first"
         },
         {
@@ -346,7 +346,7 @@
           "case": "high",
           "label": "If every large nuclear plant, the first ones included, costs $24,000 per kilowatt. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
-          "result": "data/results/batch-def/results.json",
+          "result": "data/results/batch-review-fixes/results.json",
           "short": "Every large plant $24,000/kW, small one at CSIRO's cost"
         },
         {
