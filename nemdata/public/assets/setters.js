@@ -73,7 +73,7 @@
     svg.textContent = "";
     const fill = fills(svg), keys = present(r.share);
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, row = 30, H = 20 + keys.length * row + 10, L = small ? 150 : 180, R = small ? 54 : 70;
+    const small = W < 600, row = 30, H = 20 + keys.length * row + 10, L = small ? 176 : 180, R = small ? 54 : 70;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const max = Math.max(1, ...keys.map((k) => r.share[k]));
     keys.forEach((k, i) => {
@@ -110,7 +110,7 @@
     svg.textContent = "";
     const fill = fills(svg);
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, H = small ? 260 : 300, L = small ? 40 : 48, R = 10, T = 26, B = H - 34;
+    const small = W < 600, H = small ? 260 : 300, L = small ? 50 : 54, R = 10, T = 26, B = H - 34;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const n = cols.length, bw = (W - L - R) / n;
     const y = (v) => B - (v * (B - T)) / 100;

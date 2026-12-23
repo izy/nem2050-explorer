@@ -160,7 +160,7 @@
       el("line", { x1: L, x2: W - R, y1: my(t), y2: my(t), class: t === 0 ? "zero" : "grid" }, svg);
       el("text", { x: L - 6, y: my(t) + 4, class: "tick", "text-anchor": "end" }, svg).textContent = num(t);
     }
-    el("text", { x: 0, y: M0 - 16, class: "axis" }, svg).textContent = `Flow, MW (above zero: towards ${REGION[d.to] || d.to})`;
+    el("text", { x: 0, y: M0 - 16, class: "axis" }, svg).textContent = `Flow, MW (above zero: ${small ? "to" : "towards"} ${REGION[d.to] || d.to})`;
     if (d.export_limit) {
       // The band between the limits, one piece for each run of intervals with both limits.
       let run = [];
