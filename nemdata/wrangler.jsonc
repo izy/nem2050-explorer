@@ -82,6 +82,8 @@
       "vars": { "SITE_ENV": "dev" },
       // It hears how its own runs ended too, so the alert can be tried here (src/cutoff.js).
       "tail_consumers": [{ "service": "nemdata-dev" }],
+      // For a few minutes only: a cap low enough for Cloudflare to cut runs off, to try the alert with real ones.
+      "limits": { "cpu_ms": 10 },
       "observability": { "enabled": true, "head_sampling_rate": 1 },
       // Test alert emails only (src/alertmail.js refuses anything else on the development site).
       "send_email": [
