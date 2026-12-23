@@ -309,6 +309,14 @@ class Page(unittest.TestCase):
         self.assertEqual(html.count('name="sl-nuc"'), 4)  # premium both ways
         self.assertIn('Not built <em class="sl-tag">CSIRO</em>', html)
 
+    def test_marks_set_their_slider_and_the_sources_are_listed(self):
+        # A mark is a button that moves its slider; where each figure comes from is in "How this is worked out".
+        html, js = (se.ROOT / "site" / "sliders.html").read_text(), (se.ROOT / "site" / "assets" / "sliders.js").read_text()
+        self.assertEqual(html.count('class="sl-mark"'), html.count('<button type="button" class="sl-mark"'))
+        self.assertIn('id="sl-sources"', html)
+        marks = js[js.index("function placeMarks()"):js.index("Where each real-world mark comes from")]
+        self.assertNotIn('make("a"', marks)
+
     def test_real_world_marks_come_from_the_reality_check(self):
         # Each mark names a record in the reality check and opens its source; only a pinned mark, which names no
         # position, may sit on a card without a record to place a figure by.
