@@ -170,7 +170,7 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
         "gas_technologies": GAS,
         "life_cap25": {ch["index"]: float(ch["value"]) for ch in T["C04"]["cases"]["low"]["changes"]},
         "life_plus_technologies": [ch["index"] for ch in T["C04"]["cases"]["plus_10"]["changes"]],
-        # Real-world lives (C04 by_record): coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO
+        # Real-world lives (C04 by_record): coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60, others as CSIRO
         "life_by_record": {ch["index"]: float(ch["value"]) for ch in T["C04"]["cases"]["by_record"]["changes"]},
         "foak_premium": premium,
         "nuclear_technology": NUC,

@@ -2257,7 +2257,7 @@
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 9,060 $/kW before financing: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium (Barakah in the UAE, overnight, in 2026 money)."
      },
-     "label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
+     "label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in 2026 money. The small reactor stays at CSIRO's own cost",
      "mix_moves": [
       [
        "Nuclear",
@@ -3904,7 +3904,7 @@
       "expected_cost": "down",
       "label": "Coal, gas and gas or hydrogen engines paid off over 40 years, nuclear and pumped hydro over 60, as such plants have actually run; wind, solar and batteries keep CSIRO's lives."
      },
-     "label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
+     "label": "Plants paid off over as long as such plants have actually run: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
      "mix_moves": [
       [
        "Coal",
@@ -4248,7 +4248,7 @@
       "expected_cost": "up",
       "label": "Dearer transmission at the record in 2026 money: renewable zone lines cost 2.126 times CSIRO's figure, as the first contracted zone did like for like, and new interconnectors 1.1867 times, as VNI West's latest estimate does; CSIRO's model uses AEMO's 2024-25 costs unchanged."
      },
-     "label": "Costs at the real-world record in today's money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
+     "label": "Costs at the real-world record in 2026 money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
      "mix_moves": [
       [
        "Solar",
@@ -4283,7 +4283,7 @@
       "summary": "NUC answer: Optimal"
      },
      "run": "data/results/slider-p6/results.json#C11/rez_record_2026",
-     "short": "At the record, today's money",
+     "short": "At the record, 2026 money",
      "trace": {
       "model_version": "23df7c6cf48d7767017f4f0ae4e606b0721e405c",
       "test_file_version": "3707b2546ecbd6fe208463a2f0ba8eb89f551079",
@@ -9068,9 +9068,9 @@
      "result": "data/results/batch-combined-net/results.json"
     },
     "included": [
-     "Transmission lines at what recent projects have cost, in today's money",
+     "Transmission lines at what recent projects have cost, in 2026 money",
      "Transmission paid for at 4% a year after inflation, nearer what the regulator lets a network company earn than CSIRO's 7%",
-     "Coal and gas plants paid off over 40 years and pumped hydro over 60, as such plants have actually run",
+     "Coal and gas plants paid off over 40 years (hydrogen engines too) and pumped hydro over 60, as such plants have actually run",
      "New wind farms held to 1.3 GW a year, about their average over 2021 to 2025",
      "Gas power held to its 2022 level",
      "Pumped hydro at what recent schemes are costing",

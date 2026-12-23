@@ -132,8 +132,8 @@
     },
     {
      "case": "rez_record_2026",
-     "label": "At the record, today's money",
-     "full_label": "Costs at the real-world record in today's money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
+     "label": "At the record, 2026 money",
+     "full_label": "Costs at the real-world record in 2026 money: renewable energy zone lines 2.1 times as dear, as the first contracted zone was, and new interconnectors 19% dearer, as VNI West's latest figure is",
      "status": "checked",
      "change_pct": 5.642,
      "annual_change_m": 1814.0,
@@ -191,7 +191,7 @@
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
-   "record": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but in the other 14 years the same grid would cost 0.7% to 5.4% less.",
+   "record": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but a grid worked out for any of the other 14 years' weather would cost 0.7% to 5.4% less.",
    "sources": [
     {
      "name": "CSIRO's own weather and demand data, 2011 to 2025",
@@ -388,7 +388,7 @@
     {
      "case": "by_record",
      "label": "Lives as plants have run",
-     "full_label": "Plants paid off over as long as such plants have actually run: coal and gas 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
+     "full_label": "Plants paid off over as long as such plants have actually run: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60; wind, solar and batteries unchanged",
      "status": "checked",
      "change_pct": -2.016,
      "annual_change_m": -648.0,
@@ -598,7 +598,7 @@
     },
     {
      "name": "ENEC (owner of the UAE's Barakah plant)",
-     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+     "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/"
     },
     {
      "name": "MIT, Vogtle's overnight cost",
@@ -710,7 +710,7 @@
    "sources": [
     {
      "name": "ENEC (owner of the UAE's Barakah plant)",
-     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+     "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/"
     },
     {
      "name": "Cour des comptes (France's national auditor), Flamanville 3",
@@ -721,7 +721,7 @@
     {
      "case": "cost_9060",
      "label": "Every large plant $9,060/kW (UAE), small one at CSIRO's cost",
-     "full_label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
+     "full_label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in 2026 money. The small reactor stays at CSIRO's own cost",
      "status": "checked",
      "change_pct": 2.969,
      "annual_change_m": 955.0,
@@ -994,7 +994,7 @@
    "csiro": "CSIRO's central projection.",
    "note": null,
    "verdict": "looks_lower",
-   "verdict_label": "Makes the cost look lower than the record suggests",
+   "verdict_label": "Pumped hydro differs from the record, but the 70% grid isn't affected",
    "arrow": "",
    "record": "Big batteries cost about what CSIRO assumes. New pumped hydro has cost more: the Queensland Government puts its Borumba scheme at about twice CSIRO's figure, and the Kidston scheme, in 2026 money, is about a fifth above it. The 70% grid builds no new pumped hydro, so its cost doesn't change.",
    "sources": [

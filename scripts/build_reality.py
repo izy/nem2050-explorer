@@ -173,7 +173,7 @@ def build() -> dict:
             near.append(result(cases[name]))
         cards.append({
             "id": a["id"], "title": s.get("short_title") or s["title"], "heading": s["title"],
-            "csiro": s["csiro"], "note": s.get("note"), "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
+            "csiro": s["csiro"], "note": s.get("note"), "verdict": a["verdict"], "verdict_label": a["card"].get("label") or LABEL[a["verdict"]],  # a card whose effect is nil on the 70% grid says so itself
             # No arrow where the effect is nil or not yet worked out: a direction with no effect reads wrong.
             "arrow": ARROW.get(a["verdict"], "") if round(magnitude(a["size"]) or 0, 1) else "", "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],
