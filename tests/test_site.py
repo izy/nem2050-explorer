@@ -403,7 +403,7 @@ class Page(unittest.TestCase):
         drawn = json.loads((SITE / "img" / "preview.json").read_text())
         d = json.loads((SITE / "data" / "site.json").read_text())
         self.assertEqual(drawn, {"base": round(d["base"]["average_cost"], 1), "real_world": round(d["combined"]["average_cost"], 1),
-                                 "change_pct": round(d["combined"]["change_pct"], 1)},
+                                 "real_world_middle_year": round(d["combined"]["years"]["2012"]["average_cost"], 1)},
                          "site/img/preview.png is stale: run python3 scripts/build_preview.py")
 
     def test_rows_and_reality_cards_link_both_ways(self):
