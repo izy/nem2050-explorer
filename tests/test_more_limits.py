@@ -97,6 +97,8 @@ class Limits(unittest.TestCase):
     def test_the_words_in_force_on_the_day(self):
         first, later, named = (type(self).get(f"constraints/{d}.json") for d in ("2010-02-01", "2010-02-20", "2016-05-01"))
         self.assertEqual({c[0]: c[1] for c in first["constraints"]}, {"LINE_A": "First words", "LATER": "Words from 2012"}, "none in force is held for the second: the first one after")
+        self.assertEqual((first["later_words"], "later_words" in later, "later_words" in named), (["LATER"], False, False))
+        self.assertIn("The limits in later_words", first["method"])
         self.assertEqual({c[0]: c[1] for c in later["constraints"]}, {"LINE_A": "Second words", "UNKNOWN": None})
         self.assertEqual({c[0]: c[1] for c in named["constraints"]}, {"LINE_A": "Second words", "NEW_ONE": "The version before"})
 
@@ -133,7 +135,7 @@ class Tool(unittest.TestCase):
         full[10], full[11] = [], [[1, 0.0, 10.0, 13.0, 3.0]]
         objects = {"version.json": {"version": "1"}, "status.json": {"latest_day": "2026-12-21"},
                    "constraints/words.json": {"constraints": {"LINE_A": ["Today's words", "Thermal", None]}},
-                   "constraints/2010-11-05.json": {"date": "2010-11-05", "constraints": [["LINE_A", "Old words about Heywood", "Thermal", "Line A"], ["B", None, None, None]], "intervals": full, **words},
+                   "constraints/2010-11-05.json": {"date": "2010-11-05", "constraints": [["LINE_A", "Old words about Heywood", "Thermal", "Line A"], ["B", "Newer words", None, None]], "later_words": ["B"], "intervals": full, **words},
                    # One interval of a day whose full record hasn't come, and that day as first published.
                    "constraints/2026-12-22.json": {"date": "2026-12-22", "constraints": [["LINE_A", "x", None, None]], "intervals": [[[0, 1.0, 1.0, 1.0]]] + [[]] * 287, **words},
                    "_collect/limits/2026-12-22/08.json": {"updated_at": "u", "slots": {str(i): [["LINE_A", 5, 6, 7, 0]] for i in range(96, 108)}},
@@ -151,7 +153,8 @@ class Tool(unittest.TestCase):
         self.assertEqual((a["date"], a["so_far"], a["pages"], a["intervals_held"], a["intervals"][0]), ("2010-11-05", False, 1, 287, {"interval_ending": "00:05", "limits": [["LINE_A", -20.5, 250, 0, 0], ["B", 3, 7, None, 0]]}),
                          "zero dispatched is zero, and null where the records don't have it")
         self.assertEqual(a["intervals"][10], {"interval_ending": "01:00", "limits": [["B", 0, 10, 13, 3]]}, "the interval with no limit on record isn't listed")
-        self.assertEqual(a["constraints"]["LINE_A"]["description"], "Old words about Heywood")
+        self.assertEqual(a["constraints"], {"LINE_A": {"description": "Old words about Heywood", "limit_type": "Thermal", "reason": "Line A"},
+                                            "B": {"description": "Newer words", "limit_type": None, "reason": None, "words_from_later": True}})
         self.assertNotIn("days_with_first_figures", self.r["old"]["data_version"])
         s = self.r["sum"]["answer"]["constraints"]
         self.assertEqual([(x["constraint"], x["intervals_binding"], x["intervals_violated"]) for x in s], [("B", 287, 1), ("LINE_A", 286, 0)])
@@ -165,7 +168,7 @@ class Tool(unittest.TestCase):
 
     def test_a_past_spike_shows_its_limits(self):
         a = self.r["spike"]["answer"]
-        self.assertEqual([(x["constraint"], x["description"], x["dispatched"]) for x in a["spells"][0]["limits"]], [("LINE_A", "Old words about Heywood", 0), ("B", None, None)])
+        self.assertEqual([(x["constraint"], x["description"], x["dispatched"]) for x in a["spells"][0]["limits"]], [("LINE_A", "Old words about Heywood", 0), ("B", "Newer words", None)])
         self.assertFalse([n for n in a["notes"] if "Binding limits" in n])
 
     def test_what_cant_be_answered_says_why(self):
