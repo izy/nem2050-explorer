@@ -70,6 +70,7 @@
     sharedSlider: "Solar, wind and batteries move together on this slider.",
     vague: (word, what) => `We read “${word}” as ${what}. Change it on the sliders if you meant something else.`,
     nocarbon: "No carbon price: CSIRO's settings have none (they hold fossil fuels to 30% of power), so that stays.",
+    typedPrice: "Read as every large plant at this price, the first ones included. To add CSIRO's extra cost for being first, ask for it, or choose it on the sliders.",
     nonuclear: "No nuclear plants: CSIRO's settings already leave them out, so that stays.",
     weatherWhich: (lo, hi) => `Which year's weather? The slider has each year from ${lo} to ${hi}.`,
   };
@@ -157,7 +158,7 @@
     ["slow", /\b(slow(?:er|est|ly)?|sluggish)\b/g, () => ({ value: 31200 })],
     ["nuc_low", /\b((?:no|without (?:the |any |an )?) ?extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
     ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
-    ["nuc_csiro", /\bcsiro'?s extra cost( for being first)?\b/g, () => ({})],
+    ["nuc_csiro", /\b(csiro'?s (?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |an |a )?(?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |a )?first[- ]of[- ]a[- ]kind (?:premium|costs?))\b/g, () => ({})],
     ["nuc_none", /\b(not built|no nuclear|without nuclear|nuclear ban|ban(ned)? nuclear|keep the ban)\b/g, () => ({})],
     ["nuc_built", /\b(build(ing)? nuclear|with nuclear|allow(ed|ing)? nuclear|nuclear (is |was |were )?(allowed|built|included|in the mix)|add(ing)? nuclear|lift(ing)? the (nuclear )?ban)\b/g, () => ({})],
     ["no_rule", /\b(no (30% )?(rule|target)|without (the |a )?(30% )?(rule|target)|(drop|dropped|scrap|scrapped|remove|removed|replace|replaced|instead of|swap|swapped)( the)? (30% )?(rule|target))\b/g, () => ({})],
@@ -441,7 +442,11 @@
         r.notes.push({ key: "nuclear", text: TEXT.vague(g.text, what) });
         valued = true;
       } else if (choice !== "none") {
-        set("nuclear", choice);
+        // A price in dollars is every large plant's, the first ones included, as the cards' cases read it: the extra cost
+        // for being first goes on top only when it's asked for. ("Costs double" moves CSIRO's costs, extra cost and all.)
+        const typed = v && (v.kind === "money" || v.kind === "bare"), asked = c && c.kind !== "nuc_built";
+        set("nuclear", typed && !asked ? "low" : choice);
+        if (typed && !asked) r.notes.push({ key: "nuclear", text: TEXT.typedPrice });
         if (v && v.kind === "money") set("nuclear_cost", v.unit === "mw" ? v.value / 1000 : v.value);
         else if (v && v.kind === "bare") set("nuclear_cost", v.value);
         else if (v && v.kind === "change") set("nuclear_cost", cs.nuclear_cost * (1 + v.value / 100));
@@ -450,7 +455,7 @@
           set("nuclear_cost", mark.at);
           valued = true;
           r.notes.push({ key: "nuclear_cost", mark: mark.label });
-          // A real build's cost is already a first build's: no extra cost for being first goes on top, unless asked for.
+          // A real build's cost has its first plants in it: no extra cost for being first goes on top, unless asked for.
           if (!c || c.kind === "nuc_built") { set("nuclear", "low"); r.notes.push({ key: "nuclear", text: mark.note }); }
         }
         // Its cost named but not given ("nuclear priced like a bargain"): no value read, rather than CSIRO's quietly.
