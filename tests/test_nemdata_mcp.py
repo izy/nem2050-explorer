@@ -798,7 +798,7 @@ class Mcp(unittest.TestCase):
         self.assertIn("fuel_detail", self.c["rk"]["definitions"])
         r = a["rows"][1]
         self.assertEqual((r["station"], r["company"], r["region"], r["fuel"], r["kind"], r["share_offered_below_zero_pct"], r["mw_offered_below_zero"]),
-                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "battery", "BIDIRECTIONAL", 10, 10))
+                         ("Hornsdale Power Reserve", "An Example Pty Ltd", "South Australia", "battery", "bidirectional", 10, 10))
         self.assertEqual(a["price_ranges"][0], "Below $0")
         self.assertEqual([(x["unit"], x["share_offered_below_zero_pct"]) for x in self.c["rk_below"]["answer"]["rows"]], [("HPR1", 10), ("GAS1", 0)])
         two = self.c["rk_two"]["answer"]
@@ -856,7 +856,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual([o for o in iv["offers"] if o[4] == "HPR1"], [[16000, 100, 100, 0, "HPR1", 10]], "the later trading day's price after 4 am")
         self.assertEqual((iv["dispatch_targets"]["W1"], iv["dispatch_targets"]["G01"], iv["dispatch_targets"]["HPR1"]), (75, 20, 0))
         self.assertEqual(iv["bids_to_consume"][0], [80, 30, 30, 0, "HPR1", 10], "bids to consume, dearest first")
-        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "wind", "kind": "GENERATOR"})
+        self.assertEqual(a["units"]["W1"], {"station": "One Wind Farm", "company": "Wind Co", "fuel": "wind", "kind": "generator"})
         last = self.c["stack_p6"]["answer"]
         self.assertEqual((last["page"], last["next_page"], last["intervals"][-1]["interval_ending"]), (12, None, "18:00"))
         self.assertIn("cheapest first", self.c["stack"]["method"])
