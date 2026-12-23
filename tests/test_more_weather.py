@@ -1,5 +1,7 @@
 """The temperature files (scripts/display/more/weather.py) and the tool that uses them (nemdata/src/more/temperature.js)."""
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -117,6 +119,84 @@ class Files(unittest.TestCase):
                     {**good, "hourly": {**good["hourly"], "temperature_2m": [99] * 24}}):
             with self.assertRaises(weather.Stop):
                 weather.hours(bad, weather.FINAL, first, first)
+
+
+JS = r"""
+import { serveMcp } from "@/mcp.js";
+const objects = JSON.parse(process.argv[2]), now = Date.parse("2026-12-23T02:00:00Z");
+const env = { SITE: { async get(k) { return k in objects ? { text: async () => JSON.stringify(objects[k]), body: "" } : null; }, async head(k) { return k in objects ? {} : null; } } };
+let id = 0;
+const call = async (args) => { const c = (await (await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name: "temperature", arguments: args } }) }), env, now, {}, null)).json()).result; return c.structuredContent || JSON.parse(c.content[0].text); };
+const out = {};
+out.hourly = await call({ from: "2026-12-20", to: "2026-12-23" }); out.old = await call({ region: "Adelaide", from: "2010-10-31" }); out.pages = await call({ region: "sa,vic", from: "2010-10", page: 3 });
+out.daily = await call({ region: "sa", from: "2026-12-19", to: "2026-12-22", detail: "daily" });
+out.heat = await call({ region: "sa", from: "2026-12", detail: "by_temperature" }); out.wide = await call({ region: "sa,vic", from: "2026-12", detail: "by_temperature", step: 20 });
+out.err = [];
+for (const a of [{}, { region: "wa", from: "2026-12" }, { from: "2009-01", to: "2009-06" }, { from: "2026-12-23" }, { from: "2026", detail: "daily" }, { from: "2026-12", step: 5 }, { from: "2026-12", detail: "by_temperature", step: 0 }, { from: "2010-01", to: "2026-12", detail: "by_temperature" }, { from: "2026-12", page: 40 }, { from: "2026-12", detail: "by_temperature", page: 2 }]) out.err.push((await call(a)).error);
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Tool(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        def year(region, first, tops, early=()):
+            got = {(first + timedelta(days=i)).isoformat(): [top - 10 + h / 10 for h in range(23)] + [top] for i, top in enumerate(tops)}
+            return weather.document(region, first.year, got, set(early), "2026-12-23T00:00:00+00:00")
+        tops = [24.9, 25, *[27.0] * 17, 40, 41.5]   # 1 to 21 December: the 22nd isn't in yet
+        demand = [1000, 1200, *[1300] * 17, 2900.5, 3100, 1500]
+        objects = {"status.json": {"latest_day": "2026-12-22"}, "version.json": {"version": "1"}, "bids/price/sa/2010-10.json": {"price": [50 + i // 288 for i in range(31 * 288)]},
+                   "weather/sa/2010.json": year("sa", date(2010, 10, 30), [20, 21, 22])}
+        for r in ("nsw", "qld", "sa", "tas", "vic"):
+            objects[f"weather/{r}/2026.json"] = year(r, date(2026, 12, 1), tops, ["2026-12-20", "2026-12-21"])
+            objects[f"summary/{r}/2026.json"] = {"dates": [f"2026-12-{d:02d}" for d in range(1, 23)], "demand_max": demand, "demand_avg": [v - 500 for v in demand], "price_avg": [50.0] * 19 + [100.0, 5000.0, 60.0]}
+            for d in (20, 21, 22):
+                objects[f"day/{r}/2026-12-{d}.json"] = {"date": f"2026-12-{d}", "price": [float(i // 12) for i in range(288)], "demand": [None if i == 0 else 1000 + i if i <= 210 else 900 for i in range(288)],
+                                                        "rooftop_solar": {"mw": [None if i < 2 else 10 * i for i in range(48)]}}
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "t.mjs"
+            f.write_text(JS.replace("@/", f"{(ROOT / 'nemdata/src').as_uri()}/"))
+            r = subprocess.run(["node", str(f), json.dumps(objects)], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise AssertionError(r.stderr[-3000:])
+        cls.r = json.loads(r.stdout)
+
+    def test_hourly_rows_side_by_side(self):
+        a = self.r["hourly"]["answer"]
+        self.assertEqual((a["from"], a["to"], a["pages"], len(a["days"]), a["days"][0]["region"], a["cities"]["Tasmania"]), ("2026-12-20", "2026-12-22", 1, 15, "New South Wales", "Hobart"))
+        h = a["days"][0]["hours"]
+        self.assertEqual(h[0], {"hour_ending": "01:00", "temperature": 30, "demand": 1006, "price": 0, "rooftop_solar": None})   # an interval with no demand is left out
+        self.assertEqual((h[23]["hour_ending"], h[23]["temperature"], h[23]["price"], h[23]["rooftop_solar"]), ("24:00", 40, 23, 465))
+        self.assertEqual({x["temperature"] for x in a["days"][-1]["hours"]}, {None})
+        self.assertEqual((a["temperatures_run_to"], a["provisional_temperature_days"]), ("2026-12-21", ["2026-12-20", "2026-12-21"]))
+        self.assertEqual((a["days"][0]["temperatures_from"], a["days"][-1]["temperatures_from"]), ("IFS (provisional)", None))
+        self.assertIn("Open-Meteo.com", a["weather_credit"])
+        self.assertIn("doesn't show what moved", self.r["hourly"]["note"])
+        old = self.r["old"]["answer"]["days"][0]   # before the day files: prices only
+        self.assertEqual((old["hours"][0]["temperature"], old["hours"][0]["demand"], old["hours"][0]["price"]), (11, None, 80))
+        p = self.r["pages"]["answer"]
+        self.assertEqual((p["pages"], p["next_page"], p["days"][0]["date"], len(p["days"])), (3, None, "2010-10-23", 18))
+
+    def test_daily_rows(self):
+        d = self.r["daily"]["answer"]["days"]
+        self.assertEqual(d[1], {"date": "2026-12-20", "region": "South Australia", "highest_temperature": 40, "lowest_temperature": 30, "temperatures_from": "IFS (provisional)",
+                                "peak_demand": {"value": 1210, "interval_ending": "17:35"}, "average_price": 100})
+        self.assertEqual((d[0]["temperatures_from"], d[0]["peak_demand"]), ("ERA5", {"value": 1300, "interval_ending": None}))   # no day file: the summary's peak
+        self.assertEqual((d[3]["highest_temperature"], d[3]["average_price"]), (None, 60))
+
+    def test_days_grouped_by_temperature(self):
+        a = self.r["heat"]["answer"]
+        g = a["groups"]
+        self.assertEqual([(x["highest_temperature"], x["days"]) for x in g], [("20 to under 25", 1), ("25 to under 30", 18), ("40 to under 45", 2)])
+        self.assertEqual((g[2]["average_peak_demand"], g[2]["average_price"], g[2]["middle_price"], g[2]["largest_peak_demand"]), (3000.3, 2550, 2550, {"value": 3100, "date": "2026-12-21"}))
+        self.assertEqual((g[1]["average_peak_demand"], g[1]["average_demand"], a["days_left_out"]), (1294.4, 794.4, [{"region": "South Australia", "days": 1}]))
+        self.assertEqual([(x["region"], x["highest_temperature"], x["days"]) for x in self.r["wide"]["answer"]["groups"]],
+                         [(r, b, n) for r in ("South Australia", "Victoria") for b, n in (("20 to under 40", 19), ("40 to under 60", 2))])
+
+    def test_errors_a_person_can_fix(self):
+        for said, wants in zip(self.r["err"], ("Missing from", "Unknown region", "1 July 2009", "newest complete day", "YYYY-MM", "step goes with", "1 to 20", "one region at a time", "ask for page 1 to", "There is 1 page")):
+            self.assertIn(wants, said)
 
 
 if __name__ == "__main__":

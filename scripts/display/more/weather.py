@@ -37,7 +37,7 @@ MODEL = ("ERA5-Land and ERA5, the European Centre for Medium-Range Weather Forec
          "provisional days: ECMWF's forecasting model IFS")
 CREDIT = "Weather data by Open-Meteo.com (https://open-meteo.com/), CC BY 4.0. Contains modified Copernicus Climate Change Service information."
 NOTE = ("A weather model's estimate for the area around the city's centre, not a weather station's reading and not the Bureau of "
-        "Meteorology's; on the hottest days it can be a few degrees below what a station recorded.")
+        "Meteorology's. Its daily highs run about 1 to 2 degrees below the Bureau's city stations on average, and more on some hot days.")
 
 
 class Stop(Exception):
@@ -93,7 +93,8 @@ def document(region: str, year: int, got: dict[str, list[float]], early: set[str
             "highest": [max(got[d]) if d in got else None for d in all_days], "lowest": [min(got[d]) if d in got else None for d in all_days],
             "provisional_days": [d for d in all_days if d in early],
             "method": "hourly: the temperature 2 m above the ground at 01:00, 02:00 and so on to 24:00 of each day, day after day from first_day; "
-                      "highest and lowest: of a day's 24 hourly values.",
+                      "highest and lowest: of a day's 24 hourly values. Every hour is from ERA5-Land and ERA5, except on provisional_days, where every hour is "
+                      "from IFS until the reanalysis has the day; the two can differ by about 3 degrees on the same day.",
             "note": NOTE, "source": MODEL, "credit": CREDIT, "built_at": built_at}
 
 
