@@ -29,8 +29,8 @@ LABEL = {
     "no_record": "No record to compare yet",
 }
 ARROW = {
-    "looks_lower": "Going by the record would raise the cost",
-    "looks_higher": "Going by the record would lower the cost",
+    "looks_lower": "Real-world figures would raise the cost",
+    "looks_higher": "Real-world figures would lower the cost",
 }
 # What each card's number measures.
 BASIS = {
