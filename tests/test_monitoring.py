@@ -332,6 +332,17 @@ class Monitor(unittest.TestCase):
             self.assertNotIn("<!-- alert:", i["body"], "a test issue is never taken for a real one")
         self.assertEqual(sorted(k for st, k, _ in self.emails if st == "test"), sorted(self.m.KINDS), "a TEST ALERT email for each kind")
 
+    def test_a_test_from_dev_shows_the_development_sites_own_alert(self):
+        self.alerts = [{"kind": "cut_off", "text": "Cloudflare cut off 66 answers ...", "page": "https://nemdata.gencost2050.au/admin/usage"}]
+        for ref, site in (("refs/heads/dev", "nemdata-dev"), ("refs/heads/main", "nemdata")):
+            self.issues.clear(), self.calls.clear()
+            self.env["GITHUB_REF"] = ref
+            self.assertEqual(self.run_once("--test", "cut_off"), 0)
+            self.assertIn(f"https://{site}.gencost2050.au/health/alerts", [u for u, _ in self.calls])
+            (issue,) = self.issues.values()
+            self.assertEqual(issue["title"], "Test: Cloudflare cut off answers or timer runs on the data site")
+            self.assertIn("cut off 66 answers", issue["body"])
+
     def test_an_email_that_cant_be_sent_is_noted_on_the_issue(self):
         self.email_ok = False
         self.alerts = [{"kind": "exceptions", "text": "The data site's code failed 1 time ...", "page": "https://nemdata.gencost2050.au/admin/usage"}]
