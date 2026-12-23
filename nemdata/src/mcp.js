@@ -93,6 +93,7 @@ export const RELEASES = [
   ["1.29.0", "2026-12-24", "unit_output: AEMO's measured output of any unit or station for any day from 1 November 2010 (it was the last 31 days), several days at a time, and a row a day on request. frequency_prices: any day from 1 July 2009, with averages and highs by day or month over longer periods; the 1 second services' prices are on hand from August 2024. network_limits: any day from 1 July 2009; older days have no dispatched figure where AEMO's record has none"],
   ["1.29.1", "2026-12-24", "fuel_mix and fuel_types say where a period's shares leave out rooftop solar because it isn't in the daily totals yet (days_without_rooftop_solar, and a note). rank_units, and bid_stack's grouped totals, leave out AEMO's own placeholder entries (its reserve trader and dummy generators). Net imports and demand are described as AEMO's dispatch figures, not measurements"],
   ["1.30.0", "2026-12-24", "emissions_of_power_used: daily and monthly rows are each day's 5-minute results added up, so they agree with the 5-minute detail (they were worked out from the day's totals, and could differ by a few percent, more on some days in South Australia and Tasmania); whole periods over any number of years, and quicker. whats_available gives the newest day with AEMO's final figures, which final bids run to. temperature's message for a day too new says the newest day with temperatures. model_2050 says that CSIRO's 30% rule counts the power customers use, while its mix counts all that is made, and beside a setting it moved to a step, what was asked. day_on_the_grid's hourly detail says when today's last hour isn't over"],
+  ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -380,7 +381,7 @@ const CHECK = {
     if (["daily", "monthly"].includes(a.detail) && a.date == null && a.from == null) throw new AskError(`detail: ${a.detail} goes with a period: give from and to, for example from 2015-10 to 2015-12.`); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  search: (a) => { if (String(a.query || "").length > SEARCH_LONGEST) throw new AskError(`query is too long: give up to ${SEARCH_LONGEST} characters of a unit code, station or company.`); if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
+  search: (a) => { if (String(a.query || "").length > SEARCH_LONGEST) throw new AskError(`query is too long: give up to ${SEARCH_LONGEST} characters of a unit code, station or company.`); if (a.region != null) regionList(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
   unit_history: (a) => { if (!a.unit && !a.station) throw new AskError("Give a unit code (unit) or part of a station's name (station); search finds them."); const ok = (v) => v == null || isDay(v) || isMonth(v); if (!a.from || !ok(a.from) || !ok(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   bid_stack: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); const f = a.start == null ? 0 : clock(a.start), t = a.end == null ? 1440 : clock(a.end); if (f == null || t == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00."); if (t <= f) throw new AskError("end must be later than start."); for (const k of ["min_price", "max_price"]) if (a[k] != null && !Number.isFinite(a[k])) throw new AskError(`${k} must be a number, in $/MWh.`); if (a.min_price != null && a.max_price != null && a.max_price < a.min_price) throw new AskError("max_price is below min_price."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   unit_bids: (a) => { if (!String(a.unit || "").trim()) throw new AskError("Give AEMO's unit code, for example HPR1; search finds codes."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -479,6 +480,20 @@ function rollPrices(list, label, regionName) {
   if (pend.length) out.weighted_pending = pend;
   return out;
 }
+// The whole NEM, when all five regions are asked: the plain average is the average of the regions' averages, as AEMO gives it, and
+// the weighted one counts each region by its demand. Only where every region has the same days.
+function nemPrices(lists, label) {
+  const days = lists.map((l) => sum(l.map((x) => x.days)));
+  if (lists.length !== 5 || !days[0] || days.some((d) => d !== days[0])) return null;
+  const all = rollPrices(lists.flat(), label, "the NEM"), late = [...new Set(all.weighted_pending || [])].sort();
+  const same = late.every((d) => lists.every((l) => l.some((x) => x.pending.includes(d))));   // else the weighted price would leave a region out for a day
+  return { ...all, days: days[0], ...(same ? {} : { weighted: null, native_demand_mwh: null }), ...(late.length ? { weighted_pending: late } : {}) };
+}
+function nemSoFar(list) {
+  if (list.length !== 5 || list.some((x) => x.to !== list[0].to || x.intervals !== list[0].intervals)) return null;
+  const mean = (k) => r2(sum(list.map((x) => x[k])) / 5);
+  return { ...list[0], region: "the NEM", average: mean("average"), highest: Math.max(...list.map((x) => x.highest)), lowest: Math.min(...list.map((x) => x.lowest)), below_0_share_pct: mean("below_0_share_pct") };
+}
 function todayPrices(lv, today, regionName) {
   const ps = lv && lv.price ? lv.price.filter((v) => v != null) : [];
   if (!ps.length) return null;
@@ -509,8 +524,8 @@ for (const name of ["prices", "fuel_mix", "day_on_the_grid", "unit_bids", "unit_
   CHECK[name] = (a) => { words(a); if (partOfDay(a) && ["daily", "monthly", "fuels"].includes(a.detail)) throw new AskError(`start and end go with the 5-minute detail; detail: ${a.detail} covers whole days. Leave out one or the other.`); };
 }
 const PRICE_DEFS = {
-  weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
-  average: "plain average of the 5-minute prices, $/MWh", highest: "highest 5-minute price, $/MWh", lowest: "lowest 5-minute price, $/MWh",
+  weighted: "price weighted by native demand (AEMO's initial supply plus its total intermittent generation), $/MWh before GST, as the AER and AEMO weight it; null when no day in the row has it yet (see weighted_pending)",
+  average: "plain average of the 5-minute prices, $/MWh before GST", highest: "highest 5-minute price, $/MWh before GST", lowest: "lowest 5-minute price, $/MWh before GST",
   below_0_share_pct: "share of 5-minute intervals with a price below $0, counted before rounding, %",
   native_demand_mwh: "the native demand the weighted price is weighted by, MWh", days: "days with price figures in the row (days not yet in are left out)",
   weighted_pending: "days with prices but not yet AEMO's native demand figures: the weighted price for them is pending (left out of the weighted figure, kept in the average, highest and lowest) and fills in a day or two later",
@@ -518,7 +533,7 @@ const PRICE_DEFS = {
   today_so_far: "today's prices so far for each region, from the live figures; the weighted price for today is pending",
   newest_complete_day: "the newest whole day on hand, its figures first or final (days_with_first_figures in data_version names the first ones); its weighted price may still be pending",
   page: "this page, from 1", pages: "how many pages the whole answer takes", next_page: "the page to ask for next, or null on the last page",
-  prices: "the region's 5-minute prices for the day, $/MWh, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far; " + TO_THE_CENT,
+  prices: "the region's 5-minute prices for the day, $/MWh before GST, in time order: prices[0] is the 5 minutes ending 00:05 and prices[287] the 5 minutes ending 24:00 (NEM time); today's stop at the latest interval so far; " + TO_THE_CENT,
   trading_prices: "before 1 October 2021, where on hand: AEMO's half-hourly trading price, which settled the market until then, $/MWh; trading_prices[0] is the half-hour ending 00:30 and trading_prices[47] the half-hour ending 24:00",
   so_far: "today only: the latest 5-minute interval with a price, from the live figures as AEMO first publishes them",
   days_without_prices: "days in the period with no 5-minute prices on hand for a region (AEMO's own records lack them)",
@@ -531,7 +546,7 @@ tool("prices", "Wholesale prices",
   + "ending 24:00, NEM time), a day for each region at a time, paged (the first page in full, how many pages there are, and the page "
   + "to ask for next), with AEMO's half-hourly trading price as well before 1 October 2021. detail: daily or monthly gives a row for each day "
   + "or month and region, and each region's whole period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
-  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0. From July 2009 to the newest "
+  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0, with the whole NEM too when all five are asked. Before GST. From July 2009 to the newest "
   + "complete day; a period that includes today adds today so far from the live figures. start and end keep only part of each day, with that part's average, highest and lowest price.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
@@ -625,14 +640,14 @@ tool("prices", "Wholesale prices",
     // Daily or monthly rows, with each region's whole period (from the monthly files and at most two price files each).
     const byDay = detail === "daily";
     const keys = byDay ? dates : (dates.length ? monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7)) : []);
-    const per = Math.max(1, Math.floor(PRICE_ROWS_PER_PAGE / regs.length)), pages = pagesOf(keys.length, per);
+    const whole5 = regs.length === 5, per = Math.max(1, Math.floor(PRICE_ROWS_PER_PAGE / (regs.length + (whole5 ? 1 : 0)))), pages = pagesOf(keys.length, per);
     checkPage(pages);
     const mine = keys.slice((page - 1) * per, page * per);
     const [wholes, lives, pageUnits] = await Promise.all([
       Promise.all(regs.map((r) => (dates.length ? priceUnits(env, r, dates[0], dates[dates.length - 1], false, newest, seen, final) : []))),
       Promise.all(regs.map((r) => (wantToday ? read(env, `live/day/${r}/${today}.json`, seen) : null))),
       byDay && mine.length ? Promise.all(regs.map((r) => priceUnits(env, r, mine[0], mine[mine.length - 1], true, newest, seen, final))) : null]);
-    const whole = [], rows = [], todays = [];
+    const whole = [], rows = [], todays = [], byGroup = new Map();
     regs.forEach((r, k) => {
       const units = wholes[k];
       if (units.length) whole.push({ ...rollPrices(units, "whole period", REGIONS[r]), period: "whole period" });
@@ -644,17 +659,24 @@ tool("prices", "Wholesale prices",
         if (!groups.has(g)) groups.set(g, []);
         groups.get(g).push(x);
       });
-      groups.forEach((list, g) => rows.push(rollPrices(list, g, REGIONS[r])));
+      groups.forEach((list, g) => { rows.push(rollPrices(list, g, REGIONS[r])); byGroup.set(g, [...(byGroup.get(g) || []), list]); });
     });
+    if (whole5) {
+      const put = (to, x) => { if (x) to.push(x); };
+      byGroup.forEach((lists, g) => put(rows, nemPrices(lists, g)));
+      put(whole, nemPrices(wholes, "whole period"));
+      put(todays, nemSoFar(todays));
+    }
     if (!whole.length && !todays.length) throw none();
-    const order = Object.fromEntries(names.map((n, i) => [n, i]));
+    const order = Object.fromEntries([...names, "the NEM"].map((n, i) => [n, i]));
     rows.sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : order[a.region] - order[b.region]));
     const firstDay = dates.length ? dates[0] : today, lastDay = dates.length ? dates[dates.length - 1] : today;
     return {
       answer: { regions: names, newest_complete_day: newest, detail, from: firstDay, to: lastDay, page, pages, next_page: page < pages ? page + 1 : null,
         whole_period: whole, rows_by: byDay ? "day" : "month", rows, ...(todays.length ? { today_so_far: todays } : {}) },
       definitions: { ...PRICE_DEFS, regions: "the regions asked, in the usual order", from: "first day of the whole answer", to: "last day of the whole answer",
-        period: "the day or month the row covers (whole period for each region's total)" },
+        period: "the day or month the row covers (whole period for each region's total)",
+        ...(whole5 ? { region: "the region, or the NEM: all five. Its average is the plain average of the five regions' averages, its weighted price counts each region by its demand, its highest and lowest are of any region, and its below_0_share_pct counts every region's intervals" } : {}) },
       // Today alone: the grid page, which shows today so far; otherwise the prices page at the period's last day.
       page: link(dates.length ? lastDay : today),
     };
@@ -846,11 +868,34 @@ const ROW_DEFINITION = `every 5-minute interval, a row each: price $/MWh (${TO_T
   + "estimate, MW, which AEMO makes for each half-hour, so it is the same in each 5 minutes of its half-hour (summing MW/12 over the rows "
   + "still gives its energy); null where AEMO's records have no figure. " + OUTPUT_START;
 
+// A day file's energy from each fuel and its share of generation, from interval a to b - 1 (part: only part of the day was asked).
+function dayMix(d, { a, b, covered, span, first, part, n }) {
+  const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
+  const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
+  const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
+  const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
+  const roofKnown = (i) => !roofMw || roofAt(i) != null;
+  const read_ = (first ? readings(d.output || {}, covered) : Array.from({ length: covered }, (_, i) => [i, i]).filter(([i]) => has(i))).filter(([i]) => i >= a && i < b);
+  const withOutput = read_.map(([, at]) => at), both_ = read_.filter(([i]) => roofKnown(i)), withBoth = both_.map(([, at]) => at);
+  const scale = first && withOutput.length ? span / withOutput.length : 1;
+  const fuels = {};
+  const unread = part && !withOutput.length;   // part of a day with no reading at all: missing, not zero
+  fuelsIn.forEach((f) => { fuels[f] = unread ? null : r1((sum(withOutput.map((i) => d.output[f][i])) * scale) / 12); });
+  const roofHalves = roofMw ? roofMw.slice(Math.floor(a / 6), Math.ceil(b / 6)).filter((v) => v != null) : [];
+  const roof = !roofMw || (part && !roofHalves.length) ? null : part ? r1(sum(Array.from({ length: b - a }, (_, k) => roofAt(a + k))) / 12) : r1(sum(roofHalves) / 2);
+  const both = Object.fromEntries(fuelsIn.map((f) => [f, sum(withBoth.map((i) => d.output[f][i]))]));
+  if (roofMw) both.rooftop = sum(both_.map(([i]) => roofAt(i)));
+  const gen = sum(Object.values(both));
+  const share = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
+  return { withOutput, withBoth, fuels, roof, roofMw, roofHalves, share, unread, scale };
+}
+const chargingOf = (d, { withOutput, unread, scale }) => (d.charging && !unread ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null);
+
 tool("day_on_the_grid", "A day on the grid",
   "One region's day at full 5-minute detail by default: energy from each fuel and its share, price, demand, net imports, charging and pumping, "
   + "and rooftop solar, with every 5-minute interval (price, demand, net imports, output by fuel, charging, and rooftop solar for its "
   + "half-hour); hourly averages only if asked. Output by fuel covers coal, gas, hydro, wind farms, solar farms, batteries and other. Days "
-  + "from November 2010; today is answered from the live figures as AEMO first publishes them. start and end give part of the day only, its totals and averages worked out for that part.",
+  + "from November 2010; today is answered from the live figures as AEMO first publishes them. start and end give part of the day only, its totals and averages worked out for that part. For several days or regions, use fuel_mix.",
   { region: REGION_ARG, date: { type: "string", description: "The day, YYYY-MM-DD (NEM time). Defaults to the newest complete day." },
     detail: DETAIL_ARG, ...partArgs() },
   ["region"], async (env, args, seen, now) => {
@@ -867,28 +912,12 @@ tool("day_on_the_grid", "A day on the grid",
     // AEMO's estimate; net imports every interval. Shares of generation are of the intervals with both unit output and
     // rooftop solar, as on the grid page. For today, and a day of first figures, each fuel's energy is the average of its
     // readings over the time covered: one for each interval, the next nearest where one is missing (src/newest.js readings).
-    const fuelsIn = FUELS.filter((f) => d.output && d.output[f]);
-    const has = (i) => fuelsIn.some((f) => d.output[f][i] != null);
     const first = live || !!d.first_figures;
     const covered = first ? lastWith(d.price) + 1 : n;
     // Part of the day (start and end): everything below counts intervals a to b - 1 only.
     const w = partOfDay(args), a = w ? w.i0 : 0, b = w ? Math.min(w.i1, live ? covered : n) : Infinity, span = Math.min(b, covered) - a;
     if (w && b <= a) throw new AskError(`No figures yet today after ${w.start}: they go to ${ending(covered - 1)} so far.`);
-    const roofMw = d.rooftop_solar && d.rooftop_solar.mw ? d.rooftop_solar.mw : null;
-    const roofAt = (i) => (roofMw ? roofMw[Math.floor(i / 6)] : null);  // the half-hour each 5 minutes falls in
-    const roofKnown = (i) => !roofMw || roofAt(i) != null;
-    const read_ = (first ? readings(d.output || {}, covered) : Array.from({ length: covered }, (_, i) => [i, i]).filter(([i]) => has(i))).filter(([i]) => i >= a && i < b);
-    const withOutput = read_.map(([, at]) => at), both_ = read_.filter(([i]) => roofKnown(i)), withBoth = both_.map(([, at]) => at);
-    const scale = first && withOutput.length ? span / withOutput.length : 1;
-    const fuels = {};
-    const unread = w && !withOutput.length;   // part of a day with no reading at all: missing, not zero
-    fuelsIn.forEach((f) => { fuels[f] = unread ? null : r1((sum(withOutput.map((i) => d.output[f][i])) * scale) / 12); });
-    const roofHalves = roofMw ? roofMw.slice(Math.floor(a / 6), Math.ceil(b / 6)).filter((v) => v != null) : [];
-    const roof = !roofMw || (w && !roofHalves.length) ? null : w ? r1(sum(Array.from({ length: b - a }, (_, k) => roofAt(a + k))) / 12) : r1(sum(roofHalves) / 2);
-    const both = Object.fromEntries(fuelsIn.map((f) => [f, sum(withBoth.map((i) => d.output[f][i]))]));
-    if (roofMw) both.rooftop = sum(both_.map(([i]) => roofAt(i)));
-    const gen = sum(Object.values(both));
-    const share = Object.fromEntries(Object.entries(both).map(([k, v]) => [k, gen ? r1((100 * v) / gen) : null]));
+    const { withOutput, withBoth, fuels, roof, roofMw, roofHalves, share, unread, scale } = dayMix(d, { a, b, covered, span, first, part: !!w, n });
     const notes = [...(d.notes || [])];
     const lackOut = (w ? b - a : n) - withOutput.length, lackRoof = roofMw ? (w ? Math.ceil(b / 6) - Math.floor(a / 6) : 48) - roofHalves.length : 0;
     if (!first && (lackOut || lackRoof)) {
@@ -900,7 +929,7 @@ tool("day_on_the_grid", "A day on the grid",
     if (live && roofMw) notes.push(`Rooftop solar is AEMO's estimate for each half hour, out about 35 minutes after it ends: to ${String(d.rooftop_solar.to || "").slice(11, 16)} so far. Its energy is to then, and the shares are of the intervals with it.`);
     if (live && hourly(args) && !w && covered % 12) notes.push(`The last hour isn't over: its averages are of the 5-minute intervals so far (to ${ending(covered - 1)}).`);
 
-    const charging = d.charging && !unread ? r1((sum(withOutput.map((i) => d.charging[i])) * scale) / 12) : null;
+    const charging = chargingOf(d, { withOutput, unread, scale });
     const at = (list, pick) => { let j = -1; list.forEach((v, i) => { if (i >= a && i < b && v != null && (j < 0 || pick(v, list[j]))) j = i; }); return j < 0 ? null : { value: list[j], interval_ending: ending(j) }; };
     const hours = [], intervals = [];
     if (hourly(args)) {
@@ -969,6 +998,23 @@ const roofNotes = (rows, whole) => {
   return [...(some ? [`Rooftop solar isn't in these totals yet for some days${late.length ? ` (in ${late.length > 3 ? `${late[0]} to ${late[late.length - 1]}` : late.join(", ")})` : ""}; days_without_rooftop_solar counts them. The other shares read too high for those days. day_on_the_grid has rooftop solar for each day.`] : []),
     ...(early ? ["AEMO's rooftop solar estimates on hand start in August 2016: before that, shares leave rooftop solar out."] : [])];
 };
+// Today so far, from the live day file, as day_on_the_grid counts it; and the five regions' files added up, for the NEM's.
+function mixSoFar(d, today, regionName, nem) {
+  const covered = d && d.output ? Math.max(lastWith(nem ? d.demand : d.price) + 1, 0) : 0;
+  if (!covered) return null;
+  const m = dayMix(d, { a: 0, b: Infinity, covered, span: covered, first: true, part: false, n: PER_DAY }), dem = d.demand.filter((v) => v != null), net = d.net_imports ? d.net_imports.filter((v) => v != null) : [];
+  if (!m.withOutput.length) return null;
+  return { region: regionName, date: today, to: ending(covered - 1), energy_mwh: { ...m.fuels, rooftop: m.roof }, rooftop_to: m.roofMw && m.roofHalves.length ? ending(lastWith(m.roofMw), 30) : null,
+    share_of_generation_pct: m.share, charging_mwh: chargingOf(d, m), ...(nem ? {} : { net_imports_mwh: net.length ? r1(sum(net) / 12) : null }), demand_mwh: dem.length ? r1(sum(dem) / 12) : null };
+}
+function addedUp(docs) {
+  if (docs.length !== 5 || docs.some((d) => !d || !d.output)) return null;
+  const add = (lists, len) => Array.from({ length: len }, (_, i) => (lists.some((l) => l[i] == null) ? null : sum(lists.map((l) => l[i]))));
+  const roofs = docs.map((d) => d.rooftop_solar && d.rooftop_solar.mw);
+  return { demand: add(docs.map((d) => d.demand), PER_DAY), charging: docs.some((d) => d.charging) ? add(docs.filter((d) => d.charging).map((d) => d.charging), PER_DAY) : null,
+    output: Object.fromEntries(FUELS.filter((f) => docs.some((d) => d.output[f])).map((f) => [f, add(docs.filter((d) => d.output[f]).map((d) => d.output[f]), PER_DAY)])),
+    rooftop_solar: roofs.every(Boolean) ? { mw: add(roofs, 48) } : null };
+}
 function rollMix(list, label, regionName, nem) {
   const energy = Object.fromEntries(MIX_KEYS.map((k) => [k, sumOrNull(list.map((x) => x.mwh[k]))]));
   const gen = sum(MIX_KEYS.map((k) => energy[k]));
@@ -987,13 +1033,26 @@ function rollMix(list, label, regionName, nem) {
   return Object.assign(out, noRoof(list));
 }
 
+// What a daily or monthly answer's figures are.
+const MIX_DEFS = { days_without_rooftop_solar: "days in the row with no rooftop solar figure in the daily totals: the shares leave it out for those days, so the others read higher than they were",
+        period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
+        days: "days with figures in the row",
+        energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
+        share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar; charging and imports not counted), %",
+        charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported; from AEMO's dispatch, not a measurement",
+        demand_mwh: "AEMO's scheduled demand (total demand) added up over the row, MWh", demand_average_mw: "average of the days' average scheduled demand, MW",
+        demand_highest_mw: "highest 5-minute scheduled demand in the row, MW",
+        days_lacking_unit_output: "days when AEMO's own records lack unit output for some intervals: each fuel counts the intervals it has",
+        whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
+        whole_period_note: "why the whole period isn't added up in this answer" };
+
 tool("fuel_mix", "Fuel mix over a period",
   "Output by fuel over any period, for one region, several or all five at once (the default). Full detail by default: a row for every 5-minute "
   + "interval, the same rows as day_on_the_grid (price, demand, net imports, output from coal, gas, hydro, wind farms, solar farms, batteries and "
   + "other, charging and pumping, and AEMO's rooftop solar estimate, which is half-hourly), one region-day a page (the first page in full, how "
   + "many pages there are, and the page to ask for next). detail: daily or monthly gives energy from each fuel and rooftop solar, each one's share of generation, "
   + "charging and pumping, net imports and demand for each day or month and region (and the whole NEM when all five are asked), with each "
-  + "region's whole period. Days from November 2010 to the newest complete day; today so far from the live figures at 5-minute detail. start and end keep only part of each day, so a page holds more days.",
+  + "region's whole period. Days from November 2010 to the newest complete day, and today so far from the live figures. start and end keep only part of each day, so a page holds more days. For black and brown coal apart, or kinds of gas, use fuel_types; for one day with its own summary, day_on_the_grid.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
@@ -1014,9 +1073,9 @@ tool("fuel_mix", "Fuel mix over a period",
     const lo = from < MIX_FIRST_DAY ? MIX_FIRST_DAY : from, hi = newest && to > newest ? newest : to;
     const dates = [];
     for (let d = lo; d <= hi && d < today; d = addDays(d, 1)) dates.push(d);
-    const wantToday = detail === "5min" && from <= today && to >= today;
+    const wantToday = from <= today && to >= today;
     const names = regs.map((r) => REGIONS[r]), all = regs.length === 5;
-    const none = () => new AskError(`No output figures for ${all ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 November 2010 to the newest complete day (${newest || "see whats_available"})${detail === "5min" ? ", and today so far from the live figures" : "; today so far is in the 5-minute detail"}.`);
+    const none = () => new AskError(`No output figures for ${all ? "the NEM's regions" : names.join(", ")} from ${from} to ${to}: days run from 1 November 2010 to the newest complete day (${newest || "see whats_available"}), and today so far from the live figures.`);
     const checkPage = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); };
     const common = { regions: names, newest_complete_day: newest, detail };
     const defs = {
@@ -1061,7 +1120,16 @@ tool("fuel_mix", "Fuel mix over a period",
 
     // Daily or monthly rows from the yearly summary files: a page reads at most MIX_FILES of them.
     const byDay = detail === "daily";
-    if (!dates.length) throw none();
+    const lives = wantToday ? await Promise.all(regs.map((r) => read(env, `live/day/${r}/${today}.json`, seen))) : [];
+    const todays = [...regs.map((r, k) => (lives[k] ? mixSoFar(lives[k], today, REGIONS[r], false) : null)), wantToday && all ? mixSoFar(addedUp(lives), today, "the NEM", true) : null].filter(Boolean);
+    const soFar = todays.length ? { today_so_far: todays } : {};
+    const SO_FAR_DEFS = { today_so_far: "today so far for each region, not counted in rows or whole_period: from the live figures as AEMO first publishes them, as day_on_the_grid counts them. Shares are of the time that has a rooftop solar estimate, where there is one", to: "the end of the latest 5-minute interval counted", rooftop_to: "the time rooftop solar is counted to: AEMO's estimate for each half hour is out about 35 minutes after it ends" };
+    if (!dates.length) {
+      if (!todays.length) throw none();
+      checkPage(1);
+      return { answer: { ...common, from: today, to: today, page: 1, pages: 1, next_page: null, whole_period: [], rows_by: byDay ? "day" : "month", rows: [], ...soFar },
+        definitions: { ...defs, ...MIX_DEFS, ...SO_FAR_DEFS }, page: `${SITE_URL}/#${regs[0]}/${today}` };
+    }
     const sets = regs.length + (all ? 1 : 0);
     const keys = byDay ? dates : monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7));
     const per = byDay ? Math.max(1, Math.floor(MIX_ROWS_PER_PAGE / sets))
@@ -1097,24 +1165,14 @@ tool("fuel_mix", "Fuel mix over a period",
       regs.forEach((r, k) => { if (wholeDays[k].length) whole.push(rollMix(wholeDays[k], "whole period", REGIONS[r], false)); });
       if (all && wholeDays.flat().length) whole.push(rollMix(wholeDays.flat(), "whole period", "the NEM", true));
     }
-    if (!rows.length && !whole.length && pages === 1) throw none();  // a later or earlier page may hold the figures
+    if (!rows.length && !whole.length && !todays.length && pages === 1) throw none();  // a later or earlier page may hold the figures
     const order = Object.fromEntries([...names, "the NEM"].map((n, i) => [n, i]));
     rows.sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : order[a.region] - order[b.region]));
     return {
       answer: { ...common, from: dates[0], to: dates[dates.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
         ...(withWhole ? { whole_period: whole } : { whole_period: null, whole_period_note: `The whole period isn't added up for ${regs.length} regions over ${wholeYears.length} years in one answer: add up the rows, or ask fewer regions or years.` }),
-        rows_by: byDay ? "day" : "month", rows, ...((n) => (n.length ? { notes: n } : {}))(roofNotes(rows, whole)) },
-      definitions: { ...defs, days_without_rooftop_solar: "days in the row with no rooftop solar figure in the daily totals: the shares leave it out for those days, so the others read higher than they were",
-        period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
-        days: "days with figures in the row",
-        energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
-        share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar; charging and imports not counted), %",
-        charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported; from AEMO's dispatch, not a measurement",
-        demand_mwh: "AEMO's scheduled demand (total demand) added up over the row, MWh", demand_average_mw: "average of the days' average scheduled demand, MW",
-        demand_highest_mw: "highest 5-minute scheduled demand in the row, MW",
-        days_lacking_unit_output: "days when AEMO's own records lack unit output for some intervals: each fuel counts the intervals it has",
-        whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region",
-        whole_period_note: "why the whole period isn't added up in this answer" },
+        rows_by: byDay ? "day" : "month", rows, ...soFar, ...((n) => (n.length ? { notes: n } : {}))(roofNotes(rows, whole)) },
+      definitions: { ...defs, ...MIX_DEFS, ...(todays.length ? SO_FAR_DEFS : {}) },
       page: `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`,
     };
   });
@@ -1292,7 +1350,7 @@ tool("emissions", "Estimated emissions",
   + "default: a row for every 5-minute interval with tonnes of CO2-e an hour from coal, gas and other fuels, their total, the MW sent out and the "
   + "emissions intensity (tonnes per MWh), two region-days a page (the first page in full, how many pages there are, and the page to ask for next). "
   + "detail: daily or monthly gives tonnes by fuel, the energy sent out and the intensity for each day or month and region (and the whole NEM when "
-  + "all five are asked), with each region's whole period. It is an estimate from AEMO's measured output and its registered emission factors.",
+  + "all five are asked), with each region's whole period. It is an estimate from AEMO's measured output and its registered emission factors. It counts power where it is made: for the power a state used, imports counted, use emissions_of_power_used.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
@@ -1363,7 +1421,7 @@ const FLOW_ROW_DEFINITION = "every 5-minute interval, a row each, by the time it
 
 tool("power_flows", "Power flows between regions",
   "One interconnector's day: how long power flowed each way and how much, the largest flows, time at one of its limits, and every "
-  + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures.",
+  + "5-minute interval of the flow, its two limits and the price at each end (or hourly averages if asked). From July 2009; today from the live figures. For several days or interconnectors, use interconnector_flows.",
   { link: { type: "string", description: "An interconnector as whats_available lists it (for example v-sa, vic1-nsw1, nsw1-qld1, t-v-mnsp1), or its common name (Basslink, Heywood, QNI, Terranora or Directlink, Murraylink, VNI, EnergyConnect)." },
     date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the interconnector's newest whole day." },
     detail: DETAIL_ARG },
@@ -1613,6 +1671,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
 
 const FUEL_KEYS = { coal: "coal", gas: "gas", hydro: "hydro", wind: "wind", solar: "solar", "solar farms": "solar", battery: "battery", batteries: "battery", other: "other" };
 const SEARCH_LONGEST = 200;   // characters: an answer repeats the words asked for, and no unit, station or company has a longer name
+const kindName = (type) => (type ? String(type).toLowerCase() : null);   // as every tool gives a unit's kind: generator, load or bidirectional
 const KIND_KEYS = { generator: "GENERATOR", load: "LOAD", bidirectional: "BIDIRECTIONAL", battery: "BIDIRECTIONAL" };
 
 tool("search", "Find units, stations or companies, or list a region's units",
@@ -1622,26 +1681,27 @@ tool("search", "Find units, stations or companies, or list a region's units",
   + "order (no ranking), up to 250 a page, so a region's units usually come in one call. Use a unit code with unit_bids, or bid_stack for a "
   + "whole region's offers at once.",
   { query: { type: "string", description: `Optional: part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01', up to ${SEARCH_LONGEST} characters.` },
-    region: { type: "string", description: "Optional: only units in this region: nsw, qld, sa, tas or vic." },
+    region: { type: "string", description: "Optional: only units in this region: nsw, qld, sa, tas or vic, or several separated by commas." },
     fuel: { type: "string", enum: ["coal", "gas", "hydro", "wind", "solar", "battery", "other"], description: "Optional: only units of this fuel group (solar: solar farms; battery: batteries)." },
     kind: { type: "string", enum: ["generator", "load", "bidirectional"], description: "Optional: only units of this kind (bidirectional: batteries that both charge and discharge as one unit)." },
     offset: { type: "integer", description: "Optional: how many matches to skip, to see the next page (next_offset in an answer gives it)." } },
   [], async (env, args, seen) => {
     const q = String(args.query || "").trim().toLowerCase();
-    const reg = args.region == null ? null : region(args.region);
+    const regs = args.region == null ? null : regionList(args.region), reg = regs && regs.join(",");
     const fuel = args.fuel == null ? null : FUEL_KEYS[String(args.fuel).toLowerCase()];
     const kind = args.kind == null ? null : KIND_KEYS[String(args.kind).toLowerCase()];
     if (!reg && !fuel && !kind && q.length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list.");
     const u = await read(env, "bids/units.json", seen);
     if (!u) throw new AskError("The unit list isn't on hand right now.");
     const hits = Object.values(u.units).filter((x) => (!q || [x.duid, x.station, x.company].some((v) => String(v || "").toLowerCase().includes(q)))
-        && (!reg || RID[x.region] === reg) && (!fuel || x.fuel === fuel) && (!kind || String(x.type).toUpperCase() === kind))
+        && (!regs || regs.includes(RID[x.region])) && (!fuel || x.fuel === fuel) && (!kind || String(x.type).toUpperCase() === kind))
       .sort((a, b) => String(a.station).localeCompare(String(b.station)) || a.duid.localeCompare(b.duid));
     const offset = Math.max(0, args.offset || 0), page = hits.slice(offset, offset + 250);
+    if (offset && offset >= hits.length) throw new AskError(hits.length ? `${hits.length} unit${hits.length === 1 ? " matches" : "s match"}, so there are none after the first ${offset}: ask with offset 0${hits.length > 250 ? ` to ${hits.length - 1}` : ""}.` : "No unit matches.");
     const after = hits.length - offset - page.length;
     return {
-      answer: { query: args.query ?? null, region: reg, fuel: fuel, kind: kind, found: hits.length, offset, units: page.map((x) => ({ unit: x.duid, station: x.station,
-        region: REGIONS[RID[x.region]] || x.region, fuel: x.fuel, ...(x.fuel_detail ? { fuel_detail: x.fuel_detail } : {}), kind: x.type, company: x.company, bids_from: x.first, bids_to: x.last })),
+      answer: { query: args.query ?? null, region: reg, fuel: fuel, kind: kindName(kind), found: hits.length, offset, units: page.map((x) => ({ unit: x.duid, station: x.station,
+        region: REGIONS[RID[x.region]] || x.region, fuel: x.fuel, ...(x.fuel_detail ? { fuel_detail: x.fuel_detail } : {}), kind: kindName(x.type), company: x.company, bids_from: x.first, bids_to: x.last })),
         next_offset: after > 0 ? offset + page.length : null,
         more: after > 0 ? `${after} more: ask again with offset ${offset + page.length}, or narrow the search.` : null },
       definitions: { unit: "AEMO's unit code (DUID)", fuel: `the fuel group the unit is counted under, from AEMO's newest registration records: ${FUEL_WORDS}`,
@@ -1659,7 +1719,7 @@ tool("unit_bids", "A unit's bids on a day",
   "One unit's final bids for a day as AEMO records them, at full 5-minute detail by default: the ten band prices for each trading day, and "
   + "every 5-minute interval of its maximum availability, the megawatts offered in each band and AEMO's dispatch target (hourly averages only "
   + "if asked), with the energy dispatched. Any unit that bids: coal, gas and hydro, wind farms, solar farms, batteries and loads. From July "
-  + "2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid). Find unit codes with search; for a whole region's offers at once, use bid_stack. start and end keep only part of the day.",
+  + "2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid). Find unit codes with search; for a whole region's offers at once, use bid_stack; for several days or a station, unit_history; for each rebid and its reason, rebids. start and end keep only part of the day.",
   { unit: { type: "string", description: "AEMO's unit code, for example HPR1 or ER01." },
     date: { type: "string", description: "The day, YYYY-MM-DD. Defaults to the newest complete day." },
     detail: DETAIL_ARG, ...partArgs() },
@@ -1711,7 +1771,7 @@ tool("unit_bids", "A unit's bids on a day",
     const tgt = b.target.slice(i0, i0 + PER_DAY), counted = tgt.slice(from, to);
     return {
       answer: { unit: b.duid, station: b.station, region: REGIONS[RID[b.region]] || b.region, fuel: info.fuel || b.fuel,
-        ...((info.fuel_detail || b.fuel_detail) ? { fuel_detail: info.fuel_detail || b.fuel_detail } : {}), kind: b.type,
+        ...((info.fuel_detail || b.fuel_detail) ? { fuel_detail: info.fuel_detail || b.fuel_detail } : {}), kind: kindName(b.type),
         company: b.company, date, ...(w ? { start: w.start, end: w.end } : {}), bids: directions,
         ...(hourly(args)
           ? { dispatch_target_hourly: hoursIn.map((h) => { const v = inHour(tgt, h).filter((x) => x != null); return { hour_ending: ending(h * 12 + 11), mw: v.length ? r1(sum(v) / v.length) : null }; }) }
@@ -2183,8 +2243,10 @@ tool("rebids", "Every bid and rebid lodged for a day",
     unit: { type: "string", description: "Optional: AEMO's unit code, for example ER01, for its offers in full. Find codes with search." },
     region: { type: "string", description: "Optional: only this region, for example South Australia or SA. Defaults to all five." },
     company: { type: "string", description: "Optional: only units with this in their company or station name." },
-    from: { type: "string", description: "Optional: only offers lodged from this time, HH:MM NEM time on the trading day (00:00 to 03:59 is the next morning). Without it, offers lodged on earlier days are included." },
-    to: { type: "string", description: "Optional: only offers lodged up to this time, HH:MM, on the same rule." },
+    start: { type: "string", description: "Optional: only offers lodged from this time, HH:MM NEM time on the trading day (00:00 to 03:59 is the next morning). Without it, offers lodged on earlier days are included." },
+    end: { type: "string", description: "Optional: only offers lodged up to this time, HH:MM, on the same rule." },
+    from: { type: "string", description: "Optional: the same as start (its earlier name)." },
+    to: { type: "string", description: "Optional: the same as end (its earlier name)." },
     category: { type: "string", enum: Object.keys(REBID_KINDS), description: `Optional: only rebids with this category: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k} (${v})`).join(", ")}.` },
     detail: { type: "string", enum: ["offers", "counts"], description: "Optional: offers (the default), or counts for how many offers and rebids each unit lodged, by category." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
@@ -2196,8 +2258,8 @@ tool("rebids", "Every bid and rebid lodged for a day",
     if (day > REBIDS_PAST.last && !days.includes(day)) throw new AskError(days.length && day < days[0] ? `Rebids aren't on hand for the trading days from ${addDays(REBIDS_PAST.last, 1)} to ${addDays(days[0], -1)}: they come from AEMO's monthly archive, which runs to ${REBIDS_PAST.last} here.`
       : `No rebids on hand for the trading day of ${day}. The newest is ${newest}; each day's arrive by about 7 am the next morning.`);
     const at = (v, name) => { if (v == null) return null; const t = clock(v); if (t == null) throw new AskError(`Give ${name} as HH:MM, NEM time; for example 16:00.`); const m = t % 1440; return `${m < 240 ? addDays(day, 1) : day}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
-    const lo = at(args.from, "from"), hi = at(args.to, "to");
-    if (lo && hi && hi < lo) throw new AskError("Give from no later than to; a trading day runs from 04:00 to 03:59 the next morning.");
+    const lo = args.start != null ? at(args.start, "start") : at(args.from, "from"), hi = args.end != null ? at(args.end, "end") : at(args.to, "to");
+    if (lo && hi && hi < lo) throw new AskError("Give start no later than end; a trading day runs from 04:00 to 03:59 the next morning.");
     const lodged = (t) => (!lo || t >= lo) && (!hi || t.slice(0, 16) <= hi), page = args.page || 1;
     const NOTE = { words: "This shows what each company lodged and the reason it stated, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/bids` };
     const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: an offer for the trading day as a whole; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
@@ -2206,7 +2268,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
     const COMPARED_PAST = "An offer is compared with the unit's offer before it for the same trading day, over the whole day, intervals already past when it was lodged included";
     const pageOf = (found, pages) => { checkPage(page, pages); return { found, page, pages, next_page: page < pages ? page + 1 : null }; };
-    const asked = { trading_day: day, lodged_from: args.from || null, lodged_to: args.to || null, category: args.category || null };
+    const asked = { trading_day: day, lodged_from: args.start || args.from || null, lodged_to: args.end || args.to || null, category: args.category || null };
     // One unit's offers in full are in a file of its own. Past days have none: its offers there are rows of its region's file.
     const past = day <= REBIDS_PAST.last;
     let own = null;
@@ -2277,7 +2339,7 @@ tool("unit_history", "A unit or station over a period",
   + "paged (the first page in full, how many pages there are, and the page to ask for next). Summaries only if asked: detail: daily (energy "
   + "dispatched and consumed, hours running, at zero and consuming, average price received, estimated revenue, and how often and how much "
   + "it offered below $0) or monthly (adds capacity factor and capacity offered by price range). Any unit that bids: coal, gas and hydro, "
-  + "wind farms, solar farms, batteries and loads. From July 2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid).",
+  + "wind farms, solar farms, batteries and loads. From July 2009 (March 2021 to July 2024 rebuilt from AEMO's record of every bid and rebid). For measured output, use unit_output; for one day's bids, unit_bids; for every rebid and its reason, rebids.",
   { unit: { type: "string", description: "AEMO's unit code, for example BARRON-1 or ER01 (or give station)." },
     station: { type: "string", description: "Optional instead of unit: part of a station's name, for every unit at that station." },
     from: { type: "string", description: "The first day (YYYY-MM-DD) or month (YYYY-MM)." },
@@ -2295,7 +2357,7 @@ tool("unit_history", "A unit or station over a period",
     if (newest && to > newest) to = newest;
     if (from > to) throw new AskError(`No complete days from ${from} yet: the newest is ${newest}.`);
     const detail = args.detail || "5min", page = Math.max(1, args.page || 1);
-    const info = Object.fromEntries(units.map((x) => [x.duid, withDetail({ station: x.station, company: x.company, fuel: x.fuel, kind: x.type, region: REGIONS[RID[x.region]] || x.region }, x.fuel_detail)]));
+    const info = Object.fromEntries(units.map((x) => [x.duid, withDetail({ station: x.station, company: x.company, fuel: x.fuel, kind: kindName(x.type), region: REGIONS[RID[x.region]] || x.region }, x.fuel_detail)]));
     const head = { unit: args.unit ? units[0].duid : null, station: args.station ? units[0].station : (units[0].station || null), units: info, from, to, detail };
     const pager = (n, per) => { const pages = Math.max(1, Math.ceil(n / per)); if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { pages, lo: (page - 1) * per, hi: page * per }; };
     const credit = { words: "This shows what was offered and dispatched, as AEMO records it. It says nothing about why.", page: `${SITE_URL}/bids` };
@@ -2407,7 +2469,7 @@ function rankUnit(list, details) {
   const tot = sum(offered);
   return { unit: last.duid, station: last.station || null, company: last.company || null, region: REGIONS[RID[last.region]] || last.region || null,
     fuel: last.fuel || null, ...((last.fuel_detail || details[last.duid]) ? { fuel_detail: last.fuel_detail || details[last.duid] } : {}),
-    kind: last.type || null, months_counted: list.length,
+    kind: kindName(last.type), months_counted: list.length,
     energy_mwh: energy, consumed_mwh: consumed,
     ran_pct: one ? last.ran_pct : r1(w((u) => u.ran_pct, (x) => x.disp)), consumed_pct: one ? last.consumed_pct : r1(w((u) => u.consumed_pct, (x) => x.disp)),
     capacity_mw: last.capacity_mw == null ? null : last.capacity_mw,
@@ -2453,7 +2515,7 @@ tool("rank_units", "Units ranked",
     const ids = new Set(REGION_IDS.filter((k) => regs.includes(RID[k])));
     const fuel = args.fuel ? FUEL_KEYS[String(args.fuel).toLowerCase()] : null;
     if (args.fuel && !fuel) throw new AskError(`Unknown fuel "${args.fuel}". Use one of: coal, gas, hydro, wind, solar, battery, other.`);
-    const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/s$/, "")] : null;
+    const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/ies$/, "y").replace(/s$/, "")] : null;
     if (args.kind && !kind) throw new AskError(`Unknown kind "${args.kind}". Use one of: generator, load, bidirectional.`);
     const by = args.by || "energy", field = RANK_BY[by], low = args.order === "lowest_first", page = Math.max(1, args.page || 1);
     const [docs, details] = await Promise.all([Promise.all(months.map((m) => read(env, `bids/stats/${m}.json`, seen))), fuelDetails(env, seen)]);
@@ -2485,7 +2547,7 @@ tool("rank_units", "Units ranked",
     if (part.length) notes.push(`${part.map((c) => c.month).join(", ")} so far: to ${part.map((c) => c.dispatch_to.replace("T", " ")).join(", ")} (NEM time).`);
     return {
       answer: { regions: regs.map((r) => REGIONS[r]), from: months[0], to: months[months.length - 1], months: covers, by, order: low ? "lowest_first" : "highest_first",
-        ...(fuel ? { fuel } : {}), ...(kind ? { kind } : {}), units_ranked: rows.length, page, pages, next_page: page < pages ? page + 1 : null,
+        ...(fuel ? { fuel } : {}), ...(kind ? { kind: kindName(kind) } : {}), units_ranked: rows.length, page, pages, next_page: page < pages ? page + 1 : null,
         price_ranges: (ix && ix.ranges) || null, rows: mine, ...(notes.length ? { notes } : {}) },
       definitions: {
         regions: "the regions asked, in the usual order", from: "first month counted", to: "last month counted",
@@ -2493,7 +2555,7 @@ tool("rank_units", "Units ranked",
         order: "highest_first or lowest_first", units_ranked: "how many units the whole ranking holds. AEMO's own placeholder entries (its reserve trader and dummy generators) are left out", rank: "the unit's place in the ranking, from 1; units with the same figure are in unit-code order, and units with no figure for it come last",
         page: "this page, from 1", pages: "how many pages the whole ranking takes", next_page: "the page to ask for next, or null on the last page",
         unit: "AEMO's unit code (DUID)", station: "the station's name, as AEMO registers it", company: "the participant AEMO lists for the unit at the end of the newest month counted, which may trade the unit for its owners",
-        region: "the unit's region", fuel: `the fuel group the unit is counted under: ${FUEL_WORDS}`, fuel_detail: "AEMO's words for a unit outside the main fuel groups (for example demand response, liquid fuel or AEMO's reserve trader)", kind: "AEMO's unit type: GENERATOR, LOAD or BIDIRECTIONAL (most batteries)",
+        region: "the unit's region", fuel: `the fuel group the unit is counted under: ${FUEL_WORDS}`, fuel_detail: "AEMO's words for a unit outside the main fuel groups (for example demand response, liquid fuel or AEMO's reserve trader)", kind: "AEMO's unit type: generator, load or bidirectional (most batteries)",
         months_counted: "months counted for the unit", energy_mwh: "energy dispatched: dispatch targets above zero, a twelfth of an hour an interval, MWh",
         consumed_mwh: "energy consumed: dispatch targets below zero, MWh", ran_pct: "share of the 5-minute intervals with a dispatch target of 1 MW or more, %",
         consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW; for a battery it can be well above the most it may send out (projects_and_closures has AEMO's figure for that)",
@@ -2654,7 +2716,7 @@ tool("bid_stack", "A region's bid stack",
     const setNote = codes ? null : `price_set_by is null for ${date.slice(0, 7)}: ${notPublished([date.slice(0, 7)], setIx && setIx.newest).replace(/^[^:]+: /, "")}`;
     const details = await fuelDetails(env, seen);
     const unitInfo = Object.fromEntries(st.units.filter((u) => used.has(u.unit)).map((u) => [u.unit, { station: u.station, company: u.company,
-      fuel: u.fuel, ...((u.fuel_detail || details[u.unit]) ? { fuel_detail: u.fuel_detail || details[u.unit] } : {}), kind: u.kind }]));
+      fuel: u.fuel, ...((u.fuel_detail || details[u.unit]) ? { fuel_detail: u.fuel_detail || details[u.unit] } : {}), kind: kindName(u.kind) }]));
     const gcols = group === "fuel" ? ["fuel"] : group === "price_step" ? ["price_step"] : ["fuel", "price_step"];
     return {
       answer: { region: REGIONS[reg], date, start: i0 ? ending(i0 - 1) : "00:00", end: ending(i1 - 1),
@@ -2809,7 +2871,7 @@ tool("who_set_the_price", "Who set the price",
 
 tool("whats_been_built", "What's been built",
   "Generating and storage capacity that first sent power to the grid each year since 2011, by kind of plant, for the NEM or a region, with "
-  + "each unit. From AEMO's registration and output records.",
+  + "each unit. From AEMO's registration and output records. For closures and projects to come, use projects_and_closures.",
   { kind: { type: "string", description: "Optional: black_coal, brown_coal, gas, hydro, wind, solar, battery or other." },
     region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic. Defaults to the whole NEM." },
     from_year: { type: "integer", description: "Optional first year (from 2011)." }, to_year: { type: "integer", description: "Optional last year." },
@@ -2877,6 +2939,14 @@ export function toolList() {
 }
 
 const ON_WORKERS = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+// The small files most answers read (what's on hand, the units, the version), asked for as soon as the data generation is known, beside the
+// tool's own files: a file takes about 0.3 seconds from the bucket the first time, and one after another they made an idle server slow.
+// read() and dataVersion() then find each in memory, or on its way (shared). A failure here is left for them to meet.
+const EARLY = ["status.json", "version.json", "index.json", "bids/units.json"];
+function askEarly(env, gen, ctx, files) {
+  const all = Promise.all(files.map((k) => remembered(`${gen || "0"}:${k}`, IN_MEMORY[k], () => fetchDoc(env, k, { gen, ctx })).catch(() => null)));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(all);
+}
 async function callTool(env, name, args, now, ctx, note = {}) {
   const started = Date.now();
   const timing = { metadata: 0, storage: 0, cache: "miss" };
@@ -2912,6 +2982,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   if (ON_WORKERS) console.log(`tool ${name}`);
   const seen = [];
   seen.t = timing; seen.gen = gen; seen.ctx = ctx; seen.now = now; seen.first = new Set();
+  askEarly(env, gen, ctx, name === "model_2050" ? ["version.json"] : EARLY);   // the model reads no data files
   let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
@@ -2943,7 +3014,7 @@ function settle(timing) {
 }
 
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
-  + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving). Start with "
+  + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving), and prices and revenue are before GST. Start with "
   + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
   + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. Some tools' "
   + "answers aren't a record of what happened (a forecast, a model's answer, owners' plans, an estimate): each answer's note says which, so say so when "
