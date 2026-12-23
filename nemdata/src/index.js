@@ -50,6 +50,7 @@ import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
 import { ALERT_EMAIL_PATH, serveAlertEmail } from "./alertmail.js";
+import { cutOffs } from "./cutoff.js";
 
 export const TYPES = {
   json: "application/json; charset=utf-8",
@@ -302,6 +303,8 @@ export default {
     // Each job's failure is recorded (cronFailed) instead of ending the run unseen.
     for (const [name, job] of jobs) ctx.waitUntil(Promise.resolve().then(job).catch((e) => cronFailed(env, name, e, event.scheduledTime)));
   },
+  // Told by Cloudflare how the runs it watches ended (wrangler.jsonc tail_consumers): the ones cut off are logged (src/cutoff.js).
+  async tail(events, env) { await cutOffs(events, env); },
   // Every request goes through handle(); anything it throws is answered with a plain 500 and recorded (failed).
   async fetch(request, env, ctx) {
     const started = Date.now();
