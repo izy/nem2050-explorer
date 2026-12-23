@@ -1,6 +1,6 @@
 // AEMO's past forecasts beside what happened: one tool of the MCP server (see index.js). Its files, forecasts/<region>/<month>.json,
 // are built by scripts/display/more/forecast_record.py.
-export const FIRST_DAY = "2025-12-01", AHEAD = [1, 4, 12, 24], SPIKE = 300;
+export const FIRST_DAY = "2025-12-01", FIRST_MONTH = "December 2025", AHEAD = [1, 4, 12, 24], SPIKE = 300;
 export const REGION_DAYS_PER_PAGE = 8, REGION_DAYS_ONE_AHEAD = 22;   // half-hourly: all four distances, or one (about 60 KB)
 export const DAILY_ROWS_PER_PAGE = 600, FILES_PER_PAGE = 36;
 const NOTE = "AEMO's published forecasts beside AEMO's recorded figures. Companies change their offers after seeing a forecast, so a difference isn't a mistake. This says nothing about why.";
@@ -43,7 +43,7 @@ export default function add(kit) {
   const less = (a, b, round) => (a == null || b == null ? null : round(a - b));
 
   tool("forecast_record", "AEMO's past forecasts and what happened",
-    "How AEMO's past forecasts of price and demand compared with what happened, in one region, several or all five (the default), from December 2025 to "
+    `How AEMO's past forecasts of price and demand compared with what happened, in one region, several or all five (the default), from ${FIRST_MONTH} to `
     + "the newest month in AEMO's archive (a month arrives about 3 weeks after it ends). Forecasts made 1, 4, 12 and 24 hours ahead. Full detail by default: every "
     + "half hour's actual price and demand, each forecast and the difference, paged (the first page in full, how many pages there are, and the page to ask for "
     + "next). detail: daily, monthly or by_hour (hour of the day) gives the average size of the difference, the average difference with its sign, and how often "
@@ -62,7 +62,7 @@ export default function add(kit) {
       const held = n ? monthsFrom(asked.dates[0].slice(0, 7), asked.dates[n - 1].slice(0, 7)) : [];
       const docs = {};
       while (held.length && !(docs[`${regs[0]}/${held[held.length - 1]}`] = await file(regs[0], held[held.length - 1]))) held.pop();
-      if (!held.length) throw new AskError(`No past forecasts on hand for ${asked.from} to ${asked.to}. They run from 1 December 2025 to the newest month in AEMO's archive, which arrives about 3 weeks after the month ends.`);
+      if (!held.length) throw new AskError(`No past forecasts on hand for ${asked.from} to ${asked.to}. They run from 1 ${FIRST_MONTH} to the newest month in AEMO's archive, which arrives about 3 weeks after the month ends.`);
       const dates = asked.dates.filter((d) => d.slice(0, 7) <= held[held.length - 1]), last = dates[dates.length - 1];
       const load = (keys) => Promise.all([...new Set(keys)].map(async (k) => { docs[k] = docs[k] || await file(...k.split("/")); }));
       const common = (pages) => ({ regions: names, from: dates[0], to: last, detail, hours_ahead: aheads, page, pages, next_page: page < pages ? page + 1 : null });
