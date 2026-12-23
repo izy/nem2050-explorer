@@ -150,7 +150,7 @@ class AskReader(unittest.TestCase):
         self.assertEqual(v["bad"]["choices"], {})
         self.assertEqual(sorted(v["bad"]["dropped"]), sorted(["rate", "gas", "carbon", "nuclear", "nuclear_cost", "tx", "renewables", "life",
                                                               "wind_cap", "weather", "colour", "answer"]))
-        self.assertEqual(v["costOnly"]["choices"], {"nuclear_cost": 12000, "nuclear": "csiro"})
+        self.assertEqual(v["costOnly"]["choices"], {"nuclear_cost": 12000, "nuclear": "low"})
         self.assertEqual(v["costNone"]["choices"], {"nuclear": "none"})
         self.assertEqual(v["topicAlone"]["choices"], {"topic": "coal"})
         self.assertEqual(v["topicWithSetting"]["choices"], {"life": "plus10"})

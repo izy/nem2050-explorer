@@ -237,7 +237,7 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_the_combined_answer(self):
         # Every measured real-world assumption at once, at CSIRO's own weather year (2011, the base's year), so it
-        # compares like for like with the base; the weather is a separate line and never added in.
+        # compares like for like with the base; other years' weather is on lines of its own.
         sys.path.insert(0, str(ROOT / "models" / "pyomo"))
         import overrides as ov
         tests = ov.load()["tests"]
