@@ -49,12 +49,12 @@ def fetch(region: str, first: date, last: date, models: str) -> dict:
     q = urllib.parse.urlencode({"latitude": lat, "longitude": lon, "start_date": first, "end_date": last, "hourly": "temperature_2m",
                                 "models": models, "timezone": "Australia/Brisbane"}, safe=",/")
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"{ARCHIVE}?{q}", headers=HEADERS), timeout=300) as r:
+        with urllib.request.urlopen(urllib.request.Request(f"{ARCHIVE}?{q}", headers=HEADERS), timeout=300 if (last - first).days > 60 else 60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         raise Stop(f"HTTP {e.code}: {e.read(300).decode('utf-8', 'replace')}") from None
     except (OSError, ValueError) as e:
-        raise Stop(f"no usable answer ({type(e).__name__})") from None
+        raise Stop(f"no usable answer ({type(e).__name__}: {str(e)[:120]})") from None
 
 
 def hours(doc: dict, model: str, first: date, last: date) -> list[float | None]:
@@ -149,7 +149,7 @@ def daily(ctx, regions=tuple(CITIES)) -> str:
         if not doc or (last_hours_day(now) - date.fromisoformat(doc["last_day"])).days > LATEST_GAP:
             raise RuntimeError(f"stopped: {e}") from None
         print(f"::warning::temperature: stopped, {e}", flush=True)
-        return f"stopped after {len(newest)} of {len(regions)} cities; the rest stay as held"
+        return f"stopped after {len(newest)} of {len(regions)} cities, {e}; the rest stay as held"
     return f"to {min(newest.values())}"
 
 

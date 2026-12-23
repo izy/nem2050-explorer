@@ -106,7 +106,7 @@ class Files(unittest.TestCase):
         def refuse(*a):
             asked.append(a)
             raise weather.Stop("HTTP 429")
-        self.assertIn("stopped after 0 of 5", self.at(now + timedelta(days=1), refuse, weather.daily))
+        self.assertIn("stopped after 0 of 5 cities, HTTP 429", self.at(now + timedelta(days=1), refuse, weather.daily))
         self.assertEqual((len(asked), self.b.m), (1, held))
         with self.assertRaises(RuntimeError):
             self.at(now + timedelta(days=20), refuse, weather.daily)
