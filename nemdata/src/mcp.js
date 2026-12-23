@@ -2268,7 +2268,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
     const COMPARED_PAST = "An offer is compared with the unit's offer before it for the same trading day, over the whole day, intervals already past when it was lodged included";
     const pageOf = (found, pages) => { checkPage(page, pages); return { found, page, pages, next_page: page < pages ? page + 1 : null }; };
-    const asked = { trading_day: day, lodged_from: args.from || null, lodged_to: args.to || null, category: args.category || null };
+    const asked = { trading_day: day, lodged_from: args.start || args.from || null, lodged_to: args.end || args.to || null, category: args.category || null };
     // One unit's offers in full are in a file of its own. Past days have none: its offers there are rows of its region's file.
     const past = day <= REBIDS_PAST.last;
     let own = null;
@@ -2515,7 +2515,7 @@ tool("rank_units", "Units ranked",
     const ids = new Set(REGION_IDS.filter((k) => regs.includes(RID[k])));
     const fuel = args.fuel ? FUEL_KEYS[String(args.fuel).toLowerCase()] : null;
     if (args.fuel && !fuel) throw new AskError(`Unknown fuel "${args.fuel}". Use one of: coal, gas, hydro, wind, solar, battery, other.`);
-    const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/s$/, "")] : null;
+    const kind = args.kind ? KIND_KEYS[String(args.kind).toLowerCase().replace(/ies$/, "y").replace(/s$/, "")] : null;
     if (args.kind && !kind) throw new AskError(`Unknown kind "${args.kind}". Use one of: generator, load, bidirectional.`);
     const by = args.by || "energy", field = RANK_BY[by], low = args.order === "lowest_first", page = Math.max(1, args.page || 1);
     const [docs, details] = await Promise.all([Promise.all(months.map((m) => read(env, `bids/stats/${m}.json`, seen))), fuelDetails(env, seen)]);
