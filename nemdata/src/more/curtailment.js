@@ -97,14 +97,15 @@ export default function add(kit) {
           .map(async (k) => { docs[k] = await read(env, `curtailed/${k}.json`, seen); }));
         // Each region: whole days counted, and MWh in each hour of the day, summed over them.
         const add = (r) => {
-          const t = { days: 0 };
+          const t = { days: 0, of: {} };   // of: the days each fuel has figures, from the state's first such farm
+          const count = (k, n) => { t.of[k] = (t.of[k] || 0) + n; };
           const put = (k, w, h, v) => { const a = (t[`${k}_${w}`] = t[`${k}_${w}`] || new Array(24).fill(0)); a[h] += v; };
           for (const m of months) {
             if (whole(m)) {
               const got = ((docs[`${r}/${m.slice(0, 4)}`] || {}).by_hour_mwh || {})[m];
               if (!got) continue;
               t.days += got.days;
-              for (const k of kinds) for (const w of ["available", "curtailed"]) (got[`${k}_${w}`] || []).forEach((v, h) => put(k, w, h, v));
+              for (const k of kinds) if (got[`${k}_available`]) { count(k, got.days); for (const w of ["available", "curtailed"]) got[`${k}_${w}`].forEach((v, h) => put(k, w, h, v)); }
               continue;
             }
             const f = docs[`${r}/${m}`];
@@ -112,7 +113,7 @@ export default function add(kit) {
               const at = (+d.slice(8) - 1) * PER_DAY, cut = (k, w) => (f[`${k}_${w}`] || []).slice(at, at + PER_DAY), have = KINDS.filter((k) => cut(k, "available").length === PER_DAY);
               if (!have.length || Array.from({ length: PER_DAY }, (_, i) => have.every((k) => cut(k, "available")[i] == null)).some(Boolean)) continue;   // whole days only
               t.days += 1;
-              for (const k of kinds.filter((x) => have.includes(x))) for (const w of ["available", "curtailed"]) cut(k, w).forEach((v, i) => put(k, w, Math.floor(i / 12), (v || 0) / 12));
+              for (const k of kinds.filter((x) => have.includes(x))) { count(k, 1); for (const w of ["available", "curtailed"]) cut(k, w).forEach((v, i) => put(k, w, Math.floor(i / 12), (v || 0) / 12)); }
             }
           }
           return t;
@@ -121,10 +122,12 @@ export default function add(kit) {
         const rowsFor = (region, list) => {
           const have = kinds.filter((k) => list.some((t) => t[`${k}_available`])), days = Math.max(0, ...list.map((t) => t.days));
           if (!have.length || !days) return;
-          average.push({ region, days, hours: Array.from({ length: 24 }, (_, h) => {
+          // Each fuel is averaged over the days from its first farm on: the NEM's, from the first in any state.
+          const daysOf = Object.fromEntries(have.map((k) => [k, Math.max(...list.map((t) => t.of[k] || 0))]));
+          average.push({ region, days, ...Object.fromEntries(have.filter((k) => daysOf[k] !== days).map((k) => [`${k}_days`, daysOf[k]])), hours: Array.from({ length: 24 }, (_, h) => {
             const row = { hour_ending: `${String(h + 1).padStart(2, "0")}:00` };
             for (const k of have) {
-              const mw = (w) => both(list.map((t) => (t[`${k}_${w}`] && t.days ? t[`${k}_${w}`][h] / t.days : null))), a = mw("available"), c = mw("curtailed");
+              const mw = (w) => both(list.map((t) => (t[`${k}_${w}`] ? t[`${k}_${w}`][h] / daysOf[k] : null))), a = mw("available"), c = mw("curtailed");
               row[`${k}_available`] = r1(a); row[`${k}_curtailed`] = r1(c); row[`${k}_curtailed_pct`] = pct(c, a);
             }
             return row;
@@ -132,11 +135,14 @@ export default function add(kit) {
         };
         regs.forEach((r, i) => rowsFor(REGIONS[r], [sums[i]]));
         if (regs.length === 5) rowsFor("the NEM", sums);
-        if (!average.length) throw none();
+        if (!average.length) {
+          if (dates.length <= 31 && Object.values(docs).some(Boolean)) throw new AskError("AEMO's records lack some 5-minute intervals on every day asked for, and the average day counts whole days only: ask for detail daily or 5min.");
+          throw none();
+        }
         return {
           answer: { ...common, average_day: average },
           definitions: { ...defs, average_day: "the average day over the period for each region, and for the NEM (the five regions added up) when all are asked",
-            days: "the whole days averaged (a day with a gap in AEMO's records is left out)",
+            days: "the whole days averaged (a day with a gap in AEMO's records is left out)", wind_days: "the days wind is averaged over, where that is fewer: from the first wind farm in the figures", solar_days: "the days solar is averaged over, where that is fewer: from the first solar farm in the figures",
             hours: "each hour of the day by the time it ends: the average MW the farms could have made, the average MW curtailed, and the percentage; a fuel with no such farms in the state is left out" },
           page: link, note: NOTE,
         };

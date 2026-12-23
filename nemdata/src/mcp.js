@@ -101,7 +101,10 @@ export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It sa
 const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used", "curtailment", "prices_in_todays_dollars"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 const FORECAST_NOTE = "This is AEMO's forecast, not what happened, and not a prediction by this site.";
 const MODEL_CREDIT = "Source: CSIRO, GenCost 2026-27 draft and its system model, CC BY 4.0; run, changed and calculated by the NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by CSIRO.";
-const creditFor = (name) => (name === "model_2050" ? MODEL_CREDIT : CREDIT);
+const LISTS_CREDIT = "Source: Australian Energy Market Operator (AEMO), NEM Generation Information and Generating Unit Expected Closure Year. © AEMO, used under AEMO's copyright permission. "
+  + "Totals: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+const DOLLARS_CREDIT = `${CREDIT} Inflation: Australian Bureau of Statistics, Consumer Price Index, Australia, CC BY 4.0.`;
+const creditFor = (name) => ({ model_2050: MODEL_CREDIT, projects_and_closures: LISTS_CREDIT, prices_in_todays_dollars: DOLLARS_CREDIT }[name] || CREDIT);
 const MODEL_NOTE = "This is a model's answer about 2050, not a forecast and not AEMO's records.";
 const PLANS_NOTE = "These are owners' and developers' plans as AEMO lists them, not what happened.";
 const RECORD_NOTE = "These are AEMO's forecasts as published, beside what happened. They say nothing about why.";
@@ -2388,6 +2391,7 @@ tool("bid_stack", "A region's bid stack",
     slots.forEach((slot, k) => { if (cur.length && rows + counts[k] > PAGE_ROWS) { pages.push(cur); cur = []; rows = 0; } cur.push(k); rows += counts[k]; });
     if (cur.length) pages.push(cur);
     const page = Math.max(1, args.page || 1);
+    if (!pages.length) throw new AskError("No 5-minute interval in that time has offers on hand: give a longer time, in steps of 5 minutes (each interval is named by when it ends).");
     if (page > pages.length) throw new AskError(`There ${pages.length === 1 ? "is 1 page" : `are ${pages.length} pages`} for this window; ask for page 1 to ${pages.length}.`);
     const used = new Set();
     const out = pages[page - 1].map((k) => {
@@ -2531,7 +2535,7 @@ tool("who_set_the_price", "Who set the price",
     const blocks = [];
     for (const m of months) for (let d = 1; d <= daysIn(m); d += 1) for (const id of ids) blocks.push([`${m}-${String(d).padStart(2, "0")}`, id]);
     // Part of each day takes less room, so a page holds more region-days: up to a month of all five regions.
-    const w = partOfDay(args), per = w ? Math.min(155, Math.max(1, Math.floor(900 / (w.n + 2)))) : SETTER_DAYS_PER_PAGE;
+    const w = partOfDay(args), per = w ? Math.min(155, Math.max(1, Math.floor(680 / (w.n + 2)))) : SETTER_DAYS_PER_PAGE;
     const pages = Math.max(1, Math.ceil(blocks.length / per));
     if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
     const mine = blocks.slice((page - 1) * per, page * per);
