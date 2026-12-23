@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -41,6 +41,7 @@ CHANGELOG = [
     ("2026-12-23", "1.16.0", "Added /data/live/forecast/<region>.json: AEMO's newest forecast of a region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours."),
     ("2026-12-23", "1.17.0", "Added /data/curtailed/<region>/<month>.json and <year>.json: wind and solar farm output curtailed, every 5 minutes and each day, from June 2014; /data/dollars/cpi.json: the consumer price index each quarter; and /data/projects/nem.json: expected closures and new projects, from AEMO's lists. Registered capacity in /data/record, /data/ask/fleet.json and /data/bids/stats is now each unit's own as AEMO registers it: before, some units were counted twice (Sapphire Wind Farm as 540 MW, now 270 MW)."),
     ("2026-12-23", "1.18.0", "Added /data/records/<region>.json: each state's highs and lows; /data/forecasts/<region>/<month>.json: AEMO's past forecasts of price and demand beside what happened, from December 2024; and /data/rebids/region/<region>/<date>.json for every trading day from 1 July 2009 to 30 November 2026 (those days have no MW by band for each interval, and no file for each unit)."),
+    ("2026-12-23", "1.19.0", "Added /data/weather/<region>/<year>.json: hourly temperature at one place in or near each state's capital, a weather model's estimate (ERA5, from Open-Meteo.com), about six days behind."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -147,7 +148,8 @@ FILES = [
      "dates; intervals; wind and solar available and curtailed (MWh); farms and by_hour_mwh, by month", "June 2014", MORNING, "30 KB", True),
     ("Prices", "/data/dollars/cpi.json", "/data/dollars/cpi.json", "The consumer price index each quarter, to put past prices in today's dollars (Australian Bureau of Statistics, CC BY 4.0).",
      "quarters, index (September month 2025 = 100), newest_quarter, read_from", "2009-Q3", "Quarterly", "2 KB", True),
-    ("Weather", "/data/weather/<region>/<year>.json", "/data/weather/sa/2026.json", "Temperature in each state's capital.", "–", "–", DAILY, "small", False),
+    ("Weather", "/data/weather/<region>/<year>.json", "/data/weather/sa/2026.json", "Hourly temperature at one place in or near each state's capital, with each day's highest and lowest: a weather model's estimate (ERA5), not a station's reading. Weather data by Open-Meteo.com, CC BY 4.0.",
+     "city, place, latitude, longitude; model; first_day, last_day, days; hourly (degrees Celsius at 01:00 to 24:00 of each day); highest, lowest (a value per day)", "January 2009", MORNING, "50 KB", True),
     ("Prices", "/data/forecasts/<region>/<month>.json", "/data/forecasts/sa/2026-10.json", "AEMO's forecasts of price and demand for each half hour, made 1, 4, 12 and 24 hours ahead, beside what happened.",
      "first_interval_end, half_hours, hours_ahead; price and demand: actual and forecast (a list for each distance ahead)", "December 2024", MONTHLY, "100 KB", True),
     ("What's built", "/data/projects/nem.json", "/data/projects/nem.json", "Expected closures and new projects, one row a generating unit, from AEMO's lists.",
