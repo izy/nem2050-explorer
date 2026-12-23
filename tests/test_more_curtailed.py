@@ -42,7 +42,7 @@ def make(root: str) -> None:
             f"SELECT t AS SETTLEMENTDATE, '{duid}' AS DUID, {iv} AS INTERVENTION, {f'{uigf} AS UIGF,' if forecast else ''} {avail} AS AVAILABILITY, {target} AS TOTALCLEARED, {late} FROM {t} WHERE {where}")
         # The wind farm could make 60 MW and is held to 30 in the first half of each day; the solar farm is cut once, in AEMO's physical run.
         write(" UNION ALL ".join([one("WIND1", "60.0", "60.0", "CASE WHEN i % 288 < 144 THEN 30.0 ELSE 60.0 END"), one("SOLAR1", "40.0", "40.0", "40.0"),
-                                  one("SOLAR1", "40.0", "40.0", "20.0", 1, "i = 0"), one("OLDWIND", "NULL::DOUBLE", "20.0", "0.0"), one("COAL1", "NULL::DOUBLE", "300.0", "300.0")]),
+                                  one("SOLAR1", "40.0", "40.0", "20.0", 1, "i = 0"), one("SOLAR1", "40.0", "40.0", "10.0", 0, "i = 7"), one("OLDWIND", "NULL::DOUBLE", "20.0", "0.0"), one("COAL1", "NULL::DOUBLE", "300.0", "300.0")]),
               "DISPATCHLOAD", f"month={m}")
         write(f"""SELECT t AS SETTLEMENTDATE, r AS REGIONID, 0 AS INTERVENTION, CASE r WHEN 'SA1' THEN 60.0 ELSE 0.0 END AS SS_WIND_UIGF, CASE r WHEN 'NSW1' THEN 40.0 ELSE 0.0 END AS SS_SOLAR_UIGF,
                          CASE r WHEN 'SA1' THEN CASE WHEN i % 288 < 144 THEN 30.0 ELSE 60.0 END ELSE 0.0 END AS SS_WIND_CLEAREDMW, CASE r WHEN 'NSW1' THEN 40.0 ELSE 0.0 END AS SS_SOLAR_CLEAREDMW,
@@ -76,6 +76,7 @@ class Curtailed(unittest.TestCase):
         self.assertNotIn("solar_available", d)
         n = type(self).get("curtailed/nsw/2024-01.json")
         self.assertEqual(n["solar_curtailed"][:2], [20.0, 0.0], "the physical run's target")
+        self.assertEqual(n["solar_curtailed"][7], 0.0, "a row held twice, alike but for its target: always the larger")
         self.assertEqual(type(self).get("curtailed/sa/2023-12.json")["wind_curtailed"][0], 30.0, "before the forecast column, from the availability AEMO's records hold")
 
     def test_a_year(self):
