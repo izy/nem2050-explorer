@@ -5,7 +5,8 @@
 
 const OFFERS = ',"offers":[', END = '],"words":';
 
-// { region, units, reasons, built_at, text, starts, end }: starts, where each offer begins in the text; end, where the last one stops.
+// { region, units, reasons, note, built_at, text, starts, end }: note, what the day's record lacks, if anything; starts, where each offer
+// begins in the text; end, where the last one stops.
 export function openRows(text) {
   const a = text.indexOf(OFFERS), end = text.lastIndexOf(END);
   if (a < 0 || end < a) throw new Error("A region's rebid file isn't laid out as expected");
@@ -13,7 +14,7 @@ export function openRows(text) {
   // An offer's lists start with a direction or words, so a list that starts with a year is the next offer.
   for (let s = a + OFFERS.length; s < end; s += 2) { starts.push(s); s = text.indexOf('],["2', s); if (s < 0 || s >= end) break; }
   const head = JSON.parse(`${text.slice(0, a)}}`), foot = JSON.parse(`{${text.slice(end + 2)}`);
-  return { region: head.region, units: head.units, reasons: head.reasons, built_at: foot.built_at || null, text, starts, end };
+  return { region: head.region, units: head.units, reasons: head.reasons, note: foot.note || null, built_at: foot.built_at || null, text, starts, end };
 }
 const stop = (d, i) => (i + 1 < d.starts.length ? d.starts[i + 1] - 1 : d.end);
 export const offerAt = (d, i) => JSON.parse(d.text.slice(d.starts[i], stop(d, i)));

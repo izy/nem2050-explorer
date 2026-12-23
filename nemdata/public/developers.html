@@ -64,7 +64,7 @@
       <div>
         <p class="kicker">MCP server</p>
         <h2>Plug it into Claude, or any agent that takes MCP</h2>
-        <p>31 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector:</p>
+        <p>33 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector:</p>
         <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
         <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">Setting it up, and each tool</a></p>
       </div>
@@ -100,6 +100,7 @@
     </ul>
     <ul class="toollist">
       <li><code>whats_available</code>: what's on hand, and how far back.</li>
+      <li><code>records</code>: each state's highs and lows, and the whole NEM's: when each was set, the one before it and how often it was broken.</li>
       <li><code>prices</code>: prices for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>price_spikes</code>: every 5-minute price above a level you choose, for any period, one region or all five.</li>
       <li><code>prices_in_todays_dollars</code>: past prices adjusted for inflation, by year, quarter or month, from July 2009.</li>
@@ -120,8 +121,9 @@
       <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, a few minutes after each interval.</li>
       <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, a few minutes after each interval.</li>
       <li><code>price_forecast</code>: AEMO's own forecast of price and demand, every half hour for the next 16 to 40 hours, one region or all five.</li>
+      <li><code>forecast_record</code>: AEMO's past forecasts of price and demand, 1 to 24 hours ahead, beside what happened, from December 2024.</li>
       <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each.</li>
-      <li><code>rebids</code>: every bid and rebid lodged for a day, with the company's stated reason. From 22 December 2026, by about 7 am the next morning.</li>
+      <li><code>rebids</code>: every bid and rebid lodged for a day, with the company's stated reason. From July 2009, except 20 October 2025 and 1 to 21 December 2026; each new day's by about 7 am the next morning.</li>
       <li><code>bid_changes</code>: what changed in the final bids between two days, by company, unit or fuel.</li>
       <li><code>unit_history</code>: one unit or a station over days or months, every 5 minutes; daily or monthly totals on request.</li>
       <li><code>rank_units</code>: every unit ranked by output, capacity, offers below $0 and more, over a month or up to a year.</li>
@@ -196,7 +198,7 @@
       <li><a href="/data/bids/price/sa/2026-11.json"><code>/data/bids/price/&lt;region&gt;/&lt;month&gt;.json</code></a>: A region&#x27;s 5-minute and trading prices for the month.</li>
       <li><a href="/data/bids/stack/sa/2026-12-15.json"><code>/data/bids/stack/&lt;region&gt;/&lt;day&gt;.json</code></a>: Every unit&#x27;s bids and dispatch targets in a region for a day, with the price.</li>
       <li><a href="/data/rebids/unit/er01/2026-12-22.json"><code>/data/rebids/unit/&lt;unit&gt;/&lt;date&gt;.json</code></a>: Every offer and rebid one unit lodged for a trading day (4 am to 4 am), with the company&#x27;s stated reason.</li>
-      <li><a href="/data/rebids/region/sa/2026-12-22.json"><code>/data/rebids/region/&lt;region&gt;/&lt;date&gt;.json</code></a>: Every offer and rebid lodged for a trading day in a region, in the order lodged.</li>
+      <li><a href="/data/rebids/region/sa/2026-12-22.json"><code>/data/rebids/region/&lt;region&gt;/&lt;date&gt;.json</code></a>: Every offer and rebid lodged for a trading day in a region, in the order lodged. 20 October 2025 and 1 to 21 December 2026 aren&#x27;t on hand.</li>
       <li><a href="/data/rebids/index.json"><code>/data/rebids/index.json</code></a>: The trading days with rebids on hand.</li>
       <li><a href="/data/bids/stats/2026-11.json"><code>/data/bids/stats/&lt;month&gt;.json</code></a>: A month&#x27;s energy dispatched, prices received and capacity offered, by unit and company.</li>
       <li><a href="/data/bids/stats/index.json"><code>/data/bids/stats/index.json</code></a>: The months on hand.</li>
@@ -218,12 +220,20 @@
       <li><a href="/data/record/curtailment.json"><code>/data/record/curtailment.json</code></a>: Wind and solar output curtailed, by region, year and month.</li>
       <li><a href="/data/ask/stations/2025.json"><code>/data/ask/stations/&lt;year&gt;.json</code></a>: Each station&#x27;s energy sent out in a year.</li>
       <li><a href="/data/ask/fleet.json"><code>/data/ask/fleet.json</code></a>: Each region&#x27;s wind and solar capacity over time.</li>
+    </ul>
+    <h3 class="now-h2">Records</h3>
+    <ul class="filelist">
+      <li><a href="/data/records/sa.json"><code>/data/records/&lt;region&gt;.json</code></a>: A state&#x27;s record highs and lows, with when each was set and the one before it; the NSW file also has the whole NEM&#x27;s.</li>
+    </ul>
+    <h3 class="now-h2">What&#x27;s built</h3>
+    <ul class="filelist">
       <li><a href="/data/curtailed/sa/2026-11.json"><code>/data/curtailed/&lt;region&gt;/&lt;month&gt;.json</code></a>: What wind and solar farms could have made and how much was curtailed, every 5 minutes of a month.</li>
       <li><a href="/data/curtailed/sa/2025.json"><code>/data/curtailed/&lt;region&gt;/&lt;year&gt;.json</code></a>: The same by day, with each month&#x27;s hours of the day.</li>
     </ul>
     <h3 class="now-h2">Prices</h3>
     <ul class="filelist">
       <li><a href="/data/dollars/cpi.json"><code>/data/dollars/cpi.json</code></a>: The consumer price index each quarter, to put past prices in today&#x27;s dollars (Australian Bureau of Statistics, CC BY 4.0).</li>
+      <li><a href="/data/forecasts/sa/2026-10.json"><code>/data/forecasts/&lt;region&gt;/&lt;month&gt;.json</code></a>: AEMO&#x27;s forecasts of price and demand for each half hour, made 1, 4, 12 and 24 hours ahead, beside what happened.</li>
     </ul>
     <h3 class="now-h2">What&#x27;s built</h3>
     <ul class="filelist">

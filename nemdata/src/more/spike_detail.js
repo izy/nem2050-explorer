@@ -144,12 +144,15 @@ export default function add(kit) {
         const found = matching(f, { lo: stamp(a * 5 - 120), hi: stamp(k * 5 - 1) }).filter((i) => brief(f, i).kind === "REBID").map((i) => offerAt(f, i));
         const at = day === date ? k - 47 : k + 241, by = {}, units = new Map();   // the highest interval in the trading day's own count, 1 to 288
         for (const o of found) { const c = o[3] || "none given"; by[c] = (by[c] || 0) + 1; }
+        // What an offer changed isn't in AEMO's record for most past days: then which rebids cover the interval isn't known, and isn't 0.
+        const known = found.filter((o) => o[5].some((x) => x[1] != null)).length;
         const covering = found.filter((o) => o[5].some(([, n, x, y]) => n && x <= at && y >= at));
         const mw = (o) => Math.max(...o[5].map((x) => Math.abs(x[4] || 0))), n = (o) => o[5].reduce((t, x) => t + x[1], 0);
         for (const o of covering) { const u = units.get(o[1]) || { count: 0, o }; u.count += 1; if (mw(o) > mw(u.o) || (mw(o) === mw(u.o) && n(o) > n(u.o))) u.o = o; units.set(o[1], u); }
         const top = [...units.values()].sort((x, y) => mw(y.o) - mw(x.o) || n(y.o) - n(x.o) || (x.o[1] < y.o[1] ? -1 : 1)).slice(0, REBIDS);
-        return { lodged_from: clockOf(a * 5 - 120), lodged_before: clockOf(k * 5), rebids: found.length, units: new Set(found.map((o) => o[1])).size, by_category: by, rebids_covering_the_highest: covering.length,
-          largest: top.map(({ count, o }) => { const u = f.units[o[1]] || {}; return { unit: o[1], station: u.station ?? null, company: u.company ?? null, fuel: u.fuel ?? null, rebids: count, lodged: o[0], category: o[3] || null, reason: o[4] == null ? null : f.reasons[o[4]],
+        return { lodged_from: clockOf(a * 5 - 120), lodged_before: clockOf(k * 5), rebids: found.length, units: new Set(found.map((o) => o[1])).size, by_category: by, rebids_covering_the_highest: found.length && !known ? null : covering.length,
+          ...(known && known < found.length ? { rebids_with_changes_on_record: known } : {}),
+          largest: found.length && !known ? null : top.map(({ count, o }) => { const u = f.units[o[1]] || {}; return { unit: o[1], station: u.station ?? null, company: u.company ?? null, fuel: u.fuel ?? null, rebids: count, lodged: o[0], category: o[3] || null, reason: o[4] == null ? null : f.reasons[o[4]],
             changed: Object.fromEntries(o[5].map(([dir, c, x, y, m]) => [dir, c ? [c, tradingEnd(x), tradingEnd(y), m] : [0]])) }; }) };
       };
 
@@ -170,6 +173,7 @@ export default function add(kit) {
         if (setIx && setIx.newest && month > setIx.newest && answers.some((x) => x.price_set_by === null)) notes.push(`Who set the price in ${month} isn't published yet: AEMO publishes it 2 to 6 weeks after a month ends. The newest month on hand is ${setIx.newest}.`);
         else if (answers.some((x) => x.price_set_by === null)) notes.push("Who set the price isn't in the records on hand for every spell's highest interval.");
         offerDays.forEach((k, n) => { if (!offerDocs[n]) notes.push(`Rebids aren't on hand for the trading day of ${k} (4 am to 4 am).${k >= addDays(today, -1) ? " Each day's arrive by about 7 am the next morning." : ""}`); });
+        if (answers.some((x) => x.rebids_before && x.rebids_before.rebids && x.rebids_before.rebids_covering_the_highest === null)) notes.push("What each rebid changed isn't in AEMO's record for this trading day (true of most days from June 2016 to November 2026), so how many of them covered the highest price isn't known.");
         if (gone.length) notes.push(`Flows aren't on hand for ${gone.map((k) => LINK_LABELS[k] || k).join(", ")} on ${date}.`);
       }
       return {
@@ -199,8 +203,8 @@ export default function add(kit) {
           rebids_before: "rebids the region's units lodged from two hours before the spell to when its highest interval began, for the trading day (4 am to 4 am) that interval is in; null if not on hand",
           lodged_from: "from this time, NEM time", lodged_before: "up to this time", rebids: "how many rebids; in largest, how many of that unit's cover the highest interval", units: "by how many units",
           by_category: `by the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`,
-          rebids_covering_the_highest: "of those, rebids whose first and last changed intervals are on either side of the highest one (or are it)",
-          largest: `of rebids_covering_the_highest, one for each of ${REBIDS} units: the units' largest changes in maximum availability, then the most intervals changed. A rebid that only moved MW between price bands shows 0 MW here; the rebids tool, asked for a unit, gives those in full`,
+          rebids_covering_the_highest: "of those, rebids whose first and last changed intervals are on either side of the highest one (or are it); null where AEMO's record doesn't say what they changed", rebids_with_changes_on_record: "how many of the rebids have what they changed on record, where some don't: only those can count as covering",
+          largest: `of rebids_covering_the_highest, one for each of ${REBIDS} units: the units' largest changes in maximum availability, then the most intervals changed. A rebid that only moved MW between price bands shows 0 MW here; from 22 December 2026 the rebids tool, asked for a unit, gives those in full`,
           lodged: "when AEMO received it, NEM time", changed: "by direction (GEN offers to generate, LOAD bids to consume): how many 5-minute intervals it changed, the ends of the first and last, and the largest change in maximum availability in any of them (MW); [0] where it changed nothing ahead",
           columns: "what each value in a row of intervals is, in order", intervals: "every 5-minute interval from an hour before the spell to an hour after it",
         },
