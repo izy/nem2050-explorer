@@ -50,7 +50,10 @@ export default function add(kit) {
     ["from"], async (env, args, seen) => {
       const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "hourly";
       const { from, to, newest, dates } = await periodDays(env, args, seen, FIRST_DAY);
-      if (!dates.length) throw new AskError(`No figures from ${from} to ${to}: days run from 1 July 2009 to the newest complete day (${newest || "see whats_available"}).`);
+      if (!dates.length) {
+        const y = (newest || to).slice(0, 4), f = (await yearFiles(env, seen, [regs[0]], [y], weatherKey))[`${regs[0]}/${y}`], held = f && f.days ? addDays(f.first_day, f.days - 1) : null;
+        throw new AskError(`No figures from ${from} to ${to}: temperatures run from 1 July 2009 to ${held || "about six days ago"}, and the demand and prices beside them to ${newest || "the newest complete day"}.`);
+      }
       const last = dates[dates.length - 1], common = { regions: names, from: dates[0], to: last, detail };
       let answer, defs, mine = [], weather;
 

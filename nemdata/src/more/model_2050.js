@@ -23,7 +23,7 @@ const plainWord = (name, v) => (WORDS[name] ? Object.keys(WORDS[name]).find((k) 
 // What each setting can be, and CSIRO's own; the tests hold these to the page's.
 export const RANGE = { borrowing_rate: [3, 10], gas_price: [9.34, 17.45], carbon_price: [0, 517], nuclear_cost: [6700, 31000], transmission_cost: [0.75, 2], renewables_cost: [-1, 1], weather_year: [2011, 2025] };
 export const PACES = [1.5, 1.3];
-export const CSIRO = { borrowing_rate: 7, gas_price: 13.39, plant_life: "csiro", carbon_price: "none: fossil fuels make 30% of power", nuclear: "not_built", nuclear_cost: 9606,
+export const CSIRO = { borrowing_rate: 7, gas_price: 13.39, plant_life: "csiro", carbon_price: "none: fossil fuels make 30% of the power customers use", nuclear: "not_built", nuclear_cost: 9606,
   transmission_cost: 1, renewables_cost: 0, wind_pace: "no limit", weather_year: 2011 };
 const UNIT = { borrowing_rate: "% a year", gas_price: "$ per GJ", carbon_price: "$ a tonne of CO2-e", nuclear_cost: "$ per kW", transmission_cost: "times CSIRO's cost",
   renewables_cost: "-1 is GenCost's lowest, 0 CSIRO's, 1 GenCost's highest", wind_pace: "GW a year" };
@@ -31,7 +31,7 @@ const ABOUT = {
   borrowing_rate: "The yearly return needed on money spent building the grid.",
   gas_price: "From GenCost's low to high 2050 price.",
   plant_life: "How many years each plant's cost is spread over. Longer means smaller yearly repayments.",
-  carbon_price: "CSIRO fixes fossil fuels at 30% of power. A price, $0 included, drops that rule and charges for emissions instead. The cost given leaves out the carbon payments themselves.",
+  carbon_price: "CSIRO fixes fossil fuels at 30% of the power customers use. A price, $0 included, drops that rule and charges for emissions instead. The cost given leaves out the carbon payments themselves.",
   nuclear: "Nuclear power is banned in Australia, and CSIRO's 2026-27 runs leave it out. CSIRO's extra cost for being first is the one its 2025-26 runs put on the first three plants.",
   nuclear_cost: "For a large plant, before interest during construction. Only counts when the first nuclear plants are built.",
   transmission_cost: "New lines between regions and to renewable energy zones, together.",
@@ -101,7 +101,7 @@ export default function add(kit) {
       borrowing_rate: { ...range("borrowing_rate"), description: `Cost of borrowing (discount rate), % a year: ${between("borrowing_rate")}, in steps of 0.5. CSIRO: 7.` },
       gas_price: { ...range("gas_price"), description: `Gas price, $ per GJ: ${between("gas_price")}. CSIRO: ${CSIRO.gas_price}.` },
       plant_life: { type: "string", enum: Object.keys(LIFE), description: "How long power plants are paid off over. csiro: 20 to 40 years by plant type; at_most_25_years; real_world: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60, others as CSIRO; plus_5_years and plus_10_years: every plant's life longer." },
-      carbon_price: { ...range("carbon_price"), description: `How emissions are limited. A carbon price in $ a tonne, ${between("carbon_price")}, replaces CSIRO's rule that fossil fuels make 30% of power. Leave out to keep that rule; 0 means neither the rule nor a price.` },
+      carbon_price: { ...range("carbon_price"), description: `How emissions are limited. A carbon price in $ a tonne, ${between("carbon_price")}, replaces CSIRO's rule that fossil fuels make 30% of the power customers use. Leave out to keep that rule; 0 means neither the rule nor a price.` },
       nuclear: { type: "string", enum: Object.keys(NUCLEAR), description: "The first nuclear plants. not_built (CSIRO's), or built with no extra cost for being first, with CSIRO's extra cost, or with a higher one." },
       nuclear_cost: { ...range("nuclear_cost"), description: `Nuclear build cost, $ per kW for a large plant: ${between("nuclear_cost")}. CSIRO: ${CSIRO.nuclear_cost}. Only counts when nuclear is one of the built choices.` },
       transmission_cost: { ...range("transmission_cost"), description: `Cost of new transmission lines, times CSIRO's: ${between("transmission_cost")}, in steps of 0.05. 2 is twice as much. CSIRO: 1.` },
@@ -119,7 +119,7 @@ export default function add(kit) {
       if (a.no_clear_change) notes.push(`The estimate could be out by about ${a.within_pct}%, so this is no clear change from CSIRO's answer.`);
       if (a.mix_note) notes.push(a.mix_note);
       const settings = Object.keys(NAMES).map((name) => ({ setting: name, used: changed[name] ? (moved[name] ? moved[name].used : args[name]) : CSIRO[name], csiro: CSIRO[name],
-        ...(UNIT[name] ? { unit: UNIT[name] } : {}), changed: Boolean(changed[name]), ...(changed[name] ? { in_words: `${changed[name].label}: ${changed[name].value} (CSIRO: ${changed[name].csiro})` } : {}) }));
+        ...(changed[name] && moved[name] ? { asked: moved[name].asked } : {}), ...(UNIT[name] ? { unit: UNIT[name] } : {}), changed: Boolean(changed[name]), ...(changed[name] ? { in_words: `${changed[name].label}: ${changed[name].value} (CSIRO: ${changed[name].csiro})` } : {}) }));
       return {
         answer: { average_cost: figure(a.shown), csiro_average_cost: Number(a.csiro.toFixed(1)), ...apart(a.difference), in_words: a.difference,
           basis: a.basis, how_close: a.how_close.replace(/^How sure: /, "").replace(/^./, (c) => c.toUpperCase()), could_be_out_by_pct: a.within_pct,
@@ -129,8 +129,8 @@ export default function add(kit) {
           difference: "$/MWh: above zero, dearer than CSIRO's figure; below zero, cheaper", difference_pct: "the same as a percentage of CSIRO's figure",
           basis: "full model run: the model was run in full at exactly these settings. estimate: the grids it has worked out in full are priced at these settings and the cheapest is taken, which can come out a little above or below a full run",
           how_close: "how the figure was got, and how close estimates like it have come to full runs", could_be_out_by_pct: "percent of the cost, either way; 0 for a full model run",
-          mix_pct: "percent of the electricity made in 2050 by each source, in the grid this cost comes from; sources under 0.5% are left out. hydrogen: engines burning hydrogen",
-          settings: "every setting used, beside CSIRO's; changed says which ones differ", link: "the same settings on the Try it page",
+          mix_pct: "percent of the electricity made in 2050 by each source, in the grid this cost comes from; sources under 0.5% are left out. It counts everything made, including spare wind and solar output and power lost in storage, while CSIRO's 30% rule counts what customers use, so coal and gas come to a little under 30% here. hydrogen: engines burning hydrogen",
+          settings: "every setting used, beside CSIRO's; changed says which ones differ; asked is given where a setting moves in steps and the step nearest what was asked was used", link: "the same settings on the Try it page",
           settings_on_offer: "what each setting can be: CSIRO's value, the range or choices, and the real-world figures the page marks, with their sources", real_world: "a value or range (from, to) at the setting's own units; beyond means it lies past the end of the range; used_with: what the page sets with it",
           source: "whose model and data this is" },
         note: NOTE, page: a.link,
