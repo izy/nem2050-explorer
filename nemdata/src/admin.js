@@ -99,7 +99,7 @@ const SECTIONS = [
   ["clients", "AI connection clients by user agent (not ours)", `SELECT coalesce(via, 'not named') AS via, coalesce(user_agent, '(none)') AS user_agent, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} AND route = 'mcp' GROUP BY via, user_agent ORDER BY calls DESC LIMIT 40`],
   ["countries", "Countries (not ours)", `SELECT coalesce(country, '?') AS country, COUNT(*) AS calls, COUNT(DISTINCT ip) AS addresses FROM ${T} WHERE ${NOT_OURS} GROUP BY country ORDER BY calls DESC LIMIT 40`],
   // Every uncaught error, ours included (src/index.js failed and cronFailed): what threw, where and when.
-  ["exceptions", "Uncaught errors (everyone; requests and timer jobs)", `SELECT ts AS last, route, method, path, coalesce(env, '') AS env, error FROM requests WHERE ts >= ?1 AND ts < ?2 AND outcome = 'exception' ORDER BY ts DESC LIMIT 100`],
+  ["exceptions", "Uncaught errors, and runs Cloudflare cut off (everyone; requests and timer jobs)", `SELECT ts AS last, route, method, path, coalesce(env, '') AS env, coalesce(tool || ': ', '') || coalesce(error, '') AS error FROM requests WHERE ts >= ?1 AND ts < ?2 AND outcome IN ('exception', 'cut_off') ORDER BY ts DESC LIMIT 100`],
   ["ours", "Our own traffic: tests, checks and our addresses", `SELECT coalesce(ours_label, '?') AS which, coalesce(via, '') AS via, COUNT(*) AS calls, SUM(route = 'page') AS pages, SUM(route = 'data') AS data_files, SUM(route = 'mcp') AS mcp, COUNT(DISTINCT ip) AS addresses, coalesce(SUM(bytes), 0) AS bytes, min(ts) AS first, max(ts) AS last FROM ${T} WHERE who = 'ours' GROUP BY which, via ORDER BY calls DESC`],
 ];
 

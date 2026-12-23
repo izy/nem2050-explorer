@@ -2,7 +2,7 @@
 """The outside check, every 10 minutes (.github/workflows/monitor.yml, started by the Cloudflare timer in the site's
 Worker): from a GitHub runner, outside Cloudflare, it checks that gencost2050.au, nemdata.gencost2050.au and the AI
 connection (/mcp) answer; reads the data site's alerts (/health/alerts: server or tool errors well above normal, one
-source far above its normal use, the AI spending past US$5); and checks that the latest daily data update didn't fail, and
+source far above its normal use, the AI spending past US$5, answers or timer runs Cloudflare cut off); and checks that the latest daily data update didn't fail, and
 that the data site's own automatic check of its files (/data/audit/latest.json) passed and is less than CHECK_HOURS old.
 
 Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, assigned to the
@@ -37,7 +37,7 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "data_check"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "data_check"]
 CHECK_HOURS = 36
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
@@ -50,6 +50,7 @@ TITLES = {
     "daily_update": "The daily data update failed",
     "ai_spend": "Make a chart's AI spending has passed US$5 this month",
     "exceptions": "The data site's code failed (an uncaught error)",
+    "cut_off": "Cloudflare cut off answers or timer runs on the data site",
     "data_check": "The automatic check of the data site's files found something",
 }
 
@@ -251,7 +252,7 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
         broken.append(f"The data site's automatic check couldn't be read: {bad}")
     if found:
         firing.append(found)
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "data_check"):
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "data_check"):
         if kind in t and not any(a["kind"] == kind for a in firing):
             firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": {"daily_update": f"https://github.com/{repo}/actions/workflows/aemo-daily.yml",
                                                      "data_check": f"{DATA}/publish#checks"}.get(kind, f"{DATA}/admin/usage")})

@@ -2485,6 +2485,7 @@ export function toolList() {
   return TOOLS.map(({ name, title, description, inputSchema, outputSchema, annotations }) => ({ name, title, description, inputSchema: listed(inputSchema), outputSchema, annotations }));
 }
 
+const ON_WORKERS = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 async function callTool(env, name, args, now, ctx, note = {}) {
   const started = Date.now();
   const timing = { metadata: 0, storage: 0, cache: "miss" };
@@ -2515,6 +2516,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     if (kept) { timing.cache = "hit"; timing.total = Date.now() - started; settle(timing); return kept.json(); }
   }
   const t = TOOL_BY_NAME[name];
+  // The tool's name, and nothing more, in the run's own log: if Cloudflare cuts the run off, that is all there is to say which (cutoff.js).
+  if (ON_WORKERS) console.log(`tool ${name}`);
   const seen = [];
   seen.t = timing; seen.gen = gen; seen.ctx = ctx; seen.now = now; seen.first = new Set();
   let result, ttl = 300;
