@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -39,6 +39,7 @@ CHANGELOG = [
     ("2026-12-23", "1.14.0", "Added /data/live/limits/<date>.json: the network and system limits binding in each 5 minutes, a few minutes after each interval, from 22 December 2026 and for the last 31 days; and /data/constraints/words.json, AEMO's words for each constraint."),
     ("2026-12-23", "1.15.0", "Added /data/rebids/unit/<unit>/<date>.json and /data/rebids/region/<region>/<date>.json: every offer and rebid lodged for a trading day, with when it was lodged, the company's stated reason, the band prices and what it changed, from the trading day of 22 December 2026; and /data/rebids/index.json, the trading days on hand."),
     ("2026-12-23", "1.16.0", "Added /data/live/forecast/<region>.json: AEMO's newest forecast of a region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours."),
+    ("2026-12-23", "1.17.0", "Added /data/curtailed/<region>/<month>.json and <year>.json: wind and solar farm output curtailed, every 5 minutes and each day, from June 2014; /data/dollars/cpi.json: the consumer price index each quarter; and /data/projects/nem.json: expected closures and new projects, from AEMO's lists. Registered capacity in /data/record, /data/ask/fleet.json and /data/bids/stats is now each unit's own as AEMO registers it: before, some units were counted twice (Sapphire Wind Farm as 540 MW, now 270 MW)."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -137,11 +138,17 @@ FILES = [
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
     # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
     ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's highs and lows, with when each was set.", "–", "July 2009", DAILY, "small", False),
-    ("What's built", "/data/curtailed/<region>/<month>.json", "/data/curtailed/sa/2026-11.json", "Wind and solar farm output curtailed, every 5 minutes.", "–", "–", DAILY, "small", False),
-    ("Prices", "/data/dollars/cpi.json", "/data/dollars/cpi.json", "The consumer price index each quarter, to put past prices in today's dollars.", "–", "–", "Quarterly", "small", False),
+    ("What's built", "/data/curtailed/<region>/<month>.json", "/data/curtailed/sa/2026-11.json", "What wind and solar farms could have made and how much was curtailed, every 5 minutes of a month.",
+     "wind_available, wind_curtailed, solar_available, solar_curtailed (MW, a figure each 5 minutes from first_interval_ending); farms counted; method", "June 2014", DAILY, "180 KB", True),
+    ("What's built", "/data/curtailed/<region>/<year>.json", "/data/curtailed/sa/2025.json", "The same by day, with each month's hours of the day.",
+     "dates; intervals; wind and solar available and curtailed (MWh); farms and by_hour_mwh, by month", "June 2014", DAILY, "30 KB", True),
+    ("Prices", "/data/dollars/cpi.json", "/data/dollars/cpi.json", "The consumer price index each quarter, to put past prices in today's dollars (Australian Bureau of Statistics, CC BY 4.0).",
+     "quarters, index (September month 2025 = 100), newest_quarter, read_from", "2009-Q3", "Quarterly", "2 KB", True),
     ("Weather", "/data/weather/<region>/<year>.json", "/data/weather/sa/2026.json", "Temperature in each state's capital.", "–", "–", DAILY, "small", False),
     ("Prices", "/data/forecasts/<region>/<month>.json", "/data/forecasts/sa/2026-11.json", "AEMO's forecasts of price and demand beside what happened.", "–", "–", MONTHLY, "small", False),
-    ("What's built", "/data/projects/nem.json", "/data/projects/nem.json", "Expected closures and new projects, from AEMO's list.", "–", "–", "When AEMO updates it", "small", False),
+    ("What's built", "/data/projects/nem.json", "/data/projects/nem.json", "Expected closures and new projects, one row a generating unit, from AEMO's lists.",
+     "published (each list's date); columns; units (region, station, unit, duid, technology, mw, mwh, status, full_use_date, closure_year, closure_date, owner); differences (where the two lists disagree)", "30 October 2026",
+     "When AEMO updates it, about every three months", "340 KB", True),
     ("What's on hand", "/data/audit/latest.json", "/data/audit/latest.json", "The latest automatic checks of these files.",
      "checks: coverage, balance, limits, nulls, agreement (each with pass and counts); pass", "19 December 2026", EACH_DAY, "10 KB", True),
     ("What's on hand", "/data/audit/<date>.json", "/data/audit/2026-12-18.json", "Each day's checks.", "as latest.json", "19 December 2026", EACH_DAY, "10 KB", True),

@@ -134,7 +134,7 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|img/day/latest\.png|img/setters/(?:latest|\d{4}-\d{2})\.png"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
                        r"|audit/(?:latest|\d{4}-\d{2}-\d{2})\.json"
-                       r"|records/(?:nsw|qld|sa|tas|vic)\.json|curtailed/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json|dollars/cpi\.json|weather/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"  # scripts/display/more/
+                       r"|records/(?:nsw|qld|sa|tas|vic)\.json|curtailed/(?:nsw|qld|sa|tas|vic)/\d{4}(?:-\d{2})?\.json|dollars/cpi\.json|weather/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"  # scripts/display/more/
                        r"|forecasts/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json|projects/nem\.json"
                        r"|index\.json|status\.json|version\.json)$")
 # The collectors' own files (nemdata/src/collect.js), written by the data site's Worker beside the builds' and served to no
