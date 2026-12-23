@@ -1967,7 +1967,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
     const NOTE = { words: "This shows what each company lodged and the reason it stated, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/bids` };
     const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: an offer for the trading day as a whole; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
       category: `the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`, event_time: "as the company gave it", aware_time: "when the company said it became aware, as given", decision_time: "when the company said it decided, as given",
-      also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors" };
+      also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors; for days before 22 December 2026, those of the unit's last offer for the day" };
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
     const COMPARED_PAST = "An offer is compared with the unit's offer before it for the same trading day, over the whole day, intervals already past when it was lodged included";
     const pageOf = (found, pages) => { checkPage(page, pages); return { found, page, pages, next_page: page < pages ? page + 1 : null }; };
@@ -1979,7 +1979,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
       const units = await read(env, "bids/units.json", seen), sl = args.unit.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), info = units && units.units[sl];
       if (!info) throw new AskError(`No unit "${args.unit}". Use search to find a unit's code.`);
       own = { info, f: past ? null : await read(env, `rebids/unit/${sl}/${day}.json`, seen) };
-      if (!past && !own.f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}.`);
+      if (!past && !own.f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}. An earlier offer can stay in force: unit_bids has the unit's final bid for the day, if it had one.`);
     }
     if (own && own.f) {
       const { info, f } = own;
@@ -2000,9 +2000,10 @@ tool("rebids", "Every bid and rebid lodged for a day",
     // Only the page asked for is built: the offers that match are found in each region's file without parsing them (src/rebidrows.js).
     const regs = own ? [RID[own.info.region]] : regionList(args.region), docs = (await Promise.all(regs.map((r) => read(env, `rebids/region/${r}/${day}.json`, seen, openRows)))).filter(Boolean);
     const words = String(args.company || "").trim().toLowerCase(), code = own ? own.info.duid : String(args.unit || "").toUpperCase();
-    if (past && !docs.length) throw new AskError(`No rebids on hand for the trading day of ${day}.`);
-    if (own && !docs.some((d) => d.units[code])) throw new AskError(`${code} lodged no offers for the trading day of ${day}.`);
-    const said = past ? { ...NOTE, note: [PAST_REBIDS_NOTE, ...new Set(docs.map((d) => d.note).filter(Boolean))].join(" ") } : NOTE;
+    if (past && !docs.length) throw new AskError(`No rebids on hand for the trading day of ${day}${day === "2025-10-20" ? ": the one day missing between July 2009 and November 2026" : ""}.`);
+    const notRead = past && !own ? regs.filter((r) => !docs.some((d) => RID[d.region] === r)).map((r) => REGIONS[r]) : [];
+    if (own && !docs.some((d) => d.units[code])) throw new AskError(`${code} lodged no offers for the trading day of ${day}. An earlier offer can stay in force: unit_bids has the unit's final bid for the day, if it had one.`);
+    const said = past ? { ...NOTE, note: [PAST_REBIDS_NOTE, ...new Set(docs.map((d) => d.note).filter(Boolean)), ...(notRead.length ? [`Not on hand just now: ${notRead.join(", ")}.`] : [])].join(" ") } : NOTE;
     const about = (d, k) => { const u = d.units[k]; return { station: u.station, company: u.company, region: REGIONS[RID[d.region]] || d.region, fuel: u.fuel }; };
     const lists = docs.map((d) => {
       const units = words || code ? new Set(Object.keys(d.units).filter((k) => (!words || [d.units[k].company, d.units[k].station].some((v) => String(v || "").toLowerCase().includes(words))) && (!code || k === code))) : null;

@@ -209,7 +209,7 @@ process.stdout.write(JSON.stringify(out));
             self.assertIn(past.NOTE_NONE, o["battery"]["note"])
             self.assertEqual(o["category"]["answer"]["found"], 0)
             self.assertIn(past.NOTE_CATEGORY, o["category"]["note"], "none found, and why")
-            self.assertEqual({k: o[k]["error"] for k in ("idle", "nothing", "early")}, {"idle": "WIND1 lodged no offers for the trading day of 2024-09-05.", "nothing": "No rebids on hand for the trading day of 2015-06-20.",
+            self.assertEqual({k: o[k]["error"] for k in ("idle", "nothing", "early")}, {"idle": "WIND1 lodged no offers for the trading day of 2024-09-05. An earlier offer can stay in force: unit_bids has the unit's final bid for the day, if it had one.", "nothing": "No rebids on hand for the trading day of 2015-06-20.",
                                                                                               "early": "Rebids are on hand from the trading day of 2009-07-01."})
             for k in ("gap", "gapend"):
                 self.assertIn("from 2026-12-01 to 2026-12-21", o[k]["error"])
