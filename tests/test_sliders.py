@@ -216,17 +216,19 @@ class Estimator(unittest.TestCase):
 
     def test_no_answer_above_the_prices_solved_with_another_weather_year(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
-        top = max(v["setting"]["carbon"] for v in self.systems.values() if v.get("setting") and v["setting"].get("carbon") is not None
-                  and str(v["setting"].get("weather") or "2011") != "2011")
-        self.assertEqual(D["weather_carbon_top"], top)
-        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const c = +process.argv[3];"
+        solved = [v["setting"] for v in self.systems.values() if v.get("setting") and v["setting"].get("carbon") is not None
+                  and str(v["setting"].get("weather") or "2011") != "2011"]
+        top = max(s["carbon"] for s in solved if s.get("wind_cap") is None)
+        windy = max(s["carbon"] for s in solved if s.get("wind_cap") is not None)
+        self.assertEqual((D["weather_carbon_top"], D["weather_wind_carbon_top"]), (top, windy))
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const [c, w] = JSON.parse(process.argv[3]);"
               "console.log(JSON.stringify([{ weather: '2019', carbon: c }, { weather: '2019', carbon: c + 1 }, { weather: '2011', carbon: c + 1 },"
-              " { weather: '2019', nuclear: 'csiro', wind_cap: 36000, carbon: c + 1 }].map((s) => api.carbonBeyond(D, s))"
+              " { weather: '2019', nuclear: 'csiro', wind_cap: 36000, carbon: w + 1 }, { weather: '2019', wind_cap: 36000, carbon: w }].map((s) => api.carbonBeyond(D, s))"
               ".concat(api.beyondWords(c, { weather: '2019', nuclear: 'csiro', wind_cap: 36000 }))));")
-        r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"), str(top)],
+        r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"), json.dumps([top, windy])],
                                       capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(r[:4], [None, top, None, top])
-        self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[4])
+        self.assertEqual(r[:5], [None, top, None, windy, None])
+        self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[5])
 
     def test_no_answer_above_the_prices_solved_with_a_wind_limit(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())

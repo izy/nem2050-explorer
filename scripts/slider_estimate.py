@@ -667,6 +667,7 @@ def cmd_collect(args) -> int:
             systems[cid].pop("first_plants_solved", None)
             if systems[cid].get("objective") is not None and (solved := first_plants_solved(book, tests, cid, d["setting"])):
                 systems[cid]["first_plants_solved"] = solved
+            systems[cid].pop("kept_aside_first", None)
             if d.get("kept_aside_first"):  # tested the estimate before it was stored: cmd_check still counts it
                 systems[cid]["kept_aside_first"] = d["kept_aside_first"]
             continue
@@ -1008,8 +1009,11 @@ def cmd_page(args) -> int:
         "weather_wind_nuclear": weather_wind_nuclear(book, data["systems"]),
         "weather_wind_both": weather_wind_both(book, data["systems"]),
         # The highest carbon price any other weather year was solved at, kept aside or stored: the page stops there.
+        # With a wind build limit as well, the highest any was solved at with one.
         "weather_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
-                                   and v["setting"].get("carbon") is not None), default=None),
+                                   and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is None), default=None),
+        "weather_wind_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
+                                        and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is not None), default=None),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }

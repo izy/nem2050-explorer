@@ -937,7 +937,7 @@
    "held_back": []
   },
   "batch_p34": {
-   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure. The three runs kept aside that are used were 0.1% to 0.3% off. Two cases ended just over HiGHS's final check: 430 dollars at a 10% borrowing rate was solved again with crossover and is Optimal; 430 dollars with gas at 11 dollars (kept aside) waits for the same.",
+   "about": "Slider batch P34 (22 December 2026, standard tolerance): carbon prices above 150 dollars with the borrowing rate or the gas price moved too, with and without the first nuclear plants, where the estimate is least sure. The three runs kept aside that are used were 0.1% to 0.3% off. Two cases ended just over HiGHS's final check and were solved again with crossover, both Optimal: 430 dollars at a 10% borrowing rate, and 430 dollars with gas at 11 dollars (kept aside).",
    "stored": [
     "C01:csiro_price_250_r3",
     "C20:price_430_r3",
@@ -980,7 +980,7 @@
    ]
   },
   "batch_p36": {
-   "about": "Slider batch P36 (23 December 2026, standard tolerance): the other 14 weather years at 517 dollars a tonne, with and without the first nuclear plants, so that a weather year can be set with a carbon price above 150 dollars; four at 300 and 400 dollars kept aside",
+   "about": "Slider batch P36 (23 December 2026, standard tolerance): the other 14 weather years at 517 dollars a tonne, with and without the first nuclear plants, so that a weather year can be set with a carbon price above 150 dollars; four at 300 and 400 dollars kept aside. Two of those, 2019 at 300 dollars (0.2% off) and 2021 with nuclear at 300 dollars (1.5% off), are stored since, with batch P37's other years at 300 dollars",
    "stored": [
     "C08:2012_price_517",
     "C08:2012_nuc_price_517",
@@ -1009,11 +1009,11 @@
     "C08:2024_price_517",
     "C08:2024_nuc_price_517",
     "C08:2025_price_517",
-    "C08:2025_nuc_price_517"
+    "C08:2025_nuc_price_517",
+    "C08:2019_price_300",
+    "C08:2021_nuc_price_300"
    ],
    "held_back": [
-    "C08:2019_price_300",
-    "C08:2021_nuc_price_300",
     "C08:2017_price_400",
     "C08:2014_nuc_price_400"
    ]
@@ -6343,8 +6343,7 @@
     "carbon": 430.0,
     "gas": 11.0
    },
-   "source": "batch P34",
-   "awaiting_gams_check": "accepted: final check just over (primal infeasibilities 102 times its tolerance against HiGHS's allowance of 100); GAMS can't check a case with a carbon price, so it waits for a solve with crossover"
+   "source": "batch P34, solved again with crossover (Optimal)"
   },
   "C01:csiro_price_350_gas_15": {
    "set": "S3",
@@ -6720,7 +6719,7 @@
   },
   "C08:2019_price_300": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2019",
     "carbon": 300.0
@@ -6729,7 +6728,7 @@
   },
   "C08:2021_nuc_price_300": {
    "set": "S3",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "weather": "2021",
     "nuclear": "csiro",
@@ -7044,7 +7043,7 @@
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
  "stored_since": {
-  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; seven weather runs of 19 to 21 December 2026 can't be, as the page would not offer those years without them.",
+  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; nine weather runs of 19 to 23 December 2026 can't be, as the page would not offer those years without them.",
   "error_reported": {
    "C08:2017_price_100": 0.011382,
    "C08:2019_price_50": 0.000418,
@@ -7061,7 +7060,9 @@
    "C20:price_430": 0.008578,
    "C01:csiro_price_390_r10": -0.037727,
    "C19:wind_1_5_nuc_price_316": -0.012586,
-   "C19:wind_1_3_price_350": -0.037992
+   "C19:wind_1_3_price_350": -0.037992,
+   "C08:2019_price_300": -0.00183,
+   "C08:2021_nuc_price_300": 0.015079
   }
  }
 }
