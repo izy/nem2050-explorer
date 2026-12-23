@@ -449,12 +449,22 @@ def combined_case(content: dict, base: dict, root: Path, names: list[str], assum
             yi = trial_case(root / yc["result"], *yc["case"].split(":"), base, names)
         except NotPublishable:
             continue
-        years[y] = {"case": yc["case"], "change_pct": yi["change_pct"], "average_cost": yi["average_cost_from_published"], "run": yi["run"]}
+        own = cards.get(f"C08/{y}")
+        if own is None:
+            continue
+        # Compared with CSIRO's settings in the same year's weather (the weather card's own run), never with 2011's.
+        # Three decimals, so a figure shown to one is rounded once.
+        years[y] = {"case": yc["case"], "change_pct": yi["change_pct"], "run": yi["run"],
+                    "average_cost": rnd(base["average_cost"] * (1 + yi["change_pct"] / 100), 3),
+                    "before": rnd(base["average_cost"] * (1 + own / 100), 3)}
     mid, low = spec.get("middle_year"), "2019"
-    if mid in years and low in years and out.get("weather"):
-        cost = lambda y: f"${years[y]['average_cost']:.1f} per MWh"  # noqa: E731
-        out["weather"] += " " + spec["years_words"].format(middle=cost(mid), middle_year=mid, low=cost(low), low_year=low)
-    return dict(out, status="worked_out", case=c["case"], change_pct=item["change_pct"],
+    swap = lambda y: {"before": f"${years[y]['before']:.1f}", "after": f"${years[y]['average_cost']:.1f}"}  # noqa: E731
+    if low in years and out.get("weather"):
+        out["weather"] += " " + spec["years_words"].format(low_year=low, **swap(low))
+    # Without the middle year's run, its sentences are left out.
+    fill = lambda text: text.format(**swap(mid)) if mid in years else " ".join(  # noqa: E731
+        s for s in re.split(r"(?<=\.) ", text) if "{" not in s)
+    return dict(out, status="worked_out", what=fill(spec["what"]), middle=fill(spec["middle"]), case=c["case"], change_pct=item["change_pct"],
                 average_cost=item["average_cost_from_published"], run=item["run"], why=why, years=years)
 
 

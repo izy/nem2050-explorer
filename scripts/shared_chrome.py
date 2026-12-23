@@ -48,8 +48,8 @@ GRID = [("Right now", "/", {"index.html"}), ("Prices", "/prices", {"prices.html"
 # Each page's title for link previews, its description for search results and previews, and its preview image.
 DAY_IMAGE, SETTERS_IMAGE = f"{DATA}/data/img/day/latest.png", f"{DATA}/data/img/setters/latest.png"
 DAY_ALT = "Output by fuel across the NEM on the latest complete day, from AEMO's records"
-MAIN_IMAGE = f"{MAIN}/img/preview.png"
-MAIN_ALT = "CSIRO's answer for a 2050 grid with 70% renewables, and the answer with real-world figures swapped in"
+MAIN_IMAGE = f"{MAIN}/img/preview-2.png"  # drawn by scripts/build_preview.py; a changed picture gets a new name
+MAIN_ALT = "The cost of a 2050 grid with 70% renewables at CSIRO's settings and with real-world figures swapped in, in 2011's weather and in a middle year's"
 PAGES = {
     ("data", "index.html"): ("The grid right now", "Each region's wholesale price and demand now, and a day on Australia's main grid: output by fuel, prices and which fuel set the price every 5 minutes, from AEMO's records.", DAY_IMAGE, DAY_ALT),
     ("data", "prices.html"): ("Wholesale prices", "Each region's wholesale electricity price, day by day and weighted by demand as the AER does, from AEMO's records.", DAY_IMAGE, DAY_ALT),
