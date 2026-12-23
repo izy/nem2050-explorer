@@ -35,6 +35,7 @@ import { FIRST_FIGURES, RECENT_DAYS, RECENT_FILE, RECENT_FROM, SERVICE_KEYS, rec
 import { FORECAST_FILE, FORECAST_LABEL, forecastDoc } from "./forecast.js";
 import { LIVE_FILE, liveDoc } from "./today.js";
 import { brief, inOrder, matching, openRows } from "./rebidrows.js";
+import { addTools } from "./more/index.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -2509,6 +2510,12 @@ export function onlyPresent(defs, answer) {
   return Object.fromEntries(Object.entries(defs).filter(([k]) => ALWAYS.has(k) || keys.has(k)));
 }
 
+// ---- the tools in files of their own (src/more/) ----
+addTools({ tool, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION_IDS, REGION_ARG, DETAIL_ARG, FUELS, NUM, TIME, SITE_URL, SHARED_DEFS, PAGE_DEFS, TO_THE_CENT,
+  region, regionList, linkNamed, linkChoices, linkList, LINK_LABELS, clock, hourly, checkPage, r1, r2, r3, sum, sumOrNull, nemNow, nemToday, addDays, daysBetween, isDay, isMonth,
+  lastOfMonth, nextMonth, monthsFrom, daysIn, dayList, dayOrMonth, ending, lastWith, newestDay, periodDays, yearlyRows, dayRows, unitsFor, fuelDetails, withDetail, setBy, setterKinds,
+  runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS });
+
 // ---- keeping answers ----
 export const ANSWER_CACHE = 1;  // raise to drop every kept answer at once
 const datedMonth = (file) => { const m = /(?:^|\/)(\d{4}-\d{2})(?:-\d{2})?\.json$/.exec(file); return m ? m[1] : null; };
@@ -2568,7 +2575,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     const out = await t.run(env, args || {}, seen, now);
     if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
     const first = await firstDays(env, name, out.answer || {}, seen, now);
-    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: noteFor(name),
+    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: out.note || noteFor(name),
       data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
