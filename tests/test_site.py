@@ -224,7 +224,7 @@ class WhatMattersMost(unittest.TestCase):
         section = self.html[self.html.index('<section id="assumptions"'):self.html.index('<section id="start"')]
         self.assertIn('id="cards"', section)
         self.assertIn('id="matters"', section)  # old links to #matters still land here
-        self.assertIn("what has actually happened", section)  # "the record" explained once, in plain words
+        self.assertIn("what has really happened", section)  # "the record" explained once, in plain words
         for jargon in ("at the record", "across the record's range", "GenCost's own range", "on top of first plants"):
             self.assertNotIn(jargon, self.html + self.app)
 

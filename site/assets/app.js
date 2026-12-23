@@ -216,12 +216,11 @@ function realWorld(data, id) {
 }
 function bodyVerdict(v, id) {
   const p = el("p", { class: "rw-body" });
-  p.append(el("span", { class: "rw-k" }, "Against the real world"), el("span", { class: "rc-badge" }, v.card.verdict_label));
-  if (v.card.arrow) {
-    const ar = el("span", { class: "rc-arrow" });
-    ar.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, RW_ARROW[v.card.verdict]), document.createTextNode(` ${v.card.arrow}.`));
-    p.append(ar);
-  }
+  // One line: which way real-world figures would move the cost, or the verdict where there's no direction to show.
+  const says = el("span", { class: "rc-badge" });
+  if (v.card.arrow) says.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, RW_ARROW[v.card.verdict]), document.createTextNode(` ${v.card.arrow}`));
+  else says.textContent = v.card.verdict_label;
+  p.append(el("span", { class: "rw-k" }, "Against the real world"), says);
   p.append(el("a", { href: `reality-check.html#rc-${id}` }, "See the record"));
   return p;
 }
@@ -362,7 +361,7 @@ function drawCards(data) {
       body.append(more);
       card.append(outer);
       box.append(card);
-      tableRows.push([a.short_title || a.title, rc ? rc.size_text : "", r.checked.length ? `${pctText(t.lo)} to ${pctText(t.hi)}` : CONF[r.status].toLowerCase(),
+      tableRows.push([a.short_title || a.title, rc ? rc.size_text : "", r.checked.length ? (pctText(t.lo) === pctText(t.hi) ? pctText(t.lo) : `${pctText(t.lo)} to ${pctText(t.hi)}`) : CONF[r.status].toLowerCase(),
         t.unlike.length ? t.unlike.map(pctText).join(", ") : ""]);
     });
   });

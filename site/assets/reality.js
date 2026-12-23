@@ -41,12 +41,11 @@ function nearestItem(n) {
 }
 function verdictLine(c) {
   const p = el("p", { class: "rc-verdict" });
-  p.append(el("span", { class: "rc-badge" }, c.verdict_label));
-  if (c.arrow) {
-    const a = el("span", { class: "rc-arrow" });
-    a.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, ARROW[c.verdict]), document.createTextNode(` ${c.arrow}`));
-    p.append(a);
-  }
+  // One line: which way real-world figures would move the cost, or the verdict where there's no direction to show.
+  const says = el("span", { class: "rc-badge" });
+  if (c.arrow) says.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, ARROW[c.verdict]), document.createTextNode(` ${c.arrow}`));
+  else says.textContent = c.verdict_label;
+  p.append(says);
   return p;
 }
 // One card per assumption: its title, number and verdict in view, everything else behind a tap.
