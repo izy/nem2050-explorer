@@ -28,7 +28,6 @@ for (const r of ["sa", "tas"]) {
     farms: { "2026-11": { wind: 2, solar: solar ? 1 : 0 }, "2026-12": { wind: 3, solar: solar ? 1 : 0 } }, by_hour_mwh: { "2026-11": hours(30), "2026-12": hours(21) } };
 }
 objects["day/sa/2026-11-03.json"] = { price: Array.from({ length: DAY }, (_, i) => (i ? -20.5 : 45.123)) };
-objects["bids/price/tas/2026-11.json"] = { price: Array.from({ length: 30 * DAY }, (_, i) => (i === 29 * DAY ? 71.119 : 60)) };
 let files = [];
 const env = { SITE: { async get(k) { files.push(k); return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; }, async head() { return null; } } };
 let id = 0;
@@ -36,9 +35,9 @@ const call = async (args) => { files = []; const c = (await (await serveMcp(new 
 const out = {
   five: await call({ region: "sa", from: "2026-11-03" }), wind: await call({ region: "SA", from: "2026-11-03", fuel: "wind" }), last: await call({ region: "sa,tas", from: "2026-11", page: 60 }), none5: await call({ region: "nsw", from: "2026-11-03" }), some: await call({ from: "2026-11-03", page: 1 }),
   gap: await call({ region: "tas", from: "2026-12-02" }), daily: await call({ region: "sa", from: "2026-11-30", to: "2026-12-02", detail: "daily" }), monthly: await call({ from: "2026-11", to: "2026-12", detail: "monthly" }), solar: await call({ region: "tas", from: "2026-11", detail: "monthly", fuel: "solar" }),
-  hours: await call({ from: "2026-11", to: "2026-12-03", detail: "by_hour" }), long: await call({ from: "2009-07", to: "2026-12", detail: "by_hour" }), longRows: await call({ from: "2009-07", to: "2026-12", detail: "monthly", page: 2 }),
+  hours: await call({ from: "2026-11", to: "2026-12-03", detail: "by_hour" }), long: await call({ from: "2014-06", to: "2026-12", detail: "by_hour" }), longRows: await call({ from: "2014-06", to: "2026-12", detail: "monthly", page: 2 }),
   bad: [], };
-for (const a of [{}, { from: "2026-13" }, { from: "2026-11-03", region: "wa" }, { from: "2008-01" }, { from: "2026-12-23" }, { from: "2026-11-03", region: "sa", page: 2 }, { from: "2026-11-05", to: "2026-11-01" }, { from: "2026-11", fuel: "gas" }]) out.bad.push((await call(a)).error);
+for (const a of [{}, { from: "2026-13" }, { from: "2026-11-03", region: "wa" }, { from: "2014-05" }, { from: "2026-12-23" }, { from: "2026-11-03", region: "sa", page: 2 }, { from: "2026-11-05", to: "2026-11-01" }, { from: "2026-11", fuel: "gas" }]) out.bad.push((await call(a)).error);
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -65,7 +64,6 @@ class Curtailment(unittest.TestCase):
         self.assertNotIn("solar_available", self.r["wind"]["answer"]["days"][0]["intervals"][0])
         last = self.r["last"]["answer"]
         self.assertEqual((last["pages"], last["next_page"], last["days"][0]["date"], last["days"][0]["region"]), (60, None, "2026-11-30", "Tasmania"))
-        self.assertEqual([x["price"] for x in last["days"][0]["intervals"][:2]], [71.12, 60], "the month's prices, where there is no day file")
         self.assertIsNone(self.r["gap"]["answer"]["days"][0]["intervals"][0]["price"])
         self.assertIn("estimates", a["estimate"])
         self.assertIn("don't separate", self.r["five"]["note"])
@@ -93,6 +91,7 @@ class Curtailment(unittest.TestCase):
         self.assertEqual((len(a[0]["hours"]), a[0]["hours"][0]), (24, {"hour_ending": "01:00", "wind_available": 100, "wind_curtailed": 40, "wind_curtailed_pct": 40, "solar_available": 0, "solar_curtailed": 0, "solar_curtailed_pct": None}))
         self.assertEqual((a[2]["hours"][6]["wind_available"], a[2]["hours"][6]["solar_available"], a[2]["hours"][12]["wind_curtailed"]), (200, 50, 0))
         self.assertIn("at most 25 region-years", self.r["long"]["error"])
+        self.assertEqual(self.r["longRows"]["answer"]["from"], "2014-06-01")
 
     def test_few_files(self):
         self.assertLessEqual(max(x["reads"] for x in self.r.values() if isinstance(x, dict)), 40)

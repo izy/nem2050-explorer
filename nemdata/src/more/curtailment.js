@@ -1,6 +1,6 @@
 // Wind and solar farm output curtailed, state by state: one tool of the MCP server (see index.js), from the files
 // scripts/display/more/curtailed.py makes: a month of 5-minute figures, and a year of days with each month's hours of the day.
-const FIRST_DAY = "2009-07-01";
+const FIRST_DAY = "2014-06-01";   // scripts/display/more/curtailed.py says why
 const PER_DAY = 288;
 export const REGION_DAYS_PER_PAGE = 1;   // region-days of 5-minute rows a page holds (about 55 KB with wind and solar)
 export const ROWS_PER_PAGE = 186;        // daily or monthly rows a page holds: a month of days for the five regions and the NEM (about 58 KB)
@@ -9,7 +9,7 @@ const KINDS = ["wind", "solar"];
 const ESTIMATE = "These are estimates: what AEMO forecast each wind and solar farm could make (or what the farm offered, if less), minus the output AEMO's dispatch asked of it.";
 const NOTE = "Estimates worked out from AEMO's dispatch records. They don't say why output was curtailed: AEMO's records don't separate limits on the network from the farms' own offers.";
 const METHOD = "farm by farm, every 5 minutes: AEMO's forecast of what the farm could make, or the availability it offered where that was lower, less AEMO's dispatch target for it where the target was lower; added up for the state. "
-  + "It covers the wind and solar farms AEMO forecasts and dispatches (semi-scheduled farms: most of 30 MW or more); older and smaller farms outside that aren't in it, and neither is rooftop solar. In the early years few farms were, so compare percentages, not totals, over long periods";
+  + "It covers the wind and solar farms AEMO forecasts and dispatches (semi-scheduled farms: most of 30 MW or more); older and smaller farms outside that aren't in it, and neither is rooftop solar. Far more farms are counted now than in the early years (farms says how many), so compare percentages, not totals, over long periods. Figures begin in June 2014: before then AEMO's records leave what the farms could have made uncertain";
 
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, TO_THE_CENT, regionList, checkPage, r1, r2, sum, addDays, lastOfMonth, monthsFrom, dayOrMonth, ending, periodDays, yearlyRows } = kit;
@@ -40,7 +40,7 @@ export default function add(kit) {
   tool("curtailment", "Wind and solar output curtailed",
     "How much wind farm and solar farm output was curtailed (the farms made less than they could have, because of limits on the network or because of "
     + "their own offers, for example when prices are below zero; AEMO's records don't separate the two), in one region, several or all five (the default), over "
-    + "any period from July 2009. Full detail by default: a row for every 5-minute interval with what the farms could have made, what was curtailed and "
+    + "any period from June 2014. Full detail by default: a row for every 5-minute interval with what the farms could have made, what was curtailed and "
     + "the percentage, beside the price, one region-day a page (the first page in full, how many pages there are, and the page to ask for next). "
     + "detail: daily or monthly gives MWh available, MWh curtailed and the percentage for each day or month and region (and the whole NEM when all "
     + "five are asked), with each region's whole period; by_hour gives the average day over the period, hour by hour. Estimates from AEMO's dispatch "
@@ -55,7 +55,7 @@ export default function add(kit) {
       const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "5min";
       const kinds = !args.fuel || args.fuel === "both" ? KINDS : [args.fuel];
       const { from, to, newest, dates } = await periodDays(env, args, seen, FIRST_DAY);
-      const none = () => new AskError(`No figures for ${kinds.map((k) => `${k} farms`).join(" and ")} in ${regs.length === 5 ? "the NEM" : names.join(", ")} from ${from} to ${to}: figures run from 1 July 2009, or from when a state's first such farm is in AEMO's dispatch records, to the newest complete day (${newest || "see whats_available"}); a day's come in the morning after.`);
+      const none = () => new AskError(`No figures for ${kinds.map((k) => `${k} farms`).join(" and ")} in ${regs.length === 5 ? "the NEM" : names.join(", ")} from ${from} to ${to}: figures run from 1 June 2014, or from when a state's first such farm is in AEMO's dispatch records, to the newest complete day (${newest || "see whats_available"}); a day's come in the morning after.`);
       if (!dates.length) throw none();
       const common = { estimate: ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
       const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: METHOD,
@@ -68,13 +68,10 @@ export default function add(kit) {
         const mine = items.slice((page - 1) * REGION_DAYS_PER_PAGE, page * REGION_DAYS_PER_PAGE), days = [], lacking = [];
         for (const [d, r] of mine) {
           const [f, day] = await Promise.all([read(env, `curtailed/${r}/${d.slice(0, 7)}.json`, seen), read(env, `day/${r}/${d}.json`, seen)]);
-          // The day files' prices begin in November 2010; before that, the month's.
-          const at = (+d.slice(8) - 1) * PER_DAY, early = f && !day ? await read(env, `bids/price/${r}/${d.slice(0, 7)}.json`, seen) : null;
-          const price = day ? day.price : early && early.price ? early.price.slice(at, at + PER_DAY) : [];
-          const have = f ? kinds.filter((k) => f[`${k}_available`] && f[`${k}_available`].slice(at, at + PER_DAY).some((v) => v != null)) : [];
+          const at = (+d.slice(8) - 1) * PER_DAY, have = f ? kinds.filter((k) => f[`${k}_available`] && f[`${k}_available`].slice(at, at + PER_DAY).some((v) => v != null)) : [];
           if (!have.length) { lacking.push(`${d} ${REGIONS[r]}`); continue; }
           const rows = Array.from({ length: PER_DAY }, (_, i) => {
-            const row = { interval_ending: ending(i), price: price && price[i] != null ? r2(price[i]) : null };
+            const row = { interval_ending: ending(i), price: day && day.price ? r2(day.price[i]) : null };
             for (const k of have) { const a = f[`${k}_available`][at + i] ?? null, c = f[`${k}_curtailed`][at + i] ?? null; row[`${k}_available`] = a; row[`${k}_curtailed`] = c; row[`${k}_curtailed_pct`] = a == null ? null : pct(c, a); }
             return row;
           });
