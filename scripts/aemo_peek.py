@@ -74,6 +74,8 @@ def main(argv) -> int:
                 stamp = re.search(r"_(\d{12})_", f.name)
                 if stamp:
                     lags[round((f.when - datetime.strptime(stamp.group(1), "%Y%m%d%H%M")).total_seconds() / 60)] += 1
+            for i in range(0, len(match), 12):   # every file: the time in its name, AEMO's number for it, when it was posted
+                print("   F " + " ".join(f"{f.name.split('_')[-2]}/{f.name.split('_')[-1].split('.')[0].lstrip('0')}/{f.when:%d%H%M}" for f in match[i:i + 12]))
             print("   posted, minutes after the time in the name:", ", ".join(f"{m:+d}: {n}" for m, n in sorted(lags.items())))
         if pattern.startswith("^PUBLIC_DISPATCH") or not match:
             continue  # listing only for the per-interval folders
