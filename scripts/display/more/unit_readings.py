@@ -15,6 +15,7 @@ is the unit list of the bids (bids/units.json), where it is there. A unit in nei
 A day from AEMO's next-morning report is marked provisional, as in the day files, until AEMO's full records replace it.
 
     run(ctx): build [from] [to]    every month from November 2010, or a range (YYYY-MM); the months are dealt out over the shards
+              daily                as each morning
     daily(ctx)                     the last 45 days: those the site lacks, and those AEMO's records have changed since
 """
 from __future__ import annotations
@@ -43,7 +44,7 @@ EARLY = "From AEMO's next-morning report, which leaves out some smaller units. A
 EARLY_WHOLE = "As AEMO published every unit's output through the day. AEMO's full records replace it about two days after the day."
 UNITS_ARE = ("MW: each unit's output as AEMO read it at the start of the 5 minutes; below zero, a battery charging; a load's figure is what it used; "
              "null, no reading")
-METHOD = ("Added up from the day files' readings, each counted for 5 minutes. out_mwh: sent out; used_mwh: used, by a load or a battery charging; "
+METHOD = ("Added up from the day files' readings, each counted for 5 minutes. out_mwh: generated or discharged; used_mwh: used, by a load or a battery charging, or a generator's readings below zero; "
           "highest_mw and lowest_mw: the day's highest and lowest reading; readings: how many of the day's 288 AEMO's records hold. Null: a day with none.")
 COLUMNS = ("out_mwh", "used_mwh", "highest_mw", "lowest_mw", "readings")
 
@@ -232,8 +233,10 @@ def make_month(ctx, con, root: str, m: str, files: dict[str, int], who: Units, b
 def run(ctx) -> str:
     import duckdb
 
+    if ctx.args == ["daily"]:
+        return daily(ctx)
     if not ctx.args or ctx.args[0] != "build":
-        raise SystemExit("give: build, or build and a first and last month, for example build 2010-11 2026-12")
+        raise SystemExit("give: daily, or build, or build and a first and last month, for example build 2010-11 2026-12")
     words = ctx.args[1:] or [FIRST_MONTH, "9999-12"]
     a, b = words[0], words[-1]
     if len(words) > 2 or not (build.MONTH.match(a) and build.MONTH.match(b) and a <= b):
