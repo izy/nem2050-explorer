@@ -387,7 +387,7 @@ tool("whats_available", "What's available",
         known_gaps_in_aemo_records: ix.gaps || {},
         price_setter_months: se ? { first: se.months[0], newest: se.newest } : null,
         bid_months: bs ? { first: bs.months[0], last: bs.months[bs.months.length - 1], note: bs.months.includes(REBUILT[0]) ? REBUILT_NOTE : "No final bids from March 2021 to July 2024 in AEMO's archive." } : null,
-        ...(newRebidDays(rb).length ? { rebid_days: { first: REBIDS_PAST.first, last: newRebidDays(rb).pop(), missing: daysBetween(REBIDS_PAST.last, newRebidDays(rb).pop()) - newRebidDays(rb).length } } : {}),
+        ...(newRebidDays(rb).length ? { rebid_days: { first: REBIDS_PAST.first, last: newRebidDays(rb).pop(), missing: REBIDS_PAST.missing + daysBetween(REBIDS_PAST.last, newRebidDays(rb).pop()) - newRebidDays(rb).length } } : {}),
         tools: TOOLS.map((t) => t.name),
         bulk: `For many files or whole years of figures, read the files directly: ${SITE_URL}/developers lists every one.`,
       },
@@ -1926,8 +1926,9 @@ tool("market_notices", "AEMO's market notices",
 // reach REBID_RUNS_PER_PAGE, an offer never cut. counts: units a page.
 export const REBIDS_PER_PAGE = 150, REBID_RUNS_PER_PAGE = 900, REBID_WORDS = 5, REBID_UNITS_PER_PAGE = 200;
 // Past days come from AEMO's monthly archive (scripts/display/more/past_rebids.py), a file a region a day; new days from its next-morning file,
-// listed in rebids/index.json. The archive's days, first and last; the days between them and the first new one aren't on hand.
-const REBIDS_PAST = { first: "2009-07-01", last: "2026-11-30" };
+// listed in rebids/index.json. The archive's days, first and last, and how many between them it lacks (20 October 2025); the days after its last
+// and before the first new one aren't on hand.
+const REBIDS_PAST = { first: "2009-07-01", last: "2026-11-30", missing: 1 };
 const newRebidDays = (ix) => ((ix && ix.trading_days) || []).filter((d) => d > REBIDS_PAST.last).sort();
 const PAST_REBIDS_NOTE = "For past days the record has no MW by band for each interval; unit_bids has the final offers.";
 const REBID_KINDS = { P: "plant or physical change", A: "AEMO forecast or dispatch change", F: "financial or commercial change", E: "to address an error" };
@@ -1937,8 +1938,9 @@ tool("rebids", "Every bid and rebid lodged for a day",
   + "with the time, the unit, the reason the company stated, the unit's ten band prices and what the offer changed. For one unit, in full: "
   + "each run of 5-minute intervals changed, with the new maximum availability and MW in each band. For a region, a company or everything, a row an "
   + "offer: how many intervals it changed, the first and last, and the largest change in availability. Every trading day from 1 July 2009, except "
-  + "1 to 21 December 2026; each new day's arrive by about 7 am the next morning. For days before 22 December 2026 one unit's offers are a row each "
-  + "too, without MW by band, and what an offer changed is null where AEMO's record doesn't have it. Paged. For the final offers only, use unit_bids or bid_stack.",
+  + "20 October 2025 and 1 to 21 December 2026; each new day's arrive by about 7 am the next morning. For days before 22 December 2026 one unit's "
+  + "offers are a row each too, without MW by band, and what an offer changed is on hand for most days to May 2016 and a few months since, otherwise "
+  + "null. Paged. For the final offers only, use unit_bids or bid_stack.",
   { date: { type: "string", description: "Optional: the trading day, YYYY-MM-DD, which runs from 4 am to 4 am the next day. Defaults to the newest on hand." },
     unit: { type: "string", description: "Optional: AEMO's unit code, for example ER01, for its offers in full. Find codes with search." },
     region: { type: "string", description: "Optional: only this region, for example South Australia or SA. Defaults to all five." },

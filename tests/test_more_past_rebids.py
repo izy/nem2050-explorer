@@ -192,7 +192,7 @@ process.stdout.write(JSON.stringify(out));
             r = subprocess.run(["node", "--input-type=module", "-e", js, site, json.dumps(listed)], capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             o = json.loads(r.stdout)
-            self.assertEqual(o["available"]["rebid_days"], {"first": "2009-07-01", "last": "2026-12-22", "missing": 21})
+            self.assertEqual(o["available"]["rebid_days"], {"first": "2009-07-01", "last": "2026-12-22", "missing": 22})
             a = o["unit"]["answer"]
             self.assertEqual((a["regions"], a["found"], a["units"]["COAL1"]["company"], a["units"]["COAL1"]["band_prices"]), (["New South Wales"], 4, "Old Name", {"GEN": PRICES}))
             self.assertEqual(a["offers"][0], ["2015-06-09T11:00:00", "COAL1", "daily", None, None, {"GEN": [288, "04:05", "04:00", None]}])
