@@ -152,7 +152,7 @@ function range(url, now) {
   const today = nemDay(now);
   let to = url.searchParams.get("to"), from = url.searchParams.get("from");
   if (!isDay(to)) to = today;
-  if (!isDay(from)) from = new Date(Date.parse(`${to}T00:00:00Z`) - 6 * DAY).toISOString().slice(0, 10);
+  if (!isDay(from)) from = to;   // opened with no dates: today alone, NEM time
   if (from > to) [from, to] = [to, from];
   // NEM days as UTC instants: a NEM day starts at 14:00 UTC the day before.
   const start = new Date(Date.parse(`${from}T00:00:00Z`) - 10 * 3600e3).toISOString();
