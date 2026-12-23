@@ -522,10 +522,11 @@
         + `2-hour batteries $${fmt(capex(D, { renewables: rx }, "BattStor02") / 1000, 0)} per kWh. Lowest and highest are GenCost's Global NZE by 2050 and Current policies paths.`;
       el("sl-nuccost").disabled = !s.nuclear;
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
-      el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant. The small reactor stays at CSIRO's own cost."
+      el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant. This moves the large plants only."
         : "Only matters if the first nuclear plants are built.";
       firstPlantsLine(s);
       toAddress();
+      document.dispatchEvent(new Event("sl-settings"));  // for the ask box: an answer it shows may be out of date now
       el("sl-exact").hidden = true;
       // The wind pace and weather sliders show where their own held-back runs pass (new_sets_ready, by
       // combination of limits); elsewhere the page says they are still being checked.

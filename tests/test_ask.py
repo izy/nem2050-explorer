@@ -52,7 +52,7 @@ CASES = [
     ("nuclear at $4,000 per kW", ("outside", ["nuclear_cost"])),
     ("what if nuclear cost what the UAE paid", {"nuclear": "low", "nuclear_cost": 9100}),
     ("nuclear at Hinkley's cost", {"nuclear": "low", "nuclear_cost": 31000}),
-    ("allow nuclear", {"nuclear": "csiro"}),
+    ("build nuclear", {"nuclear": "csiro"}),
     ("what if the first nuclear plants cost more", {"nuclear": "high"}),
     ("nuclear with no extra cost for being first", {"nuclear": "low"}),
     ("no nuclear", ("reply", "nonuclear")),
@@ -157,7 +157,7 @@ CASES = [
     ("no need for nuclear", ("reply", "nonuclear")),
     ("never build nuclear", ("reply", "nonuclear")),
     ("nuclear ban", ("reply", "nonuclear")),
-    ("what if the ban is lifted", {"nuclear": "csiro"}),
+    ("what if the ban is lifted", ("reply", "allowed")),
     ("Gas is not $20 but $12", {"gas": 12}),
     ("Keep the old coal plants open ten years longer", ("reply", "coal")),
     ("keep existing coal stations open 10 years longer", ("reply", "coal")),
@@ -166,7 +166,7 @@ CASES = [
     ("we go without nuclear and gas is $15", {"gas": 15}),
     ("a carbon price of $100 but no nuclear", {"carbon": 100}),
     ("what if nuclear never goes ahead", ("reply", "nonuclear")),
-    ("what if we don't ban nuclear", {"nuclear": "csiro"}),
+    ("what if we don't ban nuclear", ("reply", "allowed")),
     ("nuclear not at $9,000 but $15,000", {"nuclear": "low", "nuclear_cost": 15000}),
     ("gas at $12, not $20", {"gas": 12}),
     ("a 5% discount rate instead of 7%", {"rate": 5}),
@@ -199,6 +199,47 @@ CASES = [
     ("wind gets dearer but not solar", {"renewables": 1}),
     ("solar 10% cheaper while batteries stay the same", {"renewables": -0.65}),
     ("solar gets cheaper and wind gets dearer", {"renewables": -1}),
+    # Nuclear allowed isn't nuclear built: the model, left to choose, builds none. Built only when the question says so.
+    ("What if the ban on nuclear power is lifted?", ("reply", "allowed")),
+    ("allow nuclear", ("reply", "allowed")),
+    ("what if nuclear was legal?", ("reply", "allowed")),
+    ("let the model choose nuclear", ("reply", "allowed")),
+    ("let the model choose nuclear if it's cheapest", ("reply", "allowed")),
+    ("allow nuclear but don't force anyone to build it", ("reply", "allowed")),
+    ("lift the ban but don't build any", ("reply", "allowed")),
+    ("nuclear as an option", ("reply", "allowed")),
+    ("would the model build nuclear if it was allowed?", ("reply", "allowed")),
+    ("allow nuclear and gas at $15", {"gas": 15}),
+    ("lift the ban and build nuclear at $25,000", {"nuclear": "low", "nuclear_cost": 25000}),
+    ("lift the ban and build it", {"nuclear": "csiro"}),
+    ("allow nuclear at $12,000 a kilowatt", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("nuclear isn't allowed", ("reply", "nonuclear")),
+    ("don't allow nuclear", ("reply", "nonuclear")),
+    ("what if nuclear is illegal", ("reply", "nonuclear")),
+    ("keep the nuclear ban", ("reply", "nonuclear")),
+    # "No premium" is no extra cost for being first; "a premium" is CSIRO's.
+    ("Build nuclear, but not at a premium", {"nuclear": "low"}),
+    ("build nuclear with no premium", {"nuclear": "low"}),
+    ("build nuclear and don't add a premium", {"nuclear": "low"}),
+    ("build nuclear without the premium", {"nuclear": "low"}),
+    ("nuclear at $12,000 with no premium", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("build nuclear at a premium", {"nuclear": "csiro"}),
+    ("build nuclear with CSIRO's premium", {"nuclear": "csiro"}),
+    ("nuclear at $12,000 plus the premium", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("don't build nuclear at a premium", ("reply", "nonuclear")),
+    # The first plants are three, built together: any other number is read as those, and said.
+    ("What if we only build one large nuclear power station?", {"nuclear": "csiro"}),
+    ("Build one nuclear plant", {"nuclear": "csiro"}),
+    ("just one nuclear reactor", {"nuclear": "csiro"}),
+    ("build 5 nuclear reactors", {"nuclear": "csiro"}),
+    ("one nuclear plant at $15,000 a kilowatt", {"nuclear": "low", "nuclear_cost": 15000}),
+    ("build three nuclear plants", {"nuclear": "csiro"}),
+    ("build nuclear power stations", {"nuclear": "csiro"}),
+    ("don't build a single nuclear plant", ("reply", "nonuclear")),
+    # "Power station" alone isn't the grid today; a named one, or a count of today's, is.
+    ("what does a power station cost", ("reply", "unread")),
+    ("Eraring power station", ("reply", "now")),
+    ("how many power stations are there", ("reply", "now")),
 ]
 
 RUN = r"""
@@ -292,6 +333,53 @@ class Readings(unittest.TestCase):
             notes = " ".join(n.get("text") or "" for n in got[q]["notes"])
             self.assertIn(why, notes, q)
             self.assertEqual("first builds" in notes, "Hinkley" in q, q)  # the UAE's figure covers four plants, not a first build's
+
+    def test_allowed_and_one_plant_are_said(self):
+        got = dict(zip([q for q, _ in CASES], self.out["cases"]))
+        said = lambda q, w: any(w in (n.get("text") or "") for n in got[q]["notes"])  # noqa: E731
+        for q in ("What if we only build one large nuclear power station?", "Build one nuclear plant", "just one nuclear reactor", "build 5 nuclear reactors"):
+            self.assertTrue(said(q, "three built together"), q)
+            self.assertTrue(said(q, "one can't be chosen on its own"), q)
+        for q in ("build nuclear", "build three nuclear plants", "build nuclear power stations"):
+            self.assertFalse(said(q, "built together"), q)
+        self.assertTrue(said("allow nuclear and gas at $15", "allowed but not required"))
+        self.assertTrue(said("allow nuclear at $12,000 a kilowatt", "Allowing nuclear isn't building it"))
+        self.assertFalse(said("lift the ban and build nuclear at $25,000", "isn't building it"))
+
+    def test_the_allowed_reply_matches_the_run(self):
+        # "Our model builds none": the run with nuclear allowed and none required built none, at the same cost.
+        run = json.loads((ROOT / "data/results/trial-1/results.json").read_text())
+        c = [x for a in run["assumptions"] for x in a["cases"] if a["test"] == "C01" and x["case"] == "allowed_no_foak"][0]
+        self.assertTrue(c["gpu_checks"]["optimal"])
+        self.assertEqual(c["gpu"]["capacity_gw"]["Nuclear"], 0.0)
+        self.assertLess(abs(c["change_vs_base"]["average_cost_per_mwh"]), 0.005)
+        proc = subprocess.run(["node", "-e", """const A = require(process.argv[1]);
+            const C = A.context(require(process.argv[2]), require(process.argv[3]));
+            console.log(JSON.stringify([A.TEXT.reply.allowed("$" + C.base.toFixed(1)), C.base]));""", str(ASK), str(PAGE), str(SITE)],
+                              capture_output=True, text=True, check=True)
+        reply, base = json.loads(proc.stdout)
+        self.assertIn(f"stays at ${base:.1f}", reply)
+        self.assertIn("Built", reply)
+
+    def test_an_answer_goes_once_any_setting_changes(self):
+        # However it changed (a slider, a real-world mark, "Back to CSIRO's settings"), the page's settings are in its
+        # address: an answer for other settings is out of date, and one for the same settings isn't.
+        proc = subprocess.run(["node", "-e", """const A = require(process.argv[1]);
+            const C = A.context(require(process.argv[2]), require(process.argv[3]));
+            const s = A.read("What if we don't build nuclear and gas costs $12 a GJ?", C).settings;
+            console.log(JSON.stringify(["?gas=12.00", "?gas=12", "?gas=12.00&nuclear=low&nuclear_cost=25000", "", "?gas=12.00&rate=8.0"]
+              .map((q) => A.outOfDate(s, q, C))));""", str(ASK), str(PAGE), str(SITE)], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(proc.stdout), [False, False, True, True, True])
+        page = SLIDERS.read_text()
+        update = page[page.index("    function update() {"):]
+        update = update[:update.index("\n    }\n")]
+        self.assertLess(update.index("toAddress();"), update.index('document.dispatchEvent(new Event("sl-settings"))'))
+        reset = page[page.index("    function reset("):]
+        self.assertIn("update();", reset[:reset.index("\n    }\n")])
+        marks = page[page.index("function placeMarks("):]
+        click = marks[marks.index('addEventListener("click"'):]
+        self.assertIn("update();", click[:click.index("});")])
+        self.assertIn('document.addEventListener("sl-settings", () => {', ASK.read_text())
 
     def test_the_small_reactor_reply_says_what_the_model_builds(self):
         self.assertTrue(any("two large ones and one 600 MW small reactor" in w for w in self.out["words"]))
