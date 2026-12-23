@@ -1637,6 +1637,9 @@ tool("search", "Find units, stations or companies, or list a region's units",
     };
   });
 
+// A day whose final bids are only partly in (AEMO publishes them the morning after, a trading day at a time) would read as a day with few or none.
+const wholeBidDay = async (env, seen, asked) => ((await read(env, "status.json", asked ? { t: seen.t, gen: seen.gen, ctx: seen.ctx, push() {} } : seen)) || {}).latest_day;   // a day asked for doesn't depend on it
+const notAllIn = (date, whole) => { if (whole && date > whole) throw new AskError(`The final bids for ${date} aren't all in yet: the newest whole day is ${whole}. AEMO publishes a day's final bids the next morning, and they are on hand here by about 5:30 am NEM time.`); };
 tool("unit_bids", "A unit's bids on a day",
   "One unit's final bids for a day as AEMO records them, at full 5-minute detail by default: the ten band prices for each trading day, and "
   + "every 5-minute interval of its maximum availability, the megawatts offered in each band and AEMO's dispatch target (hourly averages only "
@@ -1650,9 +1653,9 @@ tool("unit_bids", "A unit's bids on a day",
     const sl = String(args.unit || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const info = units && units.units[sl];
     if (!info) throw new AskError(`No bids on hand for a unit "${args.unit}". Use search to find a unit's code.`);
-    let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = (st && st.latest_day) || units.latest_day; }
+    const wholeDay = (await wholeBidDay(env, seen, args.date)) || units.latest_day, date = args.date || wholeDay;
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    notAllIn(date, wholeDay);
     const m = date.slice(0, 7);
     const gap = beingRebuilt(units, m) ? " AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt from AEMO's record of every bid and rebid, and will be added once that is done." : "";
     const onHand = `on hand: ${info.first} to ${info.last}${(info.missing || []).length ? `, except ${info.missing.length} month${info.missing.length === 1 ? "" : "s"}` : ""}`;
@@ -2545,9 +2548,9 @@ tool("bid_stack", "A region's bid stack",
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   ["region"], async (env, args, seen) => {
     const reg = region(args.region);
-    let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    const wholeDay = await wholeBidDay(env, seen, args.date), date = args.date || wholeDay;
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    notAllIn(date, wholeDay);
     const from = args.start == null ? 0 : clock(args.start), to = args.end == null ? 1440 : clock(args.end);
     if (from == null || to == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00.");
     if (to <= from) throw new AskError("end must be later than start.");
