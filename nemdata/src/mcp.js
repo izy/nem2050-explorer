@@ -227,7 +227,7 @@ async function read(env, key, seen, parse) {
 // The newest whole day held, its figures first or final; and the days whose figures are first, for an answer's data version.
 const newestDay = (st) => (st ? st.newest_day || st.latest_day : null);
 const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; where a day's output by fuel comes from that report alone it leaves out some smaller generators, and the day's notes say so; final: AEMO's full records";
-const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix"]);
+const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_types", "emissions_of_power_used"]);
 async function firstDays(env, name, answer, seen, now) {
   const days = new Set(seen.first), today = nemToday(now);
   if (seen.some((f) => f.file.startsWith("/data/live/") && f.file.endsWith(`/${today}.json`))) days.add(today);
