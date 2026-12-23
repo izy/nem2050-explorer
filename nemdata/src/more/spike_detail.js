@@ -183,7 +183,7 @@ export default function add(kit) {
           intervals_above: "5-minute intervals with a price above the level", highest: "the highest 5-minute price, $/MWh", highest_at: "when: the time the 5 minutes ends (the first, where several are equal)",
           also_above_before_midnight: "the price was above the level less than an hour before the spell, on the day before: ask for that day too", also_above_after_midnight: "the same, less than an hour after it, on the day after",
           an_hour_before: "the 5 minutes ending an hour before the spell's first interval; null if not on hand", at_the_highest: "the 5 minutes with the highest price", an_hour_after: "the 5 minutes ending an hour after the spell's last interval; null if it hasn't happened yet or isn't on hand",
-          change_to_the_highest: "the highest interval's figures less those an hour before the spell: below zero, it fell",
+          change_to_the_highest: "the highest interval's figures less those an hour before the spell: below zero, it fell. Charging is given below zero, so for charging a change above zero means less of it",
           interval_ending: "when the 5 minutes ends, NEM time, with the date in front where it is another day", price: `the region's 5-minute price, $/MWh, ${TO_THE_CENT}`, demand: "AEMO's scheduled demand (total demand), MW",
           net_imports: "MW coming in from other regions; below zero, going out", coal: "each fuel (coal, gas, hydro, wind farms, solar farms, battery, other): output in MW, AEMO's reading at the start of the 5 minutes; null where AEMO's records have none",
           charging: "batteries charging and pumped hydro pumping, MW, below zero", rooftop: "AEMO's estimate of rooftop solar, MW, the same in each 5 minutes of its half hour",

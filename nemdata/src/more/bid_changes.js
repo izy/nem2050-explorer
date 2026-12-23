@@ -4,6 +4,7 @@ export const PAGE_BYTES = 55000;   // the most a page of rows holds, about
 const MIDNIGHT_TO_4 = 48;          // intervals ending up to 04:00 use the trading day before's band prices
 const SIDES = [["GEN", "offers"], ["LOAD", "bids_to_consume"]];
 
+const PLACEHOLDERS = "AEMO Reserve Trader";   // the company AEMO lists for them
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, RID, REGION_ARG, SITE_URL, PAGE_DEFS, region, clock, checkPage, r1, sum, addDays, isDay, ending, stepOf, unitOffers,
     unitsFor, fuelDetails, isRebuilt, REBUILT_NOTE, beingRebuilt, FUELS } = kit;
@@ -98,10 +99,10 @@ export default function add(kit) {
       if (against === date) throw new AskError("date and against are the same day: give two different days.");
       const docs = await Promise.all([against, date].map((d) => read(env, `bids/stack/${reg}/${d}.json`, seen)));
       [against, date].forEach((d, k) => {
-        if (newest && d > newest) throw new AskError(`${d} isn't complete yet: the newest whole day of final bids is ${newest}.`);
+        if (newest && d > newest) throw new AskError(`${d}${k === 0 && !args.against ? " (the day before, which it would be compared with)" : ""} isn't complete yet: the newest whole day of final bids is ${newest}.`);
         if (docs[k]) return;
         if (beingRebuilt(list, d.slice(0, 7))) throw new AskError(`No bids yet for ${d}: AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024, and they are being rebuilt from AEMO's record of every bid and rebid.`);
-        throw new AskError(`No bids on hand for ${REGIONS[reg]} on ${d}. The days run from 1 July 2009 to ${newest || "the newest complete day"}.`);
+        throw new AskError(`No bids on hand for ${REGIONS[reg]} on ${d}${k === 0 && !args.against ? " (the day before, which it would be compared with)" : ""}. The days run from 1 July 2009 to ${newest || "the newest complete day"}.`);
       });
       const [from, to] = window(args), i0 = Math.floor(from / 5), i1 = Math.floor(to / 5);
       const spans = docs.map((d) => covered(d, i0, i1));
@@ -109,8 +110,9 @@ export default function add(kit) {
       const details = await fuelDetails(env, seen), fits = args.company == null ? () => true : nameMatcher(args.company);
       // Each unit once, its name, company and fuel as in the day's own file (the other day's where it had no bids).
       const [was, is] = docs.map((d) => new Map(d.units.map((u) => [u.unit, u])));
+      // AEMO's own placeholder entries (its reserve trader and dummy generators: thousands of MW, none available) aren't companies' bids.
       const units = [...new Set([...is.keys(), ...was.keys()])].sort().map((code) => ({ code, was: was.get(code), is: is.get(code), info: is.get(code) || was.get(code) }))
-        .filter((u) => (!one || u.code === one.duid) && (!args.fuel || u.info.fuel === args.fuel) && fits(u.info.company));
+        .filter((u) => (one ? u.code === one.duid : u.info.company !== PLACEHOLDERS) && (!args.fuel || u.info.fuel === args.fuel) && fits(u.info.company));
       if (!units.length) {
         if (one) throw new AskError(`${one.duid} had no bids on ${against} or ${date}.`);
         throw new AskError(`No unit${args.fuel ? ` of fuel ${args.fuel}` : ""}${args.company != null ? ` of a company named "${args.company}"` : ""} had bids in ${REGIONS[reg]} on ${against} or ${date}. Use search to find a unit's company as AEMO lists it, or leave company out to see them all.`);
@@ -180,7 +182,7 @@ export default function add(kit) {
           against: "the day compared with; every change is the date's figure less this day's", columns: "what each value in steps and total is, in order",
           offers: "offers to generate that changed, largest mw_moved first", bids_to_consume: "bids to consume that changed (batteries charging, pumped hydro pumping, loads), largest mw_moved first; "
             + "here the price is the most the unit would pay. Pages give the offers first, then these",
-          totals: "every unit asked about added up, changed or not", total: "the same figures at all prices together",
+          totals: "every unit asked about added up, changed or not. AEMO's own placeholder entries (its reserve trader and dummy generators, thousands of MW with none available) are left out of the totals and the rows", total: "the same figures at all prices together",
           price_step: "the band's price as the unit bid it, $/MWh; each step includes its lower price and not its upper one. A step with no MW on either day is left out",
           offered_against: "average MW in the unit's bands at that price on the day compared with, over the time asked for", offered_on_date: "the same on the date",
           offered_change: "offered_on_date less offered_against, MW",

@@ -46,7 +46,7 @@ function buildCosts(D) {
   return ` Lowest: ${at("low")}. CSIRO's: ${at()}. Highest: ${at("high")}.`;
 }
 
-const NOTE = "This is a model's answer, not a forecast: the lowest cost the model finds within the limits and assumptions it is given. It is one person's independent replication "
+const NOTE = "This is a model's answer, not a forecast: the lowest cost the model finds within the limits and assumptions it is given. It is an independent replication "
   + "of the system model behind CSIRO's draft GenCost 2026-27, checked against CSIRO's published figures and not peer-reviewed.";
 const COVERS = "$/MWh, in 2026 dollars. It covers large power stations, wind and solar farms, storage, fuel and new transmission lines, and leaves out poles and wires, retail costs and rooftop solar, so it isn't a household bill";
 const SOURCE = "CSIRO, GenCost 2026-27 consultation draft and the data of its system model (CC BY 4.0). Replication and estimates: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by CSIRO.";

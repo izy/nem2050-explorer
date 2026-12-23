@@ -167,12 +167,12 @@ export default function add(kit) {
   };
 
   const FIGURE_DEFS = {
-    sold_mwh: "energy sent out, MWh: dispatch targets above zero, a twelfth of an hour an interval (see source)", bought_mwh: "energy taken to charge, MWh: dispatch targets below zero",
+    sold_mwh: "energy sent out, MWh: output above zero, a twelfth of an hour an interval (source says what output is)", bought_mwh: "energy taken to charge, MWh: output below zero",
     average_price_received: "average price of the energy sold, $/MWh; null where none was", average_price_paid: "average price of the energy bought, $/MWh; below zero when the battery was paid to charge; null where none was",
-    net_revenue: UNIT_REVENUE, round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and measured output can differ from the dispatch targets",
+    net_revenue: "estimated market revenue, $: average output over each 5 minutes (source says what output is) times the regional price (before 1 October 2021, the half-hourly trading price), less what the energy bought cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income", round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and measured output can differ from the dispatch targets",
     registered_mw: "registered capacity to sell, as AEMO lists it now, MW", full_power_hours_a_day: "MWh sold a day for each registered MW: the hours a day at full power it would take to sell as much. In monthly figures a battery's first month counts every day of the month",
     source: "dispatch_targets: AEMO's dispatch target for the end of each 5 minutes, as unit_history uses; output_readings: AEMO's readings of each unit's output, a few minutes after each, for days its targets aren't in for yet, or one recent day of several regions; output over each 5 minutes is then the average of the readings at its start and end",
-    so_far: "how far the day's figures go (NEM time)", days_without_figures: "days asked with no figures on hand",
+    so_far: "how far the day's figures go (NEM time)", intervals_with_figures: "how many of the day's 288 five-minute intervals have figures, given where some are missing", days_without_figures: "days asked with no figures on hand",
     units: "AEMO's unit codes for the battery. Until 2024 most were two units, one selling and one charging, added up here",
     estimate: "what kind of figures these are", notes: "anything about the period to know",
   };
@@ -280,14 +280,21 @@ export default function add(kit) {
       if ((!single || detail === "by_hour") && count(list, mine) > FILES) {
         // One recent day of every region: AEMO's readings are a file for each region, not one for each battery.
         if (mine.length === 1 && mine[0] >= READINGS_FROM && mine[0] >= addDays(today, -READINGS_DAYS)) readings = () => true;
-        else throw new AskError(single ? "That is too long to average in one answer: ask for a year or less." : `That is more than one answer can add up day by day: ask for ${regs.length > 1 ? "one region, " : ""}a shorter period${detail === "daily" ? ", or whole months (detail: monthly)" : ""}.`);
+        else throw new AskError(single ? "That is too long to average in one answer: ask for a year or less." : `That is more than one answer can add up day by day: ask for ${[regs.length > 1 ? "one region" : "", mine.length > 1 ? "a shorter period" : "", detail === "daily" ? "whole months (detail: monthly)" : ""].filter(Boolean).join(", or ")}.`);
       }
       const capMonth = [...mine].reverse().find((d) => d <= newest) || newest, stats = await read(env, `bids/stats/${capMonth.slice(0, 7)}.json`, seen);
       const mws = list.map((b) => capacity(((stats && stats.units) || []).filter((x) => b.units.some((u) => u.duid === x.duid))));
       const got = await dailyFigures(env, seen, list, mine, mws, readings, today);
       const lacking = days.filter((d) => !usable.includes(d)).concat(mine.filter((d) => got.get(d).every((x) => !x))).sort();
       const sourceOf = (d) => (readings(d) ? "output_readings" : "dispatch_targets");
-      const soFar = (d) => { if (d !== today) return {}; let n = 0; for (const x of got.get(d)) if (x) x.sell.forEach((v, i) => { if (v != null && i + 1 > n) n = i + 1; }); return { so_far: ending(n - 1) }; };
+      // Today: how far the figures go. A past day with some missing: how many of its 288 intervals have any.
+      const soFar = (d) => {
+        const on = new Set(), rows = got.get(d);
+        for (const x of rows) if (x) x.sell.forEach((v, i) => { if (v != null) on.add(i); });
+        if (!on.size) return {};
+        if (d === today) return { so_far: ending(Math.max(...on)) };
+        return on.size < 288 ? { intervals_with_figures: on.size } : {};
+      };
       const sources = [...new Set(mine.map(sourceOf))], onlyReadings = !sources.includes("dispatch_targets"), good = mine.filter((d) => got.get(d).some(Boolean));
       if (!good.length && pages === 1) throw new AskError(`AEMO's records have no figures ${today === usable[usable.length - 1] ? "yet " : ""}for ${what} from ${usable[0]} to ${usable[usable.length - 1]}.`);
       const common = { ...(onlyReadings ? { estimate: FROM_READINGS } : {}), from: usable[0], to: usable[usable.length - 1], detail, ...(sources.length === 1 ? { source: sources[0] } : {}) };
@@ -301,7 +308,7 @@ export default function add(kit) {
       if (detail === "by_hour") {
         const items = (p) => list.map((b, k) => ({ b, k })).filter((x) => single || inPlace(x.b, p));
         const block = (xs) => ({ ...figures(total(xs.flatMap(({ k }) => good.map((d) => got.get(d)[k]).filter(Boolean))), r1(sum(xs.map(({ k }) => mws[k])))), hours: byHour(good.map((d) => xs.map(({ k }) => got.get(d)[k]))) });
-        const extra = good.includes(today) ? soFar(today) : {};
+        const extra = good.includes(today) ? soFar(today) : good.length === 1 ? soFar(good[0]) : {};
         if (single) return done({ ...common, days_counted: good.length, ...extra, ...paged(1), ...block(items()), ...without }, defs);
         return done({ ...common, days_counted: good.length, ...extra, ...paged(1), average_days: names.filter((p) => items(p).length).map((p) => ({ region: p, batteries: items(p).length, ...block(items(p)) })), ...without },
           { ...defs, regions: RANK_DEFS.regions, average_days: "each region's batteries added up" });
