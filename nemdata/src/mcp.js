@@ -1948,7 +1948,7 @@ tool("frequency_prices", "Frequency service prices",
   "The price of each of the ten frequency services AEMO buys to keep the grid at 50 hertz (raise and lower: 1 second, 6 second, 60 second, "
   + "5 minute and regulation), one region, several or all five, from July 2009 to a few minutes ago. Every 5 minutes by default, for a day (date; "
   + "today so far if none is given) or a period (from and to), paged: two regions' days a page. detail: daily or monthly gives each service's average and "
-  + "highest price for each day or month instead: best for long periods. The 1 second services began on 9 October 2023.",
+  + "highest price for each day or month instead: best for long periods. The 1 second services' prices are on hand from August 2024.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     date: { type: "string", description: "Optional: one day, YYYY-MM-DD (NEM time). Defaults to today so far." },
     from: { type: "string", description: "Optional instead of date: first day (YYYY-MM-DD) or month (YYYY-MM) of a period." },
@@ -1964,7 +1964,7 @@ tool("frequency_prices", "Frequency service prices",
     const a = from < LONG_FIRST_DAY ? LONG_FIRST_DAY : from, b = to > today ? today : to, dates = Array.from({ length: daysBetween(a, b) + 1 }, (_, i) => addDays(a, i));
     const defs = { raise: "services that lift the frequency when it falls: more power, or less use", lower: "services that bring it down when it rises",
       regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
-      prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT + ". null: AEMO's records have no price (the 1 second services began on 9 October 2023)" };
+      prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT + ". null: no price in AEMO's records. The 1 second services began on 9 October 2023, and AEMO's monthly records have their prices from 1 August 2024" };
     if (detail !== "5min") {
       const byDay = detail === "daily", quiet = { t: seen.t, gen: seen.gen, ctx: seen.ctx, now, push() {} };
       // The newest day the yearly files hold: AEMO's full records are about two days behind.
@@ -1973,12 +1973,16 @@ tool("frequency_prices", "Frequency service prices",
       if (!mine.length) throw new AskError(`No daily figures for ${a} yet: they come from AEMO's full records, about two days behind${newest ? ` (the newest day on hand is ${newest})` : ""}. Leave out detail for the 5-minute prices.`);
       const roll = (list, label, name, all) => {
         if (all) return { period: label, region: name, skip: true };   // each region has its own prices: there is none for the whole NEM
-        const n = SERVICE_KEYS.map((_, k) => sum(list.map((x) => x.held[k])));
-        return { period: label, region: name, days: list.length, average: SERVICE_KEYS.map((_, k) => (n[k] ? r2(sum(list.map((x) => (x.average[k] || 0) * x.held[k])) / n[k]) : null)),
-          highest: SERVICE_KEYS.map((_, k) => (n[k] ? r2(Math.max(...list.filter((x) => x.held[k]).map((x) => x.highest[k]))) : null)) };
+        const average = [], highest = [];
+        for (const k of SERVICE_KEYS) {
+          let n = 0, total = 0, top = null;
+          for (const { doc, i } of list) { const held = doc.held[k][i]; if (held) { n += held; total += doc.average[k][i] * held; if (top == null || doc.highest[k][i] > top) top = doc.highest[k][i]; } }
+          average.push(n ? r2(total / n) : null); highest.push(r2(top));
+        }
+        return { period: label, region: name, days: list.length, average, highest };
       };
       const got = await yearlyRows(env, seen, { regs, dates: mine, byDay, page, rowsPerPage: FREQUENCY_ROWS_PER_PAGE, file: (r, y) => `frequency/${r}/${y}.json`, roll,
-        dayOf: (d, i) => ({ date: d.dates[i], ...Object.fromEntries(["average", "highest", "held"].map((w) => [w, SERVICE_KEYS.map((k) => d[w][k][i])])) }) });
+        dayOf: (doc, i) => ({ date: doc.dates[i], doc, i }) });
       const rows = got.rows.filter((x) => !x.skip);
       if (!rows.length && got.pages === 1) throw new AskError(`AEMO's records on hand have no frequency service prices from ${a} to ${b}.`);
       return {
