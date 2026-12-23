@@ -90,6 +90,7 @@ export const RELEASES = [
   ["1.26.0", "2026-12-23", "records: each region's highs and lows, and the whole NEM's, with when each was set, the one before it and how often it was broken. forecast_record: AEMO's past forecasts of price and demand, 1, 4, 12 and 24 hours ahead, beside what happened, from December 2024. rebids: every trading day from 1 July 2009, except 20 October 2025 and 1 to 21 December 2026. For days before 22 December 2026 each offer is a row, with its time, reason and band prices; what it changed is on hand for most days to May 2016 and a few months since"],
   ["1.27.0", "2026-12-23", "temperature: hourly temperature in or near Sydney, Brisbane, Adelaide, Hobart and Melbourne beside the state's demand, price and rooftop solar, from July 2009 to about six days ago; daily rows, and days grouped by their highest temperature, on request. Temperatures are a weather model's estimates (ERA5, from Open-Meteo), not a weather station's readings"],
   ["1.28.0", "2026-12-23", "price_forecast also gives AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it"],
+  ["1.29.0", "2026-12-24", "unit_output: AEMO's measured output of any unit or station for any day from 1 November 2010 (it was the last 31 days), several days at a time, and a row a day on request. frequency_prices: any day from 1 July 2009, with averages and highs by day or month over longer periods; the 1 second services' prices are on hand from August 2024. network_limits: any day from 1 July 2009; older days have no dispatched figure where AEMO's record has none"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -362,10 +363,19 @@ const CHECK = {
   price_spikes: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
-  unit_output: (a) => { if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
+  unit_output: (a) => {
+    if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    if (a.date != null && (a.from != null || a.to != null)) throw new AskError("Give date for one day, or from and to for several, not both.");
+    if (a.to != null && a.from == null) throw new AskError("Give from as well as to.");
+    if (!dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+  },
   price_forecast: (a) => { regionList(a.region); },
   rebids: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
+  frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    if (a.date != null && (a.from != null || a.to != null)) throw new AskError("Give either date, for one day, or from and to, for a period.");
+    if (a.from == null && a.to != null) throw new AskError("Give from as well as to.");
+    if (!dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    if (["daily", "monthly"].includes(a.detail) && a.date == null && a.from == null) throw new AskError(`detail: ${a.detail} goes with a period: give from and to, for example from 2015-10 to 2015-12.`); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   search: (a) => { if (String(a.query || "").length > SEARCH_LONGEST) throw new AskError(`query is too long: give up to ${SEARCH_LONGEST} characters of a unit code, station or company.`); if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
@@ -1627,6 +1637,9 @@ tool("search", "Find units, stations or companies, or list a region's units",
     };
   });
 
+// A day whose final bids are only partly in (AEMO publishes them the morning after, a trading day at a time) would read as a day with few or none.
+const wholeBidDay = async (env, seen, asked) => ((await read(env, "status.json", asked ? { t: seen.t, gen: seen.gen, ctx: seen.ctx, push() {} } : seen)) || {}).latest_day;   // a day asked for doesn't depend on it
+const notAllIn = (date, whole) => { if (whole && date > whole) throw new AskError(`The final bids for ${date} aren't all in yet: the newest whole day is ${whole}. AEMO publishes a day's final bids the next morning, and they are on hand here by about 5:30 am NEM time.`); };
 tool("unit_bids", "A unit's bids on a day",
   "One unit's final bids for a day as AEMO records them, at full 5-minute detail by default: the ten band prices for each trading day, and "
   + "every 5-minute interval of its maximum availability, the megawatts offered in each band and AEMO's dispatch target (hourly averages only "
@@ -1640,9 +1653,9 @@ tool("unit_bids", "A unit's bids on a day",
     const sl = String(args.unit || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const info = units && units.units[sl];
     if (!info) throw new AskError(`No bids on hand for a unit "${args.unit}". Use search to find a unit's code.`);
-    let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = (st && st.latest_day) || units.latest_day; }
+    const wholeDay = (await wholeBidDay(env, seen, args.date)) || units.latest_day, date = args.date || wholeDay;
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    notAllIn(date, wholeDay);
     const m = date.slice(0, 7);
     const gap = beingRebuilt(units, m) ? " AEMO's monthly archive doesn't hold the final bids for March 2021 to July 2024; they are being rebuilt from AEMO's record of every bid and rebid, and will be added once that is done." : "";
     const onHand = `on hand: ${info.first} to ${info.last}${(info.missing || []).length ? `, except ${info.missing.length} month${info.missing.length === 1 ? "" : "s"}` : ""}`;
@@ -1741,129 +1754,327 @@ function recentDay(date, now, older) {
   return d;
 }
 export const UNIT_OUTPUT_CELLS = 1500;   // readings a page of unit output holds (about 40 KB)
-tool("unit_output", "A unit's or station's output, minutes ago",
-  "What a unit, or every unit of a station, is putting out right now and has put out so far today: AEMO's measured output every 5 minutes, "
-  + `a few minutes after each reading. ${RECENT_WORDS}, any day. Every unit AEMO reads, including small ones that don't bid. Paged when a `
-  + "station has many units. For earlier days, unit_history gives dispatch targets, prices and bids. start and end keep only part of the day.",
+const UNIT_OUTPUT_BYTES = 54000;         // several days: what a page's rows may come to (under 60 KB with the rest of the answer)
+const UNIT_OUTPUT_DAYS = 20;             // days a page of 5-minute readings reads at most, a file a day
+const UNIT_OUTPUT_ROWS = 380;            // unit-days a page of daily rows holds (a year of one unit)
+const UNIT_OUTPUT_LONGEST = 366;         // days one question may cover
+// Past days come from AEMO's records (units/output/, scripts/display/more/unit_readings.py), which begin here; the last month is
+// also held as first published (live/units/, src/recent.js).
+const OUTPUT_FROM = "2010-11-01", OUTPUT_FROM_WORDS = "AEMO's readings of each unit's output go back to 1 November 2010.";
+const outputLiveFrom = (now) => [RECENT_FROM, addDays(nemToday(now), -RECENT_DAYS)].sort().pop();
+function outputDay(d, now) {
+  if (d > nemToday(now)) throw new AskError(`${d} hasn't happened yet: today is ${nemToday(now)}, NEM time.`);
+  if (d < OUTPUT_FROM) throw new AskError(OUTPUT_FROM_WORDS);
+  return d;
+}
+const readingsIn = (a) => (a ? a.filter((x) => x != null).length : 0);
+// One day of a region's units, {unit: 288 readings}, and where they are from: as first published for today and the last month; AEMO's
+// records before that, and for any unit the first ones lack readings for (collection began part way through 22 December 2026).
+async function outputOn(env, r, d, ids, now, seen) {
+  const live = d >= outputLiveFrom(now) ? await read(env, `live/units/${r}/${d}.json`, seen) : null, held = live ? ids.filter((k) => live.units[k]) : [];
+  const whole = held.length && held.every((k) => readingsIn(live.units[k]) === PER_DAY);
+  const past = d < nemToday(now) && !whole ? await read(env, `units/output/${r}/${d}.json`, seen) : null, units = {};
+  let first = false, final = false;
+  for (const k of ids) {
+    const a = live && live.units[k], b = past && past.units[k];
+    if (!readingsIn(a) && !readingsIn(b)) continue;
+    const mine = readingsIn(a) >= readingsIn(b);
+    units[k] = mine ? a : b;
+    if (mine) first = true; else final = true;
+  }
+  const lacks = (f, list) => f.provisional || list.some((k) => f.units[k] && f.units[k].some((x) => x == null));   // the day's note is about missing readings
+  return { units, first, final, any: Boolean(live || past), note: final && past.note && lacks(past, Object.keys(units)) ? past.note : null };
+}
+const OUTPUT_KINDS = { G: "generator", L: "load", B: "bidirectional" };
+const PAST_FIGURES = "The figures are from AEMO's records as they stand now, to one decimal place.";
+const MEASURED = "AEMO's measured output of each unit, read every 5 minutes; unit_history gives its dispatch target, what AEMO's dispatch asked of it, which is close but not the same. It is measured at the generator, before a power station's own use.";
+const OUTPUT_COMPANY = "the participant AEMO listed for the unit in the newest month it bid, which may not be who had it on an earlier day";
+const OUTPUT_ENERGY = "MWh over the readings held: out, generated or discharged; used, by a load or a battery charging, or a generator's readings below zero. A reading that is missing isn't counted; null where there are none";
+tool("unit_output", "A unit's or station's measured output",
+  "What a unit, or every unit of a station, put out: AEMO's measured output every 5 minutes, for any day from 1 November 2010 to right now "
+  + "(a few minutes after each reading). Today so far by default; date for another day; from and to for several days, up to a year at a time, "
+  + "every 5 minutes or, with detail: daily, each day's MWh and its highest and lowest reading. Every unit AEMO reads, including small ones that "
+  + "don't bid. This is what each unit was measured putting out; unit_history gives what AEMO's dispatch asked of it (its target), with prices, "
+  + "availability and offers. Paged. start and end keep only part of each day.",
   { unit: { type: "string", description: "AEMO's unit code, for example ER01 (or give station)." },
     station: { type: "string", description: "Optional instead of unit: part of a station's name, for example Eraring, for every unit at that station." },
-    date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    date: { type: "string", description: "Optional: one day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    from: { type: "string", description: "Optional, for several days: the first day (YYYY-MM-DD) or month (YYYY-MM), from November 2010." },
+    to: { type: "string", description: "Optional: the last day or month. Defaults to from (a whole month if from is a month)." },
+    detail: { type: "string", enum: ["5min", "daily"], description: "Optional: 5min (the default) for every reading, or daily for one row a day: MWh, highest and lowest." },
     ...partArgs("readings taken at or after it", "readings taken before it"),
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
     if (!args.unit && !args.station) throw new AskError("Give a unit code (unit), for example ER01, or part of a station's name (station).");
-    const date = recentDay(args.date, now, "For earlier days, unit_history gives a unit's dispatch targets.");
+    const several = args.from != null || args.detail === "daily";
+    if (args.date) outputDay(args.date, now);
+    const asked = several ? outputPeriod(args, now) : null;
     // A unit that bids is in the unit list; a small one that doesn't is known only by its code.
     const map = ((await read(env, "live/units.json", seen)) || {}).units || {};
     const code = String(args.unit || "").trim().toUpperCase();
     const known = args.unit && map[code] ? (((await read(env, "bids/units.json", seen)) || {}).units || {})[code.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")] || { duid: code } : null;
     if (args.unit && !known) throw new AskError(`AEMO's readings have no unit with the code "${args.unit}". Use search to find a unit's code, or give the station's name (station).`);
     const list = known ? [known] : await unitsFor(env, args, seen);
-    const mine = list.filter((x) => map[x.duid]);
-    const regs = [...new Set(mine.map((x) => map[x.duid][0]))];
-    const docs = Object.fromEntries(await Promise.all(regs.map(async (r) => [r, await read(env, `live/units/${r}/${date}.json`, seen)])));
-    const got = mine.filter((x) => docs[map[x.duid][0]] && docs[map[x.duid][0]].units[x.duid]);
-    if (!got.length) throw new AskError(`AEMO's readings have no output for ${args.unit ? `the unit "${args.unit}"` : `"${args.station}"`} on ${date}.`);
-    const series = Object.fromEntries(got.map((x) => [x.duid, docs[map[x.duid][0]].units[x.duid]])), ids = Object.keys(series);
+    const mine = list.filter((x) => map[x.duid]), regs = [...new Set(mine.map((x) => map[x.duid][0]))], idsIn = (r) => mine.filter((x) => map[x.duid][0] === r).map((x) => x.duid);
+    const load = (k) => map[k][2] === "L", say = args.unit ? `the unit "${args.unit}"` : `"${args.station}"`;
+    const about = (x) => withDetail({ region: REGIONS[map[x.duid][0]], fuel: map[x.duid][1], kind: OUTPUT_KINDS[map[x.duid][2]] || null, ...(x.company ? { company: x.company } : {}) }, x.fuel_detail);
+    const energy = (k, a) => { const v = a.filter((x) => x != null); if (!v.length) return { out: null, used: null }; const up = sum(v.map((x) => Math.max(0, x))) / 12, down = sum(v.map((x) => Math.max(0, -x))) / 12; return load(k) ? { out: 0, used: r1(up) } : { out: r1(up), used: r1(down) }; };
+    // When a unit that has no readings on the day last bid, or first did: most often why.
+    const nothing = (when) => { const spans = mine.filter((x) => x.first && x.last); throw new AskError(`AEMO's readings have no output for ${say} ${when}.${spans.length ? ` Its bids run from ${spans.map((x) => x.first).sort()[0]} to ${spans.map((x) => x.last).sort().pop()}.` : ""}`); };
+    const total = (row, ids) => (ids.some((k) => row[k] == null) ? null : r2(sum(ids.map((k) => (load(k) ? -row[k] : row[k])))));
+    const w = partOfDay(args), page = args.page || 1;
+    if (several) return outputOver({ env, args, seen, now, ...asked, mine, regs, idsIn, load, about, energy, nothing, total, w, page });
+    const date = args.date || nemToday(now);
+    const docs = await Promise.all(regs.map((r) => outputOn(env, r, date, idsIn(r), now, seen))), series = {};
+    mine.forEach((x) => docs.forEach((d) => { if (d.units[x.duid]) series[x.duid] = d.units[x.duid]; }));
+    const got = mine.filter((x) => series[x.duid]), ids = got.map((x) => x.duid);
+    if (!docs.some((d) => d.any)) throw new AskError(`No readings on hand for ${date}.`);
+    if (!got.length) nothing(`on ${date}`);
     // Reading i is taken at 5i minutes, the start of its interval, so start to end is the same intervals as in the other tools.
-    const w = partOfDay(args), day = Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => ids.some((k) => series[k][i] != null)), held = w ? day.filter((i) => i >= w.i0 && i < w.i1) : day;
+    const day = Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => ids.some((k) => series[k][i] != null)), held = w ? day.filter((i) => i >= w.i0 && i < w.i1) : day;
+    if (w && !held.length && day.some((i) => i < w.i0) && day.some((i) => i >= w.i1)) throw new AskError(`AEMO's records have no readings from ${w.start} to ${w.end} on ${date}, though they have some before and after.`);
     if (w && !held.length) throw new AskError(`No readings from ${w.start} to ${w.end} on ${date}: those on hand run from ${day[0] ? ending(day[0] - 1) : "00:00"} to ${ending(day[day.length - 1] - 1).replace("24:00", "00:00")}.`);
-    const per = Math.max(24, Math.floor(UNIT_OUTPUT_CELLS / (ids.length + 1))), page = args.page || 1, pages = Math.max(1, Math.ceil(held.length / per));
-    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
-    const load = (k) => map[k][2] === "L", total = (i) => (ids.some((k) => series[k][i] == null) ? null : r2(sum(ids.map((k) => (load(k) ? -series[k][i] : series[k][i])))));
-    const last = held[held.length - 1], at = (i) => ending(i - 1).replace("24:00", "00:00");
-    const row = (i) => ({ read_at: i ? at(i) : "00:00", mw: Object.fromEntries(ids.map((k) => [k, series[k][i]])), ...(ids.length > 1 ? { total: total(i) } : {}) });
+    const per = Math.max(24, Math.floor(UNIT_OUTPUT_CELLS / (ids.length + 1))), pages = Math.max(1, Math.ceil(held.length / per));
+    checkPage(page, pages);
+    const last = held[held.length - 1], notes = [...new Set(docs.map((d) => d.note).filter(Boolean))], first = docs.some((d) => d.first), final = docs.some((d) => d.final);
+    const row = (i) => { const mw = Object.fromEntries(ids.map((k) => [k, series[k][i]])); return { read_at: readAt(i), mw, ...(ids.length > 1 ? { total: total(mw, ids) } : {}) }; };
     return {
       answer: { unit: args.unit ? ids[0] : null, station: got[0].station || null, date, so_far: date === nemToday(now), ...(w ? { start: w.start, end: w.end } : {}),
-        units: Object.fromEntries(got.map((x) => [x.duid, withDetail({ region: REGIONS[map[x.duid][0]], fuel: map[x.duid][1], kind: { G: "generator", L: "load", B: "bidirectional" }[map[x.duid][2]] || null, ...(x.company ? { company: x.company } : {}) }, x.fuel_detail)])),
-        newest: row(last), first_reading: held[0] ? at(held[0]) : "00:00", readings_held: held.length,
-        energy_mwh: Object.fromEntries(ids.map((k) => { const v = (w ? series[k].slice(w.i0, w.i1) : series[k]).filter((x) => x != null); return [k, { out: r1(sum(v.map((x) => (load(k) ? 0 : Math.max(0, x)))) / 12), used: r1(sum(v.map((x) => (load(k) ? Math.max(0, x) : Math.max(0, -x)))) / 12) }]; })),
+        units: Object.fromEntries(got.map((x) => [x.duid, about(x)])),
+        newest: row(last), first_reading: readAt(held[0]), readings_held: held.length,
+        energy_mwh: Object.fromEntries(ids.map((k) => [k, energy(k, w ? series[k].slice(w.i0, w.i1) : series[k])])), ...(notes.length ? { notes } : {}),
         page, pages, next_page: page < pages ? page + 1 : null, readings: held.slice((page - 1) * per, page * per).map(row) },
-      definitions: { read_at: "when AEMO read the output, NEM time: each reading is at the start of a 5-minute interval",
-        mw: "MW, as AEMO read it: a battery's is below zero while it charges; a load's is what it was using", total: "every unit together, MW, with loads taken off; null where a unit has no reading",
-        newest: "the newest reading held", energy_mwh: "MWh over the readings held: out, sent out; used, by a load or a battery charging. A reading that is missing isn't counted",
-        first_reading: "the day's first reading held (collection began at 2 pm on 22 December 2026)", readings: "every 5 minutes; a time with no reading is left out",
+      definitions: { ...OUTPUT_DEFS, total: "every unit together, MW, with loads taken off; null where a unit has no reading",
+        newest: date === nemToday(now) ? "the newest reading held" : "the day's last reading held", energy_mwh: OUTPUT_ENERGY,
+        first_reading: "the day's first reading held", readings: "every 5 minutes; a time with no reading is left out",
         ...(w ? { start: "the time of day the readings start from", end: "the time of day they go up to; a reading taken then is in the next 5 minutes", newest: "the newest reading held from start to end", first_reading: "the first reading held from start to end",
-          readings_held: "readings held from start to end", energy_mwh: "MWh over the readings held from start to end only, not the whole day: out, sent out; used, by a load or a battery charging. A reading that is missing isn't counted" } : {}),
-        note_on_revisions: FIRST_FIGURES },
+          readings_held: "readings held from start to end", energy_mwh: "MWh over the readings held from start to end only, not the whole day: out, generated or discharged; used, by a load or a battery charging, or a generator's readings below zero. A reading that is missing isn't counted; null where there are none" } : {}),
+        method: `${MEASURED} ${first && final ? `${PAST_FIGURES} Those of a unit they lack are as AEMO first published them.` : first ? FIRST_FIGURES : PAST_FIGURES}` },
       page: `${SITE_URL}/#${regs[0]}`,
     };
   });
+const readAt = (i) => (i ? ending(i - 1) : "00:00");
+const OUTPUT_DEFS = { read_at: "when AEMO read the output, NEM time: each reading is at the start of a 5-minute interval",
+  mw: "MW, as AEMO read it: a battery's is below zero while it charges; a load's is what it was using", company: OUTPUT_COMPANY };
+// The days asked with from and to (or, for daily rows, one day), up to today.
+function outputPeriod(args, now) {
+  const today = nemToday(now);
+  let from = args.from || args.date || today, to = args.to || args.from || args.date || today;
+  if (isMonth(from)) from = `${from}-01`;
+  if (isMonth(to)) to = lastOfMonth(to);
+  if (from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+  outputDay(from, now);
+  if (to > today) to = today;
+  if (daysBetween(from, to) >= UNIT_OUTPUT_LONGEST) throw new AskError("Ask for at most a year at a time.");
+  return { from, to };
+}
+// unit_output over several days: which units have readings, and each day's MWh, from the monthly files; the readings from the days' own.
+async function outputOver({ env, args, seen, now, from, to, mine, regs, idsIn, load, about, energy, nothing, total, w, page }) {
+  const today = nemToday(now), days = dayList(from, to), daily = args.detail === "daily", files = {}, live = {};
+  await Promise.all(regs.flatMap((r) => monthsFrom(from.slice(0, 7), to.slice(0, 7)).map(async (m) => { files[`${r}/${m}`] = await read(env, `units/output/month/${r}/${m}.json`, seen); })));
+  const inMonth = (r, d) => { const f = files[`${r}/${d.slice(0, 7)}`]; return f && f.days_held.includes(d) ? f : null; };
+  // Today, and yesterday until the morning's build brings it in, as first published.
+  const fresh = days.filter((d) => d >= addDays(today, -1) && d >= outputLiveFrom(now) && regs.some((r) => !inMonth(r, d)));
+  await Promise.all(fresh.flatMap((d) => regs.map(async (r) => { live[`${r}/${d}`] = await read(env, `live/units/${r}/${d}.json`, seen); })));
+  const early = new Set(fresh.filter((d) => regs.some((r) => live[`${r}/${d}`]))), regionOf = Object.fromEntries(regs.flatMap((r) => idsIn(r).map((k) => [k, r])));
+  for (const f of Object.values(files)) for (const d of (f && f.provisional_days) || []) if (d >= from && d <= to) early.add(d);
+  early.forEach((d) => seen.first.add(d));
+  // A unit's day: its MWh, highest and lowest, and how many readings there are; null for none.
+  const dayOf = (k, d) => {
+    const f = inMonth(regionOf[k], d), u = f && f.units[k], a = !f && live[`${regionOf[k]}/${d}`] && live[`${regionOf[k]}/${d}`].units[k];
+    if (u) { const i = Number(d.slice(8)) - 1; return u.readings[i] ? { out_mwh: u.out_mwh[i], used_mwh: u.used_mwh[i], highest_mw: u.highest_mw[i], lowest_mw: u.lowest_mw[i], n: u.readings[i] } : null; }
+    const v = a ? a.filter((x) => x != null) : [], e = v.length ? energy(k, v) : null;
+    return e ? { out_mwh: e.out, used_mwh: e.used, highest_mw: r1(Math.max(...v)), lowest_mw: r1(Math.min(...v)), n: v.length } : null;
+  };
+  const held = Object.fromEntries(mine.map((x) => [x.duid, days.map((d) => [d, dayOf(x.duid, d)]).filter(([, v]) => v)])), got = mine.filter((x) => held[x.duid].length), ids = got.map((x) => x.duid);
+  if (!days.some((d) => regs.some((r) => inMonth(r, d) || live[`${r}/${d}`]))) throw new AskError(`No readings on hand ${from === to ? `for ${from}` : `from ${from} to ${to}`}.`);
+  if (!ids.length) nothing(from === to ? `on ${from}` : `from ${from} to ${to}`);
+  const period = Object.fromEntries(ids.map((k) => { const v = held[k], of = (f) => v.map(([, x]) => x[f]), n = sum(of("n"));
+    return [k, { out_mwh: r1(sum(of("out_mwh"))), used_mwh: r1(sum(of("used_mwh"))), highest_mw: Math.max(...of("highest_mw")), lowest_mw: Math.min(...of("lowest_mw")), days: v.length, first_day: v[0][0], last_day: v[v.length - 1][0], readings_missing: v.length * PER_DAY - n }]; }));
+  const head = { unit: args.unit ? ids[0] : null, station: got[0].station || null, from, to, detail: daily ? "daily" : "5min", ...(w ? { start: w.start, end: w.end } : {}), units: Object.fromEntries(got.map((x) => [x.duid, about(x)])), ...(w ? {} : { whole_period: period }) };
+  const defs = { ...OUTPUT_DEFS, from: "first day of the whole answer", to: "last day of the whole answer",
+    out_mwh: "generated or discharged over the day, MWh: each reading counted for 5 minutes", used_mwh: "used over the day, by a load or a battery charging, or a generator's readings below zero, MWh", highest_mw: "the highest reading, MW", lowest_mw: "the lowest reading, MW; below zero, a battery charging or a generator taking power",
+    whole_period: "each unit over the whole period asked (the same on every page): days, the days with readings, from first_day to last_day; readings_missing, the 5-minute readings those days lack (today's still to come among them)",
+    method: `${MEASURED} ${PAST_FIGURES}${early.size ? " Those of the days in data_version's days_with_first_figures are as AEMO first published them." : ""}` };
+  const shown = days.filter((d) => ids.some((k) => held[k].some(([x]) => x === d))), link = `${SITE_URL}/#${regs[0]}`;
+  if (daily) {
+    const rows = days.flatMap((d) => ids.map((k) => [d, k])).map(([d, k]) => [d, k, dayOf(k, d)]).filter(([, , v]) => v), pages = Math.max(1, Math.ceil(rows.length / UNIT_OUTPUT_ROWS));
+    checkPage(page, pages);
+    return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, rows: rows.slice((page - 1) * UNIT_OUTPUT_ROWS, page * UNIT_OUTPUT_ROWS).map(([d, k, { n, ...v }]) => ({ date: d, unit: k, ...v, ...(n < PER_DAY ? { readings: n } : {}) })) },
+      definitions: { ...defs, rows: "a row for each day and unit with readings", readings: `given only where fewer than the day's ${PER_DAY} readings are held (today so far, or AEMO's records lack some): how many` }, page: link };
+  }
+  // A page is whole days: as many as fit.
+  const columns = ["read_at", ...ids, ...(ids.length > 1 ? ["total"] : [])], a = w ? w.i0 : 0, b = w ? w.i1 : PER_DAY;
+  const per = Math.max(1, Math.min(UNIT_OUTPUT_DAYS, Math.floor(UNIT_OUTPUT_BYTES / ((b - a) * (10 + 7 * (columns.length - 1)) + 120)))), pages = Math.max(1, Math.ceil(shown.length / per));
+  checkPage(page, pages);
+  const notes = new Set(), out = await Promise.all(shown.slice((page - 1) * per, page * per).map(async (d) => {
+    const docs = await Promise.all(regs.map(async (r) => live[`${r}/${d}`] || await read(env, `units/output/${r}/${d}.json`, seen))), series = {};
+    docs.forEach((f) => { if (f) { if (f.note && (f.provisional || ids.some((k) => f.units[k] && f.units[k].slice(a, b).some((x) => x == null)))) notes.add(`${d}: ${f.note}`); ids.forEach((k) => { if (f.units[k]) series[k] = f.units[k]; }); } });
+    const at = (k, i) => (series[k] ? series[k][i] : null), list = [];
+    for (let i = a; i < b; i += 1) if (ids.some((k) => at(k, i) != null)) list.push([readAt(i), ...ids.map((k) => at(k, i)), ...(ids.length > 1 ? [total(Object.fromEntries(Object.keys(series).map((k) => [k, at(k, i)])), Object.keys(series))] : [])]);
+    return { date: d, energy_mwh: Object.fromEntries(Object.keys(series).map((k) => [k, energy(k, series[k].slice(a, b))])), readings: list };
+  }));
+  return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, ...(notes.size ? { notes: [...notes] } : {}), columns, days: out },
+    definitions: { ...defs, columns: "what each value in a row of readings is, in order: read_at, then each unit's MW, then total", days: "the days on this page that have readings",
+      total: "every unit with readings that day together, MW, with loads taken off; null where one of them has no reading", readings: "every 5 minutes; a time with no reading is left out",
+      energy_mwh: w ? "MWh over the day's readings from start to end only, not the whole day: out, generated or discharged; used, by a load or a battery charging, or a generator's readings below zero; null where there are none" : OUTPUT_ENERGY,
+      ...(w ? { start: "the time of day the readings start from, each day", end: "the time of day they go up to, each day; a reading taken then is in the next 5 minutes" } : {}) }, page: link };
+}
+
+// The two tools below go back to the start of AEMO's records on hand. A day its full records don't have yet is given as first published,
+// and named in data_version (days_with_first_figures).
+const LONG_FIRST_DAY = "2009-07-01";
+function longDay(date, now) {
+  const today = nemToday(now), d = date || today;
+  if (d > today) throw new AskError(`${d} hasn't happened yet: today is ${today}, NEM time.`);
+  if (d < LONG_FIRST_DAY) throw new AskError(`These figures go back to ${LONG_FIRST_DAY}.`);
+  return d;
+}
+const isRecent = (d, now) => d >= RECENT_FROM && d >= addDays(nemToday(now), -RECENT_DAYS);
 
 export const FREQUENCY_DAYS_PER_PAGE = 2;   // region-days a page of frequency prices holds (about 50 KB)
+export const FREQUENCY_ROWS_PER_PAGE = 220;  // daily or monthly rows a page holds (about 50 KB)
+// One region's day of the ten services' prices: from AEMO's full records (a file for each month), or for a day they don't hold in full
+// yet, the figures as first published.
+async function frequencyDay(env, r, d, seen, now) {
+  const held = (p) => (p ? Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => SERVICE_KEYS.some((k) => p[k][i] != null)) : []);
+  const month = d === nemToday(now) ? null : await read(env, `frequency/${r}/${d.slice(0, 7)}.json`, seen), at = month ? daysBetween(month.first_day, d) * PER_DAY : 0;
+  const full = month && at < month.days * PER_DAY ? Object.fromEntries(SERVICE_KEYS.map((k) => [k, month.prices[k].slice(at, at + PER_DAY)])) : null, have = held(full);
+  if (have.length < PER_DAY && isRecent(d, now)) {
+    const f = await read(env, `live/frequency/${r}/${d}.json`, seen), got = held(f && f.prices);
+    if (got.length > have.length) { seen.first.add(d); return { prices: f.prices, held: got }; }
+  }
+  return { prices: full, held: have };
+}
 tool("frequency_prices", "Frequency service prices",
   "The price of each of the ten frequency services AEMO buys to keep the grid at 50 hertz (raise and lower: 1 second, 6 second, 60 second, "
-  + `5 minute and regulation), every 5 minutes, one region, several or all five, a few minutes after each interval. ${RECENT_WORDS}, a day `
-  + "at a time; today so far by default. Paged: two regions a page.",
+  + "5 minute and regulation), one region, several or all five, from July 2009 to a few minutes ago. Every 5 minutes by default, for a day (date; "
+  + "today so far if none is given) or a period (from and to), paged: two regions' days a page. detail: daily or monthly gives each service's average and "
+  + "highest price for each day or month instead: best for long periods. The 1 second services' prices are on hand from August 2024.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
-    date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    date: { type: "string", description: "Optional: one day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    from: { type: "string", description: "Optional instead of date: first day (YYYY-MM-DD) or month (YYYY-MM) of a period." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute price, or daily or monthly for a row for each day or month." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
-    const regs = regionList(args.region), date = recentDay(args.date, now), page = args.page || 1, pages = Math.ceil(regs.length / FREQUENCY_DAYS_PER_PAGE);
-    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
-    const mine = regs.slice((page - 1) * FREQUENCY_DAYS_PER_PAGE, page * FREQUENCY_DAYS_PER_PAGE);
-    const docs = await Promise.all(mine.map((r) => read(env, `live/frequency/${r}/${date}.json`, seen)));
-    const days = docs.map((d, n) => {
-      if (!d) return { region: REGIONS[mine[n]], date, newest: null, average: null, highest: null, intervals: [] };
-      const held = Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => SERVICE_KEYS.some((k) => d.prices[k][i] != null));
-      const vals = (k) => d.prices[k].filter((v) => v != null), each = (f) => Object.fromEntries(SERVICE_KEYS.map((k) => [k, vals(k).length ? f(vals(k)) : null]));
-      return { region: REGIONS[mine[n]], date, newest: held.length ? ending(held[held.length - 1]) : null, average: each((v) => r2(sum(v) / v.length)), highest: each((v) => r2(Math.max(...v))),
-        intervals: held.map((i) => [ending(i), ...SERVICE_KEYS.map((k) => r2(d.prices[k][i]))]) };
+    const regs = regionList(args.region), today = nemToday(now), page = args.page || 1, detail = args.detail || "5min", names = regs.map((r) => REGIONS[r]);
+    const period = args.from != null, whole = (d, end) => (isMonth(d) ? (end ? lastOfMonth(d) : `${d}-01`) : d);
+    const from = period ? whole(args.from, false) : args.date || today, to = period ? whole(args.to || args.from, true) : from;
+    if (from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    if (!period) longDay(from, now); else if (from > today || to < LONG_FIRST_DAY) longDay(from > today ? from : to, now);
+    const a = from < LONG_FIRST_DAY ? LONG_FIRST_DAY : from, b = to > today ? today : to, dates = Array.from({ length: daysBetween(a, b) + 1 }, (_, i) => addDays(a, i));
+    const defs = { raise: "services that lift the frequency when it falls: more power, or less use", lower: "services that bring it down when it rises",
+      regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
+      prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT + ". null: no price in AEMO's records. The 1 second services began on 9 October 2023, and AEMO's monthly records have their prices from 1 August 2024" };
+    if (detail !== "5min") {
+      const byDay = detail === "daily", quiet = { t: seen.t, gen: seen.gen, ctx: seen.ctx, now, push() {} };
+      // The newest day the yearly files hold: AEMO's full records are about two days behind.
+      const ends = b >= addDays(today, -40) ? (await Promise.all([+b.slice(0, 4) - 1, +b.slice(0, 4)].map((y) => read(env, `frequency/${regs[0]}/${y}.json`, quiet)))).flatMap((d) => (d ? [d.dates[d.dates.length - 1]] : [])) : [b];
+      const newest = ends.length ? ends[ends.length - 1] : null, mine = dates.filter((d) => newest && d <= newest);
+      if (!mine.length) throw new AskError(`No daily figures for ${a} yet: they come from AEMO's full records, about two days behind${newest ? ` (the newest day on hand is ${newest})` : ""}. Leave out detail for the 5-minute prices.`);
+      const roll = (list, label, name, all) => {
+        if (all) return { period: label, region: name, skip: true };   // each region has its own prices: there is none for the whole NEM
+        const average = [], highest = [];
+        for (const k of SERVICE_KEYS) {
+          let n = 0, total = 0, top = null;
+          for (const { doc, i } of list) { const held = doc.held[k][i]; if (held) { n += held; total += doc.average[k][i] * held; if (top == null || doc.highest[k][i] > top) top = doc.highest[k][i]; } }
+          average.push(n ? r2(total / n) : null); highest.push(r2(top));
+        }
+        return { period: label, region: name, days: list.length, average, highest };
+      };
+      const got = await yearlyRows(env, seen, { regs, dates: mine, byDay, page, rowsPerPage: FREQUENCY_ROWS_PER_PAGE, file: (r, y) => `frequency/${r}/${y}.json`, roll,
+        dayOf: (doc, i) => ({ date: doc.dates[i], doc, i }) });
+      const rows = got.rows.filter((x) => !x.skip);
+      if (!rows.length && got.pages === 1) throw new AskError(`AEMO's records on hand have no frequency service prices from ${a} to ${b}.`);
+      return {
+        answer: { regions: names, detail, from: a, to: mine[mine.length - 1], page, pages: got.pages, next_page: page < got.pages ? page + 1 : null, services: SERVICE_KEYS,
+          whole_period: got.whole && got.whole.filter((x) => !x.skip), ...(got.note ? { whole_period_note: got.note } : {}), rows_by: byDay ? "day" : "month", rows },
+        definitions: { ...PAGE_DEFS, ...defs, to: "last day of the whole answer: AEMO's full records are about two days behind, and the 5-minute detail has the days since", services: "the ten services, in the order of each row's figures",
+          period: "the day or month the row covers", days: "days with prices in the row; a day or month AEMO's records lack has no row", average: "each service's plain average 5-minute price over the row's prices on hand, $/MW for an hour, in the order of services; null where it has none. The 1 second services' prices are on hand only from 1 August 2024, so over a period from before then theirs cover fewer days than the others'",
+          highest: "each service's highest 5-minute price in the row", rows: "a row for each day or month and region on this page, by date then region", whole_period: "each region's figures over the whole period asked (the same on every page); null where it is too long to add up in one answer",
+          whole_period_note: "why the whole period isn't added up in this answer" },
+        page: `${SITE_URL}/#${regs[0]}`,
+      };
+    }
+    const all = dates.length * regs.length, pages = Math.ceil(all / FREQUENCY_DAYS_PER_PAGE);
+    checkPage(page, pages);
+    const mine = Array.from({ length: Math.min(FREQUENCY_DAYS_PER_PAGE, all - (page - 1) * FREQUENCY_DAYS_PER_PAGE) }, (_, i) => (page - 1) * FREQUENCY_DAYS_PER_PAGE + i).map((i) => [dates[Math.floor(i / regs.length)], regs[i % regs.length]]);
+    const docs = await Promise.all(mine.map(([d, r]) => frequencyDay(env, r, d, seen, now)));
+    const days = docs.map(({ prices, held }, n) => {
+      const [date, r] = mine[n];
+      if (!held.length) return { region: REGIONS[r], date, newest: null, average: null, highest: null, intervals: [] };
+      const vals = (k) => prices[k].filter((v) => v != null), each = (f) => Object.fromEntries(SERVICE_KEYS.map((k) => [k, vals(k).length ? f(vals(k)) : null]));
+      return { region: REGIONS[r], date, newest: ending(held[held.length - 1]), average: each((v) => r2(sum(v) / v.length)), highest: each((v) => r2(Math.max(...v))),
+        intervals: held.map((i) => [ending(i), ...SERVICE_KEYS.map((k) => r2(prices[k][i]))]) };
     });
-    if (!days.some((d) => d.intervals.length)) throw new AskError(`No frequency service prices on hand for ${date} yet.`);
+    if (!period && !days.some((d) => d.intervals.length)) throw new AskError(isRecent(from, now) ? `No frequency service prices on hand for ${from} yet.` : `AEMO's records on hand have no frequency service prices for ${from}.`);
     return {
-      answer: { regions: regs.map((r) => REGIONS[r]), date, so_far: date === nemToday(now), page, pages, next_page: page < pages ? page + 1 : null, columns: ["interval_ending", ...SERVICE_KEYS], days },
-      definitions: { columns: "what each number in a row of intervals is, in order: the time the 5 minutes ends, then each service's price",
-        prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT,
-        raise: "services that lift the frequency when it falls: more power, or less use", lower: "services that bring it down when it rises",
-        regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
-        average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held", note_on_revisions: FIRST_FIGURES },
-      page: `${SITE_URL}/#${mine[0]}`,
+      answer: { regions: names, ...(period ? { detail, from: a, to: b } : { date: from, so_far: from === today }), page, pages, next_page: page < pages ? page + 1 : null, columns: ["interval_ending", ...SERVICE_KEYS], days },
+      definitions: { ...(period ? PAGE_DEFS : {}), ...defs, columns: "what each number in a row of intervals is, in order: the time the 5 minutes ends, then each service's price",
+        average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held" },
+      page: `${SITE_URL}/#${mine[0][1]}`,
     };
   });
 
 export const LIMIT_ROWS_PER_PAGE = 600;   // binding limits a page holds (about 50 KB)
+// A day's binding limits: AEMO's full records of it (scripts/display/constraints.py) where they are on hand, else the figures as first published.
+async function limitsOf(env, date, seen, now) {
+  const full = date === nemToday(now) ? null : await read(env, `constraints/${date}.json`, seen), count = (d) => (d ? d.intervals.filter((x) => x && x.length).length : 0);
+  if (count(full) < PER_DAY && isRecent(date, now)) {
+    const first = await read(env, `live/limits/${date}.json`, seen);
+    if (count(first) > count(full)) { seen.first.add(date); return { doc: first, first: true }; }
+  }
+  // Where nothing was violated a row stops at what was dispatched, or before it where AEMO's records don't have it.
+  return { doc: full && { ...full, intervals: full.intervals.map((rows) => (rows && rows.length ? rows.map(([c, mv, limit = null, dispatched = null, over = 0]) => [c, mv, limit, dispatched, over]) : null)) }, first: false };
+}
 tool("network_limits", "Binding network limits",
-  "The limits that were binding in AEMO's dispatch in each 5-minute interval, a few minutes after it: on lines, interconnectors, groups of "
+  "The limits that were binding in AEMO's dispatch in each 5-minute interval of a day, from July 2009 to a few minutes ago: on lines, interconnectors, groups of "
   + "units and frequency services. Each has its marginal value (how much the cost of dispatch would change with one more MW of the limit), "
-  + `the limit, what was dispatched against it and how far it was exceeded, with AEMO's own words for it. ${RECENT_WORDS}; today so far by `
+  + "the limit, what was dispatched against it and how far it was broken, with AEMO's own words for it. A day at a time; today so far by "
   + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values.",
-  { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+  { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time), from 2009-07-01. Defaults to today so far." },
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
     constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
     detail: { type: "string", enum: ["5min", "constraints"], description: "Optional: 5min (the default) for every interval, or constraints for one row a constraint." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
-    const date = recentDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
+    if (args.date != null && !isDay(args.date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    const date = longDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
     if (f == null || t == null || t <= f) throw new AskError("Give start and end as HH:MM, NEM time, with start before end; for example 16:00 and 18:00.");
-    const d = await read(env, `live/limits/${date}.json`, seen);
-    if (!d) throw new AskError(`No binding limits on hand for ${date} yet.`);
+    const { doc: d, first } = await limitsOf(env, date, seen, now);
+    if (!d) throw new AskError(isRecent(date, now) ? `No binding limits on hand for ${date} yet.` : `AEMO's records on hand have no binding limits for ${date}.`);
     const words = String(args.constraint || "").trim().toLowerCase();
     const want = d.constraints.map((c) => !words || c.some((v) => String(v || "").toLowerCase().includes(words)));
     const held = [];
     d.intervals.forEach((rows, i) => { if (rows && i * 5 >= f && (i + 1) * 5 <= t) held.push([i, rows.filter(([c]) => want[c])]); });
-    const about = (c) => ({ description: d.constraints[c][1], limit_type: d.constraints[c][2], reason: d.constraints[c][3] });
+    const later = new Set(d.later_words || []), about = (c) => ({ description: d.constraints[c][1], limit_type: d.constraints[c][2], reason: d.constraints[c][3], ...(later.has(d.constraints[c][0]) ? { words_from_later: true } : {}) });
+    if (words && !want.some(Boolean)) throw new AskError(`No limit with "${String(args.constraint).trim().slice(0, 60)}" in its code or AEMO's description was binding ${date === nemToday(now) ? "today so far" : `on ${date}`}.`);
+    // A constraint AEMO changed during the day is in the file once for each version: one entry here, the last version's words and the others'.
+    const versions = new Map();
+    d.constraints.forEach(([code], c) => { if (!versions.has(code)) versions.set(code, []); versions.get(code).push(c); });
+    const aboutCode = (code) => { const v = versions.get(code), last = v[v.length - 1], others = [...new Set(v.map((c) => d.constraints[c][1]))].filter((x) => x && x !== d.constraints[last][1]); return { ...about(last), ...(others.length ? { other_words: others } : {}) }; };
     const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
-    const check = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { page, pages, next_page: page < pages ? page + 1 : null }; };
-    const defs = { constraint: "AEMO's code for the constraint equation", description: "AEMO's own words for it; null for one newer than the descriptions on hand", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
+    const check = (pages) => { checkPage(page, pages); return { page, pages, next_page: page < pages ? page + 1 : null }; };
+    const defs = { constraint: "AEMO's code for the constraint equation", description: `AEMO's own words for it${first ? "; null for one newer than the descriptions on hand" : ", from the version in force that day or the nearest one on hand; null where there are none"}`, words_from_later: "true where the version in force that day isn't in the records on hand, so its description, limit type and reason are a later version's", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
       marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
-      dispatched: "what was dispatched against it, in the same units", violated_by: "how far it was exceeded, 0 if it wasn't", intervals_held: "how many 5-minute intervals of the time asked for are on hand",
-      note_on_revisions: FIRST_FIGURES };
+      dispatched: `what was dispatched against it, in the same units${first ? "" : "; null where AEMO's records don't have it, as before November 2010"}`, other_words: "for a constraint AEMO changed during the day: its words for the other versions, which can name another figure; the limit in each row is the one that applied", violated_by: "how far the limit was broken: above zero, over a limit it had to stay under; below zero, short of one it had to reach; 0 if it wasn't",
+      intervals_held: `how many 5-minute intervals of the time asked for ${first ? "are on hand" : "have a binding limit on record; any others aren't listed"}` };
     const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
     if (args.detail === "constraints") {
       const sums = new Map();
-      for (const [i, rows] of held) for (const [c, mv, , , vio] of rows) { const x = sums.get(c) || { n: 0, sum: 0, top: 0, at: null, vio: 0 }; x.n += 1; x.sum += mv || 0; if (Math.abs(mv || 0) > Math.abs(x.top)) { x.top = mv; x.at = i; } if (vio) x.vio += 1; sums.set(c, x); }
-      const list = [...sums].sort((a, b) => b[1].n - a[1].n || (d.constraints[a[0]][0] < d.constraints[b[0]][0] ? -1 : 1)), per = 150, p = check(Math.max(1, Math.ceil(list.length / per)));
-      return { answer: { ...common, ...p, found: list.length, constraints: list.slice((page - 1) * per, page * per).map(([c, x]) => ({ constraint: d.constraints[c][0], ...about(c), intervals_binding: x.n, average_marginal_value: r2(x.sum / x.n),
+      for (const [i, rows] of held) for (const [c, mv, , , vio] of rows) { const code = d.constraints[c][0], x = sums.get(code) || { n: 0, sum: 0, top: 0, at: null, vio: 0 }; x.n += 1; x.sum += mv || 0; if (Math.abs(mv || 0) > Math.abs(x.top)) { x.top = mv; x.at = i; } if (vio) x.vio += 1; sums.set(code, x); }
+      const list = [...sums].sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)), per = 130, p = check(Math.max(1, Math.ceil(list.length / per)));
+      return { answer: { ...common, ...p, found: list.length, constraints: list.slice((page - 1) * per, page * per).map(([code, x]) => ({ constraint: code, ...aboutCode(code), intervals_binding: x.n, average_marginal_value: r2(x.sum / x.n),
         largest_marginal_value: x.top, largest_at: x.at == null ? null : ending(x.at), intervals_violated: x.vio })) },
-      definitions: { ...defs, intervals_binding: "5-minute intervals it was binding or exceeded, of those held", average_marginal_value: "over those intervals, $/MWh", largest_marginal_value: "furthest from zero, $/MWh", largest_at: "the end of that interval", intervals_violated: "intervals it was exceeded" }, ...NOTE };
+      definitions: { ...defs, intervals_binding: "5-minute intervals it was binding or broken, of those held", average_marginal_value: "over those intervals, $/MWh", largest_marginal_value: "furthest from zero, $/MWh", largest_at: "the end of that interval", intervals_violated: "intervals it was broken" }, ...NOTE };
     }
     const pagesOf = [[]];
     let n = 0;
     for (const x of held) { if (n && n + x[1].length > LIMIT_ROWS_PER_PAGE) { pagesOf.push([]); n = 0; } pagesOf[pagesOf.length - 1].push(x); n += x[1].length; }
-    const p = check(pagesOf.length), mine = pagesOf[page - 1], used = [...new Set(mine.flatMap(([, rows]) => rows.map(([c]) => c)))];
+    const p = check(pagesOf.length), mine = pagesOf[page - 1], used = [...new Set(mine.flatMap(([, rows]) => rows.map(([c]) => d.constraints[c][0])))];
     return { answer: { ...common, ...p, columns: ["constraint", "marginal_value", "limit", "dispatched", "violated_by"], intervals: mine.map(([i, rows]) => ({ interval_ending: ending(i), limits: rows.map(([c, ...rest]) => [d.constraints[c][0], ...rest]) })),
-      constraints: Object.fromEntries(used.map((c) => [d.constraints[c][0], about(c)])) },
+      constraints: Object.fromEntries(used.map((code) => [code, aboutCode(code)])) },
     definitions: { ...defs, columns: "what each value in a row of limits is, in order", intervals: "each 5-minute interval, the largest marginal value first", constraints: "AEMO's words for each constraint on this page" }, ...NOTE };
   });
 
@@ -2348,9 +2559,9 @@ tool("bid_stack", "A region's bid stack",
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   ["region"], async (env, args, seen) => {
     const reg = region(args.region);
-    let date = args.date;
-    if (!date) { const st = await read(env, "status.json", seen); date = st && st.latest_day; }
+    const wholeDay = await wholeBidDay(env, seen, args.date), date = args.date || wholeDay;
     if (!isDay(date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    notAllIn(date, wholeDay);
     const from = args.start == null ? 0 : clock(args.start), to = args.end == null ? 1440 : clock(args.end);
     if (from == null || to == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00.");
     if (to <= from) throw new AskError("end must be later than start.");

@@ -116,10 +116,10 @@
       <li><code>interconnector_flows</code>: flows for any period, one interconnector or all, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
       <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
-      <li><code>unit_output</code>: what any unit or station is putting out, every 5 minutes, a few minutes after each reading.</li>
+      <li><code>unit_output</code>: AEMO's measured output of any unit or station, every 5 minutes, from November 2010 to a few minutes ago; a row a day on request.</li>
       <li><code>batteries</code>: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market.</li>
-      <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, a few minutes after each interval.</li>
-      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, a few minutes after each interval.</li>
+      <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, from July 2009 to a few minutes ago; by day or month on request.</li>
+      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, from July 2009 to a few minutes ago.</li>
       <li><code>price_forecast</code>: AEMO's own forecast of price, demand and rooftop solar, every half hour for the next 16 to 40 hours, one region or all five.</li>
       <li><code>forecast_record</code>: AEMO's past forecasts of price and demand, 1 to 24 hours ahead, beside what happened, from December 2024.</li>
       <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each.</li>
@@ -161,6 +161,7 @@
     </ul>
     <h3 class="now-h2">Network limits</h3>
     <ul class="filelist">
+      <li><a href="/data/constraints/2026-12-20.json"><code>/data/constraints/&lt;day&gt;.json</code></a>: The network and system limits that were binding in each 5-minute interval of a day, with AEMO&#x27;s description of each.</li>
       <li><a href="/data/constraints/words.json"><code>/data/constraints/words.json</code></a>: AEMO&#x27;s words for each constraint that has bound lately.</li>
     </ul>
     <h3 class="now-h2">Emissions</h3>
@@ -221,6 +222,16 @@
       <li><a href="/data/record/curtailment.json"><code>/data/record/curtailment.json</code></a>: Wind and solar output curtailed, by region, year and month.</li>
       <li><a href="/data/ask/stations/2025.json"><code>/data/ask/stations/&lt;year&gt;.json</code></a>: Each station&#x27;s energy sent out in a year.</li>
       <li><a href="/data/ask/fleet.json"><code>/data/ask/fleet.json</code></a>: Each region&#x27;s wind and solar capacity over time.</li>
+    </ul>
+    <h3 class="now-h2">Each unit&#x27;s output</h3>
+    <ul class="filelist">
+      <li><a href="/data/units/output/sa/2026-11-18.json"><code>/data/units/output/&lt;region&gt;/&lt;date&gt;.json</code></a>: Every unit&#x27;s measured output on a past day, every 5 minutes, from AEMO&#x27;s records.</li>
+      <li><a href="/data/units/output/month/sa/2026-11.json"><code>/data/units/output/month/&lt;region&gt;/&lt;month&gt;.json</code></a>: Each unit&#x27;s output day by day for a month: MWh, highest and lowest reading.</li>
+    </ul>
+    <h3 class="now-h2">Prices</h3>
+    <ul class="filelist">
+      <li><a href="/data/frequency/sa/2026-11.json"><code>/data/frequency/&lt;region&gt;/&lt;month&gt;.json</code></a>: The prices of the ten frequency services, every 5 minutes of a month.</li>
+      <li><a href="/data/frequency/sa/2026.json"><code>/data/frequency/&lt;region&gt;/&lt;year&gt;.json</code></a>: The same by day.</li>
     </ul>
     <h3 class="now-h2">Records</h3>
     <ul class="filelist">
