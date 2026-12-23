@@ -135,6 +135,13 @@ FILES = [
     ("Held", "/data/ask/region/<region>/<year>.json", "/data/ask/region/sa/2025.json", "The question box's tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/link/<interconnector>/<year>.json", "/data/ask/link/v-sa/2025.json", "The question box's interconnector tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
+    # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
+    ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's highs and lows, with when each was set.", "–", "July 2009", DAILY, "small", False),
+    ("What's built", "/data/curtailed/<region>/<month>.json", "/data/curtailed/sa/2026-11.json", "Wind and solar farm output curtailed, every 5 minutes.", "–", "–", DAILY, "small", False),
+    ("Prices", "/data/dollars/cpi.json", "/data/dollars/cpi.json", "The consumer price index each quarter, to put past prices in today's dollars.", "–", "–", "Quarterly", "small", False),
+    ("Weather", "/data/weather/<region>/<year>.json", "/data/weather/sa/2026.json", "Temperature in each state's capital.", "–", "–", DAILY, "small", False),
+    ("Prices", "/data/forecasts/<region>/<month>.json", "/data/forecasts/sa/2026-11.json", "AEMO's forecasts of price and demand beside what happened.", "–", "–", MONTHLY, "small", False),
+    ("What's built", "/data/projects/nem.json", "/data/projects/nem.json", "Expected closures and new projects, from AEMO's list.", "–", "–", "When AEMO updates it", "small", False),
     ("What's on hand", "/data/audit/latest.json", "/data/audit/latest.json", "The latest automatic checks of these files.",
      "checks: coverage, balance, limits, nulls, agreement (each with pass and counts); pass", "19 December 2026", EACH_DAY, "10 KB", True),
     ("What's on hand", "/data/audit/<date>.json", "/data/audit/2026-12-18.json", "Each day's checks.", "as latest.json", "19 December 2026", EACH_DAY, "10 KB", True),
