@@ -113,7 +113,7 @@ export async function summary(env, start, end) {
 // that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
 // is left out of every one, and so is the development site's (env dev).
 // sourceMin: requests in an hour from one source. Ordinary downloads by AI services reach 600 to 12,000 an hour, so it is well above them.
-export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiUsd: 5 };
+export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiUsd: 5, tailMinutes: 30 };
 const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage";
 export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const hour = iso(now - 3600e3), week = iso(now - 7 * 86400e3), end = iso(now);
@@ -138,6 +138,21 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   // timer job. Each one is listed with its message on the usage page.
   const [x] = await all(env, "SELECT COUNT(*) AS n FROM requests WHERE ts >= ?1 AND outcome = 'exception' AND coalesce(env, '') <> 'dev'", hour);
   if (x && x.n > 0) out.push({ kind: "exceptions", text: `The data site's code failed ${x.n} time${x.n === 1 ? "" : "s"} in the last hour (an uncaught error, in answering a request or in a timer job). The usage page lists each one with its message.`, page: USAGE_PAGE });
+  // Runs Cloudflare cut off for too much processing or memory (cutoff.js logs them), ours included: the live site's on the live
+  // site, the development site's own on the development site. And on the live site, whether they are still being looked for: a run
+  // of the timers is noted every 5 minutes.
+  const dev = env.SITE_ENV === "dev" ? "dev" : "";
+  const [c] = await all(env, `SELECT COUNT(*) AS n, coalesce(SUM(route = 'cron'), 0) AS timers, coalesce(SUM(error LIKE 'exceededMemory%'), 0) AS memory, group_concat(DISTINCT tool) AS tools
+    FROM requests WHERE ts >= ?1 AND outcome = 'cut_off' AND coalesce(env, '') = ?2`, hour, dev);
+  if (c && c.n > 0) {
+    const what = c.memory === c.n ? "memory" : c.memory ? "processing or memory" : "processing", answers = c.n - c.timers;
+    const parts = [answers ? `${answers} answer${answers === 1 ? "" : "s"}${c.tools ? ` (AI connection: ${c.tools.split(",").join(", ")})` : ""}` : "", c.timers ? `${c.timers} timer run${c.timers === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+    out.push({ kind: "cut_off", text: `Cloudflare cut off ${parts} on the data site in the last hour, for using too much ${what}. Whoever asked got an error. The usage page lists each one.`, page: USAGE_PAGE });
+  } else if (!dev) {
+    const [s] = await all(env, "SELECT value FROM settings WHERE key = 'tail_seen'");
+    if (s && now - Date.parse(s.value) > L.tailMinutes * 60e3)
+      out.push({ kind: "cut_off", text: `Nothing has been heard for ${Math.round((now - Date.parse(s.value)) / 60e3)} minutes from the watch for runs Cloudflare cuts off (it runs on the development site, nemdata-dev), which hears from the live site's timers every 5 minutes. Either the timers have stopped or the watch has.`, page: USAGE_PAGE });
+  }
   const month = new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
   let usd = 0;
   try { const s = await all(env, "SELECT usd FROM ai_spend WHERE month = ?1", month); usd = s.length ? Number(s[0].usd || 0) : 0; } catch { usd = 0; }

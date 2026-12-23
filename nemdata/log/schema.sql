@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS requests (
   ai INTEGER,                    -- 1 if the AI was used
   env TEXT,                      -- "dev" for the development site's rows; empty for production
   test INTEGER,                  -- 1 when sent with the X-Nemdata-Test header (our own checks)
-  error TEXT                     -- outcome "exception": the error and where it was thrown (also timer jobs, route cron)
+  error TEXT                     -- outcome "exception": the error and where it was thrown (also timer jobs, route cron); outcome
+                                 -- "cut_off": a run Cloudflare ended for too much processing or memory (src/cutoff.js writes these)
 );
 -- Added 20 Dec 2026 to the live table with: ALTER TABLE requests ADD COLUMN error TEXT;
 -- Added 20 Dec 2026 to the live table with: ALTER TABLE requests ADD COLUMN test INTEGER;
@@ -38,7 +39,7 @@ CREATE TABLE IF NOT EXISTS daily_summary (day TEXT PRIMARY KEY, json TEXT NOT NU
 CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
 
 -- Settings kept out of the repository. alert_email_to: where alert emails go (src/alertmail.js), a verified destination
--- of the gencost2050.au Email Routing setup.
+-- of the gencost2050.au Email Routing setup. tail_seen: when the watch for runs cut off last heard from the live site's timers (src/cutoff.js).
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, added TEXT NOT NULL);
 -- Each alert email sent or tried (src/alertmail.js), for the hourly cap and the record.
 CREATE TABLE IF NOT EXISTS alert_emails (id INTEGER PRIMARY KEY, ts TEXT NOT NULL, env TEXT, state TEXT, kind TEXT, issue INTEGER, subject TEXT, ok INTEGER, error TEXT);
