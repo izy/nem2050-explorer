@@ -1,0 +1,136 @@
+{
+ "test": "C02",
+ "case": "high",
+ "scenario": "Ren70",
+ "test_file": {
+  "path": "data/assumptions/test-scenarios.json",
+  "sha256": "ae3d7a748117c09ffc1e141d49d2627440e346c1e4707564b25f8be2903a8268"
+ },
+ "test_file_blob": "f87eddecfd875a88c463534cb9f58a85eada4fea",
+ "model_commit": "4b67380e493ab68a821ce5005bc3c4553ce3b85b",
+ "inputs": {
+  "file": "DataUpLoad2050.gdx",
+  "sha256": "b339b5232aae8d39b609bb3910a3e1947779d5d7d7f1a1e3ddd56ce6badb6d9d",
+  "reader": "gdxdump from https://github.com/GAMS-dev/gdx at ed834e7e3829df7d38bf31394a0d70fc9463bb9f (MIT)"
+ },
+ "intent": {
+  "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium.",
+  "expected_cost": "either",
+  "rule": "adds an option and forces a build and makes something dearer: so either direction",
+  "kinds": [
+   "adding an option",
+   "forcing a build",
+   "cost scaling"
+  ],
+  "written": "2026-12-23"
+ },
+ "items": [
+  {
+   "kind": "build:forced",
+   "text": "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.594 to 1.56 of the data's",
+   "count": 3,
+   "inputs": [
+    "ElecConvCapExisting",
+    "FOAKProjCap",
+    "FOAKProjCapCost"
+   ]
+  },
+  {
+   "kind": "option:added",
+   "text": "large-scale nuclear and small modular nuclear allowed in 20 places",
+   "count": 20,
+   "inputs": [
+    "FuelAllowed_int"
+   ]
+  },
+  {
+   "kind": "cost:dearer",
+   "text": "capital cost of large-scale nuclear × 2.5",
+   "count": 1,
+   "inputs": [
+    "ElecConvCapCost"
+   ]
+  }
+ ],
+ "plain": [
+  "capital cost of large-scale nuclear × 2.5 [making something dearer]",
+  "large-scale nuclear and small modular nuclear allowed in 20 places [adding an option]",
+  "3 first-of-a-kind large-scale nuclear and small modular nuclear projects forced to build (2,600 MW in CNSW, CSA, SEV); their first-of-a-kind cost × 0.594 to 1.56 of the data's [forcing a build]"
+ ],
+ "kinds": [
+  "build:forced",
+  "cost:dearer",
+  "option:added"
+ ],
+ "structural": false,
+ "inputs_changed": {
+  "ElecConvCapCost": 1,
+  "ElecConvCapExisting": 3,
+  "FOAKProjCap": 3,
+  "FOAKProjCapCost": 3,
+  "FuelAllowed_int": 20
+ },
+ "model": {
+  "base": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14199494
+  },
+  "case": {
+   "rows": 4993628,
+   "cols": 3351210,
+   "nnz": 14287094
+  },
+  "columns_added": {},
+  "columns_removed": {},
+  "cost_changes": {
+   "ElecConvCap": {
+    "up": 15,
+    "down": 0
+   }
+  },
+  "lower_bound_changes": {},
+  "upper_bound_changes": {},
+  "objective_constant": {
+   "base": 0.0,
+   "case": 7036141.27199186
+  },
+  "rows_added": {},
+  "rows_removed": {},
+  "rhs_changes": {
+   "ConMaxFuelElecProd": {
+    "up": 13140,
+    "down": 0
+   },
+   "ConMinFuelElecProd": {
+    "up": 0,
+    "down": 13140
+   },
+   "ConMaxAnnFuelElecProd": {
+    "up": 3,
+    "down": 0
+   },
+   "ConReserveMargin": {
+    "up": 3,
+    "down": 0
+   }
+  },
+  "coefficient_changes": {
+   "rows": {
+    "ConMaxFuelElecProd": 87600
+   },
+   "entries": 87600
+  },
+  "periods": {
+   "base": 4380,
+   "case": 4380
+  },
+  "objective_scale": 1000.0
+ },
+ "model_plain": [
+  "costs changed: generating capacity 15 up",
+  "right-hand sides changed: annual capacity factor limits 3 up, hourly output limits 13,140 up, hourly minimum output rows 13,140 down, reserve margins 3 up",
+  "87,600 coefficients changed, in hourly output limits (87,600 rows)",
+  "fixed cost in the objective 0 → 7,036 $m a year"
+ ]
+}
