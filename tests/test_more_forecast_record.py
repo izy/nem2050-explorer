@@ -252,9 +252,10 @@ def made_up(month):
 class Tool(unittest.TestCase):
     ASKS = [dict(region="SA", **{"from": "2026-11-30"}), dict(region="SA", ahead=4, **{"from": "2026-11-29", "to": "2026-12-25"}), {"from": "2025-12", "to": "2026-11"}, {"from": "2025-12", "to": "2026-11", "page": 228},
             dict(region="SA", detail="monthly", **{"from": "2025-12-10", "to": "2026-02-03"}), {"from": "2025-12", "to": "2026-11", "detail": "by_hour"}, {"from": "2025-12", "to": "2026-11", "detail": "by_hour", "page": 2},
-            {"from": "2025-12", "to": "2026-11", "detail": "daily"}, dict(region="SA,NSW", ahead=24, detail="daily", **{"from": "2026-01-01", "to": "2026-01-02"}), dict(region="SA", **{"from": "2024-01", "to": "2025-12"}),
-            {"from": "2026-11", "detail": "by_hour"}, dict(ahead=1, **{"from": "2026-11"}), {"from": "2025-12", "to": "2026-11", "detail": "monthly"}]
-    BAD = [{}, {"from": "2026-12"}, {"from": "2025-11-30"}, {"from": "last week"}, {"from": "2026-11", "region": "WA"}, {"from": "2026-11", "ahead": 2}, {"from": "2026-11", "page": 20}, {"from": "2026-11", "to": "2026-10"},
+            {"from": "2025-12", "to": "2026-11", "detail": "daily"}, dict(region="SA,NSW", ahead=24, detail="daily", **{"from": "2026-01-01", "to": "2026-01-02"}), dict(region="SA", **{"from": "2024-01", "to": "2024-12"}),
+            {"from": "2026-11", "detail": "by_hour"}, dict(ahead=1, **{"from": "2026-11"}), {"from": "2025-12", "to": "2026-11", "detail": "monthly"},
+            dict(region="SA", detail="monthly", compare="same_half_hours", **{"from": "2025-12", "to": "2026-11"}), {"from": "2024-12", "to": "2026-11", "detail": "by_hour", "page": 5}]
+    BAD = [{}, {"from": "2026-12"}, {"from": "2024-11-30"}, {"from": "last week"}, {"from": "2026-11", "compare": "same_half_hours"}, {"from": "2026-11", "region": "WA"}, {"from": "2026-11", "ahead": 2}, {"from": "2026-11", "page": 20}, {"from": "2026-11", "to": "2026-10"},
            {"from": "2025-12", "to": "2026-11", "detail": "monthly", "page": 3}]
 
     @classmethod
@@ -262,7 +263,8 @@ class Tool(unittest.TestCase):
         cls.docs = {m: made_up(m) for m in F.month_range("2025-12..2026-11")}
         gone = cls.docs["2026-10"]["price"]["actual"]
         gone[48:96] = [None] * 48   # 2 October
-        objects = {"status.json": {"latest_day": "2026-12-22"}, "version.json": {"version": "1"}, **{f"forecasts/sa/{m}.json": d for m, d in cls.docs.items()}}
+        first = {"forecasts/sa/2024-12.json": cls.docs["2025-12"], **{f"forecasts/sa/{m}.json": cls.docs[F.shift(m, 12)] for m in F.month_range("2025-01..2025-11")}}
+        objects = {**first, "status.json": {"latest_day": "2026-12-22"}, "version.json": {"version": "1"}, **{f"forecasts/sa/{m}.json": d for m, d in cls.docs.items()}}
         with tempfile.TemporaryDirectory() as t:
             js, a, b = Path(t) / "t.mjs", Path(t) / "a.json", Path(t) / "b.json"
             js.write_text(JS.replace("@/", f"{(ROOT / 'nemdata/src').as_uri()}/"))
@@ -344,7 +346,20 @@ class Tool(unittest.TestCase):
 
     def test_before_the_figures_start(self):
         a = self.r[9]["body"]["answer"]
-        self.assertEqual((a["from"], a["to"]), ("2025-12-01", "2025-12-31"))
+        self.assertEqual((a["from"], a["to"]), ("2024-12-01", "2024-12-31"))
+
+    def test_the_same_half_hours_at_every_distance(self):
+        a, defs = self.r[13]["body"]["answer"], self.r[13]["body"]["definitions"]
+        every = lambda m, i: all(self.docs[m][k]["forecast"][h][i] is not None for k in ("price", "demand") for h in HOURS)  # noqa: E731
+        self.assertEqual((a["compare"], len({r[2] for r in a["whole_period"]})), ("same_half_hours", 1), "one count of half hours for all four")
+        for row in a["whole_period"]:
+            self.same(row[1:], self.worked_out(row[1], every))
+        self.assertLess(a["whole_period"][0][2], self.r[12]["body"]["answer"]["whole_period"][8][2])
+        self.assertIn("4 am to 12:30 pm", defs["half_hours"])
+
+    def test_two_years(self):
+        a = self.r[14]["body"]["answer"]
+        self.assertEqual((a["from"], a["pages"], {r[0] for r in a["rows"]}, len(a["rows"])), ("2024-12-01", 5, {"Victoria"}, 96))
 
     def test_what_it_refuses(self):
         for args, x in zip(self.BAD, self.r[len(self.ASKS):]):

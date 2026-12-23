@@ -87,7 +87,7 @@ export const RELEASES = [
   ["1.23.1", "2026-12-23", "price_forecast: the note on each answer says it's AEMO's forecast, not what happened"],
   ["1.24.0", "2026-12-23", "Six new tools. price_spike_detail: what else AEMO recorded around a region's high prices (demand, output by fuel, flows, network limits, who set the price, rebids), an hour before, at the highest price and an hour after. emissions_of_power_used: each region's estimated emissions with imports counted and exports left out. fuel_types: output with black and brown coal apart, gas by the kind of plant, and diesel on its own. batteries: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market. bid_changes: what changed in the final bids between two days. model_2050: the average cost and electricity mix of a 2050 grid with any of the Try it page's settings changed"],
   ["1.25.0", "2026-12-23", "Three new tools. curtailment: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014. prices_in_todays_dollars: past prices adjusted for inflation, by year, quarter or month, from July 2009. projects_and_closures: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists of 30 October 2026. Shorter answers on request: start and end times of day on prices, day_on_the_grid, fuel_mix, unit_bids, unit_output and who_set_the_price, with totals and averages worked out for that part; several regions at once on who_set_the_price; company, fuel, min_price and max_price on bid_stack. Answers without them are unchanged"],
-  ["1.26.0", "2026-12-23", "records: each region's highs and lows, and the whole NEM's, with when each was set, the one before it and how often it was broken. forecast_record: AEMO's past forecasts of price and demand, 1, 4, 12 and 24 hours ahead, beside what happened, from December 2025. rebids: every trading day from 1 July 2009, except 20 October 2025 and 1 to 21 December 2026. For days before 22 December 2026 each offer is a row, with its time, reason and band prices; what it changed is on hand for most days to May 2016 and a few months since"],
+  ["1.26.0", "2026-12-23", "records: each region's highs and lows, and the whole NEM's, with when each was set, the one before it and how often it was broken. forecast_record: AEMO's past forecasts of price and demand, 1, 4, 12 and 24 hours ahead, beside what happened, from December 2024. rebids: every trading day from 1 July 2009, except 20 October 2025 and 1 to 21 December 2026. For days before 22 December 2026 each offer is a row, with its time, reason and band prices; what it changed is on hand for most days to May 2016 and a few months since"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1967,7 +1967,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
     const NOTE = { words: "This shows what each company lodged and the reason it stated, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/bids` };
     const defs = { trading_day: "4 am to 4 am, NEM time", lodged: "when AEMO received it, NEM time", kind: "daily: an offer for the trading day as a whole; rebid: a change to it", reason: "the reason the company stated to AEMO, in its own words; null where it gave none",
       category: `the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`, event_time: "as the company gave it", aware_time: "when the company said it became aware, as given", decision_time: "when the company said it decided, as given",
-      also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors" };
+      also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors; for days before 22 December 2026, those of the unit's last offer for the day" };
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
     const COMPARED_PAST = "An offer is compared with the unit's offer before it for the same trading day, over the whole day, intervals already past when it was lodged included";
     const pageOf = (found, pages) => { checkPage(page, pages); return { found, page, pages, next_page: page < pages ? page + 1 : null }; };
@@ -1979,7 +1979,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
       const units = await read(env, "bids/units.json", seen), sl = args.unit.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), info = units && units.units[sl];
       if (!info) throw new AskError(`No unit "${args.unit}". Use search to find a unit's code.`);
       own = { info, f: past ? null : await read(env, `rebids/unit/${sl}/${day}.json`, seen) };
-      if (!past && !own.f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}.`);
+      if (!past && !own.f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}. An earlier offer can stay in force: unit_bids has the unit's final bid for the day, if it had one.`);
     }
     if (own && own.f) {
       const { info, f } = own;
@@ -2000,9 +2000,10 @@ tool("rebids", "Every bid and rebid lodged for a day",
     // Only the page asked for is built: the offers that match are found in each region's file without parsing them (src/rebidrows.js).
     const regs = own ? [RID[own.info.region]] : regionList(args.region), docs = (await Promise.all(regs.map((r) => read(env, `rebids/region/${r}/${day}.json`, seen, openRows)))).filter(Boolean);
     const words = String(args.company || "").trim().toLowerCase(), code = own ? own.info.duid : String(args.unit || "").toUpperCase();
-    if (past && !docs.length) throw new AskError(`No rebids on hand for the trading day of ${day}.`);
-    if (own && !docs.some((d) => d.units[code])) throw new AskError(`${code} lodged no offers for the trading day of ${day}.`);
-    const said = past ? { ...NOTE, note: [PAST_REBIDS_NOTE, ...new Set(docs.map((d) => d.note).filter(Boolean))].join(" ") } : NOTE;
+    if (past && !docs.length) throw new AskError(`No rebids on hand for the trading day of ${day}${day === "2025-10-20" ? ": the one day missing between July 2009 and November 2026" : ""}.`);
+    const notRead = past && !own ? regs.filter((r) => !docs.some((d) => RID[d.region] === r)).map((r) => REGIONS[r]) : [];
+    if (own && !docs.some((d) => d.units[code])) throw new AskError(`${code} lodged no offers for the trading day of ${day}. An earlier offer can stay in force: unit_bids has the unit's final bid for the day, if it had one.`);
+    const said = past ? { ...NOTE, note: [PAST_REBIDS_NOTE, ...new Set(docs.map((d) => d.note).filter(Boolean)), ...(notRead.length ? [`Not on hand just now: ${notRead.join(", ")}.`] : [])].join(" ") } : NOTE;
     const about = (d, k) => { const u = d.units[k]; return { station: u.station, company: u.company, region: REGIONS[RID[d.region]] || d.region, fuel: u.fuel }; };
     const lists = docs.map((d) => {
       const units = words || code ? new Set(Object.keys(d.units).filter((k) => (!words || [d.units[k].company, d.units[k].station].some((v) => String(v || "").toLowerCase().includes(words))) && (!code || k === code))) : null;
