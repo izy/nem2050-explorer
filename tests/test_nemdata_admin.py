@@ -75,6 +75,7 @@ const out = {
   tampered: await get("/admin/usage", (() => { const [h, p, s] = good.split("."); return [h, b64({ ...JSON.parse(Buffer.from(p, "base64url")), email: "owner@example.com", aud: ["aud-tag"], extra: 1 }), s].join("."); })()),
   root: await get("/admin", good),
   page: await get("/admin/usage?from=2026-12-13&to=2026-12-19", good),
+  opened: await get("/admin/usage", good), nemToday: new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10),
   csv: await get("/admin/usage.csv?section=questions&from=2026-12-13&to=2026-12-19", good),
   csvAddresses: await get("/admin/usage.csv?section=addresses&from=2026-12-13&to=2026-12-19", good),
   badSection: await get("/admin/usage.csv?section=everything", good),
@@ -130,6 +131,11 @@ class Admin(unittest.TestCase):
             self.assertEqual(self.r[k]["status"], want, k)
             if want == 403:
                 self.assertNotIn("Busiest", self.r[k]["body"], k)
+
+    def test_opens_on_today(self):
+        day = self.r["nemToday"]
+        self.assertEqual(self.r["opened"]["status"], 200)
+        self.assertIn(f"By range: {day} to {day} (NEM time)", self.r["opened"]["body"])
 
     def test_the_page(self):
         p = self.r["page"]
