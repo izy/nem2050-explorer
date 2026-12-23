@@ -3,11 +3,11 @@
 // price, demand and net imports. Under it, "Today so far" draws the chosen region's readings since
 // midnight (/data/live/day/<region>/<date>.json) with the shared day chart, opening on the latest.
 // Asks again every minute. Numbers are blanked, with "AEMO data delayed", whenever the Worker says so, a
-// fetch fails, or the figures grow older than 10 minutes (price and demand) or 25 (the mix) while the
+// fetch fails, or the figures grow older than 20 minutes (price and demand) or 25 (the mix) while the
 // page is open. The section stays hidden until the panel has figures. No other site is contacted.
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
-  const LIMITS = { price_demand: 10, mix: 25 };
+  const LIMITS = { price_demand: 20, mix: 25 };
   const $ = (id) => document.getElementById(id);
   let data = null, region = "nsw", got = 0, today = null, shown = "";
 
