@@ -50,7 +50,12 @@
 </header>
 <!-- /shared header -->
   <div class="wrap hero-band">
+    <div class="hero-col">
     <h1 id="tagline">What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?</h1>
+    <p class="everyday">About <strong data-fill="base-cents">…</strong> a kWh at CSIRO's answer, covering power stations, wind and solar farms, storage, fuel and new transmission lines; a household bill also pays for the existing network, poles and wires to homes, retailers and other charges, which aren't counted here.</p>
+    <p class="hero-links"><a class="button" href="#assumptions">What moves the answer</a> <a class="button button-alt" href="sliders.html">Try your own settings</a> <a class="button button-alt" href="sliders.html#ask">Ask in your own words</a></p>
+    </div>
+    <div class="hero-col">
     <div class="answer" id="answer">
       <p class="answer-row"><span class="answer-k">CSIRO's answer (2026-27 draft)</span> <span class="hero-value" data-fill="base-cost">…</span> <span class="hero-unit">per MWh in 2026 dollars, for a grid with 70% renewables. It's the lowest cost its model finds with the limits and assumptions it was given. Change them and the number moves, up or down.</span></p>
       <p class="answer-row" id="answer-rw"><span class="answer-k">With real-world figures swapped in</span> <span class="answer-value" id="answer-rw-v" aria-live="polite">being worked out</span> <span class="hero-unit" id="answer-rw-unit"></span></p>
@@ -63,10 +68,9 @@
         <p id="combined-weather" hidden></p>
       </details>
     </div>
-    <p class="everyday">About <strong data-fill="base-cents">…</strong> a kWh at CSIRO's answer, covering power stations, wind and solar farms, storage, fuel and new transmission lines; a household bill also pays for the existing network, poles and wires to homes, retailers and other charges, which aren't counted here.</p>
-    <p class="hero-links"><a class="button" href="#assumptions">What moves the answer</a> <a class="button button-alt" href="sliders.html">Try your own settings</a> <a class="button button-alt" href="sliders.html#ask">Ask in your own words</a></p>
     <p class="trust"><strong>How it's checked:</strong> our copy of CSIRO's model <a href="https://github.com/izy/nem2050-explorer/tree/main/data/results/thirteen-mixes">matches its published results for all thirteen mixes</a> (46 checks on each, cost within 0.1% on every one), and every result shown here is <a href="#about">checked</a>. The code, inputs and results are open in <a class="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
     <p class="notice" id="notice" hidden></p>
+    </div>
   </div>
 </div>
 
