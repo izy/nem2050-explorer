@@ -31,8 +31,8 @@ export const REGIONS = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1:
 export const GROUPS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
 export const HANDOVER = { dispatch: "_collect/latest-dispatch.zip", scada: "_collect/latest-scada.zip", fill: "_collect/latest-fill.zip" };
 export const NAMES = { dispatch: "_collect/names-dispatch.json", scada: "_collect/names-scada.json" };
-export const LIMITS = { price_demand: 10, mix: 25 };  // minutes behind before "AEMO data delayed"; the mix
-// is read every 10 minutes from a file chosen at the run before, so it is normally up to about 23 minutes behind
+export const LIMITS = { price_demand: 20, mix: 25 };  // minutes behind (from the start of the 5 minutes) before "AEMO data
+// delayed". A new price file is a few minutes late 10 to 20 times a day, and the last figures stand till then, with their time. The mix is read every 10 minutes from a file chosen at the run before, so it is normally up to about 23 minutes behind
 const REFUSED = new Set([401, 403, 429]);
 const FIRST_PAUSE = 30, LONGEST_PAUSE = 12 * 60;  // minutes
 const TIMEOUT_MS = 15000;
