@@ -40,7 +40,7 @@ CHANGELOG = [
     ("2026-12-23", "1.15.0", "Added /data/rebids/unit/<unit>/<date>.json and /data/rebids/region/<region>/<date>.json: every offer and rebid lodged for a trading day, with when it was lodged, the company's stated reason, the band prices and what it changed, from the trading day of 22 December 2026; and /data/rebids/index.json, the trading days on hand."),
     ("2026-12-23", "1.16.0", "Added /data/live/forecast/<region>.json: AEMO's newest forecast of a region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours."),
     ("2026-12-23", "1.17.0", "Added /data/curtailed/<region>/<month>.json and <year>.json: wind and solar farm output curtailed, every 5 minutes and each day, from June 2014; /data/dollars/cpi.json: the consumer price index each quarter; and /data/projects/nem.json: expected closures and new projects, from AEMO's lists. Registered capacity in /data/record, /data/ask/fleet.json and /data/bids/stats is now each unit's own as AEMO registers it: before, some units were counted twice (Sapphire Wind Farm as 540 MW, now 270 MW)."),
-    ("2026-12-23", "1.18.0", "Added /data/records/<region>.json: each state's highs and lows; /data/forecasts/<region>/<month>.json: AEMO's past forecasts of price and demand beside what happened, from December 2025; and /data/rebids/region/<region>/<date>.json for every trading day from 1 July 2009 to 30 November 2026 (those days have no MW by band for each interval, and no file for each unit)."),
+    ("2026-12-23", "1.18.0", "Added /data/records/<region>.json: each state's highs and lows; /data/forecasts/<region>/<month>.json: AEMO's past forecasts of price and demand beside what happened, from December 2024; and /data/rebids/region/<region>/<date>.json for every trading day from 1 July 2009 to 30 November 2026 (those days have no MW by band for each interval, and no file for each unit)."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -149,7 +149,7 @@ FILES = [
      "quarters, index (September month 2025 = 100), newest_quarter, read_from", "2009-Q3", "Quarterly", "2 KB", True),
     ("Weather", "/data/weather/<region>/<year>.json", "/data/weather/sa/2026.json", "Temperature in each state's capital.", "–", "–", DAILY, "small", False),
     ("Prices", "/data/forecasts/<region>/<month>.json", "/data/forecasts/sa/2026-10.json", "AEMO's forecasts of price and demand for each half hour, made 1, 4, 12 and 24 hours ahead, beside what happened.",
-     "first_interval_end, half_hours, hours_ahead; price and demand: actual and forecast (a list for each distance ahead)", "December 2025", MONTHLY, "100 KB", True),
+     "first_interval_end, half_hours, hours_ahead; price and demand: actual and forecast (a list for each distance ahead)", "December 2024", MONTHLY, "100 KB", True),
     ("What's built", "/data/projects/nem.json", "/data/projects/nem.json", "Expected closures and new projects, one row a generating unit, from AEMO's lists.",
      "published (each list's date); columns; units (region, station, unit, duid, technology, mw, mwh, status, full_use_date, closure_year, closure_date, owner); differences (where the two lists disagree)", "30 October 2026",
      "When AEMO updates it, about every three months", "340 KB", True),
