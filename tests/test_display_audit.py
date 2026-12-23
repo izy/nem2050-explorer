@@ -71,6 +71,8 @@ class Audit(unittest.TestCase):
             for m in ("2026-10", "2026-11"):
                 put(f"setters/day/sa/{m}.json", {"days": {f"{m}-{d:02d}": "02" * 280 + "--" * 5 + "00" * 3 for d in range(1, 31)}})
                 put(f"setters/units/sa/{m}.json", {"days": {}})
+            put("setters/index.json", {"newest": "2026-11"})
+            put("setters/day/sa/2026-12.json", {"days": {"2026-12-01": "02" * 48 + "--" * 240}})   # the last trading day's end: not a month to ask about
             asked = []
 
             def ask(url, tool, q, n=283):
