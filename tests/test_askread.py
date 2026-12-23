@@ -178,7 +178,7 @@ class AskReader(unittest.TestCase):
         # The same readings as the page's own rules: allowed isn't built, no premium, and the first plants together.
         self.assertIn("allowed isn't built, so nuclear allowed, legal or its ban lifted is nuclear allowed", a["system"])
         self.assertIn('low (nuclear built, no extra cost for being first: "no premium", "not at a premium")', a["system"])
-        self.assertIn("also one plant, or any number of them", a["system"])
+        self.assertIn("Nuclear built, whether one plant or several, is nuclear csiro unless", a["system"])
         self.assertNotIn("the ban lifted is nuclear csiro", a["system"])
         self.assertEqual(a["user"], "borrowing at five percent")
         self.assertEqual(a["schema"]["type"], "json_schema")
