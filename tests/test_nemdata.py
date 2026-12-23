@@ -155,7 +155,7 @@ class Pages(unittest.TestCase):
         site_css = (ROOT / "site" / "assets" / "style.css").read_text(encoding="utf-8")
         row = re.search(r"@media \(min-width: 1180px\) and \(max-width: 1499px\) \{.*?\n\}", css, re.S)[0]
         self.assertIn(row, site_css)
-        self.assertIn("min-width: 66px; min-height: 44px;", row)
+        self.assertIn("min-height: 44px; padding: 0 9px;", row)
         self.assertIn(".menu-js .site-nav.open a { display: block; min-height: 44px;", css, "links a thumb can hit")
         self.assertIn(".menu-button { display: none; align-items: center; gap: 10px; min-height: 44px;", css)
 
