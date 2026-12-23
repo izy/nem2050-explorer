@@ -44,7 +44,8 @@ def make(root: str) -> None:
                                   one("SOLAR1", "40.0", "40.0", "20.0", 1, "i = 0"), one("OLDWIND", "NULL::DOUBLE", "20.0", "0.0"), one("COAL1", "NULL::DOUBLE", "300.0", "300.0")]),
               "DISPATCHLOAD", f"month={m}")
         write(f"""SELECT t AS SETTLEMENTDATE, r AS REGIONID, 0 AS INTERVENTION, CASE r WHEN 'SA1' THEN 60.0 ELSE 0.0 END AS SS_WIND_UIGF, CASE r WHEN 'NSW1' THEN 40.0 ELSE 0.0 END AS SS_SOLAR_UIGF,
-                         CASE r WHEN 'SA1' THEN CASE WHEN i % 288 < 144 THEN 30.0 ELSE 60.0 END ELSE 0.0 END AS SS_WIND_CLEAREDMW, CASE r WHEN 'NSW1' THEN 40.0 ELSE 0.0 END AS SS_SOLAR_CLEAREDMW, {late}
+                         CASE r WHEN 'SA1' THEN CASE WHEN i % 288 < 144 THEN 30.0 ELSE 60.0 END ELSE 0.0 END AS SS_WIND_CLEAREDMW, CASE r WHEN 'NSW1' THEN 40.0 ELSE 0.0 END AS SS_SOLAR_CLEAREDMW,
+                         SS_WIND_UIGF + SS_SOLAR_UIGF AS UIGF, SS_WIND_CLEAREDMW + SS_SOLAR_CLEAREDMW - 5 AS SEMISCHEDULE_CLEAREDMW, {late}
                   FROM {t}, (VALUES ('SA1'), ('NSW1')) x(r)""", "DISPATCHREGIONSUM", f"month={m}")
 
 
@@ -97,6 +98,7 @@ class Curtailed(unittest.TestCase):
         a, b = (json.loads(x) for x in said.getvalue().splitlines() if x.startswith("{"))
         self.assertEqual((a["unit_columns"]["UIGF"], b["unit_columns"]["UIGF"]), (False, True))
         self.assertEqual((a["agree"]["targets"], a["agree"]["availability"], a["agree"]["forecast"]), ("99.99%", "none held", "100.00%"), "one interval was run twice")
+        self.assertEqual([a["agree"][f"wind_and_solar_{k}"] for k in ("targets", "forecast", "above_forecast")], ["0.00%", "100.00%", "0.00%"], "the targets were made 5 MW out")
         self.assertEqual((a["wind_solar_units_not_semi_scheduled"], a["state_columns"]["SS_WIND_AVAILABILITY"]), (1, "no column"))
         self.assertIn("agrees with AEMO's state totals", self.log.getvalue())
 
