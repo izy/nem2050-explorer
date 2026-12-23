@@ -8224,19 +8224,23 @@
   "average_cost": 129.59,
   "case": "C11:real_world_2011",
   "change_pct": 1.72,
+  "middle": "In a middle year's weather, the same swap takes $123.8 to $126.0.",
   "run": "data/results/batch-combined-net/results.json#C11/real_world_2011",
   "status": "worked_out",
-  "weather": "Another year's weather lowers the cost. On its own, every other year on record, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. With the real-world figures swapped in as well, it's $126.0 per MWh in 2012's weather and $121.2 per MWh in 2019's, the cheapest.",
+  "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. In 2019's, the cheapest, the same swap takes $120.5 to $121.2.",
+  "what": "The 70% grid's cost with seven assumptions that differ from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used and the dearest of the 15 years tested, 2011 to 2025, so it compares like for like with CSIRO's answer. In 2012's weather, the middle of the 15, the same swap takes $123.8 to $126.0. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
   "why": "Dearer transmission (+5.6% on its own) is almost entirely offset by paying for it at 4% a year (−2.9%) and by plants lasting as long as they actually do (−2.0%). Holding wind to its recent pace (+1.5%), gas power to its 2022 level (+0.8%) and output lost to network limits inside regions (+0.9%) push the cost up on their own. Together the changes interact, and move the cost by +1.7%, less than their separate effects add up to.",
   "years": {
    "2012": {
-    "average_cost": 126.05,
+    "average_cost": 126.046,
+    "before": 123.802,
     "case": "C11:real_world_2012",
     "change_pct": -1.063,
     "run": "data/results/batch-review-fixes/results.json#C11/real_world_2012"
    },
    "2019": {
-    "average_cost": 121.24,
+    "average_cost": 121.235,
+    "before": 120.518,
     "case": "C11:real_world_2019",
     "change_pct": -4.839,
     "run": "data/results/batch-review-fixes/results.json#C11/real_world_2019"
@@ -9078,11 +9082,12 @@
     ],
     "included_lead": "What's set to the record",
     "lead": "With real-world figures, all at once",
+    "middle": "In a middle year's weather, the same swap takes {before} to {after}.",
     "middle_year": "2012",
     "pending": "being worked out",
-    "weather": "Another year's weather lowers the cost. On its own, every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011.",
-    "what": "The 70% grid's cost with every measured assumption that differs from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used, so it compares like for like with CSIRO's answer; the second is in 2012's, the middle of the 15 years on record. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
-    "where": "in 2011's weather, the dearest year on record and the one CSIRO used",
+    "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011.",
+    "what": "The 70% grid's cost with seven assumptions that differ from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used and the dearest of the 15 years tested, 2011 to 2025, so it compares like for like with CSIRO's answer. In 2012's weather, the middle of the 15, the same swap takes {before} to {after}. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
+    "where": "in 2011's weather, the year CSIRO used and the dearest of the 15 tested",
     "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}), gas power to its 2022 level ({C13/supply_cap}) and output lost to network limits inside regions ({C10/network_record}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
     "years": {
      "2012": {
@@ -9094,7 +9099,7 @@
       "result": "data/results/batch-review-fixes/results.json"
      }
     },
-    "years_words": "With the real-world figures swapped in as well, it's {middle} in {middle_year}'s weather and {low} in {low_year}'s, the cheapest."
+    "years_words": "In {low_year}'s, the cheapest, the same swap takes {before} to {after}."
    }
   }
  }

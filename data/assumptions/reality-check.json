@@ -1133,7 +1133,7 @@
      "primary": true
     }
    ],
-   "record_summary": "2011 is a real year from the record, the costliest of the 15 for this system.",
+   "record_summary": "2011 is a real year from the record, the dearest of the 15 years tested, 2011 to 2025.",
    "verdict": "in_line",
    "position": "costly end: the worst of 15 observed years",
    "verdict_text": "In line with the record's worst year. A real grid has to cope with years like 2011, so it is a cautious planning choice; a grid worked out for a typical year's weather would cost less.",
@@ -1165,7 +1165,7 @@
    },
    "confidence": "firm",
    "card": {
-    "record_line": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but a grid worked out for any of the other 14 years' weather would cost 0.7% to 5.4% less.",
+    "record_line": "CSIRO uses the weather of 2011, the dearest of the 15 years tested, 2011 to 2025. A grid has to cope with years like it, but a grid worked out for any of the other 14 years' weather would cost 0.7% to 5.4% less.",
     "sources": [
      {
       "name": "CSIRO's own weather and demand data, 2011 to 2025",

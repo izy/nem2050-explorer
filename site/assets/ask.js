@@ -46,7 +46,7 @@
     firstPlants: (a, b, c) => `First large plant ${a}, second ${b}, small reactor ${c} per kW, grid connection included.`,
     sureUnknown: "How sure: how close the estimate gets is still being checked.",
     again: "Ask something else",
-    moved: "You've moved the sliders since; the answer beside them is for their settings now.",
+    moved: "You've changed the settings since; the answer beside the sliders is for the settings now.",
     reply: {
       empty: "Type what you'd like to change, for example a discount rate, a gas price or a carbon price.",
       unread: "We couldn't read that.",
@@ -60,9 +60,10 @@
       coal: "Keeping coal plants open longer isn't tested yet. The nearest slider is how long power plants are paid off over (every life 5 or 10 years longer, or real-world lives): it spreads what new plants cost over more years, and doesn't keep old coal running.",
       untested: "The explorer doesn't test that yet. The reality check lists the arguments its tests don't cover yet, two from each side.",
       untestedLink: "See what isn't covered yet",
+      allowed: (base) => `Allowed but not required, our model builds no nuclear at CSIRO's costs, so the number stays at ${base}. To see what the first plants would cost, choose one of the “Built” options on the sliders, or ask “build nuclear”.`,
       nonuclear: "Nuclear power is banned in Australia, and CSIRO's settings already leave it out. That's where the sliders start.",
       nocarbon: "CSIRO's settings have no carbon price: they hold fossil fuels to 30% of power instead. That's where the sliders start.",
-      weather: "CSIRO's year, 2011, is already the costliest of the 15 weather years in our runs. The weather slider's Median and Easiest marks show 2012 and 2019; or name a year from 2011 to 2025.",
+      weather: "CSIRO's year, 2011, is already the dearest of the 15 years tested, 2011 to 2025. The weather slider's Median and Easiest marks show 2012 and 2019; or name any of the 15.",
       target: "The sliders keep CSIRO's rule (fossil fuels make 30% of power) or swap it for a carbon price. Other targets aren't on the sliders.",
       view: "The explorer shows what changes when an assumption changes; it doesn't take sides. Try a change to one of the sliders.",
       hidden: "That slider isn't shown yet: it's still being checked.",
@@ -72,6 +73,9 @@
     vague: (word, what) => `We read “${word}” as ${what}. Change it on the sliders if you meant something else.`,
     nocarbon: "No carbon price: CSIRO's settings have none (they hold fossil fuels to 30% of power), so that stays.",
     typedPrice: "Read as every large plant at this price, the first ones included. To add CSIRO's extra cost for being first, ask for it, or choose it on the sliders.",
+    allowed: "Nuclear allowed but not required: at CSIRO's settings our model builds none, so it stays out here. To see what the first plants would cost, choose one of the “Built” options.",
+    allowedPriced: "Allowing nuclear isn't building it, but the sliders can only price the first plants once they're built, so that's what this shows.",
+    threePlants: "The model's first nuclear plants are three built together, two large ones and one 600 MW small reactor, so one can't be chosen on its own. This is the nearest: all three.",
     nonuclear: "No nuclear plants: CSIRO's settings already leave them out, so that stays.",
     weatherWhich: (lo, hi) => `Which year's weather? The slider has each year from ${lo} to ${hi}.`,
   };
@@ -159,9 +163,9 @@
     ["slow", /\b(slow(?:er|est|ly)?|sluggish)\b/g, () => ({ value: 31200 })],
     ["nuc_low", /\b((?:no|without (?:the |any |an )?) ?extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
     ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(?:are |is |were )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
-    ["nuc_csiro", /\b(csiro'?s (?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |an |a )?(?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |a )?first[- ]of[- ]a[- ]kind (?:premium|costs?))\b/g, () => ({})],
+    ["nuc_csiro", /\b(csiro'?s (?:extra cost|premium)( for being first)?|(?:with|plus|and|at) (?:the |an |a )?(?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |a )?first[- ]of[- ]a[- ]kind (?:premium|costs?))\b/g, () => ({})],
     ["nuc_none", /\b(not built|no nuclear|without nuclear|nuclear ban|ban(ned)? nuclear|keep the ban)\b/g, () => ({})],
-    ["nuc_built", /\b(build(ing)? nuclear|with nuclear|allow(ed|ing)? nuclear|nuclear (is |was |were )?(allowed|built|included|in the mix)|add(ing)? nuclear|lift(ing)? the (nuclear )?ban)\b/g, () => ({})],
+    ["nuc_built", /\b(build(ing)? nuclear|with nuclear|nuclear (is |was |were )?(built|included|in the mix)|add(ing)? nuclear)\b/g, () => ({})],
     ["no_rule", /\b(no (30% )?(rule|target)|without (the |a )?(30% )?(rule|target)|(drop|dropped|scrap|scrapped|remove|removed|replace|replaced|instead of|swap|swapped)( the)? (30% )?(rule|target))\b/g, () => ({})],
     ["realworld", /\b(real[- ]world (lives|life|lifetimes)|(as long as )?they really last|actual (lives|lifetimes)|record lives)\b/g, () => ({})],
     ["end", /\b(gencost'?s )?(lowest|cheapest|lowest[- ]cost)\b/g, () => ({ value: -1 })],
@@ -222,7 +226,7 @@
     ["coal", /\b(keep(ing|s)? (the )?coal|coal (plants?|power stations?|stations?|generators?)? ?(open|running|going|on) (longer|past|until|to|beyond|for longer)|coal (plants? )?(stay(s|ing)?|kept|remain(s|ing)?) open|extend\w* (the life of |the lives of )?coal|coal life extension|coal (plants? )?(last|lasting|run|running) longer|longer[- ]lasting coal|delay\w* (the )?coal closures?)\b/],
     ["untested", /\b(hydrogen|electric (cars?|vehicles?|trucks?|buses)|evs?|electrification|electrify\w*|heat pumps?|data cent(re|er)s?|(more|higher|extra|lower|less|growing|rising|falling) (electricity |power )?demand|demand (grows|growing|rises|rising|falls|falling|is higher|is lower|doubles)|waste|decommission\w*|no (new )?(transmission|power lines|lines|interconnectors?)|without (any )?new (transmission|lines|interconnectors?)|(stop|stopping|ban|banning|halt|halting|block|blocking) (building )?(new )?(transmission|lines|interconnectors?)|snowy ?2(\.0)?|snowy hydro 2(\.0)?|delay(s|ed)?|(take|takes|took|taking) \d+ years to build|years to build|build(ing)? times?|construction times?|lead times?|behind schedule|running late|late projects?|life[- ]extend\w*|(stays?|staying|kept|keeps?|remains?) open|before 20[34]\d|until 20[34]\d|transmission (build )?(caps?|limits?)|limits? on (building )?(new )?transmission|caps? on (building )?(new )?transmission|total cap)\b/],
     ["bills", /\b(bills?|household|retail|tariffs?|my (power|electricity)|network charges?|electricity prices? (for|at) home)\b/],
-    ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|power stations?|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b/],
+    ["now", /\b(today|right now|currently|at the moment|yesterday|last (week|month|year)|this (week|month|year)|eraring|loy yang|yallourn|bayswater|liddell|callide|gladstone|tarong|kogan creek|vales point|mt piper|agl|origin energy|energyaustralia|snowy hydro|stanwell|cs energy|alinta)\b|\b(?:(?:do we|does australia) (?:already |currently |still )?have|are there any|how many) (?:[a-z]+ ){0,3}(?:power stations?|power plants?|reactors?)\b/],
     ["places", /\b(western australia|northern territory|new zealand|united kingdom|britain|england|the us|the usa|united states|america|china|germany|france|japan|india|canada|korea|europe|the world)\b/],
   ];
   const MARK_WORDS = [[/\b(uae|barakah|emirates)\b/, "UAE"], [/\b(vogtle|the us|the usa|united states|america(n)?)\b/, "US"],
@@ -275,19 +279,30 @@
   // CSIRO's settings already have none. Moving off CSIRO's 30% rule is "no 30% rule", or the slider.
   const NO_CARBON = /\b(?:do|does|did|wo|ca|is|would|should)n't (?:(?:ever|have|get|introduce|bring (?:in|back)|put|adopt|use|need|want|set|add|charge|pay) )+(?:a |any |the )?(?:carbon (?:price|tax|pricing)|price on (?:carbon|emissions))\b|\b(?:never (?:have|get|introduce|bring (?:in|back)|put|adopt)|rul(?:e|es|ed|ing) out|no need for|reject|avoid) (?:a |any |the )?(?:carbon (?:price|tax|pricing)|price on (?:carbon|emissions))\b|\bcarbon (?:price|tax|pricing) (?:is|does|will)?(?:n't| not| never) (?:(?:get|be|ever|come|comes) )*(?:introduced|in|happen|happens|brought in|adopted|added|charged)\b|\b(no|without( a| any)?|zero|scrap(ping)?( the)?|drop(ping)?( the)?) carbon (price|tax|pricing)\b|\bno price on (carbon|emissions)\b|(?<![\w$.,])\$ ?0(\.0+)?( a tonne)? carbon (price|tax|pricing)\b|(?<![\w$.,])0(\.0+)? (dollars? )?carbon (price|tax|pricing)\b|\bcarbon (price|tax|pricing)( of| at| is| set to| =)? (zero|nil|nothing|\$ ?0(\.0+)?(?![\d.,])|0(\.0+)?(?![\d.,]))/g;
   // A negative is read before what it's about, so "what if we don't build nuclear" never switches nuclear on and
-  // "not $20 but $12" is $12. First nuclear, said any way, as the two plain forms the tokens know: "no nuclear" and "with nuclear".
+  // "not $20 but $12" is $12. First nuclear, said any way, as plain forms: "no nuclear", and nuclear allowed (its ban lifted),
+  // which isn't nuclear built: our own run with nuclear allowed and none required built none.
   const NOT = String.raw`(?:not|never|no longer|cannot|(?:do|does|did|wo|ca|is|are|was|were|would|should|could|has|have|had|ai)n't)`;
   const NUKE = String.raw`(?:new |the |any |more |large |big |first )*nuclear(?: (?:power|energy|plants?|reactors?|stations?|power (?:plants?|stations?)))*(?!'s|\w)`;
   const BANS = String.raw`(?:ban(?:s|ned|ning)?|prohibit\w*|prohibition|outlaw\w*|rul(?:e|es|ed|ing) out|exclud\w+)`;
   const ENDS = String.raw`(?:lift(?:s|ed|ing)?|end(?:s|ed|ing)?|remov\w+|repeal\w*|overturn\w*|scrap\w*|drop(?:s|ped|ping)?|axed?|revers\w+|goes|gone)`;
-  const NUCLEAR_ON = [
+  const NUCLEAR_ALLOWED = [
     String.raw`\b${ENDS} (?:the |a |australia's |our )?(?:nuclear (?:power )?)?(?:ban|prohibition)(?: on ${NUKE})?`,
     String.raw`\b(?:the |a |australia's |our )?(?:nuclear (?:power )?)?(?:ban|prohibition)(?: on ${NUKE})? (?:(?:is|was|were|gets?|got|being|has|had|been|ever) )*${ENDS}\b`,
     String.raw`\b${NOT}(?: to)? ${BANS}(?: on)? ${NUKE}`,
     String.raw`\b${NUKE} (?:(?:is|are|was|were|be|being|been|power) )*(?:${NOT}|${NOT} (?:be )?|no longer) (?:be )?(?:banned|prohibited|illegal|ruled out|excluded|off the table)\b`,
-    String.raw`\b${NUKE} (?:is |are |was |were |becomes? |made |to be )*(?:legal(?:ised|ized)?|unbanned|permitted)\b`,
+    String.raw`\b${NUKE} (?:is |are |was |were |becomes? |made |to be |as )*(?:legal(?:ised|ized)?|unbanned|permitted|allowed(?: to (?:compete|run|operate|go ahead|be \w+))?|(?:an |one )?(?:available )?option|available|on the table)\b`,
+    String.raw`(?<!${NOT} )\b(?:allow(?:s|ed|ing)?|permit(?:s|ted|ting)?|legali[sz]\w*)(?: (?:\w+ ){0,2}to (?:build|have|use|choose|pick))? ${NUKE}`,
+    String.raw`(?<!${NOT} )\b(?:let|lets|letting) (?:[\w']+ ){1,3}(?:choose|decide on|decide|pick|consider|use|build|have) ${NUKE}`,
+    String.raw`\b(?:would|will|does|can|could) (?:the |your |our |csiro's )?(?:model|grid|market) (?:ever |actually |still |even )?(?:build|choose|pick|use|want) ${NUKE}`,
   ].map((x) => new RegExp(x, "g"));
-  const DO = "build|builds|building|built|use|uses|using|have|having|need|needs|want|wants|get|gets|getting|go|going|with|for|include|including|add|adding|allow|allowing|choose|choosing|pick|adopt|pursue|develop|bother|consider|approve|invest|in|to|put|ever|end|up|do|on|rely|bring|introduce|see|actually|even";
+  // Allowed and built as well ("lift the ban and build it"), unless the building is what isn't asked for.
+  const BUILT_TOO = new RegExp(String.raw`(?:\band|\bthen|,) (?:(?:then|we|they|someone|it|also|actually|start|get|gets|got|is|are|was|were|plants?|reactors?) )*(?:build|builds|building|built|goes ahead)\b`);
+  const IF_CHEAPEST = /\b(?:only )?(?:if|when|where|wherever) (?:it|that|they)(?:'s| is| are|'re| was| were| turns out(?: to be)?) (?:the )?(?:cheap\w*(?: enough)?|lowest[- ]cost|worth it|competitive|economic\w*|needed|allowed|legal|permitted)\b/g;
+  // "No premium", "not at a premium", "don't add a premium": no extra cost for being first.
+  const NO_PREMIUM = new RegExp(String.raw`\b(?:no|zero|without|skip\w*|drop\w*|remov\w+|leav(?:e|ing) (?:out|off)|${NOT})(?: (?:at|with|add|adding|pay|paying|put|putting|charge|charging|include|including|have|having|apply|applying|use|using|on|for|any|a|an|the|extra|csiro's|nuclear|first[- ]of[- ]a[- ]kind|first[- ]plants?))* premium(?: (?:for being first|on (?:top|nuclear|it|them)))?|\bpremium (?:(?:is|was|of|at|set|to|being) )+(?:zero|nothing|nil|\$?0%?)(?![\w.])`, "g");
+  // One plant, or any number but three: the model's first plants come as three, built together.
+  const SOME_PLANTS = /(?<![\w$.,])(?:one|1|a single|single|two|2|four|4|five|5|six|6|seven|7|eight|8|nine|9|ten|10)(?: (?:new|more|extra|big|large|small))* (?:nuclear\b|reactors?\b)|\b(?:build|building|built|add|adding) (?:a|another)(?: (?:new|big|large))* (?:nuclear (?:power )?(?:plant|reactor|station)|reactor)\b/;
+  const DO = "build|builds|building|built|use|uses|using|have|having|need|needs|want|wants|get|gets|getting|go|going|with|for|include|including|add|adding|allow|allowing|choose|choosing|pick|adopt|pursue|develop|bother|consider|approve|invest|in|to|put|ever|end|up|do|on|rely|bring|introduce|see|actually|even|one|a|single|another|let|letting|anyone|anybody|us";
   const NUCLEAR_OFF = [
     String.raw`\b(?:no need (?:for|of|to (?:build|have|use|add))|without|rul(?:e|es|ed|ing) out|exclud\w+|leav(?:e|es|ing) out|left out|leav(?:e|es|ing)|skip\w*|avoid\w*|scrap\w*|abandon\w*|reject\w*|cancel\w*|forget(?: about)?|sa(?:y|ys|ying|id) no to|oppos\w+|stop\w*|${BANS}(?: on)?)(?: (?:building|using|having|out))?(?: of)? ${NUKE}(?: out)?`,
     String.raw`\bno (?:new |more |large |first )*nuclear(?: (?:power|energy|plants?|reactors?|stations?|power (?:plants?|stations?)))*(?!'s|\w)(?: (?:is|are|gets?|ever|being|was|were) )?(?:built|allowed|needed)?`,
@@ -332,7 +347,12 @@
 
   function read(text, C) {
     let t = normalise(text);
-    for (const re of NUCLEAR_ON) t = t.replace(re, " with nuclear ");
+    t = t.replace(NO_PREMIUM, /\b(?:nuclear|reactors?)\b/.test(t) ? " nuclear no extra cost for being first " : " no extra cost for being first ");
+    let allowed = false, several = false;
+    t = t.replace(/(?<![\w$.,])3(?= (?:(?:new|more|extra|big|large) )*(?:nuclear|reactors?)\b)/, "three");
+    t = t.replace(SOME_PLANTS, (m) => { several = true; return m.replace(/^\d+/, "several"); });
+    for (const re of NUCLEAR_ALLOWED) t = t.replace(re, () => { allowed = true; return " nuclear "; });
+    if (allowed) t = t.replace(IF_CHEAPEST, " ");
     for (const re of NUCLEAR_OFF) t = t.replace(re, " no nuclear ");
     t = t.replace(/\s+/g, " ");
     const noCarbon = NO_CARBON.test(t);
@@ -354,7 +374,9 @@
         if (mark) break;
       }
     }
-    const all = negatives(t, scan(t, TOKENS));
+    let all = negatives(t, scan(t, TOKENS));
+    // "Build nuclear with no premium": the kind of build stands, and "build" on its own adds nothing to it.
+    if (all.some((tok) => /^nuc_(low|high|csiro)$/.test(tok.kind))) all = all.filter((tok) => tok.kind !== "nuc_built");
     for (const [key, re] of REFUSALS) {
       if (key === "places" && mark) continue;
       if (re.test(t)) return reply(key);
@@ -445,6 +467,11 @@
       const c = pick("nuclear", "choice"), v = pick("nuclear", "cost");
       const choice = c ? { nuc_none: "none", nuc_low: "low", nuc_high: "high", nuc_csiro: "csiro", nuc_built: "csiro" }[c.kind] : "csiro";
       const g = pick("nuclear", "vague");
+      const onlyAllowed = allowed && (!c || c.kind === "nuc_none") && !v && !mark && !g && !(BUILT_TOO.test(t) && !new RegExp(`${NOT}|\\b(?:force|require|make|making)`).test(t));
+      if (onlyAllowed) { touched = true; r.notes.push({ key: "nuclear", text: TEXT.allowed }); }
+      else if (allowed && choice !== "none" && (v || mark || g) && !(c && c.kind === "nuc_built") && !BUILT_TOO.test(t)) r.notes.push({ key: "nuclear", text: TEXT.allowedPriced });
+      if (!onlyAllowed && choice !== "none" && several) r.notes.push({ key: "nuclear", text: TEXT.threePlants });
+      if (onlyAllowed) { /* nothing to set: allowed isn't built */ } else
       if (choice !== "none" && !v && !mark && g) {
         // "Cheap nuclear" with no figure: the cheapest the sliders reach (no extra cost for being first, at the
         // lowest build cost); "expensive": the dearest. Said back, never chosen quietly.
@@ -555,6 +582,7 @@
     // Only "no carbon price", or only a weather year that isn't named: say so rather than show CSIRO's answer as read.
     const onlyNote = !r.changed.length && !r.outside.length && !missing.length;
     if (onlyNote && noCarbon && !levers.size) return reply("nocarbon");
+    if (onlyNote && r.notes.some((n) => n.text === TEXT.allowed) && [...levers].every((k) => k === "nuclear")) return reply("allowed");
     if (onlyNote && r.notes.some((n) => n.text === TEXT.nonuclear) && [...levers].every((k) => k === "nuclear")) return reply("nonuclear");
     if (onlyNote && r.notes.some((n) => n.key === "weather" && n.text) && [...levers].every((k) => k === "weather")) return reply("weather");
     for (const k of missing) r.notes.push({ key: k, missing: true });
@@ -820,7 +848,13 @@
     return signed(a.pct);
   }
 
-  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, changedKeys, estSetting, answer, howSure, sureWords, bothWays,
+  // Whether the address's settings are no longer the ones an answer was shown for.
+  function outOfDate(shown, address, C) {
+    const canon = (q) => toQuery(fromQuery(q, C), C);
+    return canon(address) !== canon(`?${toQuery(shown, C)}`);
+  }
+
+  const api = { TEXT, EXAMPLES, context, normalise, read, finish, needsAI, combine, AI_PATH, toQuery, fromQuery, outOfDate, changedKeys, estSetting, answer, howSure, sureWords, bothWays,
     lines, valueWords, csiroWords, effectWords, LABEL, LIFE_WORDS, NUC_WORDS, WIND_STEPS, carbonSteps };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
@@ -870,7 +904,8 @@
 
     function showReply(key) {
       out.textContent = "";
-      const p = make("p", { class: "ask-reply" }, TEXT.reply[key]);
+      const said = TEXT.reply[key];
+      const p = make("p", { class: "ask-reply" }, typeof said === "function" ? said(`$${fmt(C.base, 1)}`) : said);
       out.append(p);
       if (key === "untested" || key === "coal" || key === "retire") {
         const a = make("a", { href: "reality-check.html#coverage" }, TEXT.reply.untestedLink);
@@ -982,11 +1017,18 @@
       const pb = make("p", { class: "ask-btns" });
       pb.append(again);
       out.append(pb);
-      // Moving a slider afterwards makes this answer out of date: say so rather than leave it standing.
-      const stale = () => { out.textContent = ""; out.append(make("p", { class: "ask-help" }, TEXT.moved)); };
-      for (const i of document.querySelectorAll("#sl-form input")) i.addEventListener("input", stale, { once: true });
-      for (const i of document.querySelectorAll('input[name="sl-nuc"]')) i.addEventListener("change", stale, { once: true });
+      standing = { settings: s, at: pb };
     }
+
+    // Any change to the settings afterwards (a slider, a real-world mark, the reset button) makes the answer on screen out
+    // of date: say so rather than leave it standing. sliders.js says when it has written new settings to the address.
+    let standing = null;
+    document.addEventListener("sl-settings", () => {
+      if (!standing || !standing.at.isConnected || !outOfDate(standing.settings, location.search, C)) return;
+      standing = null;
+      out.textContent = "";
+      out.append(make("p", { class: "ask-help" }, TEXT.moved));
+    });
 
     let asking = 0;
     async function readAndShow(text) {
