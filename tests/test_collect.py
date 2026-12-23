@@ -1,7 +1,7 @@
 """The collectors beside the live panel (nemdata/src/collect.js), run in Node with made-up AEMO files, a fake NEMWEB and a
 fake public bucket: everything kept from a dispatch file and a unit output file; one request at a time, after the panel's
-run, at most three, and six with the panel's; gaps filled from the last 24 hours; stopped for good by any refusal; their own
-off switch; and their files let past the builds' check, never served."""
+run, at most three, and six with the panel's; gaps filled from the last 24 hours; held off by a refusal and stopped
+for good by a third in a day; an alert when they stop or fall behind; their own off switch; and their files let past the builds' check, never served."""
 import base64
 import io
 import json
@@ -165,16 +165,41 @@ out.none = show(await run({}));
 out.off = show(await run({ "live/status.json": live(T0 - 40e3), "_collect/off.json": "{}" }));
 out.paused = show(await run({ "live/status.json": live(T0 - 40e3, { paused: "waiting" }) }));
 out.daily = show(await run({ "live/status.json": live(T0 - 40e3), "status.json": { aemo_refusal: { code: 403 } } }));
-out.panelRefused = show(await run({ "live/status.json": live(T0 - 40e3, { last_refusal: { at: "2026-12-23T00:00:00Z", what: "dispatch listing", status: 403 } }) }));
+{
+  const T1 = Date.parse("2026-12-24T01:03:00Z"), at = (min) => new Date(T1 - min * 60e3).toISOString().replace(".000", "");
+  out.panelRefused = show(await run({ "live/status.json": live(T1 - 40e3, { last_refusal: { at: at(20), what: "dispatch listing", status: 403 } }) }, {}, T1));
+}
 out.panelRefusedLongAgo = show(await run({ "live/status.json": live(T0 - 40e3, { last_refusal: { at: "2026-12-19T00:00:00Z", what: "dispatch listing", status: 403 } }) }));
 {
-  // A refusal after the release: stopped on that run and every later one, hours on.
-  const T1 = Date.parse("2026-12-23T23:03:00Z");
-  const r = await run({ "live/status.json": live(T1 - 40e3) }, { status: (u) => (u.includes("SCADA") ? 429 : null) }, T1);
-  const calls = [];
-  r.B.m.set("live/status.json", JSON.stringify(live(T1 + 5 * 3600e3 - 40e3)));
-  const later = await C.collect({ SITE: r.B }, T1 + 5 * 3600e3, nemweb({}, calls), nopause);
-  out.refused = { first: show(r), later: { note: later.note, calls: calls.length, health: await C.collectHealth({ SITE: r.B }) } };
+  // Refusals after the release: 30 minutes' wait, then 60; the third in 24 hours stops it for good. Spread over days, they don't.
+  const T1 = Date.parse("2026-12-23T23:03:00Z"), M = 60e3, no = { status: (u) => (u.includes("SCADA/PUBLIC") ? 403 : null) };
+  const r = await run({ "live/status.json": live(T1 - 40e3) }, no, T1), B = r.B;
+  const go = async (min, state = {}) => {
+    const now = T1 + min * M, calls = [], n = 1000 + min;
+    // A new file each time, so a file left out after two refusals isn't what is tested here.
+    B.m.set("live/status.json", JSON.stringify(live(now - 40e3, { scada: { next: `PUBLIC_DISPATCHSCADA_${new Date(now + 600 * M).toISOString().slice(0, 16).replace(/\D/g, "")}_000000050123${n}.zip` } })));
+    const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause);
+    return { note: st.note, calls: calls.length, until: st.wait_until, stopped: st.stopped, n: st.refusals.length };
+  };
+  out.refused = { first: show(r), until: r.st.wait_until, at25: await go(25), at30: await go(30, no), at85: await go(85), at90: await go(90, no), hoursOn: await go(400), dayOn: await go(2000), health: await C.collectHealth({ SITE: B }), alert: await C.collectAlerts({ SITE: B }, T1 + 95 * M) };
+  const rf = (h) => ({ at: new Date(T1 - h * 3600e3).toISOString(), what: "x", status: 403 });
+  const spread = await run({ "live/status.json": live(T1 - 40e3), "_collect/status.json": { ...quiet(T1), refusals: [rf(30), rf(26), rf(3)] } }, {}, T1);
+  out.spread = { calls: spread.calls.length, n: spread.st.refusals.length, stopped: spread.st.stopped };
+  // The same file refused twice is left out, and the rest go on.
+  const S1 = { "live/status.json": live(T1 - 40e3), "_collect/status.json": { ...quiet(T1), bad: { [job.s]: 2 } } }, two = await run(S1, no, T1), calls2 = [];
+  two.B.m.set("live/status.json", JSON.stringify(live(T1 + 35 * M - 40e3)));
+  const after = await C.collect({ SITE: two.B }, T1 + 35 * M, nemweb(no, calls2), nopause);
+  out.leftOut = { n: after.refusals.length, asked: calls2.filter((c) => c[0].endsWith(job.s)).length };
+}
+{
+  // The alert: none while readings are fresh or it is switched off by hand; one when either collector's are late.
+  const now = Date.parse("2026-12-23T05:58:00Z"), st = (d, s_, x = {}) => ({ note: null, stopped: null, last: { dispatch: { interval: d }, scada: { interval: s_ } }, roof: { newest: "2026-12-23T14:30" }, ...x });
+  const panel = (iv, x = {}) => ({ dispatch: { interval: iv }, ...x });
+  const is = async (c, l) => C.collectAlerts({ SITE: bucket({ "_collect/status.json": c, "live/status.json": l }) }, now);
+  const F = "2026-12-23T15:55";
+  out.alert = { fresh: await is(st(F, F), panel(F)), late: await is(st(F, "2026-12-23T14:05"), panel(F)), panel: await is(st(F, F), panel("2026-12-22T23:55")), roof: await is(st(F, F, { roof: { newest: "2026-12-23T09:30" } }), panel(F)),
+    stopped: await is(st("2026-12-23T14:15", "2026-12-23T14:05", { stopped: { at: "2026-12-23T04:13:47Z", what: "scada file", status: 403 } }), panel(F)),
+    waiting: await is(st("2026-12-23T14:15", F, { wait_until: "2026-12-23T06:30:00Z" }), panel(F)), off: await is(st("2026-12-23T14:15", F, { note: "switched off" }), panel(F)), none: await C.collectAlerts({ SITE: bucket() }, now) };
 }
 out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: () => "timeout" }));
 {
@@ -422,17 +447,40 @@ class Collectors(unittest.TestCase):
 
     def test_switched_off_paused_or_refused_asks_nothing(self):
         want = {"off": "switched off", "paused": "waiting: the live panel is off or paused", "daily": "waiting: the daily update recorded a refusal from AEMO",
-                "panelRefused": "stopped after a refusal from AEMO"}
+                "panelRefused": "waiting after a refusal from AEMO"}
         for k, note in want.items():
             self.assertEqual((self.r[k]["calls"], self.r[k]["note"]), ([], note), k)
         self.assertEqual(len(self.r["panelRefusedLongAgo"]["calls"]), 3, "a refusal from before the release that started them doesn't count")
 
-    def test_a_refusal_stops_it_for_good_and_a_timeout_only_that_run(self):
-        r = self.r["refused"]
-        self.assertEqual(r["first"]["stopped"], {"at": "2026-12-23T23:03:00Z", "what": "scada file", "status": 429})
-        self.assertEqual(len(r["first"]["calls"]), 2, "never retried")
-        self.assertEqual((r["later"]["note"], r["later"]["calls"]), ("stopped after a refusal from AEMO", 0))
-        self.assertEqual(r["later"]["health"]["stopped"]["status"], 429)
+    def test_a_refusal_holds_it_off_and_a_third_in_a_day_stops_it(self):
+        r, wait, stop = self.r["refused"], "waiting after a refusal from AEMO", "stopped after a refusal from AEMO"
+        self.assertEqual((r["first"]["stopped"], r["until"]), (None, "2026-12-23T23:33:00Z"))
+        self.assertEqual(len(r["first"]["calls"]), 2, "never retried in the run")
+        self.assertEqual((r["at25"]["note"], r["at25"]["calls"]), (wait, 0))
+        self.assertEqual((r["at30"]["calls"] > 0, r["at30"]["n"], r["at30"]["until"]), (True, 2, "2026-12-24T00:33:00Z"), "the second waits twice as long")
+        self.assertEqual((r["at85"]["note"], r["at85"]["calls"]), (wait, 0))
+        self.assertEqual((r["at90"]["n"], r["at90"]["stopped"]["at"], r["at90"]["until"]), (3, "2026-12-24T00:33:00Z", None))
+        for k in ("hoursOn", "dayOn"):
+            self.assertEqual((r[k]["note"], r[k]["calls"]), (stop, 0), k)
+        self.assertEqual(r["health"]["stopped"]["status"], 403)
+        self.assertEqual((r["alert"][0]["kind"], "won't ask again" in r["alert"][0]["text"]), ("live_data", True))
+        self.assertEqual((self.r["spread"]["n"], self.r["spread"]["stopped"]), (1, None), "refusals more than a day old don't count")
+        self.assertGreater(self.r["spread"]["calls"], 0)
+        self.assertEqual(self.r["leftOut"], {"n": 1, "asked": 0}, "a file refused again is left out, so it can't stop the rest")
+
+    def test_an_alert_when_readings_stop_or_fall_behind(self):
+        a = self.r["alert"]
+        for k in ("fresh", "off", "none"):
+            self.assertEqual(a[k], [], k)
+        text = {k: a[k][0]["text"] for k in ("late", "panel", "roof", "stopped", "waiting")}
+        self.assertEqual(text["late"], "Out of date: each unit's output (newest 2:05 pm). Times are NEM time.")
+        self.assertIn("the front page's prices (newest 11:55 pm on 2026-12-22)", text["panel"])
+        self.assertIn("rooftop solar (newest 9:30 am)", text["roof"])
+        self.assertIn("stopped after AEMO refused a request (scada file, 403) at 2:13 pm", text["stopped"])
+        self.assertIn("waiting after a refusal from AEMO, until 4:30 pm", text["waiting"])
+        self.assertEqual({a[k][0]["kind"] for k in text}, {"live_data"})
+
+    def test_a_timeout_ends_only_that_run(self):
         t = self.r["timeout"]
         self.assertEqual((len(t["calls"]), t["stopped"], t["note"]), (1, None, "ended early: a request failed"))
 
@@ -541,7 +589,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "rebids", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "rebids", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable", "refusals", "wait_until"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):

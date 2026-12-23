@@ -31,9 +31,10 @@
 //      listing gives the time each file landed, so nothing is watched; of those files only the day's rebids are fetched, once,
 //      and kept as they came for a build to read (_collect/rebids/);
 //   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
-// Any refusal (401, 403 or 429), its own or the panel's, stops it for good: every later run does nothing until a release
-// raises RESUME_AFTER past the refusal. A timeout or server error ends that run only. It also does nothing while _collect/off.json is there, or
-// while the panel is off or paused, or the daily job has recorded a refusal.
+// Any refusal (401, 403 or 429), its own or the panel's, ends the run and holds it off: for FIRST_WAIT minutes, then twice that. The
+// REFUSALS_A_DAY-th in 24 hours stops it for good: every later run does nothing until a release raises RESUME_AFTER past it. A file
+// refused twice is left out, so one bad file can't stop the rest. A timeout or server error ends that run only. It also does nothing
+// while _collect/off.json is there, or while the panel is off or paused, or the daily job has recorded a refusal.
 
 import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, listingEnd, namesIn, slotOf, tables, unzipFirst } from "./live.js";
 import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
@@ -42,7 +43,9 @@ export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
 export const PREFIX = "_collect/";
 export const UA = "nem2050-explorer/collector (+https://nemdata.gencost2050.au)";
 export const PER_RUN = 3, TOTAL_PER_RUN = 6, KEEP_DAYS = 31, FILL_WITHIN = 24 * 60, FILL_AFTER = 15, FRESH = 45;  // minutes
-export const RESUME_AFTER = "2026-12-22T00:00:00Z";  // a refusal recorded before this no longer stops it
+export const RESUME_AFTER = "2026-12-23T06:00:00Z";  // a refusal recorded before this no longer counts
+export const FIRST_WAIT = 30, REFUSALS_A_DAY = 3;  // minutes after a day's first refusal; the refusals in 24 hours that stop it for good
+export const LATE = 50, ROOF_LATE = 360;  // minutes: readings older than this, or rooftop solar, set off an alert (collectAlerts)
 export const CATCH_UP = 24;  // intervals held but not yet in their day file that one run puts in
 const REFUSED = new Set([401, 403, 429]), TIMEOUT_MS = 15000, SLOTS = 288;
 export const SERVICES = ["RAISE1SEC", "RAISE6SEC", "RAISE60SEC", "RAISE5MIN", "RAISEREG", "LOWER1SEC", "LOWER6SEC", "LOWER60SEC", "LOWER5MIN", "LOWERREG"];
@@ -181,7 +184,15 @@ export function panelDone(live, now) {
   return !!(live && live.checked_at && Date.parse(live.checked_at) >= due);
 }
 
-const fresh = () => ({ started_at: null, checked_at: null, note: null, stopped: null, last: {}, held: {}, gaps: { dispatch: [], scada: [] }, names: { dispatch: {}, scada: {} }, requests: [], morning: {} });
+// The refusals of the last 24 hours, oldest first; when it may ask again (30 minutes after the first, 60 after the second); and the one
+// that stops it for good.
+export function heldOff(refusals, now) {
+  const recent = refusals.filter((r) => Date.parse(r.at) >= Date.parse(RESUME_AFTER) && now - Date.parse(r.at) < 864e5).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const last = recent[recent.length - 1], stop = recent.length >= REFUSALS_A_DAY;
+  return { recent, stopped: stop ? last : null, until: last && !stop ? iso(Date.parse(last.at) + FIRST_WAIT * 2 ** (recent.length - 1) * 60e3) : null };
+}
+
+const fresh = () => ({ started_at: null, checked_at: null, note: null, stopped: null, refusals: [], wait_until: null, last: {}, held: {}, gaps: { dispatch: [], scada: [] }, names: { dispatch: {}, scada: {} }, requests: [], morning: {} });
 
 // One run. env.SITE is the public bucket; fetcher and pause are the tests' own.
 export async function collect(env, now = Date.now(), fetcher = fetch, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
@@ -220,10 +231,12 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   let live = await read("live/status.json");
   for (let i = 0; i < 3 && !panelDone(live, now); i += 1) { await pause(8000); live = await read("live/status.json"); }
   if (!panelDone(live, now)) return done("skipped: the live panel's run hadn't finished");
-  if (live.last_refusal && Date.parse(live.last_refusal.at) >= Date.parse(RESUME_AFTER)) {
-    st.stopped = { at: live.last_refusal.at, what: `the live panel's ${live.last_refusal.what}`, status: live.last_refusal.status };
-    return done("stopped after a refusal from AEMO");
-  }
+  const theirs = live.last_refusal;
+  if (theirs && !st.refusals.some((r) => r.at === theirs.at)) st.refusals.push({ at: theirs.at, what: `the live panel's ${theirs.what}`, status: theirs.status });
+  const hold = () => { const h = heldOff(st.refusals, now); st.refusals = h.recent; st.stopped = h.stopped; st.wait_until = h.until && now < Date.parse(h.until) ? h.until : null; };
+  hold();
+  if (st.stopped) return done("stopped after a refusal from AEMO");
+  if (st.wait_until) return done("waiting after a refusal from AEMO");
   if (live.off || live.paused) return done("waiting: the live panel is off or paused");
   running = true;
 
@@ -232,6 +245,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
   // limits: once a run has read BIG bytes of them, the extra steps leave theirs for the next run.
   let listings = 0;
   const room = () => listings < BIG;
+  const spoilt = (name, n) => { st.bad = Object.fromEntries([...Object.entries(st.bad || {}), [name, ((st.bad || {})[name] || 0) + n]].slice(-20)); };
   const ask = async (url, what, within = TIMEOUT_MS) => {
     left -= 1;
     const t0 = Date.now();
@@ -241,7 +255,10 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const body = res.ok ? await res.arrayBuffer() : null;
     st.requests.push({ what, status: res.status, ms: Date.now() - t0, bytes: body ? body.byteLength : 0 });
     if (body && url.endsWith("/")) listings += body.byteLength;
-    if (REFUSED.has(res.status)) st.stopped = { at: iso(now), what, status: res.status };
+    if (REFUSED.has(res.status)) {
+      st.refusals.push({ at: iso(now), what, status: res.status }); hold();
+      if (!url.endsWith("/")) spoilt(url.split("/").pop(), TRIES - 1);   // one more try for that file, then it is left out
+    }
     return body;
   };
   const givenUp = (name) => (st.bad || {})[name] >= TRIES;   // a file that couldn't be read, TRIES times
@@ -264,7 +281,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     const body = (await handed(kind, name)) || (left > 0 ? await ask(FILES[kind][0] + name, `${kind} file`) : null);
     if (!body) return false;
     const d = (await readable(async () => { const text = await unzipFirst(body); return kind === "dispatch" ? readAll(text) : readUnits(text); })) || { interval: null };
-    if (!d.interval) st.bad = Object.fromEntries([...Object.entries(st.bad || {}), [name, ((st.bad || {})[name] || 0) + 1]].slice(-20));   // tried TRIES times in all
+    if (!d.interval) spoilt(name, 1);   // tried TRIES times in all
     if (d.interval) {
       const key = keyFor(kind, d.interval), day = key.split("/")[2];
       await write(key, { ...d, file: name, read_at: iso(now) });
@@ -324,7 +341,7 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     for (const iv of missing) {
       for (const type of r.half.includes(iv) ? ["satellite"] : ["measurement", "satellite"]) {
         const name = r.files[type][iv];
-        if (!name) break;
+        if (!name || givenUp(name)) break;
         if (left <= 0) return true;
         const body = await ask(ROOFTOP_DIR + name, `rooftop ${type}`);
         if (!body) return false;
@@ -420,7 +437,9 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
       n.queue = names.filter(([id]) => id > n.last).slice(n.last ? 0 : -NOTICES_FIRST);
     }
     while (left > 0 && n.queue.length) {
-      const [id, name] = n.queue[0], body = await ask(NOTICES_DIR + name, "notice");
+      const [id, name] = n.queue[0];
+      if (givenUp(name)) { n.queue.shift(); n.last = Math.max(n.last, id); n.unread = [...(n.unread || []), name].slice(-20); continue; }
+      const body = await ask(NOTICES_DIR + name, "notice");
       if (!body) return false;
       n.queue.shift(); n.last = Math.max(n.last, id);
       const d = readNotice(new TextDecoder().decode(body));
@@ -564,7 +583,7 @@ export async function collectHealth(env) {
   const s = JSON.parse(await o.text()), c = await env.SITE.get(`${PREFIX}compare.json`);
   // The days compared with AEMO's final figures (scripts/display/collected.py): counts and gaps only.
   const compared = c ? JSON.parse(await c.text()).days : {};
-  return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
+  return { running: true, compared, started_at: s.started_at, checked_at: s.checked_at, note: s.note, stopped: s.stopped, refusals: s.refusals || [], wait_until: s.wait_until || null, newest: Object.fromEntries(Object.entries(s.last || {}).map(([k, v]) => [k, v.interval])),
     // Each day's morning files: when each landed, NEM time.
     morning: Object.fromEntries(Object.entries(s.morning || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.at ? x.at.slice(11) : null]))])),
     // Each morning's rebids: the file's size once kept, or how many times it has been tried.
@@ -575,4 +594,25 @@ export async function collectHealth(env) {
     notices: s.notices ? { newest: s.notices.newest || null, looked: s.notices.looked, waiting: s.notices.queue.length, unread: (s.notices.unread || []).length } : null,
     gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
+}
+
+// The alert for the outside check (GET /health/alerts, with those of src/sources.js): the collectors have stopped for good, or the
+// newest reading held, theirs or the panel's, is more than LATE minutes old (one refusal's wait and a run or two), or rooftop solar's
+// more than ROOF_LATE. None while either is switched off by hand.
+export async function collectAlerts(env, now = Date.now()) {
+  if (!env.SITE) return [];
+  const read = async (k) => { const o = await env.SITE.get(k); return o ? JSON.parse(await o.text()) : null; };
+  const st = await read(`${PREFIX}status.json`), live = await read("live/status.json");
+  if (!st || st.note === "switched off" || (live && live.off)) return [];
+  const clock = (iv) => { const [h, m] = iv.slice(11, 16).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+  const at = (iv) => `${clock(iv)}${iv.slice(0, 10) === intervalOf(now / 60000 + 600).slice(0, 10) ? "" : ` on ${iv.slice(0, 10)}`}`;
+  const held = [["the front page's prices", live && live.dispatch && live.dispatch.interval, LATE], ["prices and network limits", st.last.dispatch && st.last.dispatch.interval, LATE],
+    ["each unit's output", st.last.scada && st.last.scada.interval, LATE], ["rooftop solar", st.roof && st.roof.newest, ROOF_LATE]];
+  const late = held.filter(([, iv, most]) => iv && now / 60000 + 600 - minutesOf(iv) > most).map(([what, iv]) => `${what} (newest ${at(iv)})`);
+  if (!st.stopped && !late.length) return [];
+  const text = [];
+  if (st.stopped) text.push(`The collectors stopped after AEMO refused a request (${st.stopped.what}, ${st.stopped.status}) at ${at(intervalOf(Date.parse(st.stopped.at) / 60000 + 600))}, and won't ask again until a release restarts them.`);
+  else if (st.wait_until) text.push(`The collectors are waiting after a refusal from AEMO, until ${at(intervalOf(Date.parse(st.wait_until) / 60000 + 600))}.`);
+  if (late.length) text.push(`Out of date: ${late.join(", ")}. Times are NEM time.`);
+  return [{ kind: "live_data", text: text.join(" "), page: "https://nemdata.gencost2050.au/health/collect" }];
 }
