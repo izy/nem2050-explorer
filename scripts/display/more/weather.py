@@ -34,7 +34,7 @@ ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 FINAL, EARLY = "era5_seamless", "ecmwf_ifs"
 HEADERS = {"User-Agent": "weather-reader/1.0"}
 WAIT_LONG, WAIT_SHORT = 65, 5       # seconds between requests: after one of years, after one of days
-WAIT_RETRY, WAIT_COMPARE = 15, 30
+WAIT_RETRY = 15
 LATEST_GAP = 10                     # days behind at which daily() fails, so it's seen
 MODEL = ("ERA5-Land and ERA5, the European Centre for Medium-Range Weather Forecasts' (ECMWF) reanalyses, by way of Open-Meteo; "
          "provisional days: ECMWF's forecasting model IFS")
@@ -180,56 +180,61 @@ def look(region: str = "sa") -> str:
     return "looked, wrote nothing"
 
 
-# For `look compare`: places to try in each city, and what the Bureau of Meteorology's station in it recorded in 2019 and 2020. From the
-# Bureau's annual and monthly climate summaries, except days marked ?, which are as widely reported at the time.
+# For `look compare`: places to try in each city, and what the Bureau of Meteorology's station in the city recorded: a year or month is its
+# average daily high, a day that day's high. From the Bureau's annual and monthly climate summaries, except days marked ?, which are as
+# widely reported at the time. An earlier look at 2019 and 2020 found ERA5-Land up to 7 degrees low on hot days and ERA5 the closest.
 PLACES = {
-    "nsw": {"centre": (-33.8688, 151.2093), "airport": (-33.9465, 151.1731), "Bankstown": (-33.9181, 150.9864), "Parramatta": (-33.8150, 151.0010)},
-    "qld": {"centre": (-27.4698, 153.0251), "airport": (-27.3917, 153.1292), "Archerfield": (-27.5717, 153.0078), "Chermside": (-27.3850, 153.0330)},
-    "sa": {"centre": (-34.9285, 138.6007), "airport": (-34.9524, 138.5204), "Parafield": (-34.7977, 138.6281), "Kent Town": (-34.9211, 138.6216)},
-    "tas": {"centre": (-42.8821, 147.3272), "airport": (-42.8339, 147.5033), "Glenorchy": (-42.8330, 147.2760)},
-    "vic": {"centre": (-37.8136, 144.9631), "airport": (-37.6654, 144.8322), "Olympic Park": (-37.8255, 144.9816), "Scoresby": (-37.8710, 145.2561)}}
+    "nsw": {"centre": (-33.8688, 151.2093), "Olympic Park": (-33.8475, 151.0672), "Parramatta": (-33.8150, 151.0010)},
+    "qld": {"centre": (-27.4698, 153.0251), "Ipswich": (-27.6148, 152.7609), "Karana Downs": (-27.5480, 152.8170), "Samford": (-27.3720, 152.8870), "Logan": (-27.6392, 153.1086)},
+    "sa": {"Kent Town": (-34.9211, 138.6216), "Parafield": (-34.7977, 138.6281)},
+    "tas": {"airport": (-42.8339, 147.5033), "Glenorchy": (-42.8330, 147.2760), "Bridgewater": (-42.7400, 147.2300), "Kingston": (-42.9769, 147.3083)},
+    "vic": {"centre": (-37.8136, 144.9631), "airport": (-37.6654, 144.8322)}}
 STATIONS = {
-    "nsw": {"centre": {"2019": 24.0, "2020": 23.5, "2019-01-31": 39.6, "2020-01-23": 41.2, "2020-08-07": 13.6}, "airport": {"2019": 24.5, "2019-12-19": 42.4},
-            "Bankstown": {"2019": 25.2, "2019-12-31": 44.9}},
-    "qld": {"centre": {"2019": 27.8, "2019-12-16": 41.2, "2019-06-04": 17.2}},
-    "sa": {"centre": {"2019": 23.0, "2019-01": 33.0, "2019-01-24": 46.6}, "Kent Town": {"2019": 23.6, "2019-01-24": 47.7}, "Parafield": {"2019-01-24": 47.7}},
-    "tas": {"centre": {"2019-12-30?": 40.8, "2020-01-31?": 40.4}},
-    "vic": {"centre": {"2019": 20.8, "2019-12-20": 43.5, "2019-06-23": 9.6, "2019-01-25?": 42.8}}}
-MODELS = ("era5_land", "era5", "era5_seamless", "ecmwf_ifs", "best_match")
+    "nsw": {"2019": 24.0, "2020": 23.5, "2019-01-31": 39.6, "2020-01-23": 41.2, "2020-08-07": 13.6, "2013-01-18?": 45.8},
+    "qld": {"2019": 27.8, "2019-12-16": 41.2, "2019-06-04": 17.2, "2014-01-04?": 41.8},
+    "sa": {"2019": 23.0, "2019-01": 33.0, "2019-01-24": 46.6, "2014-01-14?": 45.1, "2014-01-16?": 44.2},
+    "tas": {"2019-12-30?": 40.8, "2020-01-31?": 40.4, "2013-01-04?": 41.8},
+    "vic": {"2019": 20.8, "2019-12-20": 43.5, "2019-06-23": 9.6, "2019-01-25?": 42.8, "2014-01-14?": 42.8, "2014-01-16?": 43.9, "2014-01-17?": 43.9}}
+PLACES_A_REQUEST = 8
+
+
+def daily_highs(points: list[tuple[float, float]], first: date, last: date, models: tuple[str, ...]) -> list[dict]:
+    """Each point's daily highs by model, {model: {day: degrees}}, in one request."""
+    dates = [(first + timedelta(days=i)).isoformat() for i in range((last - first).days + 1)]
+    docs = ask(urllib.parse.urlencode({"latitude": ",".join(str(p[0]) for p in points), "longitude": ",".join(str(p[1]) for p in points), "start_date": first,
+                                       "end_date": last, "daily": "temperature_2m_max", "models": ",".join(models), "timezone": "Australia/Brisbane"}, safe=",/"), 300)
+    docs = docs if isinstance(docs, list) else [docs]
+    if len(docs) != len(points) or any((d.get("daily") or {}).get("time") != dates for d in docs):
+        raise Stop("not the places and days asked for")
+    return [{m: {d: v for d, v in zip(dates, doc["daily"].get(f"temperature_2m_max_{m}", doc["daily"].get("temperature_2m_max")) or []) if v is not None} for m in models} for doc in docs]
 
 
 def compare() -> str:
-    """Each city's daily highs for 2019 and 2020 at a few places by each model, beside the Bureau's city station (and a place's own
-    station where there are figures). Five requests. A year is its average daily high, a month likewise, a day that day's high."""
-    first, last = date(2019, 1, 1), date(2020, 12, 31)
-    dates = [(first + timedelta(days=i)).isoformat() for i in range((last - first).days + 1)]
-    for i, (region, places) in enumerate(PLACES.items()):
-        if i:
-            time.sleep(WAIT_COMPARE)
-        points = list(places.values())
-        docs = ask(urllib.parse.urlencode({"latitude": ",".join(str(p[0]) for p in points), "longitude": ",".join(str(p[1]) for p in points), "start_date": first,
-                                           "end_date": last, "daily": "temperature_2m_max", "models": ",".join(MODELS), "timezone": "Australia/Brisbane"}, safe=",/"), 300)
-        docs = docs if isinstance(docs, list) else [docs]
-        if len(docs) != len(places) or any((d.get("daily") or {}).get("time") != dates for d in docs):
-            raise Stop("not the places and days asked for")
-        city = STATIONS[region]["centre"]
-        print(f"\n{CITIES[region][0]}: highs less the Bureau's city station ({', '.join(f'{k} {v}' for k, v in city.items())})", flush=True)
-        for (place, _), doc in zip(places.items(), docs):
-            for model in MODELS:
-                highs = doc["daily"].get(f"temperature_2m_max_{model}")
-                if highs is None:
-                    print(f"  {place:13}{model:14}no column", flush=True)
-                    continue
-
-                def less(figures):
-                    out = []
-                    for when, station in figures.items():
-                        got = [v for d, v in zip(dates, highs) if v is not None and d.startswith(when.rstrip("?"))]
-                        out.append(f"{when} {sum(got) / len(got) - station:+.1f}" if got else f"{when} none")
-                    return "  ".join(out)
-                own = STATIONS[region].get(place) if place != "centre" else None
-                print(f"  {place:13}{model:14}{less(city)}  | days without {highs.count(None)}, highest {max((v for v in highs if v is not None), default=None)}"
-                      + (f"  | own station: {less(own)}" if own else ""), flush=True)
+    """ERA5's daily highs at a few places in each city beside the Bureau's city station, over two pairs of years, and how far the newest
+    days' model sits from ERA5 there. Five requests."""
+    everywhere = [(r, place, at) for r, places in PLACES.items() for place, at in places.items()]
+    groups = [everywhere[i:i + PLACES_A_REQUEST] for i in range(0, len(everywhere), PLACES_A_REQUEST)]
+    highs: dict[tuple[str, str], dict[str, float]] = {(r, place): {} for r, place, _ in everywhere}
+    for first, last in ((date(2013, 1, 1), date(2014, 12, 31)), (date(2019, 1, 1), date(2020, 12, 31))):
+        for group in groups:
+            for (r, place, _), got in zip(group, daily_highs([at for _, _, at in group], first, last, ("era5",))):
+                highs[r, place].update(got["era5"])
+            time.sleep(WAIT_LONG)
+    last = last_hours_day(datetime.now(timezone.utc)) - timedelta(days=1)
+    recent = daily_highs([at for _, _, at in everywhere], last - timedelta(days=59), last, ("era5", EARLY))
+    for (r, place, _), both in zip(everywhere, recent):
+        if place == next(iter(PLACES[r])):
+            print(f"\n{CITIES[r][0]}: ERA5 less the Bureau's city station ({', '.join(f'{k} {v}' for k, v in STATIONS[r].items())})", flush=True)
+        out = []
+        for when, station in STATIONS[r].items():
+            got = [v for d, v in highs[r, place].items() if d.startswith(when.rstrip("?"))]
+            out.append(f"{when} {sum(got) / len(got) - station:+.1f}" if got else f"{when} none")
+        for y in ("2013", "2014", "2019", "2020"):
+            got = [v for d, v in highs[r, place].items() if d.startswith(y)]
+            out.append(f"avg {y} {sum(got) / len(got):.1f}" if got else f"avg {y} none")
+        apart = [v - both["era5"][d] for d, v in both[EARLY].items() if d in both["era5"]]
+        print(f"  {place:13}{'  '.join(out)}  | newest days' model less ERA5, {len(apart)} days: "
+              + (f"{sum(apart) / len(apart):+.1f} on average, {min(apart):+.1f} to {max(apart):+.1f}" if apart else "none"), flush=True)
     return "compared, wrote nothing"
 
 
