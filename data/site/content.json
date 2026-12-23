@@ -8,13 +8,25 @@
     "repository": "https://github.com/izy/nem2050-explorer",
     "what_matters": {
       "combined": {
-        "lead": "Going by the real world, all at once",
+        "lead": "With real-world figures, all at once",
         "pending": "being worked out",
         "case": {
           "case": "C11:real_world_2011",
           "result": "data/results/batch-combined-net/results.json"
         },
-        "what": "The 70% grid's cost with every measured assumption that differs from what has actually happened set to the record, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
+        "where": "in 2011's weather, the dearest year on record and the one CSIRO used",
+        "middle_year": "2012",
+        "years": {
+          "2012": {
+            "case": "C11:real_world_2012",
+            "result": null
+          },
+          "2019": {
+            "case": "C11:real_world_2019",
+            "result": null
+          }
+        },
+        "what": "The 70% grid's cost with every measured assumption that differs from the real-world record set to real-world figures, all together, in CSIRO's own weather year (2011) and 2-hour time steps, with everything else at CSIRO's settings and no nuclear. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
         "why": "Dearer transmission ({C11/rez_record_2026} on its own) is almost entirely offset by paying for it at 4% a year ({C05/tx_4}) and by plants lasting as long as they actually do ({C04/by_record}). Holding wind to its recent pace ({C19/wind_cap_1_3}), gas power to its 2022 level ({C13/supply_cap}) and output lost to network limits inside regions ({C10/network_record}) push the cost up on their own. Together the changes interact, and move the cost by {combined}, less than their separate effects add up to.",
         "included_lead": "What's set to the record",
         "included": [
@@ -26,14 +38,15 @@
           "Pumped hydro at what recent schemes are costing",
           "Wind and solar farms losing output to network limits inside regions, as recorded in 2024"
         ],
-        "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record."
+        "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
+        "years_words": "With the same figures, {middle} in {middle_year}'s weather, the middle of the 15 years on record, and {low} in {low_year}'s, the cheapest."
       }
     }
   },
   "base": {
     "scenario": "Ren70",
     "label": "70% renewables",
-    "why": "The cheapest of CSIRO's thirteen 2050 mixes.",
+    "why": "It's where CSIRO's number is lowest.",
     "reproduced": {
       "run": "data/runs/pyomo-sem-12/Ren70",
       "statement": "Our copy of CSIRO's model gets the same answer."
@@ -320,21 +333,21 @@
           "label": "If every large nuclear plant, the first ones included, costs $6,700 per kilowatt. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "short": "Large plants $6,700/kW"
+          "short": "Every large plant $6,700/kW, small one at CSIRO's cost"
         },
         {
           "case": "cost_9060",
           "label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/slider-p6/results.json",
-          "short": "Large plants $9,060/kW (UAE)"
+          "short": "Every large plant $9,060/kW (UAE), small one at CSIRO's cost"
         },
         {
           "case": "high",
           "label": "If every large nuclear plant, the first ones included, costs $24,000 per kilowatt. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "short": "Large plants $24,000/kW"
+          "short": "Every large plant $24,000/kW, small one at CSIRO's cost"
         },
         {
           "case": "low_start_2040",
@@ -344,7 +357,7 @@
           "measured_from": {
             "case": "C02:low",
             "label": "every large nuclear plant at $6,700 per kilowatt",
-            "short": "Large plants $6,700/kW"
+            "short": "every large plant at $6,700/kW"
           },
           "short": "No more nuclear by 2050"
         },
@@ -356,7 +369,7 @@
           "measured_from": {
             "case": "C02:low",
             "label": "every large nuclear plant at $6,700 per kilowatt",
-            "short": "Large plants $6,700/kW"
+            "short": "every large plant at $6,700/kW"
           },
           "short": "At most 13.3 GW"
         },
@@ -368,7 +381,7 @@
           "measured_from": {
             "case": "C02:low",
             "label": "every large nuclear plant at $6,700 per kilowatt",
-            "short": "Large plants $6,700/kW"
+            "short": "every large plant at $6,700/kW"
           },
           "short": "US waste fee"
         },
@@ -379,7 +392,7 @@
           "measured_from": {
             "case": "C02:low",
             "label": "every large nuclear plant at $6,700 per kilowatt",
-            "short": "Large plants $6,700/kW"
+            "short": "every large plant at $6,700/kW"
           },
           "short": "Sweden's waste fee",
           "result": "data/results/batch-n1-g1-s1-w1/results.json"

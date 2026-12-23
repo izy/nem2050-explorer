@@ -34,6 +34,7 @@ import argparse
 import csv
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -41,6 +42,7 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 CONTENT = ROOT / "data/site/content.json"
 TARGETS = ROOT / "data/targets/gencost-2026-27-draft-slcoe.csv"
 RANGES = ROOT / "data/assumptions/test-ranges.csv"
@@ -179,6 +181,8 @@ def first_plants(trial: dict, test: str, c: dict) -> None:
     import slider_prices as sp
     from change_record import _ratio
     case = json.loads(TESTS.read_text())["tests"].get(test, {}).get("cases", {}).get(c["case"], {})
+    if case.get("relabelled") and c.get("intent"):  # words corrected since the run, nothing else
+        c["intent"] = dict(c["intent"], label=case["intent"]["label"])
     before = case.get("first_plants_before")
     src, chk, res, tb = answer(trial, c)
     if not before or str(chk["run_id"]) not in before["runs"]:
@@ -436,8 +440,22 @@ def combined_case(content: dict, base: dict, root: Path, names: list[str], assum
         if cards.get(k) is None:
             return out  # a card the explanation quotes isn't published
         why = why.replace("{" + k + "}", signed_pct(cards[k]))
+    # The same figures in other years' weather, each once its own run has passed.
+    years = {}
+    for y, yc in (spec.get("years") or {}).items():
+        if not yc.get("result"):
+            continue
+        try:
+            yi = trial_case(root / yc["result"], *yc["case"].split(":"), base, names)
+        except NotPublishable:
+            continue
+        years[y] = {"case": yc["case"], "change_pct": yi["change_pct"], "average_cost": yi["average_cost_from_published"], "run": yi["run"]}
+    mid, low = spec.get("middle_year"), "2019"
+    if mid in years and low in years and out.get("weather"):
+        cost = lambda y: f"${years[y]['average_cost']:.1f} per MWh"  # noqa: E731
+        out["weather"] += " " + spec["years_words"].format(middle=cost(mid), middle_year=mid, low=cost(low), low_year=low)
     return dict(out, status="worked_out", case=c["case"], change_pct=item["change_pct"],
-                average_cost=item["average_cost_from_published"], run=item["run"], why=why)
+                average_cost=item["average_cost_from_published"], run=item["run"], why=why, years=years)
 
 
 def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path = ROOT) -> dict:

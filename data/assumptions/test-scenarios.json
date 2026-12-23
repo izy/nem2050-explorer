@@ -260,9 +260,9 @@
      }
     },
     "csiro": {
-     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 92%)",
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 69% in its workbook, 92% in GenCost's Table 2-1)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120% and 60% for the large plants, 69% for the small modular reactor).",
       "expected_cost": "either",
       "rule": "adds an option and forces a build: so either direction",
       "kinds": [
@@ -303,7 +303,8 @@
        "restore_from": "FOAKProjCap"
       }
      ],
-     "requires": []
+     "requires": [],
+     "relabelled": "The small reactor's premium was labelled 92%, from GenCost's Table 2-1; the workbook's cost for it, which the run used, works out at 69%. Nothing in the run changed."
     },
     "allowed_no_foak": {
      "label": "Nuclear allowed; no FOAK projects placed",

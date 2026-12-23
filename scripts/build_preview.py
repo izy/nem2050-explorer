@@ -37,7 +37,7 @@ h1 {{ font-weight: 300; font-size: 54px; line-height: 1.15; margin: 34px 0 40px;
 <div class="brand">NEM 2050 explorer</div>
 <h1>What could Australia's main power grid cost in 2050?</h1>
 <div class="row"><div><div class="k">CSIRO's answer</div><div class="v">${f["base"]:.1f} <small>per MWh</small></div></div>
-<div><div class="k">Going by what has happened</div><div class="v">${f["real_world"]:.1f} <small>({sign}{abs(f["change_pct"]):.1f}%)</small></div></div></div>
+<div><div class="k">Real-world figures, 2011's weather</div><div class="v">${f["real_world"]:.1f} <small>({sign}{abs(f["change_pct"]):.1f}%)</small></div></div></div>
 </body></html>"""
 
 

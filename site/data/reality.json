@@ -720,7 +720,7 @@
    "nearest": [
     {
      "case": "cost_9060",
-     "label": "Large plants $9,060/kW (UAE)",
+     "label": "Every large plant $9,060/kW (UAE), small one at CSIRO's cost",
      "full_label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
      "status": "checked",
      "change_pct": 2.969,
@@ -729,7 +729,7 @@
     },
     {
      "case": "high",
-     "label": "Large plants $24,000/kW",
+     "label": "Every large plant $24,000/kW, small one at CSIRO's cost",
      "full_label": "If every large nuclear plant, the first ones included, costs $24,000 per kilowatt. The small reactor stays at CSIRO's own cost",
      "status": "checked",
      "change_pct": 14.021,
@@ -737,7 +737,7 @@
      "average_cost": 145.26
     }
    ],
-   "nearest_note": "With every large plant, the first ones included, at the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): +3.0%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +19.2%, an estimate. Those three were first builds, so nothing is added for being first.",
+   "nearest_note": "With every large plant, the first ones included, at the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): +3.0%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +19.2%. Those three were first builds, so nothing is added for being first.",
    "size": {
     "basis": "record_range",
     "low_pct": 2.969,
