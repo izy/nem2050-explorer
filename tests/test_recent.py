@@ -134,7 +134,7 @@ class Recent(unittest.TestCase):
         self.assertEqual(nsw["half_hours"][-1], ["2026-12-24T04:00", None, 4, 0, 10, 0], "a blank is null, never zero")
         self.assertEqual((nsw["highest"], nsw["lowest"]), ({"price": 310.25, "half_hour_ending": "2026-12-23T18:00"}, {"price": 80.5, "half_hour_ending": "2026-12-23T09:30"}))
         self.assertEqual(self.r["fcVic"]["answer"]["regions"][0]["lowest"]["price"], -12.3, "not the half hour already gone")
-        self.assertIn("It isn't a prediction by this site.", json.dumps(self.r["fcAll"]))
+        self.assertEqual(self.r["fcAll"]["note"], "This is AEMO's forecast, not what happened, and not a prediction by this site.")
         self.assertTrue(self.r["fcBad"])
 
     def test_network_limits(self):
