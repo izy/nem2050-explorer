@@ -147,11 +147,11 @@ const units = JSON.stringify({ units: job.units });
   const e = await tick({ SITE: B }, T0 + 300000, nemweb({ ...ok, [DISPATCH_DIR]: { status: 503 } }, calls));
   out.failures = { t, e, calls: calls.length };
 }
-// "AEMO data delayed": price and demand after 10 minutes, the mix after 25.
+// "AEMO data delayed": price and demand after 20 minutes, the mix after 25.
 {
   const now = { price_demand: { interval: "2026-12-18T09:05", regions: { nsw: { price: 1 } } }, mix: { interval: "2026-12-18T09:05", regions: {} } };
   const at = (min) => serveNow(now, {}, Date.parse("2026-12-17T23:00:00Z") + min * 60000);
-  out.delayed = { m9: at(9), m11: at(11), m24: at(24), m26: at(26) };
+  out.delayed = { m13: at(13), m19: at(19), m21: at(21), m24: at(24), m26: at(26) };
 }
 out.slots = ["2026-12-18T00:05", "2026-12-18T09:05", "2026-12-19T00:00"].map(slotOf);
 out.UA = UA;
@@ -274,9 +274,10 @@ class Live(unittest.TestCase):
 
     def test_aemo_data_delayed(self):
         d = self.r["delayed"]
-        self.assertNotIn("delayed", d["m9"]["price_demand"])
-        self.assertEqual(d["m11"]["price_demand"], {"delayed": True, "last_good": "2026-12-18T09:05"})
-        self.assertNotIn("delayed", d["m11"]["mix"])
+        self.assertNotIn("delayed", d["m13"]["price_demand"], "one late price file doesn't blank the front page")
+        self.assertNotIn("delayed", d["m19"]["price_demand"])
+        self.assertEqual(d["m21"]["price_demand"], {"delayed": True, "last_good": "2026-12-18T09:05"})
+        self.assertNotIn("delayed", d["m21"]["mix"])
         self.assertNotIn("delayed", d["m24"]["mix"], "the mix's normal 10-minute rhythm never shows as delayed")
         self.assertEqual(d["m26"]["mix"], {"delayed": True, "last_good": "2026-12-18T09:05"})
 
