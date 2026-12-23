@@ -119,7 +119,7 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|monthly/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
-                       r"|live/(?:now|status|units|off)\.json"
+                       r"|live/(?:now|status|units|off)\.json|live/forecast/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|live/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/units/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|live/frequency/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|live/notices/\d{4}-\d{2}-\d{2}\.json|live/limits/\d{4}-\d{2}-\d{2}\.json"  # put together as asked for (nemdata/src/recent.js)

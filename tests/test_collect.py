@@ -40,6 +40,26 @@ DISPATCH_CSV = "\r\n".join([
 ]) + "\r\n"
 
 
+def _forecast() -> str:
+    """AEMO's pre-dispatch file: three half hours for two regions, the network limits last, as AEMO writes them."""
+    ends = ["2026/12/18 09:30:00", "2026/12/18 10:00:00", "2026/12/19 04:00:00"]
+    price = {"NSW1": ["95.12345", "", "-4.5"], "VIC1": ["20", "21", "22"]}
+    rows = ["C,NEMP.WORLD,PREDISPATCHIS,AEMO,PUBLIC,2026/12/18,09:02:05,0000000555667667,PREDISPATCHIS,0000000555667661",
+            "I,PREDISPATCH,LOCAL_PRICE,1,PREDISPATCHSEQNO,DATETIME,DUID", 'D,PREDISPATCH,LOCAL_PRICE,1,2026121811,"2026/12/18 09:30:00",ADPBA1',
+            "I,PREDISPATCH,REGION_PRICES,2,PREDISPATCHSEQNO,RUNNO,REGIONID,PERIODID,INTERVENTION,RRP,LASTCHANGED,DATETIME"]
+    rows += [f'D,PREDISPATCH,REGION_PRICES,2,2026121811,1,{r},{i + 1:02d},{n},{v if n == 0 else 9999},"x","{t}"' for r, vs in price.items() for i, (t, v) in enumerate(zip(ends, vs)) for n in (0, 1)]
+    rows += ["I,PREDISPATCH,REGION_SOLUTION,9,PREDISPATCHSEQNO,RUNNO,REGIONID,PERIODID,INTERVENTION,TOTALDEMAND,NETINTERCHANGE,DATETIME,SS_SOLAR_CLEAREDMW,SS_WIND_CLEAREDMW"]
+    rows += [f'D,PREDISPATCH,REGION_SOLUTION,9,2026121811,1,NSW1,{i + 1:02d},0,{8000.06 + i},{-500 + 500 * i},"{t}",{10 * i},{100.25 + i}' for i, t in enumerate(ends)]
+    rows += ["I,PREDISPATCH,INTERCONNECTOR_SOLN,3,PREDISPATCHSEQNO,RUNNO,INTERCONNECTORID,PERIODID,INTERVENTION,MWFLOW,DATETIME,EXPORTLIMIT,IMPORTLIMIT",
+             f'D,PREDISPATCH,INTERCONNECTOR_SOLN,3,2026121811,1,VIC1-NSW1,01,0,500.04,"{ends[0]}",1350.04,-400',
+             "I,PREDISPATCH,CONSTRAINT_SOLUTION,5,PREDISPATCHSEQNO,RUNNO,CONSTRAINTID,PERIODID"]
+    rows += [f"D,PREDISPATCH,CONSTRAINT_SOLUTION,5,2026121811,1,C{k},{k % 65}" for k in range(20000)]
+    return "\r\n".join([*rows, 'C,"END OF REPORT",1']) + "\r\n"
+
+
+FORECAST_CSV = _forecast()
+
+
 NOTICE = """-------------------------------------------------------------------
                            MARKET NOTICE
 -------------------------------------------------------------------
@@ -79,7 +99,7 @@ def name(kind: str, stamp: str) -> str:
 
 HARNESS = r"""
 import fs from "node:fs";
-const C = await import(process.argv[1]), L = await import(process.argv[2]), worker = await import(process.argv[3]);
+const C = await import(process.argv[1]), L = await import(process.argv[2]), worker = await import(process.argv[3]), F = await import(process.argv[1].replace("collect.js", "forecast.js"));
 const job = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
 const bytes = (b64) => Uint8Array.from(Buffer.from(b64, "base64"));
 function bucket(files = {}) {
@@ -115,7 +135,7 @@ const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), disp
 const nopause = async () => {};
 // Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
 const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
-const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" }, earlier: { waiting: 0 } });
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" }, forecast: { first: "2099" }, earlier: { waiting: 0 } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
 const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
@@ -236,7 +256,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
-  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, earlier: { waiting: 0 } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, earlier: { waiting: 0 } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
   const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
   let out0900 = false, notes = [147531, 147532, 147533];
   const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
@@ -253,9 +273,28 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // The same, with listings as long as AEMO's and the next half hour not out: one long one a run, and neither kept waiting for long.
-  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, earlier: { waiting: 0 } } }), runs = [], long = (n) => () => " ".repeat(n);
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, earlier: { waiting: 0 } } }), runs = [], long = (n) => () => " ".repeat(n);
   for (let i = 0; i < 24; i += 1) { const now = T0 + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3))); await C.collect({ SITE: B }, now, nemweb({ roof: long(337e3), notices: long(309e3) }, calls), nopause); runs.push(calls.map((c) => c[0]).filter((x) => x === "ROOFTOP_PV/ACTUAL/" || x === "Market_Notice/")); }
   out.long = runs;
+}
+{
+  // AEMO's price forecast, run by run from 9:03 am, the 9:00 one held: the 9:30 one is out by 9:13. Then a damaged file, and a refusal.
+  const go = async (B, mins, state) => { const now = T0 + mins * 60e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3))); const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause);
+    return { asked: calls.map((c) => c[0]).filter((x) => x.includes("Predispatch")), held: st.forecast.made_at, bad: st.unreadable !== null, refused: st.requests.some((r) => r.status === 403) }; };
+  const start = () => bucket({ "_collect/status.json": { ...quiet(T0), forecast: { first: "2026-12-18T09:00", made_at: "2026-12-18T08:32" } } });
+  const old = "PUBLIC_PREDISPATCHIS_202612180900_20261218083205.zip", next = "PUBLIC_PREDISPATCHIS_202612180930_20261218090205.zip";
+  let list = [old];
+  const state = { folders: (u) => (u === F.FORECAST_DIR ? list.map((n) => `<A HREF="/x/${n}">${n}</A>`).join("<br>") : "") }, B = start(), runs = [];
+  for (const m of [0, 5]) runs.push(await go(B, m, state));
+  list = [old, next];
+  for (const m of [10, 15, 20]) runs.push(await go(B, m, state));
+  const kept = [...B.m.keys()].filter((k) => k.includes("forecast")), health = (await C.collectHealth({ SITE: B })).forecast;
+  const damaged = start(), keep = job.files[next], bad = []; job.files[next] = btoa("this is not a zip file, but it is long enough to be looked at");
+  for (const m of [5, 10, 15, 20, 25]) bad.push(await go(damaged, m, state));
+  job.files[next] = keep;
+  const no = start(), refusing = { ...state, status: (u) => (u.endsWith(next) ? 403 : null) }; await go(no, 5, refusing); const refused = await go(no, 10, refusing);
+  out.forecast = { runs, kept, health, bad, refused, latest: JSON.parse(B.m.get(F.LATEST)), same: B.m.get(F.LATEST) === B.m.get(F.runKey("2026-12-18T09:02")), doc: await F.forecastDoc({ SITE: B }, "live/forecast/nsw.json"), none: await F.forecastDoc({ SITE: bucket() }, "live/forecast/nz.json"),
+    whole: F.readForecast(await F.unzipUpTo(bytes(keep), "not there")).ends.length };
 }
 {
   // Rooftop solar for earlier days: 1 December 12:30 am to 5 December midnight, but for half hours already held. A bundle of the week to
@@ -286,7 +325,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
     const d = JSON.parse(B.m.get("_collect/rooftop/2026-12-18.json")); faults.half = [d.measurement.nsw[16], d.satellite.nsw[16], (await C.collectHealth({ SITE: B })).unreadable !== null]; }
   Object.assign(job.files, keep);
   // A step that throws (the bucket fails it): the steps after it still run.
-  { const B = bucket({ "_collect/status.json": { roof: { since: "2099" }, earlier: { waiting: 0 }, notices: { last: 147530, queue: [[147531, "NEMITWEB1_MKTNOTICE_20261218.R147531"]] } } }), get = B.get.bind(B), put = B.put.bind(B);
+  { const B = bucket({ "_collect/status.json": { roof: { since: "2099" }, forecast: { first: "2099" }, earlier: { waiting: 0 }, notices: { last: 147530, queue: [[147531, "NEMITWEB1_MKTNOTICE_20261218.R147531"]] } } }), get = B.get.bind(B), put = B.put.bind(B);
     B.put = async (k, v, o) => { if (k.includes("notices/")) throw new Error("the bucket said no"); return put(k, v, o); };
     await go(B, {}, 1); const again = await go(B, {}, 2); faults.step = [again.st.extra_error, again.st.note, JSON.parse(B.m.get("_collect/status.json")).last.scada.interval]; }
   // A damaged unit output file: the run is saved, and the file is given up after three tries.
@@ -387,6 +426,7 @@ class Collectors(unittest.TestCase):
             at = datetime(2026, 12, 5, 1) + timedelta(minutes=30 * k)
             files[f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{at:%Y%m%d%H%M%S}_0000000666{k:06d}.zip"] = roof(at, "MEASUREMENT", k == 20)
             files[f"PUBLIC_ROOFTOP_PV_ACTUAL_SATELLITE_{at:%Y%m%d%H%M%S}_0000000777{k:06d}.zip"] = roof(at, "SATELLITE")
+        files["PUBLIC_PREDISPATCHIS_202612180930_20261218090205.zip"] = zipped("P.CSV", FORECAST_CSV)
         job = {"notice": NOTICE, "d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
                "dlist": listing("DispatchIS_Reports", [name("DISPATCHIS", s) for s in stamps]),
                "slist": listing("Dispatch_SCADA", [name("DISPATCHSCADA", s) for s in stamps])}
@@ -524,6 +564,24 @@ class Collectors(unittest.TestCase):
         self.assertEqual((m["health"]["rooftop"]["newest"], m["health"]["notices"]["newest"]["id"], m["health"]["notices"]["waiting"]), ("2026-12-18T08:30", 147534, 0))
         self.assertEqual(list(m["names"]["measurement"]), ["2026-12-18T07:30", "2026-12-18T08:00", "2026-12-18T08:30"], "a file is for the half hour before the time in its name")
 
+    def test_the_price_forecast_once_a_half_hour(self):
+        f, folder, file = self.r["forecast"], "PredispatchIS_Reports/", "PredispatchIS_Reports/PUBLIC_PREDISPATCHIS_202612180930_20261218090205.zip"
+        self.assertEqual([r["asked"] for r in f["runs"]], [[], [folder], [folder, file], [], []], "nothing until four minutes past the half hour; looked for until it is out; then once")
+        self.assertEqual([r["held"] for r in f["runs"]], ["2026-12-18T08:32"] * 2 + ["2026-12-18T09:02"] * 3)
+        self.assertEqual(sorted(f["kept"]), ["_collect/forecast/2026-12-18/0902.json", "_collect/forecast/latest.json"])
+        self.assertTrue(f["same"])
+        self.assertEqual((f["health"]["made_at"], f["none"]), ("2026-12-18T09:02", None))
+        n = f["latest"]["regions"]["nsw"]
+        self.assertEqual(f["latest"]["ends"], ["2026-12-18T09:30", "2026-12-18T10:00", "2026-12-19T04:00"])
+        self.assertEqual((n["price"], n["demand"], n["net_imports"], n["wind"], n["solar"]), ([95.12, None, -4.5], [8000.1, 8001.1, 8002.1], [500, 0, -500], [100.3, 101.3, 102.3], [0, 10, 20]),
+                         "from the pricing run; a blank is null, never zero; imports above zero")
+        self.assertEqual(f["latest"]["regions"]["vic"]["demand"], [None] * 3)
+        self.assertEqual(f["latest"]["links"]["vic1-nsw1"], [[500, None, None], [1350, None, None], [-400, None, None]])
+        self.assertEqual((f["doc"]["region"], f["doc"]["made_at"], f["doc"]["price"], f["whole"]), ("NSW1", "2026-12-18T09:02", n["price"], 3))
+        tries = [x for r in f["bad"] for x in r["asked"] if x == file]
+        self.assertEqual((len(tries), f["bad"][-1]["held"], f["bad"][-1]["bad"]), (3, "2026-12-18T08:32", True), "a file that can't be read: three tries, and the last forecast stays")
+        self.assertEqual((f["refused"]["refused"], f["refused"]["held"]), (True, "2026-12-18T08:32"), "a refusal ends the run, and the last forecast stays")
+
     def test_one_long_listing_a_run(self):
         """AEMO's two longest listings take most of a run's processing time each, so never both, and notices wait at most 15 minutes."""
         runs = self.r["long"]
@@ -589,7 +647,7 @@ class Collectors(unittest.TestCase):
 
     def test_the_health_line_has_no_figures(self):
         h = self.r["both"]["health"]
-        self.assertEqual(set(h), {"running", "compared", "morning", "rebids", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "notices", "extra_error", "unreadable", "refusals", "wait_until"})
+        self.assertEqual(set(h), {"running", "compared", "morning", "rebids", "started_at", "checked_at", "note", "stopped", "newest", "held", "gaps", "requests", "gathered", "backlog", "gather_error", "rooftop", "forecast", "notices", "extra_error", "unreadable", "refusals", "wait_until"})
         self.assertEqual(h["newest"], {"dispatch": "2026-12-18T09:05", "scada": "2026-12-18T09:05"})
 
     def test_the_builds_let_its_files_be(self):
