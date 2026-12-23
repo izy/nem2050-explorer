@@ -3,8 +3,8 @@ plant runs, and which units have stopped, from AEMO's registration and each unit
 (DISPATCH_UNIT_SCADA, which begins in November 2010).
 
   - Built: a unit counts in the calendar year it first sent power to the grid (its first 5-minute
-    reading of 1 MW or more), at its registered capacity (GENUNITS' REGISTEREDCAPACITY, summed over the
-    unit's generating sets through DUALLOC). Only units AEMO first registered from November 2010 count
+    reading of 1 MW or more), at its registered capacity (the unit's own in DUDETAIL; capacity_sql says what
+    stands in where it has none). Only units AEMO first registered from November 2010 count
     (the earliest START_DATE in DUDETAILSUMMARY): an older unit that first ran later, such as a peaker
     idle that month, was already there. (Every unit registered from mid-2009 to October 2010 had sent
     power by November 2010, so none is lost at the edge.) A unit that takes over from another at the
@@ -42,7 +42,8 @@ from datetime import date, datetime, timedelta, timezone
 from . import build
 
 TABLE = "DISPATCH_UNIT_SCADA"
-STANDING = ("DUALLOC", "GENUNITS", "DUDETAILSUMMARY", "STATION")
+STANDING = ("DUDETAIL", "DUALLOC", "GENUNITS", "DUDETAILSUMMARY", "STATION")
+CAPACITY_TABLES = ("DUDETAIL", "DUALLOC", "GENUNITS")   # what capacity_sql reads
 KINDS = ("black_coal", "brown_coal", "gas", "hydro", "wind", "solar", "battery", "other")
 LABELS = {"black_coal": "Black coal", "brown_coal": "Brown coal", "gas": "Gas", "hydro": "Hydro", "wind": "Wind",
           "solar": "Solar farms", "battery": "Batteries", "other": "Other"}
@@ -53,7 +54,7 @@ ON_MW = 1.0          # a reading of at least this counts as sending power to the
 TAKEOVER_DAYS = 120  # a unit taking over from another at the same station starts within this of the old one stopping
 STOPPED_DAYS = 92    # a unit with no reading of ON_MW for this long before the newest reading has stopped
 FIRST_MONTH = "2010-11"
-SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
+SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUDETAIL, DUALLOC, GENUNITS, DUDETAILSUMMARY, STATION"
 WORDS = "From AEMO's records of each unit's registration and measured output. Not reviewed or endorsed by AEMO."
 
 
@@ -61,6 +62,22 @@ def kind_of(source: str | None, duid: str | None = None) -> str:
     if duid in build.FUEL_OVERRIDE:
         return build.FUEL_OVERRIDE[duid]
     return SOURCE_KIND.get((source or "").strip().lower(), "other")
+
+
+def capacity_sql(root: str) -> str:
+    """Each unit's registered capacity in MW, as (DUID, cap): the unit's own, from its newest registration in force (DUDETAIL),
+    or its generating sets' added up (GENUNITS through DUALLOC) where it has none. The sets come second because AEMO's list of a
+    unit's sets can name the same one twice (Sapphire Wind Farm's add up to 540 MW, not 270) or leave some out (Bulgana's wind
+    farm: 98 MW, not 204). A unit with no sets (demand response, most reserve trader units) has no capacity here."""
+    p = lambda t: f"read_parquet('{root}/parquet/{t}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"  # noqa: E731
+    return f"""
+WITH own AS (SELECT DUID, CAST(REGISTEREDCAPACITY AS DOUBLE) AS cap FROM {p('DUDETAIL')} WHERE EFFECTIVEDATE <= CAST(now() AS TIMESTAMP)
+             QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
+gens AS (SELECT DISTINCT DUID, GENSETID FROM {p('DUALLOC')}
+         QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
+gu AS (SELECT GENSETID, max(CAST(REGISTEREDCAPACITY AS DOUBLE)) AS cap FROM {p('GENUNITS')} GROUP BY GENSETID),
+sets AS (SELECT DUID, sum(gu.cap) AS cap FROM gens JOIN gu USING (GENSETID) GROUP BY DUID)
+SELECT DUID, coalesce(nullif(own.cap, 0), sets.cap) AS cap FROM sets LEFT JOIN own USING (DUID)"""
 
 
 def registration(con, root: str) -> dict[str, dict]:
@@ -72,15 +89,16 @@ def registration(con, root: str) -> dict[str, dict]:
     rows = con.execute(f"""
 WITH gens AS (SELECT DUID, GENSETID FROM {p('DUALLOC')}
               QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
-gu AS (SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS src, max(REGISTEREDCAPACITY) AS cap FROM {p('GENUNITS')} GROUP BY GENSETID),
-units AS (SELECT DUID, mode(nullif(trim(gu.src), '')) AS src, sum(gu.cap) AS cap FROM gens JOIN gu USING (GENSETID) GROUP BY DUID),
+gu AS (SELECT GENSETID, any_value(CO2E_ENERGY_SOURCE) AS src FROM {p('GENUNITS')} GROUP BY GENSETID),
+units AS (SELECT DUID, mode(nullif(trim(gu.src), '')) AS src FROM gens JOIN gu USING (GENSETID) GROUP BY DUID),
+caps AS ({capacity_sql(root)}),
 dds AS (SELECT DUID, REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, {start} AS start, min(START_DATE) OVER (PARTITION BY DUID) AS first_reg
         FROM {p('DUDETAILSUMMARY')}
         QUALIFY row_number() OVER (PARTITION BY DUID ORDER BY START_DATE DESC) = 1),
 st AS (SELECT STATIONID, STATIONNAME FROM {p('STATION')} QUALIFY row_number() OVER (PARTITION BY STATIONID {st_order}) = 1)
 SELECT dds.DUID, dds.REGIONID, dds.STATIONID, st.STATIONNAME, upper(coalesce(dds.DISPATCHTYPE, 'GENERATOR')),
-       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, units.cap, dds.first_reg, dds.start
-FROM dds LEFT JOIN units USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
+       upper(coalesce(CAST(dds.DISPATCHSUBTYPE AS VARCHAR), '')), units.src, caps.cap, dds.first_reg, dds.start
+FROM dds LEFT JOIN units USING (DUID) LEFT JOIN caps USING (DUID) LEFT JOIN st USING (STATIONID)""").fetchall()
     return {d: {"region": r, "station_id": sid, "station": name or sid, "type": dt, "subtype": sub, "kind": kind_of(src, d),
                 "capacity_mw": float(cap) if cap is not None else None, "first_registered": first_reg, "start": start_type}
             for d, r, sid, name, dt, sub, src, cap, first_reg, start_type in rows}
