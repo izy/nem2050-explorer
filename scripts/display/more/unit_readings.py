@@ -44,7 +44,7 @@ EARLY = "From AEMO's next-morning report, which leaves out some smaller units. A
 EARLY_WHOLE = "As AEMO published every unit's output through the day. AEMO's full records replace it about two days after the day."
 UNITS_ARE = ("MW: each unit's output as AEMO read it at the start of the 5 minutes; below zero, a battery charging; a load's figure is what it used; "
              "null, no reading")
-METHOD = ("Added up from the day files' readings, each counted for 5 minutes. out_mwh: generated or discharged; used_mwh: used, by a load or a battery charging; "
+METHOD = ("Added up from the day files' readings, each counted for 5 minutes. out_mwh: generated or discharged; used_mwh: used, by a load or a battery charging, or a generator's readings below zero; "
           "highest_mw and lowest_mw: the day's highest and lowest reading; readings: how many of the day's 288 AEMO's records hold. Null: a day with none.")
 COLUMNS = ("out_mwh", "used_mwh", "highest_mw", "lowest_mw", "readings")
 
