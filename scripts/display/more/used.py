@@ -77,7 +77,10 @@ def one_year(ctx, pool, y: str, newest: str, links: list, foot: dict) -> tuple[i
     months = sorted({d[:7] for d in days})
     month = dict(zip([(r, m) for m in months for r in STATES], pool.map(lambda x: ctx.site.get(f"emissions/{x[0]}/{x[1]}.json"), [(r, m) for m in months for r in STATES])))
     wanted = [(k, d) for d in days for k, _, _, began in links if began <= d]
-    got = dict(zip(wanted, pool.map(lambda x: ctx.site.get(f"link/{x[0]}/{x[1]}.json"), wanted)))
+    # The newest days' flows can still be only those collected during the day, until AEMO's daily files bring the final ones.
+    lately = (date.fromisoformat(newest) - timedelta(days=5)).isoformat()
+    file = lambda k, d: ctx.site.get(f"link/{k}/{d}.json") or (ctx.site.get(f"live/link/{k}/{d}.json") if d > lately else None)  # noqa: E731
+    got = dict(zip(wanted, pool.map(lambda x: file(*x), wanted)))
     dates, rows = [], []
     for d in days:
         on = [(k, a, b) for k, a, b, began in links if began <= d]

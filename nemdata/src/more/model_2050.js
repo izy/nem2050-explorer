@@ -119,7 +119,7 @@ export default function add(kit) {
       if (a.no_clear_change) notes.push(`The estimate could be out by about ${a.within_pct}%, so this is no clear change from CSIRO's answer.`);
       if (a.mix_note) notes.push(a.mix_note);
       const settings = Object.keys(NAMES).map((name) => ({ setting: name, used: changed[name] ? (moved[name] ? moved[name].used : args[name]) : CSIRO[name], csiro: CSIRO[name],
-        ...(UNIT[name] ? { unit: UNIT[name] } : {}), changed: Boolean(changed[name]), ...(changed[name] ? { in_words: `${changed[name].label}: ${changed[name].value} (CSIRO: ${changed[name].csiro})` } : {}) }));
+        ...(changed[name] && moved[name] ? { asked: moved[name].asked } : {}), ...(UNIT[name] ? { unit: UNIT[name] } : {}), changed: Boolean(changed[name]), ...(changed[name] ? { in_words: `${changed[name].label}: ${changed[name].value} (CSIRO: ${changed[name].csiro})` } : {}) }));
       return {
         answer: { average_cost: figure(a.shown), csiro_average_cost: Number(a.csiro.toFixed(1)), ...apart(a.difference), in_words: a.difference,
           basis: a.basis, how_close: a.how_close.replace(/^How sure: /, "").replace(/^./, (c) => c.toUpperCase()), could_be_out_by_pct: a.within_pct,
@@ -130,7 +130,7 @@ export default function add(kit) {
           basis: "full model run: the model was run in full at exactly these settings. estimate: the grids it has worked out in full are priced at these settings and the cheapest is taken, which can come out a little above or below a full run",
           how_close: "how the figure was got, and how close estimates like it have come to full runs", could_be_out_by_pct: "percent of the cost, either way; 0 for a full model run",
           mix_pct: "percent of the electricity made in 2050 by each source, in the grid this cost comes from; sources under 0.5% are left out. It counts everything made, including spare wind and solar output and power lost in storage, while CSIRO's 30% rule counts what customers use, so coal and gas come to a little under 30% here. hydrogen: engines burning hydrogen",
-          settings: "every setting used, beside CSIRO's; changed says which ones differ", link: "the same settings on the Try it page",
+          settings: "every setting used, beside CSIRO's; changed says which ones differ; asked is given where a setting moves in steps and the step nearest what was asked was used", link: "the same settings on the Try it page",
           settings_on_offer: "what each setting can be: CSIRO's value, the range or choices, and the real-world figures the page marks, with their sources", real_world: "a value or range (from, to) at the setting's own units; beyond means it lies past the end of the range; used_with: what the page sets with it",
           source: "whose model and data this is" },
         note: NOTE, page: a.link,
