@@ -60,6 +60,19 @@ def _forecast() -> str:
 FORECAST_CSV = _forecast()
 
 
+def _roof_forecast(made: str, first: str, base: float, days: int = 8) -> str:
+    """AEMO's rooftop solar forecast: a row for each half hour of eight days and each region, the parts of Queensland and Tasmania too.
+    The n-th half hour's average is base + n MW; New South Wales' third is blank. The columns are in no particular order."""
+    at = datetime.strptime(first, "%Y/%m/%d %H:%M")
+    rows = [f"C,NEMP.WORLD,ROOFTOP_PV_FORECAST,AEMO,PUBLIC,{made.replace(' ', ',')}:12,0000000555667667,ROOFTOP_PV_FORECAST,0000000555667661",
+            "I,ROOFTOP,FORECAST,1,VERSION_DATETIME,REGIONID,INTERVAL_DATETIME,POWERPOE50,POWERMEAN,POWERPOELOW,POWERPOEHIGH,LASTCHANGED"]
+    for reg in ("NSW1", "QLD1", "QLDC", "SA1", "TAS1", "TASN", "VIC1"):
+        for n in range(48 * days):
+            mw = "" if (reg, n) == ("NSW1", 2) else f"{base + n + 0.04:.3f}" if len(reg) < 5 and reg not in ("QLDC", "TASN") else "9999"
+            rows.append(f'D,ROOFTOP,FORECAST,1,"{made}:00",{reg},"{at + timedelta(minutes=30 * n):%Y/%m/%d %H:%M}:00",7777,{mw},0,8888,"{made}:12"')
+    return "\r\n".join([*rows, 'C,"END OF REPORT",1']) + "\r\n"
+
+
 NOTICE = """-------------------------------------------------------------------
                            MARKET NOTICE
 -------------------------------------------------------------------
@@ -133,9 +146,10 @@ function nemweb(state, calls) {
 const T0 = Date.parse("2026-12-17T23:03:00Z");  // 9:03 am NEM time
 const live = (at, extra = {}) => ({ checked_at: new Date(at).toISOString(), dispatch: { file: job.d }, scada: { next: job.s }, requests: [1, 2, 3], ...extra });
 const nopause = async () => {};
-// Rooftop solar and notices as if just looked at, so a test of something else sees only its own requests.
+// Rooftop solar, notices and the forecasts as if just looked at, so a test of something else sees only its own requests.
 const full = Object.fromEntries(["nsw", "qld", "sa", "tas", "vic"].map((k) => [k, Array(48).fill(1)]));
-const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" }, forecast: { first: "2099" }, earlier: { waiting: 0 } });
+const held99 = { made_at: "2099-01-01T00:00", found: "2099" };
+const quiet = (now) => ({ notices: { last: 1, looked: new Date(now + 6 * 3600e3).toISOString(), queue: [] }, roof: { since: "2099" }, forecast: { first: "2099" }, roof_forecast: held99, earlier: { waiting: 0 } });
 const out = { constants: { cron: C.COLLECT_CRON, per: C.PER_RUN, total: C.TOTAL_PER_RUN } };
 const run = async (files, state = {}, now = T0) => { files = { ...files, "_collect/status.json": { ...(state.all ? {} : quiet(now)), ...(files["_collect/status.json"] || {}) } }; const B = bucket(files), calls = []; const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause); return { st, calls, B, files: [...B.m.keys()].filter((k) => k.startsWith("_collect/")).sort() }; };
 const show = ({ st, calls, files }) => ({ note: st.note, stopped: st.stopped, requests: st.requests, calls, files });
@@ -256,7 +270,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // Rooftop solar and notices, run by run from 9:03 am, the panel using three requests each time.
-  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, earlier: { waiting: 0 } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, roof_forecast: held99, earlier: { waiting: 0 } } }), calls = [], runs = [], stamps = (h, m) => `20261218${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
   const roofName = (type, h, m) => `PUBLIC_ROOFTOP_PV_ACTUAL_${type}_${stamps(h, m)}_0000000555426092.zip`;
   let out0900 = false, notes = [147531, 147532, 147533];
   const roof = () => [["08", 0], ["08", 30], ...(out0900 ? [["09", 0]] : [])].flatMap(([h, m]) => ["MEASUREMENT", "SATELLITE"].map((t) => `<A HREF="/x/${roofName(t, Number(h), m)}">${roofName(t, Number(h), m)}</A>`)).join("<br>");
@@ -273,7 +287,7 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
 }
 {
   // The same, with listings as long as AEMO's and the next half hour not out: one long one a run, and neither kept waiting for long.
-  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, earlier: { waiting: 0 } } }), runs = [], long = (n) => () => " ".repeat(n);
+  const B = bucket({ "_collect/status.json": { roof: { since: "2026-12-18T08:00" }, forecast: { first: "2099" }, roof_forecast: held99, earlier: { waiting: 0 } } }), runs = [], long = (n) => () => " ".repeat(n);
   for (let i = 0; i < 24; i += 1) { const now = T0 + i * 300e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3))); await C.collect({ SITE: B }, now, nemweb({ roof: long(337e3), notices: long(309e3) }, calls), nopause); runs.push(calls.map((c) => c[0]).filter((x) => x === "ROOFTOP_PV/ACTUAL/" || x === "Market_Notice/")); }
   out.long = runs;
 }
@@ -295,6 +309,52 @@ out.timeout = show(await run({ "live/status.json": live(T0 - 40e3) }, { status: 
   const no = start(), refusing = { ...state, status: (u) => (u.endsWith(next) ? 403 : null) }; await go(no, 5, refusing); const refused = await go(no, 10, refusing);
   out.forecast = { runs, kept, health, bad, refused, latest: JSON.parse(B.m.get(F.LATEST)), same: B.m.get(F.LATEST) === B.m.get(F.runKey("2026-12-18T09:02")), doc: await F.forecastDoc({ SITE: B }, "live/forecast/nsw.json"), none: await F.forecastDoc({ SITE: bucket() }, "live/forecast/nz.json"),
     whole: F.readForecast(await F.unzipUpTo(bytes(keep), "not there")).ends.length };
+}
+{
+  // AEMO's rooftop solar forecast, run by run from 9:03 am. The 8:30 one is held, and the newest estimate is for the half hour to 8:00.
+  const X = await import(process.argv[1].replace("collect.js", "cache.js")), D = "ROOFTOP_PV/FORECAST/", regions = ["nsw", "qld", "sa", "tas", "vic"];
+  const names = { 830: "PUBLIC_ROOFTOP_PV_FORECAST_20261218083000_0000000555667111.zip", 900: "PUBLIC_ROOFTOP_PV_FORECAST_20261218090000_0000000555667667.zip", 930: "PUBLIC_ROOFTOP_PV_FORECAST_20261218093000_0000000555667999.zip" };
+  const ends = ["2026-12-18T08:00", "2026-12-18T08:30", "2026-12-18T09:00", "2026-12-18T09:30"], old = { made_at: "2026-12-18T08:30", ends, regions: Object.fromEntries(regions.map((k) => [k, [1, 2, 3, 4]])), file: names[830] };
+  let list = [names[830]];
+  const listed = () => list.map((n) => `<A HREF="/x/${n}">${n}</A>`).join("<br>"), folders = (u) => (u === F.ROOF_FORECAST_DIR ? listed() : "");
+  const start = (f = {}, x = {}) => bucket({ [F.ROOF_LATEST]: old, "_collect/status.json": { ...quiet(T0), roof: { since: "2099", newest: "2026-12-18T08:00" }, roof_forecast: { made_at: "2026-12-18T08:30", file: names[830], found: "2026-12-18T08:30", ...f }, ...x } });
+  const go = async (B, mins, state = { folders }, panel = {}) => { const now = T0 + mins * 60e3, calls = []; B.m.set("live/status.json", JSON.stringify(live(now - 40e3, panel))); const st = await C.collect({ SITE: B }, now, nemweb(state, calls), nopause);
+    return { asked: calls.map((c) => c[0]).filter((x) => x.startsWith(D)).map((x) => x.slice(D.length)), all: calls.map((c) => c[0]), n: calls.length, held: st.roof_forecast.made_at, since: st.roof_forecast.since, unreadable: st.unreadable, note: st.note, wait: st.wait_until }; };
+  const held = (B) => JSON.parse(B.m.get(F.ROOF_LATEST));
+  const B = start(), runs = [];
+  for (const m of [0, 5]) runs.push(await go(B, m));
+  list = [names[830], names[900]];
+  for (const m of [10, 15, 20, 25, 30]) runs.push(await go(B, m));
+  list.push(names[930]);
+  const first = held(B);
+  for (const m of [35, 40]) runs.push(await go(B, m));
+  const second = held(B), health = (await C.collectHealth({ SITE: B })).forecast.rooftop;
+  // Served beside the price forecast, to its last half hour, and in the MCP server's answer; without either, no column.
+  const MCP = await import(process.argv[1].replace("collect.js", "mcp.js")), env = (o) => ({ SITE: bucket(o) }), price = { made_at: "2026-12-18T09:02", ends: ["2026-12-18T09:30", "2026-12-18T10:00", "2026-12-18T10:30", "2026-12-18T11:00"], regions: Object.fromEntries(regions.map((k) => [k, { price: [1, 2, 3, 4], demand: [5, 6, 7, 8], net_imports: [0, 0, 0, 0], wind: [1, 1, 1, 1], solar: [2, 2, 2, 2] }])), links: {}, updated_at: "u" };
+  const tool = async (o, now) => { X.forget(); const r = await MCP.serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "price_forecast", arguments: { region: "nsw" } } }) }), env(o), now, {}, null); const c = (await r.json()).result; return c.structuredContent || JSON.parse(c.content[0].text); };
+  X.forget(); const doc = await F.forecastDoc(env({ [F.LATEST]: price, [F.ROOF_LATEST]: first }), "live/forecast/nsw.json"); X.forget();
+  const without = await F.forecastDoc(env({ [F.LATEST]: price }), "live/forecast/nsw.json"); X.forget();
+  const broken = await F.forecastDoc(env({ [F.LATEST]: price, [F.ROOF_LATEST]: "not json" }), "live/forecast/nsw.json");
+  const T1 = Date.parse("2026-12-17T23:35:00Z"), served = { doc, without: without.rooftop_solar, broken: [broken.rooftop_solar, broken.price], tool: await tool({ [F.LATEST]: price, [F.ROOF_LATEST]: first }, T1), none: await tool({ [F.LATEST]: price }, T1), old: await tool({ [F.LATEST]: price, [F.ROOF_LATEST]: { ...first, made_at: "2026-12-18T06:20" } }, T1) };
+  X.forget();
+  // A file that comes but isn't what is expected: left out at once, the last good one stays, and the next half hour's is asked for.
+  const keep = job.files[names[900]], bad = start(), badRuns = []; list = [names[830], names[900]]; job.files[names[900]] = job.odd;
+  for (const m of [5, 10, 15, 20]) badRuns.push(await go(bad, m));
+  const badHeld = held(bad).made_at, badHealth = (await C.collectHealth({ SITE: bad })); list.push(names[930]); badRuns.push(await go(bad, 35)); job.files[names[900]] = keep;
+  // A file that isn't there: three tries. A folder that isn't: two looks a half hour. A refusal: this step rests for the day, the others go on after the wait.
+  const gone = start(), goneRuns = []; list = [names[830], names[900]]; for (const m of [5, 10, 15, 20, 25]) goneRuns.push(await go(gone, m, { folders, status: (u) => (u.endsWith(names[900]) ? 404 : null) }));
+  const none = start(), noneRuns = []; for (const m of [5, 10, 15, 20, 25, 35]) noneRuns.push(await go(none, m, { folders, status: (u) => (u === F.ROOF_FORECAST_DIR ? 404 : null) }));
+  const T2 = 6 * 24 * 60, no = start({ made_at: "2026-12-24T08:30" }), refused = []; for (const m of [5, 10, 25, 40, 24 * 60, 24 * 60 + 15]) refused.push(await go(no, T2 + m, { folders, status: (u) => (u.startsWith(F.ROOF_FORECAST_DIR) ? 403 : null) }));
+  // An old one goes first, within the run's three requests, until four have brought nothing; a newer one waits for a request to spare.
+  const late = { made_at: "2026-12-18T07:00", found: "2026-12-18T07:00" }, notes = { notices: { last: 1, looked: null, queue: [] } }, one = { requests: [1, 2, 3], scada: { next: null } };
+  const order = { old: await go(start(late, notes), 5, { folders }), giving: await go(start({ ...late, since: 4 }, notes), 5, { folders }), spare: await go(start({}, notes), 5, { folders }), full: await go(start(late, notes), 5, { folders }, { requests: [1, 2, 3, 4, 5] }),
+    long: await go(start({}, notes), 5, { folders, notices: () => " ".repeat(308e3) }), never: await go(start({ made_at: null, file: null, found: null }), 5, { folders }) };
+  // What the reader makes of files that aren't as expected.
+  const read = (text, h = null) => { try { return F.readRoofForecast(text, "2026-12-18T08:00", "2026-12-20T04:00", h); } catch (e) { return e.message; } }, ok = job.roof0900;
+  const odd = { table: read(ok.replaceAll("ROOFTOP,FORECAST", "ROOFTOP,FORECAST2")), column: read(ok.replace("POWERMEAN", "POWER_MEAN")), first: read(ok.replace("C,NEMP", "X,NEMP")), times: read(ok.replaceAll(":30:00", ":35:00")), twice: read(ok.replaceAll("QLDC", "QLD1")), blank: read(ok.replace(/,7777,[\d.]*,/g, ",7777,,")),
+    earlier: read(ok, null).ends[0], one: read(ok.replace(/^D,ROOFTOP,FORECAST,1,"[^"]*",SA1.*$/gm, "")).regions.sa.every((v) => v === null), empty: read("") };
+  const now = T0 + 4 * 3600e3, al = { note: null, stopped: null, last: {}, roof_forecast: { made_at: "2026-12-18T09:30" } }, alert = [await C.collectAlerts({ SITE: bucket({ "_collect/status.json": al }) }, now), await C.collectAlerts({ SITE: bucket({ "_collect/status.json": { ...al, roof_forecast: { made_at: "2026-12-18T10:30" } } }) }, now)];
+  out.roofForecast = { runs, first, second, health, served, bad: { runs: badRuns, held: badHeld, health: [badHealth.forecast.rooftop, badHealth.unreadable.error] }, gone: goneRuns, none: noneRuns, refused, order, odd, alert, newest: [F.newestRoof(listed()), F.newestRoof("nothing"), F.newestRoof(`${" ".repeat(9000)}${listed()}`)] };
 }
 {
   // Rooftop solar for earlier days: 1 December 12:30 am to 5 December midnight, but for half hours already held. A bundle of the week to
@@ -427,7 +487,10 @@ class Collectors(unittest.TestCase):
             files[f"PUBLIC_ROOFTOP_PV_ACTUAL_MEASUREMENT_{at:%Y%m%d%H%M%S}_0000000666{k:06d}.zip"] = roof(at, "MEASUREMENT", k == 20)
             files[f"PUBLIC_ROOFTOP_PV_ACTUAL_SATELLITE_{at:%Y%m%d%H%M%S}_0000000777{k:06d}.zip"] = roof(at, "SATELLITE")
         files["PUBLIC_PREDISPATCHIS_202612180930_20261218090205.zip"] = zipped("P.CSV", FORECAST_CSV)
-        job = {"notice": NOTICE, "d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
+        roof0900 = _roof_forecast("2026/12/18 09:00", "2026/12/18 09:30", 100)
+        files["PUBLIC_ROOFTOP_PV_FORECAST_20261218090000_0000000555667667.zip"] = zipped("F.CSV", roof0900)
+        files["PUBLIC_ROOFTOP_PV_FORECAST_20261218093000_0000000555667999.zip"] = zipped("F.CSV", _roof_forecast("2026/12/18 09:30", "2026/12/18 10:00", 200))
+        job = {"roof0900": roof0900, "odd": zipped("F.CSV", roof0900.replace("POWERMEAN", "POWER_MEAN")), "notice": NOTICE, "d": name("DISPATCHIS", stamps[-1]), "s": name("DISPATCHSCADA", stamps[-1]), "files": files,
                "dlist": listing("DispatchIS_Reports", [name("DISPATCHIS", s) for s in stamps]),
                "slist": listing("Dispatch_SCADA", [name("DISPATCHSCADA", s) for s in stamps])}
         src = ROOT / "nemdata" / "src"
@@ -581,6 +644,66 @@ class Collectors(unittest.TestCase):
         tries = [x for r in f["bad"] for x in r["asked"] if x == file]
         self.assertEqual((len(tries), f["bad"][-1]["held"], f["bad"][-1]["bad"]), (3, "2026-12-18T08:32", True), "a file that can't be read: three tries, and the last forecast stays")
         self.assertEqual((f["refused"]["refused"], f["refused"]["held"]), (True, "2026-12-18T08:32"), "a refusal ends the run, and the last forecast stays")
+
+    def test_the_rooftop_solar_forecast_once_a_half_hour(self):
+        f, folder = self.r["roofForecast"], ""
+        nine, half = "PUBLIC_ROOFTOP_PV_FORECAST_20261218090000_0000000555667667.zip", "PUBLIC_ROOFTOP_PV_FORECAST_20261218093000_0000000555667999.zip"
+        self.assertEqual([r["asked"] for r in f["runs"]], [[], [folder], [folder], [nine], [], [], [], [folder, half], []],
+                         "from four minutes past the half hour, at most two looks; its file with the next request to spare; then nothing until the next half hour")
+        self.assertTrue(all(r["n"] <= 3 for r in f["runs"]))
+        self.assertEqual([r["held"][11:] for r in f["runs"]], ["08:30"] * 3 + ["09:00"] * 4 + ["09:30"] * 2)
+        a, b = f["first"], f["second"]
+        self.assertEqual((a["made_at"], a["file"], a["ends"][:3], a["ends"][-1], len(a["ends"])), ("2026-12-18T09:00", nine, ["2026-12-18T08:30", "2026-12-18T09:00", "2026-12-18T09:30"], "2026-12-20T04:00", 88),
+                         "from the half hour after the newest estimate to 4 am the day after tomorrow, not all eight days")
+        self.assertEqual((a["regions"]["nsw"][:6], a["regions"]["sa"][:6]), ([2, 3, 100, 101, None, 103], [2, 3, 100, 101, 102, 103]),
+                         "the average, found by its column's name; the half hours before the file's first as last forecast; a blank null, never zero")
+        self.assertEqual(sorted(a["regions"]), ["nsw", "qld", "sa", "tas", "vic"], "the parts of a state left out")
+        self.assertEqual(a["regions"]["qld"], a["regions"]["sa"])
+        self.assertEqual(b["regions"]["sa"][:5], [2, 3, 100, 200, 201], "each half hour gone keeps the last forecast made for it")
+        self.assertEqual(f["health"], {"made_at": "2026-12-18T09:30", "looks": 1, "since": 0})
+        self.assertEqual(f["newest"], [nine, None, nine])
+
+    def test_the_rooftop_solar_forecast_beside_the_price_forecast(self):
+        s = self.r["roofForecast"]["served"]
+        r = s["doc"]["rooftop_solar"]
+        self.assertEqual((r["made_at"], r["interval_minutes"], r["first_interval_end"], r["mw"]), ("2026-12-18T09:00", 30, "2026-12-18T08:30", [2, 3, 100, 101, None, 103]), "a field of its own, to the price forecast's last half hour")
+        self.assertIn("not its estimate", r["label"])
+        self.assertEqual((s["without"], s["broken"]), (None, [None, [1, 2, 3, 4]]), "none on hand: null, and the price forecast all the same")
+        a = s["tool"]["answer"]
+        self.assertEqual((a["columns"][-2:], a["rooftop_solar_made_at"], "notes" in a), (["solar", "rooftop_solar"], "2026-12-18T09:00", False))
+        self.assertEqual(a["regions"][0]["half_hours"], [["2026-12-18T10:00", 2, 6, 0, 1, 2, 101], ["2026-12-18T10:30", 3, 7, 0, 1, 2, None], ["2026-12-18T11:00", 4, 8, 0, 1, 2, 103]], "each half hour's own figure")
+        self.assertLessEqual({"rooftop_solar", "rooftop_solar_made_at"}, set(s["tool"]["definitions"]))
+        n = s["none"]["answer"]
+        self.assertEqual((n["columns"][-1], n["notes"], "rooftop_solar" in s["none"]["definitions"]), ("solar", ["AEMO's rooftop solar forecast isn't on hand right now."], False))
+        self.assertEqual(s["old"]["answer"]["notes"], ["AEMO's newest rooftop solar forecast on hand is 3 hours old."])
+
+    def test_a_rooftop_solar_forecast_that_cant_be_read_or_fetched(self):
+        f, folder, nine, half = self.r["roofForecast"], "", "PUBLIC_ROOFTOP_PV_FORECAST_20261218090000_0000000555667667.zip", "PUBLIC_ROOFTOP_PV_FORECAST_20261218093000_0000000555667999.zip"
+        b = f["bad"]
+        self.assertEqual(([r["asked"] for r in b["runs"]], b["held"]), ([[], [folder], [nine], [], [folder]], "2026-12-18T08:30"), "asked for once, left out, and the last good one stays; the next half hour's is looked for")
+        self.assertIn("no POWERMEAN in VERSION_DATETIME,REGIONID,", b["health"][1], "the health line says which columns it found")
+        self.assertEqual(b["health"][0], {"made_at": "2026-12-18T08:30", "looks": 1, "since": 2})
+        self.assertEqual(sum(nine in r["asked"] for r in f["gone"]), 3, "a file that isn't there: three tries")
+        self.assertEqual([r["asked"] for r in f["none"]], [[], [folder], [folder], [], [], [folder]], "a folder that isn't there: two looks a half hour")
+        for want, k in (("no ROOFTOP,FORECAST table, only ROOFTOP,FORECAST2", "table"), ("no POWERMEAN in", "column"), ("no time in its first line", "first"), ("isn't a half hour's end: 2026-12-18T09:35", "times"),
+                        ("two figures for QLD1", "twice"), ("no figures between", "blank"), ("only none", "empty")):
+            self.assertIn(want, f["odd"][k])
+        self.assertEqual((f["odd"]["earlier"], f["odd"]["one"]), ("2026-12-18T09:30", True), "none before it: from its own first half hour; a state it lacks is null")
+
+    def test_a_refused_rooftop_solar_forecast_is_left_alone_for_a_day(self):
+        r = self.r["roofForecast"]["refused"]
+        self.assertEqual([x["asked"] for x in r], [[], [""], [], [], [], [""]], "one refusal can never become the three that stop the collectors")
+        self.assertEqual((r[2]["n"], r[2]["note"]), (0, "waiting after a refusal from AEMO"), "the usual wait")
+        self.assertGreater(r[3]["n"], 0, "then the rest go on")
+
+    def test_an_old_rooftop_solar_forecast_goes_first_and_never_adds_a_request(self):
+        o, folder = self.r["roofForecast"]["order"], [""]
+        self.assertTrue(all(x["n"] <= 3 for x in o.values()))
+        self.assertEqual((o["old"]["asked"], o["never"]["asked"]), (folder, folder), "more than 90 minutes old, or none held yet")
+        self.assertEqual([o[k]["asked"] for k in ("giving", "spare", "full", "long")], [[]] * 4, "last of all otherwise; none once the run's requests, or its long listing, are used")
+        self.assertEqual((o["spare"]["all"][-1], o["full"]["n"]), ("Market_Notice/", 1), "five by the panel leaves one")
+        late, fresh = self.r["roofForecast"]["alert"]
+        self.assertEqual((late[0]["text"], fresh), ("Out of date: the rooftop solar forecast (newest 9:30 am). Times are NEM time.", []), "three hours, as the price forecast")
 
     def test_one_long_listing_a_run(self):
         """AEMO's two longest listings take most of a run's processing time each, so never both, and notices wait at most 15 minutes."""

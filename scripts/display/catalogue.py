@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.19.0"
+VERSION = "1.20.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -42,6 +42,7 @@ CHANGELOG = [
     ("2026-12-23", "1.17.0", "Added /data/curtailed/<region>/<month>.json and <year>.json: wind and solar farm output curtailed, every 5 minutes and each day, from June 2014; /data/dollars/cpi.json: the consumer price index each quarter; and /data/projects/nem.json: expected closures and new projects, from AEMO's lists. Registered capacity in /data/record, /data/ask/fleet.json and /data/bids/stats is now each unit's own as AEMO registers it: before, some units were counted twice (Sapphire Wind Farm as 540 MW, now 270 MW)."),
     ("2026-12-23", "1.18.0", "Added /data/records/<region>.json: each state's highs and lows; /data/forecasts/<region>/<month>.json: AEMO's past forecasts of price and demand beside what happened, from December 2024; and /data/rebids/region/<region>/<date>.json for every trading day from 1 July 2009 to 30 November 2026 (those days have no MW by band for each interval, and no file for each unit)."),
     ("2026-12-23", "1.19.0", "Added /data/weather/<region>/<year>.json: hourly temperature at one place in or near each state's capital, a weather model's estimate (ERA5, from Open-Meteo.com), about six days behind."),
+    ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -96,8 +97,8 @@ FILES = [
      "notices: id, created, type, type_words, reference, text; label, updated_at", "22 December 2026", LIVE, "50 KB", True),
     ("Live", "/data/live/limits/<date>.json", "/data/live/limits/2026-12-23.json", "The network and system limits binding in each 5 minutes, a few minutes after. The last 31 days.",
      "constraints: [id, description, limit type, reason]; intervals: per 5-minute interval, [index in constraints, marginal value, limit, dispatched, violated by]; null where not on hand", "22 December 2026", LIVE, "300 KB", True),
-    ("Live", "/data/live/forecast/<region>.json", "/data/live/forecast/sa.json", "AEMO's newest forecast of a region's price and demand, every half hour for the next 16 to 40 hours.",
-     "made_at; interval_ends (the end of each half hour); price ($/MWh); demand, net_imports, wind, solar (MW); label, updated_at", "The newest only", HALF_HOURLY, "5 KB", True),
+    ("Live", "/data/live/forecast/<region>.json", "/data/live/forecast/sa.json", "AEMO's newest forecast of a region's price, demand and rooftop solar, every half hour for the next 16 to 40 hours.",
+     "made_at; interval_ends (the end of each half hour); price ($/MWh); demand, net_imports, wind, solar (MW); rooftop_solar (made_at, first_interval_end, mw: one a half hour, or null when none is on hand); label, updated_at", "The newest only", HALF_HOURLY, "5 KB", True),
     ("Live", "/data/live/status.json", "/data/live/status.json", "When the live figures were last read from AEMO.",
      "checked_at, paused, refusals, last_refusal, kept, filled", "18 December 2026", LIVE, "1 KB", True),
     ("Live", "/data/live/units.json", "/data/live/units.json", "The units in the live figures, with each one's fuel.",

@@ -89,6 +89,7 @@ export const RELEASES = [
   ["1.25.0", "2026-12-23", "Three new tools. curtailment: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014. prices_in_todays_dollars: past prices adjusted for inflation, by year, quarter or month, from July 2009. projects_and_closures: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists of 30 October 2026. Shorter answers on request: start and end times of day on prices, day_on_the_grid, fuel_mix, unit_bids, unit_output and who_set_the_price, with totals and averages worked out for that part; several regions at once on who_set_the_price; company, fuel, min_price and max_price on bid_stack. Answers without them are unchanged"],
   ["1.26.0", "2026-12-23", "records: each region's highs and lows, and the whole NEM's, with when each was set, the one before it and how often it was broken. forecast_record: AEMO's past forecasts of price and demand, 1, 4, 12 and 24 hours ahead, beside what happened, from December 2024. rebids: every trading day from 1 July 2009, except 20 October 2025 and 1 to 21 December 2026. For days before 22 December 2026 each offer is a row, with its time, reason and band prices; what it changed is on hand for most days to May 2016 and a few months since"],
   ["1.27.0", "2026-12-23", "temperature: hourly temperature in or near Sydney, Brisbane, Adelaide, Hobart and Melbourne beside the state's demand, price and rooftop solar, from July 2009 to about six days ago; daily rows, and days grouped by their highest temperature, on request. Temperatures are a weather model's estimates (ERA5, from Open-Meteo), not a weather station's readings"],
+  ["1.28.0", "2026-12-23", "price_forecast also gives AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1867,7 +1868,7 @@ tool("network_limits", "Binding network limits",
   });
 
 tool("price_forecast", "AEMO's price forecast",
-  "AEMO's own forecast of what comes next: each region's wholesale price, demand, net imports, wind farm and solar farm output for every "
+  "AEMO's own forecast of what comes next: each region's wholesale price, demand, net imports, wind farm and solar farm output and rooftop solar for every "
   + "half hour from now to 4 am tomorrow, or once AEMO has tomorrow's offers (about 12:30 pm) to 4 am the day after: 16 to 40 hours. One region, several or all five. AEMO runs it "
   + "every half hour on the offers companies have lodged by then, and prices can turn out far from it. For questions about tonight or "
   + "tomorrow. For what prices have been, use prices.",
@@ -1878,16 +1879,22 @@ tool("price_forecast", "AEMO's price forecast",
     const next = have.length ? have[0].interval_ends.findIndex((e) => e > clockNow) : -1;
     if (next < 0) throw new AskError("AEMO's price forecast isn't on hand right now. Please try again in half an hour.");
     const ends = have[0].interval_ends.slice(next), columns = ["price", "demand", "net_imports", "wind", "solar"];
+    // Rooftop solar is another forecast, made at its own time: its column is there when one is on hand.
+    const roof = (have.find((d) => d.rooftop_solar) || {}).rooftop_solar || null, roofHours = roof && Math.floor((Date.parse(`${clockNow}:00Z`) - Date.parse(`${roof.made_at}:00Z`)) / 3600000);
+    const roofAt = (d, e) => (d.rooftop_solar ? d.rooftop_solar.mw[(Date.parse(`${e}:00Z`) - Date.parse(`${d.rooftop_solar.first_interval_end}:00Z`)) / 1800000] ?? null : null);
     const pick = (d, high) => { let k = -1; for (let i = next; i < d.price.length; i += 1) if (d.price[i] != null && (k < 0 || (high ? d.price[i] > d.price[k] : d.price[i] < d.price[k]))) k = i; return k < 0 ? null : { price: d.price[k], half_hour_ending: d.interval_ends[k] }; };
     const minutes = Math.round((Date.parse(`${clockNow}:00Z`) - Date.parse(`${have[0].made_at}:00Z`)) / 60000);
+    const notes = [...(minutes > 90 ? [`AEMO's newest forecast on hand is ${Math.floor(minutes / 60)} hours old.`] : []),
+      ...(!roof ? ["AEMO's rooftop solar forecast isn't on hand right now."] : roofHours >= 3 ? [`AEMO's newest rooftop solar forecast on hand is ${roofHours} hours old.`] : [])];
     return {
-      answer: { made_at: have[0].made_at, minutes_old: minutes, from: ends[0], to: ends[ends.length - 1], columns: ["half_hour_ending", ...columns],
-        regions: regs.map((r, n) => (docs[n] ? { region: REGIONS[r], highest: pick(docs[n], true), lowest: pick(docs[n], false), half_hours: ends.map((e, i) => [e, ...columns.map((c) => docs[n][c][next + i])]) }
+      answer: { made_at: have[0].made_at, minutes_old: minutes, ...(roof ? { rooftop_solar_made_at: roof.made_at } : {}), from: ends[0], to: ends[ends.length - 1], columns: ["half_hour_ending", ...columns, ...(roof ? ["rooftop_solar"] : [])],
+        regions: regs.map((r, n) => (docs[n] ? { region: REGIONS[r], highest: pick(docs[n], true), lowest: pick(docs[n], false), half_hours: ends.map((e, i) => [e, ...columns.map((c) => docs[n][c][next + i]), ...(roof ? [roofAt(docs[n], e)] : [])]) }
           : { region: REGIONS[r], highest: null, lowest: null, half_hours: [] })),
-        ...(minutes > 90 ? { notes: [`AEMO's newest forecast on hand is ${Math.floor(minutes / 60)} hours old.`] } : {}) },
+        ...(notes.length ? { notes } : {}) },
       definitions: { made_at: "when AEMO made this forecast, NEM time; there's a new one about every half hour", minutes_old: "how long ago that was", from: "the end of the first half hour still to come", to: "the end of the last half hour forecast: 4 am, the end of a trading day",
         columns: "what each value in a row of half_hours is, in order: the time the half hour ends, then the forecasts for it; null where AEMO gives none", price: "$/MWh, wholesale", demand: "MW: AEMO's scheduled demand, which leaves out what rooftop solar and smaller generators supply",
-        net_imports: "MW: above zero, power coming in from other regions; below zero, going out", wind: "MW from wind farms", solar: "MW from solar farms; rooftop solar isn't in it", highest: "the highest price forecast in the half hours still to come", lowest: "the lowest" },
+        net_imports: "MW: above zero, power coming in from other regions; below zero, going out", wind: "MW from wind farms", solar: "MW from solar farms; rooftop solar isn't in it", highest: "the highest price forecast in the half hours still to come", lowest: "the lowest",
+        ...(roof ? { rooftop_solar: "MW from rooftop solar: AEMO's average forecast, not its estimate of what the panels made. Demand already leaves it out", rooftop_solar_made_at: "when AEMO made the rooftop solar forecast, which is separate from the price forecast; also about every half hour" } : {}) },
       words: `This is ${FORECAST_LABEL}`, page: SITE_URL,
     };
   });
