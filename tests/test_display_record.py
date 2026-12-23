@@ -55,13 +55,17 @@ UNION ALL SELECT t, 'PEAK1', CASE WHEN t > TIMESTAMP '2011-02-01 00:00:00' AND {
     # An older copy of one reading, which must not count.
     write("SELECT TIMESTAMP '2011-01-15 12:00:00' AS SETTLEMENTDATE, 'COAL1' AS DUID, 999.0 AS SCADAVALUE, TIMESTAMP '2011-01-16 00:00:00' AS LASTCHANGED",
           "DISPATCH_UNIT_SCADA", "month=2011-01", "day-2011-01-15__b.parquet")
-    write("""SELECT * FROM (VALUES ('COAL1', 'G1'), ('COAL2', 'G2'), ('WIND1', 'G3'), ('WIND1', 'G3B'), ('BATG1', 'G4'), ('BAT1', 'G5'),
+    write("""SELECT * FROM (VALUES ('COAL1', 'G1'), ('COAL2', 'G2'), ('WIND1', 'G3'), ('WIND1', 'G3B'), ('BATG1', 'G4'), ('BAT1', 'G5'), ('BAT1', 'G5B'),
                                   ('LOAD1', 'L1'), ('WDR1', 'W1'), ('PEAK1', 'P1')) v(DUID, GENSETID), (SELECT TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO)""",
           "DUALLOC", "snapshot=2012-09")
     write("""SELECT * FROM (VALUES ('G1', 'Black coal', 500.0), ('G2', 'Brown coal', 400.0), ('G3', 'Wind', 60.0), ('G3B', 'Wind', 40.0),
-                                  ('G4', 'Battery Storage', 50.0), ('G5', 'Battery Storage', 60.0), ('L1', '', 50.0), ('W1', '', 5.0),
+                                  ('G4', 'Battery Storage', 50.0), ('G5', 'Battery Storage', 60.0), ('G5B', 'Battery Storage', 60.0), ('L1', '', 50.0), ('W1', '', 5.0),
                                   ('P1', 'Natural Gas (Pipeline)', 120.0))
              v(GENSETID, CO2E_ENERGY_SOURCE, REGISTEREDCAPACITY)""", "GENUNITS", "snapshot=2012-09")
+    # Each unit's own registration: the two-way battery's 60 MW, which its sets above list twice; the peaker has none.
+    write("""SELECT DUID, TIMESTAMP '2000-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO, cap AS REGISTEREDCAPACITY
+             FROM (VALUES ('COAL1', 500.0), ('COAL2', 400.0), ('WIND1', 100.0), ('BATG1', 50.0), ('BAT1', 60.0), ('LOAD1', 50.0), ('WDR1', 5.0)) v(DUID, cap)""",
+          "DUDETAIL", "snapshot=2012-09")
     # Registration: the old units from 1998 (COAL1 with a later row as well); the new ones shortly before they first run.
     write("""SELECT DUID, 'NSW1' AS REGIONID, STATIONID, DISPATCHTYPE, DISPATCHSUBTYPE, START_DATE, TIMESTAMP '2999-12-31' AS END_DATE
              FROM (VALUES ('COAL1', 'BLACK', 'GENERATOR', NULL, TIMESTAMP '1998-10-25'), ('COAL1', 'BLACK', 'GENERATOR', NULL, TIMESTAMP '2011-06-01'),
@@ -109,7 +113,8 @@ class Record(unittest.TestCase):
         self.assertNotIn("PEAK1", {u["duid"] for u in b["units"]}, "first ran in February 2011, but registered in 1999")
         units = {u["duid"]: u for u in b["units"]}
         self.assertEqual(units["WIND1"]["first_generated"], "2011-05-10")
-        self.assertEqual(units["WIND1"]["capacity_mw"], 100.0, "summed over the unit's generating sets")
+        self.assertEqual(units["WIND1"]["capacity_mw"], 100.0, "the unit's own registered capacity")
+        self.assertEqual(units["BAT1"]["capacity_mw"], 60.0, "its set is listed twice, under two names: its own capacity, not 120 MW")
         self.assertEqual((units["BAT1"]["added_mw"], units["BAT1"]["takes_over_from"]), (10.0, ["BATG1"]))
         self.assertNotIn("LOAD1", units)
         self.assertNotIn("WDR1", units, "demand response isn't a plant")
@@ -179,6 +184,31 @@ class Record(unittest.TestCase):
         self.assertEqual(f["battery"], [["2012-02-01", 50.0], ["2012-06-20", 60.0]], "the old unit until the one taking over starts")
         self.assertEqual(f["gas"], [["2011-02-01", 120.0]], "from its first reading of 1 MW or more")
         self.assertEqual(f["black_coal"], [["2010-11-01", 500.0]])
+
+    def test_registered_capacity(self):
+        import duckdb
+        with tempfile.TemporaryDirectory() as root:
+            for table, sql in (
+                    ("DUALLOC", "SELECT DUID, GENSETID, TIMESTAMP '2018-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO FROM (VALUES ('TWICE', 'T1'), ('TWICE', 'T1 AGAIN'), "
+                                "('PARTS', 'P1'), ('PARTS', 'P2'), ('SOME', 'S1'), ('NONE', 'N1'), ('NONE', 'N2'), ('ZERO', 'Z1'), ('GROWN', 'W1')) v(DUID, GENSETID)"),
+                    ("GENUNITS", "SELECT * FROM (VALUES ('T1', 270.0), ('T1 AGAIN', 270.0), ('P1', 60.0), ('P2', 40.0), ('S1', 98.0), ('N1', 30.0), ('N2', 20.0), ('Z1', 80.0), "
+                                 "('W1', 90.0)) v(GENSETID, REGISTEREDCAPACITY)"),
+                    ("DUDETAIL", "SELECT * FROM (VALUES ('TWICE', TIMESTAMP '2018-01-01', 1, 270.0), ('PARTS', TIMESTAMP '2018-01-01', 1, 100.0), ('SOME', TIMESTAMP '2018-01-01', 1, 204.0), "
+                                 "('ZERO', TIMESTAMP '2018-01-01', 1, 0.0), ('GROWN', TIMESTAMP '2018-01-01', 1, 80.0), ('GROWN', TIMESTAMP '2020-01-01', 1, 85.0), "
+                                 "('GROWN', TIMESTAMP '2020-01-01', 2, 90.0), ('GROWN', TIMESTAMP '2999-01-01', 1, 95.0), ('DR', TIMESTAMP '2018-01-01', 1, 5.0)) v(DUID, EFFECTIVEDATE, VERSIONNO, REGISTEREDCAPACITY)")):
+                path = os.path.join(root, "parquet", table, "version=1", "snapshot=2026-12")
+                os.makedirs(path)
+                duckdb.connect().execute(f"COPY ({sql}) TO '{path}/data.parquet' (FORMAT parquet)")
+            want = {"TWICE": 270.0,   # its set is listed under two names: counted once
+                    "PARTS": 100.0,   # two sets, each its own
+                    "SOME": 204.0,    # one of its sets isn't listed
+                    "NONE": 50.0,     # no registration of its own: its sets added up
+                    "ZERO": 80.0,     # nor one of 0 MW
+                    "GROWN": 90.0}    # the newest registration in force, not one still to come
+            self.assertEqual(dict(duckdb.connect().execute(record.capacity_sql(root)).fetchall()), want, "a unit with no sets has none")
+            # The statistics find it the same way.
+            from display import stats
+            self.assertEqual(stats.capacities(os.path.join(root, "store"), r2.LocalBucket(root)), want)
 
     def test_months_are_read_and_removed(self):
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "store", "parquet", "DISPATCH_UNIT_SCADA")))
