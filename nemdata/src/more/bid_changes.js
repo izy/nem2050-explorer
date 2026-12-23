@@ -4,10 +4,9 @@ export const PAGE_BYTES = 55000;   // the most a page of rows holds, about
 const MIDNIGHT_TO_4 = 48;          // intervals ending up to 04:00 use the trading day before's band prices
 const SIDES = [["GEN", "offers"], ["LOAD", "bids_to_consume"]];
 
-const PLACEHOLDERS = "AEMO Reserve Trader";   // the company AEMO lists for them
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, RID, REGION_ARG, SITE_URL, PAGE_DEFS, region, clock, checkPage, r1, sum, addDays, isDay, ending, stepOf, unitOffers,
-    unitsFor, fuelDetails, isRebuilt, REBUILT_NOTE, beingRebuilt, FUELS } = kit;
+    unitsFor, fuelDetails, isRebuilt, REBUILT_NOTE, beingRebuilt, FUELS, PLACEHOLDERS } = kit;
   const STEP_NAMES = [-1, 0, 50, 100, 300, 1000, 5000].map(stepOf);   // the steps bid_stack uses, lowest first
   const COLUMNS = ["price_step", "offered_against", "offered_on_date", "offered_change", "available_against", "available_on_date", "available_change"];
   const window = (a) => [a.start == null ? 0 : clock(a.start), a.end == null ? 1440 : clock(a.end)];
