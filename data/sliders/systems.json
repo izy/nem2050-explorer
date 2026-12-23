@@ -50657,6 +50657,2992 @@
      "NucLarge": 0.0
     }
    }
+  },
+  "C08:2012_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2012",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38484734820.037575,
+   "reported": 38104549227.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2012_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.016375,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.07234490984507484,
+     "OCGTgas": 4274.48907309112,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.187822,
+     "RecipH2": 8323.405036,
+     "SolLargePV": 44542.35618447435,
+     "WindOn": 56747.05994162553,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2352.42803733531,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 26823.972353028526,
+     "OCGTgas": 2195267713.920364,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 108954.12445165156,
+     "RecipH2": 4732003170.610687,
+     "SolLargePV": 12278235911.913889,
+     "WindOn": 14642827957.173943,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28593386371.948017,
+    "sto_regcap": {
+     "BattStor02": 12226.150991318638,
+     "BattStor04": 4074.313482996767,
+     "BattStor08": 159776.44295565903,
+     "HydPump10": 6.084208744602683,
+     "HydPump24": 17.379773307630042,
+     "HydPump48": 29.686092787542332,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 629121884.7973932,
+     "BattStor04": 95535145.48875688,
+     "BattStor08": 1894422448.5253482,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 30059816012.46202,
+    "fixed": 8750475077.617004,
+    "gas_gj": {
+     "CCGTgas": 2013.1072691552063,
+     "OCGTgas": 12367214.151351353,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2005.9305623471887
+    },
+    "emissions_t": 735367.7014552462,
+    "coal_gj": 686.1452991452992,
+    "new_mw": {
+     "USCBlack": 0.016375,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.069759,
+     "OCGTgas": 4182.423840999999,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.187822,
+     "RecipH2": 8323.405036,
+     "SolLargePV": 43479.529187,
+     "WindOn": 53408.13533000001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2012_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2012",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41815837504.32212,
+   "reported": 41105495994.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2012_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.015492000000000002,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.05259181192012152,
+     "OCGTgas": 4506.056499363956,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.158325,
+     "RecipH2": 7475.978513,
+     "SolLargePV": 39202.53629902199,
+     "WindOn": 53067.95885500018,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.097259,
+     "NucLarge": 0.054833999999999994
+    },
+    "cap": {
+     "USCBlack": 2224.6137468091597,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 19504.584598455058,
+     "OCGTgas": 2308779402.6779037,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 91903.43401430536,
+     "RecipH2": 4259939415.747662,
+     "SolLargePV": 10897617676.14296,
+     "WindOn": 13719236923.416784,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 10763.439780386598,
+     "NucLarge": 5771.968171520943
+    },
+    "rez": 26109853466.449284,
+    "sto_regcap": {
+     "BattStor02": 14588.108733764937,
+     "BattStor04": 6161.810526314277,
+     "BattStor08": 135492.1931772042,
+     "HydPump10": 3.35529303693347,
+     "HydPump24": 10.0598588375886,
+     "HydPump48": 15.830247475468644,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 753126165.0768015,
+     "BattStor04": 132568066.44741197,
+     "BattStor08": 1607466893.7831917,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 25479742102.01959,
+    "fixed": 8042665819.175209,
+    "gas_gj": {
+     "CCGTgas": 1463.7713163064834,
+     "OCGTgas": 12647567.675675677,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1773.0308068459658
+    },
+    "emissions_t": 1373967.2593440204,
+    "coal_gj": 613.2905982905983,
+    "new_mw": {
+     "USCBlack": 0.015492000000000002,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.050701,
+     "OCGTgas": 4399.752283999999,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.158325,
+     "RecipH2": 7475.978513,
+     "SolLargePV": 38319.254504,
+     "WindOn": 49935.9785,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.097259,
+     "NucLarge": 0.054833999999999994
+    }
+   }
+  },
+  "C08:2013_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2013",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38711338020.41423,
+   "reported": 38510990492.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2013_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.005563,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.020242639809441743,
+     "OCGTgas": 1380.6172317196497,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.087397,
+     "RecipH2": 10077.505758,
+     "SolLargePV": 46063.289635889145,
+     "WindOn": 56764.023167442574,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 798.1035673737008,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 7503.505476205669,
+     "OCGTgas": 751374654.3430306,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 50737.55081450254,
+     "RecipH2": 5751204658.6052475,
+     "SolLargePV": 12804626205.894554,
+     "WindOn": 14485900742.124184,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28809387600.68732,
+    "sto_regcap": {
+     "BattStor02": 23532.259930693952,
+     "BattStor04": 23963.96548216299,
+     "BattStor08": 112482.28404725163,
+     "HydPump10": 2.7044995977422155,
+     "HydPump24": 7.111601588219334,
+     "HydPump48": 9.482720462886073,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1192812277.3498528,
+     "BattStor04": 526828791.6912069,
+     "BattStor08": 1349203594.1812327,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 26653557335.073463,
+    "fixed": 9237270011.687822,
+    "gas_gj": {
+     "CCGTgas": 568.2907662082515,
+     "OCGTgas": 6518775.881081081,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 882.0440097799511
+    },
+    "emissions_t": 387519.08669022727,
+    "coal_gj": 225.5811965811966,
+    "new_mw": {
+     "USCBlack": 0.005563,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.019517000000000003,
+     "OCGTgas": 1393.985,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.087397,
+     "RecipH2": 10077.505758,
+     "SolLargePV": 44960.60758,
+     "WindOn": 53519.565339,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2013_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2013",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 42058841636.080376,
+   "reported": 41576782573.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2013_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.010696,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03498770395146267,
+     "OCGTgas": 1423.4595950498722,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11636999999999999,
+     "RecipH2": 9193.151961,
+     "SolLargePV": 40962.13927354987,
+     "WindOn": 52871.54366343836,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.046571,
+     "NucLarge": 0.039632999999999995
+    },
+    "cap": {
+     "USCBlack": 1537.3104421651806,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 12974.776632603855,
+     "OCGTgas": 775131614.0065088,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 67508.47499411103,
+     "RecipH2": 5256244963.807186,
+     "SolLargePV": 11442199212.44513,
+     "WindOn": 13507582361.906946,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 4937.806369889928,
+     "NucLarge": 4164.0086731568745
+    },
+    "rez": 26388553963.299248,
+    "sto_regcap": {
+     "BattStor02": 28212.035169004484,
+     "BattStor04": 17831.527954796198,
+     "BattStor08": 97403.1588711989,
+     "HydPump10": 2.3221979323594106,
+     "HydPump24": 5.45951042764717,
+     "HydPump48": 11.006046260386045,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1398953046.6316817,
+     "BattStor04": 394000741.51178,
+     "BattStor08": 1174673259.8607054,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 23210409367.257214,
+    "fixed": 8520435071.818724,
+    "gas_gj": {
+     "CCGTgas": 986.7889980353634,
+     "OCGTgas": 5946129.264864867,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1376.7931540342302
+    },
+    "emissions_t": 932415.3934476004,
+    "coal_gj": 427.58974358974353,
+    "new_mw": {
+     "USCBlack": 0.010696,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.033734,
+     "OCGTgas": 1438.0666469999996,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11636999999999999,
+     "RecipH2": 9193.151961,
+     "SolLargePV": 40007.618945999995,
+     "WindOn": 49848.50415899999,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.046571,
+     "NucLarge": 0.039632999999999995
+    }
+   }
+  },
+  "C08:2014_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2014",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 37424894141.10981,
+   "reported": 37134207838.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2014_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.003489,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.01287184530469985,
+     "OCGTgas": 3520.8978902536865,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.04761699999999999,
+     "RecipH2": 8780.992264,
+     "SolLargePV": 44314.9068394989,
+     "WindOn": 53142.015536555125,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 499.10987048536646,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 4764.340655887479,
+     "OCGTgas": 1763304472.719815,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 27594.035195042157,
+     "RecipH2": 4976372051.873059,
+     "SolLargePV": 12408192666.777164,
+     "WindOn": 13536304679.861511,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 27236718293.563435,
+    "sto_regcap": {
+     "BattStor02": 18150.87362423855,
+     "BattStor04": 16267.95405738147,
+     "BattStor08": 133835.59287616325,
+     "HydPump10": 1.7131310573905816,
+     "HydPump24": 4.546507893660316,
+     "HydPump48": 6.9986118091048395,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 946541544.2231191,
+     "BattStor04": 387737926.3571609,
+     "BattStor08": 1536222710.8015954,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 29103558899.046146,
+    "fixed": 8825162531.598518,
+    "gas_gj": {
+     "CCGTgas": 360.3889980353635,
+     "OCGTgas": 9724816.56216216,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 461.84743276283626
+    },
+    "emissions_t": 562255.714083919,
+    "coal_gj": 139.25641025641025,
+    "new_mw": {
+     "USCBlack": 0.003489,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.012407999999999997,
+     "OCGTgas": 3402.4040600000003,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.04761699999999999,
+     "RecipH2": 8780.992264,
+     "SolLargePV": 43553.71327099999,
+     "WindOn": 50101.849851,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2014_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2014",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 40718212417.81077,
+   "reported": 40136886684.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2014_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.01717,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.06128524518609872,
+     "OCGTgas": 3385.948671052751,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.143766,
+     "RecipH2": 7584.496572999999,
+     "SolLargePV": 40151.6302173582,
+     "WindOn": 49667.37525281254,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.07380900000000001,
+     "NucLarge": 0.090479
+    },
+    "cap": {
+     "USCBlack": 2459.5901475539763,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 22661.06177936359,
+     "OCGTgas": 1708735374.494207,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 83254.03258329623,
+     "RecipH2": 4306598135.624506,
+     "SolLargePV": 11370376489.032013,
+     "WindOn": 12688091138.469234,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 7692.16309923745,
+     "NucLarge": 8963.4814460575
+    },
+    "rez": 24994481943.33413,
+    "sto_regcap": {
+     "BattStor02": 21243.379327501505,
+     "BattStor04": 17380.435390290804,
+     "BattStor08": 114180.44873442229,
+     "HydPump10": 3.2324793815169572,
+     "HydPump24": 8.417709809362291,
+     "HydPump48": 13.862321056254052,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1104810547.0371988,
+     "BattStor04": 400235351.52835274,
+     "BattStor08": 1309003855.5300794,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 26888601188.360844,
+    "fixed": 7801471127.348203,
+    "gas_gj": {
+     "CCGTgas": 1700.7347740667979,
+     "OCGTgas": 9501393.254054053,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1820.270904645477
+    },
+    "emissions_t": 1124420.195979552,
+    "coal_gj": 691.8034188034187,
+    "new_mw": {
+     "USCBlack": 0.01717,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.059062,
+     "OCGTgas": 3280.5234700000005,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.143766,
+     "RecipH2": 7584.496572999999,
+     "SolLargePV": 39438.518146,
+     "WindOn": 46883.906376,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.07380900000000001,
+     "NucLarge": 0.090479
+    }
+   }
+  },
+  "C08:2015_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2015",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38039261696.46899,
+   "reported": 37532171632.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2015_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.01643,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.053555330906607704,
+     "OCGTgas": 4519.335119447913,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.21221900000000002,
+     "RecipH2": 8871.396081999997,
+     "SolLargePV": 49195.580931660785,
+     "WindOn": 53893.024448295,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2351.939898009924,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 19831.913389682886,
+     "OCGTgas": 2301904963.325294,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 122742.13383507892,
+     "RecipH2": 5012117785.86722,
+     "SolLargePV": 13615463000.809755,
+     "WindOn": 13838969017.734152,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28845173203.135136,
+    "sto_regcap": {
+     "BattStor02": 13946.504224891962,
+     "BattStor04": 12866.383086150547,
+     "BattStor08": 142747.25363303858,
+     "HydPump10": 4.440905561575386,
+     "HydPump24": 11.343846396519131,
+     "HydPump48": 16.898975748388327,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 721670198.2527105,
+     "BattStor04": 262278285.14453173,
+     "BattStor08": 1697941997.5938642,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 25077845594.55493,
+    "fixed": 8551387610.052696,
+    "gas_gj": {
+     "CCGTgas": 1501.4546168958746,
+     "OCGTgas": 17069704.464864865,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2253.4415647921765
+    },
+    "emissions_t": 980830.9349835605,
+    "coal_gj": 659.3675213675214,
+    "new_mw": {
+     "USCBlack": 0.01643,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.051629999999999995,
+     "OCGTgas": 4391.331883,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.21221900000000002,
+     "RecipH2": 8871.396081999997,
+     "SolLargePV": 48241.496664,
+     "WindOn": 50772.631499999996,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2015_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2015",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41330435369.60619,
+   "reported": 40544805543.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2015_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.014558000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.047410376794236216,
+     "OCGTgas": 4313.958483166071,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.155283,
+     "RecipH2": 7804.038049,
+     "SolLargePV": 43952.66921158737,
+     "WindOn": 50551.182904945876,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.058343000000000006,
+     "NucLarge": 0.066079
+    },
+    "cap": {
+     "USCBlack": 2087.876778541386,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 17559.16131117371,
+     "OCGTgas": 2198453858.9792624,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 89913.23313882275,
+     "RecipH2": 4413324301.680441,
+     "SolLargePV": 12273870707.332783,
+     "WindOn": 12989697550.573431,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 6130.481893473925,
+     "NucLarge": 6238.503467810202
+    },
+    "rez": 26566422478.456406,
+    "sto_regcap": {
+     "BattStor02": 15822.913167413037,
+     "BattStor04": 17810.21542579926,
+     "BattStor08": 119765.64115016724,
+     "HydPump10": 2.9975891729394784,
+     "HydPump24": 7.079346036803634,
+     "HydPump48": 10.61611109231849,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 816961410.9736348,
+     "BattStor04": 359308393.8424838,
+     "BattStor08": 1433898691.7197986,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 22169309985.449677,
+    "fixed": 7681449331.555707,
+    "gas_gj": {
+     "CCGTgas": 1330.6915520628681,
+     "OCGTgas": 15908953.470270269,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1791.1012224938877
+    },
+    "emissions_t": 1519592.6736234112,
+    "coal_gj": 581.2051282051282,
+    "new_mw": {
+     "USCBlack": 0.014558000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.045697,
+     "OCGTgas": 4191.800972,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.155283,
+     "RecipH2": 7804.038049,
+     "SolLargePV": 43103.414462000015,
+     "WindOn": 47627.68426,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.058343000000000006,
+     "NucLarge": 0.066079
+    }
+   }
+  },
+  "C08:2016_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2016",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38235047529.55228,
+   "reported": 37623887417.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2016_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.005037,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.019313226055373944,
+     "OCGTgas": 6925.236303530279,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.08241100000000001,
+     "RecipH2": 6745.273941,
+     "SolLargePV": 47728.64054138686,
+     "WindOn": 56282.72188582348,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 720.951480989736,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 7146.972749895652,
+     "OCGTgas": 3495948779.2427344,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 47735.34960119723,
+     "RecipH2": 3821110895.591237,
+     "SolLargePV": 13254884872.971571,
+     "WindOn": 14583387506.94055,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 29299044074.863182,
+    "sto_regcap": {
+     "BattStor02": 16541.50604308367,
+     "BattStor04": 14578.780987525295,
+     "BattStor08": 161495.61942461727,
+     "HydPump10": 2.536978965260897,
+     "HydPump24": 8.767789323951446,
+     "HydPump48": 15.646395881291472,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 859634501.3312638,
+     "BattStor04": 326267799.5508796,
+     "BattStor08": 1904051885.0155106,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 29147398239.026764,
+    "fixed": 7578824988.105717,
+    "gas_gj": {
+     "CCGTgas": 542.0581532416503,
+     "OCGTgas": 20261308.69189189,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 780.6630806845967
+    },
+    "emissions_t": 1182127.5961318586,
+    "coal_gj": 203.53846153846158,
+    "new_mw": {
+     "USCBlack": 0.005037,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.01862,
+     "OCGTgas": 6726.644939,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.08241100000000001,
+     "RecipH2": 6745.273941,
+     "SolLargePV": 46842.935703,
+     "WindOn": 53102.61545200001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2016_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2016",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41578759048.36945,
+   "reported": 40677335875.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2016_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.00932,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03472989698396745,
+     "OCGTgas": 6807.772773316522,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11074700000000001,
+     "RecipH2": 5787.907977,
+     "SolLargePV": 43119.637162917024,
+     "WindOn": 52649.68812524807,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.054291,
+     "NucLarge": 0.035413
+    },
+    "cap": {
+     "USCBlack": 1335.12166863914,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 12833.594605849308,
+     "OCGTgas": 3443025806.507514,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 64176.51915662738,
+     "RecipH2": 3280876855.360678,
+     "SolLargePV": 12093580366.316122,
+     "WindOn": 13659559636.30159,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 5796.570589166796,
+     "NucLarge": 3594.9699758575357
+    },
+    "rez": 27031143727.661354,
+    "sto_regcap": {
+     "BattStor02": 19237.526557150923,
+     "BattStor04": 14333.672402144946,
+     "BattStor08": 144363.66894022826,
+     "HydPump10": 2.649290253978417,
+     "HydPump24": 8.075199421607147,
+     "HydPump48": 13.763133230732825,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 997262534.1369822,
+     "BattStor04": 308771574.61573935,
+     "BattStor08": 1699665189.599586,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 25155309967.047028,
+    "fixed": 6777050409.857445,
+    "gas_gj": {
+     "CCGTgas": 971.7878192534381,
+     "OCGTgas": 19747890.583783787,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1198.8880195599022
+    },
+    "emissions_t": 1743564.6185692819,
+    "coal_gj": 372.95726495726495,
+    "new_mw": {
+     "USCBlack": 0.00932,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.033468,
+     "OCGTgas": 6615.7422320000005,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11074700000000001,
+     "RecipH2": 5787.907977,
+     "SolLargePV": 42312.645751,
+     "WindOn": 49681.640663000006,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.054291,
+     "NucLarge": 0.035413
+    }
+   }
+  },
+  "C08:2017_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2017",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 39991792250.037384,
+   "reported": 39684115851.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2017_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.006288,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.024497921626111335,
+     "OCGTgas": 4213.585702888772,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10095299999999999,
+     "RecipH2": 10410.405402,
+     "SolLargePV": 52724.35870069392,
+     "WindOn": 51214.892544500784,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 898.6041174167619,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 9056.753393057845,
+     "OCGTgas": 2125404251.484723,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 58501.16980079584,
+     "RecipH2": 5896341242.651586,
+     "SolLargePV": 14536292364.218521,
+     "WindOn": 13114525570.800802,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28634457240.989086,
+    "sto_regcap": {
+     "BattStor02": 7256.991294486537,
+     "BattStor04": 15302.09437587051,
+     "BattStor08": 177055.24533802381,
+     "HydPump10": 2.9691422895990853,
+     "HydPump24": 8.610812424412353,
+     "HydPump48": 14.629920746390367,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 379695121.19639415,
+     "BattStor04": 347696283.1092998,
+     "BattStor08": 2109380101.2113287,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 24032554063.28617,
+    "fixed": 10324805932.768099,
+    "gas_gj": {
+     "CCGTgas": 686.1854616895873,
+     "OCGTgas": 10149625.416216215,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 939.6792176039121
+    },
+    "emissions_t": 595118.4137438516,
+    "coal_gj": 253.32478632478632,
+    "new_mw": {
+     "USCBlack": 0.006288,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.023605000000000004,
+     "OCGTgas": 4083.0485259999996,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10095299999999999,
+     "RecipH2": 10410.405402,
+     "SolLargePV": 51902.882426,
+     "WindOn": 48312.841703,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2017_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2017",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 43106700830.76001,
+   "reported": 42476529563.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2017_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.011729,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.04429602786905975,
+     "OCGTgas": 4048.1392875585216,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.166289,
+     "RecipH2": 9181.49346,
+     "SolLargePV": 47898.55501478401,
+     "WindOn": 47554.74566823946,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.062953,
+     "NucLarge": 0.058683
+    },
+    "cap": {
+     "USCBlack": 1678.3163407596262,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 16370.94308406896,
+     "OCGTgas": 2052591938.5171587,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 96315.07554611507,
+     "RecipH2": 5207472585.891734,
+     "SolLargePV": 13305781178.464775,
+     "WindOn": 12207304861.298458,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 6458.222939023532,
+     "NucLarge": 5717.8956489699285
+    },
+    "rez": 26390253299.504482,
+    "sto_regcap": {
+     "BattStor02": 9678.837838765576,
+     "BattStor04": 21681.181598257328,
+     "BattStor08": 149598.80327641524,
+     "HydPump10": 4.166413444588595,
+     "HydPump24": 11.292041004791393,
+     "HydPump48": 16.051389787749837,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 506552337.75463414,
+     "BattStor04": 481530448.6797881,
+     "BattStor08": 1787427716.218096,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 20917314302.616646,
+    "fixed": 9333234320.008371,
+    "gas_gj": {
+     "CCGTgas": 1227.8616895874263,
+     "OCGTgas": 9887995.935135134,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1722.1290953545235
+    },
+    "emissions_t": 1218899.2899837529,
+    "coal_gj": 467.4358974358974,
+    "new_mw": {
+     "USCBlack": 0.011729,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.042668,
+     "OCGTgas": 3932.3662710000003,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.166289,
+     "RecipH2": 9181.49346,
+     "SolLargePV": 47209.63042600002,
+     "WindOn": 44846.707688,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.062953,
+     "NucLarge": 0.058683
+    }
+   }
+  },
+  "C08:2018_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2018",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 36668295604.49902,
+   "reported": 36079472223.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2018_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.007077999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.024760421773281856,
+     "OCGTgas": 5315.3011798545,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10488,
+     "RecipH2": 7970.528896000001,
+     "SolLargePV": 46117.321292672474,
+     "WindOn": 49019.771434114,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1015.4554769748966,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 9184.817502002297,
+     "OCGTgas": 2692460682.0523286,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 60691.700327164246,
+     "RecipH2": 4500912694.357065,
+     "SolLargePV": 12792373484.362019,
+     "WindOn": 12437528287.44128,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 26774639766.114506,
+    "sto_regcap": {
+     "BattStor02": 21294.118892380204,
+     "BattStor04": 11375.228242873824,
+     "BattStor08": 160899.7770650735,
+     "HydPump10": 3.292736463162947,
+     "HydPump24": 8.775094120752462,
+     "HydPump48": 14.229403163962747,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1106039174.866468,
+     "BattStor04": 275114949.8684049,
+     "BattStor08": 1858490597.2033305,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 31509847776.483803,
+    "fixed": 7750176965.370374,
+    "gas_gj": {
+     "CCGTgas": 695.5284872298627,
+     "OCGTgas": 19121081.76216216,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1004.5496332518337
+    },
+    "emissions_t": 1138922.9727604764,
+    "coal_gj": 285.46153846153845,
+    "new_mw": {
+     "USCBlack": 0.007077999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.023881999999999997,
+     "OCGTgas": 5179.146166,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10488,
+     "RecipH2": 7970.528896000001,
+     "SolLargePV": 45227.43541,
+     "WindOn": 46305.931479,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2018_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2018",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 40149992086.33373,
+   "reported": 39302842040.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2018_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.017158,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.05450975281684725,
+     "OCGTgas": 4854.295826732202,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.14895499999999998,
+     "RecipH2": 7183.334846999999,
+     "SolLargePV": 41782.89127226833,
+     "WindOn": 45460.02853870022,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.065615,
+     "NucLarge": 0.064364
+    },
+    "cap": {
+     "USCBlack": 2460.5983667754876,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 20195.010854938155,
+     "OCGTgas": 2475529597.213117,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 86255.83841924627,
+     "RecipH2": 4064433280.334076,
+     "SolLargePV": 11716796841.69927,
+     "WindOn": 11557954047.705692,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 6996.69425720123,
+     "NucLarge": 6227.2335949240705
+    },
+    "rez": 24671761109.25337,
+    "sto_regcap": {
+     "BattStor02": 24810.212370667363,
+     "BattStor04": 12321.563286286731,
+     "BattStor08": 139704.8551994949,
+     "HydPump10": 2.9410417306074828,
+     "HydPump24": 7.118954123946422,
+     "HydPump48": 10.855090130212174,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1287097683.8064947,
+     "BattStor04": 269696893.07921314,
+     "BattStor08": 1624810417.5643735,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 27000559426.397118,
+    "fixed": 7133549695.382784,
+    "gas_gj": {
+     "CCGTgas": 1516.9013752455799,
+     "OCGTgas": 17162292.097297296,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1809.8493887530565
+    },
+    "emissions_t": 1638587.157451493,
+    "coal_gj": 682.5982905982905,
+    "new_mw": {
+     "USCBlack": 0.017158,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.052553,
+     "OCGTgas": 4742.1080010000005,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.14895499999999998,
+     "RecipH2": 7183.334846999999,
+     "SolLargePV": 40933.150052,
+     "WindOn": 42952.055248000004,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.065615,
+     "NucLarge": 0.064364
+    }
+   }
+  },
+  "C08:2019_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2019",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 35941258348.331215,
+   "reported": 35462564333.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2019_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.010101999999999998,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03572480924403293,
+     "OCGTgas": 5598.594469338582,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11916500000000001,
+     "RecipH2": 7552.628656,
+     "SolLargePV": 50436.68495961665,
+     "WindOn": 47898.04666102483,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1446.9193683561682,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 13248.468077328744,
+     "OCGTgas": 2755262488.2930956,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 68913.3123131385,
+     "RecipH2": 4284569168.488157,
+     "SolLargePV": 13872826604.093105,
+     "WindOn": 12241848743.866726,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 27285905122.820488,
+    "sto_regcap": {
+     "BattStor02": 6440.55068091955,
+     "BattStor04": 19814.68959783018,
+     "BattStor08": 189526.37950385353,
+     "HydPump10": 3.3423315074033826,
+     "HydPump24": 9.185971145736994,
+     "HydPump48": 14.629791516140543,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 320715817.28421897,
+     "BattStor04": 476159557.18411106,
+     "BattStor08": 2238238294.56294,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 23679274646.37698,
+    "fixed": 7492047321.377016,
+    "gas_gj": {
+     "CCGTgas": 1002.0589390962673,
+     "OCGTgas": 16272172.205405405,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1275.8435207823961
+    },
+    "emissions_t": 925906.6183301422,
+    "coal_gj": 411.2051282051282,
+    "new_mw": {
+     "USCBlack": 0.010101999999999998,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.034454,
+     "OCGTgas": 5390.531933,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11916500000000001,
+     "RecipH2": 7552.628656,
+     "SolLargePV": 49540.022199,
+     "WindOn": 45272.19149899999,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2019_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2019",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 39435544891.81899,
+   "reported": 38660886562.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2019_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.00322,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.01193735131407209,
+     "OCGTgas": 5299.517014567745,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.051895,
+     "RecipH2": 6619.841613999999,
+     "SolLargePV": 44863.82002830359,
+     "WindOn": 45091.769419039665,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.014864000000000002,
+     "NucLarge": 0.011637999999999999
+    },
+    "cap": {
+     "USCBlack": 461.5177004946565,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 4420.228385045485,
+     "OCGTgas": 2612630591.060087,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 30032.928404885624,
+     "RecipH2": 3760201656.3851156,
+     "SolLargePV": 12465729144.770529,
+     "WindOn": 11537708397.616446,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 1557.9801449469012,
+     "NucLarge": 1191.4297756159644
+    },
+    "rez": 25103906942.136448,
+    "sto_regcap": {
+     "BattStor02": 10412.100680983322,
+     "BattStor04": 24015.023365763947,
+     "BattStor08": 158381.33214636485,
+     "HydPump10": 1.4398145895416763,
+     "HydPump24": 4.3312469479871565,
+     "HydPump48": 7.858342150856227,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 525879139.9869676,
+     "BattStor04": 553964905.9582758,
+     "BattStor08": 1875821063.7718644,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 20399211878.3786,
+    "fixed": 6799830517.831973,
+    "gas_gj": {
+     "CCGTgas": 325.6337917485265,
+     "OCGTgas": 15356988.443243245,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 475.86894865525676
+    },
+    "emissions_t": 1498371.8363868813,
+    "coal_gj": 127.05128205128206,
+    "new_mw": {
+     "USCBlack": 0.00322,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.011513,
+     "OCGTgas": 5105.286988000001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.051895,
+     "RecipH2": 6619.841613999999,
+     "SolLargePV": 44020.420998999994,
+     "WindOn": 42623.775413999996,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.014864000000000002,
+     "NucLarge": 0.011637999999999999
+    }
+   }
+  },
+  "C08:2020_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2020",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 37714223960.19584,
+   "reported": 37364759829.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2020_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.010981,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03857564136118297,
+     "OCGTgas": 3156.733704561103,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.13945999999999997,
+     "RecipH2": 9340.059943,
+     "SolLargePV": 54794.73787786574,
+     "WindOn": 46783.90571174261,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1571.4824800113777,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 14270.946511370188,
+     "OCGTgas": 1605191806.2428608,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 80810.36959845861,
+     "RecipH2": 5290242396.77109,
+     "SolLargePV": 15201042402.057522,
+     "WindOn": 11896092267.872185,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28354142215.075523,
+    "sto_regcap": {
+     "BattStor02": 14534.400146830376,
+     "BattStor04": 9855.119199114633,
+     "BattStor08": 195876.81997173117,
+     "HydPump10": 4.252438492461656,
+     "HydPump24": 12.054463203790036,
+     "HydPump48": 18.631171979587414,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 754174531.7846599,
+     "BattStor04": 205305529.20643768,
+     "BattStor08": 2314758180.1969614,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 21469539586.50604,
+    "fixed": 9027172669.210485,
+    "gas_gj": {
+     "CCGTgas": 1080.332416502947,
+     "OCGTgas": 11693471.794594593,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1367.1198044009782
+    },
+    "emissions_t": 675945.489955611,
+    "coal_gj": 438.96581196581195,
+    "new_mw": {
+     "USCBlack": 0.010981,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.037178,
+     "OCGTgas": 3071.1039309999996,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.13945999999999997,
+     "RecipH2": 9340.059943,
+     "SolLargePV": 53789.53253900001,
+     "WindOn": 44103.722191,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2020_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2020",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41041781988.52841,
+   "reported": 40401532263.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2020_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.005050000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.016973463070557374,
+     "OCGTgas": 2917.8078512774823,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.076669,
+     "RecipH2": 8317.345534999999,
+     "SolLargePV": 49809.01657235653,
+     "WindOn": 43305.90085868071,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.025122,
+     "NucLarge": 0.020687999999999998
+    },
+    "cap": {
+     "USCBlack": 724.3119513333185,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 6286.537040669003,
+     "OCGTgas": 1493158180.0564983,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 44377.77014133566,
+     "RecipH2": 4717539499.388077,
+     "SolLargePV": 13948821025.45934,
+     "WindOn": 11031212387.143166,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 2637.578276336383,
+     "NucLarge": 2131.8916617083396
+    },
+    "rez": 26033231817.764824,
+    "sto_regcap": {
+     "BattStor02": 17367.47752428905,
+     "BattStor04": 13930.728440279643,
+     "BattStor08": 171209.08255305843,
+     "HydPump10": 1.8537590904040933,
+     "HydPump24": 5.331913488735964,
+     "HydPump48": 7.222720555539501,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 899727894.039042,
+     "BattStor04": 286560127.3909024,
+     "BattStor08": 2026299556.0223951,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 17606479029.486458,
+    "fixed": 8274214750.14384,
+    "gas_gj": {
+     "CCGTgas": 455.7430255402751,
+     "OCGTgas": 10583561.135135135,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 744.6014669926651
+    },
+    "emissions_t": 1238393.7735043135,
+    "coal_gj": 201.29914529914532,
+    "new_mw": {
+     "USCBlack": 0.005050000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.016365,
+     "OCGTgas": 2843.443503,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.076669,
+     "RecipH2": 8317.345534999999,
+     "SolLargePV": 48852.741503,
+     "WindOn": 40845.385235,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.025122,
+     "NucLarge": 0.020687999999999998
+    }
+   }
+  },
+  "C08:2021_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2021",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38864515997.47846,
+   "reported": 38386386961.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2021_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.009087,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.028280703960861513,
+     "OCGTgas": 3012.705012561439,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.12611699999999998,
+     "RecipH2": 10281.101862,
+     "SolLargePV": 46948.80257767937,
+     "WindOn": 52527.70349409835,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1303.6485705913894,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 10475.750676527636,
+     "OCGTgas": 1493144066.833133,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 73188.12575736291,
+     "RecipH2": 5852808312.994805,
+     "SolLargePV": 13153600523.608692,
+     "WindOn": 13452184379.70857,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 27636811473.467525,
+    "sto_regcap": {
+     "BattStor02": 28542.38475075176,
+     "BattStor04": 24987.494062039357,
+     "BattStor08": 101073.96733694167,
+     "HydPump10": 3.0709223496941815,
+     "HydPump24": 7.413311299582799,
+     "HydPump48": 9.887829884427513,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1418113914.6551144,
+     "BattStor04": 584981227.6138238,
+     "BattStor08": 1213681595.0878634,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 26849958300.448013,
+    "fixed": 9661852199.975555,
+    "gas_gj": {
+     "CCGTgas": 790.783497053045,
+     "OCGTgas": 16271148.118918918,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1327.6430317848412
+    },
+    "emissions_t": 924813.8814307916,
+    "coal_gj": 364.4273504273504,
+    "new_mw": {
+     "USCBlack": 0.009087,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.027256,
+     "OCGTgas": 2919.6576379999997,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.12611699999999998,
+     "RecipH2": 10281.101862,
+     "SolLargePV": 46108.17914500001,
+     "WindOn": 49453.320966,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2021_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 42219856907.700584,
+   "reported": 41451261393.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2021_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.008102999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.028595454974349392,
+     "OCGTgas": 3148.8310576417352,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.119284,
+     "RecipH2": 8930.505231,
+     "SolLargePV": 43076.06384621456,
+     "WindOn": 49705.388052508264,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.038125,
+     "NucLarge": 0.030268999999999997
+    },
+    "cap": {
+     "USCBlack": 1164.1449686999927,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 10594.351264612063,
+     "OCGTgas": 1564391252.1879454,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 69300.62716019167,
+     "RecipH2": 5096304241.61779,
+     "SolLargePV": 12104573883.469503,
+     "WindOn": 12770044386.785156,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 4005.3720642221724,
+     "NucLarge": 3140.033629280412
+    },
+    "rez": 25798531675.517582,
+    "sto_regcap": {
+     "BattStor02": 31240.56211940888,
+     "BattStor04": 22083.868004751974,
+     "BattStor08": 89688.81775170895,
+     "HydPump10": 2.902681116661165,
+     "HydPump24": 7.141301699706262,
+     "HydPump48": 9.092366954591053,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1552843486.6590319,
+     "BattStor04": 503663782.1244967,
+     "BattStor08": 1082875502.3957133,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 23353576488.27965,
+    "fixed": 8563076174.357371,
+    "gas_gj": {
+     "CCGTgas": 788.1241650294697,
+     "OCGTgas": 16238063.686486483,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1110.1026894865527
+    },
+    "emissions_t": 1486644.6515173838,
+    "coal_gj": 322.7948717948718,
+    "new_mw": {
+     "USCBlack": 0.008102999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.027569000000000003,
+     "OCGTgas": 3051.7916480000004,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.119284,
+     "RecipH2": 8930.505231,
+     "SolLargePV": 42283.25787100001,
+     "WindOn": 46788.462346,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.038125,
+     "NucLarge": 0.030268999999999997
+    }
+   }
+  },
+  "C08:2022_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2022",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38305858450.206955,
+   "reported": 37965207866.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2022_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.01609,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0454734098590953,
+     "OCGTgas": 3413.2958052995896,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.163631,
+     "RecipH2": 9668.419296,
+     "SolLargePV": 44748.14893414343,
+     "WindOn": 52551.860180918426,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2307.832900306907,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 16858.045768590488,
+     "OCGTgas": 1754926493.2437701,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 94900.8579366406,
+     "RecipH2": 5509167452.1525,
+     "SolLargePV": 12291446503.754553,
+     "WindOn": 13511690842.56813,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 26956427727.160103,
+    "sto_regcap": {
+     "BattStor02": 29238.401991035505,
+     "BattStor04": 18303.728990167678,
+     "BattStor08": 114489.27774961053,
+     "HydPump10": 4.143356726257907,
+     "HydPump24": 10.288448683093861,
+     "HydPump48": 16.035745636633106,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1469581609.4173806,
+     "BattStor04": 421435337.95467144,
+     "BattStor08": 1330491272.1322076,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 31778305377.990406,
+    "fixed": 9194828901.017141,
+    "gas_gj": {
+     "CCGTgas": 1280.7017681728883,
+     "OCGTgas": 11372654.972972972,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1765.302689486553
+    },
+    "emissions_t": 658897.7282541778,
+    "coal_gj": 643.7008547008547,
+    "new_mw": {
+     "USCBlack": 0.01609,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.043823999999999995,
+     "OCGTgas": 3342.7166319999997,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.163631,
+     "RecipH2": 9668.419296,
+     "SolLargePV": 44050.291482,
+     "WindOn": 49893.662404999995,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2022_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2022",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41730224999.38904,
+   "reported": 41087890173.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2022_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.013889,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.047382941010037025,
+     "OCGTgas": 3176.3978761616427,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.13368899999999997,
+     "RecipH2": 8903.984448000001,
+     "SolLargePV": 39432.2238318649,
+     "WindOn": 48606.42472758118,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.057699999999999994,
+     "NucLarge": 0.04596
+    },
+    "cap": {
+     "USCBlack": 1990.9745648612584,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 17537.385708765138,
+     "OCGTgas": 1635611608.457885,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 77483.42171628686,
+     "RecipH2": 5084233391.498953,
+     "SolLargePV": 10914349813.596924,
+     "WindOn": 12498263100.15588,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 6091.454399994703,
+     "NucLarge": 4819.880428599812
+    },
+    "rez": 24395540841.38628,
+    "sto_regcap": {
+     "BattStor02": 32326.554588554398,
+     "BattStor04": 16750.014302676707,
+     "BattStor08": 97862.22188739931,
+     "HydPump10": 3.417376682128709,
+     "HydPump24": 8.648199860060036,
+     "HydPump48": 12.645176172376278,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1603486186.74818,
+     "BattStor04": 396905369.3801114,
+     "BattStor08": 1133400924.592217,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 28722032260.695827,
+    "fixed": 8532929346.348822,
+    "gas_gj": {
+     "CCGTgas": 1303.9497053045186,
+     "OCGTgas": 10407172.767567568,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1542.4019559902201
+    },
+    "emissions_t": 1242426.3621666406,
+    "coal_gj": 556.8888888888889,
+    "new_mw": {
+     "USCBlack": 0.013889,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.045645,
+     "OCGTgas": 3112.072335,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.13368899999999997,
+     "RecipH2": 8903.984448000001,
+     "SolLargePV": 38852.74587499999,
+     "WindOn": 46197.437954,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.057699999999999994,
+     "NucLarge": 0.04596
+    }
+   }
+  },
+  "C08:2023_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2023",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38338583110.31836,
+   "reported": 37633217348.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2023_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.009592,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03447769762391826,
+     "OCGTgas": 8180.134939882379,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10935299999999999,
+     "RecipH2": 7331.048156,
+     "SolLargePV": 43327.30564605517,
+     "WindOn": 56425.885658921085,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1375.8483503457662,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 12750.758213498506,
+     "OCGTgas": 4207844982.2364273,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 63417.58205385578,
+     "RecipH2": 4160709069.9392486,
+     "SolLargePV": 11921673563.378506,
+     "WindOn": 14341407205.100307,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 27989326723.569862,
+    "sto_regcap": {
+     "BattStor02": 20926.527699303475,
+     "BattStor04": 10907.275770753133,
+     "BattStor08": 145170.17151086094,
+     "HydPump10": 3.3564252786630915,
+     "HydPump24": 9.323380323332398,
+     "HydPump48": 14.67413468072384,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1072434196.2957021,
+     "BattStor04": 244199720.25045016,
+     "BattStor08": 1718079032.5349782,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 29687969594.770035,
+    "fixed": 7942233460.25687,
+    "gas_gj": {
+     "CCGTgas": 962.784282907662,
+     "OCGTgas": 22616958.65945946,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1208.1916870415648
+    },
+    "emissions_t": 1364343.2937228507,
+    "coal_gj": 390.42735042735046,
+    "new_mw": {
+     "USCBlack": 0.009592,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03321,
+     "OCGTgas": 7996.279586,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10935299999999999,
+     "RecipH2": 7331.048156,
+     "SolLargePV": 42510.04534,
+     "WindOn": 53125.464879,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2023_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2023",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 41801376563.51522,
+   "reported": 40801025962.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2023_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.003857,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.012376205365626855,
+     "OCGTgas": 8106.792264112619,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.038839,
+     "RecipH2": 6257.425622,
+     "SolLargePV": 39638.05702620935,
+     "WindOn": 53134.061566866134,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.015605,
+     "NucLarge": 0.015462
+    },
+    "cap": {
+     "USCBlack": 553.5012669315374,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 4584.2757278262325,
+     "OCGTgas": 4172776853.6734166,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 22534.795636394796,
+     "RecipH2": 3560424438.034242,
+     "SolLargePV": 10952561943.125166,
+     "WindOn": 13550041630.93001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 1667.9221130237383,
+     "NucLarge": 1608.6587680397645
+    },
+    "rez": 26163401506.797306,
+    "sto_regcap": {
+     "BattStor02": 25278.54716331596,
+     "BattStor04": 6448.791212727312,
+     "BattStor08": 130261.35159325914,
+     "HydPump10": 0.9038215660785615,
+     "HydPump24": 2.4139985495489826,
+     "HydPump48": 3.0049252438737333,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1266489875.910312,
+     "BattStor04": 145726311.11234477,
+     "BattStor08": 1543433633.7999268,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 26056233431.255825,
+    "fixed": 7039235344.425784,
+    "gas_gj": {
+     "CCGTgas": 347.1206286836935,
+     "OCGTgas": 22545026.87567567,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 416.06845965770174
+    },
+    "emissions_t": 1934913.913746414,
+    "coal_gj": 152.4871794871795,
+    "new_mw": {
+     "USCBlack": 0.003857,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.011928000000000001,
+     "OCGTgas": 7928.443383999999,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.038839,
+     "RecipH2": 6257.425622,
+     "SolLargePV": 38887.444376,
+     "WindOn": 50008.959173999996,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.015605,
+     "NucLarge": 0.015462
+    }
+   }
+  },
+  "C08:2024_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2024",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 39536016775.07743,
+   "reported": 39248574835.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2024_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.0178,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.06241781758742234,
+     "OCGTgas": 3233.8843690296503,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.195171,
+     "RecipH2": 9793.767078000003,
+     "SolLargePV": 56694.707385992784,
+     "WindOn": 51087.48576913608,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2549.3083460049074,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 23115.804026553094,
+     "OCGTgas": 1655102493.9688349,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 113168.09339285485,
+     "RecipH2": 5541533383.102128,
+     "SolLargePV": 15369439617.043032,
+     "WindOn": 13294334763.751858,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 29395085254.223244,
+    "sto_regcap": {
+     "BattStor02": 10536.89998865504,
+     "BattStor04": 18533.062609564124,
+     "BattStor08": 177729.18272175535,
+     "HydPump10": 5.15443474644846,
+     "HydPump24": 13.055143145403768,
+     "HydPump48": 19.95817727783665,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 538507238.5147078,
+     "BattStor04": 419086327.7013808,
+     "BattStor08": 2115837388.3628497,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 23955771324.000717,
+    "fixed": 9575764210.384523,
+    "gas_gj": {
+     "CCGTgas": 1753.7092337917486,
+     "OCGTgas": 9558323.286486486,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2233.056234718827
+    },
+    "emissions_t": 555979.543517363,
+    "coal_gj": 722.2478632478632,
+    "new_mw": {
+     "USCBlack": 0.0178,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.060167,
+     "OCGTgas": 3144.1739450000005,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.195171,
+     "RecipH2": 9793.767078000003,
+     "SolLargePV": 55481.44813099999,
+     "WindOn": 48130.186867,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2024_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2024",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 42781147476.70787,
+   "reported": 42199106699.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2024_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.009332,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.033290564270912676,
+     "OCGTgas": 3156.4237471793053,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11117300000000002,
+     "RecipH2": 8780.246364,
+     "SolLargePV": 51498.52059661682,
+     "WindOn": 47589.04556553956,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.050418,
+     "NucLarge": 0.042407
+    },
+    "cap": {
+     "USCBlack": 1340.152826380603,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 12324.312251084828,
+     "OCGTgas": 1620417187.9589717,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 64497.49775192362,
+     "RecipH2": 4977480517.670353,
+     "SolLargePV": 13986608761.518063,
+     "WindOn": 12418649904.184872,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 5371.702939889206,
+     "NucLarge": 4361.681757714374
+    },
+    "rez": 27139184005.77935,
+    "sto_regcap": {
+     "BattStor02": 13229.672552145992,
+     "BattStor04": 21493.53400338735,
+     "BattStor08": 154231.13508940203,
+     "HydPump10": 2.78727483793656,
+     "HydPump24": 6.763455514461203,
+     "HydPump48": 11.20281172746257,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 662306513.8142493,
+     "BattStor04": 485956803.2349924,
+     "BattStor08": 1846051716.4803908,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 20259639808.09812,
+    "fixed": 8724663530.01744,
+    "gas_gj": {
+     "CCGTgas": 935.2220039292732,
+     "OCGTgas": 9182114.389189187,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1272.3139364303177
+    },
+    "emissions_t": 1125803.6934735542,
+    "coal_gj": 375.99999999999994,
+    "new_mw": {
+     "USCBlack": 0.009332,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.032073,
+     "OCGTgas": 3073.7810400000003,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.11117300000000002,
+     "RecipH2": 8780.246364,
+     "SolLargePV": 50293.12769100001,
+     "WindOn": 44832.19076800001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.050418,
+     "NucLarge": 0.042407
+    }
+   }
+  },
+  "C08:2025_price_517": {
+   "set": "S1",
+   "role": "stored",
+   "setting": {
+    "weather": "2025",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 38985733372.65361,
+   "reported": 38811379822.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2025_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.007682999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.03183736036431008,
+     "OCGTgas": 2507.124020786202,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10301799999999998,
+     "RecipH2": 10638.51753,
+     "SolLargePV": 51706.51408353364,
+     "WindOn": 52250.65090300381,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 1099.4913005578176,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 11775.9161025984,
+     "OCGTgas": 1328878238.7615266,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 59710.550048254314,
+     "RecipH2": 6043576470.126299,
+     "SolLargePV": 14244693680.546717,
+     "WindOn": 13488837800.339975,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28644413253.665134,
+    "sto_regcap": {
+     "BattStor02": 16949.44056991927,
+     "BattStor04": 20832.639801191854,
+     "BattStor08": 149155.0568293652,
+     "HydPump10": 3.41655603811583,
+     "HydPump24": 9.531949796987085,
+     "HydPump48": 13.050448961346648,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 850972135.2973515,
+     "BattStor04": 465987327.36032975,
+     "BattStor08": 1798630223.750787,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 22539746636.000896,
+    "fixed": 9690364314.946213,
+    "gas_gj": {
+     "CCGTgas": 892.7787819253438,
+     "OCGTgas": 5672039.3513513515,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1124.2650366748167
+    },
+    "emissions_t": 337240.477184111,
+    "coal_gj": 314.4700854700855,
+    "new_mw": {
+     "USCBlack": 0.007682999999999999,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.030679,
+     "OCGTgas": 2465.388172000001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.10301799999999998,
+     "RecipH2": 10638.51753,
+     "SolLargePV": 50549.480579,
+     "WindOn": 49183.44269,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2025_nuc_price_517": {
+   "set": "S3",
+   "role": "stored",
+   "setting": {
+    "weather": "2025",
+    "nuclear": "csiro",
+    "carbon": 517.0
+   },
+   "source": "batch P36",
+   "objective": 42304842978.185616,
+   "reported": 41817291222.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2025_nuc_price_517.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.005731,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.021402181775925077,
+     "OCGTgas": 2485.0543461849393,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.07991200000000001,
+     "RecipH2": 9495.06807,
+     "SolLargePV": 47444.736580972436,
+     "WindOn": 48540.84517364179,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.03159,
+     "NucLarge": 0.023716
+    },
+    "cap": {
+     "USCBlack": 822.0497431201944,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 7916.5704906448345,
+     "OCGTgas": 1318171147.1610272,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 46326.711664959046,
+     "RecipH2": 5402070561.784189,
+     "SolLargePV": 13140206285.36815,
+     "WindOn": 12538216253.954685,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 3332.2499631085716,
+     "NucLarge": 2458.645503065381
+    },
+    "rez": 26551327047.961945,
+    "sto_regcap": {
+     "BattStor02": 21520.561930757383,
+     "BattStor04": 18645.929701575205,
+     "BattStor08": 129519.35837069483,
+     "HydPump10": 2.626311234605864,
+     "HydPump24": 6.348843338107359,
+     "HydPump48": 9.505703291715799,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1066583733.1861967,
+     "BattStor04": 407153481.75943536,
+     "BattStor08": 1569706078.0054483,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 18911155883.048653,
+    "fixed": 8839336405.295753,
+    "gas_gj": {
+     "CCGTgas": 598.6326129666012,
+     "OCGTgas": 5853819.048648649,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 863.155012224939
+    },
+    "emissions_t": 943039.8292145903,
+    "coal_gj": 230.5726495726496,
+    "new_mw": {
+     "USCBlack": 0.005731,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.020615,
+     "OCGTgas": 2445.52135,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 0.07991200000000001,
+     "RecipH2": 9495.06807,
+     "SolLargePV": 46259.91181700001,
+     "WindOn": 45685.495793,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.03159,
+     "NucLarge": 0.023716
+    }
+   }
+  },
+  "C08:2019_price_300": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "weather": "2019",
+    "carbon": 300.0
+   },
+   "source": "batch P36",
+   "objective": 34969046369.01311,
+   "reported": 32206534712.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2019_price_300.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.014672000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.047680401240097585,
+     "OCGTgas": 10010.430685123318,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3879.3520489999996,
+     "RecipH2": 0.08780400000000001,
+     "SolLargePV": 47902.188318977256,
+     "WindOn": 48300.21321894741,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2100.91343459589,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 17656.115679658924,
+     "OCGTgas": 4953666925.427901,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2184486326.9611897,
+     "RecipH2": 51029.10965934414,
+     "SolLargePV": 13235446294.830187,
+     "WindOn": 12375640225.0863,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 26646127009.3792,
+    "sto_regcap": {
+     "BattStor02": 8571.513129304163,
+     "BattStor04": 20649.341814895728,
+     "BattStor08": 174564.57881144845,
+     "HydPump10": 3.012455918325867,
+     "HydPump24": 7.48462349037254,
+     "HydPump48": 11.685036506923058,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 428107673.42123955,
+     "BattStor04": 496994818.10207486,
+     "BattStor08": 2054944005.0799274,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 21156070224.311016,
+    "fixed": 3529771164.20094,
+    "gas_gj": {
+     "CCGTgas": 1331.8514734774067,
+     "OCGTgas": 76678444.54054053,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 79706734.25721271
+    },
+    "emissions_t": 9208370.716760492,
+    "coal_gj": 619.6752136752136,
+    "new_mw": {
+     "USCBlack": 0.014672000000000001,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.045966999999999994,
+     "OCGTgas": 9645.069549,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3879.3520489999996,
+     "RecipH2": 0.08780400000000001,
+     "SolLargePV": 46968.88477100001,
+     "WindOn": 45610.82670400001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2021_nuc_price_300": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "weather": "2021",
+    "nuclear": "csiro",
+    "carbon": 300.0
+   },
+   "source": "batch P36",
+   "objective": 40975717739.38266,
+   "reported": 37219689089.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2021_nuc_price_300.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.028300000000000002,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.09750859202699833,
+     "OCGTgas": 6084.367225613765,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 6858.745487,
+     "RecipH2": 0.15489,
+     "SolLargePV": 39746.17442478971,
+     "WindOn": 48452.860037040075,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.07579,
+     "NucLarge": 0.058941999999999994
+    },
+    "cap": {
+     "USCBlack": 4059.612888925868,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 36047.95273083803,
+     "OCGTgas": 3068176369.5552926,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3871050830.39262,
+     "RecipH2": 90026.2034841108,
+     "SolLargePV": 11263026580.533764,
+     "WindOn": 12454268203.630991,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 7963.641882631987,
+     "NucLarge": 6156.556211062439
+    },
+    "rez": 24542155131.585876,
+    "sto_regcap": {
+     "BattStor02": 33051.898611117234,
+     "BattStor04": 18342.779716553214,
+     "BattStor08": 85346.10020172902,
+     "HydPump10": 3.3993043495243733,
+     "HydPump24": 7.429754199300545,
+     "HydPump48": 10.196599147718432,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1636008723.0217836,
+     "BattStor04": 422246970.89784896,
+     "BattStor08": 1022446864.1828502,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 20731674006.585926,
+    "fixed": 3343324560.5471864,
+    "gas_gj": {
+     "CCGTgas": 2691.4491159135555,
+     "OCGTgas": 50710872.76756758,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 151180851.6792176
+    },
+    "emissions_t": 12520092.593873698,
+    "coal_gj": 1223.0427350427349,
+    "new_mw": {
+     "USCBlack": 0.028300000000000002,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.093916,
+     "OCGTgas": 5897.471997000001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 6858.745487,
+     "RecipH2": 0.15489,
+     "SolLargePV": 39011.86187399999,
+     "WindOn": 45601.797561,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.07579,
+     "NucLarge": 0.058941999999999994
+    }
+   }
+  },
+  "C08:2017_price_400": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "weather": "2017",
+    "carbon": 400.0
+   },
+   "source": "batch P36",
+   "objective": 39807167240.11945,
+   "reported": 37554851346.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2017_price_400.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.016184999999999998,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.06124435671056131,
+     "OCGTgas": 6820.249482640775,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3123.521164,
+     "RecipH2": 4843.799574,
+     "SolLargePV": 52799.23292597749,
+     "WindOn": 51589.015157327114,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 2315.172242602388,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 22658.31430521699,
+     "OCGTgas": 3429859753.516019,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1725488970.0672777,
+     "RecipH2": 2764838765.175357,
+     "SolLargePV": 14557689152.357346,
+     "WindOn": 13211553189.253725,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 28734565485.867496,
+    "sto_regcap": {
+     "BattStor02": 7352.868863365046,
+     "BattStor04": 14650.130191264589,
+     "BattStor08": 176722.21064996248,
+     "HydPump10": 4.2878306914753885,
+     "HydPump24": 11.165057090939538,
+     "HydPump48": 16.394243815120493,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 385095538.61145115,
+     "BattStor04": 338121512.05476636,
+     "BattStor08": 2099589327.9537709,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 24094104592.259426,
+    "fixed": 7365267733.1067095,
+    "gas_gj": {
+     "CCGTgas": 1714.6255402750492,
+     "OCGTgas": 36882649.94594594,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 62174369.829828866
+    },
+    "emissions_t": 5630788.521361327,
+    "coal_gj": 680.7606837606837,
+    "new_mw": {
+     "USCBlack": 0.016184999999999998,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.059030000000000006,
+     "OCGTgas": 6592.862156,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3123.521164,
+     "RecipH2": 4843.799574,
+     "SolLargePV": 51988.251353,
+     "WindOn": 48657.772896,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
+  },
+  "C08:2014_nuc_price_400": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "weather": "2014",
+    "nuclear": "csiro",
+    "carbon": 400.0
+   },
+   "source": "batch P36",
+   "objective": 40501133615.39182,
+   "reported": 38349823022.0,
+   "model_status": "Optimal",
+   "model_commit": "eebb04bd0a1c7b0c389993710637148668d2fa3b",
+   "quantities": "quantities/C08-2014_nuc_price_400.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.021787,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.07739206389557882,
+     "OCGTgas": 5543.766699453221,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2689.122064,
+     "RecipH2": 2946.969589999999,
+     "SolLargePV": 40805.930435600705,
+     "WindOn": 49865.4483636687,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.10932,
+     "NucLarge": 0.065786
+    },
+    "cap": {
+     "USCBlack": 3122.115479949028,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 28618.804079404537,
+     "OCGTgas": 2784301690.9688506,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1485521592.3726404,
+     "RecipH2": 1704185606.8949196,
+     "SolLargePV": 11522830718.409155,
+     "WindOn": 12739800382.808472,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 11933.385046572628,
+     "NucLarge": 6608.2029152625355
+    },
+    "rez": 25237187289.369972,
+    "sto_regcap": {
+     "BattStor02": 20652.5516584011,
+     "BattStor04": 17893.596165764066,
+     "BattStor08": 113845.02261523595,
+     "HydPump10": 3.3880593676215383,
+     "HydPump24": 8.372734621981422,
+     "HydPump48": 11.923996749197856,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 1075359671.8418584,
+     "BattStor04": 411721323.6266449,
+     "BattStor08": 1306635891.3803108,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 26663784207.867863,
+    "fixed": 5262135644.40313,
+    "gas_gj": {
+     "CCGTgas": 2167.1363457760317,
+     "OCGTgas": 33417392.562162157,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 51563458.694376536
+    },
+    "emissions_t": 5378274.877911477,
+    "coal_gj": 899.5384615384615,
+    "new_mw": {
+     "USCBlack": 0.021787,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.074572,
+     "OCGTgas": 5360.514129,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 2689.122064,
+     "RecipH2": 2946.969589999999,
+     "SolLargePV": 40097.780882,
+     "WindOn": 47044.18980900001,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.10932,
+     "NucLarge": 0.065786
+    }
+   }
+  },
+  "C20:price_430_gas_11": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 430.0,
+    "gas": 11.0
+   },
+   "source": "batch P34, solved again with crossover (Optimal)",
+   "objective": 39734812949.48993,
+   "reported": 36652774496.0,
+   "model_status": "Optimal",
+   "model_commit": "b6258f1b52fe4ce9d937ffef76e717e846159293",
+   "quantities": "quantities/C20-price_430_gas_11.csv",
+   "sums": {
+    "regcap": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 12233.97438492563,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3466.554822,
+     "RecipH2": 2811.989913,
+     "SolLargePV": 49810.775994246374,
+     "WindOn": 54418.559877942156,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "cap": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 6100962159.739001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 1915597445.9003184,
+     "RecipH2": 1636382710.4127686,
+     "SolLargePV": 13699318092.342548,
+     "WindOn": 13854775208.407196,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    },
+    "rez": 29431018848.246834,
+    "sto_regcap": {
+     "BattStor02": 704.0581993182661,
+     "BattStor04": 3970.6288474346766,
+     "BattStor08": 171262.4688118503,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "sto": {
+     "BattStor02": 33971942.20153748,
+     "BattStor04": 95771499.91235337,
+     "BattStor08": 2049063338.2215295,
+     "HydPump10": 0.0,
+     "HydPump24": 0.0,
+     "HydPump48": 0.0,
+     "HydPump159": 0.0
+    },
+    "tx": 32318897764.599716,
+    "fixed": 5636335538.015314,
+    "gas_gj": {
+     "CCGTgas": 0.0,
+     "OCGTgas": 52569010.1081081,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 73430709.42982885
+    },
+    "emissions_t": 7167531.28667599,
+    "coal_gj": 0.0,
+    "new_mw": {
+     "USCBlack": 0.0,
+     "USCBlackCCS": 0.0,
+     "CCGTgas": 0.0,
+     "OCGTgas": 11864.914592000001,
+     "CCGTgasCCS": 0.0,
+     "RecipGas": 3466.554822,
+     "RecipH2": 2811.989913,
+     "SolLargePV": 48883.46917399999,
+     "WindOn": 51322.045853,
+     "WindOffFix": 0.0,
+     "WindOffFloat": 0.0,
+     "NucSMR": 0.0,
+     "NucLarge": 0.0
+    }
+   }
   }
  }
 }
