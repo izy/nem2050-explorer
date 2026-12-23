@@ -5,7 +5,7 @@
   "same_standard": "Every assumption is held to the same test, whichever way it moves the answer. A value inside the range the record shows is 'in line', and the entry says where in the range it sits. A value outside that range differs from the record, and the verdict says which way that moves the 2050 cost. A 2050 figure below today's record is a forecast of falling costs, which no record can check yet; a 2050 figure above today's record would assume costs rise, and counts as differing.",
   "words": "Neutral words only: 'differs from the record', never 'wrong'. Where sources disagree, the range is given.",
   "sources": "Primary sources (project owners, regulators, AEMO, the IEA, operators' data) are preferred and marked primary: true; news reports, industry bodies and research reports are marked primary: false. Costs are quoted in the money of the year the source gives, and restated in 2026 money, the money of CSIRO's figures, with the consumer price index of the source's country from its money year to its latest 2026 reading (data/assumptions/price-indices.json; in_2026_money on each entry). Australian dollar equivalents use the Reserve Bank's rates of 16 December 2026 (A$1.556 per US$, A$1.995 per pound, A$1.672 per euro, A$1.078 per Canadian dollar). Figures already in as-spent dollars that include escalation to completion are not restated. Project totals that include financing overstate an overnight cost; CSIRO's capital costs exclude interest during construction, which its model adds. A figure from a project still being built is the owner's estimate during construction, not a final cost, and says so.",
-  "effects": "The effect is the change in Renewable 70%'s total annual system cost in 2050 (32,149 $m a year, 127.4 $/MWh), from the published, checked case nearest the record. For nuclear assumptions it is measured on top of building the first nuclear plants at CSIRO's costs (+11.4%), as the site shows them. Where no published case is near the record, a same-build estimate is given and the missing case is listed as a gap. A same-build estimate prices Renewable 70%'s published build at the record's cost. Because only costs change, that build is still allowed, so a re-solve can only do better: a dearer input raises cost by at most the estimate, a cheaper input lowers it by at least the estimate. Estimates are not model runs and are not for the site.",
+  "effects": "The effect is the change in Renewable 70%'s total annual system cost in 2050 (32,149 $m a year, 127.4 $/MWh), from the published, checked case nearest the record. For how much nuclear runs, and nuclear's paying-off period, it is measured on top of building the first nuclear plants at CSIRO's costs (+11.4%); C01 and C02 are measured against Renewable 70% itself, as the site shows them. Where no published case is near the record, a same-build estimate is given and the missing case is listed as a gap. A same-build estimate prices Renewable 70%'s published build at the record's cost. Because only costs change, that build is still allowed, so a re-solve can only do better: a dearer input raises cost by at most the estimate, a cheaper input lowers it by at least the estimate. Estimates are not model runs and are not for the site.",
   "ratios": "Every ratio quoted in an entry's text (so many times, twice, a fifth above, so many per cent above or below, a share of a pace or a cost) is listed in its ratios, with the figures it comes from; tests/test_reality_check.py rebuilds each one and fails if a ratio in the text is missing from the list. Ratios quoted from a source are listed as such."
  },
  "verdicts": {
@@ -32,7 +32,7 @@
    "assumption": "Nuclear first-of-a-kind premium",
    "measured_on": "Renewable 70%",
    "csiro": {
-    "value": "If nuclear is built, the first large plant costs 120% more than later ones and the second 60% more (small reactors 92% and 46%). That makes CSIRO's first large plant about $21,100 per kW and its first small reactor about $20,300 per kW (2026 dollars, before interest during construction). Nuclear is not allowed in CSIRO's 2026-27 runs.",
+    "value": "If nuclear is built, the first large plant costs 120% more than later ones and the second 60% more (small reactors 92% and 46% in GenCost's Table 2-1; the workbook's own cost for the first one works out at 69%). That makes CSIRO's first large plant about $21,100 per kW and its first small reactor about $20,300 per kW (2026 dollars, before interest during construction). Nuclear power is banned in Australia (EPBC Act 1999, section 140A; ARPANS Act 1998, section 10) and isn't in CSIRO's 2026-27 runs.",
     "source": "GenCost 2026-27 draft, section 2.1.1; SEM workbook FOAKParams",
     "link": "https://doi.org/10.25919/kqv8-7m04"
    },
@@ -101,16 +101,16 @@
      },
      {
       "case": "C01/low",
-      "change_pct": 3.04,
+      "change_pct": 3.373,
       "why": "no premium, nearest the UAE record"
      },
      {
       "case": "C01/high",
-      "change_pct": 14.241,
+      "change_pct": 14.874,
       "why": "160% premium, nearest Vogtle's overrun"
      }
     ],
-    "summary": "Building the first plants adds 11.4% at CSIRO's premiums; across the record's range, 3.0% to 14.2%."
+    "summary": "Building the first plants adds 11.4% at CSIRO's premiums; across the record's range, 3.4% to 14.9%."
    },
    "gap": null,
    "confidence": "medium: the record mixes years, currencies, and totals with and without financing",
@@ -138,8 +138,8 @@
    },
    "size": {
     "basis": "record_range",
-    "low_pct": 3.04,
-    "high_pct": 14.241,
+    "low_pct": 3.373,
+    "high_pct": 14.874,
     "cases": [
      "C01/low",
      "C01/high"
@@ -311,7 +311,7 @@
   {
    "id": "C02",
    "assumption": "Nuclear capital cost, large-scale, 2050",
-   "measured_on": "Renewable 70% with the first nuclear plants built at CSIRO's costs (+11.4%)",
+   "measured_on": "Renewable 70%, with the first nuclear plants built: the first two large plants at the cost tested, the first small reactor at CSIRO's own cost",
    "csiro": {
     "value": "$9,606 per kW in 2050 for a plant that is not one of the first (2026 dollars, before interest during construction): Korean build costs scaled to Australia.",
     "source": "GenCost 2026-27 draft, Apx Table B.3",
@@ -345,18 +345,16 @@
     "published": [
      {
       "case": "C02/high",
-      "change_pct": 20.329,
-      "on_top_of": "C01/csiro",
+      "change_pct": 14.021,
       "why": "$24,000 per kW: a little below Vogtle's overnight cost in 2026 money (about $25,000)"
      },
      {
       "case": "C02/low",
-      "change_pct": -4.371,
-      "on_top_of": "C01/csiro",
+      "change_pct": 0.957,
       "why": "$6,700 per kW: below the UAE's cost in 2026 money (about $9,100), so beyond the record"
      }
     ],
-    "summary": "On top of building the first plants: −0.8% at the UAE's overnight cost in 2026 money; +20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money. At Hinkley Point C's figure (about $31,000, the owner's estimate during construction): +30.2%."
+    "summary": "With every large plant, the first ones included, at the cost tested and nothing added for being first (these were first builds): +3.0% at the UAE's overnight cost in 2026 money; +14.0% at $24,000, a little below Vogtle's overnight cost in 2026 money. At Hinkley Point C's figure (about $31,000, the owner's estimate during construction): +19.2%."
    },
    "gap": {
     "case": "C02/cost_15000 (run for the sliders, not yet a published result)",
@@ -379,18 +377,17 @@
      "C02/cost_9060",
      "C02/high"
     ],
-    "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): −0.8%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +30.2%."
+    "nearest_note": "With every large plant, the first ones included, at the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): +3.0%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +19.2%. Those three were first builds, so nothing is added for being first."
    },
    "size": {
     "basis": "record_range",
-    "low_pct": -0.771,
-    "high_pct": 20.329,
+    "low_pct": 2.969,
+    "high_pct": 14.021,
     "cases": [
      "C02/cost_9060",
      "C02/high"
     ],
-    "on_top_of_first_plants": true,
-    "note": "On the overnight basis (CSIRO's figure leaves out interest during construction), the UAE's cost in 2026 money is about $9,100 per kW, about 5% below CSIRO's $9,606: −0.8% there. The $24,000 case is a little below Vogtle's overnight cost in 2026 money. Both ends are finished plants' costs; Hinkley Point C's figure (about $31,000) is the owner's estimate during construction, not a final cost, so it is quoted (+30.2%) but doesn't set the size."
+    "note": "On the overnight basis (CSIRO's figure leaves out interest during construction), the UAE's cost in 2026 money is about $9,100 per kW, about 5% below CSIRO's $9,606: +3.0% there with the first plants built at that cost. The $24,000 case is a little below Vogtle's overnight cost in 2026 money. Both ends are finished plants' costs; Hinkley Point C's figure (about $31,000) is the owner's estimate during construction, not a final cost, so it is quoted (+19.2%) but doesn't set the size."
    },
    "in_2026_money": [
     {
@@ -2877,7 +2874,7 @@
   "largest_in_range": [
    {
     "id": "C02",
-    "effect": "+20.3% at $24,000, a little below Vogtle's overnight cost in 2026 money; −0.8% at the UAE's overnight cost in 2026 money, on top of the first plants"
+    "effect": "+14.0% at $24,000, a little below Vogtle's overnight cost in 2026 money; +3.0% at the UAE's overnight cost in 2026 money, with the first plants built at those costs"
    },
    {
     "id": "C08",
@@ -2887,7 +2884,7 @@
  },
  "ranking": {
   "rule": "Rank by the size of the effect on Renewable 70%'s 2050 cost within what the real world shows, whichever way it goes. Differs from the record: the effect at the record. In line: the largest effect across the record's range. No record: GenCost's own range. Not measured yet: last, never ranked as zero. Nuclear in its own section, because Renewable 70% builds none. Under 1% either way in a section of small effects.",
-  "size_is": "the larger of |low_pct| and |high_pct|, in per cent of Renewable 70%'s total yearly cost",
+  "size_is": "the larger of |low_pct| and |high_pct|, in per cent of Renewable 70%'s cost per MWh",
   "small_under_pct": 1.0,
   "nuclear": [
    "C01",

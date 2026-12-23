@@ -167,7 +167,7 @@
       const full = SE.ranInFull(D, e);
       const sure = Ask.howSure(SE, C, s);
       const same = Math.abs(a.d) < 0.05;
-      const mix = D.systems[est.from].mix || {};
+      const shown = SE.mixAt(D, e, est.from), mix = shown.mix || {};
       const total = Object.values(mix).reduce((x, y) => x + y, 0);
       return {
         ok: true,
@@ -184,6 +184,8 @@
         within_pct: full ? 0 : sure.z,
         no_clear_change: !full && sure.z != null && !same && Math.abs(a.pct) < sure.z,
         mix_pct: Object.fromEntries(Object.entries(mix).filter(([, v]) => v / total >= 0.005).map(([k, v]) => [k, Number((v / total * 100).toFixed(1))])),
+        // With another year's weather and no full run at these settings, the mix is the 2011 grid's: said, not left to be read as that year's.
+        ...(shown.weather2011 ? { mix_note: `The mix of the grid this cost comes from, worked out for 2011's weather. In ${e.weather}'s it would differ.` } : {}),
         changed,
         moved,
         link,

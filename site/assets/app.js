@@ -9,7 +9,7 @@ const MIX_VAR = {
 // Label ink on each fill: dark on the light hues, white on the dark ones.
 const MIX_INK = { Coal: "#191919", Gas: "#191919", Hydrogen: "#fff", Nuclear: "#191919", Hydro: "#fff", Wind: "#fff", Solar: "#191919" };
 const CONF = {
-  published: "CSIRO's figure", reproduced: "We get the same", checked: "Double-checked",
+  published: "CSIRO's figure", reproduced: "We get the same", checked: "Checked",
   being_checked: "Being checked", estimate: "Estimate", not_tested: "Not tested",
 };
 
@@ -181,7 +181,7 @@ function refWords(c) {
 function caseName(c) {
   return c.on_top_of ? `${c.short || c.label}${refWords(c)}` : (c.short || c.label);
 }
-// 2. All assumptions in one chart. A double-checked result is a bar from the starting cost; the rest say why
+// 2. All assumptions in one chart. A checked result is a bar from the starting cost; the rest say why
 // there is no bar yet. Each row jumps to its card.
 function effectRows(data) {
   const rows = data.assumptions.map((a) => {
@@ -200,7 +200,7 @@ function progress(rows) {
   const waiting = rows.reduce((t, r) => t + (r.a.being_checked || 0), 0);
   const of = m === rows.length ? `${m} assumptions` : `${m} of the ${rows.length} assumptions`;
   const text = waiting ? `${n} results across ${of}; ${waiting} more ${waiting === 1 ? "is" : "are"} being checked.`
-    : `${n} results across ${of}, all double-checked.`;
+    : `${n} results across ${of}, all checked.`;
   return el("p", { class: "progress-line" }, text);
 }
 
@@ -337,6 +337,12 @@ function drawCards(data) {
       card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
       body.append(el("p", { class: "card-head" }, a.title));
       body.append(el("p", {}, `CSIRO: ${a.csiro}`));
+      if (a.note) {  // something a visitor needs before the results, with its sources
+        const p = el("p", {}, `${a.note.text} (`);
+        a.note.sources.forEach((s, i) => p.append(i ? "; " : "", el("a", { href: s.link, rel: "noopener" }, s.name)));
+        p.append(")");
+        body.append(p);
+      }
       const rw = realWorld(data, a.id);
       if (rw) body.append(bodyVerdict(rw, a.id));
       r.checked.forEach((c) => body.append(caseResult(c, groups, a.lead, base)));
@@ -487,13 +493,15 @@ function swingText(c) {
 }
 function drawCombined(data) {
   const cm = data.site.what_matters && data.site.what_matters.combined;
-  const v = document.getElementById("answer-rw-v");
+  const v = document.getElementById("answer-rw-v"), unit = document.getElementById("answer-rw-unit");
   if (!cm || !v) return;
   const res = data.combined || { status: "being_worked_out" };
   v.textContent = "";
   const why = document.getElementById("combined-why");
   if (res.status === "worked_out") {
-    v.append(el("strong", {}, `$${fmt(res.average_cost, 1)}`), document.createTextNode(` per MWh (${pctText(res.change_pct)})`));
+    v.append(el("strong", {}, `$${fmt(res.average_cost, 1)}`));
+    const mid = (res.years || {})[cm.middle_year];  // the same figures in a middle year's weather, once that run has passed
+    unit.textContent = `${cm.where}${mid ? `; about $${fmt(mid.average_cost, 0)} in a middle year's` : ""}.`;
     why.textContent = res.why;
     why.hidden = false;
   } else {
@@ -639,6 +647,7 @@ function render(data) {
   fill("base-annual", `$${fmt(data.base.annual_cost_m / 1000, 1)} billion`);
   fill("base-cents", `${fmt(data.base.average_cost / 10, 1)} cents`);  // $ per MWh / 10 = cents per kWh
   fill("base-why", data.base.why + " " + data.base.reproduced.statement);
+  fill("ren97-cost", `$${fmt(data.scenarios.find((s) => s.id === "Ren97").average_cost, 1)}`);
   const br = document.createDocumentFragment();
   br.append(badge("published"), document.createTextNode(" "), badge("reproduced"));
   document.querySelectorAll('[data-fill="base-confidence"]').forEach((n) => { n.textContent = ""; n.append(br.cloneNode(true)); });

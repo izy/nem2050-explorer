@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://gencost2050.au/img/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="CSIRO's answer for a 2050 grid with 70% renewables, and the answer going by what has actually happened">
+<meta property="og:image:alt" content="CSIRO's answer for a 2050 grid with 70% renewables, and the answer with real-world figures swapped in">
 <meta name="twitter:card" content="summary_large_image">
 <!-- /shared meta -->
 <link rel="stylesheet" href="assets/style.css">
@@ -52,8 +52,8 @@
   <div class="wrap hero-band">
     <h1 id="tagline">What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?</h1>
     <div class="answer" id="answer">
-      <p class="answer-row"><span class="answer-k">CSIRO's answer</span> <span class="hero-value" data-fill="base-cost">…</span> <span class="hero-unit">per MWh at <span data-fill="base-label">70% renewables</span>, the cheapest of CSIRO's thirteen mixes</span></p>
-      <p class="answer-row" id="answer-rw"><span class="answer-k">With what has actually happened swapped in</span> <span class="answer-value" id="answer-rw-v" aria-live="polite">being worked out</span></p>
+      <p class="answer-row"><span class="answer-k">CSIRO's answer</span> <span class="hero-value" data-fill="base-cost">…</span> <span class="hero-unit">per MWh, the lowest cost its model finds with the limits and assumptions it was given. Change them and the number moves, up or down.</span></p>
+      <p class="answer-row" id="answer-rw"><span class="answer-k">With real-world figures swapped in</span> <span class="answer-value" id="answer-rw-v" aria-live="polite">being worked out</span> <span class="hero-unit" id="answer-rw-unit"></span></p>
       <p class="answer-swings" id="answer-swings" hidden></p>
       <details class="more answer-more">
         <summary>What's swapped in</summary>
@@ -65,7 +65,7 @@
     </div>
     <p class="everyday">About <strong data-fill="base-cents">…</strong> a kWh at CSIRO's answer, covering power stations, wind and solar farms, storage, fuel and new transmission lines; a household bill also pays for the existing network, poles and wires to homes, retailers and other charges, which aren't counted here.</p>
     <p class="hero-links"><a class="button" href="#assumptions">What moves the answer</a> <a class="button button-alt" href="sliders.html">Try your own settings</a> <a class="button button-alt" href="sliders.html#ask">Ask in your own words</a></p>
-    <p class="trust"><strong>How it's checked:</strong> our copy of CSIRO's model matches its published results for all thirteen mixes (46 checks on each), and every result shown here is double-checked. The code, inputs and results are open in <a class="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
+    <p class="trust"><strong>How it's checked:</strong> our copy of CSIRO's model matches its published results for all thirteen mixes (46 checks on each), and every result shown here is <a href="#about">checked</a>. The code, inputs and results are open in <a class="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
     <p class="notice" id="notice" hidden></p>
   </div>
 </div>
@@ -104,6 +104,7 @@
     <h2 id="start-h">The starting point</h2>
     <p class="lead"><span data-fill="base-label">70% renewables</span>: <strong data-fill="base-cost">…</strong> per MWh, about <strong data-fill="base-annual">…</strong> a year. <span data-fill="base-why"></span> <span class="badge-row inline" data-fill="base-confidence"></span></p>
     <figure class="chart" id="mix-chart"></figure>
+    <p class="muted">Shares are rounded, so they may not add to 100%.</p>
     <details class="more">
       <summary>More about these numbers</summary>
       <div id="mix-more"></div>
@@ -113,7 +114,7 @@
 
   <section id="mixes" aria-labelledby="mixes-h">
     <h2 id="mixes-h">Why start at 70% renewables?</h2>
-    <p class="lead">It's the cheapest of CSIRO's thirteen mixes.</p>
+    <p class="lead">It's where CSIRO's number is lowest among the thirteen mixes it ran. Set the share at 97%, which CSIRO links to a net zero economy, and the number is <span data-fill="ren97-cost">…</span>.</p>
     <details class="more mixes-more" id="mixes-more">
       <summary>Compare CSIRO's thirteen mixes</summary>
       <div class="two-up">
@@ -128,11 +129,11 @@
   <section id="about" aria-labelledby="about-h">
     <h2 id="about-h">About</h2>
     <p class="lead">An independent rerun of CSIRO's model, so its assumptions can be tested in the open. Code, inputs and runs are in <a id="repo-link" href="https://github.com/izy/nem2050-explorer">the repository</a>.</p>
-    <p>An independent one-person project, built with AI tools. Figures are checked against CSIRO's, AEMO's and the AER's published numbers; the work isn't peer-reviewed. Mistakes are listed on the <a href="https://nemdata.gencost2050.au/corrections">Corrections page</a>. The data site keeps a private log of requests, including addresses and questions typed into it, for 12 months, to run and improve the site. No cookies or tracking.</p>
+    <p>An independent one-person project, built with AI tools. Figures are checked against CSIRO's, AEMO's and the AER's published numbers; the work isn't peer-reviewed. Mistakes found after launch are listed on the <a href="https://nemdata.gencost2050.au/corrections">Corrections page</a>. The data site keeps a private log of requests, including addresses and questions typed into it, for 12 months, to run and improve the site. No cookies or tracking.</p>
     <ul class="levels-inline">
       <li><span class="badge badge-published">CSIRO's figure</span> from CSIRO's GenCost 2026-27 draft</li>
       <li><span class="badge badge-reproduced">We get the same</span> our copy of the model matches</li>
-      <li><span class="badge badge-checked">Double-checked</span> confirmed two independent ways</li>
+      <li><span class="badge badge-checked">Checked</span> solved to the end and balanced in every hour, and either built two ways that agree or checked on a second machine, some by sample</li>
       <li data-level="being_checked"><span class="badge badge-being_checked">Being checked</span> answer not shown until confirmed</li>
       <li><span class="badge badge-estimate">Estimate</span> read off a curve between CSIRO's figures</li>
       <li data-level="not_tested"><span class="badge badge-not_tested">Not tested</span> no answer; the row says why</li>

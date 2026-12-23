@@ -1,5 +1,5 @@
 // Reality-check page: draws the page from data/reality.json (built by scripts/build_reality.py).
-// Every verdict looks the same whichever way it leans; only double-checked results carry numbers.
+// Every verdict looks the same whichever way it leans; only checked results carry numbers.
 "use strict";
 
 const nf = (d) => new Intl.NumberFormat("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -65,6 +65,13 @@ function card(c) {
   const cs = el("p", { class: "rc-line" });
   cs.append(el("span", { class: "rc-k" }, "CSIRO"), document.createTextNode(c.csiro));
   art.append(cs);
+  if (c.note) {
+    const p = el("p", { class: "rc-line" }, `${c.note.text} `);
+    const src = el("span", { class: "rc-src" }, "Sources: ");
+    c.note.sources.forEach((s, i) => src.append(i ? "; " : "", el("a", { href: s.link, rel: "noopener" }, s.name)));
+    p.append(src);
+    art.append(p);
+  }
   const rec = el("p", { class: "rc-line" });
   rec.append(el("span", { class: "rc-k" }, "The record"), document.createTextNode(`${c.record} `));
   const src = el("span", { class: "rc-src" }, c.sources.length > 1 ? "Sources: " : "Source: ");
