@@ -179,6 +179,13 @@ class UsedFiles(unittest.TestCase):
                 self.assertAlmostEqual(s[k][1], v * 12, delta=0.01, msg=f"{name} {k}")
         self.assertAlmostEqual(sum(doc["states"][r]["used_t"][0] for r in used.STATES), sum(doc["states"][r]["made_t"][0] for r in used.STATES), delta=0.05)
 
+    def test_the_newest_days_flows_as_first_collected(self):
+        self.files["live/link/v-sa/2026-12-03.json"] = {"flow": [0] * 288}
+        site = type("Site", (), {"get": lambda _, k: self.files.get(k), "put": lambda _, k, doc: self.put.update({k: doc})})()
+        with redirect_stdout(io.StringIO()):
+            used.daily(type("Ctx", (), {"site": site})())
+        self.assertEqual(self.put["summary/used/2026.json"]["dates"], ["2026-12-01", "2026-12-02", "2026-12-03"])
+
     def test_the_same_sums_as_the_tool(self):
         import numpy as np
 
