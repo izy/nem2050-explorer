@@ -178,19 +178,19 @@
   },
   {
    "system": "C02:low",
-   "solved": 34779259598.32263,
-   "repriced": 34779259600.23564,
-   "error_total": 5.5004323428637625e-11,
-   "error_sums_vs_rows": 0.0,
-   "error_reported": 6.115813329979733e-11
+   "solved": 32813936235.674343,
+   "repriced": 32813936237.58735,
+   "error_total": 5.829857823572103e-11,
+   "error_sums_vs_rows": 1.162523519886463e-16,
+   "error_reported": 6.48612343742458e-11
   },
   {
    "system": "C02:high",
-   "solved": 42685253355.713326,
-   "repriced": 42685253361.1478,
-   "error_total": 1.2731495547381357e-10,
-   "error_sums_vs_rows": -1.7873607230815432e-16,
-   "error_reported": 1.1894006131133432e-10
+   "solved": 36978682016.57173,
+   "repriced": 36978682022.0062,
+   "error_total": 1.4696227215279535e-10,
+   "error_sums_vs_rows": -4.1263745023198546e-16,
+   "error_reported": 1.3745547701884796e-10
   },
   {
    "system": "C01:csiro_r3",
@@ -330,19 +330,19 @@
   },
   {
    "system": "C02:low_r10",
-   "solved": 43880014458.39806,
-   "repriced": 43880014454.89406,
-   "error_total": -7.985424515871564e-11,
-   "error_sums_vs_rows": 1.0432167754765732e-15,
-   "error_reported": -7.610409182466389e-11
+   "solved": 43889965825.906334,
+   "repriced": 43889965822.40233,
+   "error_total": -7.983613944991145e-11,
+   "error_sums_vs_rows": 1.0429802422888837e-15,
+   "error_reported": -7.608683639642349e-11
   },
   {
    "system": "C02:high_r3",
-   "solved": 28099941190.15731,
-   "repriced": 28099941190.332806,
-   "error_total": 6.245391992725934e-12,
-   "error_sums_vs_rows": 6.78773176033793e-16,
-   "error_reported": 1.4760865997115332e-11
+   "solved": 28083697732.82397,
+   "repriced": 28083697732.999466,
+   "error_total": 6.249004293332818e-12,
+   "error_sums_vs_rows": 6.791657747303302e-16,
+   "error_reported": 1.476952681185846e-11
   },
   {
    "system": "C01:csiro_gas_low",
@@ -618,35 +618,35 @@
   },
   {
    "system": "C02:cost_25000",
-   "solved": 43139247405.272,
-   "repriced": 43139247402.43468,
-   "error_total": -6.577133864087627e-11,
-   "error_sums_vs_rows": 3.5371013592691537e-16,
-   "error_reported": -6.755467883320651e-11
+   "solved": 43105087334.6227,
+   "repriced": 43105087331.78538,
+   "error_total": -6.58234613417823e-11,
+   "error_sums_vs_rows": 5.309856680622572e-16,
+   "error_reported": -6.76086159472242e-11
   },
   {
    "system": "C02:cost_25000_price_150",
-   "solved": 46853455213.14456,
-   "repriced": 46853455206.08859,
-   "error_total": -1.505965612606885e-10,
+   "solved": 46819295142.49526,
+   "repriced": 46819295135.43929,
+   "error_total": -1.5070643880490504e-10,
    "error_sums_vs_rows": 0.0,
-   "error_reported": -1.478244927767206e-10
+   "error_reported": -1.4793834810447822e-10
   },
   {
    "system": "C02:cost_31000",
-   "solved": 45863730683.50903,
-   "repriced": 45863730686.30214,
-   "error_total": 6.090010641253534e-11,
-   "error_sums_vs_rows": 3.3269838354116397e-16,
-   "error_reported": 5.603682746658425e-11
+   "solved": 38643359585.09269,
+   "repriced": 38643359587.885796,
+   "error_total": 7.227906965363977e-11,
+   "error_sums_vs_rows": 3.9486186566665484e-16,
+   "error_reported": 6.659469216578958e-11
   },
   {
    "system": "C02:cost_31000_price_150",
-   "solved": 49577998032.65501,
-   "repriced": 49577998036.11671,
-   "error_total": 6.982332036023407e-11,
-   "error_sums_vs_rows": 4.616601012625874e-16,
-   "error_reported": 7.426442374722456e-11
+   "solved": 49530523656.17904,
+   "repriced": 49530523659.64074,
+   "error_total": 6.989024512405434e-11,
+   "error_sums_vs_rows": 4.621025965933834e-16,
+   "error_reported": 7.433933694219523e-11
   },
   {
    "system": "C01:csiro_tx_0_75",
@@ -715,10 +715,10 @@
   {
    "system": "C01:csiro_by_record_price_150",
    "solved": 38758379513.84034,
-   "repriced": 38758379512.894035,
-   "error_total": -2.4415476940957865e-11,
-   "error_sums_vs_rows": 7.873801358193392e-16,
-   "error_reported": -2.2895333521552082e-11
+   "repriced": 38758379512.89403,
+   "error_total": -2.4415673785991814e-11,
+   "error_sums_vs_rows": 9.842251697741743e-16,
+   "error_reported": -2.2895544167636132e-11
   },
   {
    "system": "C11:tx_0_75_renewables_high_gas_high",
@@ -898,19 +898,19 @@
   },
   {
    "system": "C02:corner_dear_31000",
-   "solved": 67411513611.074745,
-   "repriced": 67411513601.80048,
-   "error_total": -1.375768170422114e-10,
-   "error_sums_vs_rows": 6.790585872007088e-16,
-   "error_reported": -1.4202149383451025e-10
+   "solved": 67335427661.832405,
+   "repriced": 67335427652.55814,
+   "error_total": -1.377322725443427e-10,
+   "error_sums_vs_rows": 6.798258923029341e-16,
+   "error_reported": -1.421826792801644e-10
   },
   {
    "system": "C02:corner_cheap_6700",
-   "solved": 20187988152.20517,
-   "repriced": 20187988153.23578,
-   "error_total": 5.105061104104124e-11,
-   "error_sums_vs_rows": -3.7791752567613543e-16,
-   "error_reported": 2.7623958027975085e-11
+   "solved": 20190768946.224495,
+   "repriced": 20190768947.255108,
+   "error_total": 5.1043768976879737e-11,
+   "error_sums_vs_rows": -3.77865476603713e-16,
+   "error_reported": 2.7620280462357548e-11
   },
   {
    "system": "C11:tx_1_5_price_75",
@@ -1178,19 +1178,19 @@
   },
   {
    "system": "C19:wind_1_3_nuc_cost_6700",
-   "solved": 34791089679.11886,
-   "repriced": 34791089676.999825,
-   "error_total": -6.09073711982174e-11,
-   "error_sums_vs_rows": -4.3858324657728358e-16,
-   "error_reported": -4.7972121728942866e-11
+   "solved": 34797538241.240906,
+   "repriced": 34797538239.12187,
+   "error_total": -6.089608405013987e-11,
+   "error_sums_vs_rows": -4.385019698130537e-16,
+   "error_reported": -4.79633572762168e-11
   },
   {
    "system": "C19:wind_1_5_nuc_cost_24000",
-   "solved": 42702832418.92283,
-   "repriced": 42702832419.43262,
-   "error_total": 1.1938049171597622e-11,
-   "error_sums_vs_rows": 0.0,
-   "error_reported": 3.87066161107445e-13
+   "solved": 42670891399.244644,
+   "repriced": 42670891399.75444,
+   "error_total": 1.1947164117296818e-11,
+   "error_sums_vs_rows": -1.787962304273284e-16,
+   "error_reported": 3.877184507137628e-13
   },
   {
    "system": "C19:wind_1_3_price_50",
@@ -3528,13 +3528,13 @@
   },
   {
    "system": "C02:cost_15000",
-   "solved": 38598565625.06504,
-   "estimate": 38598469942.68423,
+   "solved": 38586596064.12686,
+   "estimate": 38586500381.74605,
    "from": "C02:cost_25000",
-   "error": -2.478910272030022e-06,
-   "reported": 38277984683.0,
-   "estimate_reported": 38277885332.35695,
-   "error_reported": -2.595503495649577e-06
+   "error": -2.479679229921825e-06,
+   "reported": 38266015122.06182,
+   "estimate_reported": 38265915771.41877,
+   "error_reported": -2.5963153658471225e-06
   },
   {
    "system": "C01:csiro_price_100",
@@ -3678,43 +3678,43 @@
   },
   {
    "system": "C02:cost_24500_r10",
-   "solved": 56352895558.56093,
-   "estimate": 56353015050.34303,
+   "solved": 56301892231.76529,
+   "estimate": 56302011723.54739,
    "from": "C01:csiro_r10",
-   "error": 2.120419561765348e-06,
-   "reported": 56352883020.0,
-   "estimate_reported": 56352998388.314545,
-   "error_reported": 2.047247777966085e-06
+   "error": 2.122340428854635e-06,
+   "reported": 56301879693.20436,
+   "estimate_reported": 56301995061.518906,
+   "error_reported": 2.0491023598738337e-06
   },
   {
    "system": "C02:cost_24800_price_100",
-   "solved": 45879896059.55953,
-   "estimate": 45888926064.400475,
+   "solved": 45846179799.104454,
+   "estimate": 45855209803.9454,
    "from": "C01:csiro_price_150_gas_low",
-   "error": 0.0001968183369295339,
-   "reported": 43993463414.0,
-   "estimate_reported": 43925152428.51274,
-   "error_reported": -0.0015527530725285058
+   "error": 0.00019696308134094025,
+   "reported": 43959747153.54492,
+   "estimate_reported": 43891436168.05766,
+   "error_reported": -0.0015539440035598636
   },
   {
    "system": "C02:cost_28000_r10",
-   "solved": 58805270959.38919,
-   "estimate": 58805579102.58017,
+   "solved": 58742282158.99447,
+   "estimate": 58742590302.18545,
    "from": "C01:csiro_r10",
-   "error": 5.240060728430399e-06,
-   "reported": 58805266017.0,
-   "estimate_reported": 58805562440.55168,
-   "error_reported": 5.040765423896315e-06
+   "error": 5.245679596597386e-06,
+   "reported": 58742277216.60528,
+   "estimate_reported": 58742573640.15696,
+   "error_reported": 5.046170590024819e-06
   },
   {
    "system": "C02:cost_30000_price_100",
-   "solved": 48241162647.53723,
-   "estimate": 48250158697.710526,
+   "solved": 48195907322.03237,
+   "estimate": 48204903372.20567,
    "from": "C01:csiro_price_150_gas_low",
-   "error": 0.00018648079108336596,
-   "reported": 46354737610.0,
-   "estimate_reported": 46286385061.82279,
-   "error_reported": -0.0014745536637977303
+   "error": 0.0001866558941030502,
+   "reported": 46309482284.49514,
+   "estimate_reported": 46241129736.31794,
+   "error_reported": -0.001475994651749441
   },
   {
    "system": "C01:csiro_tx_1_5",
@@ -3828,13 +3828,13 @@
   },
   {
    "system": "C02:cost_15000_tx_1_5_renewables_m0_5_price_100",
-   "solved": 41920271206.51979,
-   "estimate": 41952354624.97167,
+   "solved": 41908301645.58161,
+   "estimate": 41940385064.03349,
    "from": "C01:csiro_tx_2_price_150",
-   "error": 0.0007653437711274045,
-   "reported": 39947300747.0,
-   "estimate_reported": 39968845501.80305,
-   "error_reported": 0.0005393294265236474
+   "error": 0.0007655623633525116,
+   "reported": 39935331186.06182,
+   "estimate_reported": 39956875940.86487,
+   "error_reported": 0.0005394910762770061
   },
   {
    "system": "C04:plus_10_r5",
@@ -3878,23 +3878,23 @@
   },
   {
    "system": "C01:low_price_100",
-   "solved": 36279797395.37403,
-   "estimate": 36288656484.18559,
+   "solved": 36386960334.48064,
+   "estimate": 36395819423.2922,
    "from": "C01:csiro_price_150_gas_low",
-   "error": 0.00024418793509280157,
-   "reported": 34393318456.0,
-   "estimate_reported": 34324882848.297855,
-   "error_reported": -0.0019897936801212
+   "error": 0.00024346877920348366,
+   "reported": 34500481395.106606,
+   "estimate_reported": 34432045787.404465,
+   "error_reported": -0.001983613124651861
   },
   {
    "system": "C01:high_price_150",
-   "solved": 40763738443.02306,
-   "estimate": 40763676886.570206,
+   "solved": 40967002769.78415,
+   "estimate": 40966941213.33129,
    "from": "C02:cost_25000_price_150",
-   "error": -1.5100786927089833e-06,
-   "reported": 38296478011.0,
-   "estimate_reported": 38296237879.92027,
-   "error_reported": -6.270317590515748e-06
+   "error": -1.5025861961122796e-06,
+   "reported": 38499742337.761086,
+   "estimate_reported": 38499502206.68136,
+   "error_reported": -6.237212644710324e-06
   },
   {
    "system": "C01:csiro_gas_15_5_r10",
@@ -4068,23 +4068,23 @@
   },
   {
    "system": "C02:near_dear_25000",
-   "solved": 56196557697.69386,
-   "estimate": 56200264779.564865,
+   "solved": 56148553737.111725,
+   "estimate": 56152260818.98273,
    "from": "C02:corner_dear_31000",
-   "error": 6.59663513723426e-05,
-   "reported": 55898607152.0,
-   "estimate_reported": 55904637934.232475,
-   "error_reported": 0.00010788788021276314
+   "error": 6.602274901609761e-05,
+   "reported": 55850603191.41786,
+   "estimate_reported": 55856633973.65034,
+   "error_reported": 0.00010798061055501698
   },
   {
    "system": "C02:near_cheap_8000_price_100",
-   "solved": 26022733837.721928,
-   "estimate": 26128491223.531616,
+   "solved": 26024745787.006565,
+   "estimate": 26130503172.816254,
    "from": "C01:csiro_price_250",
-   "error": 0.00406403825475036,
-   "reported": 24825018388.0,
-   "estimate_reported": 24816140481.856693,
-   "error_reported": -0.00035761931792155946
+   "error": 0.004063724067671404,
+   "reported": 24827030337.284637,
+   "estimate_reported": 24818152431.14133,
+   "error_reported": -0.00035759033693103865
   },
   {
    "system": "C11:tx_1_4_price_45",
@@ -4229,22 +4229,22 @@
   {
    "system": "C08:2019_r5",
    "solved": 26058627983.926662,
-   "estimate": 26055438936.650753,
+   "estimate": 26016878275.20832,
    "from": "C05:rate_5",
-   "error": -0.00012237970770665572,
-   "reported": 25692994103.0,
+   "error": -0.0016021453141774637,
+   "reported": 25731074722.68727,
    "estimate_reported": 25720877191.19479,
-   "error_reported": 0.0010852409058675712
+   "error_reported": -0.00039631191477167474
   },
   {
    "system": "C08:2015_tx_1_5",
    "solved": 32401545261.74999,
-   "estimate": 32404489830.567245,
+   "estimate": 32395816698.361534,
    "from": "C11:tx_1_5",
-   "error": 9.087741937829705e-05,
-   "reported": 32123169109.0,
+   "error": -0.00017679907986416327,
+   "reported": 32131769246.948143,
    "estimate_reported": 32133186227.70316,
-   "error_reported": 0.0003118346969182695
+   "error_reported": 4.4099057979849985e-05
   },
   {
    "system": "C19:wind_1_3_price_40",
@@ -4278,13 +4278,13 @@
   },
   {
    "system": "C19:wind_1_5_nuc_cost_15000",
-   "solved": 38616132927.234146,
-   "estimate": 38616132676.762054,
+   "solved": 38604163366.29597,
+   "estimate": 38604163115.823875,
    "from": "C19:wind_1_5_nuc_cost_24000",
-   "error": -6.4862033737758985e-09,
-   "reported": 38291585373.0,
-   "estimate_reported": 38291580485.34584,
-   "error_reported": -1.2764303467550498e-07
+   "error": -6.488214478272664e-09,
+   "reported": 38279615812.06182,
+   "estimate_reported": 38279610924.40766,
+   "error_reported": -1.276829470688107e-07
   },
   {
    "system": "C19:wind_1_3_price_175",
@@ -4312,9 +4312,9 @@
    "estimate": 33669674109.583233,
    "from": "C20:price_75",
    "error": 0.000218038396738663,
-   "reported": 32089830327.0,
-   "estimate_reported": 32135233544.01768,
-   "error_reported": 0.001414878687578457
+   "reported": 32161868450.61333,
+   "estimate_reported": 32207355805.019093,
+   "error_reported": 0.0014143256159265295
   },
   {
    "system": "C08:2013_price_150",
@@ -4322,9 +4322,9 @@
    "estimate": 35218398520.16249,
    "from": "C20:price_150",
    "error": -0.0017437812495027345,
-   "reported": 32591399418.0,
-   "estimate_reported": 32535349195.110744,
-   "error_reported": -0.001719785706970882
+   "reported": 32593412889.95746,
+   "estimate_reported": 32537389881.8677,
+   "error_reported": -0.0017188444879615964
   },
   {
    "system": "C08:2015_nuc_r5",
@@ -4332,9 +4332,9 @@
    "estimate": 29573959317.411785,
    "from": "C01:csiro_gas_high",
    "error": -0.0006576859298208332,
-   "reported": 29224583096.0,
-   "estimate_reported": 29220254812.204277,
-   "error_reported": -0.00014810421012696596
+   "reported": 29232407213.391712,
+   "estimate_reported": 29228084286.983257,
+   "error_reported": -0.00014788130094447067
   },
   {
    "system": "C19:wind_1_3_nuc_price_100",
@@ -4349,12 +4349,12 @@
   {
    "system": "C08:2016_price_25",
    "solved": 32908681186.94878,
-   "estimate": 33046663412.6749,
+   "estimate": 33009439293.547523,
    "from": "C20:price_20",
-   "error": 0.004192882265389664,
-   "reported": 31915999989.0,
-   "estimate_reported": 31987976186.22344,
-   "error_reported": 0.0022551760010103145
+   "error": 0.003061748540646563,
+   "reported": 31987456133.23634,
+   "estimate_reported": 32023682101.661755,
+   "error_reported": 0.0011325054507155604
   },
   {
    "system": "C08:2021_price_60",
@@ -4362,9 +4362,9 @@
    "estimate": 33522378277.438183,
    "from": "C20:price_75",
    "error": 0.0006706254162464862,
-   "reported": 32127767402.0,
-   "estimate_reported": 32428038196.48651,
-   "error_reported": 0.009346145679198952
+   "reported": 32192944682.507008,
+   "estimate_reported": 32493804316.762276,
+   "error_reported": 0.009345514590926786
   },
   {
    "system": "C08:2023_nuc_r5",
@@ -4372,9 +4372,9 @@
    "estimate": 30028853346.420277,
    "from": "C01:csiro_gas_high",
    "error": 0.00218491590702455,
-   "reported": 29579608911.0,
-   "estimate_reported": 29641349567.902607,
-   "error_reported": 0.0020872708996381283
+   "reported": 29617286894.003967,
+   "estimate_reported": 29679097758.091755,
+   "error_reported": 0.002086986033156915
   },
   {
    "system": "C08:2014_nuc_r10",
@@ -4382,9 +4382,9 @@
    "estimate": 44067300267.07508,
    "from": "C01:csiro_r10",
    "error": -0.005868999577827825,
-   "reported": 44196306298.0,
-   "estimate_reported": 44078120519.80015,
-   "error_reported": -0.002674109854406548
+   "reported": 44201444099.924225,
+   "estimate_reported": 44083263143.97183,
+   "error_reported": -0.0026736899293431722
   },
   {
    "system": "C19:wind_1_3_w2023_r5",
@@ -4392,9 +4392,9 @@
    "estimate": 27511850181.654957,
    "from": "C19:wind_1_3_gas_17_45",
    "error": -0.00024617842715173797,
-   "reported": 27151445429.0,
-   "estimate_reported": 27131852033.317436,
-   "error_reported": -0.0007216336137168007
+   "reported": 27186030460.27898,
+   "estimate_reported": 27166426914.26814,
+   "error_reported": -0.0007210889445402395
   },
   {
    "system": "C19:wind_1_5_w2017_r10",
@@ -4402,9 +4402,9 @@
    "estimate": 39479586835.97603,
    "from": "C19:wind_1_5_r10",
    "error": -0.0038451361398052207,
-   "reported": 39522792660.0,
-   "estimate_reported": 39510495872.216606,
-   "error_reported": -0.0003111315510818931
+   "reported": 39561438549.537605,
+   "estimate_reported": 39549122400.97878,
+   "error_reported": -0.00031131700490114213
   },
   {
    "system": "C08:2016_nuc_price_150",
@@ -4412,9 +4412,9 @@
    "estimate": 38986931078.58286,
    "from": "C02:cost_25000_price_150",
    "error": 0.0018597053636663973,
-   "reported": 36771167479.0,
-   "estimate_reported": 36809372928.64087,
-   "error_reported": 0.0010390056193534856
+   "reported": 36853493768.26005,
+   "estimate_reported": 36891793554.0857,
+   "error_reported": 0.0010392443676164739
   },
   {
    "system": "C19:wind_1_5_w2016_price_150",
@@ -4422,9 +4422,9 @@
    "estimate": 36042229946.04695,
    "from": "C19:wind_1_5_price_150",
    "error": 0.0009279516513259317,
-   "reported": 33247541524.0,
-   "estimate_reported": 33260512145.611145,
-   "error_reported": 0.0003901227283762342
+   "reported": 33321978832.04178,
+   "estimate_reported": 33334975389.243233,
+   "error_reported": 0.00039002957378260266
   },
   {
    "system": "C08:2021_nuc_price_25",
@@ -4432,9 +4432,9 @@
    "estimate": 36370777213.88184,
    "from": "C01:csiro_price_25",
    "error": 0.004465065223168054,
-   "reported": 35256194971.0,
-   "estimate_reported": 35425355403.3427,
-   "error_reported": 0.004798034288210629
+   "reported": 35327718861.23744,
+   "estimate_reported": 35497214166.64175,
+   "error_reported": 0.004797799316453446
   },
   {
    "system": "C08:2014_nuc_price_75",
@@ -4442,9 +4442,9 @@
    "estimate": 36447454392.164955,
    "from": "C01:csiro_price_150_gas_low",
    "error": 9.148195231712381e-05,
-   "reported": 35045579153.0,
-   "estimate_reported": 35150677068.771355,
-   "error_reported": 0.002998892251502655
+   "reported": 35049653186.76187,
+   "estimate_reported": 35154768421.0313,
+   "error_reported": 0.0029990377853191916
   },
   {
    "system": "C19:wind_1_3_w2022_price_25",
@@ -4452,9 +4452,9 @@
    "estimate": 32910007688.581516,
    "from": "C19:wind_1_3_price_25",
    "error": 0.00011186994979086397,
-   "reported": 31648577280.0,
-   "estimate_reported": 31422691891.268497,
-   "error_reported": -0.007137299940311963
+   "reported": 31719624839.275017,
+   "estimate_reported": 31493223133.454857,
+   "error_reported": -0.0071375909068076655
   },
   {
    "system": "C19:wind_1_5_w2014_price_75",
@@ -4462,9 +4462,9 @@
    "estimate": 33327578153.10584,
    "from": "C19:wind_1_5_price_75",
    "error": 0.0007844126491846302,
-   "reported": 31686208490.0,
-   "estimate_reported": 31859632247.3035,
-   "error_reported": 0.0054731621600682435
+   "reported": 31689891998.34239,
+   "estimate_reported": 31863338666.209503,
+   "error_reported": 0.00547324894247628
   },
   {
    "system": "C01:csiro_price_38",
@@ -4482,9 +4482,9 @@
    "estimate": 30152659737.242138,
    "from": "C19:wind_1_3_nuc_r3",
    "error": 0.0032158523685950143,
-   "reported": 29676662387.0,
-   "estimate_reported": 29738989000.23815,
-   "error_reported": 0.0021001894493854543
+   "reported": 29714463995.00625,
+   "estimate_reported": 29776854287.240387,
+   "error_reported": 0.0020996606987298736
   },
   {
    "system": "C19:wind_1_5_w2017_nuc_r10",
@@ -4492,9 +4492,9 @@
    "estimate": 45834989630.74222,
    "from": "C19:wind_1_3_nuc_r10",
    "error": 0.0021562172541330174,
-   "reported": 45619182023.0,
-   "estimate_reported": 45862808529.34784,
-   "error_reported": 0.0053404400417571985
+   "reported": 45663789039.625145,
+   "estimate_reported": 45907638541.11434,
+   "error_reported": 0.005340106605643134
   },
   {
    "system": "C19:wind_1_3_w2016_nuc_price_25",
@@ -4502,9 +4502,9 @@
    "estimate": 37037577336.22872,
    "from": "C19:wind_1_3_nuc_price_25",
    "error": 0.004051532387621947,
-   "reported": 35830769883.0,
-   "estimate_reported": 35982719770.36982,
-   "error_reported": 0.00424076534961401
+   "reported": 35910990733.41174,
+   "estimate_reported": 36063288616.871666,
+   "error_reported": 0.00424098250562116
   },
   {
    "system": "C19:wind_1_5_w2021_nuc_price_100",
@@ -4512,9 +4512,9 @@
    "estimate": 38000103512.58421,
    "from": "C19:wind_1_5_nuc_price_100",
    "error": -0.0008610972028828751,
-   "reported": 36012162563.0,
-   "estimate_reported": 36025815768.41139,
-   "error_reported": 0.0003791276179959249
+   "reported": 36085220077.13298,
+   "estimate_reported": 36098918224.43086,
+   "error_reported": 0.00037960548026593654
   },
   {
    "system": "C20:price_350",
@@ -4597,17 +4597,17 @@
   },
   {
    "system": "C01:low",
-   "published_reported": 33127780783.4176,
-   "estimate_reported": 33127660511.605152,
+   "published_reported": 33234841643.28637,
+   "estimate_reported": 33234823450.71176,
    "from": "C02:cost_25000",
-   "error_reported": -3.630542390777874e-06
+   "error_reported": -5.47394652970285e-07
   },
   {
    "system": "C01:high",
-   "published_reported": 36728948024.829285,
-   "estimate_reported": 36728899790.22167,
+   "published_reported": 36932460109.80506,
+   "estimate_reported": 36932164116.98275,
    "from": "C02:cost_25000",
-   "error_reported": -1.3132586204212164e-06
+   "error_reported": -8.014435578658333e-06
   }
  ],
  "new_levers": {
@@ -4636,12 +4636,12 @@
   "weather": {
    "S0": {
     "count": 2,
-    "worst": 0.0010852409058675712,
+    "worst": 0.0016021453141774637,
     "ready": true
    },
    "S1": {
     "count": 4,
-    "worst": 0.009346145679198952,
+    "worst": 0.009345514590926786,
     "ready": true
    },
    "S2": {
@@ -4651,7 +4651,7 @@
    },
    "S3": {
     "count": 3,
-    "worst": 0.004798034288210629,
+    "worst": 0.004797799316453446,
     "ready": true
    }
   },
@@ -4663,17 +4663,17 @@
    },
    "S1": {
     "count": 3,
-    "worst": 0.007137299940311963,
+    "worst": 0.0071375909068076655,
     "ready": true
    },
    "S2": {
     "count": 2,
-    "worst": 0.0053404400417571985,
+    "worst": 0.005340106605643134,
     "ready": true
    },
    "S3": {
     "count": 2,
-    "worst": 0.00424076534961401,
+    "worst": 0.00424098250562116,
     "ready": true
    }
   }
@@ -4693,7 +4693,7 @@
   },
   "nuclear_cost_high": {
    "count": 5,
-   "worst": 0.0015527530725285058
+   "worst": 0.0015539440035598636
   }
  },
  "sets": {
@@ -4720,8 +4720,8 @@
  },
  "summary": {
   "self_worst": 1.667772608967076e-10,
-  "held_back_worst": 0.009346145679198952,
-  "held_back_mean": 0.002307078223616043,
+  "held_back_worst": 0.009345514590926786,
+  "held_back_mean": 0.0023003425276682072,
   "held_back_count": 112,
   "lowest_total_error": -0.005868999577827825,
   "lowest_reported_error": -0.0091369157284688,
@@ -4793,25 +4793,25 @@
   {
    "system": "C02:cost_15000",
    "stored_since": false,
-   "error_reported": -2.5955034956837153e-06,
-   "step_beside": 0.001546646380869987,
-   "said": 0.001546646380869987,
+   "error_reported": -2.5963153658103977e-06,
+   "step_beside": 0.0015471301711498242,
+   "said": 0.0015471301711498242,
    "covered": true
   },
   {
    "system": "C01:low",
    "stored_since": false,
-   "error_reported": -3.630542390777874e-06,
-   "step_beside": 0.001786586064841833,
-   "said": 0.001786586064841833,
+   "error_reported": -5.47394652970285e-07,
+   "step_beside": 0.0017808253658582185,
+   "said": 0.0017808253658582185,
    "covered": true
   },
   {
    "system": "C01:high",
    "stored_since": false,
-   "error_reported": -1.3132586204212164e-06,
-   "step_beside": 0.001611412728637962,
-   "said": 0.001611412728637962,
+   "error_reported": -8.014435578658333e-06,
+   "step_beside": 0.0016025439625841909,
+   "said": 0.0016025439625841909,
    "covered": true
   },
   {
@@ -4929,33 +4929,33 @@
   {
    "system": "C02:cost_24500_r10",
    "stored_since": false,
-   "error_reported": 2.0472477779698295e-06,
-   "step_beside": 9.339748267622738e-05,
-   "said": 0.0015527530725285058,
+   "error_reported": 2.049102359791277e-06,
+   "step_beside": 9.348209037662869e-05,
+   "said": 0.0015539440035598636,
    "covered": true
   },
   {
    "system": "C02:cost_24800_price_100",
    "stored_since": false,
-   "error_reported": -0.0015527530725285565,
-   "step_beside": 0.008431995187670571,
-   "said": 0.008431995187670571,
+   "error_reported": -0.001553944003559904,
+   "step_beside": 0.008438472427212629,
+   "said": 0.008438472427212629,
    "covered": true
   },
   {
    "system": "C02:cost_28000_r10",
    "stored_since": false,
-   "error_reported": 5.040765423958149e-06,
-   "step_beside": 8.948518982365705e-05,
-   "said": 0.0015527530725285058,
+   "error_reported": 5.046170590050636e-06,
+   "step_beside": 8.958114348067703e-05,
+   "said": 0.0015539440035598636,
    "covered": true
   },
   {
    "system": "C02:cost_30000_price_100",
    "stored_since": false,
-   "error_reported": -0.001474553663797784,
-   "step_beside": 0.008002002920083795,
-   "said": 0.008002002920083795,
+   "error_reported": -0.0014759946517494127,
+   "step_beside": 0.008009834330105603,
+   "said": 0.008009834330105603,
    "covered": true
   },
   {
@@ -5049,8 +5049,8 @@
   {
    "system": "C02:cost_15000_tx_1_5_renewables_m0_5_price_100",
    "stored_since": false,
-   "error_reported": 0.0005393294265236825,
-   "step_beside": 0.006329703552219179,
+   "error_reported": 0.0005394910762770433,
+   "step_beside": 0.0063315996907586936,
    "said": 0.008337791100941263,
    "covered": true
   },
@@ -5089,17 +5089,17 @@
   {
    "system": "C01:low_price_100",
    "stored_since": false,
-   "error_reported": -0.001989793680121199,
-   "step_beside": 0.010789720315219853,
-   "said": 0.010789720315219853,
+   "error_reported": -0.001983613124651895,
+   "step_beside": 0.010756139442672952,
+   "said": 0.010756139442672952,
    "covered": true
   },
   {
    "system": "C01:high_price_150",
    "stored_since": false,
-   "error_reported": -6.270317590484353e-06,
-   "step_beside": 0.011035332670924936,
-   "said": 0.011035332670924936,
+   "error_reported": -6.2372126446996745e-06,
+   "step_beside": 0.010977069853554067,
+   "said": 0.010977069853554067,
    "covered": true
   },
   {
@@ -5241,17 +5241,17 @@
   {
    "system": "C02:near_dear_25000",
    "stored_since": false,
-   "error_reported": 0.00010788788021276474,
-   "step_beside": 0.0012097042831964444,
+   "error_reported": 0.00010798061055505848,
+   "step_beside": 0.0012107439197195369,
    "said": 0.008337791100941263,
    "covered": true
   },
   {
    "system": "C02:near_cheap_8000_price_100",
    "stored_since": false,
-   "error_reported": -0.00035761931792155366,
-   "step_beside": 0.01254669080374371,
-   "said": 0.01254669080374371,
+   "error_reported": -0.00035759033693105735,
+   "step_beside": 0.012545673673010072,
+   "said": 0.012545673673010072,
    "covered": true
   },
   {
@@ -5369,7 +5369,7 @@
   {
    "system": "C08:2019_r5",
    "stored_since": false,
-   "error_reported": 0.0010852409058674795,
+   "error_reported": -0.00039631191477162986,
    "step_beside": 0.00020708557236770453,
    "said": 0.0018202233251659445,
    "covered": true
@@ -5377,7 +5377,7 @@
   {
    "system": "C08:2015_tx_1_5",
    "stored_since": false,
-   "error_reported": 0.00031183469691820065,
+   "error_reported": 4.409905797975178e-05,
    "step_beside": 0.0028433923057162858,
    "said": 0.008337791100941263,
    "covered": true
@@ -5409,8 +5409,8 @@
   {
    "system": "C19:wind_1_5_nuc_cost_15000",
    "stored_since": false,
-   "error_reported": -1.2764303469747773e-07,
-   "step_beside": 1.2935807824909773e-07,
+   "error_reported": -1.276829471041907e-07,
+   "step_beside": 1.293985270045539e-07,
    "said": 0.0028994016109773492,
    "covered": true
   },
@@ -5433,7 +5433,7 @@
   {
    "system": "C08:2022_price_75",
    "stored_since": false,
-   "error_reported": 0.0014148786875785024,
+   "error_reported": 0.0014143256159264705,
    "step_beside": 0.01281120029856464,
    "said": 0.01281120029856464,
    "covered": true
@@ -5441,7 +5441,7 @@
   {
    "system": "C08:2013_price_150",
    "stored_since": false,
-   "error_reported": -0.0017197857069708444,
+   "error_reported": -0.0017188444879615572,
    "step_beside": 0.00978420160843907,
    "said": 0.00978420160843907,
    "covered": true
@@ -5449,7 +5449,7 @@
   {
    "system": "C08:2015_nuc_r5",
    "stored_since": false,
-   "error_reported": -0.00014810421012700914,
+   "error_reported": -0.0001478813009444524,
    "step_beside": 0.0,
    "said": 0.005868999577827825,
    "covered": true
@@ -5465,7 +5465,7 @@
   {
    "system": "C08:2016_price_25",
    "stored_since": false,
-   "error_reported": 0.0022551760010103283,
+   "error_reported": 0.0011325054507156374,
    "step_beside": 0.010338813069844965,
    "said": 0.010338813069844965,
    "covered": true
@@ -5473,7 +5473,7 @@
   {
    "system": "C08:2021_price_60",
    "stored_since": false,
-   "error_reported": 0.009346145679199003,
+   "error_reported": 0.009345514590926696,
    "step_beside": 0.01281120029856464,
    "said": 0.01281120029856464,
    "covered": true
@@ -5481,7 +5481,7 @@
   {
    "system": "C08:2023_nuc_r5",
    "stored_since": false,
-   "error_reported": 0.002087270899638227,
+   "error_reported": 0.0020869860331569345,
    "step_beside": 0.0,
    "said": 0.005868999577827825,
    "covered": true
@@ -5489,7 +5489,7 @@
   {
    "system": "C08:2014_nuc_r10",
    "stored_since": false,
-   "error_reported": -0.0026741098544065256,
+   "error_reported": -0.002673689929343137,
    "step_beside": 0.00011471940247220758,
    "said": 0.005868999577827825,
    "covered": true
@@ -5497,7 +5497,7 @@
   {
    "system": "C19:wind_1_3_w2023_r5",
    "stored_since": false,
-   "error_reported": -0.0007216336137167989,
+   "error_reported": -0.0007210889445402602,
    "step_beside": 0.0,
    "said": 0.004804721613206316,
    "covered": true
@@ -5505,7 +5505,7 @@
   {
    "system": "C19:wind_1_5_w2017_r10",
    "stored_since": false,
-   "error_reported": -0.00031113155108186685,
+   "error_reported": -0.0003113170049011682,
    "step_beside": 0.0012578446401436683,
    "said": 0.004804721613206316,
    "covered": true
@@ -5513,7 +5513,7 @@
   {
    "system": "C08:2016_nuc_price_150",
    "stored_since": false,
-   "error_reported": 0.0010390056193534392,
+   "error_reported": 0.0010392443676163765,
    "step_beside": 0.011301009146470031,
    "said": 0.011301009146470031,
    "covered": true
@@ -5521,7 +5521,7 @@
   {
    "system": "C19:wind_1_5_w2016_price_150",
    "stored_since": false,
-   "error_reported": 0.00039012272837624096,
+   "error_reported": 0.00039002957378264647,
    "step_beside": 0.010029281086335162,
    "said": 0.010029281086335162,
    "covered": true
@@ -5529,7 +5529,7 @@
   {
    "system": "C08:2021_nuc_price_25",
    "stored_since": false,
-   "error_reported": 0.004798034288210573,
+   "error_reported": 0.0047977993164534105,
    "step_beside": 0.016189266611845943,
    "said": 0.016189266611845943,
    "covered": true
@@ -5537,7 +5537,7 @@
   {
    "system": "C08:2014_nuc_price_75",
    "stored_since": false,
-   "error_reported": 0.0029988922515027383,
+   "error_reported": 0.0029990377853192918,
    "step_beside": 0.008321194106744922,
    "said": 0.008321194106744922,
    "covered": true
@@ -5545,7 +5545,7 @@
   {
    "system": "C19:wind_1_3_w2022_price_25",
    "stored_since": false,
-   "error_reported": -0.007137299940311981,
+   "error_reported": -0.007137590906807656,
    "step_beside": 0.020195015231658564,
    "said": 0.020195015231658564,
    "covered": true
@@ -5553,7 +5553,7 @@
   {
    "system": "C19:wind_1_5_w2014_price_75",
    "stored_since": false,
-   "error_reported": 0.005473162160068323,
+   "error_reported": 0.00547324894247625,
    "step_beside": 0.011848615193979506,
    "said": 0.011848615193979506,
    "covered": true
@@ -5569,7 +5569,7 @@
   {
    "system": "C19:wind_1_3_w2023_nuc_r5",
    "stored_since": false,
-   "error_reported": 0.0021001894493855033,
+   "error_reported": 0.0020996606987297994,
    "step_beside": 0.0,
    "said": 0.005868999577827825,
    "covered": true
@@ -5577,7 +5577,7 @@
   {
    "system": "C19:wind_1_5_w2017_nuc_r10",
    "stored_since": false,
-   "error_reported": 0.005340440041757155,
+   "error_reported": 0.005340106605643102,
    "step_beside": 0.0,
    "said": 0.005868999577827825,
    "covered": true
@@ -5585,7 +5585,7 @@
   {
    "system": "C19:wind_1_3_w2016_nuc_price_25",
    "stored_since": false,
-   "error_reported": 0.004240765349613929,
+   "error_reported": 0.004240982505621105,
    "step_beside": 0.01653207613581631,
    "said": 0.01653207613581631,
    "covered": true
@@ -5593,7 +5593,7 @@
   {
    "system": "C19:wind_1_5_w2021_nuc_price_100",
    "stored_since": false,
-   "error_reported": 0.0003791276179958558,
+   "error_reported": 0.0003796054802658322,
    "step_beside": 0.0070187515994206695,
    "said": 0.0091369157284688,
    "covered": true
@@ -5689,7 +5689,7 @@
   {
    "system": "C19:wind_1_5_w2021_nuc_price_70",
    "stored_since": true,
-   "error_reported": 0.01194793414972195,
+   "error_reported": 0.01194758409238661,
    "step_beside": 0.013748677674196186,
    "said": 0.013748677674196186,
    "covered": true

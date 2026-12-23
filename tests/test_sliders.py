@@ -68,7 +68,48 @@ class Estimator(unittest.TestCase):
         for cid, sy in self.stored().items():
             rows = se.read_quantities(se.DIR / sy["quantities"])
             tot = se.price_rows(self.book, sy["setting"], rows)
-            self.assertAlmostEqual(se.reported(self.book, sy["setting"], sy["sums"], tot) / sy["reported"], 1.0, delta=1e-6, msg=cid)
+            self.assertAlmostEqual(se.reported(self.book, sy["setting"], sy["sums"], tot) / sy.get("reported_yearly", sy["reported"]), 1.0, delta=1e-6, msg=cid)
+
+    def test_first_plants_cost_what_the_page_says(self):
+        """Each of the first three plants: its own technology's cost (a large one's at the slider's figure), the premium
+        for being first and its connection. CSIRO's step gives the workbook's own costs."""
+        import slider_prices as sp
+        at = lambda st: {k: round(v / 1000) for k, v in sp.foak_unit_costs(self.book, st).items()}  # noqa: E731
+        self.assertEqual({k: round(f["cost"] / 1000) for k, f in self.book["foak"].items()}, at({"nuclear": "csiro"}))
+        self.assertEqual(at({"nuclear": "low"}), {"NucSMR|CSA": 12074, "NucLarge|CNSW": 9708, "NucLarge|SEV": 9684})
+        self.assertEqual(at({"nuclear": "high"}), {"NucSMR|CSA": 26738, "NucLarge|CNSW": 25077, "NucLarge|SEV": 17369})
+        self.assertEqual(at({"nuclear": "low", "nuclear_cost": 25e6}), {"NucSMR|CSA": 12074, "NucLarge|CNSW": 25102, "NucLarge|SEV": 25078})
+        self.assertEqual(at({"nuclear": "csiro", "nuclear_cost": 25e6})["NucLarge|CNSW"], 55102)
+
+    def test_the_cards_and_the_sliders_agree_on_nuclear(self):
+        # C01's and C02's published cases, against the page's figure at the same settings.
+        site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+        cases = {(a["id"], c["case"]): c for a in site["assumptions"] for c in a["cases"]}
+        for (t, c), st in {("C01", "low"): {"nuclear": "low"}, ("C01", "csiro"): {"nuclear": "csiro"}, ("C01", "high"): {"nuclear": "high"},
+                           ("C02", "low"): {"nuclear": "low", "nuclear_cost": 6.7e6}, ("C02", "high"): {"nuclear": "low", "nuclear_cost": 24e6},
+                           ("C02", "cost_9060"): {"nuclear": "low", "nuclear_cost": 9060370.0}}.items():
+            _, rep, _ = se.estimate_reported(self.book, self.systems, st)
+            self.assertAlmostEqual((rep / self.systems["base"]["reported"] - 1) * 100, cases[t, c]["change_pct"], delta=0.02, msg=(t, c))
+
+    def test_weather_is_on_the_cost_per_mwh(self):
+        """Another year's weather brings another year's demand. The page shows a cost per MWh, so every weather table is
+        on that basis: a run's own yearly cost over its own year's demand."""
+        demand = se.weather_demand()
+        page = json.loads(se.PAGE.read_text()) if hasattr(se, "PAGE") else json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        for cid, key in {"C19:wind_1_3_w2024": "31200"}.items():
+            sy = self.systems[cid]
+            _, ref, _ = se.estimate_reported(self.book, self.systems, {"wind_cap": float(key)})
+            self.assertAlmostEqual(page["weather_wind"]["reported"][key]["2024"], sy["reported_yearly"] / demand["2024"] / ref - 1, places=5)
+
+    def test_a_weather_years_mix_is_its_own_run(self):
+        page = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
+        c08 = {c["case"]: c for a in site["assumptions"] if a["id"] == "C08" for c in a["cases"]}
+        got = {m["setting"]["weather"]: m["mix"] for m in page["weather_mixes"] if set(m["setting"]) == {"weather"}}
+        self.assertEqual(len(got), 14)
+        for y, mix in got.items():
+            for k, v in mix.items():
+                self.assertAlmostEqual(v, c08[y]["mix_share_pct"][k], delta=0.06, msg=(y, k))
 
     def test_page_shows_csiro_figure_at_csiro_settings(self):
         tot, rep, which = se.estimate_reported(self.book, self.systems, {})

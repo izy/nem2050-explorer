@@ -140,7 +140,7 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
                                              "emission_factor": g(base, "FuelEmissionFactor", t, r)}
             fk = g(nuc, "FOAKProjCap", t, r)
             if fk:
-                book["foak"][key(t, r)] = {"cap": fk, "cost": g(nuc, "FOAKProjCapCost", t, r)}
+                book["foak"][key(t, r)] = {"cap": fk, "cost": g(nuc, "FOAKProjCapCost", t, r), "connect": g(base, "ElecConnectCost", t, r)}
     for r in sem.Region_list:
         book["rez"][r] = g(base, "REZTxCost", r)
     for s in sem.ElecStoTech_list:
@@ -154,9 +154,15 @@ def make_book(sv0: dict, raw: dict, tests: dict, gdx_sha: str) -> dict:
             book["tx"][f"{a}-{b}"] = float(v)
     # What each lever's steps do, read from the test file so the cases stay the one source.
     T = tests["tests"]
-    premium = {}
-    for step in ("low", "high"):
-        premium[step] = {key(*ch["index"]["keys"][0]): ch["scale"] for ch in T["C01"]["cases"][step]["changes"] if ch.get("param") == "FOAKProjCapCost"}
+    # The premium on each first plant: its cost less its connection, over its technology's own cost.
+    premium = {"low": {}, "csiro": {}, "high": {}}
+    for k, f in book["foak"].items():
+        own = book["gen"][k.split("|")[0]]["capex"]
+        premium["csiro"][k] = (f["cost"] - f["connect"]) / own - 1
+        for step in ("low", "high"):
+            at = {key(*ch["index"]["keys"][0]): ch["value"] for ch in T["C01"]["cases"][step]["changes"] if ch.get("param") == "FOAKProjCapCost"}
+            p = (at[k] - f["connect"]) / own - 1
+            premium[step][k] = 0.0 if abs(p) < 1e-9 else p
     ren = {"low": {ch["index"]: float(ch["value"]) for ch in T["C12"]["cases"]["low"]["changes"]},
            "high": {ch["index"]: float(ch["value"]) for ch in T["C12"]["cases"]["high"]["changes"]}}
     book["levers"] = {
@@ -252,21 +258,41 @@ def coefficients(book: dict, setting: dict) -> dict:
     return out
 
 
-def foak_cost(book: dict, setting: dict, gc: dict | None = None) -> float:
-    if gc is None:
-        gc, _, _ = conversions(book, setting)
-    lv = book["levers"]
-    step = setting["nuclear"]
-    prem = lv["foak_premium"].get(step, {}) if step in ("low", "high") else {}
+def foak_unit_costs(book: dict, setting: dict) -> dict:
+    """What each of the first three plants costs to build at a setting, in $/MW: its technology's own cost (a
+    large plant's at the build cost slider's figure, the small reactor's always CSIRO's), the premium on it
+    for being first, and its connection to the grid."""
+    lv, step = book["levers"], setting["nuclear"]
     if step not in ("low", "csiro", "high"):
         raise ValueError(f"nuclear setting {step!r}")
-    nuc_factor = (float(setting["nuclear_cost"]) / lv["nuclear_cost_csiro"]) if setting.get("nuclear_cost") else 1.0
+    return {k: capex(book, setting, k.split("|")[0]) * (1 + lv["foak_premium"][step][k]) + f["connect"] for k, f in book["foak"].items()}
+
+
+def foak_cost(book: dict, setting: dict, gc: dict | None = None, unit: dict | None = None) -> float:
+    """The first plants' yearly cost at a setting: a constant in the total, as they are always built.
+    unit: their costs in $/MW, when not the setting's own (a run solved with other figures)."""
+    if gc is None:
+        gc, _, _ = conversions(book, setting)
+    unit = unit or foak_unit_costs(book, setting)
     total = 0.0
     for k, f in book["foak"].items():
         t = k.split("|")[0]
-        cost = f["cost"] * prem.get(k, 1.0) * (nuc_factor if t == lv["nuclear_technology"] else 1.0)
-        total += f["cap"] * cost * gc[t] + f["cap"] * book["gen"][t]["fom"]
+        total += f["cap"] * unit[k] * gc[t] + f["cap"] * book["gen"][t]["fom"]
     return total
+
+
+def foak_solved(book: dict, case: dict | None) -> dict:
+    """The first plants' costs a case was solved with, in $/MW: the data's, after the case's own changes
+    (or those it had when it was solved, where its definition has been corrected since)."""
+    out = {k: f["cost"] for k, f in book["foak"].items()}
+    changes = ((case or {}).get("first_plants_before") or {}).get("changes") or [c for c in (case or {}).get("changes", []) if c.get("param") == "FOAKProjCapCost"]
+    for ch in changes:
+        ix = ch["index"]
+        keys = [key(*x) for x in ix["keys"]] if "keys" in ix else [k for k in out if k.split("|")[0] in
+                                                                  ([ix["first"]] if isinstance(ix["first"], str) else ix["first"])]
+        for k in keys:
+            out[k] = float(ch["value"]) if "value" in ch else out[k] * float(ch["scale"])
+    return out
 
 
 # ---------------------------------------------------------------- checks
@@ -364,7 +390,13 @@ def main() -> int:
             t, c = cid.split(":")
             case = overrides.get_case(tests, t, c)
             pd_, sv = case_data(sv0, raw, case)
-            w, where = compare(coefficients(book, sysdef["setting"]), unit_costs_from_data(pd_, sv, case.get("model")))
+            mine, data = coefficients(book, sysdef["setting"]), unit_costs_from_data(pd_, sv, case.get("model"))
+            raw_case = tests["tests"][t]["cases"][c]
+            if any(ch.get("param") == "FOAKProjCapCost" and "scale" in ch for ch in raw_case["changes"]):
+                # these runs scaled the first plants' costs, connection included; the page prices each plant from its
+                # own cost, premium and connection, and slider_estimate.py restates the runs for it
+                mine["const"] = foak_cost(book, sysdef["setting"], unit=foak_solved(book, raw_case))
+            w, where = compare(mine, data)
             lines.append(f"| {cid} | {json.dumps(sysdef['setting'], sort_keys=True)} | {w:.2e} | {where} |")
             bad += w > 1e-9
     if args.check_lp:

@@ -263,13 +263,40 @@ class CombinedRealWorld(unittest.TestCase):
 
     def test_backing_runs_match_the_record(self):
         # The two runs the reality page cites for C02's and C11's record ends are set from the record figures.
-        c02 = {ch["param"]: ch for ch in self.tests["C02"]["cases"]["cost_9060"]["changes"]}
+        c02 = {ch["param"]: ch for ch in self.tests["C02"]["cases"]["cost_9060"]["changes"] if ch["param"] == "ElecConvCapCost"}
         uae = self.items["barakah_overnight"]["aud_2026"] * 1000
         self.assertAlmostEqual(c02["ElecConvCapCost"]["value"], uae, delta=1.0)
-        self.assertAlmostEqual(c02["FOAKProjCapCost"]["scale"], c02["ElecConvCapCost"]["value"] / 9606000.0, places=12)
         sizes = {a["id"]: a["size"] for a in self.rc["assumptions"]}
         self.assertIn("C02/cost_9060", sizes["C02"]["cases"])
         self.assertIn("C11/rez_record_2026", sizes["C11"]["cases"])
+
+
+class FirstNuclearPlants(unittest.TestCase):
+    """What the first nuclear plants cost in each published case is what its label says: the stated cost (or
+    the technology's own) with the stated premium, plus that plant's connection."""
+
+    CONNECT = {("NucLarge", "CNSW"): 101502.277858, ("NucLarge", "SEV"): 77761.012886, ("NucSMR", "CSA"): 120316.53631}
+    SMALL = 11954000.0
+
+    def costs(self, case):
+        c = ov.load()["tests"][case.split(":")[0]]["cases"][case.split(":")[1]]
+        return {tuple(ch["index"]["keys"][0]): ch["value"] for ch in c["changes"] if ch.get("param") == "FOAKProjCapCost"}, c
+
+    def test_a_c02_case_costs_what_its_label_says(self):
+        for name, x in {"low": 6700, "cost_9060": 9060, "high": 24000, "cost_31000": 31000,
+                        "low_start_2040": 6700, "low_start_frontier": 6700, "low_waste_us": 6700, "low_waste_sweden": 6700}.items():
+            got, c = self.costs(f"C02:{name}")
+            self.assertIn(f"{x:,} $/kW", c["intent"]["label"], name)
+            for k, connect in self.CONNECT.items():
+                own = self.SMALL if k[0] == "NucSMR" else x * 1000.0
+                self.assertAlmostEqual(got[k] - connect, own, delta=400.0, msg=f"{name} {k}")  # 9,060 stands for 9,060.37
+
+    def test_c01_premiums(self):
+        for name, prem in {"low": (0.0, 0.0, 0.0), "high": (1.6, 0.8, 1.2267)}.items():
+            got, _ = self.costs(f"C01:{name}")
+            for (k, connect), p in zip(self.CONNECT.items(), prem):
+                own = self.SMALL if k[0] == "NucSMR" else 9606000.0
+                self.assertAlmostEqual((got[k] - connect) / own - 1, p, places=4, msg=f"{name} {k}")
 
 
 class NuclearStartDate(unittest.TestCase):

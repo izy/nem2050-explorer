@@ -1295,7 +1295,7 @@
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 6700000.0
    },
    "source": "pyomo-sem #23"
@@ -1304,7 +1304,7 @@
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 24000000.0
    },
    "source": "pyomo-sem #23"
@@ -2075,7 +2075,7 @@
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 31000000.0
    },
    "source": "batch P6"
