@@ -237,7 +237,7 @@ class Tool(unittest.TestCase):
                          [(r, b, n) for r in ("South Australia", "Victoria") for b, n in (("20 to under 40", 19), ("40 to under 60", 2))])
 
     def test_errors_a_person_can_fix(self):
-        for said, wants in zip(self.r["err"], ("Missing from", "Unknown region", "1 July 2009", "newest complete day", "YYYY-MM", "step goes with", "1 to 20", "one region at a time", "ask for page 1 to", "There is 1 page")):
+        for said, wants in zip(self.r["err"], ("Missing from", "Unknown region", "1 July 2009", "temperatures run from 1 July 2009 to", "YYYY-MM", "step goes with", "1 to 20", "one region at a time", "ask for page 1 to", "There is 1 page")):
             self.assertIn(wants, said)
 
 

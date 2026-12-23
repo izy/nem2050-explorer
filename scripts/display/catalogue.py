@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.21.0"
+VERSION = "1.22.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -44,6 +44,7 @@ CHANGELOG = [
     ("2026-12-23", "1.19.0", "Added /data/weather/<region>/<year>.json: hourly temperature at one place in or near each state's capital, a weather model's estimate (ERA5, from Open-Meteo.com), about six days behind."),
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
+    ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -74,6 +75,8 @@ FILES = [
      "coal, gas, other (tonnes of CO2-e an hour; null where AEMO's records lack output); sent_out_mw (power stations' output less what they use themselves, batteries left out); factors_from (the registration snapshot the factors came from)", "December 2010", DAILY, "250 KB", True),
     ("Emissions", "/data/summary/emissions/<region>/<year>.json", "/data/summary/emissions/sa/2026.json", "Estimated emissions a value per day for a year, by fuel, with the output they came with.",
      "dates; coal_t, gas_t, other_t (tonnes of CO2-e); sent_out_mwh (power stations' output less what they use themselves, batteries left out); intervals; factors_from (each month's registration snapshot)", "December 2010", "Daily (this year)", "10 KB", True),
+    ("Emissions", "/data/summary/used/<year>.json", "/data/summary/used/2026.json", "Estimated emissions of the power each state used, a value per day for a year: power from other states counted, power sent to them left out.",
+     "dates, intervals (how many of the day's 288 it counts), states: used_t, from_imports_t (tonnes of CO2-e), used_mwh, made_t, sent_out_mwh", "December 2010", MORNING, "up to 60 KB", True),
     ("Prices", "/data/summary/spikes/<region>/<year>.json", "/data/summary/spikes/sa/2025.json", "Every day of a year with a 5-minute price above $300: its highest price and each interval above $300.",
      "dates; highest ($/MWh); intervals ([index, price], index 0 the 5 minutes ending 00:05)", "July 2009", "Daily (this year)", "20 KB", True),
     ("Prices", "/data/price/<region>/<month>.json", "/data/price/sa/2026-11.json", "Each day's plain average, weighted, highest and lowest price.",

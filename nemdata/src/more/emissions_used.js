@@ -1,10 +1,9 @@
 // Emissions of the power each state used, imports counted: one tool of the MCP server (see index.js).
-// Worked out from files already published: emissions/ (tonnes and MW sent out by state) and link/ (flows between states), and
-// their yearly summaries for daily and monthly rows.
+// The 5-minute rows are worked out from files already published: emissions/ (tonnes and MW sent out by state) and link/ (flows
+// between states). Daily and monthly rows come from summary/used/, where scripts/display/more/used.py has added up each day's
+// 5-minute results, worked out the same way, so the two agree.
 const FIRST_DAY = "2010-12-01", PER_DAY = 288;
 export const ROWS_PER_PAGE = 240;    // daily or monthly rows a page holds (about 50 KB)
-export const MONTHS_PER_PAGE = 24;   // so a page reads at most three years of files: five states and every interconnector for each
-export const WHOLE_YEARS = 3;        // calendar years a whole period is added up over, for the same reason
 const NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 const ESTIMATE = "These are estimates, not measurements: each power station's output times AEMO's registered emission factor for it, followed from state to state with the power that flowed between them.";
 const METHOD = "an estimate: a state's supply is what its own power stations sent out plus what flowed in from other states, and all of it, used in the state or sent on, carries the average "
@@ -12,9 +11,6 @@ const METHOD = "an estimate: a state's supply is what its own power stations sen
   + "the total from all power stations. Output and emissions are the emissions tool's, and flows are AEMO's dispatch targets for each interconnector. Rooftop solar isn't counted. Power that charges "
   + "a battery counts as used when it charges, so what batteries give back isn't counted again; pumped hydro's output counts as hydro, with no emissions. Power lost along the lines is ignored. "
   + "Where a state sent out more than its power stations and imports supplied, the rest is taken as from rooftop solar or batteries, with no emissions";
-const FROM_TOTALS = "Daily and monthly figures are worked out from each day's totals, so they differ a little from adding up 5-minute results. In the two whole months compared (June 2025 and November 2026) "
-  + "each state's emissions came out within 0.4% in New South Wales, Queensland and Victoria, 1.3% in South Australia and 4.9% in Tasmania. A single day can differ by more (up to about a quarter in South Australia). "
-  + "The 5min detail gives each day's total from its 5-minute results.";
 const COLUMNS = ["interval_ending", "used_t_an_hour", "from_imports_t_an_hour", "used_mw", "used_intensity", "made_intensity"];
 
 // All the states at once. made[i]: tonnes from state i's own power stations; sent[i]: the MWh they sent out; flows[i][j]: the
@@ -85,7 +81,7 @@ export default function add(kit) {
     + "the power they use as well as the power they make. One state, several or all five (the default), over any period from December 2010. Full detail by default: a row for every "
     + "5-minute interval with tonnes of CO2-e an hour, how much of that came with imports, the MW used, and tonnes per MWh used beside tonnes per MWh made, with each day's total, "
     + "one day a page (two days when one or two states are asked), and the page to ask for next. detail: daily or monthly gives the same for each day or month and state (and the whole NEM "
-    + "when all five are asked), with each state's whole period when it spans up to three calendar years. For emissions by fuel from the power stations inside a state, use emissions.",
+    + "when all five are asked), with each state's whole period. For emissions by fuel from the power stations inside a state, use emissions.",
     { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
       from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
       to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
@@ -140,30 +136,20 @@ export default function add(kit) {
         };
       }
 
-      // Daily or monthly rows: each day is worked out from its totals in the yearly files.
+      // Daily or monthly rows, from the days' figures: a file a year, all five states in each.
       const byDay = detail === "daily", all = regs.length === 5, sets = regs.length + (all ? 1 : 0);
-      const keys = byDay ? dates : monthsFrom(dates[0].slice(0, 7), end.slice(0, 7));
-      const each = byDay ? Math.floor(ROWS_PER_PAGE / sets) : MONTHS_PER_PAGE, pages = Math.ceil(keys.length / each);
+      const years = [...new Set(dates.map((d) => d.slice(0, 4)))], docs = (await Promise.all(years.map((y) => read(env, `summary/used/${y}.json`, seen)))).filter((f) => f && f.dates);
+      const held = docs.length ? docs[docs.length - 1].dates.slice(-1)[0] : null;
+      if (!held) throw new AskError("The daily and monthly figures aren't on hand just now. The 5min detail works them out from AEMO's records: ask for up to two days with it.");
+      if (dates[0] > held) throw new AskError(`Daily and monthly figures run to ${held}: each day's are added by about 8 am the next morning, NEM time. The 5min detail has ${dates[0]} now, with its total.`);
+      const keys = byDay ? dates.filter((d) => d <= held) : monthsFrom(dates[0].slice(0, 7), held < end ? held.slice(0, 7) : end.slice(0, 7));
+      const each = Math.floor(ROWS_PER_PAGE / sets), pages = Math.ceil(keys.length / each);
       checkPage(page, pages);
       const mine = new Set(keys.slice((page - 1) * each, page * each)), key = (d) => (byDay ? d : d.slice(0, 7));
-      const yearsOf = (list) => [...new Set(list.map((d) => d.slice(0, 4)))], withWhole = yearsOf(dates).length <= WHOLE_YEARS;
-      const wanted = withWhole ? dates : dates.filter((d) => mine.has(key(d))), docs = {};
-      await Promise.all(yearsOf(wanted).flatMap((y) => [...STATES.map((r) => `emissions/${r}/${y}`), ...linksOn(links, `${y}-12-31`).map((l) => `link/${l.name}/${y}`)])
-        .map(async (k) => { const doc = await read(env, `summary/${k}.json`, seen); if (doc && doc.dates) docs[k] = { doc, place: new Map(doc.dates.map((d, i) => [d, i])) }; }));
-      const on = (k, d) => { const f = docs[`${k}/${d.slice(0, 4)}`], i = f ? f.place.get(d) : undefined; return i === undefined || !f.doc.intervals[i] ? null : [f.doc, i, f.doc.intervals[i]]; };
-      const solved = [];
-      for (const d of wanted) {
-        const own = STATES.map((r) => { const f = on(`emissions/${r}`, d); return f && { t: f[0].coal_t[f[1]] + f[0].gas_t[f[1]] + f[0].other_t[f[1]], mwh: f[0].sent_out_mwh[f[1]], n: f[2] }; });
-        if (own.includes(null)) continue;
-        const n = Math.min(...own.map((x) => x.n));
-        // The energy each way, for as much of the day as has output (nearly always all of it).
-        const flows = between(linksOn(links, d), (k) => { const f = on(`link/${k}`, d); return f && [f[0].mwh_to[f[1]], f[0].mwh_from[f[1]]].map((v) => (v * n) / f[2]); });
-        if (!flows) continue;
-        const u = usedByState(own.map((x) => x.t), own.map((x) => x.mwh), flows);
-        solved.push({ date: d, short: n < PER_DAY, states: own.map((x, i) => ({ u: u[i], t: x.t, mwh: x.mwh })) });
-      }
+      const solved = docs.flatMap((f) => f.dates.flatMap((d, i) => (d < dates[0] || d > end ? [] : [{ date: d, short: f.intervals[i] < PER_DAY,
+        states: STATES.map((r) => { const x = f.states[r]; return { u: { tonnes: x.used_t[i], imported: x.from_imports_t[i], mwh: x.used_mwh[i] }, t: x.made_t[i], mwh: x.sent_out_mwh[i] }; }) }])));
       const roll = (list, period) => {
-        const short = list.filter((x) => x.short).map((x) => x.date), extra = short.length ? { days_lacking_unit_output: short } : {};
+        const short = list.filter((x) => x.short).map((x) => x.date), extra = short.length ? { days_with_some_intervals_missing: short } : {};
         const rows = regs.map((r, k) => ({ period, region: REGIONS[r], days: list.length, ...figures(list.map((x) => x.states[at[k]])), ...extra }));
         return all ? [...rows, { period, region: "the NEM", days: list.length, ...figures(list.flatMap((x) => x.states), true), ...extra }] : rows;
       };
@@ -172,14 +158,11 @@ export default function add(kit) {
       const rows = [...groups].flatMap(([k, list]) => roll(list, k));
       if (!rows.length && pages === 1) throw none();
       return {
-        answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, worked_out_from: FROM_TOTALS,
-          whole_period: withWhole && solved.length ? roll(solved, "whole period") : null,
-          ...(withWhole ? {} : { whole_period_note: `The whole period isn't added up over more than ${WHOLE_YEARS} calendar years in one answer: add up the rows, or ask for fewer years.` }),
+        answer: { ...common, to: held < end ? held : end, page, pages, next_page: page < pages ? page + 1 : null, whole_period: solved.length ? roll(solved, "whole period") : null,
           rows_by: byDay ? "day" : "month", rows },
-        definitions: { ...defs, worked_out_from: "how daily and monthly figures compare with the 5-minute ones", period: "the day or month the row covers (whole period for the whole answer's total)",
-          region: "the state, or the NEM: the five added up", days: "days with figures in the row", days_lacking_unit_output: "days when AEMO's own records lack output for some intervals: the row counts the part of the day it has",
-          whole_period: "each state's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and state on this page, by date then state",
-          whole_period_note: "why the whole period isn't added up in this answer" },
+        definitions: { ...defs, period: "the day or month the row covers (whole period for the whole answer's total)",
+          region: "the state, or the NEM: the five added up", days: "days with figures in the row", days_with_some_intervals_missing: "days when AEMO's own records lack output or a flow for some 5-minute intervals: the row counts the part of the day it has",
+          whole_period: "each state's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and state on this page, by date then state: each day's 5-minute results added up" },
         note: NOTE, page: link,
       };
     });

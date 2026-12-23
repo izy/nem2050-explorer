@@ -42,7 +42,7 @@ export default function add(kit) {
     + "it was broken in each of the last three calendar years: highest and lowest demand, dearest and cheapest day, highest and lowest 5-minute price, most time "
     + "below $0 in a day, the most output from wind farms, solar farms, rooftop solar, batteries, hydro and gas in a day and in a single interval, least coal and "
     + "least gas in a day, the highest renewable share of a day, and the most power brought in from and sent to other states in a day. Prices are counted since "
-    + "July 2009, demand and output since November 2010, and rooftop solar and the renewable share since August 2016, so say \"since\" that month and not \"ever\". Up to the newest complete day.",
+    + "July 2009, demand and output since November 2010, and rooftop solar and the renewable share since August 2016, so say \"since\" that month and not \"ever\". Each day is added by about 8 am the next morning, NEM time; to in the answer says the newest day counted.",
     { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, nem for the whole NEM alone, or all. Defaults to all." },
       about: { type: "string", enum: ["all", "demand", "prices", "output", "imports"], description: "Optional: only the records about demand, prices, output (by fuel, and the renewable share) or imports (power brought in and sent out). Defaults to all." } },
     [], async (env, args, seen) => {
@@ -64,7 +64,7 @@ export default function add(kit) {
       return {
         answer: { to, regions, ...(missing.length ? { regions_not_on_hand: missing } : {}) },
         definitions: {
-          to: "the newest day the records run to",
+          to: "the newest day the records run to; the day before today is added by about 8 am, NEM time",
           regions: "each region asked, and the NEM (the five states added up, for demand and output in one interval, interval by interval) when all are asked",
           records: "a row for each record: the figure (value), the day, and for a single interval the time it ends (NEM time)",
           value: "the record itself. Demand is AEMO's scheduled demand, which leaves out rooftop solar, so it can fall below zero; reports often quote other measures of demand (operational or native), which give other figures. Output is AEMO's reading of each unit at the start of each 5 minutes, added up by fuel; a day's counts only where AEMO's records have all 288 intervals. The renewable share is a whole day's share of generation; reports often quote the highest half hour, or a share of demand, which are higher",
