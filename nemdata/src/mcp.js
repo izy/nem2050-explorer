@@ -92,6 +92,7 @@ export const RELEASES = [
   ["1.28.0", "2026-12-23", "price_forecast also gives AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it"],
   ["1.29.0", "2026-12-24", "unit_output: AEMO's measured output of any unit or station for any day from 1 November 2010 (it was the last 31 days), several days at a time, and a row a day on request. frequency_prices: any day from 1 July 2009, with averages and highs by day or month over longer periods; the 1 second services' prices are on hand from August 2024. network_limits: any day from 1 July 2009; older days have no dispatched figure where AEMO's record has none"],
   ["1.29.1", "2026-12-24", "fuel_mix and fuel_types say where a period's shares leave out rooftop solar because it isn't in the daily totals yet (days_without_rooftop_solar, and a note). rank_units, and bid_stack's grouped totals, leave out AEMO's own placeholder entries (its reserve trader and dummy generators). Net imports and demand are described as AEMO's dispatch figures, not measurements"],
+  ["1.30.0", "2026-12-24", "emissions_of_power_used: daily and monthly rows are each day's 5-minute results added up, so they agree with the 5-minute detail (they were worked out from the day's totals, and could differ by a few percent, more on some days in South Australia and Tasmania); whole periods over any number of years, and quicker. whats_available gives the newest day with AEMO's final figures, which final bids run to. temperature's message for a day too new says the newest day with temperatures. model_2050 says that CSIRO's 30% rule counts the power customers use, while its mix counts all that is made"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -398,6 +399,7 @@ tool("whats_available", "What's available",
     return {
       answer: {
         newest_complete_day: newestDay(st),
+        newest_day_with_final_figures: (st && st.latest_day) || null,
         today_so_far: `Today (${nemToday(now)}) is answered from the live figures, as AEMO first publishes them.`,
         days_by_region: span(ix.regions), price_months_by_region: span(ix.prices),
         interconnectors: Object.fromEntries(Object.entries(ix.links || {}).map(([k, v]) => [k, { from: v.from, to: v.to, first: v.first, last: v.last }])),
@@ -409,6 +411,7 @@ tool("whats_available", "What's available",
         bulk: `For many files or whole years of figures, read the files directly: ${SITE_URL}/developers lists every one.`,
       },
       definitions: { newest_complete_day: "the newest whole day on hand, its figures first or final (AEMO's next-morning report replaces first figures); emissions run to the day before until then",
+        newest_day_with_final_figures: "the newest day with AEMO's final figures. Final bids (unit_bids, bid_stack, bid_changes), unit_history, emissions and fuel_revenue run to this day; the next day is added by about 5:30 am, NEM time. records, curtailment and the daily and monthly rows of emissions_of_power_used follow by about 8 am, and temperature runs about six days behind",
         first: "first day or month on hand", last: "last day or month on hand", missing: "how many days or months in between aren't on hand" },
       page: `${SITE_URL}/developers`,
     };
