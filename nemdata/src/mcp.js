@@ -32,6 +32,7 @@
 import { cachePolicy, edgeKey, edgeOrigin, generation, remembered, shared } from "./cache.js";
 import { kindOf, newest as newestFigures, readings } from "./newest.js";
 import { FIRST_FIGURES, RECENT_DAYS, RECENT_FILE, RECENT_FROM, SERVICE_KEYS, recentDoc } from "./recent.js";
+import { FORECAST_FILE, FORECAST_LABEL, forecastDoc } from "./forecast.js";
 import { LIVE_FILE, liveDoc } from "./today.js";
 import { brief, inOrder, matching, openRows } from "./rebidrows.js";
 
@@ -81,6 +82,7 @@ export const RELEASES = [
   ["1.21.2", "2026-12-23", "Where an answer's rows are lists of values, its definitions now cover the columns (network_limits, bid_stack, unit_history)"],
   ["1.22.0", "2026-12-23", "rebids: every offer and rebid lodged for a trading day, with the time, the unit, the company's stated reason, its band prices and what it changed, from 22 December 2026"],
   ["1.22.1", "2026-12-23", "rebids: a page holds 150 offers (a unit's own, as many as fit about 60 KB); the offers and their order are the same. search takes up to 200 characters. who_set_the_price gives an error where a month's figures aren't on hand"],
+  ["1.23.0", "2026-12-23", "price_forecast: AEMO's forecast of each region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours, run again every half hour"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -170,6 +172,7 @@ async function fetchDoc(env, key, seen, parse = JSON.parse) {
 async function fetchDocOnce(env, key, seen, k, parse) {
   if (LIVE_FILE.test(key)) return liveDoc(env, key);   // today's figures (src/today.js)
   if (RECENT_FILE.test(key)) return recentDoc(env, key);   // the last month's, as first published (src/recent.js)
+  if (FORECAST_FILE.test(key)) return forecastDoc(env, key);   // AEMO's newest price forecast (src/forecast.js)
   const edge = typeof caches !== "undefined" ? caches.default : null;
   const policy = cachePolicy(key);
   if (edge && policy) {
@@ -343,6 +346,7 @@ const CHECK = {
   fuel_mix: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   prices: (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); },
   unit_output: (a) => { if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
+  price_forecast: (a) => { regionList(a.region); },
   rebids: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -1790,6 +1794,32 @@ tool("network_limits", "Binding network limits",
     return { answer: { ...common, ...p, columns: ["constraint", "marginal_value", "limit", "dispatched", "violated_by"], intervals: mine.map(([i, rows]) => ({ interval_ending: ending(i), limits: rows.map(([c, ...rest]) => [d.constraints[c][0], ...rest]) })),
       constraints: Object.fromEntries(used.map((c) => [d.constraints[c][0], about(c)])) },
     definitions: { ...defs, columns: "what each value in a row of limits is, in order", intervals: "each 5-minute interval, the largest marginal value first", constraints: "AEMO's words for each constraint on this page" }, ...NOTE };
+  });
+
+tool("price_forecast", "AEMO's price forecast",
+  "AEMO's own forecast of what comes next: each region's wholesale price, demand, net imports, wind farm and solar farm output for every "
+  + "half hour from now to 4 am tomorrow, or once AEMO has tomorrow's offers (about 12:30 pm) to 4 am the day after: 16 to 40 hours. One region, several or all five. AEMO runs it "
+  + "every half hour on the offers companies have lodged by then, and prices can turn out far from it. For questions about tonight or "
+  + "tomorrow. For what prices have been, use prices.",
+  { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." } },
+  [], async (env, args, seen, now) => {
+    const regs = regionList(args.region), docs = await Promise.all(regs.map((r) => read(env, `live/forecast/${r}.json`, seen)));
+    const clockNow = nemNow(now).toISOString().slice(0, 16), have = docs.filter(Boolean);
+    const next = have.length ? have[0].interval_ends.findIndex((e) => e > clockNow) : -1;
+    if (next < 0) throw new AskError("AEMO's price forecast isn't on hand right now. Please try again in half an hour.");
+    const ends = have[0].interval_ends.slice(next), columns = ["price", "demand", "net_imports", "wind", "solar"];
+    const pick = (d, high) => { let k = -1; for (let i = next; i < d.price.length; i += 1) if (d.price[i] != null && (k < 0 || (high ? d.price[i] > d.price[k] : d.price[i] < d.price[k]))) k = i; return k < 0 ? null : { price: d.price[k], half_hour_ending: d.interval_ends[k] }; };
+    const minutes = Math.round((Date.parse(`${clockNow}:00Z`) - Date.parse(`${have[0].made_at}:00Z`)) / 60000);
+    return {
+      answer: { made_at: have[0].made_at, minutes_old: minutes, from: ends[0], to: ends[ends.length - 1], columns: ["half_hour_ending", ...columns],
+        regions: regs.map((r, n) => (docs[n] ? { region: REGIONS[r], highest: pick(docs[n], true), lowest: pick(docs[n], false), half_hours: ends.map((e, i) => [e, ...columns.map((c) => docs[n][c][next + i])]) }
+          : { region: REGIONS[r], highest: null, lowest: null, half_hours: [] })),
+        ...(minutes > 90 ? { notes: [`AEMO's newest forecast on hand is ${Math.floor(minutes / 60)} hours old.`] } : {}) },
+      definitions: { made_at: "when AEMO made this forecast, NEM time; there's a new one about every half hour", minutes_old: "how long ago that was", from: "the end of the first half hour still to come", to: "the end of the last half hour forecast: 4 am, the end of a trading day",
+        columns: "what each value in a row of half_hours is, in order: the time the half hour ends, then the forecasts for it; null where AEMO gives none", price: "$/MWh, wholesale", demand: "MW: AEMO's scheduled demand, which leaves out what rooftop solar and smaller generators supply",
+        net_imports: "MW: above zero, power coming in from other regions; below zero, going out", wind: "MW from wind farms", solar: "MW from solar farms; rooftop solar isn't in it", highest: "the highest price forecast in the half hours still to come", lowest: "the lowest" },
+      words: `This is ${FORECAST_LABEL} It isn't a prediction by this site.`, page: SITE_URL,
+    };
   });
 
 export const NOTICES_PAGE_BYTES = 45000;   // the words of the notices a page holds, about
