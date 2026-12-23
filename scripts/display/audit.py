@@ -641,12 +641,14 @@ def price_setters(site_bucket, listing, rng: random.Random, url: str | None, ask
     """setters/units/ (which units' offers set the price) has every month setters/day/ (which fuels' did) has; and, asked of the live
     MCP server, a day in the newest month and one in a month picked at random come back with every interval the records have."""
     held = {tuple(k.split("/")[2:]) for k in listing if k.startswith("setters/units/")}
-    days = sorted(tuple(k.split("/")[2:]) for k in listing if k.startswith("setters/day/"))
+    # Up to the newest month AEMO has published: the month after it has its first four hours, from the last trading day.
+    newest = (get_json(site_bucket, "setters/index.json") or {}).get("newest") or "9999"
+    days = sorted(x for x in (tuple(k.split("/")[2:]) for k in listing if k.startswith("setters/day/")) if x[1][:7] <= newest)
     missing = ["/".join(x) for x in days if x not in held]
     out = {"files": len(held), "missing": len(missing), "examples": missing[:5], "asked": []}
     if not days:
         return {**out, "pass": True, "note": "no price setters on hand"}
-    newest = max(f for _, f in days)
+    newest = max(f for _, f in days)   # its file's name
     bad = 0
     for region, name in (rng.choice([x for x in days if x[1] == newest]), rng.choice(days)) if url else ():
         codes = (get_json(site_bucket, f"setters/day/{region}/{name}") or {}).get("days") or {}
