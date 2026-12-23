@@ -36,7 +36,7 @@
     return `AEMO data delayed${last ? ` (last good figures: ${clock(last)} on ${day(last)})` : ""}.`;
   }
 
-  // A region's output by fuel, as shares of what its power stations and batteries send out: a bar, largest two named.
+  // A region's output by fuel, as shares of what its power stations and batteries send out: a bar, largest three named.
   function mixBar(m) {
     const parts = FUELS.map(([k, name]) => [k, name, Math.max(0, m[k] || 0)]), all = parts.reduce((t, [, , v]) => t + v, 0);
     if (!all) return null;
@@ -45,7 +45,9 @@
     bar.setAttribute("role", "img");
     bar.setAttribute("aria-label", top.map(([, name, v]) => `${name} ${share(v)}`).join(", "));
     for (const [k, , v] of parts) if (v > 0) { const seg = make("span", `fuel-${k}`); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); }
-    return [bar, make("p", "card-top", top.slice(0, 2).map(([, name, v], i) => `${i ? name.toLowerCase() : name} ${share(v)}`).join(", "))];
+    // Each name stays on one line with its share; a share that rounds to 0% isn't named.
+    const named = top.slice(0, 3).filter(([, , v]) => Math.round((v / all) * 100) > 0);
+    return [bar, make("p", "card-top", named.map(([, name, v], i) => `${i ? name.toLowerCase() : name} ${share(v)}`.replace(/ /g, "\u00a0")).join(", "))];
   }
 
   // What a card's figures are measured at: the reading at the start of the interval the mix is for.
