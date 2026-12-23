@@ -85,6 +85,7 @@ export const RELEASES = [
   ["1.22.1", "2026-12-23", "rebids: a page holds 150 offers (a unit's own, as many as fit about 60 KB); the offers and their order are the same. search takes up to 200 characters. who_set_the_price gives an error where a month's figures aren't on hand"],
   ["1.23.0", "2026-12-23", "price_forecast: AEMO's forecast of each region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours, run again every half hour"],
   ["1.23.1", "2026-12-23", "price_forecast: the note on each answer says it's AEMO's forecast, not what happened"],
+  ["1.24.0", "2026-12-23", "Six new tools. price_spike_detail: what else AEMO recorded around a region's high prices (demand, output by fuel, flows, network limits, who set the price, rebids), an hour before, at the highest price and an hour after. emissions_of_power_used: each region's estimated emissions with imports counted and exports left out. fuel_types: output with black and brown coal apart, gas by the kind of plant, and diesel on its own. batteries: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market. bid_changes: what changed in the final bids between two days. model_2050: the average cost and electricity mix of a 2050 grid with any of the Try it page's settings changed"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -95,9 +96,12 @@ export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NE
   + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
 // The tools whose figures are worked out here, not recorded by AEMO.
-const ESTIMATES = new Set(["emissions", "fuel_revenue"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
+const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 const FORECAST_NOTE = "This is AEMO's forecast, not what happened, and not a prediction by this site.";
-const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
+const MODEL_CREDIT = "Source: CSIRO, GenCost 2026-27 draft and its system model, CC BY 4.0; run, changed and calculated by the NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by CSIRO.";
+const creditFor = (name) => (name === "model_2050" ? MODEL_CREDIT : CREDIT);
+const MODEL_NOTE = "This is a model's answer about 2050, not a forecast and not AEMO's records.";
+const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : name === "model_2050" ? MODEL_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
 const TIME = "NEM time (AEST, no daylight saving)";
 const SITE_URL = "https://nemdata.gencost2050.au";
 const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
@@ -2514,7 +2518,8 @@ export function onlyPresent(defs, answer) {
 addTools({ tool, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION_IDS, REGION_ARG, DETAIL_ARG, FUELS, NUM, TIME, SITE_URL, SHARED_DEFS, PAGE_DEFS, TO_THE_CENT,
   region, regionList, linkNamed, linkChoices, linkList, LINK_LABELS, clock, hourly, checkPage, r1, r2, r3, sum, sumOrNull, nemNow, nemToday, addDays, daysBetween, isDay, isMonth,
   lastOfMonth, nextMonth, monthsFrom, daysIn, dayList, dayOrMonth, ending, lastWith, newestDay, periodDays, yearlyRows, dayRows, unitsFor, fuelDetails, withDetail, setBy, setterKinds,
-  runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS });
+  runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS,
+  UNIT_REVENUE });
 
 // ---- keeping answers ----
 export const ANSWER_CACHE = 1;  // raise to drop every kept answer at once
@@ -2548,7 +2553,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     // The generation and version come from memory or the edge (no file from the bucket in most cases).
     const g = await generation(env, now);
     const asked = Object.fromEntries(Object.entries(args || {}).map(([k, v]) => [k, typeof v === "string" && v.length > SEARCH_LONGEST ? `${v.slice(0, SEARCH_LONGEST)}...` : v]));   // a refusal never repeats a very long one
-    const body = { tool: name, asked, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
+    const body = { tool: name, asked, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: creditFor(name) };
     timing.total = Date.now() - started; settle(timing);
     return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
@@ -2576,13 +2581,13 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
     const first = await firstDays(env, name, out.answer || {}, seen, now);
     const body = { tool: name, asked: args || {}, ...out, time: TIME, note: out.note || noteFor(name),
-      data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: CREDIT, developers: `${SITE_URL}/developers` };
+      data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: creditFor(name), developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
     const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name),
-      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT };
+      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: creditFor(name) };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
     ttl = 60;   // what was missing may have come in since
   }
