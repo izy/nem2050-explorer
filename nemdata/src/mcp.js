@@ -225,7 +225,7 @@ async function read(env, key, seen, parse) {
 // The newest whole day held, its figures first or final; and the days whose figures are first, for an answer's data version.
 const newestDay = (st) => (st ? st.newest_day || st.latest_day : null);
 const FIRST_FINAL = "first: as AEMO first published them (during the day, or in its next-morning report), replaced by its final figures within about two days; where a day's output by fuel comes from that report alone it leaves out some smaller generators, and the day's notes say so; final: AEMO's full records";
-const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix"]);
+const REGION_DAY_TOOLS = new Set(["prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_types", "emissions_of_power_used"]);
 async function firstDays(env, name, answer, seen, now) {
   const days = new Set(seen.first), today = nemToday(now);
   if (seen.some((f) => f.file.startsWith("/data/live/") && f.file.endsWith(`/${today}.json`))) days.add(today);
@@ -2608,9 +2608,9 @@ function settle(timing) {
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
   + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving). Start with "
   + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
-  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. The one exception, "
-  + "price_forecast, is AEMO's forecast: say so when you pass it on. When you "
-  + "pass figures on, give the credit line.";
+  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. Some tools' "
+  + "answers aren't a record of what happened (a forecast, a model's answer, an estimate): each answer's note says which, so say so when "
+  + "you pass it on. When you pass figures on, give the credit line.";
 
 // One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
 async function handle(env, msg, now, note, ctx, modern) {
