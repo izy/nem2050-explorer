@@ -24,7 +24,7 @@
    "card": "C04",
    "label": "Real-world lives",
    "step": "by_record",
-   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal, gas and hydrogen engines off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%).",
+   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal, gas and hydrogen engines off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (which takes 2.0% off the cost). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%).",
    "record": "Thermal (coal and gas) plants worldwide"
   },
   {
