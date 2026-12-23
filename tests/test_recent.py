@@ -169,7 +169,7 @@ class Recent(unittest.TestCase):
 
     def test_what_cant_be_answered_says_why(self):
         e = self.r["err"]
-        for got, want in zip(e, ("Give a unit code", 'no unit with the code "NOPE"', 'no unit with the code "OLD1"', "go back to 2026-12-22", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
+        for got, want in zip(e, ("Give a unit code", 'no unit with the code "NOPE"', 'no unit with the code "OLD1"', "No readings on hand for 2026-12-01", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
             self.assertIn(want, got)
 
 

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.20.0"
+VERSION = "1.21.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -43,6 +43,7 @@ CHANGELOG = [
     ("2026-12-23", "1.18.0", "Added /data/records/<region>.json: each state's highs and lows; /data/forecasts/<region>/<month>.json: AEMO's past forecasts of price and demand beside what happened, from December 2024; and /data/rebids/region/<region>/<date>.json for every trading day from 1 July 2009 to 30 November 2026 (those days have no MW by band for each interval, and no file for each unit)."),
     ("2026-12-23", "1.19.0", "Added /data/weather/<region>/<year>.json: hourly temperature at one place in or near each state's capital, a weather model's estimate (ERA5, from Open-Meteo.com), about six days behind."),
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
+    ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -67,7 +68,7 @@ FILES = [
     ("Prices", "/data/summary/revenue/<region>/<year>.json", "/data/summary/revenue/sa/2025.json", "Estimated energy market revenue by fuel a day, for a year, and what charging and pumping paid.",
      "dates; revenue: each fuel ($); energy_mwh: each fuel; charging_paid ($), charging_mwh; intervals; estimates, before contracts, loss factors, fees, frequency services and what stations use themselves", "November 2010", "Daily (this year)", "50 KB", True),
     ("Network limits", "/data/constraints/<day>.json", "/data/constraints/2026-12-20.json", "The network and system limits that were binding in each 5-minute interval of a day, with AEMO's description of each.",
-     "constraints: id, description, limit type, reason; intervals: 288 lists of [index in constraints, marginal value ($/MWh), limit, dispatched, violated by], the largest marginal value first", "July 2009", "Daily", "150 KB", False),
+     "constraints: id, description, limit type, reason; intervals: 288 lists of [index in constraints, marginal value ($/MWh), limit, dispatched, violated by], the largest marginal value first", "July 2009", "Daily", "180 KB", True),
     ("Network limits", "/data/constraints/words.json", "/data/constraints/words.json", "AEMO's words for each constraint that has bound lately.", "constraints: id → [description, limit type, reason]", "–", DAILY, "300 KB", True),
     ("Emissions", "/data/emissions/<region>/<month>.json", "/data/emissions/sa/2026-06.json", "Estimated emissions from power stations by fuel, every 5 minutes.",
      "coal, gas, other (tonnes of CO2-e an hour; null where AEMO's records lack output); sent_out_mw (power stations' output less what they use themselves, batteries left out); factors_from (the registration snapshot the factors came from)", "December 2010", DAILY, "250 KB", True),
@@ -140,6 +141,13 @@ FILES = [
     ("Held", "/data/ask/region/<region>/<year>.json", "/data/ask/region/sa/2025.json", "The question box's tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/link/<interconnector>/<year>.json", "/data/ask/link/v-sa/2025.json", "The question box's interconnector tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
+    ("Each unit's output", "/data/units/output/<region>/<date>.json", "/data/units/output/sa/2026-11-15.json", "Every unit's measured output, every 5 minutes of a day.",
+     "units (duid: MW at each reading, null where AEMO's records have none); about (each unit's station, company and fuel); first_interval_end", "November 2010", MORNING, "160 KB", True),
+    ("Each unit's output", "/data/units/output/month/<region>/<month>.json", "/data/units/output/month/sa/2026-11.json", "The same by day: each unit's energy, and its highest and lowest reading.",
+     "dates; days_held; provisional_days; units (duid: figures a day, as units_are says)", "November 2010", MORNING, "80 KB", True),
+    ("Prices", "/data/frequency/<region>/<month>.json", "/data/frequency/sa/2026-11.json", "The prices of the ten frequency services, every 5 minutes of a month.",
+     "prices (service: $/MW for an hour of the service, a figure each 5 minutes from first_interval_ending)", "July 2009", MORNING, "500 KB", True),
+    ("Prices", "/data/frequency/<region>/<year>.json", "/data/frequency/sa/2026.json", "The same by day.", "dates; average, highest and held (5-minute prices on hand), by service", "July 2009", MORNING, "60 KB", True),
     # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
     ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's record highs and lows, with when each was set and the one before it; the NSW file also has the whole NEM's.",
      "to; years; records (value, date, time, since, to, previous, broken by year); steps (each time a single-interval record was broken); in nsw.json, nem and nem_steps", "July 2009", MORNING, "35 KB", True),
