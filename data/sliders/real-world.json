@@ -14,17 +14,17 @@
    "slider": "sl-gas",
    "card": "C13",
    "record": "East coast long-term gas contract prices",
-   "label": "Contracts $12–15",
+   "label": "Contracts $12–17",
    "from": 12,
-   "to": 15,
-   "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC)."
+   "to": 17,
+   "why": "East coast long-term gas contracts, about $12 to $15 a GJ since 2022-23 (ACCC), which is about $12 to $17 in 2026 money, the slider's."
   },
   {
    "slider": "sl-life",
    "card": "C04",
    "label": "Real-world lives",
    "step": "by_record",
-   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal and gas off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%).",
+   "why": "Coal and gas plants usually run 36 to 40 years, US nuclear plants are licensed for 60 or more, and pumped hydro runs for decades; this step pays coal, gas and hydrogen engines off over 40 years and nuclear and pumped hydro over 60, and leaves wind, solar and batteries as CSIRO has them (C04 by_record, -2.0%). Every life 10 years longer would also lengthen wind, solar and batteries, which the record doesn't support (-6.3%).",
    "record": "Thermal (coal and gas) plants worldwide"
   },
   {

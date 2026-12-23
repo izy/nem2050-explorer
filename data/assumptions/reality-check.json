@@ -74,7 +74,7 @@
      "value": "US$24.4 billion financing including interest and first fuel: about A$7,100 per kW; the overnight prime contract of about US$20 billion is about A$5,800 per kW. In 2026 money (US consumer prices): about A$9,900 per kW with financing (from 2016) and A$9,100 overnight (from 2009).",
      "kind": "outturn cost",
      "source": "ENEC and KEPCO financial close statement; World Nuclear Association for the prime contract",
-     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant",
+     "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/",
      "primary": true
     },
     {
@@ -123,7 +123,7 @@
      },
      {
       "name": "ENEC (owner of the UAE's Barakah plant)",
-      "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+      "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/"
      },
      {
       "name": "MIT, Vogtle's overnight cost",
@@ -323,7 +323,7 @@
      "value": "About A$5,800 per kW overnight and A$7,100 with financing at today's exchange rate; about A$9,100 and A$9,900 in 2026 money (US consumer prices since 2009 and 2016).",
      "kind": "outturn cost",
      "source": "ENEC and KEPCO financial close statement",
-     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant",
+     "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/",
      "primary": true
     },
     {
@@ -366,7 +366,7 @@
     "sources": [
      {
       "name": "ENEC (owner of the UAE's Barakah plant)",
-      "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+      "link": "https://www.enec.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant/"
      },
      {
       "name": "Cour des comptes (France's national auditor), Flamanville 3",
@@ -1136,7 +1136,7 @@
    "record_summary": "2011 is a real year from the record, the costliest of the 15 for this system.",
    "verdict": "in_line",
    "position": "costly end: the worst of 15 observed years",
-   "verdict_text": "In line with the record's worst year. A real grid has to cope with years like 2011, so it is a cautious planning choice; in a typical year the same grid would cost less to run.",
+   "verdict_text": "In line with the record's worst year. A real grid has to cope with years like 2011, so it is a cautious planning choice; a grid worked out for a typical year's weather would cost less.",
    "tilt": "Makes renewables-heavy systems look dearer than a typical year would.",
    "tilt_code": "renewables_heavy_dearer",
    "effect": {
@@ -1165,7 +1165,7 @@
    },
    "confidence": "firm",
    "card": {
-    "record_line": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but in the other 14 years the same grid would cost 0.7% to 5.4% less.",
+    "record_line": "CSIRO uses the weather of 2011, the costliest of the 15 years on record for this grid. A grid has to cope with years like it, but a grid worked out for any of the other 14 years' weather would cost 0.7% to 5.4% less.",
     "sources": [
      {
       "name": "CSIRO's own weather and demand data, 2011 to 2025",
@@ -2245,7 +2245,8 @@
      }
     ],
     "nearest": [],
-    "nearest_note": ""
+    "nearest_note": "",
+    "label": "Pumped hydro differs from the record, but the 70% grid isn't affected"
    },
    "size": {
     "basis": "at_record",
