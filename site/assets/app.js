@@ -523,7 +523,7 @@ function drawCombined(data) {
     const top = (main ? main.ids : []).map((i) => byId[i]).filter((c) => c && c.size.low_pct != null).slice(0, 2);
     if (top.length) {
       sw.textContent = "";
-      sw.append(el("span", { class: "answer-k" }, "Biggest single swings, without nuclear"), document.createTextNode(` ${top.map(swingText).join("; ")}.`));
+      sw.append(el("span", { class: "answer-k" }, "Biggest swings from real-world figures, without nuclear"), document.createTextNode(` ${top.map(swingText).join("; ")}.`));
       sw.hidden = false;
     }
   }
@@ -614,7 +614,7 @@ function drawCurve(fig, data) {
   lg.append(l1, l2);
   fig.append(lg);
   document.getElementById("curve-caption").textContent =
-    `Left: average 2050 cost of each of CSIRO's thirteen mixes, in today's dollars. The dashed line is our estimate in between, ` +
+    `Left: average 2050 cost of each of CSIRO's thirteen mixes, in 2026 dollars. The dashed line is our estimate in between, ` +
     `usually within ${fmt(acc.mean_pct, 1)}% (${fmt(acc.max_pct, 1)}% at worst when we tested it).`;
 }
 

@@ -186,6 +186,19 @@ CASES = [
     ("nuclear at $25,000 with CSIRO's extra cost for being first", {"nuclear": "csiro", "nuclear_cost": 25000}),
     ("nuclear at $12,000 plus the first-of-a-kind premium", {"nuclear": "csiro", "nuclear_cost": 12000}),
     ("nuclear at $12,000, the first plants costing more", {"nuclear": "high", "nuclear_cost": 12000}),
+    # "Dearer" is read as "cheaper" is, the other way; which of two is cheaper or dearer is a view, not a setting.
+    ("solar and wind get dearer", {"renewables": 1}),
+    ("gas gets dearer", {"gas": GAS_HIGH}),
+    ("dearer transmission", {"tx": 2}),
+    ("what if the first nuclear plants are dearer", {"nuclear": "high"}),
+    ("is nuclear cheaper than wind?", ("reply", "view")),
+    ("is nuclear dearer than wind?", ("reply", "view")),
+    # Solar, wind and batteries share a slider: one asked for apart from the others is said, with the nearest reading.
+    ("what if only batteries get cheaper and solar and wind stay the same", {"renewables": -1}),
+    ("solar gets cheaper but wind doesn't", {"renewables": -1}),
+    ("wind gets dearer but not solar", {"renewables": 1}),
+    ("solar 10% cheaper while batteries stay the same", {"renewables": -0.65}),
+    ("solar gets cheaper and wind gets dearer", {"renewables": -1}),
 ]
 
 RUN = r"""
@@ -262,6 +275,15 @@ class Readings(unittest.TestCase):
         for q, said in {"What if solar and wind don't get cheaper": "don't get cheaper", "what if gas isn't cheap": "isn't cheap",
                         "what if nuclear isn't expensive": "isn't expensive"}.items():
             self.assertTrue(any(f"“{said}”" in (n.get("text") or "") for n in got[q]["notes"]), (q, got[q]["notes"]))
+
+    def test_one_of_solar_wind_and_batteries_apart_is_said(self):
+        got = dict(zip([q for q, _ in CASES], self.out["cases"]))
+        said = lambda q: any("one can't be changed on its own" in (n.get("text") or "") for n in got[q]["notes"])  # noqa: E731
+        for q in ("what if only batteries get cheaper and solar and wind stay the same", "solar gets cheaper but wind doesn't",
+                  "wind gets dearer but not solar", "solar 10% cheaper while batteries stay the same", "solar gets cheaper and wind gets dearer"):
+            self.assertTrue(said(q), (q, got[q]["notes"]))
+        for q in ("cheap solar", "solar and wind get cheaper", "What if solar and wind don't get cheaper", "cheaper renewables"):
+            self.assertFalse(said(q), (q, got[q]["notes"]))
 
     def test_a_real_builds_cost_adds_nothing_for_being_first(self):
         got = dict(zip([q for q, _ in CASES], self.out["cases"]))

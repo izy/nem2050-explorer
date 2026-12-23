@@ -68,6 +68,7 @@
       hidden: "That slider isn't shown yet: it's still being checked.",
     },
     sharedSlider: "Solar, wind and batteries move together on this slider.",
+    notApart: "Solar, wind and batteries move together here, so one can't be changed on its own. This is the nearest: all three move.",
     vague: (word, what) => `We read “${word}” as ${what}. Change it on the sliders if you meant something else.`,
     nocarbon: "No carbon price: CSIRO's settings have none (they hold fossil fuels to 30% of power), so that stays.",
     typedPrice: "Read as every large plant at this price, the first ones included. To add CSIRO's extra cost for being first, ask for it, or choose it on the sliders.",
@@ -82,7 +83,7 @@
   const GAS_LOW = 9.3386865119637, GAS_HIGH = 17.44741429983381;  // as sliders.js: GenCost's low and high 2050 gas prices
   const LIFE_VALUE = { cap25: "cap25", csiro: "csiro", by_record: "by_record", plus5: { plus: 5 }, plus10: { plus: 10 } };
   const LIFE_WORDS = { cap25: "25 years at most", csiro: "CSIRO's: 20 to 40 years",
-    by_record: "Real-world lives: coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO",
+    by_record: "Real-world lives: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60, others as CSIRO",
     plus5: "Every life 5 years longer", plus10: "Every life 10 years longer" };
   const NUC_WORDS = { none: "Not built", low: "Built, no extra cost for being first", csiro: "Built, at CSIRO's extra cost for being first",
     high: "Built, the first costing more" };
@@ -157,7 +158,7 @@
     // "Slow" with no figure: the slowest wind build pace, said back (TEXT.vague), as "cheap" reads as the lowest cost.
     ["slow", /\b(slow(?:er|est|ly)?|sluggish)\b/g, () => ({ value: 31200 })],
     ["nuc_low", /\b((?:no|without (?:the |any |an )?) ?extra cost for being first|no first[- ]of[- ]a[- ]kind (premium|cost|costs)|without (the |a )?first[- ]of[- ]a[- ]kind( premium| cost)?)\b/g, () => ({})],
-    ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
+    ["nuc_high", /\b(the first (nuclear )?(plants? )?(costing|cost|costs) more|first (nuclear )?(plants? )?(?:are |is |were )?(cost(ing|s)? more|dearer)|first[- ]of[- ]a[- ]kind (overruns?|costs? more))\b/g, () => ({})],
     ["nuc_csiro", /\b(csiro'?s (?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |an |a )?(?:extra cost|premium)( for being first)?|(?:with|plus|and) (?:the |a )?first[- ]of[- ]a[- ]kind (?:premium|costs?))\b/g, () => ({})],
     ["nuc_none", /\b(not built|no nuclear|without nuclear|nuclear ban|ban(ned)? nuclear|keep the ban)\b/g, () => ({})],
     ["nuc_built", /\b(build(ing)? nuclear|with nuclear|allow(ed|ing)? nuclear|nuclear (is |was |were )?(allowed|built|included|in the mix)|add(ing)? nuclear|lift(ing)? the (nuclear )?ban)\b/g, () => ({})],
@@ -186,11 +187,11 @@
     ["years", new RegExp(String.raw`\b${NUM} (?:more|extra) years\b`, "g"), (m) => ({ value: num(m[1]), more: true })],
     ["year", /\b(19\d\d|20\d\d)\b/g, (m) => ({ value: Number(m[1]) })],
     // "Cheap" or "expensive" with no figure: read only for nuclear, and always said back (TEXT.vague).
-    ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper|cheaply|low[- ]cost|inexpensive|affordable|(a |like a )?bargain)\b/g, () => ({ value: -1 })],
+    ["vague", /\b(cost(s|ing)? less( than expected)?|cheap|cheaper(?! than (?!expected|csiro))|cheaply|low[- ]cost|inexpensive|affordable|(a |like a )?bargain)\b/g, () => ({ value: -1 })],
     ["vague", /\b(cost(s|ing)? more( than expected)?)\b/g, () => ({ value: 1 })],
     ["level", /\b(high|higher|steep|steeper)\b/g, () => ({ value: 1 })],
     ["level", /\b(low|lower)\b/g, () => ({ value: -1 })],
-    ["vague", /\b(expensive|costly|dear|high[- ]cost|pricey)\b/g, () => ({ value: 1 })],
+    ["vague", /\b(expensive|costly|dear|dearer(?! than (?!expected|csiro))|costlier|pricier|high[- ]cost|pricey)\b/g, () => ({ value: 1 })],
     // A plain number after a slider's name ("carbon price 100", "nuclear at 9000"): each slider takes it only
     // in its own range (accepts).
     ["bare", new RegExp(String.raw`(?<![\w.,$])${NUM}${SCALE}(?![\w%.,])`, "g"), (m) => ({ value: scaled(num(m[1]), m[2]) })],
@@ -315,6 +316,19 @@
       return true;
     });
   }
+
+  const between = (m, tok) => (tok.start >= m.end ? tok.start - m.end : m.start >= tok.end ? m.start - tok.end : 0);
+  // "Only batteries get cheaper", "solar gets cheaper but wind doesn't": one of solar, wind and batteries asked for apart
+  // from the others, which share a slider. Said, with the nearest reading, never moved without a word.
+  const TECH = String.raw`(?:solar|wind|batter(?:y|ies)|storage)`, REST = String.raw`(?: (?:farms?|panels?|turbines?|power|pv|storage|costs?|prices?|and|or|${TECH}))*`;
+  const STILL = String.raw`(?:(?:costs?|is|are|all|both|just) )*(?:stays?|staying|remains?|remaining|kept|keeps?|holds?|held|unchanged|the same|as (?:they|it) (?:is|are)|don't change|doesn't change|not changed?)`;
+  const APART = [
+    String.raw`\b(?:only|just) (?:the )?${TECH}\b`,
+    String.raw`\b${TECH}${REST} (?:alone|only|on (?:its|their) own|by (?:itself|themselves))\b`,
+    String.raw`\b${TECH}${REST} ${STILL}\b`, String.raw`\b(?:keep|leave|hold)(?:s|ing)? (?:the )?${TECH}\b`,
+    String.raw`\b(?:but|while|whereas|though|yet|and)(?: the)? ${TECH}${REST} (?:${NOT}|does|do)(?= *(?:$|[,.;?!]| (?:change|move|and|but)\b))`,
+    String.raw`\b(?:but )?not(?: for| the)* ${TECH}\b`, String.raw`\b(?:except|apart from|other than)(?: for| the)* ${TECH}\b`,
+  ].map((x) => new RegExp(x));
 
   function read(text, C) {
     let t = normalise(text);
@@ -497,7 +511,10 @@
         const base = (C.D.gen[tech] || C.D.sto[tech]).capex, ren = C.D.levers.renewables[tech];
         set("renewables", (f * base) / Math.abs((f < 0 ? ren.low : ren.high) - base));
       }
-      if (r.changed.includes("renewables") && !(/renewable/.test(named) || (/solar/.test(named) && /wind/.test(named) && /batter|storage/.test(named))))
+      const ways = new Set(tokens.filter((tok) => ["vague", "end", "change"].includes(tok.kind)
+        && mentions.reduce((a, b) => (between(b, tok) < between(a, tok) ? b : a)).kind === "renewables").map((tok) => Math.sign(tok.value)));
+      if (r.changed.includes("renewables") && (ways.size > 1 || APART.some((re) => re.test(t)))) r.notes.push({ key: "renewables", text: TEXT.notApart });
+      else if (r.changed.includes("renewables") && !(/renewable/.test(named) || (/solar/.test(named) && /wind/.test(named) && /batter|storage/.test(named))))
         r.notes.push({ key: "renewables", text: TEXT.sharedSlider });
     }
 
