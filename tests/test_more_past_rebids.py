@@ -45,7 +45,7 @@ REVISIONS = {
     "2024-09": [
         rev("BATT1", "2024-09-05", "2024-09-04 11:30:00", None, periods=None), rev("BATT1", "2024-09-05", "2024-09-04 11:30:00", None, periods=None, dr="LOAD"),
         rev("BATT1", "2024-09-05", "2024-09-05 05:00:00", None, reason="0459 A price", periods=None, prices=[*PRICES[:9], 17500]),
-        rev("BATT1", "2024-09-05", "2024-09-05 05:00:00", None, reason="0459 A price", periods=None, dr="LOAD")]}
+        rev("BATT1", "2024-09-05", "2024-09-05 05:00:00", None, reason="0459 A price", periods=None, dr="LOAD", limit=None)]}
 UNITS = {"COAL1": ("NSW1", "GENERATOR", "BIGCOAL", "OLDCO"), "PUMP1": ("QLD1", "LOAD", "PUMPS", "OLDCO"), "WIND1": ("SA1", "GENERATOR", "BREEZY", "OLDCO"), "BATT1": ("SA1", "BIDIRECTIONAL", "BATT", "OLDCO")}
 
 
@@ -62,9 +62,11 @@ class Past(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.aemo, cls.site = r2.LocalBucket(os.path.join(cls.tmp.name, "aemo")), r2.LocalBucket(os.path.join(cls.tmp.name, "site"))
-        for m, rows in REVISIONS.items():
+        for m, rows in REVISIONS.items():   # from August 2024 the times lodged are text and the empty places numbers
+            late = {"FIRST_INTERVAL_CHANGED": "DOUBLE", "LAST_INTERVAL_CHANGED": "DOUBLE", "OFFERDATE": "VARCHAR"} if m > "2024-07" else {}
+            rows = [{**r, "OFFERDATE": r["OFFERDATE"].replace("-", "/") + ".000"} for r in rows] if late else rows
             cls.table(f"BIDREVISIONS/version=1/month={m}/month__bidgap.parquet", rows, {"SETTLEMENTDATE": "TIMESTAMP", "OFFERDATE": "TIMESTAMP", "FIRST_INTERVAL_CHANGED": "TIMESTAMP", "LAST_INTERVAL_CHANGED": "TIMESTAMP",
-                                                                                         "PERIODS": "BIGINT", "INTERVALS_CHANGED": "BIGINT", "MAXAVAIL_LARGEST_CHANGE_MW": "DOUBLE", "VERSIONNO": "BIGINT"})
+                                                                                         "PERIODS": "BIGINT", "INTERVALS_CHANGED": "BIGINT", "MAXAVAIL_LARGEST_CHANGE_MW": "DOUBLE", "VERSIONNO": "BIGINT", **late})
         # AEMO's final bids for one day, by its registration: the offer in force each 5 minutes.
         times = ["2015-06-09 11:00:00"] * 150 + ["2015-06-10 16:02:14"] * 25 + ["2015-06-10 18:31:00"] * 113
         when = lambda i: f"2015-06-1{(i * 5 + 240) // 1440} {(i * 5 + 240) // 60 % 24:02d}:{i * 5 % 60:02d}:00"  # noqa: E731
@@ -162,6 +164,60 @@ class Past(unittest.TestCase):
         # The final bids above name the second offer from 4:30 pm; it was lodged at 4:02 pm, in time for the 5 minutes from 4:05 pm.
         self.assertEqual((c["intervals"], c["same"], c["apart"], c["band_prices_same_pct"], c["units_not_here"]), (576, 571, {"COAL1 GEN": 5}, 100.0, []))
         self.assertEqual(self.site.list(""), before, "try writes nothing")
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_tool_on_past_days(self):
+        """The rebids tool on the files built above, with the index the morning job keeps, before and after it lists the past days too."""
+        site = os.path.join(self.tmp.name, "toolsite")
+        shutil.copytree(self.site.root, site)
+        b, new = r2.LocalBucket(site), self.day("nsw", DAY)
+        new.pop("note")
+        b.put_bytes("rebids/region/nsw/2026-12-22.json", json.dumps({**new, "trading_day": "2026-12-22"}, separators=(",", ":")).encode())
+        for k in ("index.json", "status.json"):
+            b.put_bytes(k, json.dumps({"latest_day": "2026-12-22", "regions": {}, "prices": {}}).encode())
+        js = r"""
+import { serveMcp } from "%s";
+import { readFileSync, existsSync } from "node:fs";
+const root = process.argv[1], listed = JSON.parse(process.argv[2]);
+const get = async (k) => { const t = k === "rebids/index.json" ? JSON.stringify({ trading_days: listed }) : existsSync(`${root}/${k}`) ? readFileSync(`${root}/${k}`, "utf8") : null; return t && { text: async () => t, json: async () => JSON.parse(t) }; };
+const call = async (name, args) => { const r = await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), { SITE: { get } }, Date.parse("2026-12-23T00:00:00Z")); return JSON.parse((await r.json()).result.content[0].text); };
+const out = { available: (await call("whats_available", {})).answer };
+for (const [k, a] of Object.entries({ unit: { unit: "coal1", date: "2015-06-10" }, all: { date: "2015-06-10" }, evening: { date: "2015-06-10", region: "NSW", from: "18:00", to: "03:59", category: "P" }, counts: { date: "2015-06-10", detail: "counts" },
+  battery: { unit: "BATT1", date: "2024-09-05" }, category: { date: "2024-09-05", category: "A" }, idle: { unit: "WIND1", date: "2024-09-05" }, nothing: { date: "2015-06-20" }, early: { date: "2009-06-30" }, gap: { date: "2026-12-05" }, gapend: { date: "2026-12-21" },
+  tomorrow: { date: "2026-12-23" }, newest: {}, newunit: { unit: "COAL1" }, beyond: { date: "2015-06-10", page: 2 } })) out[k] = await call("rebids", a);
+process.stdout.write(JSON.stringify(out));
+""" % (ROOT / "nemdata/src/mcp.js").as_uri()
+        for listed in (["2026-12-22"], ["2015-06-10", "2015-06-11", "2024-09-05", "2026-12-22"]):
+            r = subprocess.run(["node", "--input-type=module", "-e", js, site, json.dumps(listed)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            o = json.loads(r.stdout)
+            self.assertEqual(o["available"]["rebid_days"], {"first": "2009-07-01", "last": "2026-12-22", "missing": 21})
+            a = o["unit"]["answer"]
+            self.assertEqual((a["regions"], a["found"], a["units"]["COAL1"]["company"], a["units"]["COAL1"]["band_prices"]), (["New South Wales"], 4, "Old Name", {"GEN": PRICES}))
+            self.assertEqual(a["offers"][0], ["2015-06-09T11:00:00", "COAL1", "daily", None, None, {"GEN": [288, "04:05", "04:00", None]}])
+            self.assertEqual(a["offers"][1:3], [["2015-06-10T16:02:14", "COAL1", "rebid", "A", '1600 A forecast, "SA" price', {"GEN": [24, "16:05", "18:00", 0]}], ["2015-06-10T18:31:00", "COAL1", "rebid", "P", "1825 P tube leak", {"GEN": [114, "18:35", "04:00", -50.5]}, ["daily energy limit"]]])
+            self.assertEqual(a["offers"][3][5], {"GEN": [0]})
+            self.assertIn(past.NOTE_HALF_HOURS, o["unit"]["note"])
+            self.assertIn("over the whole day", o["unit"]["definitions"]["changed"])
+            self.assertNotIn("Ask for the unit", o["unit"]["definitions"]["changed"])
+            self.assertEqual((o["all"]["answer"]["found"], sorted(o["all"]["answer"]["units"])), (6, ["COAL1", "PUMP1", "WIND1"]))
+            self.assertEqual([x[0] for x in o["evening"]["answer"]["offers"]], ["2015-06-10T18:31:00", "2015-06-11T03:58:14"])
+            c = o["counts"]["answer"]
+            self.assertEqual((c["offers_in_all"], c["rebids_in_all"], c["units"][0]["by_category"]), (6, 3, {"A": 1, "P": 2}))
+            self.assertEqual([x[5] for x in o["battery"]["answer"]["offers"]], [{"GEN": None, "LOAD": None}] * 2, "not recorded: null, never nothing changed")
+            self.assertIn(past.NOTE_NONE, o["battery"]["note"])
+            self.assertEqual(o["category"]["answer"]["found"], 0)
+            self.assertIn(past.NOTE_CATEGORY, o["category"]["note"], "none found, and why")
+            self.assertEqual({k: o[k]["error"] for k in ("idle", "nothing", "early")}, {"idle": "WIND1 lodged no offers for the trading day of 2024-09-05.", "nothing": "No rebids on hand for the trading day of 2015-06-20.",
+                                                                                              "early": "Rebids are on hand from the trading day of 2009-07-01."})
+            for k in ("gap", "gapend"):
+                self.assertIn("from 2026-12-01 to 2026-12-21", o[k]["error"])
+            self.assertIn("The newest is 2026-12-22", o["tomorrow"]["error"])
+            self.assertIn("1 page", o["beyond"]["error"])
+            n = o["newest"]
+            self.assertEqual((n["answer"]["trading_day"], n["answer"]["found"]), ("2026-12-22", 4))
+            self.assertIn("Ask for the unit", n["definitions"]["changed"], "a new day's answer is as it was")
 
     def test_the_words(self):
         self.assertEqual(past.months_in(["2009-11..2010-02,2015-06"]), ["2009-11", "2009-12", "2010-01", "2010-02", "2015-06"])

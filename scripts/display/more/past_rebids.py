@@ -140,10 +140,12 @@ def load(con, files: list[str]) -> list[str]:
     have = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {_read(files)}").fetchall()]
     col = lambda c, as_: f'CAST("{c}" AS {as_})' if c in have else f"CAST(NULL AS {as_})"  # noqa: E731
     text = lambda c: f"nullif(trim({col(c, 'VARCHAR')}), '')"  # noqa: E731
+    # From August 2024 the record keeps the times lodged as text, and its places for what an offer changed, all empty, as numbers.
+    stamp = lambda c: f"CAST({col(c, 'VARCHAR')} AS TIMESTAMP)"  # noqa: E731
     con.execute(f"""CREATE OR REPLACE TEMP TABLE energy AS SELECT trim(DUID) AS DUID, coalesce({text('DIRECTION')}, 'GEN') AS dir, CAST(SETTLEMENTDATE AS DATE) AS day,
-            CAST(OFFERDATE AS TIMESTAMP) AS lodged, upper({text('ENTRYTYPE')}) AS kind, {text('REBID_CATEGORY')} AS category, {text('REBIDEXPLANATION')} AS reason,
-            {col('PERIODS', 'INTEGER')} AS periods, {col('INTERVALS_CHANGED', 'INTEGER')} AS n, {col('FIRST_INTERVAL_CHANGED', 'TIMESTAMP')} AS a,
-            {col('LAST_INTERVAL_CHANGED', 'TIMESTAMP')} AS b, {col('MAXAVAIL_LARGEST_CHANGE_MW', 'DOUBLE')} AS mx, {col('DAILYENERGYCONSTRAINT', 'DOUBLE')} AS daily_limit,
+            {stamp('OFFERDATE')} AS lodged, upper({text('ENTRYTYPE')}) AS kind, {text('REBID_CATEGORY')} AS category, {text('REBIDEXPLANATION')} AS reason,
+            {col('PERIODS', 'INTEGER')} AS periods, {col('INTERVALS_CHANGED', 'INTEGER')} AS n, {stamp('FIRST_INTERVAL_CHANGED')} AS a,
+            {stamp('LAST_INTERVAL_CHANGED')} AS b, {col('MAXAVAIL_LARGEST_CHANGE_MW', 'DOUBLE')} AS mx, coalesce({col('DAILYENERGYCONSTRAINT', 'DOUBLE')}, 0) AS daily_limit,
             [{', '.join(col(p, 'DOUBLE') for p in PRICES)}] AS prices
         FROM {_read(files)} WHERE trim(BIDTYPE) = 'ENERGY' AND OFFERDATE IS NOT NULL
         QUALIFY row_number() OVER (PARTITION BY trim(DUID), dir, day, lodged ORDER BY {col('VERSIONNO', 'BIGINT')} DESC NULLS LAST) = 1""")
