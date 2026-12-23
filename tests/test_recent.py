@@ -51,6 +51,16 @@ out.notices = await call("market_notices", {}); out.notices2 = await call("marke
 out.nfile = await get("live/notices/2026-12-22.json"); out.nerr = [(await call("market_notices", { from: "2026-12-01", to: "2026-12-10" })).error, (await call("market_notices", { page: 9 })).error];
 out.lfile = await get(`live/limits/${D}.json`); out.lim = await call("network_limits", {}); out.lim2 = await call("network_limits", { page: 2 }); out.hey = await call("network_limits", { constraint: "heywood", start: "07:55", end: "08:05" }); out.sum = await call("network_limits", { detail: "constraints" });
 out.lerr = [(await call("network_limits", { start: "10:00", end: "09:00" })).error, (await call("network_limits", { date: "2026-12-22" })).error];
+out.fcNone = (await call("price_forecast", {})).error;
+{
+  // AEMO's forecast made at 9:02 am: the half hour to 9:00 has gone; New South Wales has a blank, South Australia nothing at all.
+  const ends = ["2026-12-23T09:00", "2026-12-23T09:30", "2026-12-23T18:00", "2026-12-24T04:00"], one = (price) => ({ price, demand: [1, 2, 3, 4], net_imports: [0, -5, 5, 0], wind: [7, 8, 9, 10], solar: [0, 50, 20, 0] });
+  objects["_collect/forecast/latest.json"] = { made_at: "2026-12-23T09:02", ends, regions: { nsw: one([999, 80.5, 310.25, null]), qld: one([1, 2, 3, 4]), tas: one([1, 2, 3, 4]), vic: one([-900, -12.3, 45, 20]) }, links: {}, updated_at: "2026-12-22T23:08:00Z", file: "x" };
+  const real = Date.now; Date.now = () => real() + 60e3;   // past the 20 seconds an answer is kept in memory
+  out.fcFile = await get("live/forecast/vic.json"); out.fcGone = [(await get("live/forecast/sa.json")).status, (await get("live/forecast/nz.json")).status];
+  out.fcAll = await call("price_forecast", {}); out.fcVic = await call("price_forecast", { region: "Victoria" }); out.fcBad = (await call("price_forecast", { region: "WA" })).error;
+  Date.now = real;
+}
 out.err = [];
 for (const [n, a] of [["unit_output", {}], ["unit_output", { unit: "NOPE" }], ["unit_output", { unit: "OLD1" }], ["unit_output", { unit: "ER01", date: "2026-12-01" }], ["unit_output", { unit: "ER01", date: "2026-12-25" }], ["frequency_prices", { date: "2026-12-22" }], ["frequency_prices", { page: 4 }], ["unit_output", { unit: "ER01", date: "yesterday" }]]) out.err.push((await call(n, a)).error);
 process.stdout.write(JSON.stringify(out));
@@ -112,6 +122,21 @@ class Recent(unittest.TestCase):
         self.assertEqual(([d["region"] for d in self.r["fp3"]["answer"]["days"]], self.r["fp3"]["answer"]["next_page"]), (["Victoria"], None))
         self.assertEqual(self.r["fsa"]["answer"]["days"][0]["average"]["lower_regulation"], 9.5)
 
+    def test_the_price_forecast(self):
+        f = self.r["fcFile"]
+        self.assertEqual((f["status"], f["cache"], f["j"]["region"], f["j"]["made_at"], f["j"]["price"]), (200, "no-store", "VIC1", "2026-12-23T09:02", [-900, -12.3, 45, 20]))
+        self.assertEqual(self.r["fcGone"], [404, 404], "a region AEMO's run lacks, and no such region")
+        self.assertIn("isn't on hand right now", self.r["fcNone"])
+        a = self.r["fcAll"]["answer"]
+        self.assertEqual((a["made_at"], a["minutes_old"], a["from"], a["to"]), ("2026-12-23T09:02", 5, "2026-12-23T09:30", "2026-12-24T04:00"), "from the first half hour still to come")
+        self.assertEqual([len(r["half_hours"]) for r in a["regions"]], [3, 3, 0, 3, 3], "New South Wales, Queensland, none for South Australia, Tasmania, Victoria")
+        nsw = a["regions"][0]
+        self.assertEqual(nsw["half_hours"][-1], ["2026-12-24T04:00", None, 4, 0, 10, 0], "a blank is null, never zero")
+        self.assertEqual((nsw["highest"], nsw["lowest"]), ({"price": 310.25, "half_hour_ending": "2026-12-23T18:00"}, {"price": 80.5, "half_hour_ending": "2026-12-23T09:30"}))
+        self.assertEqual(self.r["fcVic"]["answer"]["regions"][0]["lowest"]["price"], -12.3, "not the half hour already gone")
+        self.assertEqual(self.r["fcAll"]["note"], "This is AEMO's forecast, not what happened, and not a prediction by this site.")
+        self.assertTrue(self.r["fcBad"])
+
     def test_network_limits(self):
         f = self.r["lfile"]["j"]
         self.assertEqual((f["constraints"][0], f["intervals"][0], f["intervals"][3][1], f["intervals"][109]), (["V::N_HEYWOOD", "Out= Nil, limit on the Heywood link", "Transient stability", "Trip of a line"], [[0, -20, 250.56, 250.56, 0]], [1, 0, 10, 13, 3], None),
@@ -144,7 +169,7 @@ class Recent(unittest.TestCase):
 
     def test_what_cant_be_answered_says_why(self):
         e = self.r["err"]
-        for got, want in zip(e, ("Give a unit code", 'no unit with the code "NOPE"', 'no unit with the code "OLD1"', "go back to 2026-12-22", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
+        for got, want in zip(e, ("Give a unit code", 'no unit with the code "NOPE"', 'no unit with the code "OLD1"', "No readings on hand for 2026-12-01", "hasn't happened yet", "No frequency service prices on hand", "ask for page 1 to 3", "YYYY-MM-DD")):
             self.assertIn(want, got)
 
 

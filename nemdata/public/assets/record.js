@@ -47,7 +47,7 @@
   function frame(svg, top, unit, fmt, fixed) {
     svg.textContent = "";
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, H = small ? 260 : 300, L = small ? 46 : 58, R = 12, T = 26, B = H - 34;
+    const small = W < 600, H = small ? 260 : 300, L = small ? 58 : 60, R = small ? 30 : 12, T = 26, B = H - 34;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const yt = fixed || ticks(top, 5), y = (v) => B - (v * (B - T)) / yt[yt.length - 1];
     el("text", { x: 0, y: T - 12, class: "axis" }, svg).textContent = unit;
@@ -83,7 +83,7 @@
           height: Math.max(0.5, f.y(base) - f.y(base + v)).toFixed(1), fill: COLOUR[k] }, svg);
         base += v;
       }
-      if (!f.small || i % 2 === 0 || i === ys.length - 1) {
+      if (!f.small || (ys.length - 1 - i) % 2 === 0) {   // on a phone every second year, the latest always
         el("text", { x: (x + bw / 2).toFixed(1), y: f.B + 20, class: "tick", "text-anchor": "middle" }, svg).textContent = f.small ? `’${yr.slice(2)}` : yr;
       }
     });
@@ -151,7 +151,7 @@
         "stroke-linejoin": "round", ...(KINDS.find(([g]) => g === k)[3] ? { "stroke-dasharray": "6 4" } : {}) }, svg);
     }
     ps.forEach((p, i) => {
-      if (i % Math.ceil(ps.length / (f.small ? 4 : 8)) === 0 || i === ps.length - 1) {
+      if ((ps.length - 1 - i) % Math.ceil(ps.length / (f.small ? 4 : 8)) === 0) {
         el("text", { x: x(i).toFixed(1), y: f.B + 20, class: "tick", "text-anchor": "middle" }, svg).textContent = p;
       }
     });
@@ -161,8 +161,10 @@
     key.textContent = "";
     LINES.filter((k) => ps.some((p) => by[p][k])).forEach((k) => key.appendChild(keyItem(k, true)));
     $("run-summary").textContent = `Capacity factor of each kind of plant, ${period === "fy" ? "financial" : "calendar"} years ${ps[0]} to ${ps[ps.length - 1]}: `
-      + LINES.filter((k) => by[ps[ps.length - 1]][k]).map((k) => `${LABEL[k].toLowerCase()} ${num(by[ps[0]][k] && by[ps[0]][k].capacity_factor_pct)}% then `
-        + `${num(by[ps[ps.length - 1]][k].capacity_factor_pct)}%`).join("; ") + ".";
+      + LINES.filter((k) => by[ps[ps.length - 1]][k]).map((k) => {
+        const first = by[ps[0]][k] && by[ps[0]][k].capacity_factor_pct, last = `${num(by[ps[ps.length - 1]][k].capacity_factor_pct)}%`;
+        return `${LABEL[k].toLowerCase()} ${first == null ? `${last} in ${ps[ps.length - 1]}` : `${num(first)}% then ${last}`}`;
+      }).join("; ") + ".";
     const t = $("run-t");
     t.max = String(ps.length - 1); t.value = String(ps.indexOf(runAt)); t.setAttribute("aria-valuetext", runAt);
     $("run-caption").textContent = period === "fy" ? `Financial year ${runAt}` : runAt;

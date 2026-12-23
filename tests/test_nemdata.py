@@ -155,7 +155,7 @@ class Pages(unittest.TestCase):
         site_css = (ROOT / "site" / "assets" / "style.css").read_text(encoding="utf-8")
         row = re.search(r"@media \(min-width: 1180px\) and \(max-width: 1499px\) \{.*?\n\}", css, re.S)[0]
         self.assertIn(row, site_css)
-        self.assertIn("min-width: 66px; min-height: 44px;", row)
+        self.assertIn("min-height: 44px; padding: 0 9px;", row)
         self.assertIn(".menu-js .site-nav.open a { display: block; min-height: 44px;", css, "links a thumb can hit")
         self.assertIn(".menu-button { display: none; align-items: center; gap: 10px; min-height: 44px;", css)
 
@@ -339,7 +339,7 @@ process.stdout.write(JSON.stringify([
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 21, "the twenty-one tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 34, "the thirty-four tools, a line each")
         for words in ("Changes that can break an older client", "hours_towards_to", "hours_VIC1_to_SA1", "the same rows as <code>power_flows</code>"):
             self.assertIn(words, dev, "renamed fields and changed shapes, for anyone with an older client")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
@@ -418,6 +418,10 @@ process.stdout.write(JSON.stringify([
         self.assertEqual(html.count('class="legend linekey"'), 2, "a one-line key for the lines on both charts")
         for name in ("daychart.js", "day.js", "now.js"):
             js = (PUBLIC / "assets" / name).read_text(encoding="utf-8")
+            if name == "now.js":   # the bars on the cards name the part pointed at or tapped (barTip); the chart under them doesn't
+                js, tip = js.split("  function barTip(")[0] + js.split("  document.addEventListener(\"pointerdown\"")[1], js.split("  function barTip(")[1]
+                for part in ('bar.addEventListener("pointermove", show);', 'bar.addEventListener("pointerdown", show);', 'if (e.pointerType === "mouse") hideTips();'):
+                    self.assertIn(part, tip)
             for word in ("pointermove", "mousemove", "mouseover", "onpointer", "svg.onclick"):
                 self.assertNotIn(word, js, f"{name}: no hover")
         day = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")

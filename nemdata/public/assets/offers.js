@@ -82,7 +82,7 @@
   function bars(svg, cols, labels, mark, blank = () => false) {
     svg.textContent = "";
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, H = small ? 260 : 300, L = small ? 52 : 64, R = 10, T = 26, B = H - 34;
+    const small = W < 600, H = small ? 260 : 300, L = small ? 62 : 66, R = 10, T = 26, B = H - 34;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const n = cols.length, bw = (W - L - R) / n;
     const yt = ticks(Math.max(1, ...cols.map(sum)), 5), top = yt[yt.length - 1];

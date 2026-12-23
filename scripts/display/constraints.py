@@ -9,7 +9,8 @@ only. GENCONDATA holds each constraint's description, the kind of limit and AEMO
   constraints/<YYYY-MM-DD>.json   one market day (midnight to midnight, NEM time)
     constraints: [[id, description, limit type, reason], ...]
     intervals:   288 lists of [index in constraints, marginal value, limit, dispatched, violated by], for each binding or
-                 violated constraint, the largest marginal value first (trailing nulls and zeros dropped)
+                 violated constraint, the largest marginal value first. The last is left out where nothing was violated, and
+                 dispatched too where AEMO's records don't have it
 
   constraints/words.json          each constraint that has bound in the months built so far: [description, limit type, reason], for
                                   the ones the data site's collectors read minutes after each interval (nemdata/src/recent.js)
@@ -107,8 +108,10 @@ def day_docs(con) -> dict[date, dict]:
             index[day][key] = len(d["constraints"])
             d["constraints"].append([cid, *words])
         row = [index[day][key], r2(mv), r2(rhs), r2(lhs), r2(vio)]
-        while len(row) > 3 and not row[-1]:
+        if not row[4]:
             row.pop()
+            if row[3] is None:
+                row.pop()
         i = round((t - datetime.combine(day, datetime.min.time())).total_seconds() / 300) - 1
         d["intervals"][i].append(row)
     return out

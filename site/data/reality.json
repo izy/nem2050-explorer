@@ -108,7 +108,7 @@
    "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "Real-world figures would raise the cost",
    "record": "The core network of NSW's first renewable energy zone with a contract price, Central-West Orana, cost about 2.1 times CSIRO's figure for that region, like for like, in 2026 money (CSIRO's model uses AEMO's 2024-25 costs unchanged). The builders' latest figure for the VNI West line is 19% above the one CSIRO uses.",
    "sources": [
     {
@@ -293,7 +293,7 @@
    "note": null,
    "verdict": "looks_higher",
    "verdict_label": "Makes the cost look higher than the record suggests",
-   "arrow": "Going by the record would lower the cost",
+   "arrow": "Real-world figures would lower the cost",
    "record": "The regulator lets the NSW transmission company earn 5.88% a year before inflation; CSIRO charges new lines 7% a year after inflation. There is no public record of what investors in power stations pay.",
    "sources": [
     {
@@ -372,7 +372,7 @@
    "note": null,
    "verdict": "looks_higher",
    "verdict_label": "Makes the cost look higher than the record suggests",
-   "arrow": "Going by the record would lower the cost",
+   "arrow": "Real-world figures would lower the cost",
    "record": "Coal and gas plants usually close after 36 to 40 years, and Liddell ran 52. Most US nuclear plants are licensed for 60 years, some for 80. CSIRO pays these plants off over 25 to 30 years, and pumped hydro over 40.",
    "sources": [
     {
@@ -459,8 +459,8 @@
    "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
-   "record": "By the Clean Energy Council's counts, wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. AEMO's records, which count each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 922 MW MacIntyre farm). The Council's own page describes 2025's 5.9 GW both ways: its main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar. We use the key findings' 1.4 GW for wind. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average (1.7 GW by AEMO's records), against 0.9 GW.",
+   "arrow": "Real-world figures would raise the cost",
+   "record": "By the Clean Energy Council's counts, wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. AEMO's records, which count each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 923 MW MacIntyre farm). The Council's own page describes 2025's 5.9 GW both ways: its main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar. We use the key findings' 1.4 GW for wind. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average (1.6 GW by AEMO's records), against 0.9 GW.",
    "sources": [
     {
      "name": "Clean Energy Council, announcement of Clean Energy Australia 2026",
@@ -829,7 +829,7 @@
    "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "Real-world figures would raise the cost",
    "record": "In 2024, wind farms lost about 1% and solar farms about 4.5% of their output to network limits, mostly in western NSW and north-west Victoria. CSIRO's model has no limits inside its 15 regions; taking that output off its farms adds 0.8 to 0.9%.",
    "sources": [
     {
@@ -867,7 +867,7 @@
    "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "Real-world figures would raise the cost",
    "record": "Gas contracts have been about $12 to $15 a gigajoule since 2022-23 (about $12 to $17 in 2026 money), in line with CSIRO's $13.39. But gas hasn't been unlimited: in 2022 it reached $55 in Victoria (about $65 in 2026 money), and in June the electricity market was suspended.",
    "sources": [
     {
@@ -925,7 +925,7 @@
    "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
-   "arrow": "Going by the record would raise the cost",
+   "arrow": "Real-world figures would raise the cost",
    "record": "Since October 2021 the grid has been run in five-minute steps; CSIRO's model looks at two-hour steps. Hourly steps, the finest our computer can solve, add 0.5%.",
    "sources": [
     {

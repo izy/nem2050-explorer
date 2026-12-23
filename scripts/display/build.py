@@ -113,13 +113,14 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|summary/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
                        r"|summary/link/[a-z0-9][a-z0-9-]{0,40}/\d{4}\.json"
+                       r"|summary/used/\d{4}\.json"
                        r"|summary/(?:spikes|revenue)/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"
                        r"|constraints/\d{4}-\d{2}-\d{2}\.json|constraints/words\.json"
                        r"|summary/emissions/(?:nsw|qld|sa|tas|vic)/\d{4}\.json|emissions/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|monthly/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|price/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
-                       r"|live/(?:now|status|units|off)\.json"
+                       r"|live/(?:now|status|units|off)\.json|live/forecast/(?:nsw|qld|sa|tas|vic)\.json"
                        r"|live/day/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/link/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}-\d{2}\.json"
                        r"|live/units/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|live/frequency/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|live/notices/\d{4}-\d{2}-\d{2}\.json|live/limits/\d{4}-\d{2}-\d{2}\.json"  # put together as asked for (nemdata/src/recent.js)
@@ -134,6 +135,9 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|img/day/latest\.png|img/setters/(?:latest|\d{4}-\d{2})\.png"
                        r"|ask/(?:region/(?:nsw|qld|sa|tas|vic)|link/[a-z0-9][a-z0-9-]{0,40}|stations)/\d{4}\.json|ask/(?:fleet|index)\.json"
                        r"|audit/(?:latest|\d{4}-\d{2}-\d{2})\.json"
+                       r"|records/(?:nsw|qld|sa|tas|vic)\.json|curtailed/(?:nsw|qld|sa|tas|vic)/\d{4}(?:-\d{2})?\.json|dollars/cpi\.json|weather/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"  # scripts/display/more/
+                       r"|forecasts/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json|projects/nem\.json|frequency/(?:nsw|qld|sa|tas|vic)/\d{4}(?:-\d{2})?\.json"
+                       r"|units/output/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|units/output/month/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
                        r"|index\.json|status\.json|version\.json)$")
 # The collectors' own files (nemdata/src/collect.js), written by the data site's Worker beside the builds' and served to no
 # one: the data route refuses a name that starts with an underscore.

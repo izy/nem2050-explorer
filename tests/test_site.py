@@ -224,7 +224,7 @@ class WhatMattersMost(unittest.TestCase):
         section = self.html[self.html.index('<section id="assumptions"'):self.html.index('<section id="start"')]
         self.assertIn('id="cards"', section)
         self.assertIn('id="matters"', section)  # old links to #matters still land here
-        self.assertIn("what has actually happened", section)  # "the record" explained once, in plain words
+        self.assertIn("what has really happened", section)  # "the record" explained once, in plain words
         for jargon in ("at the record", "across the record's range", "GenCost's own range", "on top of first plants"):
             self.assertNotIn(jargon, self.html + self.app)
 
@@ -505,7 +505,7 @@ class Page(unittest.TestCase):
         # every other request back to the static files through the ASSETS binding.
         self.assertEqual(cfg.get("main"), "worker/index.js")
         self.assertEqual(cfg["assets"].get("binding"), "ASSETS")
-        self.assertEqual(cfg.get("triggers", {}).get("crons"), ["31 18 * * *", "8 19 * * *", "41 20 * * *", "17 23 * * *", "47 */2 * * *", "4-59/10 * * * *"])
+        self.assertEqual(cfg.get("triggers", {}).get("crons"), ["31 18 * * *", "8 19 * * *", "41 20 * * *", "21 21 * * *", "17 23 * * *", "47 */2 * * *", "4-59/10 * * * *"])
         self.assertIn("env.ASSETS.fetch(request)", (ROOT / "worker" / "index.js").read_text())
 
 

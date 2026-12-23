@@ -176,7 +176,7 @@ for (const r of ["nsw", "qld", "sa", "tas", "vic"]) {
   for (let d = 1; d <= 30; d += 1) f.days[`2026-11-${String(d).padStart(2, "0")}`] ||= [[], ...arr(287, () => null)];
 }
 objects["setters/units/tas/2026-11.json"].days["2026-11-30"] = arr(288, () => null);   // a day with nothing in it
-objects["bids/stack/sa/2026-12-18.json"] = { ...objects["bids/stack/sa/2026-12-17.json"], date: "2026-12-18" };
+objects["bids/stack/sa/2026-12-16.json"] = { ...objects["bids/stack/sa/2026-12-17.json"], date: "2026-12-16" };
 let reads = 0;
 const SITE = { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
 // Cloudflare's edge cache, as a map; and the usage counter, as a list of data points.
@@ -264,7 +264,7 @@ out.calls = {
   stack_fuel: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:10", group_by: "fuel" }),
   stack_steps: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "16:05", group_by: "fuel_and_price_step" }),
   stack_day: await call("bid_stack", { region: "sa", date: "2026-12-17" }),
-  stack_nosetters: await call("bid_stack", { region: "sa", date: "2026-12-18", start: "16:00", end: "16:05" }),
+  stack_nosetters: await call("bid_stack", { region: "sa", date: "2026-12-16", start: "16:00", end: "16:05" }),
   search_region: await call("search", { region: "sa" }),
   search_fuel: await call("search", { fuel: "wind" }),
   flows: await call("power_flows", { link: "V-SA", date: "2026-12-17" }),
@@ -290,7 +290,7 @@ out.calls = {
 };
 out.timingCold = (await rpc({ jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
 out.timingWarm = (await rpc({ jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "who_set_the_price", arguments: { month: "2026-11", region: "all" } } })).timing;
-out.stackErrors = { page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 13 }),
+out.stackErrors = { early: await call("bid_stack", { region: "sa", date: "2026-12-18" }), earlyUnit: await call("unit_bids", { unit: "hpr1", date: "2026-12-18" }), page: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "16:00", end: "18:00", page: 13 }),
   order: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "18:00", end: "16:00" }),
   time: await call("bid_stack", { region: "sa", date: "2026-12-17", start: "4pm" }),
   missing: await call("bid_stack", { region: "nsw", date: "2026-12-17" }),
@@ -460,7 +460,8 @@ class Mcp(unittest.TestCase):
     def test_eight_read_only_tools(self):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_revenue", "emissions", "power_flows", "interconnector_flows", "search", "unit_bids",
-                                                       "unit_output", "frequency_prices", "network_limits", "market_notices", "rebids", "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built"])
+                                                       "unit_output", "frequency_prices", "network_limits", "price_forecast", "market_notices", "rebids", "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built",
+                                                       "records", "price_spike_detail", "emissions_of_power_used", "curtailment", "fuel_types", "batteries", "bid_changes", "model_2050", "prices_in_todays_dollars", "projects_and_closures", "temperature", "forecast_record"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -901,6 +902,8 @@ class Mcp(unittest.TestCase):
         self.assertIn("No bid stack yet for 2022-06-13", e["gap"])
         self.assertIn("being rebuilt from AEMO's record of every bid and rebid", e["gap"])
         self.assertTrue(all(v["isError"] for v in self.r["stackErrors"].values()))
+        for k in ("early", "earlyUnit"):   # a day only partly in isn't given as if it were whole
+            self.assertIn("The final bids for 2026-12-18 aren't all in yet: the newest whole day is 2026-12-17.", e[k])
 
     def test_a_units_bids(self):
         b = self.c["bids"]["answer"]

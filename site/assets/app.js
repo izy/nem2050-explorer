@@ -216,12 +216,11 @@ function realWorld(data, id) {
 }
 function bodyVerdict(v, id) {
   const p = el("p", { class: "rw-body" });
-  p.append(el("span", { class: "rw-k" }, "Against the real world"), el("span", { class: "rc-badge" }, v.card.verdict_label));
-  if (v.card.arrow) {
-    const ar = el("span", { class: "rc-arrow" });
-    ar.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, RW_ARROW[v.card.verdict]), document.createTextNode(` ${v.card.arrow}.`));
-    p.append(ar);
-  }
+  // One line: which way real-world figures would move the cost, or the verdict where there's no direction to show.
+  const says = el("span", { class: "rc-badge" });
+  if (v.card.arrow) says.append(el("span", { class: "rc-arrow-mark", "aria-hidden": "true" }, RW_ARROW[v.card.verdict]), document.createTextNode(` ${v.card.arrow}`));
+  else says.textContent = v.card.verdict_label;
+  p.append(el("span", { class: "rw-k" }, "Against the real world"), says);
   p.append(el("a", { href: `reality-check.html#rc-${id}` }, "See the record"));
   return p;
 }
@@ -362,7 +361,7 @@ function drawCards(data) {
       body.append(more);
       card.append(outer);
       box.append(card);
-      tableRows.push([a.short_title || a.title, rc ? rc.size_text : "", r.checked.length ? `${pctText(t.lo)} to ${pctText(t.hi)}` : CONF[r.status].toLowerCase(),
+      tableRows.push([a.short_title || a.title, rc ? rc.size_text : "", r.checked.length ? (pctText(t.lo) === pctText(t.hi) ? pctText(t.lo) : `${pctText(t.lo)} to ${pctText(t.hi)}`) : CONF[r.status].toLowerCase(),
         t.unlike.length ? t.unlike.map(pctText).join(", ") : ""]);
     });
   });
@@ -431,8 +430,8 @@ function caseDetails(box, c, groups) {
     });
     box.append(el("p", { class: "mixline" }, words.length ? `Share of electricity: ${words.join(", ")}.` : "The mix barely moves."));
     if (words.length) {
-      const W = 360, L = 60, bh = 12;
-      const s = svg("svg", { viewBox: `0 0 ${W} ${bh * 2 + 6}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
+      const W = 360, L = 72, bh = 12;
+      const s = svg("svg", { viewBox: `0 -4 ${W} ${bh * 2 + 14}`, class: "minimix", role: "img", "aria-label": "Mix before and after" });
       s.append(svg("text", { x: 0, y: bh - 1, class: "mm-label" }, c.on_top_of ? "Before" : "CSIRO"), svg("text", { x: 0, y: bh * 2 + 5, class: "mm-label" }, "Changed"));
       mixBar(s, c.base_mix_share_pct, groups, L, 0, W - L, bh, { name: "before" });
       mixBar(s, c.mix_share_pct, groups, L, bh + 6, W - L, bh, { name: "after" });
@@ -557,7 +556,7 @@ function openFromHash() {
 function drawCurve(fig, data) {
   const pts = data.curve.points;
   const sc = data.scenarios;
-  const W = width(fig), H = Math.round(Math.min(340, Math.max(240, W * 0.62))), L = 44, R = 12, T = 22, B = 40;
+  const W = width(fig), H = Math.round(Math.min(340, Math.max(240, W * 0.62))), L = 54, R = 22, T = 34, B = 46;
   const ys = sc.map((s) => s.average_cost).concat(pts.map((p) => p[1]));
   const yMin = Math.floor((Math.min(...ys) - 4) / 10) * 10, yMax = Math.ceil((Math.max(...ys) + 2) / 10) * 10;
   const sx = (v) => L + v / 100 * (W - L - R);
@@ -572,12 +571,12 @@ function drawCurve(fig, data) {
   }
   for (let v = 0; v <= 100; v += W < 520 ? 25 : 10) {
     const g = svg("g", { class: "tick" });
-    g.append(svg("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle" }, `${v}%`));
+    g.append(svg("text", { x: sx(v), y: H - B + 20, "text-anchor": "middle" }, `${v}%`));
     s.append(g);
   }
   s.append(svg("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "axis" }));
   s.append(svg("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "secondary" }, "Renewable share"));
-  s.append(svg("text", { x: 0, y: 12, class: "secondary" }, "Cost per MWh"));
+  s.append(svg("text", { x: 0, y: 15, class: "secondary" }, "Cost per MWh"));
   const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
   s.append(svg("path", { d, fill: "none", stroke: cssVar("--text-secondary"), "stroke-width": 2, "stroke-dasharray": "5 4" }));
   const base = data.base;
@@ -624,13 +623,13 @@ function drawMixes(fig, data) {
   const W = width(fig), labelW = 42, costW = 56, rowH = 20, gap = 4, T = 22;
   const H = T + sc.length * (rowH + gap);
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Generation mix of each of CSIRO's thirteen mixes" });
-  s.append(svg("text", { x: 0, y: 12, class: "secondary" }, "Renewable"));
-  s.append(svg("text", { x: W, y: 12, class: "secondary", "text-anchor": "end" }, "Cost"));
+  s.append(svg("text", { x: 0, y: 15, class: "secondary" }, "Renewable"));
+  s.append(svg("text", { x: W, y: 15, class: "secondary", "text-anchor": "end" }, "Cost"));
   sc.forEach((p, i) => {
     const y = T + i * (rowH + gap), isBase = p.id === data.base.id;
-    s.append(svg("text", { x: 0, y: y + rowH / 2 + 4, "font-weight": isBase ? 700 : 400, class: isBase ? "" : "secondary" }, `${p.renewable_share}%`));
+    s.append(svg("text", { x: 0, y: y + rowH / 2 + 4, "font-weight": isBase ? 600 : 400, class: isBase ? "" : "secondary" }, `${p.renewable_share}%`));
     mixBar(s, p.mix_gwh, groups, labelW, y, W - labelW - costW, rowH, { name: mixName(p) });
-    s.append(svg("text", { x: W, y: y + rowH / 2 + 4, "text-anchor": "end", "font-weight": isBase ? 700 : 400, class: isBase ? "" : "secondary" }, `$${fmt(p.average_cost, 0)}`));
+    s.append(svg("text", { x: W, y: y + rowH / 2 + 4, "text-anchor": "end", "font-weight": isBase ? 600 : 400, class: isBase ? "" : "secondary" }, `$${fmt(p.average_cost, 0)}`));
     if (isBase) s.append(svg("rect", { x: labelW - 3, y: y - 2, width: W - labelW - costW + 6, height: rowH + 4, fill: "none", stroke: cssVar("--brand"), "stroke-width": 1.5, rx: 4 }));
   });
   fig.append(s);
