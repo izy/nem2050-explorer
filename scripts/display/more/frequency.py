@@ -1,7 +1,7 @@
 """The prices of the ten frequency services in each region, every 5 minutes from July 2009, for the MCP server's frequency_prices tool.
 
 AEMO's dispatch prices (DISPATCHPRICE) hold a price for each service as well as for energy: raise and lower, each 6 second,
-60 second, 5 minute and regulation, and 1 second since that market began in October 2023. The rows are chosen as for the energy
+60 second, 5 minute and regulation, and 1 second from August 2024 (that market began in October 2023). The rows are chosen as for the energy
 price (scripts/display/build.py): AEMO's pricing run (INTERVENTION 0) and the newest copy of a row. The early copy of a day
 from AEMO's next-morning report has no prices for the services, so it isn't read: a day waits for AEMO's full record.
 
@@ -33,7 +33,7 @@ ONE_SECOND_FROM = date(2023, 10, 9)   # the 1 second services' first day: a figu
 SOURCE = "AEMO NEMWEB: DISPATCHPRICE (regional prices of the frequency services)"
 UNITS = "$/MW for an hour of the service, each 5 minutes"
 METHOD = ("Each region's price for each frequency service as AEMO's dispatch set it, from its pricing run. null: AEMO's records have no price. "
-          "The 1 second services began on 9 October 2023. Averages are plain averages of the 5-minute prices held.")
+          "The 1 second services began on 9 October 2023, and AEMO's monthly records have their prices from August 2024. Averages are plain averages of the 5-minute prices held.")
 
 
 def rows_sql(root: str, m: str) -> str:
