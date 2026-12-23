@@ -1634,14 +1634,14 @@
      "annual_change_m": 1085.0,
      "annual_change_pct": 3.373,
      "average_cost_from_published": 131.7,
-     "base_emissions_mt": 55.56,
+     "base_emissions_mt": 55.55,
      "base_mix_share_pct": {
       "Coal": 17.58,
-      "Gas": 9.78,
-      "Hydro": 6.29,
+      "Gas": 9.79,
+      "Hydro": 6.3,
       "Hydrogen": 0.0,
       "Nuclear": 0.0,
-      "Solar": 15.67,
+      "Solar": 15.66,
       "Wind": 50.67
      },
      "case": "low",
@@ -1667,7 +1667,7 @@
      },
      "confidence": "checked",
      "effect_per_mwh": 4.3,
-     "emissions_mt": 55.89,
+     "emissions_mt": 55.88,
      "intent": {
       "expected_cost": "either",
       "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium: each at its own technology's cost plus connection."
@@ -1693,43 +1693,28 @@
       [
        "Gas",
        -1.5
-      ],
-      [
-       "Hydro",
-       0.1
       ]
      ],
      "mix_share_pct": {
       "Coal": 19.18,
-      "Gas": 8.32,
-      "Hydro": 6.37,
+      "Gas": 8.33,
+      "Hydro": 6.35,
       "Hydrogen": 0.0,
       "Nuclear": 7.46,
       "Solar": 13.07,
       "Wind": 45.61
      },
      "record": {
-      "gpu_run_id": "49208176952",
-      "nuc_annual_cost_rel_diff": -1.46e-05,
-      "nuc_sample": "own",
-      "nuc_sample_case": "high",
-      "summary": "Ren70 C01 low cuOpt pdlp 1E-7 warm from 49202623366: Optimal, build 161.43 s (cached), solve 57.82 s, total 280.28 s, feasible true, US$ 0.079"
+      "answer": "nuc",
+      "hourly_balance_worst_mw": 7.2e-05,
+      "nuc_run_id": "51228983912",
+      "summary": "NUC answer: Optimal"
      },
-     "restated": {
-      "annual_cost_musd": 107.163,
-      "average_cost_per_mwh": 0.4249,
-      "first_plants_per_kw": {
-       "NucLarge|CNSW": 9708.0,
-       "NucLarge|SEV": 9684.0,
-       "NucSMR|CSA": 12074.0
-      },
-      "why": "The first nuclear plants' costs were corrected after this run. They are always built, so only the total changes."
-     },
-     "run": "data/results/trial-1/results.json#C01/low",
+     "run": "data/results/batch-review-fixes/results.json#C01/low",
      "short": "Built, no extra cost for being first",
      "trace": {
-      "model_version": "c06f9981f1b88c022ab501f3cedf95636fc39b8f",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "4b67380e493ab68a821ce5005bc3c4553ce3b85b",
+      "test_file_version": "9c739863e8dd69c4305fef6e2424fe2dcaed3200",
       "test_id": "C01/low"
      }
     },
@@ -2334,7 +2319,7 @@
     },
     {
      "annual_change_m": 4508.0,
-     "annual_change_pct": 14.02,
+     "annual_change_pct": 14.021,
      "average_cost_from_published": 145.26,
      "base_emissions_mt": 55.55,
      "base_mix_share_pct": {
@@ -2418,24 +2403,14 @@
      "record": {
       "answer": "nuc",
       "hourly_balance_worst_mw": 2.2e-05,
-      "nuc_run_id": "49428352244",
+      "nuc_run_id": "51228983912",
       "summary": "NUC answer: Optimal"
      },
-     "restated": {
-      "annual_cost_musd": -5706.571,
-      "average_cost_per_mwh": -22.6262,
-      "first_plants_per_kw": {
-       "NucLarge|CNSW": 24102.0,
-       "NucLarge|SEV": 24078.0,
-       "NucSMR|CSA": 12074.0
-      },
-      "why": "The first nuclear plants' costs were corrected after this run. They are always built, so only the total changes."
-     },
-     "run": "data/results/batch-def/results.json#C02/high",
+     "run": "data/results/batch-review-fixes/results.json#C02/high",
      "short": "Every large plant $24,000/kW, small one at CSIRO's cost",
      "trace": {
-      "model_version": "b3abf6d366e8fbb903b87734535b78af3ab5ca04",
-      "test_file_version": "3c82a2d4e1e4e66e83c367c73bec546387aa3e6d",
+      "model_version": "4b67380e493ab68a821ce5005bc3c4553ce3b85b",
+      "test_file_version": "9c739863e8dd69c4305fef6e2424fe2dcaed3200",
       "test_id": "C02/high"
      }
     },
@@ -8251,9 +8226,22 @@
   "change_pct": 1.72,
   "run": "data/results/batch-combined-net/results.json#C11/real_world_2011",
   "status": "worked_out",
-  "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011, so CSIRO's chosen year is the dearest in the record.",
+  "weather": "The weather is shown on its own and never added in: every other year on record, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011, so CSIRO's chosen year is the dearest in the record. With the real-world figures swapped in as well, it's $126.0 per MWh in 2012's weather, the middle of the 15 years on record, and $121.2 per MWh in 2019's, the cheapest.",
   "why": "Dearer transmission (+5.6% on its own) is almost entirely offset by paying for it at 4% a year (−2.9%) and by plants lasting as long as they actually do (−2.0%). Holding wind to its recent pace (+1.5%), gas power to its 2022 level (+0.8%) and output lost to network limits inside regions (+0.9%) push the cost up on their own. Together the changes interact, and move the cost by +1.7%, less than their separate effects add up to.",
-  "years": {}
+  "years": {
+   "2012": {
+    "average_cost": 126.05,
+    "case": "C11:real_world_2012",
+    "change_pct": -1.063,
+    "run": "data/results/batch-review-fixes/results.json#C11/real_world_2012"
+   },
+   "2019": {
+    "average_cost": 121.24,
+    "case": "C11:real_world_2019",
+    "change_pct": -4.839,
+    "run": "data/results/batch-review-fixes/results.json#C11/real_world_2019"
+   }
+  }
  },
  "curve": {
   "accuracy": {
@@ -8798,6 +8786,15 @@
    "Solar": 0.008,
    "Wind": 0.021
   },
+  "data/results/batch-review-fixes/results.json": {
+   "Coal": 0.007,
+   "Gas": 0.008,
+   "Hydro": 0.03,
+   "Hydrogen": 0.0,
+   "Nuclear": 0.001,
+   "Solar": 0.008,
+   "Wind": 0.021
+  },
   "data/results/c07-inertia/results.json": {
    "Coal": 0.007,
    "Gas": 0.008,
@@ -9090,14 +9087,14 @@
     "years": {
      "2012": {
       "case": "C11:real_world_2012",
-      "result": null
+      "result": "data/results/batch-review-fixes/results.json"
      },
      "2019": {
       "case": "C11:real_world_2019",
-      "result": null
+      "result": "data/results/batch-review-fixes/results.json"
      }
     },
-    "years_words": "With the same figures, {middle} in {middle_year}'s weather, the middle of the 15 years on record, and {low} in {low_year}'s, the cheapest."
+    "years_words": "With the real-world figures swapped in as well, it's {middle} in {middle_year}'s weather, the middle of the 15 years on record, and {low} in {low_year}'s, the cheapest."
    }
   }
  }
