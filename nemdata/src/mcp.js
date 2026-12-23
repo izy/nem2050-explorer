@@ -2514,7 +2514,8 @@ export function onlyPresent(defs, answer) {
 addTools({ tool, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION_IDS, REGION_ARG, DETAIL_ARG, FUELS, NUM, TIME, SITE_URL, SHARED_DEFS, PAGE_DEFS, TO_THE_CENT,
   region, regionList, linkNamed, linkChoices, linkList, LINK_LABELS, clock, hourly, checkPage, r1, r2, r3, sum, sumOrNull, nemNow, nemToday, addDays, daysBetween, isDay, isMonth,
   lastOfMonth, nextMonth, monthsFrom, daysIn, dayList, dayOrMonth, ending, lastWith, newestDay, periodDays, yearlyRows, dayRows, unitsFor, fuelDetails, withDetail, setBy, setterKinds,
-  runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS });
+  runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS,
+  UNIT_REVENUE });
 
 // ---- keeping answers ----
 export const ANSWER_CACHE = 1;  // raise to drop every kept answer at once
