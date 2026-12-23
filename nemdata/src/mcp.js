@@ -87,6 +87,7 @@ export const RELEASES = [
   ["1.23.1", "2026-12-23", "price_forecast: the note on each answer says it's AEMO's forecast, not what happened"],
   ["1.24.0", "2026-12-23", "Six new tools. price_spike_detail: what else AEMO recorded around a region's high prices (demand, output by fuel, flows, network limits, who set the price, rebids), an hour before, at the highest price and an hour after. emissions_of_power_used: each region's estimated emissions with imports counted and exports left out. fuel_types: output with black and brown coal apart, gas by the kind of plant, and diesel on its own. batteries: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market. bid_changes: what changed in the final bids between two days. model_2050: the average cost and electricity mix of a 2050 grid with any of the Try it page's settings changed"],
   ["1.25.0", "2026-12-23", "Three new tools. curtailment: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014. prices_in_todays_dollars: past prices adjusted for inflation, by year, quarter or month, from July 2009. projects_and_closures: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists of 30 October 2026. Shorter answers on request: start and end times of day on prices, day_on_the_grid, fuel_mix, unit_bids, unit_output and who_set_the_price, with totals and averages worked out for that part; several regions at once on who_set_the_price; company, fuel, min_price and max_price on bid_stack. Answers without them are unchanged"],
+  ["1.26.0", "2026-12-23", "records: each region's highs and lows, and the whole NEM's, with when each was set, the one before it and how often it was broken. forecast_record: AEMO's past forecasts of price and demand, 1, 4, 12 and 24 hours ahead, beside what happened, from December 2025. rebids: every trading day from 1 July 2009 (1 to 21 December 2026 aren't on hand); for past days AEMO's record has no MW by band for each interval"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -103,7 +104,8 @@ const MODEL_CREDIT = "Source: CSIRO, GenCost 2026-27 draft and its system model,
 const creditFor = (name) => (name === "model_2050" ? MODEL_CREDIT : CREDIT);
 const MODEL_NOTE = "This is a model's answer about 2050, not a forecast and not AEMO's records.";
 const PLANS_NOTE = "These are owners' and developers' plans as AEMO lists them, not what happened.";
-const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : name === "model_2050" ? MODEL_NOTE : name === "projects_and_closures" ? PLANS_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
+const RECORD_NOTE = "These are AEMO's forecasts as published, beside what happened. They say nothing about why.";
+const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : name === "forecast_record" ? RECORD_NOTE : name === "model_2050" ? MODEL_NOTE : name === "projects_and_closures" ? PLANS_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
 const TIME = "NEM time (AEST, no daylight saving)";
 const SITE_URL = "https://nemdata.gencost2050.au";
 const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
