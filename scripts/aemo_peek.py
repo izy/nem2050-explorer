@@ -11,6 +11,8 @@ import re
 import sys
 import time
 import zipfile
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,6 +68,13 @@ def main(argv) -> int:
         if match:
             print(f"   oldest {match[0].name} ({match[0].when}), newest {match[-1].name} ({match[-1].when}), "
                   f"newest {match[-1].size} bytes")
+        if pattern.startswith("^PUBLIC_DISPATCH") and match:   # when each interval's file was posted, against the time in its name
+            lags = Counter()
+            for f in match:
+                stamp = re.search(r"_(\d{12})_", f.name)
+                if stamp:
+                    lags[round((f.when - datetime.strptime(stamp.group(1), "%Y%m%d%H%M")).total_seconds() / 60)] += 1
+            print("   posted, minutes after the time in the name:", ", ".join(f"{m:+d}: {n}" for m, n in sorted(lags.items())))
         if pattern.startswith("^PUBLIC_DISPATCH") or not match:
             continue  # listing only for the per-interval folders
         newest = sorted(match, key=lambda f: (f.when, f.name))[-1]
