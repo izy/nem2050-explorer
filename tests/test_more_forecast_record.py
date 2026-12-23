@@ -3,6 +3,9 @@ on a made-up archive: nothing here asks AEMO for anything."""
 import contextlib
 import io
 import json
+import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -215,6 +218,138 @@ class Months(unittest.TestCase):
         for w in ("2026-02", "2026-02..2026-01", "2025-01..2026-12"):
             with self.assertRaises(SystemExit):
                 go(Web({}), ["months", w])
+
+
+JS = r"""
+import { readFileSync } from "node:fs";
+import { serveMcp } from "@/mcp.js";
+const objects = JSON.parse(readFileSync(process.argv[2])), asks = JSON.parse(readFileSync(process.argv[3])), out = [];
+let reads = [];
+const env = { SITE: { async get(k) { reads.push(k); k = k.replace(/forecasts\/(nsw|qld|tas|vic)/, "forecasts/sa"); return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; }, async head() { return null; } } };
+for (const args of asks) {
+  reads = [];
+  const r = await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "forecast_record", arguments: args } }) }), env, Date.parse("2026-12-23T12:00:00Z"), {}, null);
+  const c = (await r.json()).result;
+  out.push({ body: c.structuredContent || JSON.parse(c.content[0].text), size: c.content[0].text.length, reads: reads.filter((k) => k.startsWith("forecasts/")).length });
+}
+process.stdout.write(JSON.stringify(out));
+"""
+HOURS = ("1", "4", "12", "24")
+SA, NSW, ALL = "South Australia", "New South Wales", ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"]
+
+
+def made_up(month):
+    """A month's file with figures made up at random, some missing."""
+    rnd, n = random.Random(month), F.first_of(F.shift(month, 1)) - F.first_of(month)
+    some = lambda make: [None if rnd.random() < 0.02 else make() for _ in range(n)]  # noqa: E731
+    price = lambda: round(rnd.choice((50, 90, 290, 400)) + rnd.uniform(-99, 99), 2)  # noqa: E731
+    demand = lambda: round(rnd.uniform(900, 13000), 1)  # noqa: E731
+    return {"month": month, "half_hours": n, "method": "how", "price": {"actual": some(price), "forecast": {h: some(price) for h in HOURS}},
+            "demand": {"actual": some(demand), "forecast": {h: some(demand) for h in HOURS}}}
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Tool(unittest.TestCase):
+    ASKS = [dict(region="SA", **{"from": "2026-11-30"}), dict(region="SA", ahead=4, **{"from": "2026-11-29", "to": "2026-12-25"}), {"from": "2025-12", "to": "2026-11"}, {"from": "2025-12", "to": "2026-11", "page": 228},
+            dict(region="SA", detail="monthly", **{"from": "2025-12-10", "to": "2026-02-03"}), {"from": "2025-12", "to": "2026-11", "detail": "by_hour"}, {"from": "2025-12", "to": "2026-11", "detail": "by_hour", "page": 2},
+            {"from": "2025-12", "to": "2026-11", "detail": "daily"}, dict(region="SA,NSW", ahead=24, detail="daily", **{"from": "2026-01-01", "to": "2026-01-02"}), dict(region="SA", **{"from": "2024-01", "to": "2025-12"}),
+            {"from": "2026-11", "detail": "by_hour"}, dict(ahead=1, **{"from": "2026-11"}), {"from": "2025-12", "to": "2026-11", "detail": "monthly"}]
+    BAD = [{}, {"from": "2026-12"}, {"from": "2025-11-30"}, {"from": "last week"}, {"from": "2026-11", "region": "WA"}, {"from": "2026-11", "ahead": 2}, {"from": "2026-11", "page": 20}, {"from": "2026-11", "to": "2026-10"},
+           {"from": "2025-12", "to": "2026-11", "detail": "monthly", "page": 3}]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = {m: made_up(m) for m in F.month_range("2025-12..2026-11")}
+        gone = cls.docs["2026-10"]["price"]["actual"]
+        gone[48:96] = [None] * 48   # 2 October
+        objects = {"status.json": {"latest_day": "2026-12-22"}, "version.json": {"version": "1"}, **{f"forecasts/sa/{m}.json": d for m, d in cls.docs.items()}}
+        with tempfile.TemporaryDirectory() as t:
+            js, a, b = Path(t) / "t.mjs", Path(t) / "a.json", Path(t) / "b.json"
+            js.write_text(JS.replace("@/", f"{(ROOT / 'nemdata/src').as_uri()}/"))
+            a.write_text(json.dumps(objects))
+            b.write_text(json.dumps([*cls.ASKS, *cls.BAD]))
+            r = subprocess.run(["node", str(js), str(a), str(b)], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise AssertionError(r.stderr[-3000:])
+        cls.r = json.loads(r.stdout)
+
+    def worked_out(self, ahead, wanted):
+        """The figures of a summary row, worked out here from the files: wanted(month, i) says which half hours count."""
+        got = []
+        for m, d in self.docs.items():
+            p, w = d["price"], d["demand"]
+            got += [x for i, x in enumerate(zip(p["actual"], p["forecast"][str(ahead)], w["actual"], w["forecast"][str(ahead)])) if wanted(m, i) and None not in x]
+        n, dp, dd = len(got), [a - f for a, f, _, _ in got], [a - f for _, _, a, f in got]
+        return [ahead, n, sum(map(abs, dp)) / n, sum(dp) / n, sum(a > 300 >= f for a, f, _, _ in got), sum(f > 300 >= a for a, f, _, _ in got), sum(min(a, f) > 300 for a, f, _, _ in got),
+                sum(map(abs, dd)) / n, sum(dd) / n]
+
+    def same(self, row, want):
+        self.assertEqual(len(row), len(want))
+        for a, b in zip(row, want):
+            self.assertAlmostEqual(a, b, delta=0.051, msg=f"{row} {want}")
+
+    def test_every_half_hour(self):
+        a, d = self.r[0]["body"]["answer"], self.docs["2026-11"]
+        self.assertEqual((a["pages"], len(a["days"]), a["days"][0]["date"], len(a["days"][0]["half_hours"])), (1, 1, "2026-11-30", 48))
+        row = dict(zip(a["columns"], a["days"][0]["half_hours"][47]))
+        self.assertEqual((row["half_hour_ending"], len(a["days"][0]["half_hours"][47]), len(a["columns"])), ("24:00", 19, 19))
+        for k in ("price", "demand"):
+            self.assertEqual(row[k], d[k]["actual"][-1])
+            for h in HOURS:
+                f = d[k]["forecast"][h][-1]
+                self.assertEqual(row[f"{k}_forecast_{h}h"], f)
+                if f is not None and row[k] is not None:
+                    self.assertAlmostEqual(row[f"{k}_difference_{h}h"], row[k] - f, delta=0.051)
+                else:
+                    self.assertIsNone(row[f"{k}_difference_{h}h"])
+        self.assertLessEqual({*a["columns"], "method"}, set(self.r[0]["body"]["definitions"]))
+        self.assertIn("isn't a mistake", self.r[0]["body"]["note"])
+
+    def test_the_period_ends_with_the_newest_month_held(self):
+        a = self.r[1]["body"]["answer"]
+        self.assertEqual((a["from"], a["to"], [x["date"] for x in a["days"]], len(a["columns"])), ("2026-11-29", "2026-11-30", ["2026-11-29", "2026-11-30"], 7))
+
+    def test_pages(self):
+        first, last = self.r[2]["body"]["answer"], self.r[3]["body"]["answer"]
+        self.assertEqual((first["pages"], first["next_page"], len(first["days"])), (229, 2, 8))
+        self.assertEqual([(x["date"], x["region"]) for x in first["days"][:6]], [*[("2025-12-01", r) for r in ALL], ("2025-12-02", NSW)])
+        self.assertEqual((last["next_page"], last["days"][-1]["date"], last["days"][-1]["region"]), (229, "2026-11-30", "Tasmania"), "1,825 region-days, 8 a page: the last page has the last one")
+        for i, x in enumerate(self.r[:len(self.ASKS)]):
+            self.assertNotIn("error", x["body"], i)
+            self.assertLess(x["size"], 66000, i)
+            self.assertLessEqual(x["reads"], 40, i)
+
+    def test_by_month(self):
+        a = self.r[4]["body"]["answer"]
+        within = lambda m, i: (m == "2025-12" and i >= 9 * 48) or m == "2026-01" or (m == "2026-02" and i < 3 * 48)  # noqa: E731
+        self.assertEqual([r[:3] for r in a["rows"][::4]], [[SA, m, 1] for m in ("2025-12", "2026-01", "2026-02")])
+        for row in a["rows"]:
+            self.same(row[2:], self.worked_out(row[2], lambda m, i: m == row[1] and within(m, i)))
+        for row in a["whole_period"]:
+            self.same(row[1:], self.worked_out(row[1], within))
+
+    def test_by_hour_of_the_day(self):
+        one, two = self.r[5]["body"]["answer"], self.r[6]["body"]["answer"]
+        self.assertEqual((one["pages"], sorted({r[0] for r in one["rows"]}), sorted({r[0] for r in two["rows"]})), (2, sorted(ALL[:3]), ALL[3:]))
+        for row in one["rows"][:96:7]:
+            hour = int(row[1][:2])
+            self.same(row[2:], self.worked_out(row[2], lambda m, i: (i % 48) // 2 == hour - 1))
+        self.assertEqual((one["rows"][0][1], one["rows"][95][1], len(self.r[10]["body"]["answer"]["rows"])), ("01:00", "24:00", 480))
+
+    def test_by_day(self):
+        a, b = self.r[7]["body"]["answer"], self.r[8]["body"]["answer"]
+        self.assertEqual((a["pages"], len(a["rows"])), (13, 600))
+        self.assertEqual([r[:3] for r in b["rows"]], [[d, r, 24] for d in ("2026-01-01", "2026-01-02") for r in (NSW, SA)])
+        self.same(b["rows"][3][2:], self.worked_out(24, lambda m, i: m == "2026-01" and 48 <= i < 96))
+
+    def test_before_the_figures_start(self):
+        a = self.r[9]["body"]["answer"]
+        self.assertEqual((a["from"], a["to"]), ("2025-12-01", "2025-12-31"))
+
+    def test_what_it_refuses(self):
+        for args, x in zip(self.BAD, self.r[len(self.ASKS):]):
+            self.assertIn("error", x["body"], args)
+            self.assertNotIn("undefined", x["body"]["error"])
 
 
 if __name__ == "__main__":
