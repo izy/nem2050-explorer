@@ -210,7 +210,7 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_the_answer_comes_first(self):
         hero = self.html[self.html.index('<div class="wrap hero-band">'):self.html.index("<main")]
-        order = [hero.index(k) for k in ("CSIRO's answer", "With what has actually happened swapped in", 'id="answer-swings"')]
+        order = [hero.index(k) for k in ("CSIRO's answer", "With real-world figures swapped in", 'id="answer-swings"')]
         self.assertEqual(order, sorted(order))
         # The two biggest single swings come from the reality check's own ranking, not from a list kept by hand.
         rc = json.loads((SITE / "data" / "reality.json").read_text())
@@ -237,7 +237,7 @@ class WhatMattersMost(unittest.TestCase):
 
     def test_the_combined_answer(self):
         # Every measured real-world assumption at once, at CSIRO's own weather year (2011, the base's year), so it
-        # compares like for like with the base; the weather is a separate line and never added in.
+        # compares like for like with the base; other years' weather is on lines of its own.
         sys.path.insert(0, str(ROOT / "models" / "pyomo"))
         import overrides as ov
         tests = ov.load()["tests"]
@@ -245,7 +245,18 @@ class WhatMattersMost(unittest.TestCase):
         self.assertEqual(cm["case"]["case"], "C11:real_world_2011")
         self.assertNotIn("weather_year", tests["C11"]["cases"]["real_world_2011"])
         self.assertNotIn("real_world_2015", json.dumps(cm))
-        self.assertNotIn("real_world_2019", json.dumps(cm))
+        # The same figures in other years' weather: shown only once each run has passed, with the year said.
+        self.assertEqual({y: v["case"] for y, v in cm["years"].items()}, {"2012": "C11:real_world_2012", "2019": "C11:real_world_2019"})
+        for y, v in cm["years"].items():
+            self.assertEqual(tests["C11"]["cases"][f"real_world_{y}"]["weather_year"], y)
+            self.assertIn(f"Weather year {y} instead of 2011", tests["C11"]["cases"][f"real_world_{y}"]["intent"]["label"])
+            self.assertIn("swapping data", tests["C11"]["cases"][f"real_world_{y}"]["intent"]["kinds"])
+            self.assertEqual(bool(v["result"]), y in self.site["combined"]["years"])
+        # 2012 is the middle of the 15 years on record, and 2019 the cheapest, by the weather year's own published changes.
+        order = sorted(range(2011, 2026), key=lambda y: {"2011": 0.0}.get(str(y), next((c["change_pct"] for x in self.site["assumptions"]
+                                                                                       if x["id"] == "C08" for c in x["cases"] if c["case"] == str(y)), None)))
+        self.assertEqual((order[7], order[0]), (2012, 2019))
+        self.assertEqual(cm["middle_year"], "2012")
         res = self.site["combined"]
         cards = {f"{a['id']}/{c['case']}": c.get("change_pct") for a in self.site["assumptions"] for c in a["cases"]}
         years = [cards[f"C08/{y}"] for y in range(2012, 2026)]
@@ -444,7 +455,7 @@ class Page(unittest.TestCase):
         js = (SITE / "assets/app.js").read_text()
         line = js[js.index("function progress(rows)"):js.index("function progress(rows)") + 700]
         self.assertIn("waiting ?", line)
-        self.assertIn("all double-checked", line[line.index(":", line.index("waiting ?")):])
+        self.assertIn("all checked", line[line.index(":", line.index("waiting ?")):])
 
     def test_no_third_party_scripts_or_styles(self):
         for path in SITE.rglob("*.html"):
@@ -486,7 +497,7 @@ class AboutText(unittest.TestCase):
         about = text[start:text.index("</section>", start)]
         plain = h.unescape(re.sub(r"<[^>]+>", "", about))
         self.assertIn("An independent one-person project, built with AI tools. Figures are checked against CSIRO's, AEMO's and the AER's "
-                      "published numbers; the work isn't peer-reviewed. Mistakes are listed on the Corrections page. The data site keeps a "
+                      "published numbers; the work isn't peer-reviewed. Mistakes found after launch are listed on the Corrections page. The data site keeps a "
                       "private log of requests, including addresses and questions typed into it, for 12 months, to run and improve the site. "
                       "No cookies or tracking.", plain)
         self.assertIn('<a href="https://nemdata.gencost2050.au/corrections">Corrections page</a>', about)

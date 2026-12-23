@@ -69,7 +69,11 @@
    "at": 9100,
    "why": "Barakah, UAE: the overnight prime contract of 2009, about A$5,800 per kW at today's exchange rate, restated in 2026 money (US consumer prices): about A$9,100. Overnight is the slider's basis: CSIRO's cost leaves out interest during construction, which the model adds.",
    "source_card": "C01",
-   "record": "Barakah, UAE (the country's first plant, Korean APR-1400 design), 4 × 1,345 MW, finished 2020-24"
+   "record": "Barakah, UAE (the country's first plant, Korean APR-1400 design), 4 × 1,345 MW, finished 2020-24",
+   "sets": {
+    "nuclear": "low"
+   },
+   "note": "That's the average over the UAE's four plants, the first ones included, so nothing is added for being first."
   },
   {
    "slider": "sl-nuccost",
@@ -78,7 +82,11 @@
    "at": 25000,
    "why": "Vogtle 3 and 4, USA: about US$15,000 per kW overnight in 2024 dollars (Georgia Power's figures, owner's cost included, financing left out), about A$25,000 in 2026 money. Hinkley Point C in the UK is dearer, about A$31,000 in 2026 money, but that is the owner's estimate during construction, not a final cost.",
    "source_card": "C01",
-   "record": "Vogtle 3 and 4, USA: overnight cost"
+   "record": "Vogtle 3 and 4, USA: overnight cost",
+   "sets": {
+    "nuclear": "low"
+   },
+   "note": "These were first builds, so nothing is added for being first."
   },
   {
    "slider": "sl-nuccost",
@@ -87,7 +95,11 @@
    "at": 31000,
    "why": "Hinkley Point C, UK: £35 billion in 2015 money, construction only (before financing, the slider's basis). It is the owner's estimate during construction (EDF, February 2026), not a final cost. About A$31,000 per kW in 2026 money (UK consumer prices since 2015).",
    "source_card": "C01",
-   "record": "Hinkley Point C, UK (first EPRs in the UK), 3,260 MW, under construction"
+   "record": "Hinkley Point C, UK (first EPRs in the UK), 3,260 MW, under construction",
+   "sets": {
+    "nuclear": "low"
+   },
+   "note": "These were first builds, so nothing is added for being first."
   },
   {
    "slider": "sl-tx",

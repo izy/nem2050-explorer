@@ -7,16 +7,16 @@
    "assumption": "Nuclear first-of-a-kind premium",
    "cases": {
     "low": {
-     "label": "Nuclear allowed; FOAK projects placed with no premium",
+     "label": "Nuclear allowed; FOAK projects placed at their own technology's cost plus connection, no premium",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium.",
+      "label": "Nuclear allowed, and the first three nuclear projects built with no first-of-a-kind premium: each at its own technology's cost plus connection.",
       "expected_cost": "either",
       "rule": "adds an option and forces a build: so either direction",
       "kinds": [
        "adding an option",
        "forcing a build"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -59,7 +59,7 @@
          ]
         ]
        },
-       "scale": 0.45454545454545453
+       "value": 9707502.277858
       },
       {
        "param": "FOAKProjCapCost",
@@ -71,7 +71,7 @@
          ]
         ]
        },
-       "scale": 0.625
+       "value": 9683761.012886
       },
       {
        "param": "FOAKProjCapCost",
@@ -83,10 +83,54 @@
          ]
         ]
        },
-       "scale": 0.5208333333333334
+       "value": 12074316.53631
       }
      ],
-     "requires": []
+     "requires": [],
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49208176952"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucLarge",
+           "CNSW"
+          ]
+         ]
+        },
+        "scale": 0.45454545454545453
+       },
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucLarge",
+           "SEV"
+          ]
+         ]
+        },
+        "scale": 0.625
+       },
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucSMR",
+           "CSA"
+          ]
+         ]
+        },
+        "scale": 0.5208333333333334
+       }
+      ]
+     }
     },
     "high": {
      "label": "Nuclear allowed; FOAK premium 160% on the first large project, 80% on the second, SMR 123%",
@@ -98,7 +142,7 @@
        "adding an option",
        "forcing a build"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -141,7 +185,7 @@
          ]
         ]
        },
-       "scale": 1.1818181818181817
+       "value": 25077102.277858
       },
       {
        "param": "FOAKProjCapCost",
@@ -153,7 +197,7 @@
          ]
         ]
        },
-       "scale": 1.125
+       "value": 17368561.012886
       },
       {
        "param": "FOAKProjCapCost",
@@ -165,16 +209,60 @@
          ]
         ]
        },
-       "scale": 1.1597222222222223
+       "value": 26737889.869643
       }
      ],
      "requires": [],
-     "note": "The second-project and SMR premiums keep CSIRO's ratios (half, and 92/120); our assumption"
+     "note": "The second-project and SMR premiums keep CSIRO's ratios (half, and 92/120); our assumption",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49208167943"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucLarge",
+           "CNSW"
+          ]
+         ]
+        },
+        "scale": 1.1818181818181817
+       },
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucLarge",
+           "SEV"
+          ]
+         ]
+        },
+        "scale": 1.125
+       },
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "keys": [
+          [
+           "NucSMR",
+           "CSA"
+          ]
+         ]
+        },
+        "scale": 1.1597222222222223
+       }
+      ]
+     }
     },
     "csiro": {
-     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 92%)",
+     "label": "Nuclear allowed; FOAK projects placed at CSIRO's premiums (120%, 60%, SMR 69% in its workbook, 92% in GenCost's Table 2-1)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%).",
+      "label": "Nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120% and 60% for the large plants, 69% for the small modular reactor).",
       "expected_cost": "either",
       "rule": "adds an option and forces a build: so either direction",
       "kinds": [
@@ -215,7 +303,8 @@
        "restore_from": "FOAKProjCap"
       }
      ],
-     "requires": []
+     "requires": [],
+     "relabelled": "The small reactor's premium was labelled 92%, from GenCost's Table 2-1; the workbook's cost for it, which the run used, works out at 69%. Nothing in the run changed."
     },
     "allowed_no_foak": {
      "label": "Nuclear allowed; no FOAK projects placed",
@@ -5030,9 +5119,9 @@
    "assumption": "Nuclear capital cost, large-scale, 2050",
    "cases": {
     "low": {
-     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,700 $/kW (FOAK costs scaled alike)",
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 6,700 $/kW (first large plants at that cost plus connection; first SMR at its own cost, no premium)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW and its first-of-a-kind cost scaled to match.",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 6,700 $/kW: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium.",
       "expected_cost": "either",
       "rule": "adds an option and forces a build and makes something cheaper: so either direction",
       "kinds": [
@@ -5040,7 +5129,7 @@
        "forcing a build",
        "cost scaling"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -5081,19 +5170,63 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.6974807412034145
+       "value": 6801502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 6777761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
-     "requires": []
+     "requires": [],
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49428352244"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.6974807412034145
+       }
+      ]
+     }
     },
     "high": {
-     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,000 $/kW (FOAK costs scaled alike)",
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 24,000 $/kW (first large plants at that cost plus connection; first SMR at its own cost, no premium)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW and its first-of-a-kind cost scaled to match.",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 24,000 $/kW: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium.",
       "expected_cost": "either",
       "rule": "adds an option and forces a build and makes something dearer: so either direction",
       "kinds": [
@@ -5101,7 +5234,7 @@
        "forcing a build",
        "cost scaling"
       ],
-      "written": "2026-12-14"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -5142,14 +5275,58 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 2.4984384759525295
+       "value": 24101502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 24077761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
-     "requires": []
+     "requires": [],
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49428352244"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 2.4984384759525295
+       }
+      ]
+     }
     },
     "cost_15000": {
      "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 15,000 $/kW (FOAK costs scaled alike)",
@@ -5870,9 +6047,9 @@
      }
     },
     "cost_31000": {
-     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 31,000 $/kW overnight (FOAK costs scaled alike) (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money)",
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 31,000 $/kW overnight (first large plants at that cost plus connection; first SMR at its own cost, no premium) (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing and its first-of-a-kind cost scaled to match (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money).",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 31,000 $/kW before financing: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium (Hinkley Point C, UK, the owner's estimate during construction, in 2026 money).",
       "expected_cost": "either",
       "rule": "adds an option and forces a build and changes costs: so either direction",
       "kinds": [
@@ -5880,7 +6057,7 @@
        "forcing a build",
        "cost scaling"
       ],
-      "written": "2026-12-17"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -5921,15 +6098,59 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 3.2271496981053507
+       "value": 31101502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 31077761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
      "requires": [],
-     "slider_pilot": true
+     "slider_pilot": true,
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49961519530"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 3.2271496981053507
+       }
+      ]
+     }
     },
     "cost_31000_price_150": {
      "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 31,000 $/kW overnight (FOAK costs scaled alike); carbon price 150 $/tCO2e, no fossil share target",
@@ -6132,9 +6353,9 @@
      }
     },
     "cost_9060": {
-     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 9,060 $/kW overnight (FOAK costs scaled alike) (Barakah, UAE, overnight in 2026 money)",
+     "label": "Nuclear allowed as in C01 csiro; large-scale capital cost 9,060 $/kW overnight (first large plants at that cost plus connection; first SMR at its own cost, no premium) (Barakah, UAE, overnight in 2026 money)",
      "intent": {
-      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 9,060 $/kW before financing and its first-of-a-kind cost scaled to match (Barakah in the UAE, overnight, in 2026 money).",
+      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 9,060 $/kW before financing: the first two large plants at that cost plus connection, and the first small reactor at CSIRO's own cost with no first-of-a-kind premium (Barakah in the UAE, overnight, in 2026 money).",
       "expected_cost": "either",
       "rule": "adds an option and forces a build and changes costs: so either direction",
       "kinds": [
@@ -6142,7 +6363,7 @@
        "forcing a build",
        "cost scaling"
       ],
-      "written": "2026-12-17"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -6183,15 +6404,59 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.9431990422652509
+       "value": 9161872.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 9138131.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
      "requires": [],
-     "note": "Run at the UAE's overnight cost in 2026 money for C02's cheap end on the reality page (the slider estimator gave about -0.8% before the run)"
+     "note": "Run at the UAE's overnight cost in 2026 money for C02's cheap end on the reality page (the slider estimator gave about -0.8% before the run)",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "49961519530"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.9431990422652509
+       }
+      ]
+     }
     },
     "cost_15000_tx_1_5_renewables_m0_5_price_100": {
      "label": "Nuclear allowed, and the first three nuclear projects built, with large-scale nuclear at 15,000 $/kW before financing and its first-of-a-kind cost scaled to match; interconnector and renewable zone transmission costs x1.5; solar, wind and battery build costs halfway from CSIRO's to GenCost's Global NZE by 2050 values; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e",
@@ -7124,7 +7389,7 @@
        "cost scaling",
        "forcing a build"
       ],
-      "written": "2026-12-18"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -7165,11 +7430,38 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.6974807412034145
+       "value": 6801502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 6777761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
      "requires": [],
@@ -7182,7 +7474,24 @@
        "mw": 0.0
       }
      },
-     "note": "No nuclear before about 2040 (coverage gap). GenCost 2023-24 Final, executive summary: 'the earliest deployment would be from 2040'; construction 5.75 years for large-scale and 4.42 for small modular (CSIRO's GenTechParams); FOAKParams: two large-scale projects (1,000 MW each, deployed one after the other) and one small modular (600 MW). On C02 low because it is the only record-range case that builds nuclear beyond the first plants (4.2 GW; at CSIRO's cost and at the UAE's overnight cost the model builds only the 2.6 GW of first plants, so a 2040 start changes nothing there). CSIRO's setting: no limit."
+     "note": "No nuclear before about 2040 (coverage gap). GenCost 2023-24 Final, executive summary: 'the earliest deployment would be from 2040'; construction 5.75 years for large-scale and 4.42 for small modular (CSIRO's GenTechParams); FOAKParams: two large-scale projects (1,000 MW each, deployed one after the other) and one small modular (600 MW). On C02 low because it is the only record-range case that builds nuclear beyond the first plants (4.2 GW; at CSIRO's cost and at the UAE's overnight cost the model builds only the 2.6 GW of first plants, so a 2040 start changes nothing there). CSIRO's setting: no limit.",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "50201496814"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.6974807412034145
+       }
+      ]
+     }
     },
     "low_start_frontier": {
      "label": "C02 low (large-scale nuclear at 6,700 $/kW), with nuclear by 2050 at most 13.3 GW: the Coalition's programme as modelled by Frontier Economics (Dec 2024)",
@@ -7196,7 +7505,7 @@
        "cost scaling",
        "forcing a build"
       ],
-      "written": "2026-12-18"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -7237,11 +7546,38 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.6974807412034145
+       "value": 6801502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 6777761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       }
      ],
      "requires": [],
@@ -7254,7 +7590,24 @@
        "mw": 10700.0
       }
      },
-     "note": "No nuclear before about 2040, the other direction: the fastest published Australian programme. Frontier Economics, 'Economic analysis of including nuclear power in the NEM' (13 Dec 2024), about 1 GW in FY2036 rising to 13.3 GW by FY2049 (as reported by RenewEconomy). Expected not to bind: no run so far builds more than 4.9 GW of nuclear. CSIRO's setting: no limit."
+     "note": "No nuclear before about 2040, the other direction: the fastest published Australian programme. Frontier Economics, 'Economic analysis of including nuclear power in the NEM' (13 Dec 2024), about 1 GW in FY2036 rising to 13.3 GW by FY2049 (as reported by RenewEconomy). Expected not to bind: no run so far builds more than 4.9 GW of nuclear. CSIRO's setting: no limit.",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "50201496814"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.6974807412034145
+       }
+      ]
+     }
     },
     "low_waste_us": {
      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus the US Nuclear Waste Fund fee on nuclear's running cost ($1.56 per MWh, from CSIRO's $5.33 to $6.89): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
@@ -7267,7 +7620,7 @@
        "cost scaling",
        "forcing a build"
       ],
-      "written": "2026-12-18"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -7308,11 +7661,38 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.6974807412034145
+       "value": 6801502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 6777761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       },
       {
        "param": "ElecConvVariableOM",
@@ -7326,7 +7706,24 @@
       }
      ],
      "requires": [],
-     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: US$1 per MWh (1.0 mill per kWh, set by the Nuclear Waste Policy Act, 42 U.S.C. 10222(a)(2), for waste disposal only), about A$1.56 per MWh at the Reserve Bank's rate of 16 December 2026; charged at that level, unindexed, until 2014. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh).",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "50201496814"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.6974807412034145
+       }
+      ]
+     }
     },
     "low_waste_sweden": {
      "label": "Nuclear allowed with large-scale plants at 6,700 $/kW (the C02 low case), plus Sweden's fee for a new nuclear programme on nuclear's running cost ($18.76 per MWh, from CSIRO's $5.33 to $24.09): CSIRO counts nothing for nuclear waste or decommissioning, so this can only raise the cost",
@@ -7339,7 +7736,7 @@
        "cost scaling",
        "forcing a build"
       ],
-      "written": "2026-12-18"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -7380,11 +7777,38 @@
       {
        "param": "FOAKProjCapCost",
        "index": {
-        "first": [
-         "NucLarge"
+        "keys": [
+         [
+          "NucLarge",
+          "CNSW"
+         ]
         ]
        },
-       "scale": 0.6974807412034145
+       "value": 6801502.277858
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucLarge",
+          "SEV"
+         ]
+        ]
+       },
+       "value": 6777761.012886
+      },
+      {
+       "param": "FOAKProjCapCost",
+       "index": {
+        "keys": [
+         [
+          "NucSMR",
+          "CSA"
+         ]
+        ]
+       },
+       "value": 12074316.53631
       },
       {
        "param": "ElecConvVariableOM",
@@ -7398,7 +7822,24 @@
       }
      ],
      "requires": [],
-     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh)."
+     "note": "Nuclear waste and decommissioning (coverage gap; desk check in docs/reality-check.md, Coverage): CSIRO's model has no cost for either, and GenCost's report lists decommissioning among the costs it leaves out. Measured against C02 low, this can only raise the cost: CSIRO's setting is nothing, and no published figure is below nothing, so the test runs one way. Fee: 12.5 öre per kWh (Riksgälden, the Swedish National Debt Office, 25 February 2025, RG 2024/547, Table 8: a new 2,500 MW programme, 50-year life, 83% capacity factor, prices of 30 September 2024), covering waste storage, transport, repositories and decommissioning; restated to September 2026 by Statistics Sweden's CPI (123.41 to 125.94) and converted at 11.3685 kronor and 1.672 Australian dollars to the euro (ECB and Reserve Bank, 16 December 2026): about A$18.76 per MWh. Added to ElecConvVariableOM for large-scale and small modular nuclear (CSIRO: $5.33 per MWh).",
+     "first_plants_before": {
+      "about": "The first plants' costs in the runs named, before they were corrected on 23 December 2026. Those plants are always built, so their cost is a constant in the total: the runs' figures are restated exactly (scripts/build_site.py, first_plants), and the grids stand.",
+      "runs": [
+       "50201496814"
+      ],
+      "changes": [
+       {
+        "param": "FOAKProjCapCost",
+        "index": {
+         "first": [
+          "NucLarge"
+         ]
+        },
+        "scale": 0.6974807412034145
+       }
+      ]
+     }
     }
    }
   },
@@ -14320,14 +14761,15 @@
     "real_world_2019": {
      "label": "Combined real-world case, weather year 2019: every measured assumption that differs from the record set at the record, all at once, no nuclear; wind and solar farms lose the output network limits took in 2024 (C10 network_record)",
      "intent": {
-      "label": "Every measured assumption that differs from what has actually happened, set to what has happened, all at once, no nuclear: renewable zone lines 2.126 times and new interconnectors 1.1867 times CSIRO's costs (the record in 2026 money against CSIRO's model), transmission financed at 4% a year as a regulated network is, coal and gas paid off over 40 years and pumped hydro over 60 as such plants have actually run, new wind held to 1.3 GW a year (31.2 GW by 2050), gas power held to its 2022 level, and pumped hydro at its record costs (24 hours 2.105 times, Borumba; 10 hours 1.184 times, Kidston). Weather: the cheapest weather year on record, 2019 (the range's low end). Everything else stays at CSIRO's settings, including wind and solar output lost to network limits inside regions as recorded in 2024 (C10 network_record).",
+      "label": "Every measured assumption that differs from what has actually happened, set to what has happened, all at once, no nuclear: renewable zone lines 2.126 times and new interconnectors 1.1867 times CSIRO's costs (the record in 2026 money against CSIRO's model), transmission financed at 4% a year as a regulated network is, coal and gas paid off over 40 years and pumped hydro over 60 as such plants have actually run, new wind held to 1.3 GW a year (31.2 GW by 2050), gas power held to its 2022 level, and pumped hydro at its record costs (24 hours 2.105 times, Borumba; 10 hours 1.184 times, Kidston). Weather year 2019 instead of 2011: the cheapest weather year on record. Everything else stays at CSIRO's settings, including wind and solar output lost to network limits inside regions as recorded in 2024 (C10 network_record).",
       "expected_cost": "either",
-      "rule": "makes some things dearer and others cheaper and adds limits: so either direction",
+      "rule": "makes some things dearer and others cheaper, adds limits and swaps the weather: so either direction",
       "kinds": [
        "cost scaling",
-       "changing a limit"
+       "changing a limit",
+       "swapping data"
       ],
-      "written": "2026-12-19"
+      "written": "2026-12-23"
      },
      "changes": [
       {
@@ -16013,6 +16455,144 @@
       "fossil_share": "off",
       "carbon_price": 120.0
      }
+    },
+    "real_world_2012": {
+     "label": "Combined real-world case, weather year 2012: every measured assumption that differs from the record set at the record, all at once, no nuclear; wind and solar farms lose the output network limits took in 2024 (C10 network_record)",
+     "intent": {
+      "label": "Every measured assumption that differs from what has actually happened, set to what has happened, all at once, no nuclear: renewable zone lines 2.126 times and new interconnectors 1.1867 times CSIRO's costs (the record in 2026 money against CSIRO's model), transmission financed at 4% a year as a regulated network is, coal and gas paid off over 40 years and pumped hydro over 60 as such plants have actually run, new wind held to 1.3 GW a year (31.2 GW by 2050), gas power held to its 2022 level, and pumped hydro at its record costs (24 hours 2.105 times, Borumba; 10 hours 1.184 times, Kidston). Weather year 2012 instead of 2011: the middle of the 15 years on record. Everything else stays at CSIRO's settings, including wind and solar output lost to network limits inside regions as recorded in 2024 (C10 network_record).",
+      "expected_cost": "either",
+      "rule": "makes some things dearer and others cheaper, adds limits and swaps the weather: so either direction",
+      "kinds": [
+       "cost scaling",
+       "changing a limit",
+       "swapping data"
+      ],
+      "written": "2026-12-23"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.1867
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 2.126
+      },
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 0.606909
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlack",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "USCBlackCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "OCGTgas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "CCGTgasCCS",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipGas",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "RecipH2",
+       "value": 40.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucLarge",
+       "value": 60.0
+      },
+      {
+       "param": "ElecConvEconomicLife_Yrs",
+       "index": "NucSMR",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump10",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump24",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump48",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoEconomicLife_Yrs",
+       "index": "HydPump159",
+       "value": 60.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump24",
+       "scale": 2.105
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "HydPump10",
+       "scale": 1.184
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "WindOn"
+       },
+       "scale": 0.989
+      },
+      {
+       "param": "VREprofile",
+       "index": {
+        "first": "SolLargePV"
+       },
+       "scale": 0.955
+      }
+     ],
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "gas_generation_cap_mwh": 13200000.0
+     },
+     "requires": [],
+     "note": "The combined real-world case: every measured assumption set to what has actually happened, all at once, no nuclear. Defined from data/assumptions/reality-check.json: the assumptions whose verdict differs from the record and whose effect is measured, each at the record: C11 (record in 2026 money against CSIRO's model, which uses AEMO's 2024-25 costs unchanged), C05 (C05 tx_4's scaling), C04 (C04 by_record's lives), C19 (C19 wind_cap_1_3's cap), C13 (C13 supply_cap's cap) and C16 (pumped hydro where there is a record; Renewable 70% builds none on its own, so this matters only if the other changes make it build some). In line or no record: CSIRO's settings (weather 2011, coal limits, gas price, reliability, the fixed fossil share, technology costs, demand, rooftop solar, grid stability, hydrogen). Not yet measured (C06 time steps, C10 regions): CSIRO's settings. No nuclear (C01 to C03). Built-in check: tests/test_test_scenarios.py rebuilds this case from its parts. Run at the median weather year (2015), the cheapest (2019) and CSIRO's 2011; this is the 2012 run From 19 December 2026 it also includes C10 network_record (the record's network curtailment), once C10's finer way was measured.",
+     "real_world_combined": "2012",
+     "weather_year": "2012"
     }
    }
   },

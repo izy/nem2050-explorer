@@ -44,18 +44,18 @@ CASES = [
     ("carbon price $600", ("outside", ["carbon"])),
     ("no 30% rule", {"carbon": 0}),
     ("drop the target and add a carbon price of $200", {"carbon": 200}),
-    ("nuclear plants at $12,000 a kilowatt", {"nuclear": "csiro", "nuclear_cost": 12000}),
-    ("What if nuclear cost $15,000 a kilowatt and gas was $14?", {"gas": 14, "nuclear": "csiro", "nuclear_cost": 15000}),
-    ("nuclear at 12k per kW", {"nuclear": "csiro", "nuclear_cost": 12000}),
-    ("nuclear at $12 million per MW", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear plants at $12,000 a kilowatt", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("What if nuclear cost $15,000 a kilowatt and gas was $14?", {"gas": 14, "nuclear": "low", "nuclear_cost": 15000}),
+    ("nuclear at 12k per kW", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("nuclear at $12 million per MW", {"nuclear": "low", "nuclear_cost": 12000}),
     ("nuclear costs double", {"nuclear": "csiro", "nuclear_cost": 19212}),
     ("nuclear at $4,000 per kW", ("outside", ["nuclear_cost"])),
-    ("what if nuclear cost what the UAE paid", {"nuclear": "csiro", "nuclear_cost": 9100}),
-    ("nuclear at Hinkley's cost", {"nuclear": "csiro", "nuclear_cost": 31000}),
+    ("what if nuclear cost what the UAE paid", {"nuclear": "low", "nuclear_cost": 9100}),
+    ("nuclear at Hinkley's cost", {"nuclear": "low", "nuclear_cost": 31000}),
     ("allow nuclear", {"nuclear": "csiro"}),
     ("what if the first nuclear plants cost more", {"nuclear": "high"}),
     ("nuclear with no extra cost for being first", {"nuclear": "low"}),
-    ("no nuclear", {}),
+    ("no nuclear", ("reply", "nonuclear")),
     ("transmission lines costing twice as much", {"tx": 2}),
     ("transmission 50% dearer", {"tx": 1.5}),
     ("transmission costs 25% lower", {"tx": 0.75}),
@@ -70,7 +70,7 @@ CASES = [
     ("plants paid off over 25 years", {"life": "cap25"}),
     ("plants paid off over 50 years", ("outside", ["life"])),
     ("a 5% discount rate, gas at $15 and a carbon price of $100", {"rate": 5, "gas": 15, "carbon": 100}),
-    ("nuclear at $10,000 a kilowatt with a 4% discount rate", {"rate": 4, "nuclear": "csiro", "nuclear_cost": 10000}),
+    ("nuclear at $10,000 a kilowatt with a 4% discount rate", {"rate": 4, "nuclear": "low", "nuclear_cost": 10000}),
     ("CSIRO's settings", {}),
     ("what about small modular reactors?", ("reply", "smr")),
     ("how much will my power bill be?", ("reply", "bills")),
@@ -96,7 +96,7 @@ CASES = [
     ("what about 2015's weather and a carbon price of 50", {"weather": "2015", "carbon": 50}),
     ("weather year 2030", ("outside", ["weather"])),
     ("the 2011 weather", {}),
-    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "csiro", "nuclear_cost": 9000}),
+    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "low", "nuclear_cost": 9000}),
     ("wind farms built at 1.3 GW a year", {"wind_cap": 31200}),
     ("1.5 GW of wind a year and a $400 carbon price", {"wind_cap": 36000, "carbon": 400}),
     ("only 1.3 gigawatts of new onshore wind farms built each year", {"wind_cap": 31200}),
@@ -149,6 +149,43 @@ CASES = [
     ("low interest rates", {"rate": 3}),
     ("high gas prices", {"gas": GAS_HIGH}),
     ("net zero by 2050", ("reply", "target")),
+] + [
+    # A negative is read before what it's about (23 Dec 2026): these switched nuclear on, or took the figure ruled out.
+    ("What if we don't build nuclear", ("reply", "nonuclear")),
+    ("what if nuclear isn't built", ("reply", "nonuclear")),
+    ("we rule out nuclear", ("reply", "nonuclear")),
+    ("no need for nuclear", ("reply", "nonuclear")),
+    ("never build nuclear", ("reply", "nonuclear")),
+    ("nuclear ban", ("reply", "nonuclear")),
+    ("what if the ban is lifted", {"nuclear": "csiro"}),
+    ("Gas is not $20 but $12", {"gas": 12}),
+    ("Keep the old coal plants open ten years longer", ("reply", "coal")),
+    ("keep existing coal stations open 10 years longer", ("reply", "coal")),
+    ("What if solar and wind don't get cheaper", {"renewables": 1}),
+    # and more of the same kind, for every slider that has one
+    ("we go without nuclear and gas is $15", {"gas": 15}),
+    ("a carbon price of $100 but no nuclear", {"carbon": 100}),
+    ("what if nuclear never goes ahead", ("reply", "nonuclear")),
+    ("what if we don't ban nuclear", {"nuclear": "csiro"}),
+    ("nuclear not at $9,000 but $15,000", {"nuclear": "low", "nuclear_cost": 15000}),
+    ("gas at $12, not $20", {"gas": 12}),
+    ("a 5% discount rate instead of 7%", {"rate": 5}),
+    ("what if gas isn't cheap", {"gas": GAS_HIGH}),
+    ("what if renewables aren't expensive", {"renewables": -1}),
+    ("what if batteries never get cheaper", {"renewables": 1}),
+    ("what if nuclear isn't cheap", {"nuclear": "high", "nuclear_cost": 31000}),
+    ("what if nuclear isn't expensive", {"nuclear": "low", "nuclear_cost": 6700}),
+    ("what if we don't have a carbon price", ("reply", "nocarbon")),
+    ("what if transmission doesn't double", ("reply", "unread")),
+    ("what if plants don't last 10 years longer", ("reply", "unread")),
+    ("what if weather isn't 2011's but 2019's", {"weather": "2019"}),
+    ("run our coal plants for 10 more years", ("reply", "coal")),
+    ("nuclear at $12,000 without the extra cost for being first", {"nuclear": "low", "nuclear_cost": 12000}),
+    # A typed price is every large plant's, the first ones included; the extra cost goes on only when it's asked for.
+    ("build nuclear at $25,000", {"nuclear": "low", "nuclear_cost": 25000}),
+    ("nuclear at $25,000 with CSIRO's extra cost for being first", {"nuclear": "csiro", "nuclear_cost": 25000}),
+    ("nuclear at $12,000 plus the first-of-a-kind premium", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear at $12,000, the first plants costing more", {"nuclear": "high", "nuclear_cost": 12000}),
 ]
 
 RUN = r"""
@@ -218,6 +255,24 @@ class Readings(unittest.TestCase):
                             self.assertEqual(got["settings"][k], v)
                         else:
                             self.assertAlmostEqual(got["settings"][k], v, places=2, msg=k)
+
+    def test_a_flipped_word_is_said_back(self):
+        # "Isn't cheap" read as dear is never chosen quietly: the whole phrase is quoted.
+        got = dict(zip([q for q, _ in CASES], self.out["cases"]))
+        for q, said in {"What if solar and wind don't get cheaper": "don't get cheaper", "what if gas isn't cheap": "isn't cheap",
+                        "what if nuclear isn't expensive": "isn't expensive"}.items():
+            self.assertTrue(any(f"“{said}”" in (n.get("text") or "") for n in got[q]["notes"]), (q, got[q]["notes"]))
+
+    def test_a_real_builds_cost_adds_nothing_for_being_first(self):
+        got = dict(zip([q for q, _ in CASES], self.out["cases"]))
+        for q, why in {"what if nuclear cost what the UAE paid": "four plants, the first ones included", "nuclear at Hinkley's cost": "first builds",
+                       "build nuclear at $25,000": "the first ones included"}.items():
+            notes = " ".join(n.get("text") or "" for n in got[q]["notes"])
+            self.assertIn(why, notes, q)
+            self.assertEqual("first builds" in notes, "Hinkley" in q, q)  # the UAE's figure covers four plants, not a first build's
+
+    def test_the_small_reactor_reply_says_what_the_model_builds(self):
+        self.assertTrue(any("two large ones and one 600 MW small reactor" in w for w in self.out["words"]))
 
     def test_the_address_carries_the_reading_and_nothing_else(self):
         # Only the sliders' own keys, each with a number or one of the sliders' fixed choices: no room for words.

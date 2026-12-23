@@ -138,7 +138,7 @@ def sections(cards: list, ranking: dict, base: dict, first_plants_pct: float) ->
                 "Where CSIRO's choice already matches what has happened, it is the widest spread of what has happened; "
                 "where the assumption is a forecast, the spread of the forecasts. Bigger moves come first, whichever way they go.",
         "nuclear": f"The 70% grid builds no nuclear. Building the first plants adds {first_plants_pct:.1f}% at CSIRO's costs; "
-                   "the other nuclear effects are measured on top of that.",
+                   "how much nuclear plants run is measured on top of that.",
         "small": f"Under {small:g}% either way: about ${per_mwh:.2f} per MWh, or {per_mwh / 10:.2f} cents a kWh.",
         "unmeasured": "Our tests have results for these, but they haven't yet been set against what has actually happened, so they aren't ranked.",
     }
@@ -173,7 +173,7 @@ def build() -> dict:
             near.append(result(cases[name]))
         cards.append({
             "id": a["id"], "title": s.get("short_title") or s["title"], "heading": s["title"],
-            "csiro": s["csiro"], "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
+            "csiro": s["csiro"], "note": s.get("note"), "verdict": a["verdict"], "verdict_label": LABEL[a["verdict"]],
             # No arrow where the effect is nil or not yet worked out: a direction with no effect reads wrong.
             "arrow": ARROW.get(a["verdict"], "") if round(magnitude(a["size"]) or 0, 1) else "", "record": a["card"]["record_line"],
             "sources": a["card"]["sources"], "nearest": near, "nearest_note": a["card"]["nearest_note"],

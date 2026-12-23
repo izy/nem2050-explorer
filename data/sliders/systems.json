@@ -2867,7 +2867,7 @@
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 6700000.0
    },
    "source": "pyomo-sem #23",
@@ -2951,13 +2951,18 @@
      "NucSMR": 0.038418999999999995,
      "NucLarge": 1556.48585
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 14810795.883994233,
+    "NucLarge|SEV": 10774236.808904456
    }
   },
   "C02:high": {
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 24000000.0
    },
    "source": "pyomo-sem #23",
@@ -3041,6 +3046,11 @@
      "NucSMR": 0.04414699999999999,
      "NucLarge": 0.007396
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 53053597.19639725,
+    "NucLarge|SEV": 38594281.106523424
    }
   },
   "C04:nuclear_60": {
@@ -3576,6 +3586,11 @@
      "NucSMR": 0.040556999999999996,
      "NucLarge": 0.015555999999999999
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 33158498.247748286,
+    "NucLarge|SEV": 24121425.69157714
    }
   },
   "C01:low": {
@@ -5121,6 +5136,11 @@
      "NucSMR": 0.031250999999999994,
      "NucLarge": 0.054236000000000006
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 14810795.883994233,
+    "NucLarge|SEV": 10774236.808904456
    }
   },
   "C02:high_r3": {
@@ -5212,6 +5232,11 @@
      "NucSMR": 0.043282,
      "NucLarge": 0.007260000000000001
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 53053597.19639725,
+    "NucLarge|SEV": 38594281.106523424
    }
   },
   "C01:csiro_gas_low": {
@@ -10051,6 +10076,11 @@
      "NucSMR": 0.029371000000000005,
      "NucLarge": 0.004824
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 55264163.746247135,
+    "NucLarge|SEV": 40202376.15262857
    }
   },
   "C02:cost_25000_price_150": {
@@ -10142,6 +10172,11 @@
      "NucSMR": 0.076003,
      "NucLarge": 0.013192
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 55264163.746247135,
+    "NucLarge|SEV": 40202376.15262857
    }
   },
   "C02:cost_24500_r10": {
@@ -10233,6 +10268,11 @@
      "NucSMR": 0.032639,
      "NucLarge": 0.005266000000000001
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 54158880.471322194,
+    "NucLarge|SEV": 39398328.629576
    }
   },
   "C02:cost_24800_price_100": {
@@ -10324,13 +10364,18 @@
      "NucSMR": 0.07146300000000001,
      "NucLarge": 0.010122999999999998
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 54822050.436277166,
+    "NucLarge|SEV": 39880757.14340754
    }
   },
   "C02:cost_31000": {
    "set": "S2",
    "role": "stored",
    "setting": {
-    "nuclear": "csiro",
+    "nuclear": "low",
     "nuclear_cost": 31000000.0
    },
    "source": "batch P6",
@@ -10414,6 +10459,11 @@
      "NucSMR": 0.025230000000000002,
      "NucLarge": 0.0033110000000000006
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 68527563.04534645,
+    "NucLarge|SEV": 49850946.42925942
    }
   },
   "C02:cost_31000_price_150": {
@@ -10505,6 +10555,11 @@
      "NucSMR": 0.085234,
      "NucLarge": 0.009033000000000001
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 68527563.04534645,
+    "NucLarge|SEV": 49850946.42925942
    }
   },
   "C02:cost_28000_r10": {
@@ -10596,6 +10651,11 @@
      "NucSMR": 0.02926,
      "NucLarge": 0.00315
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 61895863.39579679,
+    "NucLarge|SEV": 45026661.290943995
    }
   },
   "C02:cost_30000_price_100": {
@@ -10687,6 +10747,11 @@
      "NucSMR": 0.090785,
      "NucLarge": 0.008127
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 66316996.49549657,
+    "NucLarge|SEV": 48242851.38315428
    }
   },
   "C01:csiro_tx_0_75": {
@@ -12681,6 +12746,11 @@
      "NucSMR": 0.052327,
      "NucLarge": 0.013505000000000003
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 33158498.247748286,
+    "NucLarge|SEV": 24121425.69157714
    }
   },
   "C04:low_price_100": {
@@ -13503,6 +13573,11 @@
      "NucSMR": 0.08400699999999998,
      "NucLarge": 0.07588
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 10584675.279327918,
+    "NucLarge|CNSW": 9652137.399026364,
+    "NucLarge|SEV": 9654600.63305375
    }
   },
   "C01:high_price_150": {
@@ -13593,6 +13668,11 @@
      "NucSMR": 0.07604399999999999,
      "NucLarge": 0.062186
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 23568543.62197016,
+    "NucLarge|CNSW": 25095557.23746854,
+    "NucLarge|SEV": 17378281.13949675
    }
   },
   "C01:csiro_gas_15_5_r10": {
@@ -16422,6 +16502,11 @@
      "NucSMR": 0.049313,
      "NucLarge": 0.005802
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 68527563.04534645,
+    "NucLarge|SEV": 49850946.42925942
    }
   },
   "C02:corner_cheap_6700": {
@@ -16519,6 +16604,11 @@
      "NucSMR": 0.021178999999999996,
      "NucLarge": 0.032568
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 14810795.883994233,
+    "NucLarge|SEV": 10774236.808904456
    }
   },
   "C11:near_dear": {
@@ -16992,6 +17082,11 @@
      "NucSMR": 0.050376,
      "NucLarge": 0.006515
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 55264163.746247135,
+    "NucLarge|SEV": 40202376.15262857
    }
   },
   "C02:near_cheap_8000_price_100": {
@@ -17090,6 +17185,11 @@
      "NucSMR": 0.09436,
      "NucLarge": 2307.216343
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 17684532.398799084,
+    "NucLarge|SEV": 12864760.368841141
    }
   },
   "C11:tx_1_5_price_75": {
@@ -21785,6 +21885,11 @@
      "NucSMR": 0.044333,
      "NucLarge": 2367.421131
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 14810795.883994233,
+    "NucLarge|SEV": 10774236.808904456
    }
   },
   "C19:wind_1_5_nuc_cost_24000": {
@@ -21876,6 +21981,11 @@
      "NucSMR": 0.024732999999999998,
      "NucLarge": 0.004851
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 53053597.19639726,
+    "NucLarge|SEV": 38594281.10652343
    }
   },
   "C19:wind_1_3_nuc_r5": {
@@ -22058,6 +22168,11 @@
      "NucSMR": 0.024516000000000003,
      "NucLarge": 0.007391000000000001
     }
+   },
+   "first_plants_solved": {
+    "NucSMR|CSA": 20322576.5363096,
+    "NucLarge|CNSW": 33158498.247748286,
+    "NucLarge|SEV": 24121425.69157714
    }
   },
   "C19:wind_1_3_price_50": {
