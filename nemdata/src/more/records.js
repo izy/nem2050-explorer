@@ -67,7 +67,7 @@ export default function add(kit) {
           to: "the newest day the records run to",
           regions: "each region asked, and the NEM (the five states added up, for demand and output in one interval, interval by interval) when all are asked",
           records: "a row for each record: the figure (value), the day, and for a single interval the time it ends (NEM time)",
-          value: "the record itself. Demand is AEMO's scheduled demand, which leaves out rooftop solar, so it can fall below zero. Output is AEMO's reading of each unit at the start of each 5 minutes, added up by fuel; a day's counts only where AEMO's records have all 288 intervals",
+          value: "the record itself. Demand is AEMO's scheduled demand, which leaves out rooftop solar, so it can fall below zero; reports often quote other measures of demand (operational or native), which give other figures. Output is AEMO's reading of each unit at the start of each 5 minutes, added up by fuel; a day's counts only where AEMO's records have all 288 intervals",
           previous: "the record it broke, and when that one was set; null where it was set on the first day counted",
           times_broken: "how many days broke the record as it stood, in each of the last three calendar years (the newest is the year so far)",
           days_at_it: "how many days have reached the same figure, where there is more than one (the date is the first). The market's rules set a highest price, which goes up most years, and a lowest price of -$1,000, so prices can meet those many times",
