@@ -12,6 +12,8 @@ is the unit list of the bids (bids/units.json), where it is there. A unit in nei
   units/output/<region>/<day>.json          a day: 288 readings a unit, MW to one decimal
   units/output/month/<region>/<month>.json  each unit's MWh, highest and lowest reading, day by day, added up from the days' files
 
+A day from AEMO's next-morning report is marked provisional, as in the day files, until AEMO's full records replace it.
+
     run(ctx): build [from] [to]    every month from November 2010, or a range (YYYY-MM); the months are dealt out over the shards
     daily(ctx)                     the last 45 days: those the site lacks, and those AEMO's records have changed since
 """
@@ -151,7 +153,7 @@ def day_files(day: str, units: dict[str, list], who: Units, early: str | None, n
         notes = [x for x in (early, note) if x]
         files[f"units/output/{region}/{day}.json"] = {
             "region": names[region], "date": day, "time": build.TIME_NOTE, "interval_minutes": 5, "first_interval_end": f"{day}T00:05", "label": LABEL,
-            **({"early": True} if early else {}), **({"note": " ".join(notes)} if notes else {}), "about": {d: who.about[d][1] for d in mine}, "units": mine,
+            **({"provisional": True} if early else {}), **({"note": " ".join(notes)} if notes else {}), "about": {d: who.about[d][1] for d in mine}, "units": mine,
             "units_are": UNITS_ARE, "source": SOURCE, "credit": build.CREDIT, "built_at": built_at}
     return files, lost
 
@@ -179,8 +181,9 @@ def month_file(region: str, m: str, was: dict | None, days: dict[str, dict], mar
                 r[c][dates.index(d)] = v
     units = {k: r for k, r in sorted(rows.items()) if any(r["readings"])}
     made = {**((was or {}).get("made_from") or {}), **marks}
+    first = {d for d in (was or {}).get("provisional_days") or [] if d not in days} | {d for d, doc in days.items() if doc.get("provisional")}
     return {"region": {v: k for k, v in build.REGIONS.items()}[region], "month": m, "time": build.TIME_NOTE, "dates": dates,
-            "days_held": [d for d in dates if d in made], "units": units, "units_are": "MWh and MW, a value for each of dates", "method": METHOD,
+            "days_held": [d for d in dates if d in made], "provisional_days": sorted(first), "units": units, "units_are": "MWh and MW, a value for each of dates", "method": METHOD,
             "made_from": dict(sorted(made.items())), "source": SOURCE, "credit": build.CREDIT, "built_at": built_at}
 
 
