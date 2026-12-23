@@ -169,6 +169,13 @@ const objects = {
             { duid: "W2", station: "Two Wind Farm", region: "VIC1", kind: "wind", capacity_mw: 200, added_mw: 200, first_generated: "2020-03-01" },
             { duid: "S1", station: "Sun Farm", region: "SA1", kind: "solar", capacity_mw: 50, added_mw: 50, first_generated: "2020-06-01" }] },
 };
+// October's counts, and the rest of November's price setters: an interval with none recorded, the rest not built. September has no files.
+objects["setters/2026-10.json"] = { ...objects["setters/2026-11.json"], month: "2026-10" };
+for (const r of ["nsw", "qld", "sa", "tas", "vic"]) {
+  const f = (objects[`setters/units/${r}/2026-11.json`] = objects[`setters/units/${r}/2026-11.json`] || { built_at: "su1", month: "2026-11", units: {}, days: {} });
+  for (let d = 1; d <= 30; d += 1) f.days[`2026-11-${String(d).padStart(2, "0")}`] ||= [[], ...arr(287, () => null)];
+}
+objects["setters/units/tas/2026-11.json"].days["2026-11-30"] = arr(288, () => null);   // a day with nothing in it
 objects["bids/stack/sa/2026-12-18.json"] = { ...objects["bids/stack/sa/2026-12-17.json"], date: "2026-12-18" };
 let reads = 0;
 const SITE = { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; } };
@@ -340,6 +347,10 @@ out.errors = {
   page0b: await call("bid_stack", { region: "sa", date: "2026-12-17", page: 0 }),
   pageNeg: await call("rank_units", { month: "2026-11", page: -2 }),
   setters2026_12: await call("who_set_the_price", { month: "2026-12" }),
+  settersGone: await call("who_set_the_price", { month: "2026-09" }),
+  settersEmpty: await call("who_set_the_price", { month: "2026-11", region: "tas", page: 8 }),
+  settersGoneMonthly: await call("who_set_the_price", { from: "2026-09", to: "2026-10", detail: "monthly" }),
+  searchLong: await call("search", { query: "x".repeat(20000) }),
   spLow: await call("price_spikes", { from: "2026-11", level: 50 }),
   spLong: await call("price_spikes", { from: "2015-01", to: "2026-11" }),
   rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
@@ -710,6 +721,11 @@ class Mcp(unittest.TestCase):
         self.assertNotIn("intervals", self.c["flows_hourly"]["answer"])
         # the zero-flow interval sits at a limit of 0 too, but counts once, as no flow (and not as at a limit)
 
+    def test_a_very_long_search_is_refused(self):
+        text = self.r["errors"]["searchLong"]["content"][0]["text"]
+        self.assertIn("give up to 200 characters", json.loads(text)["error"])
+        self.assertLess(len(text), 1500, "and isn't sent back in full")
+
     def test_search_in_alphabetical_order(self):
         s = self.c["search"]["answer"]
         self.assertEqual([u["unit"] for u in s["units"]], ["AAA1"], "station names containing the words")
@@ -745,7 +761,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((fl["interconnectors"], fl["rows"][0]["name"], fl["rows"][0]["hours_VIC1_to_SA1"]), (["v-sa"], "Heywood", 12), "a common name works")
         self.assertEqual(self.c["pf_named"]["answer"]["interconnector"], "v-sa")
         sf = self.c["setters_fuels"]["answer"]
-        self.assertEqual((sf["detail"], sf["pages"], sf["months_in_range"], len(sf["rows"])), ("fuels", 1, 2, 6), "both months on one page (October's file isn't on hand)")
+        self.assertEqual((sf["detail"], sf["pages"], sf["months_in_range"], len(sf["rows"])), ("fuels", 1, 2, 12), "both months on one page")
         self.assertFalse([r for r in sf["rows"] if "units" in r or "companies" in r or "share_by_hour_pct" in r])
         self.assertEqual(sf["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
         self.assertEqual(sf["setter_kinds"], {"battery": "fuel", "coal": "fuel", "gas": "fuel"})
@@ -916,7 +932,13 @@ class Mcp(unittest.TestCase):
         self.assertEqual(s["unit_info"]["HPR1"], {"station": "Hornsdale Power Reserve", "company": "An Example Pty Ltd", "fuel": "battery"})
         nem = self.c["setters"]["answer"]
         self.assertEqual((nem["from"], nem["region"], nem["detail"], nem["pages"]), ("2026-11", "all five regions", "5min", 38), "the newest month, all regions, 150 region-days")
-        self.assertIn("aren't on hand for New South Wales in 2026-11", nem["notes"][0])
+        self.assertEqual([(d["region"], len(d["intervals"])) for d in nem["days"]], [("New South Wales", 1), ("Queensland", 1), ("South Australia", 4), ("Tasmania", 1)])
+
+    def test_price_setters_that_should_be_there_and_arent_are_an_error(self):
+        err = lambda k: json.loads(self.r["errors"][k]["content"][0]["text"])["error"]  # noqa: E731
+        self.assertIn("The 5-minute price setters for New South Wales in 2026-09, Queensland in 2026-09, South Australia in 2026-09, Tasmania in 2026-09 aren't on hand", err("settersGone"), "a file that isn't there")
+        self.assertIn("The 5-minute price setters for Tasmania in 2026-11 aren't on hand", err("settersEmpty"), "nor is an empty day ever an answer")
+        self.assertIn("Price-setter figures for 2026-09 aren't on hand", err("settersGoneMonthly"))
 
     def test_who_set_the_price_monthly_counts_on_request(self):
         sa = self.c["setters_sa"]["answer"]
@@ -933,7 +955,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual(nem2["rows"][-1]["share_pct"], {"coal": 50, "gas": 30, "battery": 20})
         rng = self.c["setters_range"]["answer"]
         self.assertEqual((rng["from"], rng["to"], rng["months_in_range"], rng["pages"]), ("2026-10", "2026-11", 2, 4))
-        self.assertIn("No price-setter figures on hand for 2026-10", " ".join(rng["notes"]))
+        self.assertEqual({r["month"] for r in rng["rows"]}, {"2026-10"}, "3 region-months a page")
 
     def test_whats_been_built(self):
         self.assertEqual(self.c["built"]["answer"]["mw_added_by_year"], {"2015": {"wind": 100}, "2020": {"wind": 200}})

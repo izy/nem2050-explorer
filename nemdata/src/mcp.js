@@ -33,6 +33,7 @@ import { cachePolicy, edgeKey, edgeOrigin, generation, remembered, shared } from
 import { kindOf, newest as newestFigures, readings } from "./newest.js";
 import { FIRST_FIGURES, RECENT_DAYS, RECENT_FILE, RECENT_FROM, SERVICE_KEYS, recentDoc } from "./recent.js";
 import { LIVE_FILE, liveDoc } from "./today.js";
+import { brief, inOrder, matching, openRows } from "./rebidrows.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -70,17 +71,16 @@ export const RELEASES = [
   ["1.14.0", "2026-12-22", "emissions: estimated emissions from power stations over any period, one region, several or all five; full detail by default (every 5-minute interval's tonnes an hour by fuel, MW sent out and intensity), paged; daily or monthly rows on request, with each region's whole period"],
   ["1.15.0", "2026-12-22", "fuel_revenue: what each fuel earned from the energy market over any period, one region, several or all five; full detail by default (every 5-minute interval's price and dollars by fuel), paged; daily or monthly rows on request (revenue, share, energy and average price received by fuel, and what charging paid), with each region's whole period"],
   ["1.15.1", "2026-12-22", "emissions and fuel_revenue start each answer by saying the figures are estimates and what they leave out; fuel_revenue uses the average of the output readings at each interval's start and end, so output and price cover the same 5 minutes; both tools' note says the same, and intensity's definition says how it compares with AEMO's own index"],
-  ["1.15.2", "2026-12-22", "Correction: a unit's or company's revenue and average prices (unit_history, rank_units) now use average output over each 5 minutes, the dispatch targets at its start and end averaged, times the price; before, the target for the end alone. unit_history's daily rows also now take off what charging or pumping cost and settle on the half-hourly price before 1 October 2021, as its monthly rows always have. From July 2020 to February 2021, monthly rows for four pumps and five batteries' charging units now count as consumption, and ten months with AEMO interventions show what was dispatched"],
   ["1.15.3", "2026-12-23", "Today's output by fuel is read every 5 minutes (it was about every 10), in day_on_the_grid and fuel_mix; prices, demand and flows as before. Each fuel's energy so far counts every interval once"],
   ["1.16.0", "2026-12-23", "Bids for March 2021 to July 2024: unit_bids, unit_history, bid_stack and rank_units cover every month from July 2009. AEMO's monthly archive has no final bids for those 41 months, so they are rebuilt from its record of every bid and rebid; an answer that uses them says so in notes"],
   ["1.18.0", "2026-12-23", "unit_output: what any unit, or every unit of a station, is putting out, every 5 minutes, a few minutes after each reading; frequency_prices: the price of each of the ten frequency services in each region, every 5 minutes. Both from 22 December 2026 and for the last 31 days"],
-  ["1.18.1", "2026-12-23", "Correction: bids to consume from batteries' charging units and pumps, February to July 2024 (unit_bids, unit_history, bid_stack), show the offer in force; for a few hours after those months were added, some showed an older one. And where AEMO's file holds two dispatch targets for the same unit, interval and run (238 intervals from February to June 2022), the larger is always used, the one its regional totals fit best"],
   ["1.19.0", "2026-12-23", "Today so far has rooftop solar: AEMO's estimate for each half hour, out about 35 minutes after it ends, in day_on_the_grid and fuel_mix at 5-minute detail. Finished days keep it, as first published, until AEMO's monthly archive replaces it; days since 1 December 2026 are being filled in"],
   ["1.20.0", "2026-12-23", "market_notices: the notices AEMO issues to the market, in full and in its own words, a few minutes after each is made, from 22 December 2026. unit_output says plainly when it doesn't know a unit's code"],
   ["1.21.0", "2026-12-23", "network_limits: the limits binding in AEMO's dispatch in each 5-minute interval (lines, interconnectors, groups of units, frequency services), with marginal values and AEMO's own words, a few minutes after each interval, from 22 December 2026 and for the last 31 days"],
   ["1.21.1", "2026-12-23", "A new day's output by fuel counts every generator AEMO gives readings for, from 23 December 2026; where it comes from AEMO's next-morning report alone, the answer says that leaves out some smaller generators"],
   ["1.21.2", "2026-12-23", "Where an answer's rows are lists of values, its definitions now cover the columns (network_limits, bid_stack, unit_history)"],
   ["1.22.0", "2026-12-23", "rebids: every offer and rebid lodged for a trading day, with the time, the unit, the company's stated reason, its band prices and what it changed, from 22 December 2026"],
+  ["1.22.1", "2026-12-23", "rebids: a page holds 150 offers (a unit's own, as many as fit about 60 KB); the offers and their order are the same. search takes up to 200 characters. who_set_the_price gives an error where a month's figures aren't on hand"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -162,18 +162,19 @@ const IN_MEMORY = { "status.json": 60e3, "index.json": 60e3, "setters/index.json
 // time. Time spent waiting is added up for the Server-Timing header: metadata (the small files above) and storage.
 // A file, from the edge copy or the bucket; one read at a time per file in this instance (shared), so a burst of
 // first requests on a fresh Worker reads each file once.
-async function fetchDoc(env, key, seen) {
+// parse: how to read the text, where a tool doesn't need all of it (src/rebidrows.js).
+async function fetchDoc(env, key, seen, parse = JSON.parse) {
   const k = edgeKey(edgeOrigin(env), key, (seen && seen.gen) || "0");
-  return shared(k, () => fetchDocOnce(env, key, seen, k));
+  return shared(k, () => fetchDocOnce(env, key, seen, k, parse));
 }
-async function fetchDocOnce(env, key, seen, k) {
+async function fetchDocOnce(env, key, seen, k, parse) {
   if (LIVE_FILE.test(key)) return liveDoc(env, key);   // today's figures (src/today.js)
   if (RECENT_FILE.test(key)) return recentDoc(env, key);   // the last month's, as first published (src/recent.js)
   const edge = typeof caches !== "undefined" ? caches.default : null;
   const policy = cachePolicy(key);
   if (edge && policy) {
     const hit = await edge.match(k);
-    if (hit) return hit.json();
+    if (hit) return parse === JSON.parse ? hit.json() : parse(await hit.text());
   }
   const o = await env.SITE.get(key);
   if (!o) return null;
@@ -182,7 +183,7 @@ async function fetchDocOnce(env, key, seen, k) {
     const put = edge.put(k, new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": policy.edge } }));
     if (seen && seen.ctx && seen.ctx.waitUntil) seen.ctx.waitUntil(put); else await put;
   }
-  return JSON.parse(text);
+  return parse(text);
 }
 
 // Wall time spent waiting, by kind: reads made side by side overlap, so the spans are merged, not added.
@@ -194,11 +195,11 @@ export function waited(spans, kind) {
   return total;
 }
 
-async function read(env, key, seen) {
+async function read(env, key, seen, parse) {
   const t = (seen && seen.t) || { metadata: 0, storage: 0 };
   const t0 = Date.now();
   // Kept in memory under the data generation too, so a rebuild or correction is read afresh as soon as it is seen.
-  const doc = IN_MEMORY[key] ? await remembered(`${(seen && seen.gen) || "0"}:${key}`, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen);
+  const doc = IN_MEMORY[key] ? await remembered(`${(seen && seen.gen) || "0"}:${key}`, IN_MEMORY[key], () => fetchDoc(env, key, seen)) : await fetchDoc(env, key, seen, parse);
   // The newest figures held (src/newest.js): a day the files don't have yet, from the live collector's.
   const now = (seen && seen.now) || Date.now();
   const v = kindOf(key, now) ? await newestFigures(env, key, doc, { now, index: () => fetchDoc(env, "index.json", seen) }) : null;
@@ -346,7 +347,7 @@ const CHECK = {
   frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  search: (a) => { if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
+  search: (a) => { if (String(a.query || "").length > SEARCH_LONGEST) throw new AskError(`query is too long: give up to ${SEARCH_LONGEST} characters of a unit code, station or company.`); if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
   unit_history: (a) => { if (!a.unit && !a.station) throw new AskError("Give a unit code (unit) or part of a station's name (station); search finds them."); const ok = (v) => v == null || isDay(v) || isMonth(v); if (!a.from || !ok(a.from) || !ok(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   bid_stack: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); const f = a.start == null ? 0 : clock(a.start), t = a.end == null ? 1440 : clock(a.end); if (f == null || t == null) throw new AskError("Give start and end as HH:MM, NEM time, for example 16:00 and 18:00."); if (t <= f) throw new AskError("end must be later than start."); if (a.page != null && a.page < 1) throw new AskError("page starts at 1."); },
   unit_bids: (a) => { if (!String(a.unit || "").trim()) throw new AskError("Give AEMO's unit code, for example HPR1; search finds codes."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
@@ -1519,6 +1520,7 @@ tool("interconnector_flows", "Interconnector flows over a period",
   });
 
 const FUEL_KEYS = { coal: "coal", gas: "gas", hydro: "hydro", wind: "wind", solar: "solar", "solar farms": "solar", battery: "battery", batteries: "battery", other: "other" };
+const SEARCH_LONGEST = 200;   // characters: an answer repeats the words asked for, and no unit, station or company has a longer name
 const KIND_KEYS = { generator: "GENERATOR", load: "LOAD", bidirectional: "BIDIRECTIONAL", battery: "BIDIRECTIONAL" };
 
 tool("search", "Find units, stations or companies, or list a region's units",
@@ -1527,7 +1529,7 @@ tool("search", "Find units, stations or companies, or list a region's units",
   + "that don't make offers aren't. Returns each unit's code, station, region, fuel, kind, company and months of bids on hand, in alphabetical "
   + "order (no ranking), up to 250 a page, so a region's units usually come in one call. Use a unit code with unit_bids, or bid_stack for a "
   + "whole region's offers at once.",
-  { query: { type: "string", description: "Optional: part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01'." },
+  { query: { type: "string", description: `Optional: part of a unit code, station name or company name, for example 'Hornsdale' or 'ER01', up to ${SEARCH_LONGEST} characters.` },
     region: { type: "string", description: "Optional: only units in this region: nsw, qld, sa, tas or vic." },
     fuel: { type: "string", enum: ["coal", "gas", "hydro", "wind", "solar", "battery", "other"], description: "Optional: only units of this fuel group (solar: solar farms; battery: batteries)." },
     kind: { type: "string", enum: ["generator", "load", "bidirectional"], description: "Optional: only units of this kind (bidirectional: batteries that both charge and discharge as one unit)." },
@@ -1824,7 +1826,10 @@ tool("market_notices", "AEMO's market notices",
     };
   });
 
-export const REBIDS_PAGE_BYTES = 52000;   // the most a page of offers holds, about
+// What a page of rebids holds, about 60 KB: a set number of offers, so only the page asked for is built. A unit's own offers differ
+// a great deal in length, so its pages hold offers until the runs of intervals they list (each offer's words count as REBID_WORDS runs)
+// reach REBID_RUNS_PER_PAGE, an offer never cut. counts: units a page.
+export const REBIDS_PER_PAGE = 150, REBID_RUNS_PER_PAGE = 900, REBID_WORDS = 5, REBID_UNITS_PER_PAGE = 200;
 const REBID_KINDS = { P: "plant or physical change", A: "AEMO forecast or dispatch change", F: "financial or commercial change", E: "to address an error" };
 const tradingEnd = (p) => ending((p * 5 + 240 - 5) % 1440 / 5);   // interval 1 to 288 of a trading day, the 5 minutes ending 04:05 to 04:00
 tool("rebids", "Every bid and rebid lodged for a day",
@@ -1857,13 +1862,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
       category: `the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}`, event_time: "as the company gave it", aware_time: "when the company said it became aware, as given", decision_time: "when the company said it decided, as given",
       also_changed: "what else the offer changed, other than MW by band", found: "how many offers match, over all pages", band_prices: "the unit's ten band prices, $/MWh, by direction (GEN offers to generate; LOAD bids to consume), as offered, before AEMO's loss factors" };
     const COMPARED = "An offer is compared with the unit's offer before it for the same trading day, over the intervals that start after it was lodged. AEMO's rules fix band prices for the day, so a rebid moves MW between bands";
-    const paged = (list, size, turn = () => {}) => {   // pages by their length, an offer never cut
-      const pages = [[]];
-      let n = 0;
-      for (const x of list) { let k = size(x); if (n && n + k > REBIDS_PAGE_BYTES) { pages.push([]); n = 0; turn(); k = size(x); } pages[pages.length - 1].push(x); n += k; }
-      checkPage(page, pages.length);
-      return [pages[page - 1], { found: list.length, page, pages: pages.length, next_page: page < pages.length ? page + 1 : null }];
-    };
+    const pageOf = (found, pages) => { checkPage(page, pages); return { found, page, pages, next_page: page < pages ? page + 1 : null }; };
     const asked = { trading_day: day, lodged_from: args.from || null, lodged_to: args.to || null, category: args.category || null };
     if (args.unit && args.detail !== "counts") {
       const units = await read(env, "bids/units.json", seen), sl = args.unit.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), info = units && units.units[sl];
@@ -1871,37 +1870,47 @@ tool("rebids", "Every bid and rebid lodged for a day",
       const f = await read(env, `rebids/unit/${sl}/${day}.json`, seen);
       if (!f) throw new AskError(`${info.duid} lodged no offers for the trading day of ${day}.`);
       const several = Object.values(f.prices).some((p) => p.length > 1);
-      const list = f.offers.filter((o) => lodged(o.at) && (!args.category || o.category === args.category)).map((o) => ({ lodged: o.at, kind: o.kind.toLowerCase(), category: o.category || null, reason: o.reason || null,
+      const list = f.offers.filter((o) => lodged(o.at) && (!args.category || o.category === args.category)), dirs = Object.keys(f.prices), starts = [0];
+      let n = 0;
+      list.forEach((o, i) => { const k = dirs.reduce((x, d) => x + (o[d] ? o[d].changed.length : 0), REBID_WORDS); if (n && n + k > REBID_RUNS_PER_PAGE) { starts.push(i); n = 0; } n += k; });
+      const p = pageOf(list.length, starts.length);
+      const mine = list.slice(starts[page - 1], starts[page]).map((o) => ({ lodged: o.at, kind: o.kind.toLowerCase(), category: o.category || null, reason: o.reason || null,
         ...(o.event ? { event_time: o.event } : {}), ...(o.aware ? { aware_time: o.aware } : {}), ...(o.decision ? { decision_time: o.decision } : {}),
-        changed: Object.fromEntries(Object.keys(f.prices).filter((d) => o[d]).map((d) => [d, o[d].changed.map(([a, b, mx, ...mw]) => [tradingEnd(a), tradingEnd(b), mx, Array.from({ length: 10 }, (_, k) => mw[k] || 0)])])),
-        ...(several ? { band_prices_set: Object.fromEntries(Object.keys(f.prices).filter((d) => o[d]).map((d) => [d, o[d].prices + 1])) } : {}), ...(o.also_changed ? { also_changed: o.also_changed } : {}) }));
-      const [mine, p] = paged(list, (o) => JSON.stringify(o).length);
+        changed: Object.fromEntries(dirs.filter((d) => o[d]).map((d) => [d, o[d].changed.map(([a, b, mx, ...mw]) => [tradingEnd(a), tradingEnd(b), mx, Array.from({ length: 10 }, (_, k) => mw[k] || 0)])])),
+        ...(several ? { band_prices_set: Object.fromEntries(dirs.filter((d) => o[d]).map((d) => [d, o[d].prices + 1])) } : {}), ...(o.also_changed ? { also_changed: o.also_changed } : {}) }));
       return { answer: { ...asked, unit: f.duid, station: f.station, region: REGIONS[RID[f.region]] || f.region, fuel: info.fuel || f.fuel, ...(info.fuel_detail ? { fuel_detail: info.fuel_detail } : {}), company: f.company, ...p,
         band_prices: several ? f.prices : Object.fromEntries(Object.entries(f.prices).map(([d, x]) => [d, x[0]])), changed_columns: ["first interval ending", "last interval ending", "max_availability", "mw_by_band"], offers: mine },
       definitions: { ...defs, offers: "each offer in the order lodged; the first is the day's opening offer, with every interval it covers", changed: `by direction, each run of intervals whose offer it changed: the ends of the first and last 5 minutes (00:05 to 04:00 are the next morning), the new maximum availability (MW) and the new MW in bands 1 to 10; empty where it changed nothing ahead. ${COMPARED}`,
         band_prices_set: "which of the sets in band_prices it used, from 1, by direction" }, ...NOTE };
     }
-    const regs = regionList(args.region), docs = (await Promise.all(regs.map((r) => read(env, `rebids/region/${r}/${day}.json`, seen)))).filter(Boolean);
-    const words = String(args.company || "").trim().toLowerCase(), code = String(args.unit || "").toUpperCase(), units = {}, list = [];
-    for (const d of docs) {
-      const want = {};
-      for (const [k, u] of Object.entries(d.units)) if ((!words || [u.company, u.station].some((v) => String(v || "").toLowerCase().includes(words))) && (!code || k === code)) want[k] = units[k] = { station: u.station, company: u.company, region: REGIONS[RID[d.region]] || d.region, fuel: u.fuel, band_prices: u.prices };
-      for (const o of d.offers) if (want[o[1]] && lodged(o[0]) && (!args.category || o[3] === args.category)) list.push([o, d.reasons]);
-    }
-    if (docs.length > 1) list.sort(([a], [b]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1));
-    const where = { ...asked, regions: regs.map((r) => REGIONS[r]), company: args.company || null, unit: args.unit || null };
+    // Only the page asked for is built: the offers that match are found in each region's file without parsing them (src/rebidrows.js).
+    const regs = regionList(args.region), docs = (await Promise.all(regs.map((r) => read(env, `rebids/region/${r}/${day}.json`, seen, openRows)))).filter(Boolean);
+    const words = String(args.company || "").trim().toLowerCase(), code = String(args.unit || "").toUpperCase();
+    const about = (d, k) => { const u = d.units[k]; return { station: u.station, company: u.company, region: REGIONS[RID[d.region]] || d.region, fuel: u.fuel }; };
+    const lists = docs.map((d) => {
+      const units = words || code ? new Set(Object.keys(d.units).filter((k) => (!words || [d.units[k].company, d.units[k].station].some((v) => String(v || "").toLowerCase().includes(words))) && (!code || k === code))) : null;
+      return [d, matching(d, { lo, hi, units, category: args.category || null })];
+    });
+    const found = lists.reduce((n, [, w]) => n + w.length, 0), where = { ...asked, regions: regs.map((r) => REGIONS[r]), company: args.company || null, unit: args.unit || null };
     if (args.detail === "counts") {
-      const by = {};
-      for (const [o] of list) { const x = (by[o[1]] = by[o[1]] || { offers: 0, rebids: 0, by_category: {} }); x.offers += 1; if (o[2] === "REBID") { x.rebids += 1; const c = o[3] || "none given"; x.by_category[c] = (x.by_category[c] || 0) + 1; } }
-      const rows = Object.entries(by).sort((a, b) => b[1].rebids - a[1].rebids || (a[0] < b[0] ? -1 : 1)).map(([u, x]) => { const { band_prices, ...who } = units[u]; return { unit: u, ...who, ...x }; });
-      const [mine, p] = paged(rows, (o) => JSON.stringify(o).length);
-      return { answer: { ...where, ...p, offers_in_all: list.length, rebids_in_all: rows.reduce((n, x) => n + x.rebids, 0), units: mine },
+      const rows = [];
+      for (const [d, w] of lists) {
+        const by = {};
+        for (const i of w) { const o = brief(d, i), x = (by[o.unit] = by[o.unit] || { offers: 0, rebids: 0, by_category: {} }); x.offers += 1; if (o.kind === "REBID") { x.rebids += 1; const c = o.category || "none given"; x.by_category[c] = (x.by_category[c] || 0) + 1; } }
+        for (const [u, x] of Object.entries(by)) rows.push([u, x, d]);
+      }
+      rows.sort((a, b) => b[1].rebids - a[1].rebids || (a[0] < b[0] ? -1 : 1));
+      const p = pageOf(rows.length, Math.max(1, Math.ceil(rows.length / REBID_UNITS_PER_PAGE)));
+      const mine = rows.slice((page - 1) * REBID_UNITS_PER_PAGE, page * REBID_UNITS_PER_PAGE).map(([u, x, d]) => ({ unit: u, ...about(d, u), ...x }));
+      return { answer: { ...where, ...p, offers_in_all: found, rebids_in_all: rows.reduce((n, x) => n + x[1].rebids, 0), units: mine },
         definitions: { ...defs, found: "how many units match, over all pages", offers: "offers lodged for the day, the daily one and every rebid", rebids: "of those, the rebids", by_category: `rebids by the category the company gave: ${Object.entries(REBID_KINDS).map(([k, v]) => `${k}, ${v}`).join("; ")}` }, ...NOTE };
     }
-    const row = ([o, reasons]) => [o[0], o[1], o[2].toLowerCase(), o[3], o[4] == null ? null : reasons[o[4]], Object.fromEntries(o[5].map(([d, n, a, b, mx]) => [d, n ? [n, tradingEnd(a), tradingEnd(b), mx] : [0]])), ...(o[6] ? [o[6]] : [])];
-    const named = new Set(), cost = (x) => { const n = JSON.stringify(x).length + 12; if (named.has(x[1])) return n; named.add(x[1]); return n + JSON.stringify(units[x[1]]).length + 14; };   // a unit's details come once a page
-    const [mine, p] = paged(list.map(row), cost, () => named.clear()), used = [...new Set(mine.map((x) => x[1]))].sort();
-    return { answer: { ...where, ...p, columns: ["lodged", "unit", "kind", "category", "reason", "changed", "also_changed"], offers: mine, units: Object.fromEntries(used.map((u) => [u, units[u]])) },
+    const p = pageOf(found, Math.max(1, Math.ceil(found / REBIDS_PER_PAGE))), units = {};
+    const mine = inOrder(lists, (page - 1) * REBIDS_PER_PAGE, page * REBIDS_PER_PAGE).map(([d, o]) => {
+      units[o[1]] = units[o[1]] || { ...about(d, o[1]), band_prices: d.units[o[1]].prices };
+      return [o[0], o[1], o[2].toLowerCase(), o[3], o[4] == null ? null : d.reasons[o[4]], Object.fromEntries(o[5].map(([dr, n, a, b, mx]) => [dr, n ? [n, tradingEnd(a), tradingEnd(b), mx] : [0]])), ...(o[6] ? [o[6]] : [])];
+    });
+    return { answer: { ...where, ...p, columns: ["lodged", "unit", "kind", "category", "reason", "changed", "also_changed"], offers: mine, units: Object.fromEntries(Object.keys(units).sort().map((u) => [u, units[u]])) },
       definitions: { ...defs, offers: "each offer in the order lodged, its values in the order of columns", changed: `by direction: how many 5-minute intervals it changed, the ends of the first and the last (00:05 to 04:00 are the next morning) and the largest change in maximum availability (MW; null for the day's first offer); [0] where it changed nothing ahead. ${COMPARED}. Ask for the unit to see each interval's MW by band`,
         units: "each unit on this page" }, ...NOTE };
   });
@@ -2358,8 +2367,10 @@ tool("who_set_the_price", "Who set the price",
       const files = {};
       const details = fuelsOnly ? {} : await fuelDetails(env, seen);
       await Promise.all([...new Set(mine.map(([m]) => m))].map(async (m) => { files[m] = await read(env, `setters/${m}.json`, seen); }));
+      const gone = [...new Set(mine.map(([m]) => m))].filter((m) => !files[m]);
+      if (gone.length) throw new AskError(`Price-setter figures for ${gone.join(", ")} aren't on hand, though they should be. Ask for other months, or try again later.`);
       const unitInfo = {}, notes = new Set();
-      const rows = mine.filter(([m]) => files[m]).map(([m, id]) => {
+      const rows = mine.map(([m, id]) => {
         const s = files[m], g = s.regions[id] || {}, name = (k) => k;
         if (!g.units && !fuelsOnly) notes.add("Counts by unit and company aren't in this month's file yet; the fuel counts are.");
         if (!fuelsOnly) for (const u of Object.keys(g.units || {})) if (s.unit_info && s.unit_info[u]) unitInfo[u] = withDetail({ station: s.unit_info[u][0], company: s.unit_info[u][1], fuel: s.unit_info[u][2] }, details[u]);
@@ -2370,8 +2381,6 @@ tool("who_set_the_price", "Who set the price",
           ...(g.units && !fuelsOnly ? { units: g.units, companies: g.companies } : {}),
           intervals_without_an_offer: g.no_offer ?? null, intervals_adjusted: g.adjusted ?? null, intervals_missing: g.missing ?? null };
       });
-      const missing = mine.filter(([m]) => !files[m]).map(([m]) => m);
-      if (missing.length) notes.add(`No price-setter figures on hand for ${[...new Set(missing)].join(", ")}.`);
       if (unpublished.length) notes.add(notPublished(unpublished, newest));
       return {
         answer: { ...common, detail: fuelsOnly ? "fuels" : "monthly", page, pages, next_page: page < pages ? page + 1 : null, months_in_range: months.length,
@@ -2397,13 +2406,14 @@ tool("who_set_the_price", "Who set the price",
     const mine = blocks.slice((page - 1) * SETTER_DAYS_PER_PAGE, page * SETTER_DAYS_PER_PAGE);
     const files = {};
     await Promise.all([...new Set(mine.map(([d, id]) => `${RID[id]}/${d.slice(0, 7)}`))].map(async (k) => { files[k] = await read(env, `setters/units/${k}.json`, seen); }));
+    // A file, or a day in one, that isn't there is an error: an empty day would read as a day on which nothing set the price.
+    const gone = [...new Set(mine.filter(([d, id]) => { const f = files[`${RID[id]}/${d.slice(0, 7)}`]; return !(f && f.days && f.days[d] && f.days[d].some((x) => x !== null)); }).map(([d, id]) => `${REGIONS[RID[id]]} in ${d.slice(0, 7)}`))];
+    if (gone.length) throw new AskError(`The 5-minute price setters for ${gone.join(", ")} aren't on hand, though they should be. detail: monthly gives each month's counts; or try again later.`);
     const unitInfo = {}, notes = new Set(), details = await fuelDetails(env, seen);
     if (unpublished.length) notes.add(notPublished(unpublished, newest));
     const days = mine.map(([d, id]) => {
       const f = files[`${RID[id]}/${d.slice(0, 7)}`];
-      const slots = f && f.days ? f.days[d] : null;
-      if (!f) notes.add(`Unit-by-unit price setters aren't on hand for ${REGIONS[RID[id]]} in ${d.slice(0, 7)} yet; detail: monthly gives the fuel counts.`);
-      const intervals = (slots || []).map((x, i) => [ending(i), x]).filter(([, x]) => x !== null);
+      const intervals = f.days[d].map((x, i) => [ending(i), x]).filter(([, x]) => x !== null);
       for (const [, x] of intervals) if (Array.isArray(x)) for (const [u] of x) if (!unitInfo[u] && f.units && f.units[u]) unitInfo[u] = withDetail({ station: f.units[u][0], company: f.units[u][1], fuel: f.units[u][2] }, details[u]);
       return { date: d, region: REGIONS[RID[id]], intervals };
     });
@@ -2498,7 +2508,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     timing.cache = "none";
     // The generation and version come from memory or the edge (no file from the bucket in most cases).
     const g = await generation(env, now);
-    const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
+    const asked = Object.fromEntries(Object.entries(args || {}).map(([k, v]) => [k, typeof v === "string" && v.length > SEARCH_LONGEST ? `${v.slice(0, SEARCH_LONGEST)}...` : v]));   // a refusal never repeats a very long one
+    const body = { tool: name, asked, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: CREDIT };
     timing.total = Date.now() - started; settle(timing);
     return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
