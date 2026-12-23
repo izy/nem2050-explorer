@@ -124,16 +124,18 @@ class Readings(unittest.TestCase):
             first = ur.daily(self.ctx(), NOW)
             self.assertEqual(first, "2 days made (1 early), 1 not whole yet, 0 units not in the list")
             d = c.get("units/output/nsw/2026-12-22.json")
-            self.assertEqual((d["early"], d["note"], d["units"]["ER01"][0]), (True, ur.EARLY, 410))
+            self.assertEqual((d["provisional"], d["note"], d["units"]["ER01"][0]), (True, ur.EARLY, 410))
             m = c.get("units/output/month/nsw/2026-12.json")
             self.assertEqual((m["days_held"], m["units"]["ER01"]["out_mwh"][20:23]), (["2026-12-21", "2026-12-22"], [9600, 9840, None]))
+            self.assertEqual(m["provisional_days"], ["2026-12-22"])
             self.assertTrue(ur.daily(self.ctx(), NOW).startswith("0 days made"), "nothing new")
             # AEMO's full records for the 22nd replace the early ones; the 21st stays as it was.
             os.remove(c.early)
             c.raw.write("2026-12", "day-2026-12-22__dispatch_scada.parquet", c.raw.day("2026-12-22", {"ER01": "411", "TINY": "1", "BIG1": "-12"}))
             self.assertTrue(ur.daily(self.ctx(), NOW).startswith("1 days made (0 early)"))
         d, m = c.get("units/output/nsw/2026-12-22.json"), c.get("units/output/month/nsw/2026-12.json")
-        self.assertEqual(("early" in d, "note" in d, d["units"]["ER01"][0], d["units"]["TINY"][0]), (False, False, 411, 1))
+        self.assertEqual(("provisional" in d, "note" in d, d["units"]["ER01"][0], d["units"]["TINY"][0]), (False, False, 411, 1))
+        self.assertEqual(m["provisional_days"], [])
         self.assertEqual((m["days_held"], m["units"]["ER01"]["highest_mw"][20:22], m["units"]["TINY"]["out_mwh"][20:22]), (["2026-12-21", "2026-12-22"], [400, 411], [None, 24]))
 
     def test_an_early_day_takes_the_readings_the_site_collected(self):
