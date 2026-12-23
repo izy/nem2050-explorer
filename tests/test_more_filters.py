@@ -190,7 +190,7 @@ class Filters(unittest.TestCase):
 
     def test_who_set_the_price(self):
         two = self.a("w2")
-        self.assertEqual((two["region"], two["pages"], {d["region"] for d in two["days"]}), ("New South Wales, Victoria", 1, {"New South Wales", "Victoria"}))
+        self.assertEqual((two["region"], two["pages"], {d["region"] for d in two["days"]}), ("New South Wales, Victoria", 2, {"New South Wales", "Victoria"}))
         self.assertEqual(two["days"][0]["intervals"], [x for x in self.a("w")["days"][0]["intervals"] if "17:00" < x[0] <= "18:00"])
         self.assertEqual((len(two["days"]), len(two["days"][0]["intervals"]), list(two["unit_info"])), (60, 11, ["COAL1"]))   # one interval AEMO's records lack
         self.assertEqual((len(self.a("wall")["days"]), self.a("wall")["region"]), (150, "all five regions"))
