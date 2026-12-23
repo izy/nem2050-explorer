@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data for developers · NEM 2050 explorer</title>
 <!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
-<meta name="description" content="Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI apps: what each holds and how to use it.">
+<meta name="description" content="Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI agents: what each holds and how to use it.">
 <meta property="og:site_name" content="NEM 2050 explorer">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Data for developers · NEM 2050 explorer">
-<meta property="og:description" content="Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI apps: what each holds and how to use it.">
+<meta property="og:description" content="Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI agents: what each holds and how to use it.">
 <meta property="og:url" content="https://nemdata.gencost2050.au/developers">
 <meta property="og:image" content="https://nemdata.gencost2050.au/data/img/day/latest.png">
 <meta property="og:image:width" content="1200">
@@ -58,12 +58,12 @@
 <!-- /shared header -->
 <main class="wrap">
   <section class="devpage">
-    <h1>Ask the grid anything</h1>
-    <p class="lead now-lead">AEMO's record of Australia's main grid, ready for your AI app or your own code. Free, no key, no sign-up.</p>
+    <h1>Connect your AI agent to Australia's grid data</h1>
+    <p class="lead now-lead">AEMO's record of Australia's main grid, ready for your AI agent or your own code. Free, no key, no sign-up.</p>
     <div class="mcpbox" id="ai">
       <div>
         <p class="kicker">MCP server</p>
-        <h2>Plug it into Claude, or any app that takes MCP</h2>
+        <h2>Plug it into Claude, or any agent that takes MCP</h2>
         <p>21 tools: prices, bids, rebids, who set the price, every power station's output. Add this address as a custom connector:</p>
         <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
         <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">Setting it up, and each tool</a></p>
@@ -93,7 +93,7 @@
     <h2 class="now-h2" id="mcp">The MCP server</h2>
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
-      <li><strong>To add it in Claude:</strong> Plugins, then Add, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>
+      <li><strong>To add it in Claude:</strong> Plugins, then Add, then Add custom connector; paste the address. Other AI agents that take remote MCP servers use the same address.</li>
       <li><strong>Detail:</strong> full detail by default: every 5-minute interval, unit by unit. Summaries only if asked, such as <code>detail: "hourly"</code>. Long answers come in pages.</li>
       <li><strong>Units:</strong> coal, gas and hydro, wind farms, solar farms, batteries and loads that bid.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>

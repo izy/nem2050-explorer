@@ -91,7 +91,7 @@ class RealityPage(unittest.TestCase):
             if lo is None or round(max(abs(lo), abs(hi)), 1) == 0:
                 self.assertEqual(c["arrow"], "", c["id"])
             else:
-                self.assertTrue(c["arrow"].startswith("Going by the record would"), c["id"])
+                self.assertTrue(c["arrow"].startswith("Real-world figures would"), c["id"])
 
     def test_linked_from_the_menu_and_open_to_search_engines(self):
         # The page is linked from the menu.

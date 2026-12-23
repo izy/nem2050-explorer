@@ -161,8 +161,10 @@
     key.textContent = "";
     LINES.filter((k) => ps.some((p) => by[p][k])).forEach((k) => key.appendChild(keyItem(k, true)));
     $("run-summary").textContent = `Capacity factor of each kind of plant, ${period === "fy" ? "financial" : "calendar"} years ${ps[0]} to ${ps[ps.length - 1]}: `
-      + LINES.filter((k) => by[ps[ps.length - 1]][k]).map((k) => `${LABEL[k].toLowerCase()} ${num(by[ps[0]][k] && by[ps[0]][k].capacity_factor_pct)}% then `
-        + `${num(by[ps[ps.length - 1]][k].capacity_factor_pct)}%`).join("; ") + ".";
+      + LINES.filter((k) => by[ps[ps.length - 1]][k]).map((k) => {
+        const first = by[ps[0]][k] && by[ps[0]][k].capacity_factor_pct, last = `${num(by[ps[ps.length - 1]][k].capacity_factor_pct)}%`;
+        return `${LABEL[k].toLowerCase()} ${first == null ? `${last} in ${ps[ps.length - 1]}` : `${num(first)}% then ${last}`}`;
+      }).join("; ") + ".";
     const t = $("run-t");
     t.max = String(ps.length - 1); t.value = String(ps.indexOf(runAt)); t.setAttribute("aria-valuetext", runAt);
     $("run-caption").textContent = period === "fy" ? `Financial year ${runAt}` : runAt;

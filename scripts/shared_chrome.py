@@ -65,7 +65,7 @@ PAGES = {
     ("main", "reality-check.html"): ("How CSIRO's assumptions compare with the real world", "For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.", MAIN_IMAGE, MAIN_ALT),
     ("main", "404.html"): ("Page not found", "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?", MAIN_IMAGE, MAIN_ALT),
     ("data", "chart.html"): ("Make a chart", "Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.", DAY_IMAGE, DAY_ALT),
-    ("data", "developers.html"): ("Data for developers", "Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI apps: what each holds and how to use it.", DAY_IMAGE, DAY_ALT),
+    ("data", "developers.html"): ("Data for developers", "Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI agents: what each holds and how to use it.", DAY_IMAGE, DAY_ALT),
     ("data", "corrections.html"): ("Corrections", "Fixes to figures the data site has published, newest first.", DAY_IMAGE, DAY_ALT),
     ("data", "404.html"): ("Page not found", "Today's grid: prices, power flows, bids and what's being built on Australia's main grid, from AEMO's records.", DAY_IMAGE, DAY_ALT),
 }
