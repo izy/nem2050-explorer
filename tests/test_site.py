@@ -313,7 +313,7 @@ class WhatMattersMost(unittest.TestCase):
         site = json.loads((SITE / "data" / "site.json").read_text())["site"]
         self.assertIn("Not peer-reviewed", site["notice"])
         self.assertNotIn("Early version", site["notice"])
-        self.assertIn("Biggest single swings, without nuclear", (SITE / "assets" / "app.js").read_text())
+        self.assertIn("Biggest swings from real-world figures, without nuclear", (SITE / "assets" / "app.js").read_text())
 
     def test_the_chart_is_on_the_page(self):
         html = (SITE / "index.html").read_text()

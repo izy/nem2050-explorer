@@ -351,7 +351,7 @@
 
   // ---------------------------------------------------------------- the page
   const LIFE_ALL = { cap25: ["cap25", "25 years at most"], csiro: ["csiro", "CSIRO's: 20 to 40 years"],
-    by_record: ["by_record", "Real-world lives: coal and gas 40 years, nuclear and pumped hydro 60, others as CSIRO"],
+    by_record: ["by_record", "Real-world lives: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60, others as CSIRO"],
     plus5: [{ plus: 5 }, "Every life 5 years longer"], plus10: [{ plus: 10 }, "Every life 10 years longer"] };
   let LIFE = [];  // [setting, words, address key], from the steps the page data allows
   const NUC = { none: null, low: "low", csiro: "csiro", high: "high" };

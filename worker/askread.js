@@ -28,7 +28,7 @@ export const RANGES = {
 };
 export const CHOICES = {
   life: { cap25: "plants paid off over 25 years at most", csiro: "CSIRO's lives (20 to 40 years)",
-    by_record: "real-world lives: coal and gas 40 years, nuclear and pumped hydro 60", plus5: "every life 5 years longer",
+    by_record: "real-world lives: coal, gas and hydrogen engines 40 years, nuclear and pumped hydro 60", plus5: "every life 5 years longer",
     plus10: "every life 10 years longer" },
   nuclear: { none: "no nuclear (CSIRO's)", low: "nuclear built, no extra cost for being first",
     csiro: "nuclear built, at CSIRO's extra cost for being first", high: "nuclear built, the first plants costing more" },
