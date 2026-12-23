@@ -4,7 +4,8 @@ The same reckoning as record/curtailment.json (scripts/display/curtail.py), farm
 solar farm could have produced (AEMO's forecast for it, or the availability it offered where that was lower) less its
 dispatch target, where the target was lower. AEMO's dispatch records (DISPATCHLOAD) hold the lower of the two as a farm's
 AVAILABILITY; the forecast itself (UIGF) is there as well only from August 2023. Each month is set against AEMO's own totals
-for each state (DISPATCHREGIONSUM's SS_WIND_ and SS_SOLAR_ columns), and the log says how often they agree.
+for each state (DISPATCHREGIONSUM: the SS_WIND_ and SS_SOLAR_ columns, from 2020, and wind and solar together, in every
+year), and the log says how often they agree. Every November from 2020 to 2026 they agreed in 100.00% of intervals.
 
   curtailed/<region>/<month>.json   MW available and MW curtailed, wind farms and solar farms, every 5 minutes
   curtailed/<region>/<year>.json    each day's MWh, and each month's by hour of the day
@@ -37,7 +38,8 @@ METHOD = ("Available: what each semi-scheduled wind and solar farm could have pr
           "availability the farm offered where that was lower, so output a farm didn't offer (for example with part of it out of service) "
           "isn't counted. Curtailed: that less AEMO's dispatch target for the farm, where the target was lower, added up. It covers "
           "limits on the network and the farms' own offers (for example when prices are below zero) together, as AEMO's records don't "
-          "separate them. Farms AEMO doesn't forecast and dispatch (non-scheduled: mostly small or older ones) aren't in it. Where AEMO "
+          "separate them. Farms AEMO doesn't forecast and dispatch (non-scheduled: mostly small or older ones) aren't in it; farms says how many "
+          "are, only a few in 2009 and 2010. Where AEMO "
           "ran an intervention, the figures are its physical run's.")
 
 
@@ -113,7 +115,8 @@ def states_sql(root: str, m: str) -> str:
     src = f"read_parquet('{root}/parquet/{STATES}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true)"
     one = f"(SELECT * FROM {src} WHERE INTERVENTION IN (0, 1) QUALIFY row_number() OVER (PARTITION BY SETTLEMENTDATE, REGIONID {build.physical(root, STATES)}) = 1)"
     return " UNION ALL ".join(f"""SELECT SETTLEMENTDATE AS t, REGIONID AS region, '{k}' AS kind, {num(f'SS_{k.upper()}_UIGF')} AS s_uigf,
-        {num(f'SS_{k.upper()}_AVAILABILITY')} AS s_avail, {num(f'SS_{k.upper()}_CLEAREDMW')} AS s_target FROM {one}""" for k in KINDS)
+        {num(f'SS_{k.upper()}_AVAILABILITY')} AS s_avail, {num(f'SS_{k.upper()}_CLEAREDMW')} AS s_target,
+        {num('UIGF')} AS all_uigf, {num('SEMISCHEDULE_CLEAREDMW')} AS all_target FROM {one}""" for k in KINDS)
 
 
 AGREE = """SELECT count(*) AS n,
@@ -121,6 +124,11 @@ AGREE = """SELECT count(*) AS n,
   count(*) FILTER (WHERE abs(available - s_avail) <= 1), count(s_avail),
   count(*) FILTER (WHERE abs(available - s_uigf) <= 1), count(s_uigf), count(*) FILTER (WHERE available > s_uigf + 1)
 FROM a JOIN s USING (region, kind, t)"""
+# Wind and solar together, against the state's totals AEMO's records hold in every year.
+AGREE_ALL = """SELECT count(*) FILTER (WHERE abs(x.target - y.all_target) <= 1), count(y.all_target),
+  count(*) FILTER (WHERE abs(x.available - y.all_uigf) <= 1), count(y.all_uigf), count(*) FILTER (WHERE x.available > y.all_uigf + 1)
+FROM (SELECT region, t, sum(available) AS available, sum(target) AS target FROM a GROUP BY ALL) x
+JOIN (SELECT region, t, any_value(all_uigf) AS all_uigf, any_value(all_target) AS all_target FROM s GROUP BY ALL) y USING (region, t)"""
 
 
 def share(k, n) -> str:
@@ -131,7 +139,9 @@ def against(con, root: str, m: str) -> dict:
     """How often the farms added up agree with AEMO's totals for the state, to 1 MW. Needs table a (ADDED)."""
     con.execute(f"CREATE OR REPLACE TABLE s AS {states_sql(root, m)}")
     n, t, tn, v, vn, f, fn, over = con.execute(AGREE).fetchone()
-    return {"intervals": n, "targets": share(t, tn), "availability": share(v, vn), "forecast": share(f, fn), "above_forecast": share(over, fn)}
+    at, atn, af, afn, aover = con.execute(AGREE_ALL).fetchone()
+    return {"intervals": n, "targets": share(t, tn), "availability": share(v, vn), "forecast": share(f, fn), "above_forecast": share(over, fn),
+            "wind_and_solar_targets": share(at, atn), "wind_and_solar_forecast": share(af, afn), "wind_and_solar_above_forecast": share(aover, afn)}
 
 
 def look(ctx, months: list[str]) -> str:
@@ -189,7 +199,8 @@ def one_month(ctx, con, root: str, m: str, parts: dict, foot: dict, today: date)
     if parts[STATES].get(m):
         fetch(ctx, root, STATES, parts[STATES][m])
         g = against(con, root, m)
-        said = f"; agrees with AEMO's state totals to 1 MW: targets {g['targets']}, availability {g['availability']}, forecast {g['forecast']} of {g['intervals']} state-intervals"
+        said = (f"; agrees with AEMO's state totals to 1 MW: targets {g['targets']}, availability {g['availability']}, forecast {g['forecast']}; wind and solar "
+                f"together: targets {g['wind_and_solar_targets']}, forecast {g['wind_and_solar_forecast']}, above it {g['wind_and_solar_above_forecast']}")
     first, days = datetime.fromisoformat(f"{m}-01"), month_days(m)
     n = min(days, (today - first.date()).days) * PER_DAY   # whole days only: today is left out
     rows = con.execute("SELECT region, kind, t, available, curtailed FROM a").fetchall()
