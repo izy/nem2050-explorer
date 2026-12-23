@@ -6,6 +6,7 @@
 //                                  next-morning report lands (4:07 to 4:26 am);
 //   5:08 am Brisbane (19:08 UTC)   aemo-daily, the whole update, soon after the final bids land (4:59 to 5:04 am);
 //   6:41 am Brisbane (20:41 UTC)   aemo-daily again, for anything that landed late;
+//   7:21 am Brisbane (21:21 UTC)   display-more, daily: the data files of the MCP server's newer tools;
 //   9:17 am Brisbane (23:17 UTC)   aemo-watchdog, which checks that update completed and the data site's
 //                                  live panel is updating;
 //   every 2 hours at 47 minutes    aemo-watchdog with live_only, the live panel alone;
@@ -29,6 +30,7 @@ export const WORKFLOWS = {
   "31 18 * * *": ["aemo-daily.yml", { early: "true", force: "true" }],
   "8 19 * * *": ["aemo-daily.yml", { force: "true" }],
   "41 20 * * *": ["aemo-daily.yml", { force: "true" }],
+  "21 21 * * *": ["display-more.yml", { module: "daily" }],
   "17 23 * * *": "aemo-watchdog.yml",
   "47 */2 * * *": ["aemo-watchdog.yml", { live_only: "true" }],
   "4-59/10 * * * *": "monitor.yml",
