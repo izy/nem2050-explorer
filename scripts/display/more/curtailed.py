@@ -5,13 +5,18 @@ solar farm could have produced (AEMO's forecast for it, or the availability it o
 dispatch target, where the target was lower. AEMO's dispatch records (DISPATCHLOAD) hold the lower of the two as a farm's
 AVAILABILITY; the forecast itself (UIGF) is there as well only from August 2023. Each month is set against AEMO's own totals
 for each state (DISPATCHREGIONSUM: the SS_WIND_ and SS_SOLAR_ columns, from 2020, and wind and solar together, in every
-year), and the log says how often they agree. Every November from 2020 to 2026 they agreed in 100.00% of intervals.
+year), and the log says how often they agree.
+
+The files begin in June 2014. From then on the dispatch targets add up to AEMO's state totals in at least 99.95% of intervals
+every month, and what the farms could have made is never above AEMO's forecast for the state in more than 0.01%. In every
+month from July 2009 to May 2014 it was above the forecast in some intervals (up to 20% of them), so an availability then
+isn't always the lower of the two and can't be used the same way. AEMO dispatched 3 to 18 such farms in those years.
 
   curtailed/<region>/<month>.json   MW available and MW curtailed, wind farms and solar farms, every 5 minutes
   curtailed/<region>/<year>.json    each day's MWh, and each month's by hour of the day
 
     run(ctx): look [months]          which columns each year's records have, and how often the two tables agree (counts only)
-              build [from] [to]      the files, for every month or a range (YYYY-MM); the work is shared out by year
+              build [from] [to]      the files, for every month from June 2014 or a range (YYYY-MM); the work is shared out by year
     daily(ctx)                       this month and last
 """
 from __future__ import annotations
@@ -29,7 +34,7 @@ PREFIX = ("curtailed/",)
 UNITS, STATES = "DISPATCHLOAD", "DISPATCHREGIONSUM"
 KINDS = ("wind", "solar")
 PER_DAY = 288
-FIRST_MONTH = "2009-07"
+FIRST_MONTH = "2014-06"   # see the note above
 LOOK = [f"{y}-11" for y in range(2009, 2027)]
 STATE_COLUMNS = tuple(f"SS_{k}_{c}" for k in ("WIND", "SOLAR") for c in ("UIGF", "AVAILABILITY", "CLEAREDMW")) + (
     "UIGF", "SEMISCHEDULE_CLEAREDMW", "TOTALINTERMITTENTGENERATION")
@@ -39,8 +44,8 @@ METHOD = ("Available: what each semi-scheduled wind and solar farm could have pr
           "isn't counted. Curtailed: that less AEMO's dispatch target for the farm, where the target was lower, added up. It covers "
           "limits on the network and the farms' own offers (for example when prices are below zero) together, as AEMO's records don't "
           "separate them. Farms AEMO doesn't forecast and dispatch (non-scheduled: mostly small or older ones) aren't in it; farms says how many "
-          "are, only a few in 2009 and 2010. Where AEMO "
-          "ran an intervention, the figures are its physical run's.")
+          "are. Where AEMO ran an intervention, the figures are its physical run's. Figures begin in June 2014: before then, the availability in "
+          "AEMO's records is at times above its forecast, so what the farms could have made isn't certain.")
 
 
 def next_month(m: str) -> str:
@@ -248,13 +253,13 @@ def one_month(ctx, con, root: str, m: str, parts: dict, foot: dict, today: date)
 
 
 def write_year(ctx, short: str, y: str, months: dict[str, dict], foot: dict) -> None:
-    """The year's file: these months, and the other months as they were."""
+    """The year's file: these months, and the other months as they were (none before FIRST_MONTH)."""
     key = f"curtailed/{short}/{y}.json"
     was = ctx.site.get(key) or {}
     figures = [f"{k}_{w}" for k in KINDS for w in ("available", "curtailed")]
-    days = {d: {"intervals": was["intervals"][i], **{f: was[f"{f}_mwh"][i] for f in figures}} for i, d in enumerate(was.get("dates", [])) if d[:7] not in months}
-    hours = {m: h for m, h in was.get("by_hour_mwh", {}).items() if m not in months}
-    farms = {m: f for m, f in was.get("farms", {}).items() if m not in months}
+    days = {d: {"intervals": was["intervals"][i], **{f: was[f"{f}_mwh"][i] for f in figures}} for i, d in enumerate(was.get("dates", [])) if d[:7] not in months and d[:7] >= FIRST_MONTH}
+    hours = {m: h for m, h in was.get("by_hour_mwh", {}).items() if m not in months and m >= FIRST_MONTH}
+    farms = {m: f for m, f in was.get("farms", {}).items() if m not in months and m >= FIRST_MONTH}
     for m, got in months.items():
         days.update({d: {**f, **{k: r1(f.get(k)) for k in figures}} for d, f in got["days"].items()})
         hours[m] = {k: v if k == "days" else [round(x, 1) for x in v] for k, v in got["hours"].items()}
@@ -292,7 +297,7 @@ def run(ctx) -> str:
         return look(ctx, rest or LOOK)
     if not rest:
         rest = [FIRST_MONTH, build.market_today().isoformat()[:7]]
-    first, last = rest[0], rest[-1]
+    first, last = max(rest[0], FIRST_MONTH), rest[-1]
     months, m = [], first
     while m <= last:
         months.append(m)
