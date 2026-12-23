@@ -31,11 +31,12 @@ objects["day/sa/2026-11-03.json"] = { price: Array.from({ length: DAY }, (_, i) 
 let files = [];
 const env = { SITE: { async get(k) { files.push(k); return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; }, async head() { return null; } } };
 let id = 0;
-const call = async (args) => { files = []; const c = (await (await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name: "curtailment", arguments: args } }) }), env, now, {}, null)).json()).result; return { ...JSON.parse(c.content[0].text), bytes: c.content[0].text.length, reads: files.length }; };
+const call = async (args) => { files = []; const c = (await (await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name: "curtailment", arguments: args } }) }), env, now, {}, null)).json()).result; return { ...JSON.parse(c.content[0].text), bytes: c.content[0].text.length, reads: files.length, early: files.filter((f) => f.startsWith("curtailed/") && f.split("/")[2] < "2014-06" && f.split("/")[2] !== "2014.json") }; };
 const out = {
   five: await call({ region: "sa", from: "2026-11-03" }), wind: await call({ region: "SA", from: "2026-11-03", fuel: "wind" }), last: await call({ region: "sa,tas", from: "2026-11", page: 60 }), none5: await call({ region: "nsw", from: "2026-11-03" }), some: await call({ from: "2026-11-03", page: 1 }),
   gap: await call({ region: "tas", from: "2026-12-02" }), daily: await call({ region: "sa", from: "2026-11-30", to: "2026-12-02", detail: "daily" }), monthly: await call({ from: "2026-11", to: "2026-12", detail: "monthly" }), solar: await call({ region: "tas", from: "2026-11", detail: "monthly", fuel: "solar" }),
   hours: await call({ from: "2026-11", to: "2026-12-03", detail: "by_hour" }), long: await call({ from: "2014-06", to: "2026-12", detail: "by_hour" }), longRows: await call({ from: "2014-06", to: "2026-12", detail: "monthly", page: 2 }),
+  before: [await call({ region: "sa", from: "2009-07", to: "2014-07", detail: "daily" }), await call({ region: "sa", from: "2009-07", to: "2014-07", detail: "by_hour" }), await call({ region: "sa", from: "2009-07", to: "2014-07" }), await call({ region: "sa", from: "2013-01", to: "2014-05-31" }), await call({ region: "sa", from: "2013-01", to: "2014-05-31", detail: "monthly" })],
   bad: [], };
 for (const a of [{}, { from: "2026-13" }, { from: "2026-11-03", region: "wa" }, { from: "2014-05" }, { from: "2026-12-23" }, { from: "2026-11-03", region: "sa", page: 2 }, { from: "2026-11-05", to: "2026-11-01" }, { from: "2026-11", fuel: "gas" }]) out.bad.push((await call(a)).error);
 process.stdout.write(JSON.stringify(out));
@@ -92,6 +93,11 @@ class Curtailment(unittest.TestCase):
         self.assertEqual((a[2]["hours"][6]["wind_available"], a[2]["hours"][6]["solar_available"], a[2]["hours"][12]["wind_curtailed"]), (200, 50, 0))
         self.assertIn("at most 25 region-years", self.r["long"]["error"])
         self.assertEqual(self.r["longRows"]["answer"]["from"], "2014-06-01")
+
+    def test_nothing_before_june_2014_is_read(self):
+        self.assertEqual([x["early"] for x in self.r["before"]], [[]] * 5)
+        self.assertEqual(["No figures" in x.get("error", "") for x in self.r["before"]], [True, True, False, True, True])
+        self.assertEqual(self.r["before"][2]["answer"]["days_without_figures"], ["2014-06-01 South Australia"])
 
     def test_few_files(self):
         self.assertLessEqual(max(x["reads"] for x in self.r.values() if isinstance(x, dict)), 40)
