@@ -64,7 +64,7 @@
       <div>
         <p class="kicker">MCP server</p>
         <h2>Plug it into Claude, or any agent that takes MCP</h2>
-        <p>21 tools: prices, bids, rebids, who set the price, every power station's output. Add this address as a custom connector:</p>
+        <p>22 tools: prices, forecasts, bids, rebids, who set the price, every power station's output. Add this address as a custom connector:</p>
         <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
         <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">Setting it up, and each tool</a></p>
       </div>
@@ -113,6 +113,7 @@
       <li><code>unit_output</code>: what any unit or station is putting out, every 5 minutes, a few minutes after each reading.</li>
       <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, a few minutes after each interval.</li>
       <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, a few minutes after each interval.</li>
+      <li><code>price_forecast</code>: AEMO's own forecast of price and demand, every half hour for the next 16 to 40 hours, one region or all five.</li>
       <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each.</li>
       <li><code>rebids</code>: every bid and rebid lodged for a day, with the company's stated reason. From 22 December 2026, by about 7 am the next morning.</li>
       <li><code>unit_history</code>: one unit or a station over days or months, every 5 minutes; daily or monthly totals on request.</li>
@@ -175,6 +176,7 @@
       <li><a href="/data/live/frequency/sa/2026-12-23.json"><code>/data/live/frequency/&lt;region&gt;/&lt;date&gt;.json</code></a>: The prices of the ten frequency services, every 5 minutes. The last 31 days.</li>
       <li><a href="/data/live/notices/2026-12-23.json"><code>/data/live/notices/&lt;date&gt;.json</code></a>: AEMO&#x27;s market notices, in its own words, a few minutes after each.</li>
       <li><a href="/data/live/limits/2026-12-23.json"><code>/data/live/limits/&lt;date&gt;.json</code></a>: The network and system limits binding in each 5 minutes, a few minutes after. The last 31 days.</li>
+      <li><a href="/data/live/forecast/sa.json"><code>/data/live/forecast/&lt;region&gt;.json</code></a>: AEMO&#x27;s newest forecast of a region&#x27;s price and demand, every half hour for the next 16 to 40 hours.</li>
       <li><a href="/data/live/status.json"><code>/data/live/status.json</code></a>: When the live figures were last read from AEMO.</li>
       <li><a href="/data/live/units.json"><code>/data/live/units.json</code></a>: The units in the live figures, with each one&#x27;s fuel.</li>
     </ul>

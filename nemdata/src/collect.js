@@ -8,6 +8,7 @@
 //                                        every 10 minutes)
 //   _collect/rooftop/<day>.json          AEMO's two rooftop solar estimates for each half hour, each region (src/today.js)
 //   _collect/notices/<day>.json          AEMO's market notices, as issued, by the day they were created
+//   _collect/forecast/                   AEMO's price forecast, each half hour's run (src/forecast.js)
 //   _collect/status.json                 what the last run did, how much each day holds, and the stop below
 //   _collect/compare.json                each day against AEMO's final figures, by the morning's audit (scripts/display/collected.py)
 //
@@ -26,17 +27,19 @@
 //      AEMO listed it late among them;
 //   4. rooftop solar: from two minutes after each half hour, one listing of the folder, then the measurement-based estimate for
 //      each half hour not held yet (it is for the half hour before), and the satellite one only where the first has a blank;
-//   5. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
-//   6. with one still to spare, once a day from 5:12 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
+//   5. AEMO's price forecast: once a half hour, from four minutes into it, a listing of the folder, then the new run's file;
+//   6. market notices: a listing every NOTICES_EVERY minutes, then each new notice, oldest first;
+//   7. with one still to spare, once a day from 5:12 am NEM time, one listing of each morning file's folder (MORNING): AEMO's
 //      listing gives the time each file landed, so nothing is watched; of those files only the day's rebids are fetched, once,
 //      and kept as they came for a build to read (_collect/rebids/);
-//   7. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
+//   8. last of all, rooftop solar for earlier days (ROOF_DAYS_FROM): AEMO's weekly bundles, then half-hour files still in its folder.
 // Any refusal (401, 403 or 429), its own or the panel's, ends the run and holds it off: for FIRST_WAIT minutes, then twice that. The
 // REFUSALS_A_DAY-th in 24 hours stops it for good: every later run does nothing until a release raises RESUME_AFTER past it. A file
 // refused twice is left out, so one bad file can't stop the rest. A timeout or server error ends that run only. It also does nothing
 // while _collect/off.json is there, or while the panel is off or paused, or the daily job has recorded a refusal.
 
-import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, listingEnd, namesIn, slotOf, tables, unzipFirst } from "./live.js";
+import { FORECAST_DIR, FORECAST_FILES, LATEST, readForecast, runKey, unzipUpTo } from "./forecast.js";
+import { DISPATCH_DIR, HANDOVER, NAMES, REGIONS, SCADA_DIR, linkKey, listingEnd, namesIn, newest, slotOf, tables, unzipFirst } from "./live.js";
 import { blankRoof, dayKey, fcasKey, gather, noticesKey, putRoof, roofKey } from "./today.js";
 
 export const COLLECT_CRON = "3-59/5 * * * *";  // wrangler.jsonc "triggers"
@@ -45,7 +48,8 @@ export const UA = "nem2050-explorer/collector (+https://nemdata.gencost2050.au)"
 export const PER_RUN = 3, TOTAL_PER_RUN = 6, KEEP_DAYS = 31, FILL_WITHIN = 24 * 60, FILL_AFTER = 15, FRESH = 45;  // minutes
 export const RESUME_AFTER = "2026-12-23T06:00:00Z";  // a refusal recorded before this no longer counts
 export const FIRST_WAIT = 30, REFUSALS_A_DAY = 3;  // minutes after a day's first refusal; the refusals in 24 hours that stop it for good
-export const LATE = 50, ROOF_LATE = 360;  // minutes: readings older than this, or rooftop solar, set off an alert (collectAlerts)
+export const LATE = 50, ROOF_LATE = 360, FORECAST_LATE = 180;  // minutes: readings older than this, or rooftop solar, or the forecast, set off an alert (collectAlerts)
+export const FORECAST_FROM = 4, FORECAST_LOOKS = 4;   // minutes into a half hour before its forecast is looked for; listings a half hour while it isn't out
 export const CATCH_UP = 24;  // intervals held but not yet in their day file that one run puts in
 const REFUSED = new Set([401, 403, 429]), TIMEOUT_MS = 15000, SLOTS = 288;
 export const SERVICES = ["RAISE1SEC", "RAISE6SEC", "RAISE60SEC", "RAISE5MIN", "RAISEREG", "LOWER1SEC", "LOWER6SEC", "LOWER60SEC", "LOWER5MIN", "LOWERREG"];
@@ -359,6 +363,33 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     }
     return true;
   }
+  // AEMO's price forecast: run every half hour, out two to six minutes after it, and named for the first half hour it covers.
+  async function forecast() {
+    if (left <= 0 || !room()) return true;
+    const f = (st.forecast = { made_at: null, first: null, file: null, due: null, looks: 0, next: null, ...(st.forecast || {}) });
+    const due = intervalOf(Math.floor((now / 60000 + 600 - FORECAST_FROM) / 30) * 30 + 30);
+    if (f.due !== due) { f.due = due; f.looks = 0; }
+    if (f.first && f.first >= due) return true;
+    if (!f.next || givenUp(f.next)) {
+      if (f.looks >= FORECAST_LOOKS) return true;
+      const body = await ask(FORECAST_DIR, "forecast listing");
+      if (!body) return false;
+      f.looks += 1;
+      const n = newest(new TextDecoder().decode(body), FORECAST_FILES);
+      f.next = n && !givenUp(n.name) && (!f.first || intervalIn(n.name) > f.first) ? n.name : null;
+    }
+    if (!f.next || left <= 0) return true;
+    const name = f.next, body = await ask(FORECAST_DIR + name, "forecast");
+    if (!body) return false;
+    listings += BIG;   // the largest file read here: nothing else long in this run
+    const d = await readable(async () => readForecast(await unzipUpTo(body)));
+    if (!d || !d.made_at || !d.ends.length) { spoilt(name, 1); if (givenUp(name)) f.next = null; return true; }
+    const doc = { ...d, file: name, updated_at: iso(now) };
+    await write(runKey(d.made_at), doc);
+    await write(LATEST, doc);
+    Object.assign(f, { made_at: d.made_at, first: intervalIn(name), file: name, next: null });
+    return true;
+  }
   // Rooftop solar for the days before ROOF_FROM. What a half-hour listing (asked for anyway) still names is queued, newest first; the
   // weekly bundles are looked for every WEEKS_EVERY hours while a half hour is missing. All with requests nothing else wants.
   async function queueEarlier(names) {
@@ -481,8 +512,8 @@ export async function collect(env, now = Date.now(), fetcher = fetch, pause = (m
     if (!(await list(kind)) || !(await fill())) return done("ended early: a request failed");
   }
   await save();
-  const looked = st.notices && st.notices.looked, first = [["rooftop solar", rooftop], ["notices", notices]];
-  if (looked && now - Date.parse(looked) >= NOTICES_LATEST * 60e3 - 30e3) first.reverse();   // rooftop solar can be looked for three runs in a row
+  const looked = st.notices && st.notices.looked, first = [["rooftop solar", rooftop], ["the forecast", forecast], ["notices", notices]];
+  if (looked && now - Date.parse(looked) >= NOTICES_LATEST * 60e3 - 30e3) first.unshift(first.pop());   // rooftop solar can be looked for three runs in a row
   for (const [step, run] of first) if (!(await extra(step, run))) return done("ended early: a request failed");
   // When the morning's files landed: one listing a run, each folder once it shows a file from today, tried again an hour later if not.
   async function morning() {
@@ -591,6 +622,7 @@ export async function collectHealth(env) {
     // Intervals in each day's gathered file, how many wait to go in, and any fault doing it.
     rooftop: s.roof ? { newest: s.roof.newest, looks: s.roof.looks, left_out: s.roof.skip, earlier: s.earlier ? { waiting: s.earlier.waiting, first: s.earlier.first || null, weeks: s.earlier.weeks, left_out: s.earlier.left_out || [] } : null } : null,
     extra_error: s.extra_error || null, unreadable: s.unreadable || null,
+    forecast: s.forecast ? { made_at: s.forecast.made_at, looks: s.forecast.looks } : null,
     notices: s.notices ? { newest: s.notices.newest || null, looked: s.notices.looked, waiting: s.notices.queue.length, unread: (s.notices.unread || []).length } : null,
     gathered: s.gathered || {}, backlog: Object.fromEntries(Object.entries(s.backlog || {}).map(([k, v]) => [k, v.length])), gather_error: s.gather_error || null,
     held: s.held, gaps: Object.fromEntries(Object.entries(s.gaps || {}).map(([k, v]) => [k, v.length])), requests: (s.requests || []).map((r) => ({ what: r.what, status: r.status, error: r.error, ms: r.ms, bytes: r.bytes })) };
@@ -607,7 +639,8 @@ export async function collectAlerts(env, now = Date.now()) {
   const clock = (iv) => { const [h, m] = iv.slice(11, 16).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
   const at = (iv) => `${clock(iv)}${iv.slice(0, 10) === intervalOf(now / 60000 + 600).slice(0, 10) ? "" : ` on ${iv.slice(0, 10)}`}`;
   const held = [["the front page's prices", live && live.dispatch && live.dispatch.interval, LATE], ["prices and network limits", st.last.dispatch && st.last.dispatch.interval, LATE],
-    ["each unit's output", st.last.scada && st.last.scada.interval, LATE], ["rooftop solar", st.roof && st.roof.newest, ROOF_LATE]];
+    ["each unit's output", st.last.scada && st.last.scada.interval, LATE], ["rooftop solar", st.roof && st.roof.newest, ROOF_LATE],
+    ["the price forecast", st.forecast && st.forecast.made_at, FORECAST_LATE]];
   const late = held.filter(([, iv, most]) => iv && now / 60000 + 600 - minutesOf(iv) > most).map(([what, iv]) => `${what} (newest ${at(iv)})`);
   if (!st.stopped && !late.length) return [];
   const text = [];
