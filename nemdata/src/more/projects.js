@@ -10,7 +10,7 @@ const KIND = { closures: ["announced_withdrawal", "in_service", "in_commissionin
 const ASKABLE = { closures: [...KIND.closures, "withdrawn"], new_projects: KIND.new_projects };
 const MEANS = {
   "In Service": "fully commissioned", "Announced Withdrawal": "in service, and its owner has formally given AEMO a closure date",
-  Withdrawn: "closed: AEMO's sheet doesn't define the word, but each has a closure date that had passed when the list came out",
+  Withdrawn: "closed: the closing date its owner formally gave AEMO has passed. AEMO's list holds only a few that closed recently, not every station that has closed (whats_been_built has units that have stopped)",
   "In Commissioning": "being tested, and has passed a test at 30% of its capacity or more",
   Committed: "timing known, and meets all five of AEMO's tests: land, contracts for major equipment, planning and connection approvals, finance, and construction started or a firm start date set",
   "Committed*": "timing known, and meets AEMO's tests for land, finance, construction and one of planning or contracts in full, the other in part",
@@ -18,6 +18,8 @@ const MEANS = {
 };
 const PLANS = "These are plans, as owners and developers gave them to AEMO, not what has happened and not a forecast. AEMO can't guarantee they are accurate or complete, "
   + "and a publicly announced project is one AEMO says isn't far enough along to count as anticipated or committed.";
+// Projects better known by another name than AEMO's.
+const OTHER_NAMES = { "hunter power project": "Kurri Kurri", "hunter power station": "Kurri Kurri", "kurri kurri gas plant": "Kurri Kurri" };
 const FAR_YEAR = 2100, LONG_HOURS = 24, STALE_DAYS = 120;
 
 export default function add(kit) {
@@ -32,6 +34,7 @@ export default function add(kit) {
   // Island B isn't Torrens Island BESS); or else every word of it.
   const named = (units, asked) => {
     const plain = (v) => ` ${String(v || "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").replace(/\.( |$)/g, " ").trim()} `;
+    if (OTHER_NAMES[plain(asked).trim()]) return named(units, OTHER_NAMES[plain(asked).trim()]);
     const code = units.filter((u) => u.duid && u.duid.toLowerCase() === String(asked).trim().toLowerCase());
     if (code.length) return code;
     const q = plain(asked).trim(), words = q.split(" ").filter((w) => w && !["power", "station", "the", "plant"].includes(w)), short = words.join(" ");
@@ -65,7 +68,7 @@ export default function add(kit) {
     { kind: { type: "string", enum: ["closures", "new_projects"], description: "Optional: closures (plant already there, by when it's expected to close) or new_projects. Defaults to closures, or to what status calls for." },
       region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
       fuel: { type: "string", description: "Optional: coal, gas, hydro, wind, solar, battery or other, or words of AEMO's technology, for example brown coal, pumped hydro, offshore wind, CCGT or diesel." },
-      status: { type: "string", enum: Object.keys(STATUS), description: "Optional: only this status of AEMO's. committed takes in Committed*, which AEMO uses for projects that meet nearly all its tests; publicly_announced is a proposal; announced_withdrawal has a closure date; withdrawn has closed." },
+      status: { type: "string", enum: Object.keys(STATUS), description: "Optional: only this status of AEMO's. committed takes in Committed*, which AEMO uses for projects that meet nearly all its tests; publicly_announced is a proposal; announced_withdrawal has a closure date; withdrawn has closed (only a few recent ones are in the list)." },
       from_year: { type: "integer", description: "Optional first year: of closing, or for new projects of being ready for full commercial use." },
       to_year: { type: "integer", description: "Optional last year." },
       station: { type: "string", description: "Optional: words of a station's or project's name, for example Eraring or Snowy 2.0, or AEMO's unit code." },

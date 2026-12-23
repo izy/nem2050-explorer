@@ -36,7 +36,7 @@ export default function add(kit) {
       const newest = newestDay(st);
       const first = args.from && args.from > FIRST_MONTH ? args.from : FIRST_MONTH, last = args.to && newest && args.to < newest.slice(0, 7) ? args.to : newest && newest.slice(0, 7);
       const none = () => new AskError(`No prices from ${args.from || first} to ${args.to || last || "now"}: they run from July 2009 to the newest complete day (${newest || "see whats_available"}).`);
-      if (!last || first > last) throw none();
+      if (!last || first > last) throw (args.from && !args.to ? new AskError(`No prices from ${args.from} yet: they run from July 2009 to the newest complete day (${newest || "see whats_available"}).`) : none());
       const months = monthsFrom(first, last), keyOf = GROUPS[detail], groups = [...new Set(months.map(keyOf))];
       const per = Math.floor(DOLLAR_ROWS_PER_PAGE / regs.length), pages = Math.ceil(groups.length / per);
       checkPage(page, pages);
