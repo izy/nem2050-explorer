@@ -38,7 +38,7 @@
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
-import { COLLECT_CRON, collect, collectHealth } from "./collect.js";
+import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
 import { RECENT_FILE, recentDoc } from "./recent.js";
 import { LIVE_FILE, liveDoc, newestMix } from "./today.js";
@@ -207,7 +207,7 @@ async function serveAlerts(request, env, now = Date.now()) {
   }
   if (!env.LOG) return plain(503, "The request log isn't bound.\n");
   if (!alertMemo || now - alertMemo.at > 60e3) {
-    try { alertMemo = { at: now, body: { checked: new Date(now).toISOString(), alerts: await alerts(env, now) } }; }
+    try { alertMemo = { at: now, body: { checked: new Date(now).toISOString(), alerts: [...(await alerts(env, now)), ...(await collectAlerts(env, now))] } }; }
     catch (e) { return plain(500, "The alerts couldn't be worked out.\n"); }
   }
   return new Response(request.method === "HEAD" ? null : JSON.stringify(alertMemo.body) + "\n", {
