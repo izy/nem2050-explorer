@@ -18,7 +18,7 @@ Every request carries the X-Nemdata-Test header and a nemdata- user agent, so th
 
 --test opens and at once closes a "Test: ..." issue for each alert named (or all of them), going through the same
 checks with a page that can't answer, and sends a "TEST ALERT" email for each, so each kind can be seen once. Run from the
-dev branch, the test email goes through the development site. Standard library only.
+dev branch, the alerts read and the test email are the development site's. Standard library only.
 """
 from __future__ import annotations
 
@@ -237,7 +237,8 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
         what = check() if kind in t else twice(check)
         if what:
             firing.append({"kind": kind, "text": f"{what}, twice, 20 seconds apart." if kind not in t else f"{what}.", "page": page})
-    alerts, bad = usage_alerts()
+    # A test from the dev branch reads the development site's own alerts, so one set off there is what its email shows.
+    alerts, bad = usage_alerts(f"{DEV_DATA if t and os.environ.get('GITHUB_REF') == 'refs/heads/dev' else DATA}/health/alerts")
     if bad:
         broken.append(f"The data site's alerts couldn't be read: {bad}")
     firing += [a for a in alerts if a.get("kind") in KINDS]
