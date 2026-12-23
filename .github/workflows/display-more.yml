@@ -1,0 +1,120 @@
+# Data files for the MCP server's newer tools (scripts/display/more/, one module each; scripts/display_more.py). Each module can
+# write only its own folders of the public bucket (its PREFIX), so a run can't touch the files the site already serves.
+# By hand, with the module's name and words; `daily` runs every module that keeps itself up to date, one after another, and
+# is started each morning after aemo-daily by the explorer's timer. Work that is long is split over up to 12 jobs (shards).
+# The keys are in the aemo-data environment, which only main may use; `ref` says which branch's code runs (dev or main). The
+# log shows counts, months and sizes, never AEMO's figures, because this repository is public.
+name: display-more
+
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        description: "A module of scripts/display/more/, or daily"
+        required: true
+        default: daily
+      words:
+        description: "The module's words, for example a range of months"
+        required: false
+        default: ""
+      shards:
+        description: "Jobs to split the work over (1 to 12)"
+        required: false
+        default: "1"
+      target:
+        description: "live (nemdata-site) or dev (nemdata-site-dev)"
+        required: false
+        default: live
+      ref:
+        description: "Whose code: main or dev"
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: display-more-${{ inputs.module }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - id: p
+        env:
+          MODULE: ${{ inputs.module }}
+          WORDS: ${{ inputs.words }}
+          SHARDS: ${{ inputs.shards }}
+          TARGET: ${{ inputs.target }}
+          REF: ${{ inputs.ref }}
+        run: |
+          [[ "$MODULE" =~ ^[a-z_]{1,40}$ ]] || { echo "module: a name"; exit 1; }
+          [[ "$WORDS" =~ ^([A-Za-z0-9.,_:-]+( [A-Za-z0-9.,_:-]+)*)?$ ]] || { echo "words: letters, numbers and .,_:-"; exit 1; }
+          [[ "$SHARDS" =~ ^([1-9]|1[0-2])$ ]] || { echo "shards: 1 to 12"; exit 1; }
+          [[ "$TARGET" == live || "$TARGET" == dev ]] || { echo "target: live or dev"; exit 1; }
+          [[ "$REF" == main || "$REF" == dev ]] || { echo "ref: main or dev"; exit 1; }
+          echo "shards=$(python3 -c "import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))" "$SHARDS")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    environment: aemo-data
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r requirements-aemo.txt
+
+      - name: Build for the live site
+        if: inputs.target == 'live'
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_ACCESS_KEY_ID: ${{ secrets.R2_SITE_WRITE_ACCESS_KEY_ID }}
+          R2_SITE_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_WRITE_SECRET_ACCESS_KEY }}
+          MODULE: ${{ inputs.module }}
+          WORDS: ${{ inputs.words }}
+          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
+        run: |
+          # shellcheck disable=SC2086
+          python3 -I scripts/display_more.py "$MODULE" $WORDS --shard "$SHARD" --store "$RUNNER_TEMP/store" --out more-out
+
+      - name: Build for the development site
+        if: inputs.target == 'dev'
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_AEMO_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_AEMO_READ_SECRET_ACCESS_KEY }}
+          R2_SITE_DEV_ACCESS_KEY_ID: ${{ secrets.R2_SITE_DEV_ACCESS_KEY_ID }}
+          R2_SITE_DEV_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_DEV_SECRET_ACCESS_KEY }}
+          R2_SITE_READ_ACCESS_KEY_ID: ${{ secrets.R2_SITE_READ_ACCESS_KEY_ID }}
+          R2_SITE_READ_SECRET_ACCESS_KEY: ${{ secrets.R2_SITE_READ_SECRET_ACCESS_KEY }}
+          NEMDATA_TARGET: development
+          MODULE: ${{ inputs.module }}
+          WORDS: ${{ inputs.words }}
+          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
+        run: |
+          # shellcheck disable=SC2086
+          python3 -I scripts/display_more.py "$MODULE" $WORDS --shard "$SHARD" --store "$RUNNER_TEMP/store" --out more-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: more-${{ inputs.module }}-${{ matrix.shard }}
+          path: more-out
+          if-no-files-found: ignore
+          retention-days: 14
