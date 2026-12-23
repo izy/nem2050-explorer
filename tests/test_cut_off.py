@@ -2,6 +2,7 @@
 logs each one and notes when it last heard from the live site's timers, and /health/alerts (nemdata/src/sources.js) turns them into
 an alert. All over the real log table in Node's own SQLite."""
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -95,6 +96,11 @@ class CutOff(unittest.TestCase):
     def test_the_worker_hands_them_over(self):
         text = (ROOT / "nemdata/src/index.js").read_text(encoding="utf-8")
         self.assertIn("async tail(events, env) { await cutOffs(events, env); }", text)
+
+    def test_who_watches_whom(self):
+        cfg = json.loads(re.sub(r"^\s*//.*$", "", (ROOT / "nemdata/wrangler.jsonc").read_text(encoding="utf-8"), flags=re.M))
+        self.assertEqual(cfg["tail_consumers"], [{"service": "nemdata-dev"}], "another Worker watches the live site's")
+        self.assertEqual(cfg["env"]["dev"]["tail_consumers"], [{"service": "nemdata-dev"}])
 
 
 if __name__ == "__main__":
