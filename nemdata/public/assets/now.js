@@ -1,6 +1,6 @@
 // "The grid right now": reads /data/live/now.json (the live panel's figures, written every 5 minutes by
-// the data site's Worker from AEMO's current dispatch and unit output files) and shows each region's
-// price, demand and net imports. Under it, "Today so far" draws the chosen region's readings since
+// the data site's Worker from AEMO's current dispatch and unit output files) and shows a card for each region:
+// price, fuel mix, demand and net imports. Under them, "Today so far" draws the chosen region's readings since
 // midnight (/data/live/day/<region>/<date>.json) with the shared day chart, opening on the latest.
 // Asks again every minute. Numbers are blanked, with "AEMO data delayed", whenever the Worker says so, a
 // fetch fails, or the figures grow older than 20 minutes (price and demand) or 25 (the mix) while the
@@ -8,7 +8,9 @@
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
   const LIMITS = { price_demand: 20, mix: 25 };
+  const FUELS = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["wind", "Wind"], ["solar", "Solar farms"], ["battery", "Batteries"], ["other", "Other"]];
   const $ = (id) => document.getElementById(id);
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let data = null, region = "nsw", got = 0, today = null, shown = "";
 
   const num = (v, dp = 0) => (v == null ? "–" : Number(v).toLocaleString("en-AU", { maximumFractionDigits: dp, minimumFractionDigits: dp }));
@@ -34,33 +36,54 @@
     return `AEMO data delayed${last ? ` (last good figures: ${clock(last)} on ${day(last)})` : ""}.`;
   }
 
+  // A region's output by fuel, as shares of what its power stations and batteries send out: a bar, largest two named.
+  function mixBar(m) {
+    const parts = FUELS.map(([k, name]) => [k, name, Math.max(0, m[k] || 0)]), all = parts.reduce((t, [, , v]) => t + v, 0);
+    if (!all) return null;
+    const share = (v) => `${Math.round((v / all) * 100)}%`;
+    const bar = make("div", "card-bar"), top = parts.slice().sort((a, b) => b[2] - a[2]).filter(([, , v]) => v > 0);
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", top.map(([, name, v]) => `${name} ${share(v)}`).join(", "));
+    for (const [k, , v] of parts) if (v > 0) { const seg = make("span", `fuel-${k}`); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); }
+    return [bar, make("p", "card-top", top.slice(0, 2).map(([, name, v], i) => `${i ? name.toLowerCase() : name} ${share(v)}`).join(", "))];
+  }
+
+  // What a card's figures are measured at: the reading at the start of the interval the mix is for.
+  const before = (iso) => new Date(Date.parse(`${iso}:00Z`) - 300000).toISOString().slice(0, 16);
+
   function render() {
-    const pd = fresh("price_demand") ? data.price_demand : null;
-    // Each region's price, demand and net imports.
-    const body = $("now-rows");
-    body.textContent = "";
+    const pd = fresh("price_demand") ? data.price_demand : null, mix = fresh("mix") ? data.mix : null;
+    const prices = pd ? Object.values(pd.regions).map((r) => r.price).filter((v) => v != null) : [];
+    const most = prices.length > 1 && Math.max(...prices) > Math.min(...prices) ? Math.max(...prices) : null;
+    let tagged = false;
+    const cards = $("now-cards");
+    cards.textContent = "";
     for (const [k, name] of Object.entries(REGIONS)) {
-      const r = pd && pd.regions[k] ? pd.regions[k] : {};
-      const tr = document.createElement("tr");
-      for (const [text, cls] of [[name, ""], [money(r.price), "num"], [num(r.demand), "num"], [r.net_imports == null ? "–" : `${r.net_imports > 0 ? "+" : r.net_imports < 0 ? "−" : ""}${num(Math.abs(r.net_imports))}`, "num"]]) {
-        const td = document.createElement(cls ? "td" : "th");
-        if (!cls) td.scope = "row";
-        td.className = cls;
-        td.textContent = text;
-        tr.appendChild(td);
+      const r = pd && pd.regions[k] ? pd.regions[k] : {}, dearest = most != null && r.price === most && !tagged;
+      const card = make("li", dearest ? "card card-most" : "card"), head = make("p", "card-name", name), price = make("p", "card-price", Math.abs(r.price || 0) >= 1000 ? `${r.price < 0 ? "−" : ""}$${num(Math.abs(r.price))}` : money(r.price));
+      if (dearest) { tagged = true; head.append(make("span", "card-tag", "Dearest")); }
+      if (r.price != null) price.append(make("span", "card-per", "/MWh"));
+      card.append(head, price, make("p", "card-cents", r.price == null ? "" : `${cents(r.price)} cents a kWh`));
+      const bar = mix && mix.regions && mix.regions[k] ? mixBar(mix.regions[k]) : null;
+      if (bar) card.append(...bar);
+      const rows = make("dl", "card-rows"), ni = r.net_imports;
+      for (const [cls, label, v] of [["card-demand", "Demand", r.demand], ["card-net", ni == null || Math.round(ni) === 0 ? "Net imports" : ni > 0 ? "Bringing in" : "Sending out", ni == null ? null : Math.abs(ni)]]) {
+        if (v == null) continue;
+        const row = make("div", cls);
+        row.append(make("dt", "", label), make("dd", "", `${num(v)} MW`));
+        rows.append(row);
       }
-      body.appendChild(tr);
+      card.append(rows);
+      cards.append(card);
     }
-    if (pd) {
-      const ps = Object.entries(pd.regions).filter(([, r]) => r.price != null).sort((a, b) => a[1].price - b[1].price);
-      $("now-headline").textContent = ps.length
-        ? `For the 5 minutes to ${clock(pd.interval)} (NEM time), prices ran from ${money(ps[0][1].price)} per MWh (${cents(ps[0][1].price)} cents a kWh) in ${REGIONS[ps[0][0]]} to ${money(ps[ps.length - 1][1].price)} in ${REGIONS[ps[ps.length - 1][0]]}.`
-        : delayed("price_demand");
-      $("now-pd-when").textContent = `AEMO's dispatch figures for the 5 minutes to ${clock(pd.interval)} on ${day(pd.interval)}, NEM time (AEST, no daylight saving). Net imports above zero: the region is importing.`;
-    } else {
-      $("now-headline").textContent = delayed("price_demand");
-      $("now-pd-when").textContent = "";
-    }
+    const key = $("now-key");
+    key.hidden = !mix;
+    if (mix && !key.children.length) for (const [k, name] of FUELS.slice(0, 6)) { const li = make("li", "", name); li.prepend(make("span", `dot fuel-${k}`)); key.append(li); }
+    const head = $("now-headline");
+    head.className = pd ? "kicker live" : "kicker";
+    head.textContent = pd ? `Live from AEMO, 5 minutes to ${clock(pd.interval)}` : delayed("price_demand");
+    $("now-pd-when").textContent = (pd ? `Prices are wholesale, on ${day(pd.interval)}, NEM time (AEST, no daylight saving). ` : "")
+      + (mix ? `The bars are output as measured at ${clock(before(mix.interval))}. Rooftop solar isn't in them.` : "");
   }
 
   // "Today so far": the chosen region's readings since midnight, NEM time.

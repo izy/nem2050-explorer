@@ -132,9 +132,9 @@ class Pages(unittest.TestCase):
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
-                   "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
+                   "developers.html": ["copy.js"], "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
             # Every page with a chart loads the "How to read this chart" helper before its own scripts.
-            shared = ["nav.js", "chrome.js"] + (["howto.js"] if own else [])
+            shared = ["nav.js", "chrome.js"] + (["howto.js"] if own and p.name != "developers.html" else [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in shared + own], p.name)
             # Each chart has its note, closed, with a step the page fills with the chart's own figures.
             charts = len(re.findall(r'<svg id="[\w-]*chart"', html))
@@ -581,10 +581,25 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         self.assertNotIn("W >= 700", js)
         self.assertNotIn("tr.zero { opacity", css, "zero rows in grey text, not faded")
 
-    def test_live_table_fits_a_phone(self):
+    def test_live_cards_fit_a_phone(self):
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
-        self.assertIn(".now-table thead th.num { white-space: normal; }", css, "the column headings may wrap")
+        self.assertIn(".now-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }", css, "one card a row on a phone")
         self.assertIn("@media (max-width: 360px)", css)
+        page, js = (PUBLIC / "index.html").read_text(encoding="utf-8"), (PUBLIC / "assets" / "now.js").read_text(encoding="utf-8")
+        for i in ("now-headline", "now-cards", "now-key", "now-pd-when"):
+            self.assertIn(f'id="{i}"', page)
+            self.assertIn(f'$("{i}")', js)
+        for fuel, colour in re.findall(r'\["(\w+)", "[^"]+", "(#\w{6})"\]', (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8").split("const CHARGE")[0]):
+            if fuel != "rooftop":
+                self.assertIn(f".fuel-{fuel} {{ background: {colour}; }}", css, "the same colours as the charts")
+        self.assertIn("Rooftop solar isn't in them.", js)
+
+    def test_the_mcp_server_comes_first_for_developers(self):
+        dev = (PUBLIC / "developers.html").read_text(encoding="utf-8")
+        self.assertLess(dev.index('id="ai"'), dev.index('id="basics"'))
+        self.assertIn('<code id="mcp-address">https://nemdata.gencost2050.au/mcp</code>', dev)
+        self.assertIn('href="/developers#ai"', (PUBLIC / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('id="mcp-copy" hidden>', dev, "shown only where the browser can copy")
 
     def test_bid_page_says_what_not_why(self):
         motive = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
