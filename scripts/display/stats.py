@@ -181,14 +181,14 @@ def company_stats(units: list[dict]) -> list[dict]:
 
 
 def capacities(store_dir: str, read_bucket) -> dict[str, float]:
-    """Each unit's registered capacity, MW: its generating units' registered capacity added up, from the
-    newest registration snapshot (DUALLOC for which units make up each DUID, GENUNITS for their capacity)."""
+    """Each unit's registered capacity, MW, from the newest registration snapshots, found as the record finds it
+    (record.capacity_sql)."""
     import duckdb
 
-    from display import build
+    from display import build, record
 
     listing = {}
-    for t in ("DUALLOC", "GENUNITS"):
+    for t in record.CAPACITY_TABLES:
         listing.update(read_bucket.list(f"parquet/{t}/"))
     newest = {}
     for k in listing:
@@ -200,15 +200,9 @@ def capacities(store_dir: str, read_bucket) -> dict[str, float]:
         if len(parts) == 5 and parts[3] == newest.get(parts[1]):
             read_bucket.download(k, os.path.join(store_dir, *parts))
     root = os.path.abspath(store_dir)
-    if not all(build.has_table(root, t) for t in ("DUALLOC", "GENUNITS")) or "REGISTEREDCAPACITY" not in build.columns(root, "GENUNITS"):
+    if not all(build.has_table(root, t) and (t == "DUALLOC" or "REGISTEREDCAPACITY" in build.columns(root, t)) for t in record.CAPACITY_TABLES):
         return {}
-    rows = duckdb.connect().execute(f"""
-WITH gens AS (SELECT DUID, GENSETID FROM {bids._p(root, 'DUALLOC')}
-              QUALIFY rank() OVER (PARTITION BY DUID ORDER BY EFFECTIVEDATE DESC, VERSIONNO DESC) = 1),
-cap AS (SELECT GENSETID, REGISTEREDCAPACITY FROM {bids._p(root, 'GENUNITS')}
-        QUALIFY row_number() OVER (PARTITION BY GENSETID {build.newest(root, 'GENUNITS')}) = 1)
-SELECT DUID, sum(REGISTEREDCAPACITY) FROM gens JOIN cap USING (GENSETID) GROUP BY DUID""").fetchall()
-    return {d: float(c) for d, c in rows if c}
+    return {d: float(c) for d, c in duckdb.connect().execute(record.capacity_sql(root)).fetchall() if c}
 
 
 def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], built_at: str) -> dict | None:
@@ -247,7 +241,7 @@ def build_month(site_bucket, m: str, keys: list[str], caps: dict[str, float], bu
             # The figures run to the end of these intervals: the month's end once it's over.
             "dispatch_to": interval_end(first["first_day"], disp_n), "offers_to": interval_end(first["first_day"], offer_n),
             "ranges": [r[2] for r in RANGES], "units": sorted(units, key=lambda u: (u["station"] or u["duid"], u["duid"])),
-            "companies": companies, "offered_by_hour": by_hour, **({"rebuilt": True} if bids.rebuilt(m) else {}), "method": METHOD + (" " + bids.REBUILT_NOTE if bids.rebuilt(m) else ""), "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUALLOC, GENUNITS",
+            "companies": companies, "offered_by_hour": by_hour, **({"rebuilt": True} if bids.rebuilt(m) else {}), "method": METHOD + (" " + bids.REBUILT_NOTE if bids.rebuilt(m) else ""), "words": bids.WORDS, "source": bids.SOURCE + "; registered capacity: DUDETAIL, DUALLOC, GENUNITS",
             "credit": first.get("credit"), "licence": first.get("licence"), "built_at": built_at}
 
 
