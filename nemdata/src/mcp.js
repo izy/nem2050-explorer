@@ -86,6 +86,7 @@ export const RELEASES = [
   ["1.23.0", "2026-12-23", "price_forecast: AEMO's forecast of each region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours, run again every half hour"],
   ["1.23.1", "2026-12-23", "price_forecast: the note on each answer says it's AEMO's forecast, not what happened"],
   ["1.24.0", "2026-12-23", "Six new tools. price_spike_detail: what else AEMO recorded around a region's high prices (demand, output by fuel, flows, network limits, who set the price, rebids), an hour before, at the highest price and an hour after. emissions_of_power_used: each region's estimated emissions with imports counted and exports left out. fuel_types: output with black and brown coal apart, gas by the kind of plant, and diesel on its own. batteries: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market. bid_changes: what changed in the final bids between two days. model_2050: the average cost and electricity mix of a 2050 grid with any of the Try it page's settings changed"],
+  ["1.25.0", "2026-12-23", "Three new tools. curtailment: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014. prices_in_todays_dollars: past prices adjusted for inflation, by year, quarter or month, from July 2009. projects_and_closures: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists of 30 October 2026. Shorter answers on request: start and end times of day on prices, day_on_the_grid, fuel_mix, unit_bids, unit_output and who_set_the_price, with totals and averages worked out for that part; several regions at once on who_set_the_price; company, fuel, min_price and max_price on bid_stack. Answers without them are unchanged"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -96,12 +97,13 @@ export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NE
   + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
 // The tools whose figures are worked out here, not recorded by AEMO.
-const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
+const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used", "curtailment", "prices_in_todays_dollars"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 const FORECAST_NOTE = "This is AEMO's forecast, not what happened, and not a prediction by this site.";
 const MODEL_CREDIT = "Source: CSIRO, GenCost 2026-27 draft and its system model, CC BY 4.0; run, changed and calculated by the NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by CSIRO.";
 const creditFor = (name) => (name === "model_2050" ? MODEL_CREDIT : CREDIT);
 const MODEL_NOTE = "This is a model's answer about 2050, not a forecast and not AEMO's records.";
-const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : name === "model_2050" ? MODEL_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
+const PLANS_NOTE = "These are owners' and developers' plans as AEMO lists them, not what happened.";
+const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : name === "model_2050" ? MODEL_NOTE : name === "projects_and_closures" ? PLANS_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
 const TIME = "NEM time (AEST, no daylight saving)";
 const SITE_URL = "https://nemdata.gencost2050.au";
 const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
@@ -2404,7 +2406,7 @@ tool("bid_stack", "A region's bid stack",
         offers: group ? "offers to generate, added up by " + gcols.join(" and ").replace("_", " ") : "every band with megawatts offered, of every unit, sorted by price from lowest (then by unit and band)",
         bids_to_consume: "bids to consume (batteries charging, pumped hydro pumping, loads), sorted by price from highest" + (group ? ", added up the same way" : ""),
         price: "the band's price as the unit bid it, $/MWh, for the trading day the interval falls in (AEMO's trading day runs from 4 am)",
-        mw_offered: "MW the unit offered in the band", mw_available: "MW of the band within the unit's maximum availability for the interval (wind and solar farms' availability is AEMO's forecast of what they can make)",
+        mw_offered: "MW the unit offered in the band", mw_available: "MW of the band within the unit's maximum availability for the interval (for wind and solar farms, the availability they offered)",
         mw_dispatched: "MW of the band dispatched: each unit's offers filled cheapest first up to its dispatch target (bids to consume, dearest first)",
         dispatch_targets: "AEMO's dispatch target for each unit with bids that day, MW; consumption below zero; intervention runs left out. Units that don't bid (small non-scheduled generators) have no target here, so the targets add up to less than the region's output",
         price_set_by: "the groups whose offers set the regional price, as AEMO's records give it (setter_kinds says which are fuels); \"adjusted\" where the price was changed after dispatch; null for a month AEMO hasn't published yet (see notes), or an interval missing from AEMO's record",
@@ -2679,9 +2681,9 @@ function settle(timing) {
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
   + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving). Start with "
   + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
-  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. The one exception, "
-  + "price_forecast, is AEMO's forecast: say so when you pass it on. When you "
-  + "pass figures on, give the credit line.";
+  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. Some tools' "
+  + "answers aren't a record of what happened (a forecast, a model's answer, owners' plans, an estimate): each answer's note says which, so say so when "
+  + "you pass it on. When you pass figures on, give the credit line.";
 
 // One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
 async function handle(env, msg, now, note, ctx, modern) {
