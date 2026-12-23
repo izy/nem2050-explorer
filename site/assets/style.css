@@ -63,7 +63,7 @@ a:hover { color: var(--text-primary); }
 .site-nav a::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 12px; border-right: 1.5px solid var(--brand); border-bottom: 1.5px solid var(--brand); transform: translateY(-3px) rotate(45deg); }
 .site-nav a:hover { color: var(--brand); }
 .hero-band { min-height: clamp(380px, 64vh, 640px); display: flex; flex-direction: column; justify-content: flex-end; padding-top: 48px; padding-bottom: 64px; }
-h1 { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; margin: 0; max-width: 22ch; }
+h1 { font-size: clamp(1.95rem, 4vw, 3.1rem); font-weight: 600; line-height: 1.12; letter-spacing: -.02em; margin: 0; max-width: 22ch; }
 .hero-figure { margin: 30px 0 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
 .hero-value { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 300; color: var(--brand); font-variant-numeric: tabular-nums; line-height: 1; }
 .hero-unit { color: var(--text-secondary); font-size: 1rem; max-width: 40ch; }
@@ -685,7 +685,7 @@ details.rc-card > summary .rc-verdict { margin: 0 0 4px 18px; }
    (most already stop at 72ch; the few that followed the page's width stop there too). */
 @media (min-width: 1500px) {
   .wrap { max-width: 1520px; }
-  h1 { font-size: 3rem; max-width: 30ch; }
+  h1 { max-width: 30ch; }
   .credits li, .site-footer p, .tnote, .ask-eg, .ask-note, .sl-help { max-width: 72ch; }
   /* The menu on one line beside the name, spaced as on the data site, so the shared header lines up. */
   .brand { white-space: nowrap; }
