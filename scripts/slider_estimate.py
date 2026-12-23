@@ -66,11 +66,23 @@ def feasible(sy: dict, setting: dict) -> bool:
     return cap is None or sy["sums"]["new_mw"].get("WindOn", 0.0) <= float(cap) + WIND_TOLERANCE_MW
 
 
-def weather_changes() -> dict:
-    """Each weather year's published change from CSIRO's 2011 weather, as a fraction (site.json's C08 cards)."""
+def _weather_cards() -> list:
     site = json.loads((ROOT / "site" / "data" / "site.json").read_text())
     c08 = next(a for a in site["assumptions"] if a["id"] == "C08")
-    return {c["case"]: round(c["change_pct"] / 100, 6) for c in c08["cases"] if c["case"].isdigit() and c.get("change_pct") is not None}
+    return [c for c in c08["cases"] if c["case"].isdigit() and c.get("change_pct") is not None]
+
+
+def weather_changes(basis: str = "reported") -> dict:
+    """Each weather year's published change from CSIRO's 2011 weather, as a fraction (site.json's C08 cards): of the cost
+    per MWh, what the page shows ("reported"), or of the yearly cost ("total")."""
+    k = "change_pct" if basis == "reported" else "annual_change_pct"
+    return {c["case"]: round(c[k] / 100, 6) for c in _weather_cards()}
+
+
+def weather_demand() -> dict:
+    """Each weather year's demand against 2011's: the yearly cost's change over the change in cost per MWh. Every run in
+    one year's weather serves the same demand (to 1 part in a million), so this turns its yearly cost into cost per MWh."""
+    return {c["case"]: (1 + c["annual_change_pct"] / 100) / (1 + c["change_pct"] / 100) for c in _weather_cards()}
 
 
 def weather_grid(sy: dict) -> bool:
@@ -281,7 +293,7 @@ def weather_factor(setting: dict, changes: dict | None = None, at_carbon: dict |
     if not y or y == "2011":
         return 1.0
     y = str(y)
-    changes = changes if changes is not None else weather_changes()
+    changes = changes if changes is not None else weather_changes(basis)
     w0 = changes[y]
     c = setting.get("carbon")
     wcap = setting.get("wind_cap")
@@ -603,7 +615,37 @@ def _weather_nuclear_cached(book: dict, systems: dict) -> dict:
 
 
 def load():
-    return json.loads(BOOK.read_text()), json.loads(SYSTEMS.read_text())
+    """The price book and the systems, each run's costs restated to the first plants' costs at its setting, and its
+    reported cost to 2011's demand."""
+    book, data = json.loads(BOOK.read_text()), json.loads(SYSTEMS.read_text())
+    demand = weather_demand()
+    for sy in data["systems"].values():
+        add = restated(book, sy)
+        if add:
+            sy["objective"], sy["reported"] = sy["objective"] + add, sy["reported"] + add
+        if weather_grid(sy):
+            # Another year's weather brings another year's demand: the cost as reported is put on 2011's demand, so it
+            # stands to CSIRO's as the costs per MWh do.
+            sy["reported_yearly"] = sy["reported"]
+            sy["reported"] /= demand[str(sy["setting"]["weather"])]
+    return book, data
+
+
+def restated(book: dict, sy: dict) -> float:
+    """What to add to a run's yearly cost when it was solved with other costs for the first nuclear plants than
+    its setting gives. Those plants are always built, so their cost is a constant in the total and changes nothing else."""
+    st = sy.get("setting") or {}
+    if not sy.get("first_plants_solved") or not st.get("nuclear"):
+        return 0.0
+    return sp.foak_cost(book, st) - sp.foak_cost(book, st, unit=sy["first_plants_solved"])
+
+
+def first_plants_solved(book: dict, tests: dict, cid: str, setting: dict | None) -> dict | None:
+    if not (setting or {}).get("nuclear") or cid == "base":
+        return None
+    t, c = cid.split(":")
+    solved, now = sp.foak_solved(book, tests[t]["cases"][c]), sp.foak_unit_costs(book, setting)
+    return solved if any(abs(solved[k] - now[k]) > 1e-3 for k in now) else None
 
 
 # ---------------------------------------------------------------- commands
@@ -612,6 +654,7 @@ def cmd_collect(args) -> int:
     plan = json.loads(args.plan.read_text())
     book = json.loads(BOOK.read_text())
     QDIR.mkdir(parents=True, exist_ok=True)
+    tests = json.loads((ROOT / "data" / "assumptions" / "test-scenarios.json").read_text())["tests"]
     systems, missing = {}, []
     if args.add:
         # Keep every system already collected; add only the plan's settings not yet in systems.json.
@@ -620,6 +663,10 @@ def cmd_collect(args) -> int:
         if cid in systems:
             # the plan can move a collected run between roles (a held-back run that becomes stored)
             systems[cid]["role"], systems[cid]["source"] = d["role"], d["source"]
+            systems[cid]["setting"] = d["setting"]  # a corrected definition can move it (the first nuclear plants' costs)
+            systems[cid].pop("first_plants_solved", None)
+            if systems[cid].get("objective") is not None and (solved := first_plants_solved(book, tests, cid, d["setting"])):
+                systems[cid]["first_plants_solved"] = solved
             if d.get("kept_aside_first"):  # tested the estimate before it was stored: cmd_check still counts it
                 systems[cid]["kept_aside_first"] = d["kept_aside_first"]
             continue
@@ -650,6 +697,8 @@ def cmd_collect(args) -> int:
                         "objective": res["objective"], "reported": rep, "model_status": res.get("model_status"),
                         "model_commit": rec.get("model_commit"), "quantities": f"quantities/{name}",
                         "sums": sums(book, rows)}
+        if solved := first_plants_solved(book, tests, cid, d["setting"]):
+            systems[cid]["first_plants_solved"] = solved
     SYSTEMS.write_text(json.dumps({"about": "Stored and held-back systems for the slider estimator (scripts/slider_estimate.py). "
                                    "objective: the solve's total cost in $ a year (every cost at its own prices).",
                                    "systems": systems}, indent=1) + "\n")
@@ -671,7 +720,7 @@ def published_change(cid: str) -> float | None:
 
 def cmd_resum(args) -> int:
     """Each collected system's sums again from its stored quantities.csv (after the sums gain a field)."""
-    book, data = load()
+    book, data = json.loads(BOOK.read_text()), json.loads(SYSTEMS.read_text())
     n = 0
     for cid, sy in data["systems"].items():
         if sy.get("quantities"):
@@ -695,8 +744,9 @@ def cmd_check(args) -> int:
         full = price_rows(book, sy["setting"], rows)
         quick = price_sums(book, sy["setting"], sy["sums"])
         rep = reported(book, sy["setting"], sy["sums"], full)
+        yearly = sy.get("reported_yearly", sy["reported"])
         e = {"total": (full - sy["objective"]) / sy["objective"], "sums_vs_rows": (quick - full) / full,
-             "reported": (rep - sy["reported"]) / sy["reported"]}
+             "reported": (rep - yearly) / yearly}
         worst_self = max([worst_self] + [abs(v) for v in e.values()])
         out["self"].append({"system": cid, "solved": sy["objective"], "repriced": full, **{f"error_{k}": v for k, v in e.items()}})
     for cid, sy in systems.items():
@@ -853,6 +903,17 @@ def mix_gwh(rows: list[dict]) -> dict:
     return {g: round(v, 1) for g, v in out.items()}
 
 
+def weather_mixes(systems: dict) -> list:
+    """The mix of every full run in another year's weather, in per cent, with the settings it was run at: the page shows
+    a run's own mix at exactly those settings."""
+    share = lambda m: {k: round(v / sum(m.values()) * 100, 1) for k, v in m.items() if v}  # noqa: E731
+    out = [{"setting": {"weather": c["case"]}, "mix": share(c["mix_share_pct"])} for c in _weather_cards()]
+    for sy in systems.values():
+        if weather_grid(sy) and sy.get("quantities"):
+            out.append({"setting": sy["setting"], "mix": share(mix_gwh(read_quantities(DIR / sy["quantities"])))})
+    return out
+
+
 def real_world_marks() -> list[dict]:
     """The real-world marks, each with the reality-check record it names: the record's own words, who published
     it, its date and the link the mark opens (or the mark's own link: the weather marks open our weather card)."""
@@ -931,12 +992,14 @@ def cmd_page(args) -> int:
         "scalars": {k: book["scalars"][k] for k in ("DiscountRate", "TxEconomicLife_Yrs", "TxConstructPeriod_Yrs", "TxCapCostConversion")},
         "gen": {t: {k: v[k] for k in keep_gen} | {"fom": v["fom"]} for t, v in book["gen"].items()},
         "sto": {s: {k: v[k] for k in ("life", "build", "conversion", "capex")} for s, v in book["sto"].items()},
-        "foak": book["foak"], "levers": book["levers"],
+        "foak": {k: {"cap": f["cap"], "connect": f["connect"]} for k, f in book["foak"].items()}, "levers": book["levers"],
         "systems": {cid: {"set": sy["set"], "sums": sy["sums"], "setting": sy["setting"],
                           "mix": mix_gwh(read_quantities(DIR / sy["quantities"]))}
                     for cid, sy in data["systems"].items() if sy["role"] == "stored" and not weather_grid(sy)},
         "real_world": real_world_marks(),
         "weather": weather_changes(),
+        "weather_total": weather_changes("total"),
+        "weather_mixes": weather_mixes(data["systems"]),
         "weather_carbon": weather_carbon(book, data["systems"]),
         "weather_nuclear": weather_nuclear(book, data["systems"]),
         "weather_wind": weather_wind(book, data["systems"]),

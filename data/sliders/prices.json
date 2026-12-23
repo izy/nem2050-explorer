@@ -1733,15 +1733,18 @@
  "foak": {
   "NucSMR|CSA": {
    "cap": 600.0,
-   "cost": 20322576.5363096
+   "cost": 20322576.5363096,
+   "connect": 120316.536309587
   },
   "NucLarge|CNSW": {
    "cap": 1000.0,
-   "cost": 21234702.277858
+   "cost": 21234702.277858,
+   "connect": 101502.277857952
   },
   "NucLarge|SEV": {
    "cap": 1000.0,
-   "cost": 15447361.012886
+   "cost": 15447361.012886,
+   "connect": 77761.0128859987
   }
  },
  "levers": {
@@ -1833,14 +1836,19 @@
   },
   "foak_premium": {
    "low": {
-    "NucLarge|CNSW": 0.45454545454545453,
-    "NucLarge|SEV": 0.625,
-    "NucSMR|CSA": 0.5208333333333334
+    "NucSMR|CSA": 0.0,
+    "NucLarge|CNSW": 0.0,
+    "NucLarge|SEV": 0.0
+   },
+   "csiro": {
+    "NucSMR|CSA": 0.6900000000000008,
+    "NucLarge|CNSW": 1.200000000000005,
+    "NucLarge|SEV": 0.6000000000000001
    },
    "high": {
-    "NucLarge|CNSW": 1.1818181818181817,
-    "NucLarge|SEV": 1.125,
-    "NucSMR|CSA": 1.1597222222222223
+    "NucSMR|CSA": 1.2266666666666732,
+    "NucLarge|CNSW": 1.600000000000005,
+    "NucLarge|SEV": 0.8
    }
   },
   "nuclear_technology": "NucLarge",

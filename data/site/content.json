@@ -250,6 +250,19 @@
       "id": "C01",
       "title": "If the first nuclear plants are built",
       "csiro": "No nuclear. If built, the first plant costs 120% extra.",
+      "note": {
+        "text": "Nuclear power is banned in Australia and isn't in CSIRO's 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
+        "sources": [
+          {
+            "name": "EPBC Act 1999, section 140A",
+            "link": "https://www.legislation.gov.au/C2004A00485/latest/text"
+          },
+          {
+            "name": "ARPANS Act 1998, section 10",
+            "link": "https://www.legislation.gov.au/C2004A00383/latest/text"
+          }
+        ]
+      },
       "cases": [
         {
           "case": "low",
@@ -295,7 +308,6 @@
           "result": "data/results/batch-n1-g1-s1-w1/results.json"
         }
       ],
-      "detail": "Nuclear power is not part of the 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more.",
       "short_title": "First nuclear plants"
     },
     {
@@ -305,36 +317,24 @@
       "cases": [
         {
           "case": "low",
-          "label": "If every nuclear plant, the first ones included, costs $6,700 per kilowatt",
+          "label": "If every large nuclear plant, the first ones included, costs $6,700 per kilowatt. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "measured_from": {
-            "case": "C01:csiro",
-            "label": "building the first plants at CSIRO's costs"
-          },
-          "short": "$6,700/kW for all"
+          "short": "Large plants $6,700/kW"
         },
         {
           "case": "cost_9060",
-          "label": "If every nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money",
+          "label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/slider-p6/results.json",
-          "measured_from": {
-            "case": "C01:csiro",
-            "label": "building the first plants at CSIRO's costs"
-          },
-          "short": "$9,060/kW for all (UAE)"
+          "short": "Large plants $9,060/kW (UAE)"
         },
         {
           "case": "high",
-          "label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
+          "label": "If every large nuclear plant, the first ones included, costs $24,000 per kilowatt. The small reactor stays at CSIRO's own cost",
           "confidence": "checked",
           "result": "data/results/batch-def/results.json",
-          "measured_from": {
-            "case": "C01:csiro",
-            "label": "building the first plants at CSIRO's costs"
-          },
-          "short": "$24,000/kW for all"
+          "short": "Large plants $24,000/kW"
         },
         {
           "case": "low_start_2040",
@@ -343,8 +343,8 @@
           "result": "data/results/batch-n1-g1-s1-w1/results.json",
           "measured_from": {
             "case": "C02:low",
-            "label": "every nuclear plant at $6,700 per kilowatt",
-            "short": "$6,700/kW for all"
+            "label": "every large nuclear plant at $6,700 per kilowatt",
+            "short": "Large plants $6,700/kW"
           },
           "short": "No more nuclear by 2050"
         },
@@ -355,8 +355,8 @@
           "result": "data/results/batch-n1-g1-s1-w1/results.json",
           "measured_from": {
             "case": "C02:low",
-            "label": "every nuclear plant at $6,700 per kilowatt",
-            "short": "$6,700/kW for all"
+            "label": "every large nuclear plant at $6,700 per kilowatt",
+            "short": "Large plants $6,700/kW"
           },
           "short": "At most 13.3 GW"
         },
@@ -367,8 +367,8 @@
           "result": "data/results/batch-n1-g1-s1-w1/results.json",
           "measured_from": {
             "case": "C02:low",
-            "label": "every nuclear plant at $6,700 per kilowatt",
-            "short": "$6,700/kW for all"
+            "label": "every large nuclear plant at $6,700 per kilowatt",
+            "short": "Large plants $6,700/kW"
           },
           "short": "US waste fee"
         },
@@ -378,8 +378,8 @@
           "confidence": "checked",
           "measured_from": {
             "case": "C02:low",
-            "label": "every nuclear plant at $6,700 per kilowatt",
-            "short": "$6,700/kW for all"
+            "label": "every large nuclear plant at $6,700 per kilowatt",
+            "short": "Large plants $6,700/kW"
           },
           "short": "Sweden's waste fee",
           "result": "data/results/batch-n1-g1-s1-w1/results.json"

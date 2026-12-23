@@ -337,6 +337,12 @@ function drawCards(data) {
       card.addEventListener("toggle", () => { if (card.open && typeof drawScene === "function") drawScene(a.id, sceneBox); });
       body.append(el("p", { class: "card-head" }, a.title));
       body.append(el("p", {}, `CSIRO: ${a.csiro}`));
+      if (a.note) {  // something a visitor needs before the results, with its sources
+        const p = el("p", {}, `${a.note.text} (`);
+        a.note.sources.forEach((s, i) => p.append(i ? "; " : "", el("a", { href: s.link, rel: "noopener" }, s.name)));
+        p.append(")");
+        body.append(p);
+      }
       const rw = realWorld(data, a.id);
       if (rw) body.append(bodyVerdict(rw, a.id));
       r.checked.forEach((c) => body.append(caseResult(c, groups, a.lead, base)));

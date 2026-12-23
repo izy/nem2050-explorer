@@ -173,7 +173,7 @@ class SameAsThePage(unittest.TestCase):
         seen = set()
         for case, a, pg in zip(self.cases, self.answers, self.pages):
             if a["ok"] and a["basis"] == "estimate":
-                m = re.search(r"it (?:was within|could be out by up to) ([0-9.]+)%", pg["how"])
+                m = re.search(r"it (?:was within|could be out by about) ([0-9.]+)%", pg["how"])
                 self.assertIsNotNone(m, (case, pg["how"]))
                 self.assertEqual(float(m[1]), a["within_pct"], (case, pg["how"]))
                 seen.add(a["within_pct"])

@@ -36,10 +36,6 @@
     return [gc, stc, txc];
   }
 
-  function nuclearFactor(D, s) {
-    return s.nuclear_cost ? s.nuclear_cost / D.levers.nuclear_cost_csiro : 1;
-  }
-
   // A technology's build cost at a setting (slider_prices.capex).
   function capex(D, s, t) {
     const base = (D.gen[t] || D.sto[t]).capex;
@@ -49,15 +45,20 @@
     return base;
   }
 
+  // What each of the first three plants costs to build, in $/MW: its technology's own cost, the premium on it for
+  // being first, and its connection. The build cost slider moves the two large plants; the small reactor stays at CSIRO's.
+  function firstPlants(D, s) {
+    const out = {};
+    for (const k in D.foak) out[k] = capex(D, s, k.split("|")[0]) * (1 + D.levers.foak_premium[s.nuclear][k]) + D.foak[k].connect;
+    return out;
+  }
+
   function foakCost(D, s, gc) {
-    const prem = (s.nuclear === "low" || s.nuclear === "high") ? D.levers.foak_premium[s.nuclear] : {};
-    const nf = nuclearFactor(D, s);
+    const unit = firstPlants(D, s);
     let total = 0;
     for (const k in D.foak) {
-      const t = k.split("|")[0];
-      const f = D.foak[k];
-      const cost = f.cost * (prem[k] != null ? prem[k] : 1) * (t === D.levers.nuclear_technology ? nf : 1);
-      total += f.cap * cost * gc[t] + f.cap * D.gen[t].fom;
+      const t = k.split("|")[0], f = D.foak[k];
+      total += f.cap * unit[k] * gc[t] + f.cap * D.gen[t].fom;
     }
     return total;
   }
@@ -97,9 +98,11 @@
   }
   // Another year's weather scales the estimate by that year's change (slider_estimate.weather_factor): the published
   // change with CSIRO's fossil-share rule; with a carbon price, straight lines through the changes measured at each
-  // solved price in D.weather_carbon, held at the last above it. basis is "total" or "reported".
+  // solved price in D.weather_carbon, held at the last above it. basis is "total" (the yearly cost, carbon payments in) or
+  // "reported" (what the page shows: the change in cost per MWh, as another year's weather brings another year's demand).
+  const yearChange = (D, y, basis) => (basis === "total" && D.weather_total ? D.weather_total : D.weather)[y];
   function weatherPoints(D, y, basis) {
-    const wc = D.weather_carbon, pts = [[0, D.weather[y]]];
+    const wc = D.weather_carbon, pts = [[0, yearChange(D, y, basis)]];
     for (const p of (wc && wc.prices) || []) {
       const ch = ((wc[basis] || {})[String(p)] || {})[y];
       if (ch != null) pts.push([p, ch]);
@@ -187,7 +190,7 @@
 
   function weatherFactor(D, s, basis) {
     if (!s.weather || s.weather === "2011" || !D.weather || D.weather[s.weather] == null) return 1;
-    const w0 = D.weather[s.weather], wc = D.weather_carbon, wn = D.weather_nuclear;
+    const w0 = yearChange(D, s.weather, basis || "reported"), wc = D.weather_carbon, wn = D.weather_nuclear;
     if (s.carbon == null && !s.nuclear && s.wind_cap != null && windWeather(D, s, basis || "reported") != null) return 1 + windWeather(D, s, basis || "reported");
     if (s.carbon != null && !s.nuclear && s.wind_cap != null) {
       const b = basis || "reported", t = (D.weather_wind_carbon || {})[String(s.wind_cap)], w = windWeather(D, s, b);
@@ -256,8 +259,19 @@
       && p.nuclear === q.nuclear && close(p.nuclear_cost, q.nuclear_cost) && close(p.tx, q.tx) && close(p.renewables, q.renewables)
       && close(p.wind_cap, q.wind_cap) && p.weather === q.weather;
   }
-  // Whether our model was run in full at this setting, so the figure is a run's own and not an estimate.
-  const ranInFull = (D, s) => Object.values(D.systems).some((sy) => sy.setting && sameSetting(sy.setting, s));
+  // Whether our model was run in full at this setting, so the figure is a run's own and not an estimate. The extra cost
+  // on the first nuclear plants is a constant in the total (they are always built), so a run stands for every step of it.
+  const anyPremium = (s) => (s.nuclear ? { ...s, nuclear: "csiro" } : s);
+  const ranInFull = (D, s) => Object.values(D.systems).some((sy) => sy.setting && sameSetting(anyPremium(sy.setting), anyPremium(s)));
+
+  // The mix to show: with another year's weather, the full run's own where there is one at exactly these settings;
+  // otherwise the grid's the estimate comes from, worked out for 2011's weather (weather2011: true).
+  function mixAt(D, s, from) {
+    const mix = D.systems[from].mix;
+    if (!s.weather || s.weather === "2011") return { mix, weather2011: false };
+    const run = (D.weather_mixes || []).find((r) => sameSetting(anyPremium(r.setting), anyPremium(s)));
+    return run ? { mix: run.mix, weather2011: false } : { mix, weather2011: true };
+  }
 
   // How far the shown cost steps beside a setting (slider_estimate.step_beside). The estimate picks the stored grid with
   // the lowest full cost, but the page shows cost without the carbon payments, which steps where the pick changes. The
@@ -326,10 +340,11 @@
     if (weather) need.push((nw.weather || {})[set]);
     if (wind && weather) need.push((nw["wind_cap+weather"] || {})[set]);
     if (need.some((v) => !v || !v.count)) return { kind: "less", z: all.z };
-    return { kind: "kind", z: pctOf(Math.max(...need.map((v) => v.worst))) };
+    // n: how many full runs tested settings like these (the fewest, where more than one of the sliders moved has its own check)
+    return { kind: "kind", z: pctOf(Math.max(...need.map((v) => v.worst))), n: Math.min(...need.map((v) => v.count)) };
   }
 
-  const api = { annuity, conversions, capex, price, estimate, estimateReported, reported, setOf, sameSetting, ranInFull, feasible, weatherFactor, weatherMeasured,
+  const api = { annuity, conversions, capex, firstPlants, price, estimate, estimateReported, reported, setOf, sameSetting, ranInFull, mixAt, feasible, weatherFactor, weatherMeasured,
     closeness, tested, stepBeside, carbonBeyond, beyondWords, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
@@ -507,8 +522,9 @@
         + `2-hour batteries $${fmt(capex(D, { renewables: rx }, "BattStor02") / 1000, 0)} per kWh. Lowest and highest are GenCost's Global NZE by 2050 and Current policies paths.`;
       el("sl-nuccost").disabled = !s.nuclear;
       el("sl-nuccost-row").classList.toggle("sl-off", !s.nuclear);
-      el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant; the first plants' costs move with it."
+      el("sl-nuccost-help").textContent = s.nuclear ? "Dollars per kilowatt for a large plant. The small reactor stays at CSIRO's own cost."
         : "Only matters if the first nuclear plants are built.";
+      firstPlantsLine(s);
       toAddress();
       el("sl-exact").hidden = true;
       // The wind pace and weather sliders show where their own held-back runs pass (new_sets_ready, by
@@ -554,11 +570,14 @@
       el("sl-how").hidden = exact;
       const sure = closeness(D, s);
       el("sl-how").textContent = `An estimate from ${Object.keys(D.systems).length} grids our model has worked out in full. `
-        + (sure.kind === "step" ? `The grid changes near these settings, so it could be out by up to ${fmt(sure.z, 1)}%.`
-          : sure.kind === "kind" ? `Tested against full runs with settings like these, it was within ${fmt(sure.z, 1)}%.`
+        + (sure.kind === "step" ? `The grid changes near these settings, so it could be out by about ${fmt(sure.z, 1)}%.`
+          : sure.kind === "kind" ? `Tested against ${sure.n} full ${sure.n === 1 ? "run" : "runs"} with settings like these, it was within ${fmt(sure.z, 1)}%.`
           : sure.kind === "less" ? `Settings like these haven't been tested against full runs yet; where others have, it was within ${fmt(sure.z, 1)}%.`
             : sure.kind === "overall" ? `Tested against full runs, it was within ${fmt(sure.z, 1)}%.` : "How close it gets is still being checked.");
-      drawMix(D.systems[est.from].mix);
+      const shown = mixAt(D, s, est.from);
+      drawMix(shown.mix);
+      el("sl-mix-help").textContent = (shown.weather2011 ? `The mix of the grid this cost comes from, worked out for 2011's weather. In ${s.weather}'s it would differ.`
+        : "The mix of the grid this cost comes from.") + " Shares are rounded, so they may not add to 100%.";
     }
 
     // Each label's tick sits on its point. A label is centred on its tick unless that would
@@ -628,6 +647,18 @@
       if (rows.length > 1 || base !== 42) host.style.paddingBottom = `${44 + tops[rows.length] - tops[1] + base - 42}px`;
     }
 
+    // What the first plants cost at these settings, and why nothing is added at a real build's own cost.
+    function firstPlantsLine(s) {
+      const line = el("sl-first-help");
+      line.hidden = !s.nuclear;
+      if (!s.nuclear) return;
+      const c = firstPlants(D, s), kw = (k) => `$${fmt(c[k] / 1000, 0)}`;
+      line.textContent = `First large plant ${kw("NucLarge|CNSW")}, second ${kw("NucLarge|SEV")}, small reactor ${kw("NucSMR|CSA")} per kW, grid connection included.`;
+      const built = (D.real_world || []).find((r) => r.slider === "sl-nuccost" && r.sets && r.sets.nuclear === s.nuclear && r.at * 1000 === s.nuclear_cost);
+      if (!built) return;
+      line.append(` ${built.note} `, make("a", { href: built.link, target: "_blank", rel: "noopener" }, "Source"), ".");
+    }
+
     function placeMarks() {
       for (const m of document.querySelectorAll(".sl-mark")) place(m, el(m.dataset.for), csiro[m.dataset.for]);
       for (const r of D.real_world || []) {
@@ -666,6 +697,15 @@
         } else {
           input.parentElement.append(a);
           place(a, input, at);
+          if (r.sets) {  // a real build's cost: the mark sets the slider, and what goes with it; the source is in the line below
+            a.setAttribute("aria-label", `Set the slider to this real-world record: ${r.label}. ${r.why}`);
+            a.addEventListener("click", (e) => {
+              e.preventDefault();
+              if (r.sets.nuclear) nucInput(r.sets.nuclear).checked = true;
+              input.value = r.at;
+              update();
+            });
+          }
         }
         input.parentElement.classList.add("sl-has-real");
       }
@@ -678,7 +718,7 @@
       + (A.page_ok && A.aside_count ? `Of ${A.aside_count} full runs kept aside to test it, ${A.aside_within_1pct} were within 1% and the widest gap was ${fmt(A.aside_worst * 100, 1)}%. ` : "")
       + "With a carbon price the cost can jump from one grid to the next; beside a jump the estimate is less sure, and the line under the answer allows for that. "
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
-      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source.";
+      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source, except the nuclear build costs, which set the slider.";
 
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     for (const input of document.querySelectorAll('input[name="sl-nuc"]')) input.addEventListener("change", update);

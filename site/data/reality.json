@@ -31,8 +31,8 @@
    "ids": [
     "C08",
     "C09",
-    "C02",
     "C01",
+    "C02",
     "C03",
     "C20",
     "C18"
@@ -72,11 +72,11 @@
    "key": "nuclear",
    "title": "If nuclear is built",
    "ids": [
-    "C02",
     "C01",
+    "C02",
     "C03"
    ],
-   "note": "The 70% grid builds no nuclear. Building the first plants adds 11.4% at CSIRO's costs; the other nuclear effects are measured on top of that."
+   "note": "The 70% grid builds no nuclear. Building the first plants adds 11.4% at CSIRO's costs; how much nuclear plants run is measured on top of that."
   },
   {
    "key": "small",
@@ -105,6 +105,7 @@
    "title": "Transmission cost",
    "heading": "The cost of transmission lines",
    "csiro": "AEMO's published costs.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
@@ -186,6 +187,7 @@
    "title": "Weather year",
    "heading": "Which year's weather",
    "csiro": "2011, a costly year for the grid.",
+   "note": null,
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
@@ -232,6 +234,7 @@
    "title": "Electricity use",
    "heading": "How much electricity we use",
    "csiro": "AEMO's central forecast.",
+   "note": null,
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
@@ -259,6 +262,7 @@
    "title": "Technology costs",
    "heading": "How fast technology costs fall",
    "csiro": "CSIRO's central projection.",
+   "note": null,
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
@@ -286,6 +290,7 @@
    "title": "Cost of borrowing",
    "heading": "The cost of borrowing (the discount rate)",
    "csiro": "7% a year, after inflation.",
+   "note": null,
    "verdict": "looks_higher",
    "verdict_label": "Makes the cost look higher than the record suggests",
    "arrow": "Going by the record would lower the cost",
@@ -332,6 +337,7 @@
    "title": "Rooftop solar and batteries",
    "heading": "Rooftop solar and home batteries",
    "csiro": "Outside the model; their cost isn't counted.",
+   "note": null,
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
@@ -363,6 +369,7 @@
    "title": "How long plants are paid off over",
    "heading": "How long power plants are paid off over",
    "csiro": "25 to 30 years for coal, gas and nuclear; 40 for pumped hydro.",
+   "note": null,
    "verdict": "looks_higher",
    "verdict_label": "Makes the cost look higher than the record suggests",
    "arrow": "Going by the record would lower the cost",
@@ -417,6 +424,7 @@
    "title": "Coal and gas limits",
    "heading": "Limits on coal and gas plants, and the coal price",
    "csiro": "Coal runs at most 64% of the time; coal price at the top of the range.",
+   "note": null,
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
@@ -448,6 +456,7 @@
    "title": "Build speed",
    "heading": "How fast we can build",
    "csiro": "No limit on how fast wind and solar go up.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
@@ -522,6 +531,7 @@
    "title": "Grid stability cost",
    "heading": "Keeping the grid stable",
    "csiro": "An extra cost on wind and solar farms.",
+   "note": null,
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
@@ -560,99 +570,23 @@
    "basis_text": "a forecast"
   },
   {
-   "id": "C02",
-   "title": "Nuclear build cost",
-   "heading": "What a nuclear plant costs to build",
-   "csiro": "About $9,600 per kilowatt.",
-   "verdict": "in_line",
-   "verdict_label": "In line with the record",
-   "arrow": "",
-   "record": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction), and CSIRO's figure is about 1.06 times the UAE's overnight cost.",
-   "sources": [
-    {
-     "name": "ENEC (owner of the UAE's Barakah plant)",
-     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
-    },
-    {
-     "name": "Cour des comptes (France's national auditor), Flamanville 3",
-     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
-    }
-   ],
-   "nearest": [
-    {
-     "case": "cost_9060",
-     "label": "$9,060/kW for all (UAE)",
-     "full_label": "If every nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money",
-     "status": "checked",
-     "change_pct": -0.771,
-     "annual_change_m": -248.0,
-     "average_cost": 140.99,
-     "on_top_of": {
-      "label": "building the first plants at CSIRO's costs",
-      "change_pct": 11.441
-     }
-    },
-    {
-     "case": "high",
-     "label": "$24,000/kW for all",
-     "full_label": "If every nuclear plant, the first ones included, costs $24,000 per kilowatt",
-     "status": "checked",
-     "change_pct": 20.329,
-     "annual_change_m": 6536.0,
-     "average_cost": 167.88,
-     "on_top_of": {
-      "label": "building the first plants at CSIRO's costs",
-      "change_pct": 11.441
-     }
-    }
-   ],
-   "nearest_note": "At the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): −0.8%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +30.2%.",
-   "size": {
-    "basis": "record_range",
-    "low_pct": -0.771,
-    "high_pct": 20.329,
-    "about_ends": []
-   },
-   "money": [
-    {
-     "label": "Vogtle 3 and 4, USA: overnight cost (MIT, from Georgia Power's figures; owner's cost in, financing out)",
-     "now": "about $25,000 per kW in 2026 money",
-     "then": "$23,300 per kW at today's exchange rate, without inflation",
-     "how": "US consumer prices (BLS CPI-U) since 2024: ×1.07"
-    },
-    {
-     "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
-     "now": "about $31,000 per kW in 2026 money",
-     "then": "$21,400 per kW at today's exchange rate, without inflation",
-     "how": "UK consumer prices (ONS CPI) since 2015: ×1.45"
-    },
-    {
-     "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
-     "now": "about $16,700 per kW in 2026 money",
-     "then": "$13,400 per kW at today's exchange rate, without inflation",
-     "how": "French consumer prices (INSEE) since 2015: ×1.25"
-    },
-    {
-     "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
-     "now": "about $9,100 per kW in 2026 money",
-     "then": "$5,800 per kW at today's exchange rate, without inflation",
-     "how": "US consumer prices (BLS CPI-U) since 2009: ×1.57"
-    },
-    {
-     "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
-     "now": "about $9,900 per kW in 2026 money",
-     "then": "$7,100 per kW at today's exchange rate, without inflation",
-     "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
-    }
-   ],
-   "size_text": "−0.8% to +20.3%",
-   "basis_text": "in line with what has happened, with the first nuclear plants built"
-  },
-  {
    "id": "C01",
    "title": "First nuclear plants",
    "heading": "If the first nuclear plants are built",
    "csiro": "No nuclear. If built, the first plant costs 120% extra.",
+   "note": {
+    "sources": [
+     {
+      "link": "https://www.legislation.gov.au/C2004A00485/latest/text",
+      "name": "EPBC Act 1999, section 140A"
+     },
+     {
+      "link": "https://www.legislation.gov.au/C2004A00383/latest/text",
+      "name": "ARPANS Act 1998, section 10"
+     }
+    ],
+    "text": "Nuclear power is banned in Australia and isn't in CSIRO's 2026-27 runs. If the first plants are built, CSIRO's data make the first large plant cost 120% more than later ones, and the second 60% more."
+   },
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
@@ -677,25 +611,25 @@
      "label": "Built, no extra cost for being first",
      "full_label": "The first nuclear plants are built, with no extra cost for being first",
      "status": "checked",
-     "change_pct": 3.04,
-     "annual_change_m": 977.0,
-     "average_cost": 131.27
+     "change_pct": 3.373,
+     "annual_change_m": 1085.0,
+     "average_cost": 131.7
     },
     {
      "case": "high",
      "label": "Built, the first costing 160% more",
      "full_label": "The first nuclear plants are built, with the first costing 160% more",
      "status": "checked",
-     "change_pct": 14.241,
-     "annual_change_m": 4579.0,
-     "average_cost": 145.54
+     "change_pct": 14.874,
+     "annual_change_m": 4782.0,
+     "average_cost": 146.35
     }
    ],
    "nearest_note": "The record runs between these two results: no premium is about the UAE's case, and 160% is about Vogtle's overnight cost in 2026 money. Hinkley Point C's figure, the owner's estimate during construction, would be a premium of about 220% and hasn't been run.",
    "size": {
     "basis": "record_range",
-    "low_pct": 3.04,
-    "high_pct": 14.241,
+    "low_pct": 3.373,
+    "high_pct": 14.874,
     "about_ends": []
    },
    "money": [
@@ -760,7 +694,89 @@
      "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
     }
    ],
-   "size_text": "+3.0% to +14.2%",
+   "size_text": "+3.4% to +14.9%",
+   "basis_text": "in line with what has happened"
+  },
+  {
+   "id": "C02",
+   "title": "Nuclear build cost",
+   "heading": "What a nuclear plant costs to build",
+   "csiro": "About $9,600 per kilowatt.",
+   "note": null,
+   "verdict": "in_line",
+   "verdict_label": "In line with the record",
+   "arrow": "",
+   "record": "No Western country has built a repeat nuclear plant lately. In 2026 money, recent Western first builds cost about 1.7 to 3.2 times CSIRO's figure (the top is Hinkley Point C, the owner's estimate during construction), and CSIRO's figure is about 1.06 times the UAE's overnight cost.",
+   "sources": [
+    {
+     "name": "ENEC (owner of the UAE's Barakah plant)",
+     "link": "https://www.enec.gov.ae/news/latest-news/enec-and-kepco-announce-financial-close-for-barakah-nuclear-energy-plant"
+    },
+    {
+     "name": "Cour des comptes (France's national auditor), Flamanville 3",
+     "link": "https://www.vie-publique.fr/files/rapport/pdf/296839.pdf"
+    }
+   ],
+   "nearest": [
+    {
+     "case": "cost_9060",
+     "label": "Large plants $9,060/kW (UAE)",
+     "full_label": "If every large nuclear plant, the first ones included, costs $9,060 per kilowatt, what the UAE's plants cost before financing, in today's money. The small reactor stays at CSIRO's own cost",
+     "status": "checked",
+     "change_pct": 2.969,
+     "annual_change_m": 955.0,
+     "average_cost": 131.18
+    },
+    {
+     "case": "high",
+     "label": "Large plants $24,000/kW",
+     "full_label": "If every large nuclear plant, the first ones included, costs $24,000 per kilowatt. The small reactor stays at CSIRO's own cost",
+     "status": "checked",
+     "change_pct": 14.021,
+     "annual_change_m": 4508.0,
+     "average_cost": 145.26
+    }
+   ],
+   "nearest_note": "With every large plant, the first ones included, at the UAE's overnight cost in 2026 money (about $9,100, about 5% below CSIRO's figure): +3.0%. $24,000 is a little below Vogtle's overnight cost in 2026 money (about $25,000). At Hinkley Point C's figure (about $31,000, the owner's estimate during construction, not a final cost) the cost is +19.2%, an estimate. Those three were first builds, so nothing is added for being first.",
+   "size": {
+    "basis": "record_range",
+    "low_pct": 2.969,
+    "high_pct": 14.021,
+    "about_ends": []
+   },
+   "money": [
+    {
+     "label": "Vogtle 3 and 4, USA: overnight cost (MIT, from Georgia Power's figures; owner's cost in, financing out)",
+     "now": "about $25,000 per kW in 2026 money",
+     "then": "$23,300 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2024: ×1.07"
+    },
+    {
+     "label": "Hinkley Point C, UK: £35 billion in 2015 money, construction only. The owner's estimate during construction (EDF, February 2026), not a final cost",
+     "now": "about $31,000 per kW in 2026 money",
+     "then": "$21,400 per kW at today's exchange rate, without inflation",
+     "how": "UK consumer prices (ONS CPI) since 2015: ×1.45"
+    },
+    {
+     "label": "Flamanville 3, France: €13.2 billion in 2015 euros, construction only, before interest (EDF, December 2022)",
+     "now": "about $16,700 per kW in 2026 money",
+     "then": "$13,400 per kW at today's exchange rate, without inflation",
+     "how": "French consumer prices (INSEE) since 2015: ×1.25"
+    },
+    {
+     "label": "Barakah, UAE: overnight prime contract of about US$20 billion (2009)",
+     "now": "about $9,100 per kW in 2026 money",
+     "then": "$5,800 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2009: ×1.57"
+    },
+    {
+     "label": "Barakah, UAE: US$24.4 billion with interest and first fuel (financial close, 2016)",
+     "now": "about $9,900 per kW in 2026 money",
+     "then": "$7,100 per kW at today's exchange rate, without inflation",
+     "how": "US consumer prices (BLS CPI-U) since 2016: ×1.40"
+    }
+   ],
+   "size_text": "+3.0% to +14.0%",
    "basis_text": "in line with what has happened"
   },
   {
@@ -768,6 +784,7 @@
    "title": "Nuclear running time",
    "heading": "How much of the time nuclear plants run",
    "csiro": "Up to 90% of the time.",
+   "note": null,
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
@@ -809,6 +826,7 @@
    "title": "Number of regions",
    "heading": "How many regions the model uses",
    "csiro": "15 regions.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
@@ -846,6 +864,7 @@
    "title": "Gas price and supply",
    "heading": "Gas price and supply",
    "csiro": "Mid-range price, unlimited gas.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
@@ -903,6 +922,7 @@
    "title": "Time steps",
    "heading": "How finely the model looks at time",
    "csiro": "2-hour steps, a snapshot at the end of each.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "Going by the record would raise the cost",
@@ -940,6 +960,7 @@
    "title": "How emissions are limited",
    "heading": "A fixed mix, or the cheapest mix",
    "csiro": "A fixed fossil share (30% here); no carbon price.",
+   "note": null,
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",
@@ -971,6 +992,7 @@
    "title": "Storage costs",
    "heading": "Battery and pumped hydro costs",
    "csiro": "CSIRO's central projection.",
+   "note": null,
    "verdict": "looks_lower",
    "verdict_label": "Makes the cost look lower than the record suggests",
    "arrow": "",
@@ -1028,6 +1050,7 @@
    "title": "Hydrogen and long-term storage",
    "heading": "Backup for the last few per cent",
    "csiro": "Hydrogen engines fill the gaps.",
+   "note": null,
    "verdict": "no_record",
    "verdict_label": "No record to compare yet",
    "arrow": "",
@@ -1062,6 +1085,7 @@
    "title": "Reliability",
    "heading": "How reliable the grid must be",
    "csiro": "All demand met, plus a reserve.",
+   "note": null,
    "verdict": "in_line",
    "verdict_label": "In line with the record",
    "arrow": "",

@@ -46,6 +46,8 @@ TARGETS = ROOT / "data/targets/gencost-2026-27-draft-slcoe.csv"
 RANGES = ROOT / "data/assumptions/test-ranges.csv"
 LOO = ROOT / "data/surrogate/loo-1.json"
 OUT = ROOT / "site/data/site.json"
+TESTS = ROOT / "data/assumptions/test-scenarios.json"
+PRICES = ROOT / "data/sliders/prices.json"
 
 # Renewable share (%) each published scenario is named for, as in scripts/surrogate_loo.py.
 SHARE = {
@@ -170,6 +172,49 @@ def nuc_base_passes(trial: dict) -> bool:
     return bool(nc.get("optimal") and nc.get("within_1mw"))
 
 
+def first_plants(trial: dict, test: str, c: dict) -> None:
+    """Restate a run solved before the first nuclear plants' costs were corrected (its definition's
+    first_plants_before names the runs). Those plants are always built, so their cost is a constant in the total:
+    the change is exact, and the grid stands. Changes c and its change record in place."""
+    import slider_prices as sp
+    from change_record import _ratio
+    case = json.loads(TESTS.read_text())["tests"].get(test, {}).get("cases", {}).get(c["case"], {})
+    before = case.get("first_plants_before")
+    src, chk, res, tb = answer(trial, c)
+    if not before or str(chk["run_id"]) not in before["runs"]:
+        return
+    book = json.loads(PRICES.read_text())
+    gc, _, _ = sp.conversions(book, {})
+    now = sp.foak_solved(book, {"changes": case["changes"]})
+    total = lambda unit: sum(f["cap"] * unit[k] * gc[k.split("|")[0]] for k, f in book["foak"].items()) / 1e6  # noqa: E731
+    add = total(now) - total(sp.foak_solved(book, case))  # $ million a year
+    per_mwh = add * res["average_cost_per_mwh"] / res["annual_cost_musd"]
+    c["restated"] = {"why": "The first nuclear plants' costs were corrected after this run. They are always built, so only the total changes.",
+                     "annual_cost_musd": rnd(add, 3), "average_cost_per_mwh": rnd(per_mwh, 4),
+                     "first_plants_per_kw": {k: rnd(v / 1000, 0) for k, v in now.items()}}
+    res["annual_cost_musd"] += add
+    res["average_cost_per_mwh"] += per_mwh
+    ch = c["change_vs_base"]
+    ch["annual_cost_musd"] += add
+    ch["annual_cost_pct"] += add / tb["annual_cost_musd"] * 100
+    ch["average_cost_per_mwh"] += per_mwh
+    if "total_cost_pct" in ch:
+        base_total = ch["total_cost_musd"] / ch["total_cost_pct"] * 100
+        ch["total_cost_musd"] += add
+        ch["total_cost_pct"] = ch["total_cost_musd"] / base_total * 100
+    if c.get("intent"):
+        c["intent"] = dict(c["intent"], label=case["intent"]["label"])
+    rec = c.get("change_record")
+    if rec:
+        ratio = _ratio([now[k] / f["cost"] for k, f in book["foak"].items()])
+        fixed = sum(f["cap"] * (now[k] * gc[k.split("|")[0]] + book["gen"][k.split("|")[0]]["fom"]) for k, f in book["foak"].items()) / 1e6
+        for i in rec["items"]:
+            if i["kind"] == "build:forced":
+                i["text"] = i["text"].split("; their first-of-a-kind cost")[0] + f"; their first-of-a-kind cost {ratio} of the data's"
+        rec["model_plain"] = [re.sub(r"(fixed cost in the objective 0 \u2192 )[\d,]+", lambda m: m[1] + f"{fixed:,.0f}", x)
+                              for x in rec.get("model_plain", [])]
+
+
 def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -> dict:
     """A case from a batch's results.json (data/results/<batch>/), published only if the batch
     marks it so and its checks hold here too: a GPU answer passes (Optimal, hourly balance within
@@ -180,6 +225,7 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     c = next(x for x in a["cases"] if x["case"] == case)
     if "gpu_checks" not in c and "checks" not in c:
         raise NotPublishable(f"{test} {case}: not solved yet in {path}")
+    first_plants(trial, test, c)
     src, chk, res, tb = answer(trial, c)
     if c.get("gate", "pass") != "pass":
         raise NotPublishable(f"{test} {case}: held ({c.get('held_reason', 'no reason given')})")
@@ -213,6 +259,8 @@ def trial_case(path: Path, test: str, case: str, base: dict, names: list[str]) -
     trace.update({k: v for k, v in (c.get("trace") or {}).items() if k in ("test_id", "test_file_version", "model_version") and v})
     pct_avg = ch["average_cost_per_mwh"] / tb["average_cost_per_mwh"] * 100
     extra = {"mix_moves": moves, "trace": trace}
+    if c.get("restated"):
+        extra["restated"] = c["restated"]
     if intent:
         extra["intent"] = {"label": intent["label"], "expected_cost": intent["expected_cost"]}
     if c.get("change_record"):
@@ -315,6 +363,7 @@ def on_top(item: dict, path: Path, test: str, case: str, ref: dict, ref_label: s
         trial = json.loads(p.read_text())
         a = next(x for x in trial["assumptions"] if x["test"] == t)
         c = next(x for x in a["cases"] if x["case"] == k)
+        first_plants(trial, t, c)
         src, _chk, res, tb = answer(trial, c)
         return trial, c, res, tb
     _, c, res, tb = entry(path, test, case)
@@ -493,6 +542,7 @@ def build(content_path: Path = CONTENT, targets_path: Path = TARGETS, root: Path
             "title": a["title"],
             "short_title": a.get("short_title", a["title"]),
             "csiro": a["csiro"],
+            "note": a.get("note"),
             "detail": a.get("detail"),
             "why_it_matters": a.get("why_it_matters"),
             "lead": a.get("lead"),

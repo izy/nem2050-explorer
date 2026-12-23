@@ -92,13 +92,14 @@
           <label><input type="radio" name="sl-nuc" value="csiro"><span>Built, at CSIRO's extra cost for being first</span></label>
           <label><input type="radio" name="sl-nuc" value="high"><span>Built, the first costing more</span></label>
         </div>
-        <p class="sl-help">CSIRO's 2026-27 runs leave nuclear out. "CSIRO's extra cost" is the premium its 2025-26 runs put on the first three plants.</p>
+        <p class="sl-help">Nuclear power is banned in Australia, and CSIRO's 2026-27 runs leave it out. "CSIRO's extra cost" is the premium its 2025-26 runs put on the first three plants.</p>
       </fieldset>
       <div class="sl-row" id="sl-nuccost-row">
         <label for="sl-nuccost">Nuclear build cost</label>
         <output id="sl-nuccost-out" for="sl-nuccost"></output>
         <div class="sl-track"><input type="range" id="sl-nuccost" min="6700" max="24000" step="1"><span class="sl-mark" data-for="sl-nuccost">CSIRO</span></div>
-        <p class="sl-help" id="sl-nuccost-help">Dollars per kilowatt for a large plant; the first plants' costs move with it.</p>
+        <p class="sl-help" id="sl-nuccost-help">Dollars per kilowatt for a large plant.</p>
+        <p class="sl-help" id="sl-first-help" hidden></p>
       </div>
       <div class="sl-row" id="sl-tx-row" hidden>
         <label for="sl-tx">Cost of new transmission lines</label>
@@ -138,7 +139,7 @@
         <p class="sl-label">Electricity made in 2050</p>
         <div class="sl-mixbar" id="sl-mixbar" role="img"></div>
         <ul class="legend sl-legend" id="sl-legend"></ul>
-        <p class="sl-help">The mix of the grid this cost comes from.</p>
+        <p class="sl-help" id="sl-mix-help">The mix of the grid this cost comes from. Shares are rounded, so they may not add to 100%.</p>
       </div>
       <p class="sl-how" id="sl-how"></p>
       <details class="sl-more">
