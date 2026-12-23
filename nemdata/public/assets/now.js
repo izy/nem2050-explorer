@@ -36,15 +36,48 @@
     return `AEMO data delayed${last ? ` (last good figures: ${clock(last)} on ${day(last)})` : ""}.`;
   }
 
+  // Pointing at a part of the bar, or tapping it, names it with its share. A narrow part counts as 10 px
+  // wide, so it can be hit; one that rounds to 0% is too thin to see and is left out.
+  function hideTips() {
+    for (const t of document.querySelectorAll(".card-tip")) t.hidden = true;
+    for (const t of document.querySelectorAll(".card-bar .on")) t.classList.remove("on");
+  }
+  function barTip(bar, segs) {
+    const tip = make("b", "card-tip");
+    tip.hidden = true;
+    bar.append(tip);
+    const show = (e) => {
+      const box = bar.getBoundingClientRect(), x = e.clientX;
+      let best = null;
+      for (const [seg, words] of segs) {
+        const r = seg.getBoundingClientRect(), off = Math.abs(x - (r.left + r.right) / 2) - Math.max(10, r.width) / 2;
+        if (off <= 0 && (!best || r.width < best.r.width)) best = { seg, words, r };
+      }
+      hideTips();
+      if (!best) return;
+      best.seg.classList.add("on");
+      tip.textContent = best.words;
+      tip.hidden = false;
+      const half = tip.offsetWidth / 2, mid = (best.r.left + best.r.right) / 2 - box.left;
+      tip.style.left = `${Math.max(half, Math.min(box.width - half, mid))}px`;
+    };
+    bar.addEventListener("pointermove", show);
+    bar.addEventListener("pointerdown", show);
+    bar.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hideTips(); });
+  }
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".card-bar")) hideTips(); });
+
   // A region's output by fuel, as shares of what its power stations and batteries send out: a bar, largest three named.
   function mixBar(m) {
     const parts = FUELS.map(([k, name]) => [k, name, Math.max(0, m[k] || 0)]), all = parts.reduce((t, [, , v]) => t + v, 0);
     if (!all) return null;
-    const share = (v) => `${Math.round((v / all) * 100)}%`;
+    const share = (v) => (Math.round((v / all) * 100) ? `${Math.round((v / all) * 100)}%` : "under 1%");
     const bar = make("div", "card-bar"), top = parts.slice().sort((a, b) => b[2] - a[2]).filter(([, , v]) => v > 0);
     bar.setAttribute("role", "img");
     bar.setAttribute("aria-label", top.map(([, name, v]) => `${name} ${share(v)}`).join(", "));
-    for (const [k, , v] of parts) if (v > 0) { const seg = make("span", `fuel-${k}`); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); }
+    const segs = [];
+    for (const [k, name, v] of parts) if (v > 0) { const seg = make("span", `fuel-${k}`); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); if (Math.round((v / all) * 100)) segs.push([seg, `${name} ${share(v)}`]); }
+    barTip(bar, segs);
     // Each name stays on one line with its share; a share that rounds to 0% isn't named.
     const named = top.slice(0, 3).filter(([, , v]) => Math.round((v / all) * 100) > 0);
     return [bar, make("p", "card-top", named.map(([, name, v], i) => `${i ? name.toLowerCase() : name} ${share(v)}`.replace(/ /g, "\u00a0")).join(", "))];

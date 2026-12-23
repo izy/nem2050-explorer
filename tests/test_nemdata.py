@@ -418,6 +418,10 @@ process.stdout.write(JSON.stringify([
         self.assertEqual(html.count('class="legend linekey"'), 2, "a one-line key for the lines on both charts")
         for name in ("daychart.js", "day.js", "now.js"):
             js = (PUBLIC / "assets" / name).read_text(encoding="utf-8")
+            if name == "now.js":   # the bars on the cards name the part pointed at or tapped (barTip); the chart under them doesn't
+                js, tip = js.split("  function barTip(")[0] + js.split("  document.addEventListener(\"pointerdown\"")[1], js.split("  function barTip(")[1]
+                for part in ('bar.addEventListener("pointermove", show);', 'bar.addEventListener("pointerdown", show);', 'if (e.pointerType === "mouse") hideTips();'):
+                    self.assertIn(part, tip)
             for word in ("pointermove", "mousemove", "mouseover", "onpointer", "svg.onclick"):
                 self.assertNotIn(word, js, f"{name}: no hover")
         day = (PUBLIC / "assets" / "day.js").read_text(encoding="utf-8")
