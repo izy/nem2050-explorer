@@ -377,8 +377,8 @@ class Readings(unittest.TestCase):
         reset = page[page.index("    function reset("):]
         self.assertIn("update();", reset[:reset.index("\n    }\n")])
         marks = page[page.index("function placeMarks("):]
-        click = marks[marks.index('addEventListener("click"'):]
-        self.assertIn("update();", click[:click.index("});")])
+        self.assertIn("const move = (input, value) => { input.value = value; update(); };", marks)   # what every mark's tap calls
+        self.assertEqual(marks[:marks.index("\n    }\n")].count("move("), 2)
         self.assertIn('document.addEventListener("sl-settings", () => {', ASK.read_text())
 
     def test_the_small_reactor_reply_says_what_the_model_builds(self):
