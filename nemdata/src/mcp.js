@@ -1786,9 +1786,9 @@ async function outputOn(env, r, d, ids, now, seen) {
 }
 const OUTPUT_KINDS = { G: "generator", L: "load", B: "bidirectional" };
 const PAST_FIGURES = "The figures are from AEMO's records as they stand now, to one decimal place.";
-const MEASURED = "AEMO's measured output of each unit, read every 5 minutes; unit_history gives its dispatch target, what AEMO's dispatch asked of it, which is close but not the same.";
+const MEASURED = "AEMO's measured output of each unit, read every 5 minutes; unit_history gives its dispatch target, what AEMO's dispatch asked of it, which is close but not the same. It is measured at the generator, before a power station's own use.";
 const OUTPUT_COMPANY = "the participant AEMO listed for the unit in the newest month it bid, which may not be who had it on an earlier day";
-const OUTPUT_ENERGY = "MWh over the readings held: out, sent out; used, by a load or a battery charging. A reading that is missing isn't counted";
+const OUTPUT_ENERGY = "MWh over the readings held: out, generated or discharged; used, by a load or a battery charging. A reading that is missing isn't counted";
 tool("unit_output", "A unit's or station's measured output",
   "What a unit, or every unit of a station, put out: AEMO's measured output every 5 minutes, for any day from 1 November 2010 to right now "
   + "(a few minutes after each reading). Today so far by default; date for another day; from and to for several days, up to a year at a time, "
@@ -1846,7 +1846,7 @@ tool("unit_output", "A unit's or station's measured output",
         newest: date === nemToday(now) ? "the newest reading held" : "the day's last reading held", energy_mwh: OUTPUT_ENERGY,
         first_reading: "the day's first reading held", readings: "every 5 minutes; a time with no reading is left out",
         ...(w ? { start: "the time of day the readings start from", end: "the time of day they go up to; a reading taken then is in the next 5 minutes", newest: "the newest reading held from start to end", first_reading: "the first reading held from start to end",
-          readings_held: "readings held from start to end", energy_mwh: "MWh over the readings held from start to end only, not the whole day: out, sent out; used, by a load or a battery charging. A reading that is missing isn't counted" } : {}),
+          readings_held: "readings held from start to end", energy_mwh: "MWh over the readings held from start to end only, not the whole day: out, generated or discharged; used, by a load or a battery charging. A reading that is missing isn't counted" } : {}),
         method: `${MEASURED} ${first && final ? `${PAST_FIGURES} Those of a unit they lack are as AEMO first published them.` : first ? FIRST_FIGURES : PAST_FIGURES}` },
       page: `${SITE_URL}/#${regs[0]}`,
     };
@@ -1891,7 +1891,7 @@ async function outputOver({ env, args, seen, now, from, to, mine, regs, idsIn, l
     return [k, { out_mwh: r1(sum(of("out_mwh"))), used_mwh: r1(sum(of("used_mwh"))), highest_mw: Math.max(...of("highest_mw")), lowest_mw: Math.min(...of("lowest_mw")), days: v.length, first_day: v[0][0], last_day: v[v.length - 1][0], readings_missing: v.length * PER_DAY - n }]; }));
   const head = { unit: args.unit ? ids[0] : null, station: got[0].station || null, from, to, detail: daily ? "daily" : "5min", ...(w ? { start: w.start, end: w.end } : {}), units: Object.fromEntries(got.map((x) => [x.duid, about(x)])), ...(w ? {} : { whole_period: period }) };
   const defs = { ...OUTPUT_DEFS, from: "first day of the whole answer", to: "last day of the whole answer",
-    out_mwh: "sent out over the day, MWh: each reading counted for 5 minutes", used_mwh: "used over the day, by a load or a battery charging, MWh", highest_mw: "the highest reading, MW", lowest_mw: "the lowest reading, MW; below zero, a battery charging",
+    out_mwh: "generated or discharged over the day, MWh: each reading counted for 5 minutes", used_mwh: "used over the day, by a load or a battery charging, MWh", highest_mw: "the highest reading, MW", lowest_mw: "the lowest reading, MW; below zero, a battery charging",
     whole_period: "each unit over the whole period asked (the same on every page): days, the days with readings, from first_day to last_day; readings_missing, the 5-minute readings those days lack (today's still to come among them)",
     method: `${MEASURED} ${PAST_FIGURES}${early.size ? " Those of the days in data_version's days_with_first_figures are as AEMO first published them." : ""}` };
   const shown = days.filter((d) => ids.some((k) => held[k].some(([x]) => x === d))), link = `${SITE_URL}/#${regs[0]}`;
@@ -1915,7 +1915,7 @@ async function outputOver({ env, args, seen, now, from, to, mine, regs, idsIn, l
   return { answer: { ...head, page, pages, next_page: page < pages ? page + 1 : null, ...(notes.size ? { notes: [...notes] } : {}), columns, days: out },
     definitions: { ...defs, columns: "what each value in a row of readings is, in order: read_at, then each unit's MW, then total", days: "the days on this page that have readings",
       total: "every unit with readings that day together, MW, with loads taken off; null where one of them has no reading", readings: "every 5 minutes; a time with no reading is left out",
-      energy_mwh: w ? "MWh over the day's readings from start to end only, not the whole day: out, sent out; used, by a load or a battery charging" : OUTPUT_ENERGY,
+      energy_mwh: w ? "MWh over the day's readings from start to end only, not the whole day: out, generated or discharged; used, by a load or a battery charging" : OUTPUT_ENERGY,
       ...(w ? { start: "the time of day the readings start from, each day", end: "the time of day they go up to, each day; a reading taken then is in the next 5 minutes" } : {}) }, page: link };
 }
 

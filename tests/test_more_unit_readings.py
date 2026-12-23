@@ -115,7 +115,7 @@ class Readings(unittest.TestCase):
         held = {f"2020-{k:02d}": {} for k in range(1, 13)}
         got = [self.ctx("build", shard=(i, 5)).mine(sorted(held)) for i in range(5)]
         self.assertEqual(sorted(sum(got, [])), sorted(held))
-        for bad in ([], ["build", "2011"], ["build", "2012-01", "2011-01"], ["make"]):
+        for bad in ([], ["daily", "2011-01"], ["build", "2011"], ["build", "2012-01", "2011-01"], ["make"]):
             with self.assertRaises(SystemExit):
                 ur.run(self.ctx(*bad))
 
