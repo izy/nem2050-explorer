@@ -16,12 +16,12 @@ SITE = ROOT / "site"
 def figures() -> dict:
     d = json.loads((SITE / "data" / "site.json").read_text())
     c = d["combined"]
+    mid = c["years"][d["site"]["what_matters"]["combined"]["middle_year"]]  # the same figures in a middle year's weather
     return {"base": round(d["base"]["average_cost"], 1), "real_world": round(c["average_cost"], 1),
-            "change_pct": round(c["change_pct"], 1)}
+            "real_world_middle_year": round(mid["average_cost"], 1)}
 
 
 def page(f: dict) -> str:
-    sign = "+" if f["change_pct"] >= 0 else "\u2212"
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: M; font-weight: 300; src: url("file://{SITE}/assets/fonts/montserrat-latin-300-normal.woff2"); }}
 @font-face {{ font-family: M; font-weight: 600; src: url("file://{SITE}/assets/fonts/montserrat-latin-600-normal.woff2"); }}
@@ -33,11 +33,14 @@ h1 {{ font-weight: 300; font-size: 54px; line-height: 1.15; margin: 34px 0 40px;
 .k {{ font-size: 21px; letter-spacing: .06em; text-transform: uppercase; color: #a7b0b6; }}
 .v {{ font-weight: 300; font-size: 72px; color: #f5b841; line-height: 1.1; }}
 .v small {{ font-size: 30px; color: #f1f3f4; }}
+.pair {{ display: flex; gap: 44px; }}
+.w {{ font-size: 25px; color: #f1f3f4; margin-top: 4px; }}
 </style></head><body>
 <div class="brand">NEM 2050 explorer</div>
 <h1>What could Australia's main power grid cost in 2050?</h1>
-<div class="row"><div><div class="k">CSIRO's answer</div><div class="v">${f["base"]:.1f} <small>per MWh</small></div></div>
-<div><div class="k">Real-world figures, 2011's weather</div><div class="v">${f["real_world"]:.1f} <small>({sign}{abs(f["change_pct"]):.1f}%)</small></div></div></div>
+<div class="row"><div><div class="k">CSIRO's answer</div><div class="v">${f["base"]:.1f}</div><div class="w">per MWh</div></div>
+<div><div class="k">Real-world figures</div><div class="pair"><div><div class="v">${f["real_world"]:.1f}</div><div class="w">in 2011's weather</div></div>
+<div><div class="v">${f["real_world_middle_year"]:.1f}</div><div class="w">in a middle year's</div></div></div></div></div>
 </body></html>"""
 
 
