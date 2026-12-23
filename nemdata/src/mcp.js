@@ -83,6 +83,7 @@ export const RELEASES = [
   ["1.22.0", "2026-12-23", "rebids: every offer and rebid lodged for a trading day, with the time, the unit, the company's stated reason, its band prices and what it changed, from 22 December 2026"],
   ["1.22.1", "2026-12-23", "rebids: a page holds 150 offers (a unit's own, as many as fit about 60 KB); the offers and their order are the same. search takes up to 200 characters. who_set_the_price gives an error where a month's figures aren't on hand"],
   ["1.23.0", "2026-12-23", "price_forecast: AEMO's forecast of each region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours, run again every half hour"],
+  ["1.23.1", "2026-12-23", "price_forecast: the note on each answer says it's AEMO's forecast, not what happened"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -94,7 +95,8 @@ export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NE
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
 // The tools whose figures are worked out here, not recorded by AEMO.
 const ESTIMATES = new Set(["emissions", "fuel_revenue"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
-const noteFor = (name) => (ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
+const FORECAST_NOTE = "This is AEMO's forecast, not what happened, and not a prediction by this site.";
+const noteFor = (name) => (name === "price_forecast" ? FORECAST_NOTE : ESTIMATES.has(name) ? ESTIMATE_NOTE : WHAT_NOT_WHY);
 const TIME = "NEM time (AEST, no daylight saving)";
 const SITE_URL = "https://nemdata.gencost2050.au";
 const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
@@ -1818,7 +1820,7 @@ tool("price_forecast", "AEMO's price forecast",
       definitions: { made_at: "when AEMO made this forecast, NEM time; there's a new one about every half hour", minutes_old: "how long ago that was", from: "the end of the first half hour still to come", to: "the end of the last half hour forecast: 4 am, the end of a trading day",
         columns: "what each value in a row of half_hours is, in order: the time the half hour ends, then the forecasts for it; null where AEMO gives none", price: "$/MWh, wholesale", demand: "MW: AEMO's scheduled demand, which leaves out what rooftop solar and smaller generators supply",
         net_imports: "MW: above zero, power coming in from other regions; below zero, going out", wind: "MW from wind farms", solar: "MW from solar farms; rooftop solar isn't in it", highest: "the highest price forecast in the half hours still to come", lowest: "the lowest" },
-      words: `This is ${FORECAST_LABEL} It isn't a prediction by this site.`, page: SITE_URL,
+      words: `This is ${FORECAST_LABEL}`, page: SITE_URL,
     };
   });
 
@@ -2575,6 +2577,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name),
       data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: CREDIT };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
+    ttl = 60;   // what was missing may have come in since
   }
   if (edge) {
     const put = edge.put(key, new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } }));
@@ -2593,7 +2596,8 @@ function settle(timing) {
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
   + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving). Start with "
   + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
-  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. When you "
+  + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. The one exception, "
+  + "price_forecast, is AEMO's forecast: say so when you pass it on. When you "
   + "pass figures on, give the credit line.";
 
 // One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
