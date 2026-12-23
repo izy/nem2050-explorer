@@ -500,15 +500,14 @@ function drawCombined(data) {
   const why = document.getElementById("combined-why");
   if (res.status === "worked_out") {
     v.append(el("strong", {}, `$${fmt(res.average_cost, 1)}`));
-    const mid = (res.years || {})[cm.middle_year];  // the same figures in a middle year's weather, once that run has passed
-    unit.textContent = `${cm.where}${mid ? `; about $${fmt(mid.average_cost, 0)} in a middle year's` : ""}.`;
+    unit.textContent = `${cm.where}.${res.middle ? ` ${res.middle}` : ""}`;  // the middle year's: once its run has passed
     why.textContent = res.why;
     why.hidden = false;
   } else {
     v.append(document.createTextNode(cm.pending));
     why.hidden = true;
   }
-  document.getElementById("combined-what").textContent = cm.what;
+  document.getElementById("combined-what").textContent = res.what || "";
   const ul = document.getElementById("combined-inc");
   ul.textContent = "";
   cm.included.forEach((t) => ul.append(el("li", {}, t)));

@@ -258,6 +258,20 @@ class WhatMattersMost(unittest.TestCase):
         self.assertEqual((order[7], order[0]), (2012, 2019))
         self.assertEqual(cm["middle_year"], "2012")
         res = self.site["combined"]
+        # A middle year's figure is only ever shown as a pair, from CSIRO's settings in that same year's weather.
+        for y, v in res["years"].items():
+            own = next(c["change_pct"] for x in self.site["assumptions"] if x["id"] == "C08" for c in x["cases"] if c["case"] == y)
+            self.assertAlmostEqual(v["before"], self.site["base"]["average_cost"] * (1 + own / 100), places=3)
+            self.assertGreater(v["average_cost"], v["before"])
+        mid, low = res["years"]["2012"], res["years"]["2019"]
+        self.assertEqual(res["middle"], f"In a middle year's weather, the same swap takes ${mid['before']:.1f} to ${mid['average_cost']:.1f}.")
+        self.assertIn(f"the middle of the 15, the same swap takes ${mid['before']:.1f} to ${mid['average_cost']:.1f}.", res["what"])
+        self.assertIn(f"In 2019's, the cheapest, the same swap takes ${low['before']:.1f} to ${low['average_cost']:.1f}.", res["weather"])
+        for v in (mid, low):  # shown to one decimal, a browser and Python must round the same way
+            for k in ("before", "average_cost"):
+                self.assertNotIn(round(v[k] * 1000) % 100, (49, 50, 51), (k, v[k]))
+        self.assertEqual(len(cm["included"]), 7)
+        self.assertIn("with seven assumptions that differ from the real-world record", res["what"])
         cards = {f"{a['id']}/{c['case']}": c.get("change_pct") for a in self.site["assumptions"] for c in a["cases"]}
         years = [cards[f"C08/{y}"] for y in range(2012, 2026)]
         self.assertIn(f"comes out {abs(max(years)):.1f}% to {abs(min(years)):.1f}% cheaper than 2011", res["weather"])
@@ -403,8 +417,15 @@ class Page(unittest.TestCase):
         drawn = json.loads((SITE / "img" / "preview.json").read_text())
         d = json.loads((SITE / "data" / "site.json").read_text())
         self.assertEqual(drawn, {"base": round(d["base"]["average_cost"], 1), "real_world": round(d["combined"]["average_cost"], 1),
-                                 "real_world_middle_year": round(d["combined"]["years"]["2012"]["average_cost"], 1)},
-                         "site/img/preview.png is stale: run python3 scripts/build_preview.py")
+                                 "middle_year_before": round(d["combined"]["years"]["2012"]["before"], 1),
+                                 "middle_year_real_world": round(d["combined"]["years"]["2012"]["average_cost"], 1)},
+                         "the share picture is stale: run python3 scripts/build_preview.py")
+        # Every page names the new picture, and links kept from before get the same one.
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import build_preview
+        for path in sorted(SITE.glob("*.html")):
+            self.assertIn(f'content="https://gencost2050.au/img/{build_preview.NAMES[0]}"', path.read_text(), path.name)
+        self.assertEqual(len({(SITE / "img" / n).read_bytes() for n in build_preview.NAMES}), 1)
 
     def test_rows_and_reality_cards_link_both_ways(self):
         app = (SITE / "assets/app.js").read_text()
