@@ -1,2 +1,158 @@
-// Wind and solar output curtailed: one tool of the MCP server (see index.js). Not built yet.
-export default function add() {}
+// Wind and solar farm output curtailed, state by state: one tool of the MCP server (see index.js), from the files
+// scripts/display/more/curtailed.py makes: a month of 5-minute figures, and a year of days with each month's hours of the day.
+const FIRST_DAY = "2014-06-01";   // scripts/display/more/curtailed.py says why
+const PER_DAY = 288;
+export const REGION_DAYS_PER_PAGE = 1;   // region-days of 5-minute rows a page holds (about 55 KB with wind and solar)
+export const ROWS_PER_PAGE = 186;        // daily or monthly rows a page holds: a month of days for the five regions and the NEM (about 58 KB)
+const HOUR_FILES = 25;                   // yearly files an average day reads at most
+const KINDS = ["wind", "solar"];
+const ESTIMATE = "These are estimates: what AEMO forecast each wind and solar farm could make (or what the farm offered, if less), minus the output AEMO's dispatch asked of it.";
+const NOTE = "Estimates worked out from AEMO's dispatch records. They don't say why output was curtailed: AEMO's records don't separate limits on the network from the farms' own offers.";
+const METHOD = "farm by farm, every 5 minutes: AEMO's forecast of what the farm could make, or the availability it offered where that was lower, less AEMO's dispatch target for it where the target was lower; added up for the state. "
+  + "It covers the wind and solar farms AEMO forecasts and dispatches (semi-scheduled farms: most of 30 MW or more); older and smaller farms outside that aren't in it, and neither is rooftop solar. Far more farms are counted now than in the early years (farms says how many), so compare percentages, not totals, over long periods. Figures begin in June 2014: before then AEMO's records leave what the farms could have made uncertain";
+
+export default function add(kit) {
+  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, TO_THE_CENT, regionList, checkPage, r1, r2, sum, addDays, lastOfMonth, monthsFrom, dayOrMonth, ending, periodDays, yearlyRows } = kit;
+  const pct = (c, a) => (a > 0 ? r1((100 * c) / a) : null);
+  const both = (list) => (list.every((v) => v == null) ? null : sum(list));
+
+  // One day of a yearly file, for the fuels asked.
+  const dayOf = (kinds) => (doc, i) => {
+    const g = Object.fromEntries(KINDS.map((k) => [k, doc[`${k}_available_mwh`][i] == null ? null : { a: doc[`${k}_available_mwh`][i], c: doc[`${k}_curtailed_mwh`][i] }]));
+    if (kinds.every((k) => !g[k])) return null;
+    return { date: doc.dates[i], region: doc.region, g, farms: (doc.farms || {})[doc.dates[i].slice(0, 7)] || {}, short: doc.intervals[i] < PER_DAY };
+  };
+  const figures = (a, c) => ({ available_mwh: Math.round(a), curtailed_mwh: Math.round(c), curtailed_pct: pct(c, a) });
+  const roll = (kinds) => (list, label, regionName) => {
+    const out = { period: label, region: regionName, days: new Set(list.map((x) => x.date)).size }, add = (k, f) => sum(list.map((x) => (x.g[k] ? x.g[k][f] : 0)));
+    for (const k of kinds) if (list.some((x) => x.g[k])) out[k] = figures(add(k, "a"), add(k, "c"));
+    if (kinds.every((k) => out[k]) && kinds.length > 1) out.wind_and_solar = figures(add("wind", "a") + add("solar", "a"), add("wind", "c") + add("solar", "c"));
+    // The most farms counted in any month of the row, state by state.
+    const farms = {};
+    for (const x of list) for (const k of kinds) { const at = farms[`${x.region} ${k}`] || 0; farms[`${x.region} ${k}`] = Math.max(at, x.farms[k] || 0); }
+    out.farms = Object.fromEntries(kinds.map((k) => [k, sum(Object.entries(farms).filter(([w]) => w.endsWith(` ${k}`)).map(([, n]) => n))]));
+    const short = [...new Set(list.filter((x) => x.short).map((x) => x.date))];
+    return { ...out, ...(short.length ? { days_with_gaps: short } : {}) };
+  };
+
+  CHECK.curtailment = (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); };
+
+  tool("curtailment", "Wind and solar output curtailed",
+    "How much wind farm and solar farm output was curtailed (the farms made less than they could have, because of limits on the network or because of "
+    + "their own offers, for example when prices are below zero; AEMO's records don't separate the two), in one region, several or all five (the default), over "
+    + "any period from June 2014. Full detail by default: a row for every 5-minute interval with what the farms could have made, what was curtailed and "
+    + "the percentage, beside the price, one region-day a page (the first page in full, how many pages there are, and the page to ask for next). "
+    + "detail: daily or monthly gives MWh available, MWh curtailed and the percentage for each day or month and region (and the whole NEM when all "
+    + "five are asked), with each region's whole period; by_hour gives the average day over the period, hour by hour. Estimates from AEMO's dispatch "
+    + "records of each farm. Rooftop solar isn't in it.",
+    { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
+      from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
+      to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+      fuel: { type: "string", enum: ["wind", "solar", "both"], description: "Optional: wind (wind farms), solar (solar farms) or both. Defaults to both." },
+      detail: { type: "string", enum: ["5min", "daily", "monthly", "by_hour"], description: "Optional: 5min (the default) for every 5-minute interval, daily or monthly for a row for each day or month, or by_hour for the average day." },
+      page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
+    ["from"], async (env, args, seen) => {
+      const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "5min";
+      const kinds = !args.fuel || args.fuel === "both" ? KINDS : [args.fuel];
+      const { from, to, newest, dates } = await periodDays(env, args, seen, FIRST_DAY);
+      const none = () => new AskError(`No figures for ${kinds.map((k) => `${k} farms`).join(" and ")} in ${regs.length === 5 ? "the NEM" : names.join(", ")} from ${from} to ${to}: figures run from 1 June 2014, or from when a state's first such farm is in AEMO's dispatch records, to the newest complete day (${newest || "see whats_available"}); a day's come in the morning after.`);
+      if (!dates.length) throw none();
+      const common = { estimate: ESTIMATE, regions: names, from: dates[0], to: dates[dates.length - 1], detail };
+      const defs = { ...PAGE_DEFS, estimate: "what kind of figure these are", method: METHOD,
+        curtailed_pct: "the share of what the farms could have made that was curtailed, %; null where they could have made nothing" };
+      const link = `${SITE_URL}/#${regs[0]}/${dates[dates.length - 1]}`;
+
+      if (detail === "5min") {
+        const items = dates.flatMap((d) => regs.map((r) => [d, r])), pages = Math.ceil(items.length / REGION_DAYS_PER_PAGE);
+        checkPage(page, pages);
+        const mine = items.slice((page - 1) * REGION_DAYS_PER_PAGE, page * REGION_DAYS_PER_PAGE), days = [], lacking = [];
+        for (const [d, r] of mine) {
+          const [f, day] = await Promise.all([read(env, `curtailed/${r}/${d.slice(0, 7)}.json`, seen), read(env, `day/${r}/${d}.json`, seen)]);
+          const at = (+d.slice(8) - 1) * PER_DAY, have = f ? kinds.filter((k) => f[`${k}_available`] && f[`${k}_available`].slice(at, at + PER_DAY).some((v) => v != null)) : [];
+          if (!have.length) { lacking.push(`${d} ${REGIONS[r]}`); continue; }
+          const rows = Array.from({ length: PER_DAY }, (_, i) => {
+            const row = { interval_ending: ending(i), price: day && day.price ? r2(day.price[i]) : null };
+            for (const k of have) { const a = f[`${k}_available`][at + i] ?? null, c = f[`${k}_curtailed`][at + i] ?? null; row[`${k}_available`] = a; row[`${k}_curtailed`] = c; row[`${k}_curtailed_pct`] = a == null ? null : pct(c, a); }
+            return row;
+          });
+          days.push({ date: d, region: REGIONS[r], farms: Object.fromEntries(kinds.map((k) => [k, f.farms[k]])), intervals: rows });
+        }
+        if (!days.length && pages === 1) throw none();
+        return {
+          answer: { ...common, page, pages, next_page: page < pages ? page + 1 : null, days, ...(lacking.length ? { days_without_figures: lacking } : {}) },
+          definitions: { ...defs, days: "this page's region-day (a page holds one: the whole answer runs by date, then region)",
+            farms: "how many wind farms and solar farms the figures count that month",
+            intervals: `every 5-minute interval, a row each, by the time it ends: price, $/MWh (${TO_THE_CENT}); wind_available and solar_available, what the farms could have made, MW; wind_curtailed and solar_curtailed, how much of it was curtailed, MW (over 12 for the MWh in the 5 minutes); and the percentage. Null where AEMO's records have no figure; a fuel with no such farms in the state is left out`,
+            days_without_figures: "region-days on this page with no figures: no such farms in the state then, or AEMO's records not in yet" },
+          page: link, note: NOTE,
+        };
+      }
+
+      if (detail === "by_hour") {
+        const first = dates[0], last = dates[dates.length - 1], months = monthsFrom(first.slice(0, 7), last.slice(0, 7));
+        const asked = [...new Set(months.map((m) => m.slice(0, 4)))];
+        if (asked.length * regs.length > HOUR_FILES) throw new AskError(`Ask for at most ${HOUR_FILES} region-years at a time for the average day (this is ${asked.length * regs.length}): fewer regions, or fewer years.`);
+        const whole = (m) => first <= `${m}-01` && last >= lastOfMonth(m), docs = {};
+        await Promise.all(regs.flatMap((r) => [...(months.some(whole) ? asked.map((y) => `${r}/${y}`) : []), ...months.filter((m) => !whole(m)).map((m) => `${r}/${m}`)])
+          .map(async (k) => { docs[k] = await read(env, `curtailed/${k}.json`, seen); }));
+        // Each region: whole days counted, and MWh in each hour of the day, summed over them.
+        const add = (r) => {
+          const t = { days: 0 };
+          const put = (k, w, h, v) => { const a = (t[`${k}_${w}`] = t[`${k}_${w}`] || new Array(24).fill(0)); a[h] += v; };
+          for (const m of months) {
+            if (whole(m)) {
+              const got = ((docs[`${r}/${m.slice(0, 4)}`] || {}).by_hour_mwh || {})[m];
+              if (!got) continue;
+              t.days += got.days;
+              for (const k of kinds) for (const w of ["available", "curtailed"]) (got[`${k}_${w}`] || []).forEach((v, h) => put(k, w, h, v));
+              continue;
+            }
+            const f = docs[`${r}/${m}`];
+            for (let d = first > `${m}-01` ? first : `${m}-01`; f && d <= last && d.slice(0, 7) === m; d = addDays(d, 1)) {
+              const at = (+d.slice(8) - 1) * PER_DAY, cut = (k, w) => (f[`${k}_${w}`] || []).slice(at, at + PER_DAY), have = KINDS.filter((k) => cut(k, "available").length === PER_DAY);
+              if (!have.length || Array.from({ length: PER_DAY }, (_, i) => have.every((k) => cut(k, "available")[i] == null)).some(Boolean)) continue;   // whole days only
+              t.days += 1;
+              for (const k of kinds.filter((x) => have.includes(x))) for (const w of ["available", "curtailed"]) cut(k, w).forEach((v, i) => put(k, w, Math.floor(i / 12), (v || 0) / 12));
+            }
+          }
+          return t;
+        };
+        const sums = regs.map(add), average = [];
+        const rowsFor = (region, list) => {
+          const have = kinds.filter((k) => list.some((t) => t[`${k}_available`])), days = Math.max(0, ...list.map((t) => t.days));
+          if (!have.length || !days) return;
+          average.push({ region, days, hours: Array.from({ length: 24 }, (_, h) => {
+            const row = { hour_ending: `${String(h + 1).padStart(2, "0")}:00` };
+            for (const k of have) {
+              const mw = (w) => both(list.map((t) => (t[`${k}_${w}`] && t.days ? t[`${k}_${w}`][h] / t.days : null))), a = mw("available"), c = mw("curtailed");
+              row[`${k}_available`] = r1(a); row[`${k}_curtailed`] = r1(c); row[`${k}_curtailed_pct`] = pct(c, a);
+            }
+            return row;
+          }) });
+        };
+        regs.forEach((r, i) => rowsFor(REGIONS[r], [sums[i]]));
+        if (regs.length === 5) rowsFor("the NEM", sums);
+        if (!average.length) throw none();
+        return {
+          answer: { ...common, average_day: average },
+          definitions: { ...defs, average_day: "the average day over the period for each region, and for the NEM (the five regions added up) when all are asked",
+            days: "the whole days averaged (a day with a gap in AEMO's records is left out)",
+            hours: "each hour of the day by the time it ends: the average MW the farms could have made, the average MW curtailed, and the percentage; a fuel with no such farms in the state is left out" },
+          page: link, note: NOTE,
+        };
+      }
+
+      const y = await yearlyRows(env, seen, { regs, dates, byDay: detail === "daily", page, rowsPerPage: ROWS_PER_PAGE, file: (r, v) => `curtailed/${r}/${v}.json`, dayOf: dayOf(kinds), roll: roll(kinds) });
+      if (!y.rows.length && y.pages === 1) throw none();
+      return {
+        answer: { ...common, page, pages: y.pages, next_page: page < y.pages ? page + 1 : null, whole_period: y.whole, ...(y.note ? { whole_period_note: y.note } : {}), rows_by: detail === "daily" ? "day" : "month", rows: y.rows },
+        definitions: { ...defs, period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up", days: "days with figures in the row",
+          available_mwh: "what the farms could have made, MWh", curtailed_mwh: "how much of that was curtailed, MWh", wind: "wind farms", solar: "solar farms", wind_and_solar: "the two added up",
+          farms: "how many wind farms and solar farms the figures count (the most in any month of the row)",
+          days_with_gaps: "days when AEMO's own records lack some intervals: the row counts the intervals it has",
+          whole_period: "each region's figures over the whole period asked (the same on every page)", rows: "a row for each day or month and region on this page, by date then region; a fuel with no such farms in the state is left out",
+          whole_period_note: "why the whole period isn't added up in this answer" },
+        page: link, note: NOTE,
+      };
+    });
+}

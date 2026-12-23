@@ -64,7 +64,7 @@
       <div>
         <p class="kicker">MCP server</p>
         <h2>Plug it into Claude, or any agent that takes MCP</h2>
-        <p>28 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector:</p>
+        <p>31 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector:</p>
         <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
         <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">Setting it up, and each tool</a></p>
       </div>
@@ -102,10 +102,12 @@
       <li><code>whats_available</code>: what's on hand, and how far back.</li>
       <li><code>prices</code>: prices for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>price_spikes</code>: every 5-minute price above a level you choose, for any period, one region or all five.</li>
+      <li><code>prices_in_todays_dollars</code>: past prices adjusted for inflation, by year, quarter or month, from July 2009.</li>
       <li><code>price_spike_detail</code>: what else was happening around a price spike: demand, output by fuel, flows, network limits, who set the price and rebids. It doesn't say what caused it.</li>
       <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes.</li>
       <li><code>fuel_mix</code>: output by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>fuel_types</code>: output with black and brown coal apart, gas by the kind of plant, and diesel on its own, every 5 minutes, daily or monthly.</li>
+      <li><code>curtailment</code>: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014.</li>
       <li><code>fuel_revenue</code>: estimated energy market revenue by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>emissions</code>: estimated emissions from power stations for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
       <li><code>emissions_of_power_used</code>: estimated emissions of the power each state used, counting what came in from other states and leaving out what went to them.</li>
@@ -126,6 +128,7 @@
       <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes.</li>
       <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request.</li>
       <li><code>whats_been_built</code>: capacity added each year.</li>
+      <li><code>projects_and_closures</code>: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists.</li>
       <li><code>model_2050</code>: what a 2050 grid would cost with CSIRO's assumptions changed, the same answer as the Try it page.</li>
     </ul>
     <h3 class="now-h2" id="ai-changes">Changes that can break an older client</h3>
@@ -215,6 +218,16 @@
       <li><a href="/data/record/curtailment.json"><code>/data/record/curtailment.json</code></a>: Wind and solar output curtailed, by region, year and month.</li>
       <li><a href="/data/ask/stations/2025.json"><code>/data/ask/stations/&lt;year&gt;.json</code></a>: Each station&#x27;s energy sent out in a year.</li>
       <li><a href="/data/ask/fleet.json"><code>/data/ask/fleet.json</code></a>: Each region&#x27;s wind and solar capacity over time.</li>
+      <li><a href="/data/curtailed/sa/2026-11.json"><code>/data/curtailed/&lt;region&gt;/&lt;month&gt;.json</code></a>: What wind and solar farms could have made and how much was curtailed, every 5 minutes of a month.</li>
+      <li><a href="/data/curtailed/sa/2025.json"><code>/data/curtailed/&lt;region&gt;/&lt;year&gt;.json</code></a>: The same by day, with each month&#x27;s hours of the day.</li>
+    </ul>
+    <h3 class="now-h2">Prices</h3>
+    <ul class="filelist">
+      <li><a href="/data/dollars/cpi.json"><code>/data/dollars/cpi.json</code></a>: The consumer price index each quarter, to put past prices in today&#x27;s dollars (Australian Bureau of Statistics, CC BY 4.0).</li>
+    </ul>
+    <h3 class="now-h2">What&#x27;s built</h3>
+    <ul class="filelist">
+      <li><a href="/data/projects/nem.json"><code>/data/projects/nem.json</code></a>: Expected closures and new projects, one row a generating unit, from AEMO&#x27;s lists.</li>
     </ul>
     <h3 class="now-h2">What&#x27;s on hand</h3>
     <ul class="filelist">
