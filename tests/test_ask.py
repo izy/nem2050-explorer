@@ -44,10 +44,10 @@ CASES = [
     ("carbon price $600", ("outside", ["carbon"])),
     ("no 30% rule", {"carbon": 0}),
     ("drop the target and add a carbon price of $200", {"carbon": 200}),
-    ("nuclear plants at $12,000 a kilowatt", {"nuclear": "csiro", "nuclear_cost": 12000}),
-    ("What if nuclear cost $15,000 a kilowatt and gas was $14?", {"gas": 14, "nuclear": "csiro", "nuclear_cost": 15000}),
-    ("nuclear at 12k per kW", {"nuclear": "csiro", "nuclear_cost": 12000}),
-    ("nuclear at $12 million per MW", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear plants at $12,000 a kilowatt", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("What if nuclear cost $15,000 a kilowatt and gas was $14?", {"gas": 14, "nuclear": "low", "nuclear_cost": 15000}),
+    ("nuclear at 12k per kW", {"nuclear": "low", "nuclear_cost": 12000}),
+    ("nuclear at $12 million per MW", {"nuclear": "low", "nuclear_cost": 12000}),
     ("nuclear costs double", {"nuclear": "csiro", "nuclear_cost": 19212}),
     ("nuclear at $4,000 per kW", ("outside", ["nuclear_cost"])),
     ("what if nuclear cost what the UAE paid", {"nuclear": "low", "nuclear_cost": 9100}),
@@ -70,7 +70,7 @@ CASES = [
     ("plants paid off over 25 years", {"life": "cap25"}),
     ("plants paid off over 50 years", ("outside", ["life"])),
     ("a 5% discount rate, gas at $15 and a carbon price of $100", {"rate": 5, "gas": 15, "carbon": 100}),
-    ("nuclear at $10,000 a kilowatt with a 4% discount rate", {"rate": 4, "nuclear": "csiro", "nuclear_cost": 10000}),
+    ("nuclear at $10,000 a kilowatt with a 4% discount rate", {"rate": 4, "nuclear": "low", "nuclear_cost": 10000}),
     ("CSIRO's settings", {}),
     ("what about small modular reactors?", ("reply", "smr")),
     ("how much will my power bill be?", ("reply", "bills")),
@@ -96,7 +96,7 @@ CASES = [
     ("what about 2015's weather and a carbon price of 50", {"weather": "2015", "carbon": 50}),
     ("weather year 2030", ("outside", ["weather"])),
     ("the 2011 weather", {}),
-    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "csiro", "nuclear_cost": 9000}),
+    ("carbon price 100 and nuclear at 9000", {"carbon": 100, "nuclear": "low", "nuclear_cost": 9000}),
     ("wind farms built at 1.3 GW a year", {"wind_cap": 31200}),
     ("1.5 GW of wind a year and a $400 carbon price", {"wind_cap": 36000, "carbon": 400}),
     ("only 1.3 gigawatts of new onshore wind farms built each year", {"wind_cap": 31200}),
@@ -167,7 +167,7 @@ CASES = [
     ("a carbon price of $100 but no nuclear", {"carbon": 100}),
     ("what if nuclear never goes ahead", ("reply", "nonuclear")),
     ("what if we don't ban nuclear", {"nuclear": "csiro"}),
-    ("nuclear not at $9,000 but $15,000", {"nuclear": "csiro", "nuclear_cost": 15000}),
+    ("nuclear not at $9,000 but $15,000", {"nuclear": "low", "nuclear_cost": 15000}),
     ("gas at $12, not $20", {"gas": 12}),
     ("a 5% discount rate instead of 7%", {"rate": 5}),
     ("what if gas isn't cheap", {"gas": GAS_HIGH}),
@@ -181,6 +181,11 @@ CASES = [
     ("what if weather isn't 2011's but 2019's", {"weather": "2019"}),
     ("run our coal plants for 10 more years", ("reply", "coal")),
     ("nuclear at $12,000 without the extra cost for being first", {"nuclear": "low", "nuclear_cost": 12000}),
+    # A typed price is every large plant's, the first ones included; the extra cost goes on only when it's asked for.
+    ("build nuclear at $25,000", {"nuclear": "low", "nuclear_cost": 25000}),
+    ("nuclear at $25,000 with CSIRO's extra cost for being first", {"nuclear": "csiro", "nuclear_cost": 25000}),
+    ("nuclear at $12,000 plus the first-of-a-kind premium", {"nuclear": "csiro", "nuclear_cost": 12000}),
+    ("nuclear at $12,000, the first plants costing more", {"nuclear": "high", "nuclear_cost": 12000}),
 ]
 
 RUN = r"""
@@ -260,8 +265,11 @@ class Readings(unittest.TestCase):
 
     def test_a_real_builds_cost_adds_nothing_for_being_first(self):
         got = dict(zip([q for q, _ in CASES], self.out["cases"]))
-        for q in ("what if nuclear cost what the UAE paid", "nuclear at Hinkley's cost"):
-            self.assertTrue(any("first builds" in (n.get("text") or "") for n in got[q]["notes"]), q)
+        for q, why in {"what if nuclear cost what the UAE paid": "four plants, the first ones included", "nuclear at Hinkley's cost": "first builds",
+                       "build nuclear at $25,000": "the first ones included"}.items():
+            notes = " ".join(n.get("text") or "" for n in got[q]["notes"])
+            self.assertIn(why, notes, q)
+            self.assertEqual("first builds" in notes, "Hinkley" in q, q)  # the UAE's figure covers four plants, not a first build's
 
     def test_the_small_reactor_reply_says_what_the_model_builds(self):
         self.assertTrue(any("two large ones and one 600 MW small reactor" in w for w in self.out["words"]))
