@@ -569,8 +569,13 @@ def whole_period(answer: dict | None) -> dict:
 
 def mcp_prices(url: str, region: str, frm: str, to: str) -> dict:
     """The live MCP server's prices answer (structuredContent) for one period."""
+    return mcp_tool(url, "prices", period_question(region, frm, to))
+
+
+def mcp_tool(url: str, name: str, arguments: dict) -> dict:
+    """The live MCP server's answer (structuredContent) to one question; an answer that is an error raises."""
     import urllib.request
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "prices", "arguments": period_question(region, frm, to)}}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
                                           "User-Agent": "nemdata-audit", "X-Nemdata-Test": "audit"})
@@ -628,6 +633,42 @@ def long_ranges(site_bucket, latest: str | None, rng: random.Random, pool, url: 
             "note": "Long periods asked of the live MCP server against the same periods worked out day by day from the price files: an exact match is required."}
 
 
+# ---- the 5-minute price setters: a file for every month, and the live answer for a day of the newest month and of another ----
+SETTER_DAYS_A_PAGE = 4   # nemdata/src/mcp.js SETTER_DAYS_PER_PAGE
+
+
+def price_setters(site_bucket, listing, rng: random.Random, url: str | None, ask=mcp_tool) -> dict:
+    """setters/units/ (which units' offers set the price) has every month setters/day/ (which fuels' did) has; and, asked of the live
+    MCP server, a day in the newest month and one in a month picked at random come back with every interval the records have."""
+    held = {tuple(k.split("/")[2:]) for k in listing if k.startswith("setters/units/")}
+    days = sorted(tuple(k.split("/")[2:]) for k in listing if k.startswith("setters/day/"))
+    missing = ["/".join(x) for x in days if x not in held]
+    out = {"files": len(held), "missing": len(missing), "examples": missing[:5], "asked": []}
+    if not days:
+        return {**out, "pass": True, "note": "no price setters on hand"}
+    newest = max(f for _, f in days)
+    bad = 0
+    for region, name in (rng.choice([x for x in days if x[1] == newest]), rng.choice(days)) if url else ():
+        codes = (get_json(site_bucket, f"setters/day/{region}/{name}") or {}).get("days") or {}
+        listed = sorted(codes)
+        day = rng.choice(listed)
+        want = sum(codes[day][i:i + 2] != "--" for i in range(0, len(codes[day]), 2))
+        q = {"month": name[:7], "region": region, "page": (int(day[8:]) - 1) // SETTER_DAYS_A_PAGE + 1}
+        got, why = None, None
+        for n in range(2):   # once more after a pause, for a passing network fault
+            try:
+                got = next((len(x["intervals"]) for x in (ask(url, "who_set_the_price", q).get("answer") or {}).get("days") or [] if x["date"] == day), 0)
+                break
+            except Exception as e:  # noqa: BLE001
+                why = f"{type(e).__name__}: {e}"[:200]
+                if n == 0:
+                    import time
+                    time.sleep(5)
+        out["asked"].append({"region": region, "day": day, "intervals": want, "answered": got, **({"error": why} if got is None else {})})
+        bad += got != want
+    return {**out, "pass": not missing and not bad}
+
+
 # ---- every rebid: the newest day on hand, and whether it gives AEMO's own final bids ----
 
 def rebids_check(site_bucket, latest: str) -> dict:
@@ -675,7 +716,7 @@ def statistics_check(site_bucket, rng: random.Random, pool, per_month: int = 2) 
 
 
 def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datetime | None = None, seed: int | None = None,
-        read_bucket=None, store_dir: str | None = None, mcp_url: str | None = None, ask=mcp_prices) -> dict:
+        read_bucket=None, store_dir: str | None = None, mcp_url: str | None = None, ask=mcp_prices, ask_tool=mcp_tool) -> dict:
     now = now or datetime.now(timezone.utc)
     rng = random.Random(seed if seed is not None else now.date().toordinal())
     listing = site_bucket.list("")
@@ -781,6 +822,7 @@ def run(site_bucket, out_dir: str | None = None, mode: str = "daily", now: datet
         rec["checks"]["monthly"] = monthly_check(site_bucket, status.get("latest_day"), mpool)
         rec["checks"]["statistics"] = statistics_check(site_bucket, rng, mpool)
         rec["checks"]["long_periods"] = long_ranges(site_bucket, status.get("latest_day"), rng, mpool, mcp_url, ask)
+    rec["checks"]["price_setters"] = price_setters(site_bucket, listing, rng, mcp_url, ask_tool)
     rec["checks"]["rebids"] = rebids_check(site_bucket, latest)
     rec["checks"]["qed"] = qed_check(site_bucket)
     rec["checks"]["aer"] = aer_check(site_bucket)
