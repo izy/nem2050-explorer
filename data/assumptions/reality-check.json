@@ -2607,14 +2607,14 @@
     },
     {
      "what": "Wind and large solar first sending power to the grid each year, 2021 to 2025 (AEMO's registration and each unit's measured output; our count)",
-     "value": "Wind 1,091, 841, 721, 2,559 and 603 MW: 1,163 MW a year on average. Large solar 1,092, 1,828, 1,137, 1,762 and 2,462 MW: 1,656 MW a year. Each unit counts in the year it first sent power to the grid, so a farm that starts one year and reaches full output the next counts in the first; 2024 includes the 922 MW MacIntyre wind farm, which first sent power in August 2024.",
+     "value": "Wind 1,091, 841, 721, 2,560 and 603 MW: 1,163 MW a year on average. Large solar 1,092, 1,828, 1,137, 1,669 and 2,462 MW: 1,638 MW a year. Each unit counts in the year it first sent power to the grid, so a farm that starts one year and reaches full output the next counts in the first; 2024 includes the 923 MW MacIntyre wind farm, which first sent power in August 2024.",
      "kind": "built projects",
      "source": "AEMO, registration and unit output (our count)",
      "link": "https://nemdata.gencost2050.au/record#built",
      "primary": true
     }
    ],
-   "record_summary": "From 2021 to 2025, large wind went up at 0.78 to 1.75 GW a year, 1.25 to 1.27 GW a year on average across the Council's counts: below the 1.77 GW a year Renewable 70% needs in every year of the Council's counts, at about 70% of that pace. AEMO's records, counting each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 922 MW MacIntyre farm). The Council describes 2025's 5.9 GW both ways: its announcement's main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar; we use the key findings' 1.4 GW for wind. Large solar went up at 1.39 to 1.49 GW a year on average, faster than the 0.87 GW a year needed, in four of the five years (AEMO's records: 1.66 GW a year, faster in every year). Together, 2.5 GW a year (quarterly count) to 2.8 GW (annual reports), about the 2.64 GW needed.",
+   "record_summary": "From 2021 to 2025, large wind went up at 0.78 to 1.75 GW a year, 1.25 to 1.27 GW a year on average across the Council's counts: below the 1.77 GW a year Renewable 70% needs in every year of the Council's counts, at about 70% of that pace. AEMO's records, counting each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 923 MW MacIntyre farm). The Council describes 2025's 5.9 GW both ways: its announcement's main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar; we use the key findings' 1.4 GW for wind. Large solar went up at 1.39 to 1.49 GW a year on average, faster than the 0.87 GW a year needed, in four of the five years (AEMO's records: 1.64 GW a year, faster in every year). Together, 2.5 GW a year (quarterly count) to 2.8 GW (annual reports), about the 2.64 GW needed.",
    "verdict": "looks_lower",
    "parts": [
     {
@@ -2625,7 +2625,7 @@
     {
      "part": "large solar",
      "verdict": "in_line",
-     "note": "0.87 GW a year needed; 1.39 to 1.49 GW a year built on average, 2021 to 2025; 1.66 GW a year by AEMO's records"
+     "note": "0.87 GW a year needed; 1.39 to 1.49 GW a year built on average, 2021 to 2025; 1.64 GW a year by AEMO's records"
     },
     {
      "part": "wind and solar together",
@@ -2662,7 +2662,7 @@
    },
    "confidence": "medium",
    "card": {
-    "record_line": "By the Clean Energy Council's counts, wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. AEMO's records, which count each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 922 MW MacIntyre farm). The Council's own page describes 2025's 5.9 GW both ways: its main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar. We use the key findings' 1.4 GW for wind. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average (1.7 GW by AEMO's records), against 0.9 GW.",
+    "record_line": "By the Clean Energy Council's counts, wind farms went up slower than the 70% grid needs in each of the last five years: from 0.8 GW (2024) to 1.75 GW (2021) a year, about 1.25 GW a year on average, against the 1.77 GW a year it needs. AEMO's records, which count each farm in the year it first sent power, give 1.16 GW a year on average, with 2024 the one year above the pace needed (2.56 GW, including the 923 MW MacIntyre farm). The Council's own page describes 2025's 5.9 GW both ways: its main text calls it large-scale wind and solar, while its key findings split it into 1.4 GW of wind, 2 GW of utility-scale solar and 2.6 GW of rooftop solar. We use the key findings' 1.4 GW for wind. Large solar farms are going up faster than the 70% grid needs: about 1.4 GW a year on average (1.6 GW by AEMO's records), against 0.9 GW.",
     "sources": [
      {
       "name": "Clean Energy Council, announcement of Clean Energy Australia 2026",
