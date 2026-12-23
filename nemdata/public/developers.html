@@ -22,6 +22,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
+<script src="/assets/copy.js" defer></script>
 </head>
 <body>
 <div class="viz-root">
@@ -57,9 +58,27 @@
 <!-- /shared header -->
 <main class="wrap">
   <section class="devpage">
-    <h1>Data for developers</h1>
-    <p class="lead">Ready-made files of AEMO's figures for Australia's main grid, free to use: no key, no sign-up.</p>
-    <h2 class="now-h2">The basics</h2>
+    <h1>Ask the grid anything</h1>
+    <p class="lead now-lead">AEMO's record of Australia's main grid, ready for your AI app or your own code. Free, no key, no sign-up.</p>
+    <div class="mcpbox" id="ai">
+      <div>
+        <p class="kicker">MCP server</p>
+        <h2>Plug it into Claude, or any app that takes MCP</h2>
+        <p>21 tools: prices, bids, rebids, who set the price, every power station's output. Add this address as a custom connector:</p>
+        <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
+        <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">Setting it up, and each tool</a></p>
+      </div>
+      <div>
+        <p class="kicker quiet">Then ask in plain English</p>
+        <ul class="mcpask">
+          <li>Who set the price in South Australia at 6 pm on 15 November?</li>
+          <li>Which companies changed their bids in Queensland yesterday, and what reasons did they give?</li>
+          <li>How much did Bayswater put out each day last month?</li>
+          <li>When was the price below zero in Victoria this week?</li>
+        </ul>
+      </div>
+    </div>
+    <h2 class="now-h2" id="basics">The files: the basics</h2>
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/data/</code> plus a file name below. Every file is JSON, apart from the images.</li>
       <li><strong>Time:</strong> NEM time (AEST, no daylight saving). A 5-minute figure is labelled by the end of its interval. Output is AEMO's reading at the start of the interval; dispatch targets are for its end.</li>
@@ -71,7 +90,7 @@
       <li><strong>Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files directly. <code>/data/generation.json</code> changes whenever anything is updated.</li>
       <li><strong>Credit:</strong> <span id="credit-text">Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.</span></li>
     </ul>
-    <h2 class="now-h2" id="ai">Connect an AI assistant</h2>
+    <h2 class="now-h2" id="mcp">The MCP server</h2>
     <ul class="plainlist">
       <li><strong>Address:</strong> <code>https://nemdata.gencost2050.au/mcp</code> (an MCP server: read-only, no sign-in).</li>
       <li><strong>To add it in Claude:</strong> Plugins, then Add, then Add custom connector; paste the address. Other AI apps that take remote MCP servers use the same address.</li>

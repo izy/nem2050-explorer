@@ -61,16 +61,13 @@
 <!-- /shared header -->
 <main class="wrap">
   <section class="now" id="now" aria-labelledby="now-h" hidden>
+    <p class="kicker" id="now-headline">Loading AEMO's latest figures…</p>
     <h1 id="now-h">The grid right now</h1>
-    <p class="lead" id="now-headline">Loading AEMO's latest figures…</p>
-    <div class="now-table-wrap">
-      <table class="now-table">
-        <caption class="visually-hidden">Each region's price, demand and net imports</caption>
-        <thead><tr><th scope="col">Region</th><th scope="col" class="num">Price, $/MWh</th><th scope="col" class="num">Demand, MW</th><th scope="col" class="num">Net imports, MW</th></tr></thead>
-        <tbody id="now-rows"></tbody>
-      </table>
-    </div>
-    <p class="muted" id="now-pd-when"></p>
+    <p class="lead now-lead">Prices and bids on Australia's main grid back to 2009, and what every power station is doing now. Look around, or ask your own AI app about it.</p>
+    <ul class="now-cards" id="now-cards" aria-label="Each region's price, fuel mix, demand and net imports"></ul>
+    <ul class="now-key" id="now-key" aria-label="Fuels in the bars" hidden></ul>
+    <p class="muted now-when" id="now-pd-when"></p>
+    <p class="now-links"><a class="btn btn-main" href="/developers#ai">Connect your AI app</a><a class="btn" href="/chart">Make a chart</a><a class="btn" href="/bids">Look up a bid</a></p>
     <h2 class="now-h2">Today so far</h2>
     <div class="controls">
       <div class="tabs" role="tablist" aria-label="Region" id="now-regions"></div>
