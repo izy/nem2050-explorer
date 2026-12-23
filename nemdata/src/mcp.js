@@ -365,7 +365,11 @@ const CHECK = {
   unit_output: (a) => { if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   price_forecast: (a) => { regionList(a.region); },
   rebids: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
-  frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
+  frequency_prices: (a) => { regionList(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    if (a.date != null && (a.from != null || a.to != null)) throw new AskError("Give either date, for one day, or from and to, for a period.");
+    if (a.from == null && a.to != null) throw new AskError("Give from as well as to.");
+    if (!dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    if (["daily", "monthly"].includes(a.detail) && a.date == null && a.from == null) throw new AskError(`detail: ${a.detail} goes with a period: give from and to, for example from 2015-10 to 2015-12.`); },
   day_on_the_grid: (a) => { region(a.region); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   power_flows: (a) => { if (!String(a.link || "").trim()) throw new AskError("Name an interconnector, for example v-sa or vic1-nsw1 (whats_available lists them)."); if (a.date != null && !isDay(a.date)) throw new AskError("Give the date as YYYY-MM-DD."); },
   search: (a) => { if (String(a.query || "").length > SEARCH_LONGEST) throw new AskError(`query is too long: give up to ${SEARCH_LONGEST} characters of a unit code, station or company.`); if (a.region != null) region(a.region); if (a.region == null && a.fuel == null && a.kind == null && String(a.query || "").trim().length < 2) throw new AskError("Give at least two letters to search for, or a region, fuel or kind to list."); if (a.offset != null && a.offset < 0) throw new AskError("offset can't be below zero."); },
@@ -1790,65 +1794,136 @@ tool("unit_output", "A unit's or station's output, minutes ago",
     };
   });
 
+// The two tools below go back to the start of AEMO's records on hand. A day its full records don't have yet is given as first published,
+// and named in data_version (days_with_first_figures).
+const LONG_FIRST_DAY = "2009-07-01";
+function longDay(date, now) {
+  const today = nemToday(now), d = date || today;
+  if (d > today) throw new AskError(`${d} hasn't happened yet: today is ${today}, NEM time.`);
+  if (d < LONG_FIRST_DAY) throw new AskError(`These figures go back to ${LONG_FIRST_DAY}.`);
+  return d;
+}
+const isRecent = (d, now) => d >= RECENT_FROM && d >= addDays(nemToday(now), -RECENT_DAYS);
+
 export const FREQUENCY_DAYS_PER_PAGE = 2;   // region-days a page of frequency prices holds (about 50 KB)
+export const FREQUENCY_ROWS_PER_PAGE = 220;  // daily or monthly rows a page holds (about 50 KB)
+// One region's day of the ten services' prices: from AEMO's full records (a file for each month), or for a day they don't hold in full
+// yet, the figures as first published.
+async function frequencyDay(env, r, d, seen, now) {
+  const held = (p) => (p ? Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => SERVICE_KEYS.some((k) => p[k][i] != null)) : []);
+  const month = d === nemToday(now) ? null : await read(env, `frequency/${r}/${d.slice(0, 7)}.json`, seen), at = month ? daysBetween(month.first_day, d) * PER_DAY : 0;
+  const full = month && at < month.days * PER_DAY ? Object.fromEntries(SERVICE_KEYS.map((k) => [k, month.prices[k].slice(at, at + PER_DAY)])) : null, have = held(full);
+  if (have.length < PER_DAY && isRecent(d, now)) {
+    const f = await read(env, `live/frequency/${r}/${d}.json`, seen), got = held(f && f.prices);
+    if (got.length > have.length) { seen.first.add(d); return { prices: f.prices, held: got }; }
+  }
+  return { prices: full, held: have };
+}
 tool("frequency_prices", "Frequency service prices",
   "The price of each of the ten frequency services AEMO buys to keep the grid at 50 hertz (raise and lower: 1 second, 6 second, 60 second, "
-  + `5 minute and regulation), every 5 minutes, one region, several or all five, a few minutes after each interval. ${RECENT_WORDS}, a day `
-  + "at a time; today so far by default. Paged: two regions a page.",
+  + "5 minute and regulation), one region, several or all five, from July 2009 to a few minutes ago. Every 5 minutes by default, for a day (date; "
+  + "today so far if none is given) or a period (from and to), paged: two regions' days a page. detail: daily or monthly gives each service's average and "
+  + "highest price for each day or month instead: best for long periods. The 1 second services began on 9 October 2023.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
-    date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    date: { type: "string", description: "Optional: one day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+    from: { type: "string", description: "Optional instead of date: first day (YYYY-MM-DD) or month (YYYY-MM) of a period." },
+    to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
+    detail: { type: "string", enum: ["5min", "daily", "monthly"], description: "Optional: 5min (the default) for every 5-minute price, or daily or monthly for a row for each day or month." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
-    const regs = regionList(args.region), date = recentDay(args.date, now), page = args.page || 1, pages = Math.ceil(regs.length / FREQUENCY_DAYS_PER_PAGE);
-    if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`);
-    const mine = regs.slice((page - 1) * FREQUENCY_DAYS_PER_PAGE, page * FREQUENCY_DAYS_PER_PAGE);
-    const docs = await Promise.all(mine.map((r) => read(env, `live/frequency/${r}/${date}.json`, seen)));
-    const days = docs.map((d, n) => {
-      if (!d) return { region: REGIONS[mine[n]], date, newest: null, average: null, highest: null, intervals: [] };
-      const held = Array.from({ length: PER_DAY }, (_, i) => i).filter((i) => SERVICE_KEYS.some((k) => d.prices[k][i] != null));
-      const vals = (k) => d.prices[k].filter((v) => v != null), each = (f) => Object.fromEntries(SERVICE_KEYS.map((k) => [k, vals(k).length ? f(vals(k)) : null]));
-      return { region: REGIONS[mine[n]], date, newest: held.length ? ending(held[held.length - 1]) : null, average: each((v) => r2(sum(v) / v.length)), highest: each((v) => r2(Math.max(...v))),
-        intervals: held.map((i) => [ending(i), ...SERVICE_KEYS.map((k) => r2(d.prices[k][i]))]) };
+    const regs = regionList(args.region), today = nemToday(now), page = args.page || 1, detail = args.detail || "5min", names = regs.map((r) => REGIONS[r]);
+    const period = args.from != null, whole = (d, end) => (isMonth(d) ? (end ? lastOfMonth(d) : `${d}-01`) : d);
+    const from = period ? whole(args.from, false) : args.date || today, to = period ? whole(args.to || args.from, true) : from;
+    if (from > to) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
+    if (!period) longDay(from, now); else if (from > today || to < LONG_FIRST_DAY) longDay(from > today ? from : to, now);
+    const a = from < LONG_FIRST_DAY ? LONG_FIRST_DAY : from, b = to > today ? today : to, dates = Array.from({ length: daysBetween(a, b) + 1 }, (_, i) => addDays(a, i));
+    const defs = { raise: "services that lift the frequency when it falls: more power, or less use", lower: "services that bring it down when it rises",
+      regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
+      prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT + ". null: AEMO's records have no price (the 1 second services began on 9 October 2023)" };
+    if (detail !== "5min") {
+      const byDay = detail === "daily", quiet = { t: seen.t, gen: seen.gen, ctx: seen.ctx, now, push() {} };
+      // The newest day the yearly files hold: AEMO's full records are about two days behind.
+      const ends = b >= addDays(today, -40) ? (await Promise.all([+b.slice(0, 4) - 1, +b.slice(0, 4)].map((y) => read(env, `frequency/${regs[0]}/${y}.json`, quiet)))).flatMap((d) => (d ? [d.dates[d.dates.length - 1]] : [])) : [b];
+      const newest = ends.length ? ends[ends.length - 1] : null, mine = dates.filter((d) => newest && d <= newest);
+      if (!mine.length) throw new AskError(`No daily figures for ${a} yet: they come from AEMO's full records, about two days behind${newest ? ` (the newest day on hand is ${newest})` : ""}. Leave out detail for the 5-minute prices.`);
+      const roll = (list, label, name, all) => {
+        if (all) return { period: label, region: name, skip: true };   // each region has its own prices: there is none for the whole NEM
+        const n = SERVICE_KEYS.map((_, k) => sum(list.map((x) => x.held[k])));
+        return { period: label, region: name, days: list.length, average: SERVICE_KEYS.map((_, k) => (n[k] ? r2(sum(list.map((x) => (x.average[k] || 0) * x.held[k])) / n[k]) : null)),
+          highest: SERVICE_KEYS.map((_, k) => (n[k] ? r2(Math.max(...list.filter((x) => x.held[k]).map((x) => x.highest[k]))) : null)) };
+      };
+      const got = await yearlyRows(env, seen, { regs, dates: mine, byDay, page, rowsPerPage: FREQUENCY_ROWS_PER_PAGE, file: (r, y) => `frequency/${r}/${y}.json`, roll,
+        dayOf: (d, i) => ({ date: d.dates[i], ...Object.fromEntries(["average", "highest", "held"].map((w) => [w, SERVICE_KEYS.map((k) => d[w][k][i])])) }) });
+      const rows = got.rows.filter((x) => !x.skip);
+      if (!rows.length && got.pages === 1) throw new AskError(`AEMO's records on hand have no frequency service prices from ${a} to ${b}.`);
+      return {
+        answer: { regions: names, detail, from: a, to: mine[mine.length - 1], page, pages: got.pages, next_page: page < got.pages ? page + 1 : null, services: SERVICE_KEYS,
+          whole_period: got.whole && got.whole.filter((x) => !x.skip), ...(got.note ? { whole_period_note: got.note } : {}), rows_by: byDay ? "day" : "month", rows },
+        definitions: { ...PAGE_DEFS, ...defs, to: "last day of the whole answer: AEMO's full records are about two days behind, and the 5-minute detail has the days since", services: "the ten services, in the order of each row's figures",
+          period: "the day or month the row covers", days: "days with prices in the row; a day or month AEMO's records lack has no row", average: "each service's plain average 5-minute price over the row, $/MW for an hour, in the order of services; null where it has none",
+          highest: "each service's highest 5-minute price in the row", rows: "a row for each day or month and region on this page, by date then region", whole_period: "each region's figures over the whole period asked (the same on every page); null where it is too long to add up in one answer",
+          whole_period_note: "why the whole period isn't added up in this answer" },
+        page: `${SITE_URL}/#${regs[0]}`,
+      };
+    }
+    const all = dates.length * regs.length, pages = Math.ceil(all / FREQUENCY_DAYS_PER_PAGE);
+    checkPage(page, pages);
+    const mine = Array.from({ length: Math.min(FREQUENCY_DAYS_PER_PAGE, all - (page - 1) * FREQUENCY_DAYS_PER_PAGE) }, (_, i) => (page - 1) * FREQUENCY_DAYS_PER_PAGE + i).map((i) => [dates[Math.floor(i / regs.length)], regs[i % regs.length]]);
+    const docs = await Promise.all(mine.map(([d, r]) => frequencyDay(env, r, d, seen, now)));
+    const days = docs.map(({ prices, held }, n) => {
+      const [date, r] = mine[n];
+      if (!held.length) return { region: REGIONS[r], date, newest: null, average: null, highest: null, intervals: [] };
+      const vals = (k) => prices[k].filter((v) => v != null), each = (f) => Object.fromEntries(SERVICE_KEYS.map((k) => [k, vals(k).length ? f(vals(k)) : null]));
+      return { region: REGIONS[r], date, newest: ending(held[held.length - 1]), average: each((v) => r2(sum(v) / v.length)), highest: each((v) => r2(Math.max(...v))),
+        intervals: held.map((i) => [ending(i), ...SERVICE_KEYS.map((k) => r2(prices[k][i]))]) };
     });
-    if (!days.some((d) => d.intervals.length)) throw new AskError(`No frequency service prices on hand for ${date} yet.`);
+    if (!period && !days.some((d) => d.intervals.length)) throw new AskError(isRecent(from, now) ? `No frequency service prices on hand for ${from} yet.` : `AEMO's records on hand have no frequency service prices for ${from}.`);
     return {
-      answer: { regions: regs.map((r) => REGIONS[r]), date, so_far: date === nemToday(now), page, pages, next_page: page < pages ? page + 1 : null, columns: ["interval_ending", ...SERVICE_KEYS], days },
-      definitions: { columns: "what each number in a row of intervals is, in order: the time the 5 minutes ends, then each service's price",
-        prices: "$ for each MW of the service, for an hour, as AEMO's dispatch set it for the region; " + TO_THE_CENT,
-        raise: "services that lift the frequency when it falls: more power, or less use", lower: "services that bring it down when it rises",
-        regulation: "small corrections made all the time; the others stand ready for a sudden change and act within the time in their name",
-        average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held", note_on_revisions: FIRST_FIGURES },
-      page: `${SITE_URL}/#${mine[0]}`,
+      answer: { regions: names, ...(period ? { detail, from: a, to: b } : { date: from, so_far: from === today }), page, pages, next_page: page < pages ? page + 1 : null, columns: ["interval_ending", ...SERVICE_KEYS], days },
+      definitions: { ...(period ? PAGE_DEFS : {}), ...defs, columns: "what each number in a row of intervals is, in order: the time the 5 minutes ends, then each service's price",
+        average: "the plain average of the day's intervals held", highest: "the day's highest price", newest: "the end of the newest interval held" },
+      page: `${SITE_URL}/#${mine[0][1]}`,
     };
   });
 
 export const LIMIT_ROWS_PER_PAGE = 600;   // binding limits a page holds (about 50 KB)
+// A day's binding limits: AEMO's full records of it (scripts/display/constraints.py) where they are on hand, else the figures as first published.
+async function limitsOf(env, date, seen, now) {
+  const full = date === nemToday(now) ? null : await read(env, `constraints/${date}.json`, seen), count = (d) => (d ? d.intervals.filter((x) => x && x.length).length : 0);
+  if (count(full) < PER_DAY && isRecent(date, now)) {
+    const first = await read(env, `live/limits/${date}.json`, seen);
+    if (count(first) > count(full)) { seen.first.add(date); return { doc: first, first: true }; }
+  }
+  // Where nothing was violated a row stops at what was dispatched, or before it where AEMO's records don't have it.
+  return { doc: full && { ...full, intervals: full.intervals.map((rows) => (rows && rows.length ? rows.map(([c, mv, limit = null, dispatched = null, over = 0]) => [c, mv, limit, dispatched, over]) : null)) }, first: false };
+}
 tool("network_limits", "Binding network limits",
-  "The limits that were binding in AEMO's dispatch in each 5-minute interval, a few minutes after it: on lines, interconnectors, groups of "
+  "The limits that were binding in AEMO's dispatch in each 5-minute interval of a day, from July 2009 to a few minutes ago: on lines, interconnectors, groups of "
   + "units and frequency services. Each has its marginal value (how much the cost of dispatch would change with one more MW of the limit), "
-  + `the limit, what was dispatched against it and how far it was exceeded, with AEMO's own words for it. ${RECENT_WORDS}; today so far by `
+  + "the limit, what was dispatched against it and how far it was exceeded, with AEMO's own words for it. A day at a time; today so far by "
   + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values.",
-  { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time). Defaults to today so far." },
+  { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time), from 2009-07-01. Defaults to today so far." },
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
     constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
     detail: { type: "string", enum: ["5min", "constraints"], description: "Optional: 5min (the default) for every interval, or constraints for one row a constraint." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
-    const date = recentDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
+    if (args.date != null && !isDay(args.date)) throw new AskError("Give the date as YYYY-MM-DD.");
+    const date = longDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
     if (f == null || t == null || t <= f) throw new AskError("Give start and end as HH:MM, NEM time, with start before end; for example 16:00 and 18:00.");
-    const d = await read(env, `live/limits/${date}.json`, seen);
-    if (!d) throw new AskError(`No binding limits on hand for ${date} yet.`);
+    const { doc: d, first } = await limitsOf(env, date, seen, now);
+    if (!d) throw new AskError(isRecent(date, now) ? `No binding limits on hand for ${date} yet.` : `AEMO's records on hand have no binding limits for ${date}.`);
     const words = String(args.constraint || "").trim().toLowerCase();
     const want = d.constraints.map((c) => !words || c.some((v) => String(v || "").toLowerCase().includes(words)));
     const held = [];
     d.intervals.forEach((rows, i) => { if (rows && i * 5 >= f && (i + 1) * 5 <= t) held.push([i, rows.filter(([c]) => want[c])]); });
     const about = (c) => ({ description: d.constraints[c][1], limit_type: d.constraints[c][2], reason: d.constraints[c][3] });
     const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
-    const check = (pages) => { if (page > pages) throw new AskError(`There ${pages === 1 ? "is 1 page" : `are ${pages} pages`}; ask for page 1 to ${pages}.`); return { page, pages, next_page: page < pages ? page + 1 : null }; };
-    const defs = { constraint: "AEMO's code for the constraint equation", description: "AEMO's own words for it; null for one newer than the descriptions on hand", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
+    const check = (pages) => { checkPage(page, pages); return { page, pages, next_page: page < pages ? page + 1 : null }; };
+    const defs = { constraint: "AEMO's code for the constraint equation", description: `AEMO's own words for it${first ? "; null for one newer than the descriptions on hand" : ", from the version in force that day, or the nearest one on hand; null where there are none"}`, limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
       marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
-      dispatched: "what was dispatched against it, in the same units", violated_by: "how far it was exceeded, 0 if it wasn't", intervals_held: "how many 5-minute intervals of the time asked for are on hand",
-      note_on_revisions: FIRST_FIGURES };
+      dispatched: `what was dispatched against it, in the same units${first ? "" : "; null where AEMO's records don't have it, as in its older ones"}`, violated_by: "how far it was exceeded, 0 if it wasn't",
+      intervals_held: `how many 5-minute intervals of the time asked for ${first ? "are on hand" : "have a binding limit on record; any others aren't listed"}` };
     const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
     if (args.detail === "constraints") {
       const sums = new Map();
