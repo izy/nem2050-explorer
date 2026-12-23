@@ -63,6 +63,33 @@ class Audit(unittest.TestCase):
         self.assertEqual(c["regions"]["tas"]["missing"], ["2010-11-02"])
         self.assertFalse(c["pass"])
 
+    def test_the_price_setters_are_there_and_the_live_answer_has_them(self):
+        import random
+        with tempfile.TemporaryDirectory() as tmp:
+            site = r2.LocalBucket(tmp)
+            put = lambda k, d: site.put_bytes(k, json.dumps(d).encode())  # noqa: E731
+            for m in ("2026-10", "2026-11"):
+                put(f"setters/day/sa/{m}.json", {"days": {f"{m}-{d:02d}": "02" * 280 + "--" * 5 + "00" * 3 for d in range(1, 31)}})
+                put(f"setters/units/sa/{m}.json", {"days": {}})
+            put("setters/index.json", {"newest": "2026-11"})
+            put("setters/day/sa/2026-12.json", {"days": {"2026-12-01": "02" * 48 + "--" * 240}})   # the last trading day's end: not a month to ask about
+            asked = []
+
+            def ask(url, tool, q, n=283):
+                asked.append((tool, q))
+                first = (q["page"] - 1) * audit.SETTER_DAYS_A_PAGE + 1
+                return {"answer": {"days": [{"date": f"{q['month']}-{d:02d}", "intervals": [0] * n} for d in range(first, first + 4)]}}
+            check = lambda a, url="u": audit.price_setters(site, site.list(""), random.Random(3), url, a)  # noqa: E731
+            r = check(ask)
+            self.assertEqual((r["pass"], r["files"], r["missing"], [x["answered"] for x in r["asked"]]), (True, 2, 0, [283, 283]))
+            self.assertEqual({t for t, _ in asked}, {"who_set_the_price"})
+            self.assertEqual(asked[0][1]["month"], "2026-11", "the newest month, and one at random")
+            self.assertFalse(check(lambda *a: ask(*a, n=0))["pass"], "an empty day")
+            self.assertTrue(check(None, None)["pass"], "the files alone, where there is no server to ask")
+            put("setters/day/vic/2026-10.json", {"days": {}})
+            r = check(None, None)
+            self.assertEqual((r["pass"], r["examples"]), (False, ["vic/2026-10.json"]), "a month without its unit file")
+
     def test_limits(self):
         lim = self.rec["checks"]["limits"]
         self.assertEqual(lim["prices"]["sa"]["prices_outside"], 1)

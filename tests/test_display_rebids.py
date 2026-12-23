@@ -154,6 +154,50 @@ process.stdout.write(JSON.stringify(out));
         self.assertEqual([k for k in ("none", "day", "late", "back") if "error" not in o[k]], [])
         self.assertIn("The newest is 2026-12-22", o["late"]["error"])
 
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_the_light_reader_finds_every_offer(self):
+        """nemdata/src/rebidrows.js, which parses only the offers a page needs, against each file read whole; and the files' own pages
+        joined up: 400 offers, in the order lodged, none missing and none twice."""
+        r = json.loads(self.site.get_bytes("rebids/region/nsw/2026-12-22.json"))
+        big = {"nsw": [], "sa": []}
+        for i in range(400):
+            t = f"2026-12-22T{5 + i // 60:02d}:{i % 60:02d}:00"
+            row = [t, f"U{i % 7}", "REBID" if i % 5 else "DAILY", "PAF"[i % 3] if i % 4 else None, i % 3 if i % 6 else None, [["GEN", 3, 1, 9, -2.5]], *([["ramp up rate", "band prices"]] if i % 9 == 0 else [])]
+            big["nsw" if i % 3 else "sa"].append(row)
+        said = ['1600 A "SA", price],["2026', 'tab\there, "offers":[', "caf\u00e9"]   # words that look like the file's own layout
+        root = os.path.join(self.tmp.name, "light")
+        site = r2.LocalBucket(root)
+        put = lambda k, d: site.put_bytes(k, (json.dumps(d, separators=(",", ":"), ensure_ascii=False) + "\n").encode())  # noqa: E731
+        for reg, rows in big.items():
+            put(f"rebids/region/{reg}/2026-12-22.json", {**r, "region": reg.upper() + "1", "offers": rows, "reasons": said, "units": {f"U{k}": {"station": f"S{k}", "company": "Odd Co" if k % 2 else "Even Co", "fuel": "gas", "prices": {}} for k in range(7)}})
+        put("rebids/region/tas/2026-12-22.json", {**r, "region": "TAS1", "offers": [], "reasons": [], "units": {}})
+        put("rebids/index.json", {"trading_days": ["2026-12-22"]})
+        js = r"""
+import { openRows, offerAt, brief } from "%(rows)s";
+import { serveMcp } from "%(mcp)s";
+import { readFileSync, existsSync } from "node:fs";
+const root = process.argv[1], SITE = { async get(k) { const f = `${root}/${k}`; return existsSync(f) ? { text: async () => readFileSync(f, "utf8") } : null; } }, out = { files: {} };
+for (const reg of ["nsw", "sa", "tas"]) {
+  const text = readFileSync(`${root}/rebids/region/${reg}/2026-12-22.json`, "utf8"), whole = JSON.parse(text), d = openRows(text);
+  out.files[reg] = { same: JSON.stringify(d.starts.map((_, i) => offerAt(d, i))) === JSON.stringify(whole.offers), n: d.starts.length, built: d.built_at === whole.built_at, reasons: JSON.stringify(d.reasons) === JSON.stringify(whole.reasons),
+    brief: whole.offers.every((o, i) => { const b = brief(d, i); return b.unit === o[1] && b.kind === o[2] && b.category === o[3]; }) };
+}
+const ask = async (args) => { const r = await serveMcp(new Request("https://nemdata.gencost2050.au/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "rebids", arguments: args } }) }), { SITE }, Date.parse("2026-12-23T00:00:00Z")); return JSON.parse((await r.json()).result.content[0].text); };
+const all = async (q) => { const got = []; let a; for (let page = 1; page; page = a.next_page) { a = (await ask({ ...q, page })).answer; got.push(...a.offers.map((o) => [o[0], o[1], o[3], o[4]])); } return { found: a.found, pages: a.pages, got }; };
+out.all = await all({}); out.odd = await all({ company: "odd", category: "A", from: "06:00", to: "09:59" }); out.beyond = (await ask({ page: 4 })).error;
+process.stdout.write(JSON.stringify(out));
+""" % {"rows": (Path(__file__).resolve().parents[1] / "nemdata/src/rebidrows.js").as_uri(), "mcp": (Path(__file__).resolve().parents[1] / "nemdata/src/mcp.js").as_uri()}
+        run = subprocess.run(["node", "--input-type=module", "-e", js, root], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        o = json.loads(run.stdout)
+        for reg, n in (("nsw", len(big["nsw"])), ("sa", len(big["sa"])), ("tas", 0)):
+            self.assertEqual(o["files"][reg], {"same": True, "n": n, "built": True, "reasons": True, "brief": True}, reg)
+        want = sorted(([x[0], x[1], x[3], None if x[4] is None else said[x[4]]] for x in big["nsw"] + big["sa"]), key=lambda x: x[:2])
+        self.assertEqual((o["all"]["found"], o["all"]["pages"], o["all"]["got"]), (400, 3, want))
+        self.assertEqual(o["odd"]["got"], [x for x in want if int(x[1][1:]) % 2 and x[2] == "A" and "T06:00" <= x[0][10:] < "T10:00"])
+        self.assertIn("There are 3 pages", o["beyond"])
+
     def test_the_daily_check(self):
         from display import audit
         site = r2.LocalBucket(os.path.join(self.tmp.name, "auditsite"))

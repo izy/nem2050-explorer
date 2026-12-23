@@ -1,4 +1,4 @@
-"""The data site's Corrections list: nemdata/public/corrections.html written from data/display/corrections.json.
+"""The data site's Corrections list, from launch on: nemdata/public/corrections.html written from data/display/corrections.json.
 
     python3 -I scripts/display/corrections.py           # writes the page's list
     python3 -I scripts/display/corrections.py --check   # says whether the page is up to date
@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "data" / "display" / "corrections.json"
 PAGE = ROOT / "nemdata" / "public" / "corrections.html"
 START, END = "<!-- corrections: written by scripts/display/corrections.py; edit data/display/corrections.json -->", "<!-- /corrections -->"
+LEAD = "Fixes to published figures since launch on 24 December 2026, newest first."
 
 
 def render(items: list[dict]) -> str:
@@ -24,8 +25,11 @@ def render(items: list[dict]) -> str:
         d = date.fromisoformat(c["date"])
         rows.append(f'        <tr><th scope="row">{d.day} {d.strftime("%B %Y")}</th><td>{e(c["page"])}</td><td>{e(c["what"])}'
                     f'<br><span class="muted">Why: {e(c["why"])}</span></td></tr>')
-    body = "\n".join(rows) if rows else '        <tr><td colspan="3">None yet.</td></tr>'
-    return (f"{START}\n    <div class=\"tablewrap\">\n    <table class=\"pointtable corrtable\">\n"
+    lead = f'    <p class="lead">{LEAD}{"" if rows else " None so far."}</p>\n'
+    if not rows:
+        return f"{START}\n{lead}{END}"
+    body = "\n".join(rows)
+    return (f"{START}\n{lead}    <div class=\"tablewrap\">\n    <table class=\"pointtable corrtable\">\n"
             "      <thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Page</th><th scope=\"col\">What changed</th></tr></thead>\n"
             f"      <tbody>\n{body}\n      </tbody>\n    </table>\n    </div>\n{END}")
 
