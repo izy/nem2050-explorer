@@ -91,6 +91,7 @@ export const RELEASES = [
   ["1.27.0", "2026-12-23", "temperature: hourly temperature in or near Sydney, Brisbane, Adelaide, Hobart and Melbourne beside the state's demand, price and rooftop solar, from July 2009 to about six days ago; daily rows, and days grouped by their highest temperature, on request. Temperatures are a weather model's estimates (ERA5, from Open-Meteo), not a weather station's readings"],
   ["1.28.0", "2026-12-23", "price_forecast also gives AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it"],
   ["1.29.0", "2026-12-24", "unit_output: AEMO's measured output of any unit or station for any day from 1 November 2010 (it was the last 31 days), several days at a time, and a row a day on request. frequency_prices: any day from 1 July 2009, with averages and highs by day or month over longer periods; the 1 second services' prices are on hand from August 2024. network_limits: any day from 1 July 2009; older days have no dispatched figure where AEMO's record has none"],
+  ["1.29.1", "2026-12-24", "fuel_mix and fuel_types say where a period's shares leave out rooftop solar because it isn't in the daily totals yet (days_without_rooftop_solar, and a note). rank_units, and bid_stack's grouped totals, leave out AEMO's own placeholder entries (its reserve trader and dummy generators). Net imports and demand are described as AEMO's dispatch figures, not measurements"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -837,7 +838,8 @@ function dayRows(d, cut, from = 0) {
 }
 const OUTPUT_START = "Output (each fuel, and charging) is AEMO's reading at the start of the 5-minute interval, though the row is named by its end; dispatch targets are for its end";
 const ROW_DEFINITION = `every 5-minute interval, a row each: price $/MWh (${TO_THE_CENT}); ` + "demand (AEMO's scheduled demand, total demand), net imports "
-  + "(above zero imported), each fuel's output and charging (below zero) in MW, as AEMO measured them; rooftop is AEMO's rooftop solar "
+  + "(above zero imported), each fuel's output and charging (below zero), all in MW. Output and charging are as AEMO measured them; demand and net imports are "
+  + "from AEMO's dispatch, and what flowed can differ, most of all when something on the grid fails; rooftop is AEMO's rooftop solar "
   + "estimate, MW, which AEMO makes for each half-hour, so it is the same in each 5 minutes of its half-hour (summing MW/12 over the rows "
   + "still gives its energy); null where AEMO's records have no figure. " + OUTPUT_START;
 
@@ -922,14 +924,14 @@ tool("day_on_the_grid", "A day on the grid",
         energy_mwh: "energy over the day, MWh: each fuel summed from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind, solar farms, batteries, other); rooftop solar from AEMO's half-hourly estimate. On a day with gaps in AEMO's records each figure counts the intervals it has: the fuels and charging the 5-minute intervals with unit output, rooftop solar the half-hours with an estimate, net imports every interval (as in /data/summary)",
         share_of_generation_pct: "each fuel's share of the energy generated, rooftop solar included where AEMO's estimate is on hand, %; on a day with gaps, of the intervals with both unit output and rooftop solar (as on the grid page)",
         price: "the 5-minute price from AEMO's pricing run, $/MWh; average is the plain average of the day's intervals; " + TO_THE_CENT,
-        demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round; from AEMO's physical run during an intervention",
+        demand: "AEMO's scheduled demand (total demand), MW", net_imports_mwh: "net imports over the day, MWh: above zero imported, below zero sent out; AEMO's net interchange with its sign turned round, from its dispatch, not a measurement; from AEMO's physical run during an intervention",
         charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", interval_ending: "the time the 5-minute interval ends, NEM time",
         ...(hourly(args) ? { hourly_averages: `average MW in each hour (price in $/MWh). ${OUTPUT_START}` }
           : { intervals: ROW_DEFINITION }),
         ...(w ? { ...PART_DEFS, ...(hourly(args) ? CUT_HOUR : {}), energy_mwh: "energy from start to end only, not the whole day, MWh: each fuel summed from AEMO's measured output of each unit, read at the start of each 5 minutes; rooftop solar from AEMO's half-hourly estimate. Where AEMO's records have a gap each figure counts the intervals it has; null where it has none",
           share_of_generation_pct: "each fuel's share of the energy generated from start to end, rooftop solar included where AEMO's estimate is on hand, %",
           price: `the 5-minute price from AEMO's pricing run, $/MWh: average (plain), highest and lowest from start to end only; ${TO_THE_CENT}`, demand: "AEMO's scheduled demand (total demand), MW: average and highest from start to end only",
-          net_imports_mwh: "net imports from start to end, MWh: above zero imported, below zero sent out", charging_mwh: "batteries charging and pumped hydro pumping from start to end, MWh, below zero" } : {}),
+          net_imports_mwh: "net imports from start to end, MWh: above zero imported, below zero sent out; from AEMO's dispatch, not a measurement", charging_mwh: "batteries charging and pumped hydro pumping from start to end, MWh, below zero" } : {}),
       },
       page: `${SITE_URL}/#${r}/${date}`,
     };
@@ -954,6 +956,15 @@ function mixDay(doc, i) {
     lacking: out == null || (n && out < n) };
 }
 const sumOrNull = (a) => (a.some((v) => v != null) ? sum(a) : null);
+// The daily totals have no rooftop solar for days not yet in AEMO's monthly archive (the day files do), nor before August 2016: a row's count of
+// such days, and the note an answer with any carries, as its shares then leave rooftop solar out.
+const noRoof = (list) => { const n = new Set(list.filter((x) => x.mwh.rooftop == null).map((x) => x.date)).size; return n ? { days_without_rooftop_solar: n } : {}; };
+const roofNotes = (rows, whole) => {
+  const lacking = rows.filter((x) => x.days_without_rooftop_solar), late = [...new Set(lacking.filter((x) => x.period >= "2016-08").map((x) => x.period))], early = lacking.some((x) => x.period < "2016-08");
+  const some = late.length || (!early && (whole || []).some((x) => x.days_without_rooftop_solar));
+  return [...(some ? [`Rooftop solar isn't in these totals yet for some days${late.length ? ` (in ${late.length > 3 ? `${late[0]} to ${late[late.length - 1]}` : late.join(", ")})` : ""}; days_without_rooftop_solar counts them. The other shares read too high for those days. day_on_the_grid has rooftop solar for each day.`] : []),
+    ...(early ? ["AEMO's rooftop solar estimates on hand start in August 2016: before that, shares leave rooftop solar out."] : [])];
+};
 function rollMix(list, label, regionName, nem) {
   const energy = Object.fromEntries(MIX_KEYS.map((k) => [k, sumOrNull(list.map((x) => x.mwh[k]))]));
   const gen = sum(MIX_KEYS.map((k) => energy[k]));
@@ -969,7 +980,7 @@ function rollMix(list, label, regionName, nem) {
   }
   const lacking = [...new Set(list.filter((x) => x.lacking).map((x) => x.date))];
   if (lacking.length) out.days_lacking_unit_output = lacking;
-  return out;
+  return Object.assign(out, noRoof(list));
 }
 
 tool("fuel_mix", "Fuel mix over a period",
@@ -1088,13 +1099,13 @@ tool("fuel_mix", "Fuel mix over a period",
     return {
       answer: { ...common, from: dates[0], to: dates[dates.length - 1], page, pages, next_page: page < pages ? page + 1 : null,
         ...(withWhole ? { whole_period: whole } : { whole_period: null, whole_period_note: `The whole period isn't added up for ${regs.length} regions over ${wholeYears.length} years in one answer: add up the rows, or ask fewer regions or years.` }),
-        rows_by: byDay ? "day" : "month", rows },
-      definitions: { ...defs,
+        rows_by: byDay ? "day" : "month", rows, ...((n) => (n.length ? { notes: n } : {}))(roofNotes(rows, whole)) },
+      definitions: { ...defs, days_without_rooftop_solar: "days in the row with no rooftop solar figure in the daily totals: the shares leave it out for those days, so the others read higher than they were",
         period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up",
         days: "days with figures in the row",
         energy_mwh: "energy over the row, MWh: each fuel from AEMO's measured output of each unit, read at the start of each 5 minutes (coal, gas, hydro including pumped hydro's generation, wind farms, solar farms, batteries, other), summed a day at a time to the whole MWh; rooftop solar from AEMO's half-hourly estimate, null where AEMO has none",
         share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar; charging and imports not counted), %",
-        charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported",
+        charging_mwh: "batteries charging and pumped hydro pumping, MWh, below zero", net_imports_mwh: "energy into the region over its interconnectors, MWh, above zero imported; from AEMO's dispatch, not a measurement",
         demand_mwh: "AEMO's scheduled demand (total demand) added up over the row, MWh", demand_average_mw: "average of the days' average scheduled demand, MW",
         demand_highest_mw: "highest 5-minute scheduled demand in the row, MW",
         days_lacking_unit_output: "days when AEMO's own records lack unit output for some intervals: each fuel counts the intervals it has",
@@ -1797,7 +1808,7 @@ tool("unit_output", "A unit's or station's measured output",
   + "don't bid. This is what each unit was measured putting out; unit_history gives what AEMO's dispatch asked of it (its target), with prices, "
   + "availability and offers. Paged. start and end keep only part of each day.",
   { unit: { type: "string", description: "AEMO's unit code, for example ER01 (or give station)." },
-    station: { type: "string", description: "Optional instead of unit: part of a station's name, for example Eraring, for every unit at that station." },
+    station: { type: "string", description: "Optional instead of unit: part of a station's name, for example Bayswater, for every unit at that station." },
     date: { type: "string", description: "Optional: one day, YYYY-MM-DD (NEM time). Defaults to today so far." },
     from: { type: "string", description: "Optional, for several days: the first day (YYYY-MM-DD) or month (YYYY-MM), from November 2010." },
     to: { type: "string", description: "Optional: the last day or month. Defaults to from (a whole month if from is a month)." },
@@ -2253,6 +2264,7 @@ tool("rebids", "Every bid and rebid lodged for a day",
         units: "each unit on this page" }, ...said };
   });
 
+const PLACEHOLDERS = "AEMO Reserve Trader";   // the company AEMO lists for its own placeholder entries
 const UNIT_REVENUE = "estimated market revenue, $: average output over each 5 minutes (the dispatch targets at its start and end, averaged) times the regional price "
   + "(before 1 October 2021, the half-hourly trading price), less what energy consumed cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income";
 tool("unit_history", "A unit or station over a period",
@@ -2447,7 +2459,7 @@ tool("rank_units", "Units ranked",
       covers.push({ month: months[k], dispatch_to: d.dispatch_to || null, offers_to: d.offers_to || null });
       const disp = intervalsTo(d.first_day, d.dispatch_to), offers = intervalsTo(d.first_day, d.offers_to);
       d.units.forEach((u) => {
-        if (!ids.has(u.region) || (fuel && u.fuel !== fuel) || (kind && u.type !== kind)) return;
+        if (!ids.has(u.region) || (fuel && u.fuel !== fuel) || (kind && u.type !== kind) || u.company === PLACEHOLDERS) return;
         if (!per.has(u.duid)) per.set(u.duid, []);
         per.get(u.duid).push({ u, disp, offers });
       });
@@ -2474,13 +2486,13 @@ tool("rank_units", "Units ranked",
       definitions: {
         regions: "the regions asked, in the usual order", from: "first month counted", to: "last month counted",
         months: "each month counted, with how far its dispatch figures and its offers go (NEM time)", by: "what the units are ranked by",
-        order: "highest_first or lowest_first", units_ranked: "how many units the whole ranking holds", rank: "the unit's place in the ranking, from 1; units with the same figure are in unit-code order, and units with no figure for it come last",
+        order: "highest_first or lowest_first", units_ranked: "how many units the whole ranking holds. AEMO's own placeholder entries (its reserve trader and dummy generators) are left out", rank: "the unit's place in the ranking, from 1; units with the same figure are in unit-code order, and units with no figure for it come last",
         page: "this page, from 1", pages: "how many pages the whole ranking takes", next_page: "the page to ask for next, or null on the last page",
         unit: "AEMO's unit code (DUID)", station: "the station's name, as AEMO registers it", company: "the participant AEMO lists for the unit at the end of the newest month counted, which may trade the unit for its owners",
         region: "the unit's region", fuel: `the fuel group the unit is counted under: ${FUEL_WORDS}`, fuel_detail: "AEMO's words for a unit outside the main fuel groups (for example demand response, liquid fuel or AEMO's reserve trader)", kind: "AEMO's unit type: GENERATOR, LOAD or BIDIRECTIONAL (most batteries)",
         months_counted: "months counted for the unit", energy_mwh: "energy dispatched: dispatch targets above zero, a twelfth of an hour an interval, MWh",
         consumed_mwh: "energy consumed: dispatch targets below zero, MWh", ran_pct: "share of the 5-minute intervals with a dispatch target of 1 MW or more, %",
-        consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW",
+        consumed_pct: "share of the intervals with the unit consuming, %", capacity_mw: "registered capacity, as AEMO lists it now, MW; for a battery it can be well above the most it may send out (projects_and_closures has AEMO's figure for that)",
         capacity_factor_pct: "energy dispatched over registered capacity for every hour counted, %",
         avg_price_received: "estimated revenue from energy dispatched over that energy, $/MWh", avg_price_paid: "the same for energy consumed, $/MWh",
         revenue: UNIT_REVENUE,
@@ -2627,7 +2639,9 @@ tool("bid_stack", "A region's bid stack",
         Object.assign(row, { dispatch_targets: tg, offers, bids_to_consume: consume });
       } else {
         const fuelOf = Object.fromEntries(st.units.map((u) => [u.unit, u.fuel]));
-        const roll = (list) => { const m = new Map(); for (const [price, mw, a, d, unit] of list) { const k = [group !== "price_step" ? fuelOf[unit] : null, group !== "fuel" ? stepOf(price) : null].filter((x) => x != null).join("|"); const x = m.get(k) || { k, mw: 0, a: 0, d: 0, units: new Set() }; x.mw += mw; x.a += a; x.d += d; x.units.add(unit); m.set(k, x); } return [...m.values()].map((x) => [...x.k.split("|"), r1(x.mw), r1(x.a), r1(x.d), x.units.size]); };
+        // Totals leave out AEMO's own placeholder entries, thousands of MW with none available, unless its reserve trader is what was asked for.
+        const aside = new Set(words ? [] : st.units.filter((u) => u.company === PLACEHOLDERS).map((u) => u.unit));
+        const roll = (list) => { const m = new Map(); for (const [price, mw, a, d, unit] of list) { if (aside.has(unit)) continue; const k = [group !== "price_step" ? fuelOf[unit] : null, group !== "fuel" ? stepOf(price) : null].filter((x) => x != null).join("|"); const x = m.get(k) || { k, mw: 0, a: 0, d: 0, units: new Set() }; x.mw += mw; x.a += a; x.d += d; x.units.add(unit); m.set(k, x); } return [...m.values()].map((x) => [...x.k.split("|"), r1(x.mw), r1(x.a), r1(x.d), x.units.size]); };
         Object.assign(row, { offers: roll(offers), bids_to_consume: roll(consume) });
       }
       return row;
@@ -2645,7 +2659,7 @@ tool("bid_stack", "A region's bid stack",
         [hr ? "hours_in_window" : "intervals_in_window"]: slots.length, [hr ? "hours_on_page" : "intervals_on_page"]: out.length,
         offer_columns: group ? [...gcols, "mw_offered", "mw_available", "mw_dispatched", "units"] : ["price", "mw_offered", "mw_available", "mw_dispatched", "unit", "band"],
         ...(group ? {} : { units: unitInfo }),
-        ...((() => { const n = [...(isRebuilt(date.slice(0, 7)) ? [REBUILT_NOTE] : []), ...(setNote && !hr ? [setNote] : [])]; return n.length ? { notes: n } : {}; })()),
+        ...((() => { const n = [...(isRebuilt(date.slice(0, 7)) ? [REBUILT_NOTE] : []), ...(setNote && !hr ? [setNote] : []), ...(group && !words && st.units.some((u) => u.company === PLACEHOLDERS) ? ["AEMO's own placeholder entries (its reserve trader and dummy generators, thousands of MW with none available) are left out of these totals."] : [])]; return n.length ? { notes: n } : {}; })()),
         ...(hr ? {} : (() => { const k = setterKinds(out.flatMap((row) => (Array.isArray(row.price_set_by) ? row.price_set_by : []))); return Object.keys(k).length ? { setter_kinds: k } : {}; })()),
         [hr ? "hours" : "intervals"]: out },
       definitions: {
@@ -2817,7 +2831,7 @@ tool("whats_been_built", "What's been built",
         newest_reading: b.newest_reading },
       definitions: { kind: "the kind of plant: black_coal, brown_coal (together, coal in the other tools), gas, hydro, wind, solar, battery, other; the same names as everywhere else",
         units: "each unit on this page, 150 a page, in the order they first sent power", page: "this page, from 1", pages: "how many pages of units", next_page: "the page to ask for next, or null on the last page", mw_added_by_year: "registered capacity added in the year each unit first sent 1 MW or more to the grid, MW", added_mw: "capacity the unit added (a unit that takes over from another at the same station counts only for any capacity it adds), MW",
-        capacity_mw: "the unit's registered capacity, MW", first_generated: "the day the unit first sent 1 MW or more to the grid", method: b.method },
+        capacity_mw: "the unit's registered capacity, MW; for a battery it can be well above the most it may send out (projects_and_closures has AEMO's figure for that)", first_generated: "the day the unit first sent 1 MW or more to the grid", method: b.method },
       page: `${SITE_URL}/record`,
     };
   });
@@ -2838,7 +2852,7 @@ addTools({ tool, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION
   region, regionList, linkNamed, linkChoices, linkList, LINK_LABELS, clock, hourly, checkPage, r1, r2, r3, sum, sumOrNull, nemNow, nemToday, addDays, daysBetween, isDay, isMonth,
   lastOfMonth, nextMonth, monthsFrom, daysIn, dayList, dayOrMonth, ending, lastWith, newestDay, periodDays, yearlyRows, dayRows, unitsFor, fuelDetails, withDetail, setBy, setterKinds,
   priceUnits, rollPrices, runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS,
-  UNIT_REVENUE });
+  UNIT_REVENUE, PLACEHOLDERS, noRoof, roofNotes });
 
 // ---- keeping answers ----
 export const ANSWER_CACHE = 1;  // raise to drop every kept answer at once
