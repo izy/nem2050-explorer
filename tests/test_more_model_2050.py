@@ -140,7 +140,7 @@ class Model2050(unittest.TestCase):
 
     def test_the_note_says_what_it_is(self):
         note = self.r["cases"][1][0]["note"]
-        for words in ("not a forecast", "one person's independent replication", "not peer-reviewed", "lowest cost the model finds"):
+        for words in ("not a forecast", "an independent replication", "not peer-reviewed", "lowest cost the model finds"):
             self.assertIn(words, note)
         text = re.sub(r"https://[^\"]*", "", json.dumps([self.r["tool"], [g for g, _ in self.r["cases"]]]))   # the page's own short words stay in its links
         for word in ("C04", "cap25", "by_record", "S0", "held back", "undefined", "NaN", "\\u2014"):
