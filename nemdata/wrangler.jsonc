@@ -58,6 +58,9 @@
   // Workers Logs: every request and timer run, with any error and its stack, kept 7 days in Cloudflare (private). About
   // 2 to 3 million events a month at today's traffic, a few GB, inside the Workers Paid allowance (50 GB ingested a month).
   "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // The development site's Worker is told how each run of this one ended, answers and timer runs, so a run Cloudflare cuts off for too
+  // much processing or memory is logged and alerts (src/cutoff.js). A Worker named here must already have a tail() handler.
+  "tail_consumers": [{ "service": "nemdata-dev" }],
   // Alert emails (src/alertmail.js), from alerts@gencost2050.au only, through the gencost2050.au Email Routing setup to its
   // verified destination address (kept in the private log database, not here).
   "send_email": [
@@ -77,6 +80,8 @@
         { "pattern": "nemdata-dev.gencost2050.au", "custom_domain": true }
       ],
       "vars": { "SITE_ENV": "dev" },
+      // It hears how its own runs ended too, so the alert can be tried here (src/cutoff.js).
+      "tail_consumers": [{ "service": "nemdata-dev" }],
       "observability": { "enabled": true, "head_sampling_rate": 1 },
       // Test alert emails only (src/alertmail.js refuses anything else on the development site).
       "send_email": [
