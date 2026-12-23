@@ -8227,7 +8227,7 @@
   "middle": "In a middle year's weather, the same swap takes $123.8 to $126.0.",
   "run": "data/results/batch-combined-net/results.json#C11/real_world_2011",
   "status": "worked_out",
-  "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. In 2019's, the cheapest, the same swap takes $120.5 to $121.2.",
+  "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. In 2019's, the cheapest at CSIRO's settings, the same swap takes $120.5 to $121.2.",
   "what": "The 70% grid's cost with seven assumptions that differ from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used and the dearest of the 15 years tested, 2011 to 2025, so it compares like for like with CSIRO's answer. In 2012's weather, the middle of the 15, the same swap takes $123.8 to $126.0. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
   "why": "Dearer transmission (+5.6% on its own) is almost entirely offset by paying for it at 4% a year (−2.9%) and by plants lasting as long as they actually do (−2.0%). Holding wind to its recent pace (+1.5%), gas power to its 2022 level (+0.8%) and output lost to network limits inside regions (+0.9%) push the cost up on their own. Together the changes interact, and move the cost by +1.7%, less than their separate effects add up to.",
   "years": {
@@ -8238,12 +8238,89 @@
     "change_pct": -1.063,
     "run": "data/results/batch-review-fixes/results.json#C11/real_world_2012"
    },
+   "2013": {
+    "average_cost": 126.197,
+    "before": 123.739,
+    "case": "C11:real_world_2013",
+    "change_pct": -0.944,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2013"
+   },
+   "2014": {
+    "average_cost": 121.106,
+    "before": 120.565,
+    "case": "C11:real_world_2014",
+    "change_pct": -4.94,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2014"
+   },
+   "2016": {
+    "average_cost": 127.656,
+    "before": 126.038,
+    "case": "C11:real_world_2016",
+    "change_pct": 0.201,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2016"
+   },
+   "2017": {
+    "average_cost": 128.412,
+    "before": 126.506,
+    "case": "C11:real_world_2017",
+    "change_pct": 0.794,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2017"
+   },
+   "2018": {
+    "average_cost": 121.807,
+    "before": 120.904,
+    "case": "C11:real_world_2018",
+    "change_pct": -4.39,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2018"
+   },
    "2019": {
     "average_cost": 121.235,
     "before": 120.518,
     "case": "C11:real_world_2019",
     "change_pct": -4.839,
     "run": "data/results/batch-review-fixes/results.json#C11/real_world_2019"
+   },
+   "2020": {
+    "average_cost": 123.536,
+    "before": 122.616,
+    "case": "C11:real_world_2020",
+    "change_pct": -3.033,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2020"
+   },
+   "2021": {
+    "average_cost": 125.734,
+    "before": 123.965,
+    "case": "C11:real_world_2021",
+    "change_pct": -1.308,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2021"
+   },
+   "2022": {
+    "average_cost": 124.672,
+    "before": 123.426,
+    "case": "C11:real_world_2022",
+    "change_pct": -2.141,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2022"
+   },
+   "2023": {
+    "average_cost": 127.647,
+    "before": 126.182,
+    "case": "C11:real_world_2023",
+    "change_pct": 0.194,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2023"
+   },
+   "2024": {
+    "average_cost": 127.324,
+    "before": 125.778,
+    "case": "C11:real_world_2024",
+    "change_pct": -0.06,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2024"
+   },
+   "2025": {
+    "average_cost": 125.734,
+    "before": 124.239,
+    "case": "C11:real_world_2025",
+    "change_pct": -1.308,
+    "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2025"
    }
   }
  },
@@ -9071,6 +9148,7 @@
      "case": "C11:real_world_2011",
      "result": "data/results/batch-combined-net/results.json"
     },
+    "every_year": "The swap raises the cost in all 15 years, by {least} to {most} per MWh; the middle rise is {mid}.",
     "included": [
      "Transmission lines at what recent projects have cost, in 2026 money",
      "Transmission paid for at 4% a year after inflation, nearer what the regulator lets a network company earn than CSIRO's 7%",
@@ -9094,12 +9172,60 @@
       "case": "C11:real_world_2012",
       "result": "data/results/batch-review-fixes/results.json"
      },
+     "2013": {
+      "case": "C11:real_world_2013",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2014": {
+      "case": "C11:real_world_2014",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2015": {
+      "case": "C11:real_world_2015",
+      "result": ""
+     },
+     "2016": {
+      "case": "C11:real_world_2016",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2017": {
+      "case": "C11:real_world_2017",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2018": {
+      "case": "C11:real_world_2018",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
      "2019": {
       "case": "C11:real_world_2019",
       "result": "data/results/batch-review-fixes/results.json"
+     },
+     "2020": {
+      "case": "C11:real_world_2020",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2021": {
+      "case": "C11:real_world_2021",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2022": {
+      "case": "C11:real_world_2022",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2023": {
+      "case": "C11:real_world_2023",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2024": {
+      "case": "C11:real_world_2024",
+      "result": "data/results/batch-real-world-weather/results.json"
+     },
+     "2025": {
+      "case": "C11:real_world_2025",
+      "result": "data/results/batch-real-world-weather/results.json"
      }
     },
-    "years_words": "In {low_year}'s, the cheapest, the same swap takes {before} to {after}."
+    "years_words": "In {low_year}'s, the cheapest at CSIRO's settings, the same swap takes {before} to {after}."
    }
   }
  }

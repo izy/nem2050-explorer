@@ -461,6 +461,10 @@ def combined_case(content: dict, base: dict, root: Path, names: list[str], assum
     swap = lambda y: {"before": f"${years[y]['before']:.1f}", "after": f"${years[y]['average_cost']:.1f}"}  # noqa: E731
     if low in years and out.get("weather"):
         out["weather"] += " " + spec["years_words"].format(low_year=low, **swap(low))
+    # What the swap does in every year, once all 15 have passed: the middle year's rise isn't the middle rise.
+    rises = sorted([item["change_pct"] / 100 * base["average_cost"]] + [v["average_cost"] - v["before"] for v in years.values()])
+    if len(rises) == 15 and rises[0] > 0 and out.get("weather"):
+        out["weather"] += " " + spec["every_year"].format(least=f"${rises[0]:.1f}", mid=f"${rises[7]:.1f}", most=f"${rises[-1]:.1f}")
     # Without the middle year's run, its sentences are left out.
     fill = lambda text: text.format(**swap(mid)) if mid in years else " ".join(  # noqa: E731
         s for s in re.split(r"(?<=\.) ", text) if "{" not in s)
