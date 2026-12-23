@@ -27,7 +27,7 @@ import shutil
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from .. import build, record
+from .. import bids, build, record
 from ..ask import standing
 
 PREFIX = ("curtailed/",)
@@ -91,15 +91,15 @@ def ready(ctx, root: str):
 
 
 def farms_sql(root: str, m: str) -> str:
-    """One row per semi-scheduled farm and interval: forecast, availability and target, from the physical run's newest copy."""
+    """One row per farm and interval: forecast, availability and target, from the physical run's newest copy. Some rows of February to
+    June 2022 are in AEMO's file more than once, alike but for their figures: the one the bid files use (bids.one_target)."""
     cols = build.columns(root, UNITS)
     num = lambda c: f"CAST(l.{c} AS DOUBLE)" if c in cols else "CAST(NULL AS DOUBLE)"  # noqa: E731
-    which = "WHERE l.INTERVENTION IN (0, 1)" if "INTERVENTION" in cols else ""
-    order = build.physical(root, UNITS) if "INTERVENTION" in cols else build.newest(root, UNITS)
+    order = bids.one_target(root) + ", AVAILABILITY DESC NULLS LAST"
     return f"""
 SELECT l.SETTLEMENTDATE AS t, l.DUID AS duid, f.region, f.kind, {num('UIGF')} AS uigf, {num('AVAILABILITY')} AS avail, {num('TOTALCLEARED')} AS target
 FROM read_parquet('{root}/parquet/{UNITS}/*/month={m}/*.parquet', hive_partitioning=true, union_by_name=true) l JOIN farm f ON f.duid = l.DUID
-{which} QUALIFY row_number() OVER (PARTITION BY l.SETTLEMENTDATE, l.DUID {order}) = 1"""
+WHERE l.INTERVENTION IN (0, 1) QUALIFY row_number() OVER (PARTITION BY l.SETTLEMENTDATE, l.DUID {order}) = 1"""
 
 
 def load_farms(con, root: str, m: str) -> None:
