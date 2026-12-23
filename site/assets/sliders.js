@@ -661,17 +661,18 @@
     }
 
     function placeMarks() {
-      for (const m of document.querySelectorAll(".sl-mark")) place(m, el(m.dataset.for), csiro[m.dataset.for]);
+      // Tapping a mark, CSIRO's or a real-world one, moves its slider there.
+      const move = (input, value) => { input.value = value; update(); };
+      for (const m of document.querySelectorAll(".sl-mark")) {
+        place(m, el(m.dataset.for), csiro[m.dataset.for]);
+        m.addEventListener("click", () => move(el(m.dataset.for), csiro[m.dataset.for]));
+      }
       for (const r of D.real_world || []) {
-        const ext = /^https?:/.test(r.link);
-        const attrs = { class: "sl-real", href: r.link, title: `${r.why} Source: ${r.src}${r.date ? `, ${r.date}` : ""}.` };
-        if (ext) Object.assign(attrs, { target: "_blank", rel: "noopener" });
-        if (r.slider === "sl-nuc") {  // a word on one of the buttons
+        const attrs = { type: "button", class: "sl-real", title: r.why };
+        if (r.slider === "sl-nuc") {  // a word on one of the options, which it chooses
           const input = nucInput(r.step);
           if (!input) continue;
-          const a = make("a", Object.assign(attrs, { class: "sl-real-word" }), r.label);
-          a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
-          input.nextElementSibling.append(" (", a, ")");
+          input.nextElementSibling.append(" (", make("i", { class: "sl-real-word", title: r.why }, r.label), ")");
           continue;
         }
         const input = el(r.slider);
@@ -681,9 +682,15 @@
         const at = r.slider === "sl-emis" && r.carbon ? CARBON.indexOf(r.carbon) + 1 : r.at;
         if (r.slider === "sl-emis" && r.carbon && at < 1) continue;
         if (!r.pin && r.slider !== "sl-emis" && ![r.at, r.from, r.to].filter((v) => v != null).every(ok)) continue;  // only where the slider reaches
-        const a = make("a", Object.assign(attrs, { class: "sl-real" + (r.from != null ? " sl-real-band" : "") + (r.pin ? " sl-real-pin" : "") }),
+        const a = make("button", Object.assign(attrs, { class: "sl-real" + (r.from != null ? " sl-real-band" : "") + (r.pin ? " sl-real-pin" : "") }),
           r.pin ? `${r.label} \u25B8` : r.label);
-        a.setAttribute("aria-label", `Real-world record: ${r.label}. ${r.why}`);
+        // A range is set to its middle; one past the end of the slider's reach, to that end.
+        const to = r.pin ? hi0 : r.from != null ? lo0 + Math.round(((r.from + r.to) / 2 - lo0) / step) * step : at;
+        a.setAttribute("aria-label", `Set the slider to this real-world figure: ${r.label}. ${r.why}`);
+        a.addEventListener("click", () => {
+          if (r.sets && r.sets.nuclear) nucInput(r.sets.nuclear).checked = true;   // a real build's cost comes with the plants built
+          move(input, to);
+        });
         if (r.pin) {  // names no position: it sits past the end of the slider's reach
           input.parentElement.append(a);
         } else if (r.from != null) {
@@ -698,15 +705,6 @@
         } else {
           input.parentElement.append(a);
           place(a, input, at);
-          if (r.sets) {  // a real build's cost: the mark sets the slider, and what goes with it; the source is in the line below
-            a.setAttribute("aria-label", `Set the slider to this real-world record: ${r.label}. ${r.why}`);
-            a.addEventListener("click", (e) => {
-              e.preventDefault();
-              if (r.sets.nuclear) nucInput(r.sets.nuclear).checked = true;
-              input.value = r.at;
-              update();
-            });
-          }
         }
         input.parentElement.classList.add("sl-has-real");
       }
@@ -719,7 +717,16 @@
       + (A.page_ok && A.aside_count ? `Of ${A.aside_count} full runs kept aside to test it, ${A.aside_within_1pct} were within 1% and the widest gap was ${fmt(A.aside_worst * 100, 1)}%. ` : "")
       + "With a carbon price the cost can jump from one grid to the next; beside a jump the estimate is less sure, and the line under the answer allows for that. "
       + "Cost is counted as CSIRO reports it, and as on the rest of this site: without carbon payments, and with coal at the price in CSIRO's report. "
-      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; each opens its source, except the nuclear build costs, which set the slider.";
+      + "The mix shown is the stored grid's own, at the settings it was worked out at. Marks under each slider show CSIRO's setting and, where we found one, a real-world figure; tap one to set the slider there (a range, to its middle).";
+    // Where each real-world mark comes from, once each.
+    const from = el("sl-sources"), seen = new Set();
+    for (const r of D.real_world || []) {
+      if (seen.has(r.link)) continue;
+      seen.add(r.link);
+      const li = make("li", {}, `${(D.real_world || []).filter((x) => x.link === r.link).map((x) => x.label).join(", ")}: `);
+      li.append(make("a", { href: r.link }, r.src), r.date ? `, ${r.date}` : "");
+      from.append(li);
+    }
 
     for (const input of document.querySelectorAll("#sl-form input")) input.addEventListener("input", update);
     for (const input of document.querySelectorAll('input[name="sl-nuc"]')) input.addEventListener("change", update);

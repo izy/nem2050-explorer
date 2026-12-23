@@ -369,6 +369,10 @@ details.more p { margin: 8px 0; max-width: 72ch; }
 .sl-track { grid-column: 1 / -1; position: relative; padding-bottom: 20px; }
 .sl-track input[type=range] { width: 100%; accent-color: var(--brand); margin: 0; }
 .sl-mark { position: absolute; top: 24px; transform: translateX(-50%); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); white-space: nowrap; }
+.sl-mark, .sl-real { font-family: inherit; line-height: inherit; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; }
+.sl-mark:hover, .sl-mark:focus-visible { color: var(--text-primary); }
+.sl-mark { z-index: 30; }   /* in front of a real-world mark just below it, so each can be tapped */
+.sl-mark::after { content: ""; position: absolute; left: -10px; right: -10px; top: -10px; bottom: -6px; }
 .sl-mark::before { content: ""; position: absolute; left: var(--tick, 50%); top: -8px; width: 2px; height: 7px; background: var(--text-secondary); }
 .sl-help { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font-size: .88rem; }
 .sl-off label, .sl-off output { color: var(--text-secondary); }
@@ -452,8 +456,7 @@ a.mrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .sl-real-pin { left: auto; right: 0; transform: none; }
 .sl-real-pin::before { display: none; }
 /* A real-world word on one of the buttons, e.g. "(like Vogtle)". */
-.sl-real-word { color: var(--text-secondary); text-decoration: underline dashed; text-underline-offset: 3px; font-weight: 400; }
-.sl-real-word:hover, .sl-real-word:focus-visible { color: var(--text-primary); text-decoration-style: solid; }
+.sl-real-word { font-style: normal; color: var(--text-secondary); font-weight: 400; }
 .sl-mix { margin: 18px 0 14px; }
 .sl-mixbar { display: flex; gap: 2px; height: 18px; margin: 8px 0 6px; }
 .sl-seg { height: 100%; border-radius: 3px; }
