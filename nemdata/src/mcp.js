@@ -2873,6 +2873,14 @@ export function toolList() {
 }
 
 const ON_WORKERS = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+// The small files most answers read (what's on hand, the units, the version), asked for as soon as the data generation is known, beside the
+// tool's own files: a file takes about 0.3 seconds from the bucket the first time, and one after another they made an idle server slow.
+// read() and dataVersion() then find each in memory, or on its way (shared). A failure here is left for them to meet.
+const EARLY = ["status.json", "version.json", "index.json", "bids/units.json"];
+function askEarly(env, gen, ctx, files) {
+  const all = Promise.all(files.map((k) => remembered(`${gen || "0"}:${k}`, IN_MEMORY[k], () => fetchDoc(env, k, { gen, ctx })).catch(() => null)));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(all);
+}
 async function callTool(env, name, args, now, ctx, note = {}) {
   const started = Date.now();
   const timing = { metadata: 0, storage: 0, cache: "miss" };
@@ -2908,6 +2916,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   if (ON_WORKERS) console.log(`tool ${name}`);
   const seen = [];
   seen.t = timing; seen.gen = gen; seen.ctx = ctx; seen.now = now; seen.first = new Set();
+  askEarly(env, gen, ctx, name === "model_2050" ? ["version.json"] : EARLY);   // the model reads no data files
   let result, ttl = 300;
   try {
     const out = await t.run(env, args || {}, seen, now);
