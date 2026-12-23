@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -38,9 +38,11 @@ CHANGELOG = [
     ("2026-12-23", "1.13.0", "Added /data/live/notices/<date>.json: AEMO's market notices made that day, in its own words, a few minutes after each, from 22 December 2026."),
     ("2026-12-23", "1.14.0", "Added /data/live/limits/<date>.json: the network and system limits binding in each 5 minutes, a few minutes after each interval, from 22 December 2026 and for the last 31 days; and /data/constraints/words.json, AEMO's words for each constraint."),
     ("2026-12-23", "1.15.0", "Added /data/rebids/unit/<unit>/<date>.json and /data/rebids/region/<region>/<date>.json: every offer and rebid lodged for a trading day, with when it was lodged, the company's stated reason, the band prices and what it changed, from the trading day of 22 December 2026; and /data/rebids/index.json, the trading days on hand."),
+    ("2026-12-23", "1.16.0", "Added /data/live/forecast/<region>.json: AEMO's newest forecast of a region's price, demand, net imports, wind and solar farm output for every half hour of the next 16 to 40 hours."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
+HALF_HOURLY = "Every half hour"
 REBIDS = "Daily, by about 7 am NEM time"
 EACH_DAY = "Daily, by about 5:30 am NEM time"
 MONTHLY = "Monthly, after AEMO publishes the month (usually 2 to 6 weeks after it ends)"
@@ -90,6 +92,8 @@ FILES = [
      "notices: id, created, type, type_words, reference, text; label, updated_at", "22 December 2026", LIVE, "50 KB", True),
     ("Live", "/data/live/limits/<date>.json", "/data/live/limits/2026-12-23.json", "The network and system limits binding in each 5 minutes, a few minutes after. The last 31 days.",
      "constraints: [id, description, limit type, reason]; intervals: per 5-minute interval, [index in constraints, marginal value, limit, dispatched, violated by]; null where not on hand", "22 December 2026", LIVE, "300 KB", True),
+    ("Live", "/data/live/forecast/<region>.json", "/data/live/forecast/sa.json", "AEMO's newest forecast of a region's price and demand, every half hour for the next 16 to 40 hours.",
+     "made_at; interval_ends (the end of each half hour); price ($/MWh); demand, net_imports, wind, solar (MW); label, updated_at", "The newest only", HALF_HOURLY, "5 KB", True),
     ("Live", "/data/live/status.json", "/data/live/status.json", "When the live figures were last read from AEMO.",
      "checked_at, paused, refusals, last_refusal, kept, filled", "18 December 2026", LIVE, "1 KB", True),
     ("Live", "/data/live/units.json", "/data/live/units.json", "The units in the live figures, with each one's fuel.",

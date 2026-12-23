@@ -40,6 +40,7 @@ import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
+import { FORECAST_FILE, forecastDoc } from "./forecast.js";
 import { RECENT_FILE, recentDoc } from "./recent.js";
 import { LIVE_FILE, liveDoc, newestMix } from "./today.js";
 import { cachePolicy, edgeKey, generation } from "./cache.js";
@@ -116,8 +117,8 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
     "Content-Type": TYPES[key.slice(key.lastIndexOf(".") + 1)],
     "Content-Security-Policy": "default-src 'none'; sandbox",
   };
-  if (LIVE_FILE.test(key) || RECENT_FILE.test(key)) {  // today's figures, and the last month's as they were first read (src/today.js, src/recent.js): never kept
-    const doc = await (LIVE_FILE.test(key) ? liveDoc : recentDoc)(env, key);
+  if (LIVE_FILE.test(key) || RECENT_FILE.test(key) || FORECAST_FILE.test(key)) {  // today's figures, the last month's as they were first read, and AEMO's forecast (src/today.js, src/recent.js, src/forecast.js): never kept
+    const doc = await (LIVE_FILE.test(key) ? liveDoc : FORECAST_FILE.test(key) ? forecastDoc : recentDoc)(env, key);
     if (!doc) return plain(404, "Not found\n", crossSite(request));
     return new Response(head ? null : JSON.stringify(doc) + "\n", { status: 200, headers: { ...fixed, ...crossSite(request), "Cache-Control": "no-store" } });
   }
