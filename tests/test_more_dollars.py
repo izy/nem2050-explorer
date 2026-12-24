@@ -115,7 +115,7 @@ out.year = await call(T, { region: "sa" }); out.calendar = await call(T, { regio
 out.month = await call(T, { detail: "month" }); out.last = await call(T, { detail: "month", page: 6 });
 out.prices = await call("prices", { region: "sa", from: "2025-07", to: "2026-06", detail: "monthly" });
 out.err = [];
-for (const a of [{ region: "wa" }, { from: "2025" }, { from: "2026-02", to: "2026-01" }, { to: "2009-05" }, { from: "2027-01" }, { detail: "month", page: 7 }]) out.err.push((await call(T, a)).error);
+for (const a of [{ region: "wa" }, { from: "2025-13" }, { from: "2026-02", to: "2026-01" }, { to: "2009-05" }, { from: "2027-01" }, { detail: "month", page: 7 }]) out.err.push((await call(T, a)).error);
 delete objects["dollars/cpi.json"];
 out.none = (await call(T, {})).error;
 process.stdout.write(JSON.stringify(out));

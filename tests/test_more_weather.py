@@ -171,7 +171,7 @@ out.daily = await call({ region: "sa", from: "2026-12-19", to: "2026-12-22", det
 out.heat = await call({ region: "sa", from: "2026-12", detail: "by_temperature" }); out.wide = await call({ region: "sa,vic", from: "2026-12", detail: "by_temperature", step: 20 });
 const held = objects["weather/sa/2026.json"]; objects["weather/sa/2026.json"] = { ...held, place: undefined }; out.earlier = await call({ region: "sa", from: "2026-12-20", detail: "daily" }); objects["weather/sa/2026.json"] = held;
 out.err = [];
-for (const a of [{}, { region: "wa", from: "2026-12" }, { from: "2009-01", to: "2009-06" }, { from: "2026-12-23" }, { from: "2026", detail: "daily" }, { from: "2026-12", step: 5 }, { from: "2026-12", detail: "by_temperature", step: 0 }, { from: "2010-01", to: "2026-12", detail: "by_temperature" }, { from: "2026-12", page: 40 }, { from: "2026-12", detail: "by_temperature", page: 2 }]) out.err.push((await call(a)).error);
+for (const a of [{}, { region: "wa", from: "2026-12" }, { from: "2009-01", to: "2009-06" }, { from: "2026-12-23" }, { from: "2026-13", detail: "daily" }, { from: "2026-12", step: 5 }, { from: "2026-12", detail: "by_temperature", step: 0 }, { from: "2010-01", to: "2026-12", detail: "by_temperature" }, { from: "2026-12", page: 40 }, { from: "2026-12", detail: "by_temperature", page: 2 }]) out.err.push((await call(a)).error);
 process.stdout.write(JSON.stringify(out));
 """
 
