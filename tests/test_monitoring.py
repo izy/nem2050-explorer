@@ -269,7 +269,10 @@ class Monitor(unittest.TestCase):
             self.emails.append((state, alert["kind"], issue["number"] if issue else None))
             return (True, "email sent") if self.email_ok else (False, "email not sent: HTTP 502")
         self.m.email = email
-        self.env = {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "izy/nem2050-explorer"}
+        self.told = []
+        self.m.identity_token = lambda audience: "id"
+        self.m.tell = lambda endpoint, body, token: self.told.append((endpoint, body)) or {"noted": True}
+        self.env = {"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "izy/nem2050-explorer", "GITHUB_REF": "refs/heads/main"}
 
     def run_once(self, *args):
         import os
@@ -380,6 +383,23 @@ class Monitor(unittest.TestCase):
     def test_a_check_that_cant_be_made_fails_the_run(self):
         self.alerts = None
         self.assertEqual(self.run_once(), 1)
+
+    def test_each_finished_check_tells_the_data_site(self):
+        want = [("https://nemdata.gencost2050.au/health/alert-email", {"state": "ran"})]
+        self.assertEqual((self.run_once(), self.told), (0, want))
+        self.told.clear()
+        self.alerts = None
+        self.assertEqual((self.run_once(), self.told), (1, want), "even with a check it couldn't make")
+        self.told.clear()
+        self.run_once("--test", "mcp")
+        self.assertEqual(self.told, [], "a test isn't a check")
+
+        def fails(*a):
+            raise OSError("no answer")
+        self.m.tell, self.alerts = fails, []
+        self.assertEqual(self.run_once(), 0, "not being able to say so never fails the run")
+        self.env["GITHUB_REF"] = "refs/heads/other"
+        self.assertEqual(self.run_once(), 0)
 
 
 if __name__ == "__main__":

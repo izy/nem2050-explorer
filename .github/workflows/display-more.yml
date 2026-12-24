@@ -2,7 +2,8 @@
 # write only its own folders of the public bucket (its PREFIX), so a run can't touch the files the site already serves.
 # By hand, with the module's name and words; `daily` runs every module that keeps itself up to date, one after another, and
 # is started each morning after aemo-daily by the explorer's timer. Work that is long is split over up to 12 jobs (shards).
-# The keys are in the aemo-data environment, which only main may use; `ref` says which branch's code runs (dev or main). The
+# The keys are in the aemo-data environment, which only main may use; `ref` says which branch's code runs (dev or main).
+# The dev branch's code may write the live files only in a folder the live site doesn't have yet (scripts/display_guard.py). The
 # log shows counts, months and sizes, never AEMO's figures, because this repository is public.
 name: display-more
 
@@ -58,6 +59,25 @@ jobs:
           [[ "$TARGET" == live || "$TARGET" == dev ]] || { echo "target: live or dev"; exit 1; }
           [[ "$REF" == main || "$REF" == dev ]] || { echo "ref: main or dev"; exit 1; }
           echo "shards=$(python3 -c "import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))" "$SHARDS")" >> "$GITHUB_OUTPUT"
+
+      # The live files are written by main's code; the dev branch's only for a new folder (scripts/display_guard.py).
+      - uses: actions/checkout@v4
+        if: inputs.target == 'live' && inputs.ref == 'dev'
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.target == 'live' && inputs.ref == 'dev'
+        with:
+          ref: dev
+          path: dev-code
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: The dev branch's code may write only new folders of the live files
+        if: inputs.target == 'live' && inputs.ref == 'dev'
+        env:
+          MODULE: ${{ inputs.module }}
+        run: python3 -I scripts/display_guard.py "$MODULE" dev-code
 
   build:
     needs: plan

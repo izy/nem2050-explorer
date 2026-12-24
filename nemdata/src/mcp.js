@@ -2980,7 +2980,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   const edge = typeof caches !== "undefined" ? caches.default : null;
   // The data generation changes whenever a build writes files, so a rebuilt or corrected answer is never served old.
   // The server's version too, so a new release never answers from the old code's copies.
-  const key = `${SITE_URL}/mcp-answers/${ANSWER_CACHE}-${SERVER.version}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
+  // Under the site's own address, so the development site (same zone, same cache) never shares an answer with production.
+  const key = `${edgeOrigin(env)}/mcp-answers/${ANSWER_CACHE}-${SERVER.version}-${encodeURIComponent(gen)}/${name}?a=${encodeURIComponent(canonical(args || {}))}`;
   if (edge) {
     const c0 = Date.now();
     const kept = await edge.match(key);

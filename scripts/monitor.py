@@ -11,7 +11,8 @@ repository owner; the issue is commented on and closed when the alert clears, an
 The issue is the record. Each alert, and each clearing, is also sent as its own email ("ALERT: gencost2050.au: ..." or
 "Cleared: ...") from alerts@gencost2050.au, through the data site (nemdata/src/alertmail.js), which checks GitHub's signed
 identity token for this run before sending; no stored secret. If the email can't be sent the issue says so. If this script
-itself breaks, the run fails, which emails too.
+itself breaks, the run fails, which emails too. Each finished check tells the data site it ran; if those stop coming, the data
+site emails by itself (outsideCheck in alertmail.js).
 
 Every request carries the X-Nemdata-Test header and a nemdata- user agent, so the usage page counts it as ours.
 
@@ -38,7 +39,7 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"]
 CHECK_HOURS = 36
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
@@ -54,6 +55,7 @@ TITLES = {
     "cut_off": "Cloudflare cut off answers or timer runs on the data site",
     "live_data": "The data site's live readings have stopped or are out of date",
     "data_check": "The automatic check of the data site's files found something",
+    "outside_check": "The outside check has stopped",
 }
 
 
@@ -255,10 +257,10 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
         broken.append(f"The data site's automatic check couldn't be read: {bad}")
     if found:
         firing.append(found)
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check"):
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"):
         if kind in t and not any(a["kind"] == kind for a in firing):
             firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": {"daily_update": f"https://github.com/{repo}/actions/workflows/aemo-daily.yml",
-                                                     "data_check": f"{DATA}/publish#checks"}.get(kind, f"{DATA}/admin/usage")})
+                                                     "data_check": f"{DATA}/publish#checks", "outside_check": f"https://github.com/{repo}/actions/workflows/monitor.yml"}.get(kind, f"{DATA}/admin/usage")})
     return firing, broken
 
 
@@ -270,6 +272,30 @@ def identity_token(audience: str) -> str | None:
     req = urllib.request.Request(f"{url}&audience={urllib.parse.quote(audience, safe='')}", headers={"Authorization": f"bearer {tok}", "User-Agent": HEADERS["User-Agent"]})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())["value"]
+
+
+def tell(endpoint: str, body: dict, token: str) -> dict:
+    """POST to the data site as this run, with GitHub's identity token."""
+    req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="POST",
+                                 headers={**HEADERS, "Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def ran() -> bool:
+    """Tell the data site this check has finished: if these stop coming, it emails by itself. Never fails the run."""
+    base = {"refs/heads/main": DATA, "refs/heads/dev": DEV_DATA}.get(os.environ.get("GITHUB_REF", ""))
+    if not base:
+        return False
+    endpoint = f"{base}/health/alert-email"
+    try:
+        token = identity_token(endpoint)
+        if not token:
+            raise RuntimeError("no identity token for this run")
+        return tell(endpoint, {"state": "ran"}, token).get("noted") is True
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::the data site wasn't told this check ran: {e}", flush=True)
+        return False
 
 
 def email(state: str, alert: dict, issue: dict | None, post=None) -> tuple[bool, str]:
@@ -287,10 +313,7 @@ def email(state: str, alert: dict, issue: dict | None, post=None) -> tuple[bool,
         token = identity_token(endpoint)
         if not token:
             return False, "no email: no identity token for this run"
-        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="POST",
-                                     headers={**HEADERS, "Content-Type": "application/json", "Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return True, f"email sent: {json.loads(r.read()).get('subject')}"
+        return True, f"email sent: {tell(endpoint, body, token).get('subject')}"
     except urllib.error.HTTPError as e:
         return False, f"email not sent: HTTP {e.code} {e.read()[:200].decode(errors='replace')}"
     except Exception as e:  # noqa: BLE001
@@ -346,6 +369,7 @@ def main(argv=None) -> int:
         print("all clear", flush=True)
     for b in broken:
         print(f"::error::{b}", flush=True)
+    ran()
     return 1 if broken else 0
 
 
