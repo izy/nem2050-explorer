@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect your AI agent · NEM 2050 explorer</title>
+<!-- shared meta: written by scripts/shared_chrome.py; edit it there -->
+<meta name="description" content="Ask Claude, ChatGPT or Grok about Australia's power market in plain English, and get answers from AEMO's own records. Free, with no sign-up.">
+<meta property="og:site_name" content="NEM 2050 explorer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Connect your AI agent · NEM 2050 explorer">
+<meta property="og:description" content="Ask Claude, ChatGPT or Grok about Australia's power market in plain English, and get answers from AEMO's own records. Free, with no sign-up.">
+<meta property="og:url" content="https://nemdata.gencost2050.au/connect">
+<meta property="og:image" content="https://nemdata.gencost2050.au/data/img/day/latest.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Output by fuel across the NEM on the latest complete day, from AEMO's records">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /shared meta -->
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<script src="/assets/nav.js" defer></script>
+<script src="/assets/chrome.js" defer></script>
+<script src="/assets/connect.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<!-- shared header: written by scripts/shared_chrome.py; edit it there -->
+<header class="site-header">
+  <div class="wrap topbar">
+    <a class="brand" href="https://gencost2050.au/">NEM 2050 explorer</a>
+    <div class="nav-block">
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 20 14" width="20" height="14" aria-hidden="true"><path d="M0 1h20M0 7h20M0 13h20" stroke="currentColor" stroke-width="2"/></svg><span>Menu</span></button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <ul>
+          <li><a href="https://gencost2050.au/">The 2050 answer</a></li>
+          <li><a href="https://gencost2050.au/sliders.html">Try it</a></li>
+          <li><a href="https://gencost2050.au/reality-check.html">Against the real world</a></li>
+          <li><a href="https://nemdata.gencost2050.au/">Today's grid</a></li>
+          <li><a href="https://nemdata.gencost2050.au/chart">Make a chart</a></li>
+          <li><a href="https://nemdata.gencost2050.au/developers" aria-current="page">Data for developers</a></li>
+          <li><a href="https://gencost2050.au/#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <nav class="grid-nav" aria-label="Today's grid">
+    <ul class="wrap">
+        <li><a href="/">Right now</a></li>
+        <li><a href="/prices">Prices</a></li>
+        <li><a href="/links">Power flows</a></li>
+        <li><a href="/bids">Bids</a></li>
+        <li><a href="/record">What's built</a></li>
+    </ul>
+  </nav>
+</header>
+<!-- /shared header -->
+<main class="wrap">
+  <section class="devpage connect">
+    <h1>Connect your AI agent to Australia's power grid</h1>
+    <p class="lead now-lead">Ask Claude, ChatGPT or Grok about Australia's power market in plain English, and get answers from AEMO's own records. Free, with no sign-up.</p>
+
+    <div class="cstep">
+      <p class="cnum">1</p>
+      <div>
+        <h2>Add it to your app</h2>
+        <div class="tabs capps" role="tablist" aria-label="Your app"><button type="button" role="tab" id="tab-claude" aria-controls="app-claude" aria-selected="true" data-app="claude">Claude</button><button type="button" role="tab" id="tab-chatgpt" aria-controls="app-chatgpt" aria-selected="false" data-app="chatgpt">ChatGPT</button><button type="button" role="tab" id="tab-grok" aria-controls="app-grok" aria-selected="false" data-app="grok">Grok</button><button type="button" role="tab" id="tab-grokbot" aria-controls="app-grokbot" aria-selected="false" data-app="grokbot">Grok Bot</button><button type="button" role="tab" id="tab-other" aria-controls="app-other" aria-selected="false" data-app="other">Another app</button></div>
+        <div class="cpanel" role="tabpanel" id="app-claude" aria-labelledby="tab-claude" data-panel="claude">
+          <p><a class="btn btn-main" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=NEM%20data&amp;connectorUrl=https%3A%2F%2Fnemdata.gencost2050.au%2Fmcp">Add to Claude</a></p>
+          <p>Claude opens with our name and address filled in. Check them, then press <b>Continue</b> and <b>Add</b>.</p>
+          <details><summary>Or add it by hand</summary><p>In Claude, open <b>Plugins</b>, press <b>Add</b>, then <b>Add custom connector</b>. Call it <b>NEM data</b> and paste this address:</p><div class="mcpaddr"><code>https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" data-copy="https://nemdata.gencost2050.au/mcp" hidden>Copy</button></div></details>
+        </div>
+        <div class="cpanel" role="tabpanel" id="app-chatgpt" aria-labelledby="tab-chatgpt" data-panel="chatgpt" hidden>
+          <ol><li>Copy this address:<div class="mcpaddr"><code>https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" data-copy="https://nemdata.gencost2050.au/mcp" hidden>Copy</button></div></li><li>On a computer, open <a href="https://chatgpt.com/plugins">ChatGPT's Plugins page</a>. Press the plus button, then <b>Add custom MCP server</b>.</li><li>Call it <b>NEM data</b>, paste the address, and choose no authentication.</li><li>Tick the box to continue, press <b>Create as a plugin</b>, then install it.</li></ol>
+          <p class="muted">If you don't see <b>Add custom MCP server</b>, your ChatGPT plan doesn't include it.</p>
+        </div>
+        <div class="cpanel" role="tabpanel" id="app-grok" aria-labelledby="tab-grok" data-panel="grok" hidden>
+          <ol><li>Copy this address:<div class="mcpaddr"><code>https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" data-copy="https://nemdata.gencost2050.au/mcp" hidden>Copy</button></div></li><li>Open <a href="https://grok.com/connectors">Grok's connectors page</a>, press <b>Custom</b>, then <b>Add a custom connector</b>.</li><li>Call it <b>NEM data</b>, paste the address as the <b>Server URL</b>, and press <b>Add MCP</b>.</li></ol>
+        </div>
+        <div class="cpanel" role="tabpanel" id="app-grokbot" aria-labelledby="tab-grokbot" data-panel="grokbot" hidden>
+          <p>Send Grok Bot this message, then press <b>Confirm</b> when it asks:</p>
+          <ul class="cask"><li><span>Add a custom MCP server called NEM data: https://nemdata.gencost2050.au/mcp (no sign-in needed). Then use it to tell me what grid data it has, and how far back it goes.</span><button type="button" class="ask-copy" data-copy="Add a custom MCP server called NEM data: https://nemdata.gencost2050.au/mcp (no sign-in needed). Then use it to tell me what grid data it has, and how far back it goes." aria-label="Copy this message" hidden>Copy</button></li></ul>
+        </div>
+        <div class="cpanel" role="tabpanel" id="app-other" aria-labelledby="tab-other" data-panel="other" hidden>
+          <p>Any app that takes a remote MCP server uses this address, with no sign-in or key:</p><div class="mcpaddr"><code>https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" data-copy="https://nemdata.gencost2050.au/mcp" hidden>Copy</button></div>
+          <p class="muted"><a href="/developers#mcp">For developers: every tool and the limits</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="cstep">
+      <p class="cnum">2</p>
+      <div>
+        <h2>Check it worked</h2>
+        <p>Start a new chat and ask this. Begin with <b>Use NEM data</b>, or your app may search the web instead.</p>
+        <ul class="cask one"><li><span><b>Use NEM data:</b> what grid data do you have, and how far back does it go?</span><button type="button" class="ask-copy" data-copy="Use NEM data: what grid data do you have, and how far back does it go?" aria-label="Copy this question" hidden>Copy</button></li></ul>
+        <p class="muted">It should say its prices go back to July 2009. Your app may ask you to allow it first.</p>
+      </div>
+    </div>
+
+    <div class="cstep">
+      <p class="cnum">3</p>
+      <div>
+        <h2>Ask your question</h2>
+        <div class="cex">
+          <p class="cyou">Use NEM data: what happened to South Australia's power price as its renewables share grew?</p>
+          <div class="cans">
+            <p class="kicker">What you get back</p>
+            <p>Renewables grew from 48% of the state's generation in 2016-17 to 81% in 2025-26. The average price didn't follow a straight line: $167 per MWh at the start, $67 in 2020-21, $172 in 2022-23 and $109 in 2025-26.</p>
+            <svg class="ex" viewBox="0 0 560 400" role="img" aria-label="South Australia, 2016-17 to 2025-26. Renewables went from 48% to 81% of generation. The average price in today's dollars was $167 per MWh in 2016-17, $67 in 2020-21, $172 in 2022-23 and $109 in 2025-26."><text class="t" x="5" y="16">Renewables, share of generation</text><rect class="g" x="5" y="103.1" width="46" height="62.9"/><text class="v" x="28" y="95.1">48%</text><rect class="g" x="61" y="104.0" width="46" height="62.0"/><rect class="g" x="117" y="98.7" width="46" height="67.3"/><rect class="g" x="173" y="93.3" width="46" height="72.7"/><rect class="g" x="229" y="85.8" width="46" height="80.2"/><text class="v" x="252" y="77.8">62%</text><rect class="g" x="285" y="76.2" width="46" height="89.8"/><rect class="g" x="341" y="70.6" width="46" height="95.4"/><text class="v" x="364" y="62.6">73%</text><rect class="g" x="397" y="68.8" width="46" height="97.2"/><rect class="g" x="453" y="65.1" width="46" height="100.9"/><rect class="g" x="509" y="60.2" width="46" height="105.8"/><text class="v" x="532" y="52.2">81%</text><line x1="0" x2="560" y1="166.5" y2="166.5"/><text class="t" x="5" y="206">Average price per MWh, in today's dollars</text><rect class="p" x="5" y="245.9" width="46" height="124.1"/><text class="v" x="28" y="237.9">$167</text><rect class="p" x="61" y="262.6" width="46" height="107.4"/><rect class="p" x="117" y="245.3" width="46" height="124.7"/><rect class="p" x="173" y="299.9" width="46" height="70.1"/><rect class="p" x="229" y="320.0" width="46" height="50.0"/><text class="v" x="252" y="312.0">$67</text><rect class="p" x="285" y="257.9" width="46" height="112.1"/><rect class="p" x="341" y="242.4" width="46" height="127.6"/><text class="v" x="364" y="234.4">$172</text><rect class="p" x="397" y="286.9" width="46" height="83.1"/><rect class="p" x="453" y="259.0" width="46" height="111.0"/><rect class="p" x="509" y="288.9" width="46" height="81.1"/><text class="v" x="532" y="280.9">$109</text><line x1="0" x2="560" y1="370.5" y2="370.5"/><text class="x start" x="2" y="392">2016-17</text><text class="x" x="140" y="392">2018-19</text><text class="x" x="252" y="392">2020-21</text><text class="x" x="364" y="392">2022-23</text><text class="x end" x="560" y="392">2025-26</text></svg>
+            <p>New South Wales and Queensland both averaged $180 in 2022-23, so that year's high prices weren't only in South Australia.</p>
+            <p class="muted">Wholesale prices before GST, weighted by demand, in today's dollars. They aren't household bills, and they show what happened, not why.</p>
+          </div>
+        </div>
+        <h3>More to try</h3>
+        <div class="cgroups"><div><p class="kicker">Prices</p><ul class="cask"><li><span><b>Use NEM data:</b> how do this year's prices in New South Wales compare with last year's?</span><button type="button" class="ask-copy" data-copy="Use NEM data: how do this year's prices in New South Wales compare with last year's?" aria-label="Copy this question" hidden>Copy</button></li><li><span><b>Use NEM data:</b> when was the price below zero in Victoria this week?</span><button type="button" class="ask-copy" data-copy="Use NEM data: when was the price below zero in Victoria this week?" aria-label="Copy this question" hidden>Copy</button></li></ul></div><div><p class="kicker">Batteries</p><ul class="cask"><li><span><b>Use NEM data:</b> what were batteries paid for their power this year, compared with 2024?</span><button type="button" class="ask-copy" data-copy="Use NEM data: what were batteries paid for their power this year, compared with 2024?" aria-label="Copy this question" hidden>Copy</button></li><li><span><b>Use NEM data:</b> which battery earned the most last month?</span><button type="button" class="ask-copy" data-copy="Use NEM data: which battery earned the most last month?" aria-label="Copy this question" hidden>Copy</button></li></ul></div><div><p class="kicker">Power stations</p><ul class="cask"><li><span><b>Use NEM data:</b> how much did Bayswater put out each day last month?</span><button type="button" class="ask-copy" data-copy="Use NEM data: how much did Bayswater put out each day last month?" aria-label="Copy this question" hidden>Copy</button></li><li><span><b>Use NEM data:</b> what was running in Queensland at 6 pm yesterday?</span><button type="button" class="ask-copy" data-copy="Use NEM data: what was running in Queensland at 6 pm yesterday?" aria-label="Copy this question" hidden>Copy</button></li></ul></div><div><p class="kicker">Who set the price</p><ul class="cask"><li><span><b>Use NEM data:</b> who set the price in South Australia at 6 pm yesterday?</span><button type="button" class="ask-copy" data-copy="Use NEM data: who set the price in South Australia at 6 pm yesterday?" aria-label="Copy this question" hidden>Copy</button></li><li><span><b>Use NEM data:</b> which companies changed their bids in Queensland yesterday, and what reasons did they give?</span><button type="button" class="ask-copy" data-copy="Use NEM data: which companies changed their bids in Queensland yesterday, and what reasons did they give?" aria-label="Copy this question" hidden>Copy</button></li></ul></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- shared footer: written by scripts/shared_chrome.py; edit it there -->
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Spotted a mistake? Email <a href="mailto:corrections@gencost2050.au">corrections@gencost2050.au</a>. Past fixes: <a href="https://nemdata.gencost2050.au/corrections">Corrections</a>.</p>
+    <p class="updated" id="updated" data-src="/data/status.json" data-audit="/data/audit/latest.json"></p>
+    <p>Independent project; not affiliated with or endorsed by CSIRO or AEMO. CSIRO material under CC BY 4.0; AEMO material under AEMO's copyright permissions.</p>
+    <p>This project's results, data and text are licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; its code under the <a href="https://github.com/izy/nem2050-explorer/blob/main/LICENSE">MIT licence</a>.</p>
+    <p><a href="https://gencost2050.au/#about">About</a> · <a href="https://github.com/izy/nem2050-explorer">The repository</a> · <a href="https://nemdata.gencost2050.au/publish">What the data site publishes</a></p>
+  </div>
+</footer>
+<!-- /shared footer -->
+</div>
+</body>
+</html>

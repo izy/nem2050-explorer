@@ -120,7 +120,7 @@ class Pages(unittest.TestCase):
         self.assertIn("X-Content-Type-Options: nosniff", headers)
         self.assertIn("script-src 'self';", headers, "scripts from this site only, none inline")
         pages = sorted(PUBLIC.rglob("*.html"))
-        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "chart.html", "corrections.html", "developers.html", "index.html", "links.html", "offers.html", "prices.html",
+        self.assertEqual([p.name for p in pages], ["404.html", "bids.html", "chart.html", "connect.html", "corrections.html", "developers.html", "index.html", "links.html", "offers.html", "prices.html",
                                                    "publish.html", "record.html", "setters.html", "stats.html"])
         for p in pages:
             html = p.read_text(encoding="utf-8")
@@ -132,9 +132,9 @@ class Pages(unittest.TestCase):
             scripts = re.findall(r"<script[^>]*>", html)
             own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
                    "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
-                   "developers.html": ["copy.js"], "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
+                   "developers.html": ["copy.js"], "connect.html": ["connect.js"], "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
             # Every page with a chart loads the "How to read this chart" helper before its own scripts.
-            shared = ["nav.js", "chrome.js"] + (["howto.js"] if own and p.name != "developers.html" else [])
+            shared = ["nav.js", "chrome.js"] + (["howto.js"] if own and p.name not in ("developers.html", "connect.html") else [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in shared + own], p.name)
             # Each chart has its note, closed, with a step the page fills with the chart's own figures.
             charts = len(re.findall(r'<svg id="[\w-]*chart"', html))
@@ -178,7 +178,7 @@ class Pages(unittest.TestCase):
                 'href="https://nemdata.gencost2050.au/"', 'href="https://nemdata.gencost2050.au/chart"', 'href="https://nemdata.gencost2050.au/developers"',
                 'href="https://gencost2050.au/#about"']
         labels = ["The 2050 answer", "Try it", "Against the real world", "Today's grid", "Make a chart", "Data for developers", "About"]
-        current = {"chart.html": "Make a chart", "developers.html": "Data for developers"}
+        current = {"chart.html": "Make a chart", "developers.html": "Data for developers", "connect.html": "Data for developers"}
         for p in sorted(PUBLIC.rglob("*.html")):
             html = p.read_text(encoding="utf-8")
             nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
@@ -602,8 +602,22 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         dev = (PUBLIC / "developers.html").read_text(encoding="utf-8")
         self.assertLess(dev.index('id="ai"'), dev.index('id="basics"'))
         self.assertIn('<code id="mcp-address">https://nemdata.gencost2050.au/mcp</code>', dev)
-        self.assertIn('href="/developers#ai"', (PUBLIC / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('href="/connect"', (PUBLIC / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('href="/connect"', dev)
         self.assertIn('id="mcp-copy" hidden>', dev, "shown only where the browser can copy")
+
+    def test_the_connect_page(self):
+        html = (PUBLIC / "connect.html").read_text(encoding="utf-8")
+        address = "https://nemdata.gencost2050.au/mcp"
+        self.assertIn("https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=NEM%20data&amp;connectorUrl=" + address.replace(":", "%3A").replace("/", "%2F") + '"', html)
+        apps = re.findall(r'data-app="(\w+)"', html)
+        self.assertEqual(apps, ["claude", "chatgpt", "grok", "grokbot", "other"])
+        self.assertEqual(re.findall(r'data-panel="(\w+)"', html), apps, "steps for each app")
+        self.assertEqual(html.count('data-panel=') - 1, len(re.findall(r'data-panel="\w+" hidden', html)), "one app's steps show at a time")
+        copies = re.findall(r'<button [^>]*data-copy="([^"]+)"([^>]*)>', html)
+        self.assertTrue(all(rest.endswith("hidden") for _, rest in copies), "shown only where the browser can copy")
+        for text, _ in copies:   # an app that isn't told to use the server may search the web instead
+            self.assertTrue(text == address or text.startswith("Use NEM data: ") or address in text, text)
 
     def test_bid_page_says_what_not_why(self):
         motive = re.compile(r"\b(gaming|withholding|withhold|manipulat\w*|goug\w*|strategic\w*|exploit\w*|collu\w*|rorts?|"
