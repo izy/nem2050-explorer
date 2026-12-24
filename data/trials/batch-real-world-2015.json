@@ -1,0 +1,49 @@
+{
+ "about": "Cases chosen for this batch",
+ "scenario": "Ren70",
+ "status": "solved and judged 24 December 2026 (pyomo-sem run 51440374404), by the batch-finish workflow",
+ "pass_test": {
+  "rule": "publish from the NUC answers alone, with the builders workflow as the independent check",
+  "nuc_answer": [
+   "model status Optimal, or stopped at its 30-minute limit and accepted by run_sem.py with HiPO's last gap under 1e-4",
+   "every hourly demand-supply balance row within 1 MW (run_sem.py's check on the answer)",
+   "the NUC base passes the same"
+  ],
+  "builders": "the builders workflow builds each case on Ren70 with both ports and finds the same LP; a case without that match is not published",
+  "publishing": "held results and the three biggest movers go for review first; everything else publishes as it passes; results data, generated labels and site.json merge on their own, hand-written words never (decision f)",
+  "input_checks": {
+   "record": "scripts/change_record.py (change-records workflow, explorer run 51440388076), stored in data/results/batch-real-world-2015/records",
+   "gate": "held if total cost moves against the expected direction by more than 1e-4, or the record does something the label doesn't say",
+   "mix": "fixed at trial batch 1's values (config/mix-thresholds.json)"
+  }
+ },
+ "nuc": {
+  "workflow": "pyomo-sem (ops)",
+  "run_id": "51440374404",
+  "runs": "pyomo-sem run 51440374404: model 26eef57, dispatched by the ops batch workflow (run 51440298611) with its standard settings",
+  "solver": "HiGHS HiPO, patched build of highs-build run 49424059150 (SHA-256 c38989cc829f61991f30eb295d759dae0de75c8ce0ee277f44dffef4e40ac3c3)",
+  "base_run_id": "50234097767",
+  "base": "Renewable 70% solve of pyomo-sem run 50234097767"
+ },
+ "builders": {
+  "workflow": "builders (explorer)",
+  "run": "51440389936",
+  "date": "24 December 2026",
+  "result": "the Pyomo and linopy ports build the same LP on Renewable 70% for each case listed (scripts/check_builders.py: every kind of difference 0)",
+  "matched": [
+   "C11:real_world_2015"
+  ]
+ },
+ "assumptions": [
+  {
+   "test": "C11",
+   "name": "The cost of transmission lines",
+   "low": null,
+   "high": null,
+   "extra": [
+    "real_world_2015"
+   ],
+   "nuc_sample": null
+  }
+ ]
+}
