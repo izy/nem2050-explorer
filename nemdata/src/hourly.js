@@ -29,7 +29,7 @@ async function lists(env, start, end) {
     ${arr(["via", "n"], `SELECT coalesce(replace(via, 'via ', ''), 'not named') AS via, COUNT(*) AS n FROM t WHERE who <> 'ours' AND route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ${NOT_CALLS} GROUP BY 1 ORDER BY n DESC LIMIT 8`)} AS agents,
     ${arr(["tool", "n"], `SELECT tool, COUNT(*) AS n FROM t WHERE who <> 'ours' AND route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ${NOT_CALLS} GROUP BY 1 ORDER BY n DESC, tool LIMIT 6`)} AS tools,
     ${arr(["question"], "SELECT question FROM t WHERE who <> 'ours' AND route = 'chart' AND changed = 0 ORDER BY ts LIMIT 25")} AS questions,
-    ${arr(["what", "n"], "SELECT coalesce(tool, path) || CASE WHEN outcome = 'tool_error' THEN ' (tool error)' ELSE ' (' || status || ')' END AS what, COUNT(*) AS n FROM t WHERE who <> 'ours' AND (status >= 500 OR status = 429 OR outcome = 'tool_error') GROUP BY 1 ORDER BY n DESC LIMIT 6")} AS wrong`)
+    ${arr(["what", "n"], "SELECT coalesce(tool, path) || CASE WHEN outcome = 'tool_error' THEN ' (tool error)' ELSE ' (' || status || ')' END AS what, COUNT(*) AS n FROM t WHERE who <> 'ours' AND (status >= 500 OR status = 429 OR outcome = 'tool_error') GROUP BY 1 ORDER BY n DESC, what LIMIT 6")} AS wrong`)
     .bind(start, end).first();
   return Object.fromEntries(Object.entries(row || {}).map(([k, v]) => [k, parse(v)]));
 }
