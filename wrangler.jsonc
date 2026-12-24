@@ -38,7 +38,7 @@
   "observability": {
     "enabled": true
   },
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   // The development site, dev.gencost2050.au (Worker nem2050-explorer-dev): Workers Builds deploys the dev branch
   // with `npx wrangler deploy --env dev`. No timers (it never starts workflows); every request goes through the
