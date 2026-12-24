@@ -87,8 +87,8 @@ class Settings(unittest.TestCase):
                          "the public bucket only")
 
     def test_live_panel_timer_and_processing_cap(self):
-        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *"]},
-                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own")
+        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 0-12,20-23 * * *"]},
+                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own; the usage email on the hour")
         self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 300})
 
     def test_rate_limit_for_the_data_route(self):
@@ -339,7 +339,7 @@ process.stdout.write(JSON.stringify([
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 34, "the thirty-four tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 35, "the thirty-five tools, a line each")
         for words in ("Changes that can break an older client", "hours_towards_to", "hours_VIC1_to_SA1", "the same rows as <code>power_flows</code>"):
             self.assertIn(words, dev, "renamed fields and changed shapes, for anyone with an older client")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")

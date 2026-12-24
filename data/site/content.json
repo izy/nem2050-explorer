@@ -32,7 +32,7 @@
           },
           "2015": {
             "case": "C11:real_world_2015",
-            "result": ""
+            "result": "data/results/batch-real-world-2015/results.json"
           },
           "2016": {
             "case": "C11:real_world_2016",

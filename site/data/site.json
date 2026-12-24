@@ -8227,7 +8227,7 @@
   "middle": "In a middle year's weather, the same swap takes $123.8 to $126.0.",
   "run": "data/results/batch-combined-net/results.json#C11/real_world_2011",
   "status": "worked_out",
-  "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. In 2019's, the cheapest at CSIRO's settings, the same swap takes $120.5 to $121.2.",
+  "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out 0.7% to 5.4% cheaper than 2011. In 2019's, the cheapest at CSIRO's settings, the same swap takes $120.5 to $121.2. The swap raises the cost in all 15 years, by $0.5 to $2.5 per MWh; the middle rise is $1.5.",
   "what": "The 70% grid's cost with seven assumptions that differ from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used and the dearest of the 15 years tested, 2011 to 2025, so it compares like for like with CSIRO's answer. In 2012's weather, the middle of the 15, the same swap takes $123.8 to $126.0. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
   "why": "Dearer transmission (+5.6% on its own) is almost entirely offset by paying for it at 4% a year (−2.9%) and by plants lasting as long as they actually do (−2.0%). Holding wind to its recent pace (+1.5%), gas power to its 2022 level (+0.8%) and output lost to network limits inside regions (+0.9%) push the cost up on their own. Together the changes interact, and move the cost by +1.7%, less than their separate effects add up to.",
   "years": {
@@ -8251,6 +8251,13 @@
     "case": "C11:real_world_2014",
     "change_pct": -4.94,
     "run": "data/results/batch-real-world-weather/results.json#C11/real_world_2014"
+   },
+   "2015": {
+    "average_cost": 125.168,
+    "before": 123.758,
+    "case": "C11:real_world_2015",
+    "change_pct": -1.752,
+    "run": "data/results/batch-real-world-2015/results.json#C11/real_world_2015"
    },
    "2016": {
     "average_cost": 127.656,
@@ -9182,7 +9189,7 @@
      },
      "2015": {
       "case": "C11:real_world_2015",
-      "result": ""
+      "result": "data/results/batch-real-world-2015/results.json"
      },
      "2016": {
       "case": "C11:real_world_2016",

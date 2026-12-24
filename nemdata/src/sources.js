@@ -20,6 +20,7 @@ const like = (col, pats) => pats.map((p) => `${col} LIKE ${quote(p)}`).join(" OR
 // The AI services, first match wins.
 export const SERVICES = [
   ["Grok Bot", like("r.user_agent", ["Cursor%GrokBot%", "Cursor/1.0.0%", "%GrokBot%"])],
+  ["Grok", like("r.user_agent", ["%grok-connectors%"])],
   ["Grok's sandbox", "(r.network LIKE 'Fastly%' OR r.network = 'Private Customer' OR r.asn = 394192 OR r.network LIKE 'SpaceX Services%') AND r.user_agent LIKE 'curl/%'"],
   ["Claude", `r.network LIKE 'Anthropic%' OR ${like("r.user_agent", ["%Claude-User%", "%ClaudeBot%", "%Claude-SearchBot%", "%anthropic%"])}`],
   ["ChatGPT", `r.network LIKE '%OpenAI%' OR ${like("r.user_agent", ["%ChatGPT%", "%OAI-SearchBot%", "%GPTBot%", "%openai%"])}`],

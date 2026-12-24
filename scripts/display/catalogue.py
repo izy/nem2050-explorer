@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -45,6 +45,7 @@ CHANGELOG = [
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
     ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
+    ("2026-12-30", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -151,6 +152,9 @@ FILES = [
     ("Prices", "/data/frequency/<region>/<month>.json", "/data/frequency/sa/2026-11.json", "The prices of the ten frequency services, every 5 minutes of a month.",
      "prices (service: $/MW for an hour of the service, a figure each 5 minutes from first_interval_ending)", "July 2009", MORNING, "500 KB", True),
     ("Prices", "/data/frequency/<region>/<year>.json", "/data/frequency/sa/2026.json", "The same by day.", "dates; average, highest and held (5-minute prices on hand), by service", "July 2009", MORNING, "70 KB", True),
+    ("Each unit's output", "/data/services/<year>.json", "/data/services/2026.json", "What each unit was enabled for in each of the ten frequency services, and about what it earned, by month.",
+     "units: region, station, company, fuel, type, mw (average MW enabled) and paid ($) by service, one figure a month; months; days; estimates, before each company's share of the costs", "July 2009 (the 1 second services' earnings from August 2024)", MORNING, "180 KB", True),
+    ("Each unit's output", "/data/services/days/<region>/<year>.json", "/data/services/days/sa/2026.json", "Each unit's estimated earnings from the frequency services, by day.", "dates; units: $ a day, all ten services together", "July 2009", MORNING, "40 KB", True),
     # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
     ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's record highs and lows, with when each was set and the one before it; the NSW file also has the whole NEM's.",
      "to; years; records (value, date, time, since, to, previous, broken by year); steps (each time a single-interval record was broken); in nsw.json, nem and nem_steps", "July 2009", MORNING, "35 KB", True),
