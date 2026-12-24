@@ -51,6 +51,7 @@ import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
 import { ALERT_EMAIL_PATH, outsideCheck, serveAlertEmail } from "./alertmail.js";
+import { HOURLY_CRON, hourly } from "./hourly.js";
 import { cutOffs } from "./cutoff.js";
 
 export const TYPES = {
@@ -305,6 +306,11 @@ export default {
       ctx.waitUntil(collect(env, event.scheduledTime).catch((e) => cronFailed(env, "collect", e, event.scheduledTime)));
       return;
     }
+    // The hourly usage email (src/hourly.js), on the hour.
+    if (event.cron === HOURLY_CRON) {
+      ctx.waitUntil(hourly(env, event.scheduledTime).catch((e) => cronFailed(env, "hourly_usage", e, event.scheduledTime)));
+      return;
+    }
     const t = new Date(event.scheduledTime + 10 * 3600e3);
     // Every run also emails if the outside check has gone quiet: the alerts' own alert (src/alertmail.js outsideCheck).
     const jobs = [["tick", () => tick(env, event.scheduledTime)], ["outside_check", () => outsideCheck(env, event.scheduledTime)]];
@@ -340,7 +346,7 @@ async function handle(request, env, ctx, started) {
   let res;
   if (route === "health") res = await health(request, env, pathname);
   else if (route === "alerts") res = await serveAlerts(request, env);
-  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev });
+  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, hourly });
   else if (route === "data") res = await serveData(request, env, pathname, ctx, started, note);
   else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
   else if (route === "chart") res = await chartRecord(request, env, note);
