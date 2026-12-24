@@ -253,6 +253,7 @@ h2.big { font-size: var(--fs-section); font-weight: 600; line-height: 1.15; marg
 .mcpaddr { display: flex; margin: 16px 0; }
 .mcpaddr code { flex: 1 1 auto; min-width: 0; padding: 11px 13px; border: 1px solid var(--control); background: var(--surface-0); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .mcpaddr .btn { flex: 0 0 auto; padding: 8px 16px; min-width: 88px; justify-content: center; }
+.mcpbox .mcpgo { margin: 0 0 16px; }
 .mcpask { list-style: none; margin: 0; padding: 0; }
 .mcpask li { border-left: 3px solid var(--brand); padding: 1px 0 1px 14px; margin: 0 0 14px; line-height: 1.5; }
 .mcpask li:last-child { margin-bottom: 0; }
