@@ -39,7 +39,7 @@ MENU = [("The 2050 answer", f"{MAIN}/", {("main", "index.html")}),
         ("Today's grid", f"{DATA}/", {("data", p) for p in ("index.html", "prices.html", "setters.html", "links.html", "bids.html",
                                                             "stats.html", "offers.html", "record.html", "publish.html", "corrections.html", "404.html")}),
         ("Make a chart", f"{DATA}/chart", {("data", "chart.html")}),
-        ("Data for developers", f"{DATA}/developers", {("data", "developers.html")}),
+        ("Data for developers", f"{DATA}/developers", {("data", "developers.html"), ("data", "connect.html")}),
         ("About", f"{MAIN}/#about", set())]
 # Today's grid, on nemdata's pages.
 GRID = [("Right now", "/", {"index.html"}), ("Prices", "/prices", {"prices.html", "setters.html"}), ("Power flows", "/links", {"links.html"}),
@@ -65,6 +65,7 @@ PAGES = {
     ("main", "reality-check.html"): ("How CSIRO's assumptions compare with the real world", "For each assumption the site tests: what CSIRO assumed, what has actually happened, and whether the two line up, with sources.", MAIN_IMAGE, MAIN_ALT),
     ("main", "404.html"): ("Page not found", "What could Australia's main power grid cost in 2050, and how much does the answer depend on assumptions?", MAIN_IMAGE, MAIN_ALT),
     ("data", "chart.html"): ("Make a chart", "Make your own chart of Australia's main grid: prices, demand, output by fuel, who set the price and what's built, from AEMO's records.", DAY_IMAGE, DAY_ALT),
+    ("data", "connect.html"): ("Connect your AI agent", "Ask Claude, ChatGPT or Grok about Australia's power market in plain English, and get answers from AEMO's own records. Free, with no sign-up.", DAY_IMAGE, DAY_ALT),
     ("data", "developers.html"): ("Data for developers", "Ready-made files of AEMO's figures for Australia's main grid, and an MCP server for AI agents: what each holds and how to use it.", DAY_IMAGE, DAY_ALT),
     ("data", "corrections.html"): ("Corrections", "Fixes to figures the data site has published, newest first.", DAY_IMAGE, DAY_ALT),
     ("data", "404.html"): ("Page not found", "Today's grid: prices, power flows, bids and what's being built on Australia's main grid, from AEMO's records.", DAY_IMAGE, DAY_ALT),
