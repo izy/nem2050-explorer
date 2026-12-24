@@ -463,7 +463,7 @@ class Mcp(unittest.TestCase):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_revenue", "emissions", "power_flows", "interconnector_flows", "search", "unit_bids",
                                                        "unit_output", "frequency_prices", "network_limits", "price_forecast", "market_notices", "rebids", "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built",
-                                                       "records", "price_spike_detail", "emissions_of_power_used", "curtailment", "fuel_types", "batteries", "bid_changes", "model_2050", "prices_in_todays_dollars", "projects_and_closures", "temperature", "forecast_record"])
+                                                       "records", "price_spike_detail", "emissions_of_power_used", "curtailment", "fuel_types", "batteries", "bid_changes", "model_2050", "prices_in_todays_dollars", "projects_and_closures", "temperature", "forecast_record", "frequency_earnings"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
