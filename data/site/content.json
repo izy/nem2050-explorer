@@ -22,9 +22,57 @@
             "case": "C11:real_world_2012",
             "result": "data/results/batch-review-fixes/results.json"
           },
+          "2013": {
+            "case": "C11:real_world_2013",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2014": {
+            "case": "C11:real_world_2014",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2015": {
+            "case": "C11:real_world_2015",
+            "result": "data/results/batch-real-world-2015/results.json"
+          },
+          "2016": {
+            "case": "C11:real_world_2016",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2017": {
+            "case": "C11:real_world_2017",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2018": {
+            "case": "C11:real_world_2018",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
           "2019": {
             "case": "C11:real_world_2019",
             "result": "data/results/batch-review-fixes/results.json"
+          },
+          "2020": {
+            "case": "C11:real_world_2020",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2021": {
+            "case": "C11:real_world_2021",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2022": {
+            "case": "C11:real_world_2022",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2023": {
+            "case": "C11:real_world_2023",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2024": {
+            "case": "C11:real_world_2024",
+            "result": "data/results/batch-real-world-weather/results.json"
+          },
+          "2025": {
+            "case": "C11:real_world_2025",
+            "result": "data/results/batch-real-world-weather/results.json"
           }
         },
         "what": "The 70% grid's cost with seven assumptions that differ from the real-world record set to real-world figures, all together, in 2-hour time steps, with everything else at CSIRO's settings and no nuclear. The first figure is in 2011's weather, the year CSIRO used and the dearest of the 15 years tested, 2011 to 2025, so it compares like for like with CSIRO's answer. In 2012's weather, the middle of the 15, the same swap takes {before} to {after}. Some are choices as well as records: paying for transmission at 4% a year, and holding wind and gas at recent levels to 2050. The grid's own 5-minute steps are beyond the computer we solve on; hourly steps on their own add 0.5%.",
@@ -40,7 +88,8 @@
           "Wind and solar farms losing output to network limits inside regions, as recorded in 2024"
         ],
         "weather": "Another year's weather lowers the cost. On its own, every other year tested, 2012 to 2025, comes out {weather_low} to {weather_high} cheaper than 2011.",
-        "years_words": "In {low_year}'s, the cheapest, the same swap takes {before} to {after}."
+        "years_words": "In {low_year}'s, the cheapest, the same swap takes {before} to {after}.",
+        "every_year": "The swap raises the cost in all 15 years, by {least} to {most} per MWh; the middle rise is {mid}."
       }
     }
   },
