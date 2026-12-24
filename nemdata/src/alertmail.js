@@ -94,15 +94,15 @@ export function message(a, { dev = false, now = Date.now() } = {}) {
 
 const json = (status, body) => new Response(JSON.stringify(body) + "\n", { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
 
-// Sends one alert's email and records it: [status, what happened].
-async function deliver(env, a, { dev, now }) {
+// Sends one alert's email, or one already written (a.mail), and records it: [status, what happened].
+export async function deliver(env, a, { dev, now }) {
   if (!env.ALERT_EMAIL || !env.LOG) return [503, { error: "email not set up" }];
   const to = await env.LOG.prepare("SELECT value FROM settings WHERE key = 'alert_email_to'").first("value");
   if (!to) return [503, { error: "no address to send to" }];
   const hour = new Date(now - 3600e3).toISOString();
   const sent = await env.LOG.prepare("SELECT COUNT(*) AS n FROM alert_emails WHERE ts >= ?1 AND ok = 1").bind(hour).first("n");
   if (sent >= MAX_PER_HOUR) return [429, { error: `already ${sent} alert emails in the last hour` }];
-  const m = message(a, { dev, now });
+  const m = a.mail || message(a, { dev, now });
   let ok = 1, error = null, id = null;
   try {
     const r = await env.ALERT_EMAIL.send({ from: { email: FROM, name: "gencost2050.au alerts" }, to, subject: m.subject, text: m.text });
@@ -143,7 +143,7 @@ export async function outsideCheck(env, now = Date.now(), { dev = false, test = 
 
 // POST /health/alert-email from the monitor workflow: { state: alert|cleared|test, kind, title, text, page, issue, issue_url },
 // or { state: ran } once a check has finished.
-export async function serveAlertEmail(request, env, { dev = false, now = Date.now(), fetcher = fetch, keys = null } = {}) {
+export async function serveAlertEmail(request, env, { dev = false, now = Date.now(), fetcher = fetch, keys = null, hourly = null } = {}) {
   if (request.method !== "POST") return json(405, { error: "POST only" });
   const url = new URL(request.url);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -162,6 +162,10 @@ export async function serveAlertEmail(request, env, { dev = false, now = Date.no
   if (dev && a.state !== "test") return json(403, { error: "the development site sends test emails only" });
   if (a.state === "test" && a.kind === "outside_check") {
     const r = await outsideCheck(env, now, { dev, test: true });
+    return r ? json(r.status, r) : json(503, { error: "email not set up" });
+  }
+  if (a.state === "test" && a.kind === "hourly_usage" && hourly) {
+    const r = await hourly(env, now, { dev, test: true });
     return r ? json(r.status, r) : json(503, { error: "email not set up" });
   }
   return json(...await deliver(env, a, { dev, now }));
