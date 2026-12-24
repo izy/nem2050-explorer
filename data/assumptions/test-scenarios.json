@@ -16343,6 +16343,664 @@
       "carbon_price": 300.0
      },
      "weather_year": "2025"
+    },
+    "2019_price_300_gas_15": {
+     "label": "Weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 300.0
+     },
+     "weather_year": "2019"
+    },
+    "2012_price_400_r5": {
+     "label": "Weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 400.0
+     },
+     "weather_year": "2012"
+    },
+    "2023_price_100_gas_15": {
+     "label": "Weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     },
+     "weather_year": "2023"
+    },
+    "2013_nuc_price_300_r5": {
+     "label": "Weather year 2013 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2013 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 300.0
+     },
+     "weather_year": "2013"
+    },
+    "2021_price_517_gas_11": {
+     "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 517 $ a tonne of CO2e; gas costs 11.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 517 $ a tonne of CO2e; gas costs 11.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 11.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 517.0
+     },
+     "weather_year": "2021"
+    },
+    "2015_nuc_price_100_r5": {
+     "label": "Weather year 2015 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2015 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 100 $ a tonne of CO2e; everything new is paid off at 5% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.05
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 100.0
+     },
+     "weather_year": "2015"
+    },
+    "2024_price_400_renewables_m0_5": {
+     "label": "Weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values",
+     "intent": {
+      "label": "Weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 400 $ a tonne of CO2e; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 400.0
+     },
+     "weather_year": "2024"
+    },
+    "2022_nuc_price_250_r10": {
+     "label": "Weather year 2022 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2022 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 250.0
+     },
+     "weather_year": "2022"
+    },
+    "2016_price_300_tx_1_5": {
+     "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; interconnector and renewable zone transmission costs x1.5",
+     "intent": {
+      "label": "Weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 300 $ a tonne of CO2e; interconnector and renewable zone transmission costs x1.5.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "TxCapCost",
+       "index": "*",
+       "scale": 1.5
+      },
+      {
+       "param": "REZTxCost",
+       "index": "*",
+       "scale": 1.5
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 300.0
+     },
+     "weather_year": "2016"
+    },
+    "2018_nuc_price_450_gas_15": {
+     "label": "Weather year 2018 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Weather year 2018 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     },
+     "weather_year": "2018"
+    },
+    "2014_price_350_r10": {
+     "label": "Weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e; everything new is paid off at 10% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "scalar": "DiscountRate",
+       "value": 0.1
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 350.0
+     },
+     "weather_year": "2014"
+    },
+    "2017_price_350_gas_15_r8": {
+     "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ; everything new is paid off at 8% a year instead of 7%",
+     "intent": {
+      "label": "Weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 350 $ a tonne of CO2e; gas costs 15.00 $/GJ instead of 13.39 $/GJ; everything new is paid off at 8% a year instead of 7%.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 15.0
+      },
+      {
+       "scalar": "DiscountRate",
+       "value": 0.08
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 350.0
+     },
+     "weather_year": "2017"
+    },
+    "2025_price_250_gas_16": {
+     "label": "Weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; gas costs 16.00 $/GJ instead of 13.39 $/GJ",
+     "intent": {
+      "label": "Weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 250 $ a tonne of CO2e; gas costs 16.00 $/GJ instead of 13.39 $/GJ.",
+      "expected_cost": "either",
+      "rule": "swaps data, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelPrice",
+       "index": {
+        "keys": [
+         "CCGTgas",
+         "OCGTgas",
+         "CCGTgasCCS",
+         "RecipGas"
+        ]
+       },
+       "value": 16.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 250.0
+     },
+     "weather_year": "2025"
+    },
+    "2020_nuc_price_200_renewables_m0_5": {
+     "label": "Weather year 2020 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values",
+     "intent": {
+      "label": "Weather year 2020 instead of 2011; nuclear allowed, and the first three nuclear projects built at CSIRO's first-of-a-kind premiums (120%, 60%, small modular 92%); a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 200 $ a tonne of CO2e; solar, wind and battery build costs 50% of the way from CSIRO's to GenCost's Global NZE by 2050 values.",
+      "expected_cost": "either",
+      "rule": "swaps data, adds an option, forces a build, removes a limit adds a charge and changes other costs: so either direction",
+      "kinds": [
+       "swapping data",
+       "adding an option",
+       "forcing a build",
+       "changing a limit",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [
+      {
+       "param": "FuelAllowed_int",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "FOAKProjCap",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore": true
+      },
+      {
+       "param": "ElecConvCapExisting",
+       "index": {
+        "first": [
+         "NucLarge",
+         "NucSMR"
+        ]
+       },
+       "restore_from": "FOAKProjCap"
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "SolLargePV",
+       "value": 878000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOn",
+       "value": 2252000.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFix",
+       "value": 4794500.0
+      },
+      {
+       "param": "ElecConvCapCost",
+       "index": "WindOffFloat",
+       "value": 4699500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor02",
+       "value": 258500.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor04",
+       "value": 182000.0
+      },
+      {
+       "param": "ElecStoCapCost",
+       "index": "BattStor08",
+       "value": 141500.0
+      }
+     ],
+     "requires": [],
+     "slider_pilot": true,
+     "model": {
+      "fossil_share": "off",
+      "carbon_price": 200.0
+     },
+     "weather_year": "2020"
     }
    }
   },
@@ -35523,6 +36181,846 @@
       },
       "fossil_share": "off",
       "carbon_price": 325.0
+     }
+    },
+    "wind_1_5_w2012_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2012",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2014_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2014",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2015_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2015",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2016_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2016",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2017_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2017",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2018_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2018",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2019_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2019",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2020_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2020",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2021_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2021",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2022_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2022 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2022 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2022",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2023_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2023",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2024_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2024",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2025_price_450": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2025",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2012_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2012 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2012",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2013_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2013 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2013 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2013",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2014_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2014 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2014",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2015_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2015 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2015",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2016_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2016",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2017_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2017 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2017",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2018_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2018",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2019_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2019 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2019",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2020_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2020 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2020",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2021_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2021",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2023_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2023 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2023",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2024_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2024",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_3_w2025_price_450": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2025 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 450 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2025",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 450.0
+     }
+    },
+    "wind_1_5_w2021_price_480": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 480 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2021 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 480 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2021",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 480.0
+     }
+    },
+    "wind_1_5_w2016_price_425": {
+     "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 425 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.5 GW a year (36 GW by 2050); weather year 2016 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 425 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2016",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 36000.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 425.0
+     }
+    },
+    "wind_1_3_w2018_price_480": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 480 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2018 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 480 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2018",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 480.0
+     }
+    },
+    "wind_1_3_w2024_price_425": {
+     "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 425 $ a tonne of CO2e",
+     "intent": {
+      "label": "New onshore wind held to 1.3 GW a year (31.2 GW by 2050); weather year 2024 instead of 2011; a carbon price instead of the target: the 30% fossil share requirement is removed, and fossil generation pays 425 $ a tonne of CO2e.",
+      "expected_cost": "either",
+      "rule": "adds a limit, swaps data, removes a limit and adds a charge: so either direction",
+      "kinds": [
+       "changing a limit",
+       "swapping data",
+       "cost scaling"
+      ],
+      "written": "2026-12-25"
+     },
+     "changes": [],
+     "requires": [],
+     "slider_pilot": true,
+     "weather_year": "2024",
+     "model": {
+      "max_new_capacity_mw": {
+       "techs": [
+        "WindOn"
+       ],
+       "mw": 31200.0
+      },
+      "fossil_share": "off",
+      "carbon_price": 425.0
      }
     }
    }
