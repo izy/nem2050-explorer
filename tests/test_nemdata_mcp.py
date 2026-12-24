@@ -474,6 +474,8 @@ class Mcp(unittest.TestCase):
             c = self.c[k]
             self.assertTrue(c["definitions"], k)
             self.assertEqual(c["data_version"]["version"], "1.0.0", k)
+            self.assertEqual((c["mcp_server_version"], c["data_files_version"]), (self.r["init"]["body"]["result"]["serverInfo"]["version"], "1.0.0"), k)
+            self.assertIn("the one to give when asked which version this is", c["versions_note"], k)
             self.assertTrue(c["data_version"]["files_read"], k)
             self.assertEqual(c["time"], "NEM time (AEST, no daylight saving)", k)
             self.assertEqual(c["credit"], build.CREDIT, k)
@@ -1051,6 +1053,8 @@ class Mcp(unittest.TestCase):
             if k != "page2":
                 self.assertIn("generation", v["data_version"], f"{k}: errors carry the data version")
                 self.assertIn("version", v["data_version"])
+                self.assertRegex(v["mcp_server_version"], r"^\d+\.\d+\.\d+$", f"{k}: errors carry both versions")
+                self.assertIn("data_files_version", v)
         p = self.r["args"]["page2"]["structuredContent"]["answer"]
         self.assertEqual((p["found"], p["offset"], len(p["units"]), p["next_offset"]), (2, 1, 1, None), "the next page of matches")
 
