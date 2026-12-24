@@ -96,6 +96,7 @@ export const RELEASES = [
   ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
   ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
   ["1.32.1", "2026-12-24", "A whole year works wherever a tool takes months: from 2024 to 2025 is January 2024 to December 2025."],
+  ["1.33.0", "2026-12-30", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -106,7 +107,7 @@ export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NE
   + "Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 export const WHAT_NOT_WHY = "This shows what happened, as AEMO records it. It says nothing about why.";
 // The tools whose figures are worked out here, not recorded by AEMO.
-const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used", "curtailment", "prices_in_todays_dollars", "temperature"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
+const ESTIMATES = new Set(["emissions", "fuel_revenue", "emissions_of_power_used", "curtailment", "prices_in_todays_dollars", "temperature", "frequency_earnings"]), ESTIMATE_NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 const FORECAST_NOTE = "This is AEMO's forecast, not what happened, and not a prediction by this site.";
 const MODEL_CREDIT = "Source: CSIRO, GenCost 2026-27 draft and its system model, CC BY 4.0; run, changed and calculated by the NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by CSIRO.";
 const LISTS_CREDIT = "Source: Australian Energy Market Operator (AEMO), NEM Generation Information and Generating Unit Expected Closure Year. © AEMO, used under AEMO's copyright permission. "

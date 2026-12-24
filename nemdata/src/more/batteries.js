@@ -7,6 +7,8 @@
 // readings of each unit's output (live/units/). Until 2024 AEMO registered most batteries as two units, one selling and one
 // charging: they are put together here by station.
 
+import { INCOME_TO_KNOW, dayFile, dayIncome, monthIncome, yearFile } from "./frequency_earnings.js";
+
 const FILES = 40;            // unit and price files one answer reads at most
 const DAYS_5MIN = 7;         // days a page of 5-minute rows holds (about 50 KB)
 const DAYS_DAILY = 186;      // daily rows a page holds
@@ -14,8 +16,8 @@ const MONTHS_ONE = 24, MONTHS_MANY = 12;   // months a page (one battery), and a
 const READINGS_FROM = "2026-12-23", READINGS_DAYS = 31;   // whole days of AEMO's readings of each unit: from, and how far back
 const PER_DAY = 288;
 const SORT = { net_revenue: "net_revenue", sold: "sold_mwh", bought: "bought_mwh", price_received: "average_price_received", price_paid: "average_price_paid",
-  registered_mw: "registered_mw", full_power_hours: "full_power_hours_a_day", round_trip: "round_trip_pct" };
-const ESTIMATE = "These are estimates for the energy market only. Payments for frequency services, contracts, fees and losses aren't in them, and those can be a large part of what a battery earns. "
+  registered_mw: "registered_mw", full_power_hours: "full_power_hours_a_day", round_trip: "round_trip_pct", frequency_income: "frequency_income" };
+const ESTIMATE = "These are estimates. net_revenue is for the energy market only; frequency_income, where given, is what the battery was paid for standing ready in the frequency services. Contracts, fees, losses and a battery's own share of what those services cost aren't in either. "
   + "They follow AEMO's dispatch targets, as unit_history does; a battery's measured output can differ a good deal from them.";
 const FROM_READINGS = ESTIMATE.replace(/They follow.*$/, "They follow AEMO's readings of each battery's output, as its dispatch targets aren't used for these days.");
 const NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
@@ -34,10 +36,11 @@ export default function add(kit) {
 
   // ---- sums ----
   const blank = () => ({ sold: 0, bought: 0, soldAcross: 0, boughtAcross: 0, earned: 0, paid: 0, net: 0, mwDays: 0, days: 0 });
-  const addTo = (a, b) => { for (const k of Object.keys(a)) a[k] += b[k]; return a; };
+  // freq, the frequency services' payments, is null where none of the rows added up has a figure, and undefined where they weren't looked up.
+  const addTo = (a, b) => { for (const k of Object.keys(a)) if (k !== "freq") a[k] += b[k]; if (b.freq !== undefined) a.freq = b.freq == null ? a.freq ?? null : (a.freq || 0) + b.freq; return a; };
   // A row's figures. whole: the period is long enough for a round trip to mean something.
   const figures = (t, mw, whole = true) => ({ sold_mwh: r1(t.sold), average_price_received: t.soldAcross > 0 ? r2(t.earned / t.soldAcross) : null,
-    bought_mwh: r1(t.bought), average_price_paid: t.boughtAcross > 0 ? r2(t.paid / t.boughtAcross) : null, net_revenue: Math.round(t.net),
+    bought_mwh: r1(t.bought), average_price_paid: t.boughtAcross > 0 ? r2(t.paid / t.boughtAcross) : null, net_revenue: Math.round(t.net), ...(t.freq === undefined ? {} : { frequency_income: t.freq == null ? null : Math.round(t.freq) }),
     ...(whole ? { round_trip_pct: t.bought > 0 ? r1((100 * t.sold) / t.bought) : null } : {}),
     ...(mw === undefined ? {} : { registered_mw: mw }), full_power_hours_a_day: t.mwDays > 0 ? r2(t.sold / t.mwDays) : null });
   // Registered MW of a battery's units: the two-way units, or in older months the selling unit.
@@ -169,7 +172,7 @@ export default function add(kit) {
   const FIGURE_DEFS = {
     sold_mwh: "energy sent out, MWh: output above zero, a twelfth of an hour an interval (source says what output is)", bought_mwh: "energy taken to charge, MWh: output below zero",
     average_price_received: "average price of the energy sold, $/MWh; null where none was", average_price_paid: "average price of the energy bought, $/MWh; below zero when the battery was paid to charge; null where none was",
-    net_revenue: "estimated market revenue, $: average output over each 5 minutes (source says what output is) times the regional price (before 1 October 2021, the half-hourly trading price), less what the energy bought cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income", round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and measured output can differ from the dispatch targets",
+    net_revenue: "estimated market revenue, $: average output over each 5 minutes (source says what output is) times the regional price (before 1 October 2021, the half-hourly trading price), less what the energy bought cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income", frequency_income: `estimated payments for standing ready in the frequency services, $: MW enabled times the service's price, every 5 minutes, before the battery's own share of what the services cost; ${INCOME_TO_KNOW}; null where the day or month isn't in yet (about two days). frequency_earnings gives it by service`, round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and measured output can differ from the dispatch targets",
     registered_mw: "registered capacity to sell, as AEMO lists it now, MW; it can be well above the most the battery may send out (projects_and_closures has AEMO's figure for that), and then full_power_hours_a_day reads low", full_power_hours_a_day: "MWh sold a day for each registered MW: the hours a day at full power it would take to sell as much. In monthly figures a battery's first month counts every day of the month",
     source: "dispatch_targets: AEMO's dispatch target for the end of each 5 minutes, as unit_history uses; output_readings: AEMO's readings of each unit's output, a few minutes after each, for days its targets aren't in for yet, or one recent day of several regions; output over each 5 minutes is then the average of the readings at its start and end",
     so_far: "how far the day's figures go (NEM time)", intervals_with_figures: "how many of the day's 288 five-minute intervals have figures, given where some are missing", days_without_figures: "days asked with no figures on hand",
@@ -182,7 +185,7 @@ export default function add(kit) {
     + "and sold, average price paid and received, revenue less the cost of charging). One battery (unit or station), or every battery in a region, several regions or "
     + "all five (the default). One battery: every 5 minutes by default (charging, selling, price), a week a page, with each day's totals; detail: daily, monthly or "
     + "by_hour (its average day) on request. Several batteries: a ranking, with each region's totals by month (up to 12 months) or by day (a shorter period), or by_hour for "
-    + "each region's average day. From November 2017 to today so far. Energy market only: frequency services, contracts, fees and losses aren't included.",
+    + "each region's average day. From November 2017 to today so far. Estimated earnings from the frequency services are given beside the energy market's for days and months (frequency_income; frequency_earnings has them by service). Contracts, fees and losses aren't included.",
     { unit: { type: "string", description: "Optional: one battery by AEMO's unit code, for example HPR1." },
       station: { type: "string", description: "Optional instead of unit: one battery by part of its station's name, for example Hornsdale." },
       region: { type: "string", description: "Optional: every battery in nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
@@ -255,6 +258,9 @@ export default function add(kit) {
         const cut = docs.find((s) => s && s.dispatch_to && s.dispatch_to.slice(0, 10) <= lastOfMonth(s.month)), end = lastOfMonth(have[have.length - 1]);
         if (cut) notes.push(`${cut.month} so far: to ${cut.dispatch_to.replace("T", " ")} (NEM time).`);
         const got = docs.map((s) => list.map((b) => { const x = monthFigures(s, b); return x && { b, ...x }; }).filter(Boolean));
+        // What each earned from the frequency services in those months, from the files frequency_earnings reads.
+        const paidIn = Object.fromEntries(await Promise.all([...new Set(mine.map((m) => m.slice(0, 4)))].map(async (y) => [y, await read(env, yearFile(y), seen)])));
+        got.forEach((xs, i) => { for (const x of xs) x.t.freq = monthIncome(paidIn[mine[i].slice(0, 4)], x.b.units.map((u) => u.duid), mine[i]); });
         const common = { from: `${have[0]}-01`, to: end > today ? today : end, detail, source: "dispatch_targets", ...paged(pages) };
         const defs = { month: "the month", rows: "a row for each month", whole_period: "the whole period asked", whole_period_note: "why the whole period isn't added up" };
         if (single) {
@@ -285,6 +291,12 @@ export default function add(kit) {
       const capMonth = [...mine].reverse().find((d) => d <= newest) || newest, stats = await read(env, `bids/stats/${capMonth.slice(0, 7)}.json`, seen);
       const mws = list.map((b) => capacity(((stats && stats.units) || []).filter((x) => b.units.some((u) => u.duid === x.duid))));
       const got = await dailyFigures(env, seen, list, mine, mws, readings, today);
+      if (detail !== "by_hour") {
+        const want = [...new Set(mine.flatMap((d) => list.map((b) => `${RID[b.region]}/${d.slice(0, 4)}`)))], paid = Object.fromEntries(await Promise.all(want.map(async (k) => [k, await read(env, dayFile(...k.split("/")), seen)])));
+        for (const d of mine) got.get(d).forEach((x, k) => { if (x) x.t.freq = dayIncome(paid[`${RID[list[k].region]}/${d.slice(0, 4)}`], list[k].units.map((u) => u.duid), d); });
+      }
+      const unpaid = mine.filter((d) => got.get(d).some((x) => x && x.t.freq === null));
+      if (unpaid.length) notes.push(`frequency_income isn't in yet for ${unpaid.join(", ")} (it comes with AEMO's full records, about two days behind), and totals leave those days out.`);
       const lacking = days.filter((d) => !usable.includes(d)).concat(mine.filter((d) => got.get(d).every((x) => !x))).sort();
       const sourceOf = (d) => (readings(d) ? "output_readings" : "dispatch_targets");
       // Today: how far the figures go. A past day with some missing: how many of its 288 intervals have any.
