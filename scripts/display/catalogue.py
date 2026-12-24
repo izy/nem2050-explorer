@@ -151,6 +151,9 @@ FILES = [
     ("Prices", "/data/frequency/<region>/<month>.json", "/data/frequency/sa/2026-11.json", "The prices of the ten frequency services, every 5 minutes of a month.",
      "prices (service: $/MW for an hour of the service, a figure each 5 minutes from first_interval_ending)", "July 2009", MORNING, "500 KB", True),
     ("Prices", "/data/frequency/<region>/<year>.json", "/data/frequency/sa/2026.json", "The same by day.", "dates; average, highest and held (5-minute prices on hand), by service", "July 2009", MORNING, "70 KB", True),
+    ("Each unit's output", "/data/services/<year>.json", "/data/services/2026.json", "What each unit was enabled for in each of the ten frequency services, and about what it earned, by month.",
+     "units: region, station, company, fuel, type, mw (average MW enabled) and paid ($) by service, one figure a month; months; days; estimates, before each company's share of the costs", "July 2009 (the 1 second services' earnings from August 2024)", MORNING, "180 KB", False),
+    ("Each unit's output", "/data/services/days/<region>/<year>.json", "/data/services/days/sa/2026.json", "Each unit's estimated earnings from the frequency services, by day.", "dates; units: $ a day, all ten services together", "July 2009", MORNING, "40 KB", False),
     # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
     ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's record highs and lows, with when each was set and the one before it; the NSW file also has the whole NEM's.",
      "to; years; records (value, date, time, since, to, previous, broken by year); steps (each time a single-interval record was broken); in nsw.json, nem and nem_steps", "July 2009", MORNING, "35 KB", True),
