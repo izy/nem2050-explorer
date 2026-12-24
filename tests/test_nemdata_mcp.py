@@ -191,7 +191,7 @@ async function rpc(body, { method = "POST", env = { SITE, ASSETS }, headers = {}
   const res = await worker.fetch(new Request("https://nemdata.test/mcp", { method, headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
     body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined }), env, { waitUntil() {} });
   const text = await res.text();
-  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), retry: res.headers.get("retry-after"), session: res.headers.get("mcp-session-id"), timing: res.headers.get("server-timing"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
+  return { status: res.status, type: res.headers.get("content-type"), allow: res.headers.get("allow"), location: res.headers.get("location"), retry: res.headers.get("retry-after"), session: res.headers.get("mcp-session-id"), timing: res.headers.get("server-timing"), body: text && (res.headers.get("content-type") || "").startsWith("application/json") ? JSON.parse(text) : null, raw: text };
 }
 const call = async (name, args) => (await rpc({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } })).body.result;
 const out = {};
@@ -361,6 +361,8 @@ out.unknownTool = await rpc({ jsonrpc: "2.0", id: 90, method: "tools/call", para
 out.unknownMethod = await rpc({ jsonrpc: "2.0", id: 91, method: "sampling/createMessage" });
 out.parse = await rpc("{not json");
 out.get = await rpc(null, { method: "GET" });
+out.getAny = await rpc(null, { method: "GET", headers: { Accept: "*/*" } });
+out.getBrowser = await rpc(null, { method: "GET", headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" } });
 out.batch = await rpc([{ jsonrpc: "2.0", id: 92, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
 out.badParams = await rpc({ jsonrpc: "2.0", id: 94, method: "tools/list", params: [1, 2] });
 out.initNoVersion = await rpc({ jsonrpc: "2.0", id: 95, method: "initialize", params: { capabilities: {} } });
@@ -1012,6 +1014,8 @@ class Mcp(unittest.TestCase):
         self.assertEqual(self.r["unknownMethod"]["body"]["error"]["code"], -32601)
         self.assertEqual((self.r["parse"]["status"], self.r["parse"]["body"]["error"]["code"]), (400, -32700))
         self.assertEqual((self.r["get"]["status"], self.r["get"]["allow"]), (405, "POST, OPTIONS"), "no event stream")
+        self.assertEqual(self.r["getAny"]["status"], 405, "a program's GET")
+        self.assertEqual((self.r["getBrowser"]["status"], self.r["getBrowser"]["location"]), (302, "https://nemdata.test/connect"), "a browser goes to the Connect page")
         self.assertEqual((self.r["batch"]["status"], self.r["batch"]["body"]["error"]["code"]), (400, -32600), "batches are refused")
         self.assertEqual((self.r["badParams"]["status"], self.r["badParams"]["body"]["error"]["code"]), (400, -32602), "params must be an object")
 
