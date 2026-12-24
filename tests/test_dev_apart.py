@@ -45,13 +45,21 @@ class Apart(unittest.TestCase):
         self.assertEqual(r["kept"], ["nemdata-dev.gencost2050.au", "nemdata.gencost2050.au"])
 
     def test_dev_code_may_write_only_a_new_folder_of_the_live_files(self):
-        def why(name, source):
+        def why(name, source, knows=("neverused", "neverused2")):
             with tempfile.TemporaryDirectory() as t:
+                # main as it is, with folders its daily build has been told about ahead of their tool
+                live = Path(t) / "main"
+                for d in ("scripts/display", "nemdata/src"):
+                    shutil.copytree(ROOT / d, live / d, ignore=shutil.ignore_patterns("__pycache__"))
+                b = live / "scripts/display/build.py"
+                b.write_text(b.read_text(encoding="utf-8").replace('r"^(?:generation', 'r"^(?:' + "".join(f"|{k}/x" for k in knows) + "|generation", 1), encoding="utf-8")
                 p = Path(t) / "scripts/display/more"
                 p.mkdir(parents=True)
                 (p / f"{name}.py").write_text(source, encoding="utf-8")
-                return display_guard.refusal(name, Path(t))
+                return display_guard.refusal(name, Path(t), live)
         self.assertIsNone(why("brand_new", 'PREFIX = ("neverused/", "neverused2/")\n'))
+        self.assertIn("daily build would stop at neverused/", why("brand_new", 'PREFIX = ("neverused/",)\n', knows=()))
+        self.assertIn("already has a folder ask/", why("brand_new", 'PREFIX = ("ask/",)\n'), "unlisted, but read by the live tools")
         self.assertIn("already has a folder price/", why("brand_new", 'PREFIX = ("price/",)\n'))
         self.assertIn("already has a folder summary/", why("brand_new", 'PREFIX = ("neverused/", "summary/brandnew/")\n'))
         self.assertIn("is on main", why("weather", 'PREFIX = ("neverused/",)\n'))

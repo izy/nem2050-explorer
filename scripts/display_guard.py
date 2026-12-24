@@ -4,9 +4,10 @@
     python3 -I scripts/display_guard.py MODULE DEV_CHECKOUT
 
 Run from main's checkout. The live site's files are written by main's code. The one exception is a new kind of file, built
-before its tool is released: a module main doesn't have yet, writing only to top folders that nothing on main names, so no
-live page or tool can be reading them. Anything else belongs on the development site until it is on main. Exits 1 with the
-reason when it may not.
+before its tool is released: a module main doesn't have yet, writing only to top folders that main's daily build knows
+(SITE_KEYS in build.py: it stops at files it doesn't know, and the steps after it are skipped) and that nothing on main reads
+or lists, so no live page or tool can be using them. Anything else belongs on the development site until it is on main. Exits 1
+with the reason when it may not.
 """
 from __future__ import annotations
 
@@ -43,12 +44,18 @@ def refusal(module: str, dev: Path, main: Path = HERE) -> str | None:
     if not folders:
         return f"{module} doesn't say plainly which folders it writes (PREFIX); build it with target dev"
     known = (main / "scripts/display/build.py").read_text(encoding="utf-8")
+    listed = (main / "scripts/display/catalogue.py").read_text(encoding="utf-8")
+    code = [p for d, end in (("nemdata/src", "*.js"), ("scripts/display", "*.py")) for p in sorted((main / d).rglob(end)) if p.name not in ("build.py", "catalogue.py")]
     for p in folders:
         top = p.split("/")[0]
         if not re.fullmatch(r"[a-z][a-z0-9-]*", top) or not p.endswith("/"):
             return f"{p!r} isn't a folder"
-        if re.search(rf"(?<![a-z0-9/-]){re.escape(top)}/", known):
+        named = re.compile(rf"(?<![a-z0-9/-]){re.escape(top)}/")
+        user = next((f for f in code if named.search(f.read_text(encoding="utf-8"))), None)
+        if user or re.search(rf'"/data/{re.escape(top)}/[^\n]*(?:\n[^\n]*)?, True\),', listed) or named.search(known.replace(f"|{top}/", "|")):
             return f"the live site already has a folder {top}/; build it with target dev"
+        if f"|{top}/" not in known:
+            return f"main's daily build would stop at {top}/, which it doesn't know: first release the folder in SITE_KEYS (build.py) and the catalogue, unlisted"
     return None
 
 
