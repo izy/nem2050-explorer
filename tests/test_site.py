@@ -244,9 +244,8 @@ class WhatMattersMost(unittest.TestCase):
         cm = self.wm["combined"]
         self.assertEqual(cm["case"]["case"], "C11:real_world_2011")
         self.assertNotIn("weather_year", tests["C11"]["cases"]["real_world_2011"])
-        self.assertNotIn("real_world_2015", json.dumps(cm))
         # The same figures in other years' weather: shown only once each run has passed, with the year said.
-        self.assertEqual({y: v["case"] for y, v in cm["years"].items()}, {"2012": "C11:real_world_2012", "2019": "C11:real_world_2019"})
+        self.assertEqual({y: v["case"] for y, v in cm["years"].items()}, {str(y): f"C11:real_world_{y}" for y in range(2012, 2026)})
         for y, v in cm["years"].items():
             self.assertEqual(tests["C11"]["cases"][f"real_world_{y}"]["weather_year"], y)
             self.assertIn(f"Weather year {y} instead of 2011", tests["C11"]["cases"][f"real_world_{y}"]["intent"]["label"])
@@ -267,6 +266,11 @@ class WhatMattersMost(unittest.TestCase):
         self.assertEqual(res["middle"], f"In a middle year's weather, the same swap takes ${mid['before']:.1f} to ${mid['average_cost']:.1f}.")
         self.assertIn(f"the middle of the 15, the same swap takes ${mid['before']:.1f} to ${mid['average_cost']:.1f}.", res["what"])
         self.assertIn(f"In 2019's, the cheapest, the same swap takes ${low['before']:.1f} to ${low['average_cost']:.1f}.", res["weather"])
+        rises = sorted([res["average_cost"] - self.site["base"]["average_cost"]] + [v["average_cost"] - v["before"] for v in res["years"].values()])
+        if len(rises) == 15:
+            self.assertIn(f"The swap raises the cost in all 15 years, by ${rises[0]:.1f} to ${rises[-1]:.1f} per MWh; the middle rise is ${rises[7]:.1f}.", res["weather"])
+        else:
+            self.assertNotIn("all 15 years", res["weather"])
         for v in (mid, low):  # shown to one decimal, a browser and Python must round the same way
             for k in ("before", "average_cost"):
                 self.assertNotIn(round(v[k] * 1000) % 100, (49, 50, 51), (k, v[k]))
