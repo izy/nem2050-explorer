@@ -220,11 +220,11 @@ const isoNow = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 export const SLOTS = 288, KEEP_DAYS = 31;
 export const FILL_AFTER = { price: 10, mix: 15 }, FILL_WITHIN = 24 * 60;  // minutes since a slot's interval ended
 const REGION_ID = Object.fromEntries(Object.entries(REGIONS).map(([id, k]) => [k, id]));
-const SOURCE_NOTE = "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)";
+export const SOURCE_NOTE = "AEMO NEMWEB current reports: DispatchIS (prices, demand), Dispatch SCADA (unit output)";
 const LINK_SOURCE = "AEMO NEMWEB current reports: DispatchIS (interconnector flows and limits, prices)";
 const LINK_LABEL = "AEMO's 5-minute dispatch figures as first published, replaced by AEMO's final figures once the daily update brings the day in";
 const LINK_NOTE = "Flow is AEMO's dispatch target for the interval: positive from the first region to the second. The export limit caps flow towards the second region and the import limit (below zero) caps flow back. Prices are each region's 5-minute price.";
-const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
+export const CREDIT = "Source data: Australian Energy Market Operator (AEMO), NEMWEB. © AEMO, used under AEMO's copyright permission. Calculations: NEM 2050 explorer, CC BY 4.0. Not reviewed or endorsed by AEMO.";
 
 // The day (NEM time) and the slot (0 to 287) of a 5-minute interval, given by its end, "YYYY-MM-DDTHH:MM".
 // The interval ending at midnight is the previous day's last.
@@ -365,7 +365,9 @@ export async function tick(env, now = Date.now(), fetcher = fetch) {
   const S = env.SITE;
   const read = async (k) => { const o = await S.get(k); return o ? JSON.parse(await o.text()) : null; };
   const st = Object.assign(freshStatus(), (await read("live/status.json")) || {});
-  const nowFile = (await read("live/now.json")) || { time: TIME_NOTE, label: LABEL };
+  let nowFile = null;
+  try { nowFile = await read("live/now.json"); } catch (e) { console.error(JSON.stringify({ unreadable: "live/now.json", error: String((e && e.message) || e) })); }   // written afresh below
+  nowFile = nowFile || { time: TIME_NOTE, label: LABEL };
   st.checked_at = isoNow(now);
   st.requests = [];
   const readings = [];

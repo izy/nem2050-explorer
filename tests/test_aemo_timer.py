@@ -18,7 +18,7 @@ import worker, { startWorkflow, WORKFLOWS } from "%s";
 const calls = [];
 const fakeFetch = async (url, init) => { calls.push({ url, init }); return new Response(null, { status: 204 }); };
 const logs = [];
-console.log = (s) => logs.push(s);
+console.log = (s) => logs.push(s); console.error = () => {};
 const withToken = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "41 20 * * *", scheduledTime: 0 }, fakeFetch);
 const store = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: { get: async () => "tok2" } }, { cron: "17 23 * * *" }, fakeFetch);
 const live = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "47 */2 * * *" }, fakeFetch);
@@ -26,9 +26,10 @@ const unknown = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "
 const early = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "31 18 * * *" }, fakeFetch);
 const whole = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "8 19 * * *" }, fakeFetch);
 const none = await startWorkflow({}, { cron: "41 20 * * *" }, fakeFetch);
+const down = await startWorkflow({ GH_AEMO_DISPATCH_TOKEN: "tok" }, { cron: "41 20 * * *" }, async () => { throw new TypeError("fetch failed"); });
 const passed = [];
 const res = await worker.fetch(new Request("https://x/missing.json"), { ASSETS: { fetch: async (r) => { passed.push(r.url); return new Response("404 page", { status: 404 }); } } });
-process.stdout.write(JSON.stringify({ calls: calls.map((c) => ({ url: c.url, method: c.init.method, auth: c.init.headers.Authorization, body: c.init.body })), withToken, store, unknown, none, logs, passed, status: res.status, workflows: WORKFLOWS }));
+process.stdout.write(JSON.stringify({ calls: calls.map((c) => ({ url: c.url, method: c.init.method, auth: c.init.headers.Authorization, body: c.init.body })), withToken, store, unknown, none, down, logs, passed, status: res.status, workflows: WORKFLOWS }));
 """
 
 
@@ -52,10 +53,13 @@ class TimerTests(unittest.TestCase):
         self.assertEqual(r["unknown"]["answer"], "no workflow for this timer")
         self.assertEqual((r["withToken"]["status"], r["withToken"]["answer"]), (204, "started"))
         self.assertEqual(r["none"]["answer"], "GH_AEMO_DISPATCH_TOKEN is not set")
+        self.assertEqual((r["down"]["status"], r["down"]["answer"]), (None, "GitHub couldn't be reached: fetch failed"))
         self.assertEqual(len(r["logs"]), 7)
         crons = json.loads("\n".join(l for l in (ROOT / "wrangler.jsonc").read_text().splitlines()
                                       if not l.lstrip().startswith("//")))["triggers"]["crons"]
         self.assertEqual(sorted(r["workflows"]), sorted(crons), "every timer in wrangler.jsonc has a workflow")
+        config = "\n".join(l for l in (ROOT / "wrangler.jsonc").read_text().splitlines() if not l.lstrip().startswith("//"))
+        self.assertIs(json.loads(config)["workers_dev"], False, "the site answers at its own address only")
         for wf in r["workflows"].values():
             wf = wf[0] if isinstance(wf, list) else wf
             self.assertTrue((ROOT / ".github" / "workflows" / wf).exists(), wf)
