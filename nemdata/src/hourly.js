@@ -29,7 +29,8 @@ async function lists(env, start, end) {
     ${arr(["via", "n"], `SELECT coalesce(replace(via, 'via ', ''), 'not named') AS via, COUNT(*) AS n FROM t WHERE who <> 'ours' AND route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ${NOT_CALLS} GROUP BY 1 ORDER BY n DESC LIMIT 8`)} AS agents,
     ${arr(["tool", "n"], `SELECT tool, COUNT(*) AS n FROM t WHERE who <> 'ours' AND route = 'mcp' AND tool IS NOT NULL AND tool NOT IN ${NOT_CALLS} GROUP BY 1 ORDER BY n DESC, tool LIMIT 6`)} AS tools,
     ${arr(["question"], "SELECT question FROM t WHERE who <> 'ours' AND route = 'chart' AND changed = 0 ORDER BY ts LIMIT 25")} AS questions,
-    ${arr(["what", "n"], "SELECT coalesce(tool, path) || CASE WHEN outcome = 'tool_error' THEN ' (tool error)' ELSE ' (' || status || ')' END AS what, COUNT(*) AS n FROM t WHERE who <> 'ours' AND (status >= 500 OR status = 429 OR outcome = 'tool_error') GROUP BY 1 ORDER BY n DESC, what LIMIT 6")} AS wrong`)
+    ${arr(["tool", "n"], "SELECT coalesce(tool, path) AS tool, COUNT(*) AS n FROM t WHERE who <> 'ours' AND outcome = 'tool_error' GROUP BY 1 ORDER BY n DESC, tool LIMIT 6")} AS unanswered,
+    ${arr(["what", "n"], "SELECT coalesce(tool, path) || ' (' || status || ')' AS what, COUNT(*) AS n FROM t WHERE who <> 'ours' AND (status >= 500 OR status = 429) GROUP BY 1 ORDER BY n DESC, what LIMIT 6")} AS wrong`)
     .bind(start, end).first();
   return Object.fromEntries(Object.entries(row || {}).map(([k, v]) => [k, parse(v)]));
 }
@@ -40,7 +41,7 @@ const listed = (rows, name) => rows.map((r) => `${name(r)} ${num(r.n)}`).join(",
 
 // The email: { subject, text }. h and d are summary() for the hour and for the day so far, with the day's tool calls as d.tools; l is lists() for the hour.
 export function hourlyMail({ from, to, h, d, l, spend, last }) {
-  const tools = (l.agents || []).reduce((n, r) => n + r.n, 0), wrong = h.errors_5xx + h.tool_errors + h.refused;
+  const tools = (l.agents || []).reduce((n, r) => n + r.n, 0), wrong = h.errors_5xx + h.refused;
   const came = {};
   for (const r of l.came || []) came[site(r.referrer)] = (came[site(r.referrer)] || 0) + r.n;
   const cameRows = Object.entries(came).map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n).slice(0, 6);
@@ -49,9 +50,10 @@ export function hourlyMail({ from, to, h, d, l, spend, last }) {
     ["PEOPLE", `${many(h.visitors, "visitor")}, ${many(h.visitor_pages, "page")} (${num(d.visitors)} and ${num(d.visitor_pages)})`,
       cameRows.length ? `Came from: ${listed(cameRows, (r) => r.k)}` : "", (l.pages || []).length ? `Pages: ${listed(l.pages, (r) => r.path)}` : ""],
     ["AI AGENTS (MCP SERVER)", `${many(tools, "tool call")} (${num(d.tools)})`,
-      tools ? `From: ${listed(l.agents, (r) => r.via)}` : "", tools ? `Tools: ${listed(l.tools, (r) => line(r.tool, 40))}` : ""],
+      tools ? `From: ${listed(l.agents, (r) => r.via)}` : "", tools ? `Tools: ${listed(l.tools, (r) => line(r.tool, 40))}` : "",
+      h.tool_errors ? `Couldn't answer: ${num(h.tool_errors)} (${listed(l.unanswered || [], (r) => line(r.tool, 40))}). The agent was told why, and usually asks again.` : ""],
     ["MAKE A CHART", `${many(h.chart.asked, "question")} typed (${num(d.chart.asked)})`, ...(l.questions || []).map((q) => `- ${line(q.question, 200)}`)],
-    ["PROBLEMS", wrong ? `${many(h.errors_5xx, "server error")}, ${many(h.tool_errors, "tool error")}, ${num(h.refused)} turned away for too many requests` : "None",
+    ["PROBLEMS", wrong ? `${many(h.errors_5xx, "server error")}, ${num(h.refused)} turned away for too many requests` : "None",
       wrong ? listed(l.wrong || [], (r) => line(r.what, 80)) : ""],
     ["COST", `Make a chart's AI this month: US$${Number(spend || 0).toFixed(2)} of US$${CAP_USD}`],
     ["Everything: https://nemdata.gencost2050.au/admin/usage", last ? "This is the last hourly email." : ""],

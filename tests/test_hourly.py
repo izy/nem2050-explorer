@@ -58,13 +58,13 @@ class Hourly(unittest.TestCase):
     def test_the_hour_beside_the_day_so_far(self):
         self.assertEqual(self.r["three"]["status"], 200)
         mail = self.r["sent"][0]
-        self.assertEqual(mail["subject"], "Usage to 3 pm: 3 visitors, 3 AI tool calls, 2 problems")
+        self.assertEqual(mail["subject"], "Usage to 3 pm: 3 visitors, 3 AI tool calls, 1 problem")
         self.assertEqual(mail["text"].split("\n\n"), [
             "2 pm to 3 pm, Thu 24 Dec. Today so far is in brackets.",
             "PEOPLE\n3 visitors, 4 pages (4 and 5)\nCame from: X 3\nPages: /connect 3, /prices 1",
-            "AI AGENTS (MCP SERVER)\n3 tool calls (4)\nFrom: Grok 3\nTools: prices 2, fuel_mix 1",
+            "AI AGENTS (MCP SERVER)\n3 tool calls (4)\nFrom: Grok 3\nTools: prices 2, fuel_mix 1\nCouldn't answer: 1 (fuel_mix 1). The agent was told why, and usually asks again.",
             "MAKE A CHART\n1 question typed (1)\n- coal output in NSW",
-            "PROBLEMS\n0 server errors, 1 tool error, 1 turned away for too many requests\n/data/x.json (429) 1, fuel_mix (tool error) 1",
+            "PROBLEMS\n0 server errors, 1 turned away for too many requests\n/data/x.json (429) 1",
             "COST\nMake a chart's AI this month: US$0.08 of US$10",
             "Everything: https://nemdata.gencost2050.au/admin/usage\n"])
         self.assertNotRegex(json.dumps([m["text"] for m in self.r["sent"]]), r"\d+\.\d+\.\d+\.\d+", "never an address")

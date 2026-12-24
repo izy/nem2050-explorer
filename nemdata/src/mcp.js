@@ -95,6 +95,7 @@ export const RELEASES = [
   ["1.30.0", "2026-12-24", "emissions_of_power_used: daily and monthly rows are each day's 5-minute results added up, so they agree with the 5-minute detail (they were worked out from the day's totals, and could differ by a few percent, more on some days in South Australia and Tasmania); whole periods over any number of years, and quicker. whats_available gives the newest day with AEMO's final figures, which final bids run to. temperature's message for a day too new says the newest day with temperatures. model_2050 says that CSIRO's 30% rule counts the power customers use, while its mix counts all that is made, and beside a setting it moved to a step, what was asked. day_on_the_grid's hourly detail says when today's last hour isn't over"],
   ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
   ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
+  ["1.32.1", "2026-12-24", "A whole year works wherever a tool takes months: from 2024 to 2025 is January 2024 to December 2025."],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -365,6 +366,17 @@ function checkArguments(t, args) {
     if (props[k].enum && !props[k].enum.includes(v)) throw new AskError(`${k} must be one of: ${props[k].enum.join(", ")}.`);
     if (k === "page" && v < 1) throw new AskError("page starts at 1.");
   }
+}
+// A whole year, "2024", as AI agents often give one, where a tool takes months: from its January, or to its December. A year in from
+// alone is that whole year.
+const YEAR = /^(?:19|20)\d{2}$/;
+export function wholeYears(t, args) {
+  const months = (k) => /YYYY-MM(?!-)/.test(((t.inputSchema.properties || {})[k] || {}).description || "");
+  if (!months("from") || !(YEAR.test(args.from) || YEAR.test(args.to))) return args;
+  const out = { ...args };
+  if (YEAR.test(args.from)) { out.from = `${args.from}-01`; if (args.to == null) out.to = `${args.from}-12`; }
+  if (YEAR.test(args.to)) out.to = `${args.to}-12`;
+  return out;
 }
 // Checks of the words of a question that need no file, run before anything is read or looked up.
 const dayOrMonth = (v) => v == null || isDay(v) || isMonth(v);
@@ -2960,6 +2972,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   const started = Date.now();
   const timing = { metadata: 0, storage: 0, cache: "miss" };
   note.timing = timing;
+  args = wholeYears(TOOL_BY_NAME[name], args || {});
   try {
     checkArguments(TOOL_BY_NAME[name], args || {});
     if (CHECK[name]) CHECK[name](args || {});
