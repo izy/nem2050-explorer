@@ -219,16 +219,27 @@ class Estimator(unittest.TestCase):
         solved = [v["setting"] for v in self.systems.values() if v.get("setting") and v["setting"].get("carbon") is not None
                   and str(v["setting"].get("weather") or "2011") != "2011"]
         top = max(s["carbon"] for s in solved if s.get("wind_cap") is None)
-        windy = max(s["carbon"] for s in solved if s.get("wind_cap") is not None)
-        self.assertEqual((D["weather_carbon_top"], D["weather_wind_carbon_top"]), (top, windy))
-        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const [c, w] = JSON.parse(process.argv[3]);"
-              "console.log(JSON.stringify([{ weather: '2019', carbon: c }, { weather: '2019', carbon: c + 1 }, { weather: '2011', carbon: c + 1 },"
-              " { weather: '2019', nuclear: 'csiro', wind_cap: 36000, carbon: w + 1 }, { weather: '2019', wind_cap: 36000, carbon: w }].map((s) => api.carbonBeyond(D, s))"
-              ".concat(api.beyondWords(c, { weather: '2019', nuclear: 'csiro', wind_cap: 36000 }))));")
-        r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"), json.dumps([top, windy])],
+        self.assertEqual(D["weather_carbon_top"], top)
+        # With a wind limit as well: the highest solved with that limit, with and without nuclear; at least the 150 shown before.
+        for cap, tops in D["weather_wind_tops"].items():
+            for k, nuc in (("none", False), ("nuclear", True)):
+                best = max((s["carbon"] for s in solved if s.get("wind_cap") == float(cap) and bool(s.get("nuclear")) == nuc), default=0)
+                self.assertEqual(tops[k], max(best, 150.0), (cap, k))
+        self.assertEqual(set(D["weather_wind_tops"]), {"31200", "36000"})
+        w = D["weather_wind_tops"]
+        cases, want = [({"weather": "2019", "carbon": top}), {"weather": "2019", "carbon": top + 1}, {"weather": "2011", "carbon": top + 1}], [None, top, None]
+        for cap in w:
+            for k, nuc in (("none", {}), ("nuclear", {"nuclear": "csiro"})):
+                for over in (0, 1):
+                    cases.append(dict({"weather": "2019", "wind_cap": float(cap), "carbon": w[cap][k] + over}, **nuc))
+                    want.append(w[cap][k] if over else None)
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]);"
+              "console.log(JSON.stringify(JSON.parse(process.argv[3]).map((s) => api.carbonBeyond(D, s))"
+              ".concat(api.beyondWords(150, { weather: '2019', nuclear: 'csiro', wind_cap: 36000 }))));")
+        r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"), json.dumps(cases)],
                                       capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(r[:5], [None, top, None, windy, None])
-        self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[5])
+        self.assertEqual(r[:-1], want)
+        self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[-1])
 
     def test_no_answer_above_the_prices_solved_with_a_wind_limit(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())

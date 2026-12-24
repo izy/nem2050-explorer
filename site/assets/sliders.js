@@ -148,11 +148,12 @@
 
   // The highest carbon price this combination was solved at, when the setting is above it; null when it isn't. With a wind
   // build limit: solved in full with that limit (and with or without the first nuclear plants, as set). With another
-  // weather year: the highest price any other year was solved at (with a wind limit too, solved with one). No answer is shown above it: nothing solved there says
-  // how the cost, or the weather's effect on it, changes.
+  // weather year: the highest price any other year was solved at (with a wind limit too, solved with that limit, and with
+  // or without nuclear, as set). No answer is shown above it: nothing solved there says how the cost, or the weather's
+  // effect on it, changes.
   function carbonBeyond(D, s) {
     if (s.carbon == null) return null;
-    const other = s.wind_cap != null ? D.weather_wind_carbon_top : D.weather_carbon_top;
+    const other = s.wind_cap != null ? ((D.weather_wind_tops || {})[String(s.wind_cap)] || {})[s.nuclear ? "nuclear" : "none"] : D.weather_carbon_top;
     let top = s.weather && s.weather !== "2011" && other != null ? other : Infinity;
     if (s.wind_cap != null) {
       let wind = 0;

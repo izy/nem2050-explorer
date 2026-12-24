@@ -254,6 +254,23 @@ def weather_wind_both(book: dict, systems: dict) -> dict:
     return out
 
 
+WEATHER_WIND_TOP = 150.0  # the highest carbon price the page has shown for a weather year with a wind limit since batch P29
+
+
+def weather_wind_tops(systems: dict) -> dict:
+    """The highest carbon price shown for another weather year with each wind build limit, without and with the first
+    nuclear plants: the highest solved with that same combination, or WEATHER_WIND_TOP where that is lower.
+    {"36000": {"none": 517.0, "nuclear": 150.0}, ...}"""
+    out: dict = {}
+    for sy in systems.values():
+        st = sy.get("setting") or {}
+        if weather_grid(sy) and st.get("wind_cap") is not None and st.get("carbon") is not None:
+            t = out.setdefault(f"{float(st['wind_cap']):g}", {"none": WEATHER_WIND_TOP, "nuclear": WEATHER_WIND_TOP})
+            k = "nuclear" if st.get("nuclear") else "none"
+            t[k] = max(t[k], float(st["carbon"]))
+    return dict(sorted(out.items()))
+
+
 def weather_points(y: str, w0: float, at_carbon: dict, basis: str) -> list:
     """(price, change) points for one year: the published change at no carbon price, then each price at which
     that year was solved. (The page shows a year with a carbon price only once it is solved at every measured
@@ -1009,11 +1026,10 @@ def cmd_page(args) -> int:
         "weather_wind_nuclear": weather_wind_nuclear(book, data["systems"]),
         "weather_wind_both": weather_wind_both(book, data["systems"]),
         # The highest carbon price any other weather year was solved at, kept aside or stored: the page stops there.
-        # With a wind build limit as well, the highest any was solved at with one.
+        # With a wind build limit as well: weather_wind_tops.
         "weather_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
                                    and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is None), default=None),
-        "weather_wind_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
-                                        and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is not None), default=None),
+        "weather_wind_tops": weather_wind_tops(data["systems"]),
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
