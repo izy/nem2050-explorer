@@ -96,7 +96,7 @@ export const RELEASES = [
   ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
   ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
   ["1.32.1", "2026-12-24", "A whole year works wherever a tool takes months: from 2024 to 2025 is January 2024 to December 2025."],
-  ["1.33.0", "2026-12-30", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank"],
+  ["1.33.0", "2026-12-30", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank. unit_output: just after midnight, before the day's first reading is in, it gives the last ones from the day before"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -1921,8 +1921,14 @@ tool("unit_output", "A unit's or station's measured output",
     const total = (row, ids) => (ids.some((k) => row[k] == null) ? null : r2(sum(ids.map((k) => (load(k) ? -row[k] : row[k])))));
     const w = partOfDay(args), page = args.page || 1;
     if (several) return outputOver({ env, args, seen, now, ...asked, mine, regs, idsIn, load, about, energy, nothing, total, w, page });
-    const date = args.date || nemToday(now);
-    const docs = await Promise.all(regs.map((r) => outputOn(env, r, date, idsIn(r), now, seen))), series = {};
+    const on = (d) => Promise.all(regs.map((r) => outputOn(env, r, d, idsIn(r), now, seen))), early = [];
+    let date = args.date || nemToday(now), docs = await on(date);
+    // Just after midnight today has no readings yet: someone asking for right now gets the last ones there are.
+    if (!args.date && !w && !docs.some((d) => mine.some((x) => (d.units[x.duid] || []).some((v) => v != null)))) {
+      const before = addDays(date, -1), last = await on(before);
+      if (last.some((d) => Object.keys(d.units).length)) { early.push(`${date} has no readings yet, so these are ${before}'s, the newest there are.`); date = before; docs = last; }
+    }
+    const series = {};
     mine.forEach((x) => docs.forEach((d) => { if (d.units[x.duid]) series[x.duid] = d.units[x.duid]; }));
     const got = mine.filter((x) => series[x.duid]), ids = got.map((x) => x.duid);
     if (!docs.some((d) => d.any)) throw new AskError(`No readings on hand for ${date}.`);
@@ -1933,7 +1939,7 @@ tool("unit_output", "A unit's or station's measured output",
     if (w && !held.length) throw new AskError(`No readings from ${w.start} to ${w.end} on ${date}: those on hand run from ${day[0] ? ending(day[0] - 1) : "00:00"} to ${ending(day[day.length - 1] - 1).replace("24:00", "00:00")}.`);
     const per = Math.max(24, Math.floor(UNIT_OUTPUT_CELLS / (ids.length + 1))), pages = Math.max(1, Math.ceil(held.length / per));
     checkPage(page, pages);
-    const last = held[held.length - 1], notes = [...new Set(docs.map((d) => d.note).filter(Boolean))], first = docs.some((d) => d.first), final = docs.some((d) => d.final);
+    const last = held[held.length - 1], notes = [...early, ...new Set(docs.map((d) => d.note).filter(Boolean))], first = docs.some((d) => d.first), final = docs.some((d) => d.final);
     const row = (i) => { const mw = Object.fromEntries(ids.map((k) => [k, series[k][i]])); return { read_at: readAt(i), mw, ...(ids.length > 1 ? { total: total(mw, ids) } : {}) }; };
     return {
       answer: { unit: args.unit ? ids[0] : null, station: got[0].station || null, date, so_far: date === nemToday(now), ...(w ? { start: w.start, end: w.end } : {}),
@@ -3113,7 +3119,9 @@ export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = 
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
   // Someone who opens the address in a browser wants to know what to do with it, so they get the page that says.
   const accept = request.headers.get("Accept") || "";
-  if ((request.method === "GET" || request.method === "HEAD") && accept.includes("text/html") && !accept.includes("text/event-stream"))
+  // The same for the preview a chat app shows of a link someone sends.
+  const preview = /WhatsApp|LinkedInBot|Slackbot|facebookexternalhit|Twitterbot|TelegramBot|Discordbot/i.test(request.headers.get("User-Agent") || "");
+  if ((request.method === "GET" || request.method === "HEAD") && (preview || accept.includes("text/html")) && !accept.includes("text/event-stream"))
     return new Response(null, { status: 302, headers: { ...COMMON, Location: new URL("/connect", request.url).href, Vary: "Accept" } });
   if (request.method !== "POST") return new Response("This MCP server answers POST requests (streamable HTTP, no event stream).\n",
     { status: 405, headers: { ...COMMON, Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" } });

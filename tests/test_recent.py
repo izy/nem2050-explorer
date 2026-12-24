@@ -40,11 +40,11 @@ objects[T.noticesKey(D)] = { date: D, updated_at: "u", notices: Array.from({ len
 const env = { SITE: { async get(k) { return k in objects ? { text: async () => JSON.stringify(objects[k]), body: JSON.stringify(objects[k]) } : null; }, async head(k) { return k in objects ? {} : null; } } };
 const get = async (p) => { const r = await serveData(new Request(`https://nemdata.test/data/${p}`), env, `/data/${p}`, null, now); const t = await r.text(); return { status: r.status, cache: r.headers.get("Cache-Control"), j: t[0] === "{" ? JSON.parse(t) : t, n: t.length }; };
 let id = 0;
-const call = async (name, args) => { const c = (await (await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }) }), env, now, {}, null)).json()).result; return c.structuredContent || JSON.parse(c.content[0].text); };
+const call = async (name, args, at = now) => { const c = (await (await serveMcp(new Request("https://nemdata.test/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }) }), env, at, {}, null)).json()).result; return c.structuredContent || JSON.parse(c.content[0].text); };
 const out = { services: [SERVICES, R.SERVICE_KEYS] };
 out.sa = await get(`live/units/sa/${D}.json`); out.vic = await get(`live/units/vic/${D}.json`); out.fcas = await get(`live/frequency/sa/${D}.json`);
 out.none = [(await get("live/units/sa/2026-12-24.json")).status, (await get("live/frequency/sa/2026-12-01.json")).status, (await get(`live/units/nz/${D}.json`)).status, (await get(`_collect/units/${D}/08.json`)).status];
-out.er = await call("unit_output", { station: "eraring" }); out.one = await call("unit_output", { unit: "hpr1" }); out.tiny = await call("unit_output", { unit: "tiny" }); out.pump = await call("unit_output", { unit: "PUMP1" });
+out.midnight = await call("unit_output", { unit: "ER01" }, Date.parse("2026-12-23T14:02:00Z")); out.er = await call("unit_output", { station: "eraring" }); out.one = await call("unit_output", { unit: "hpr1" }); out.tiny = await call("unit_output", { unit: "tiny" }); out.pump = await call("unit_output", { unit: "PUMP1" });
 out.torr = await call("unit_output", { station: "Torrens" }); out.torrLast = await call("unit_output", { station: "Torrens", page: out.torr.answer.pages });
 out.fp = await call("frequency_prices", {}); out.fp3 = await call("frequency_prices", { page: 3 }); out.fsa = await call("frequency_prices", { region: "SA" });
 out.notices = await call("market_notices", {}); out.notices2 = await call("market_notices", { page: 2 }); out.sa1 = await call("market_notices", { about: "sa1" }); out.one22 = await call("market_notices", { from: "2026-12-22", to: "2026-12-22" });
@@ -92,6 +92,11 @@ class Recent(unittest.TestCase):
         aemo, ours = self.r["services"]
         plain = [re.sub(r"REG$", "_regulation", re.sub(r"(\d+)(SEC|MIN)", lambda m: f"_{m[1]}_{'second' if m[2] == 'SEC' else 'minute'}", x)).lower() for x in aemo]
         self.assertEqual(plain, ours)
+
+    def test_just_after_midnight_the_newest_readings_are_yesterdays(self):
+        a = self.r["midnight"]["answer"]
+        self.assertEqual((a["date"], a["so_far"], a["newest"]["mw"]), ("2026-12-23", False, {"ER01": 600.12}))
+        self.assertIn("2026-12-24 has no readings yet, so these are 2026-12-23's, the newest there are.", a["notes"])
 
     def test_a_stations_output(self):
         a = self.r["er"]["answer"]
