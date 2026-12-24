@@ -4,7 +4,7 @@
 //
 // Transport: MCP's streamable HTTP, for both eras of the protocol on the one endpoint. A POST carries one JSON-RPC
 // message and gets JSON back; notifications get 202 with no body; batches are refused. There is no server-sent event
-// stream, so GET and DELETE get 405, as the specifications allow.
+// stream, so GET and DELETE get 405, as the specifications allow (a browser's GET goes to the Connect page).
 //  - Modern (2026-07-28): no handshake and no sessions; every request carries its protocol version in _meta and in the
 //    MCP-Protocol-Version header, with Mcp-Method (and Mcp-Name for tools/call) mirrored from the body, and each is
 //    checked (400 and HeaderMismatch, -32020, if they differ). server/discover says what's supported; an unknown method
@@ -3110,6 +3110,10 @@ function headerValue(v) {
 
 export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = null) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
+  // Someone who opens the address in a browser wants to know what to do with it, so they get the page that says.
+  const accept = request.headers.get("Accept") || "";
+  if ((request.method === "GET" || request.method === "HEAD") && accept.includes("text/html") && !accept.includes("text/event-stream"))
+    return new Response(null, { status: 302, headers: { ...COMMON, Location: new URL("/connect", request.url).href, Vary: "Accept" } });
   if (request.method !== "POST") return new Response("This MCP server answers POST requests (streamable HTTP, no event stream).\n",
     { status: 405, headers: { ...COMMON, Allow: "POST, OPTIONS", "Content-Type": "text/plain; charset=utf-8" } });
   const rpcError = (status, id, code, message, data, extra = {}) => json(status, { jsonrpc: "2.0", id: id === undefined ? null : id, error: { code, message, ...(data ? { data } : {}) } }, extra);
