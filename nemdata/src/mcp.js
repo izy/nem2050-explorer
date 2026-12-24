@@ -94,6 +94,7 @@ export const RELEASES = [
   ["1.29.1", "2026-12-24", "fuel_mix and fuel_types say where a period's shares leave out rooftop solar because it isn't in the daily totals yet (days_without_rooftop_solar, and a note). rank_units, and bid_stack's grouped totals, leave out AEMO's own placeholder entries (its reserve trader and dummy generators). Net imports and demand are described as AEMO's dispatch figures, not measurements"],
   ["1.30.0", "2026-12-24", "emissions_of_power_used: daily and monthly rows are each day's 5-minute results added up, so they agree with the 5-minute detail (they were worked out from the day's totals, and could differ by a few percent, more on some days in South Australia and Tasmania); whole periods over any number of years, and quicker. whats_available gives the newest day with AEMO's final figures, which final bids run to. temperature's message for a day too new says the newest day with temperatures. model_2050 says that CSIRO's 30% rule counts the power customers use, while its mix counts all that is made, and beside a setting it moved to a step, what was asked. day_on_the_grid's hourly detail says when today's last hour isn't over"],
   ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
+  ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -257,17 +258,25 @@ async function dataVersion(env, seen) {
   return v ? { version: v.version, changelog: `${SITE_URL}/data/version.json` } : { version: null };
 }
 
+// The two version numbers, side by side in every answer: an AI agent asked for the version finds the right one.
+const VERSIONS_NOTE = "mcp_server_version is this MCP server's version, the one to give when asked which version this is: it changes when the tools do. "
+  + "data_files_version is a separate number for the files behind it (the same as data_version's version): it changes when a kind of file or its fields do, not when new data arrives.";
+const named = (data) => ({ mcp_server_version: SERVER.version, data_files_version: data.version, versions_note: VERSIONS_NOTE });
+
 // ---- the tools ----
 const TOOLS = [];
 // What every tool's structuredContent holds (the answer itself differs by tool).
-export const OUTPUT_SCHEMA = { type: "object", required: ["tool", "asked", "answer", "definitions", "time", "note", "data_version", "credit"],
+export const OUTPUT_SCHEMA = { type: "object", required: ["tool", "asked", "answer", "definitions", "time", "note", "mcp_server_version", "data_files_version", "data_version", "credit"],
   properties: {
     tool: { type: "string" }, asked: { type: "object", description: "the arguments as given" },
     answer: { type: "object", description: "the figures; see definitions for what each field means" },
     definitions: { type: "object", additionalProperties: { type: "string" }, description: "what each field in the answer means" },
     page: { type: "string", description: "the data site's page with the same figures" }, time: { type: "string" },
     note: { type: "string", description: "what the figures show and don't" },
-    data_version: { type: "object", required: ["version", "generation"], properties: { version: { type: ["string", "null"] }, changelog: { type: "string" },
+    mcp_server_version: { type: "string", description: "this MCP server's version: it changes when the tools do" },
+    data_files_version: { type: ["string", "null"], description: "the version of the data files behind it: it changes when a kind of file or its fields do, not when new data arrives" },
+    versions_note: { type: "string" },
+    data_version: { type: "object", description: "the data files: their version, when they were built, and which this answer read", required: ["version", "generation"], properties: { version: { type: ["string", "null"] }, changelog: { type: "string" },
       generation: { type: "string", description: "changes whenever a build writes files" },
       files_read: { type: "array", items: { type: "object", properties: { file: { type: "string" }, built_at: { type: ["string", "null"] } } } } } },
     credit: { type: "string" }, developers: { type: "string" } } };
@@ -2960,7 +2969,8 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     // The generation and version come from memory or the edge (no file from the bucket in most cases).
     const g = await generation(env, now);
     const asked = Object.fromEntries(Object.entries(args || {}).map(([k, v]) => [k, typeof v === "string" && v.length > SEARCH_LONGEST ? `${v.slice(0, SEARCH_LONGEST)}...` : v]));   // a refusal never repeats a very long one
-    const body = { tool: name, asked, error: e.message, note: noteFor(name), data_version: { ...(await dataVersion(env, { t: timing, gen: g, ctx, push() {} })), generation: g }, credit: creditFor(name) };
+    const data = await dataVersion(env, { t: timing, gen: g, ctx, push() {} });
+    const body = { tool: name, asked, error: e.message, note: noteFor(name), ...named(data), data_version: { ...data, generation: g }, credit: creditFor(name) };
     timing.total = Date.now() - started; settle(timing);
     return { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
   }
@@ -2988,14 +2998,16 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     const out = await t.run(env, args || {}, seen, now);
     if (out.definitions) out.definitions = onlyPresent({ ...SHARED_DEFS, ...out.definitions }, out.answer);
     const first = await firstDays(env, name, out.answer || {}, seen, now);
-    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: out.note || noteFor(name),
-      data_version: { ...(await dataVersion(env, seen)), generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: creditFor(name), developers: `${SITE_URL}/developers` };
+    const data = await dataVersion(env, seen);
+    const body = { tool: name, asked: args || {}, ...out, time: TIME, note: out.note || noteFor(name), ...named(data),
+      data_version: { ...data, generation: gen, ...(first.length ? { days_with_first_figures: first, first_and_final: FIRST_FINAL } : {}), files_read: [...seen] }, credit: creditFor(name), developers: `${SITE_URL}/developers` };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], structuredContent: body, isError: false };
     ttl = keepFor(seen, now);
   } catch (e) {
     if (!(e instanceof AskError)) throw e;
-    const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name),
-      data_version: { ...(await dataVersion(env, seen)), generation: gen, files_read: [...seen] }, credit: creditFor(name) };
+    const data = await dataVersion(env, seen);
+    const body = { tool: name, asked: args || {}, error: e.message, note: noteFor(name), ...named(data),
+      data_version: { ...data, generation: gen, files_read: [...seen] }, credit: creditFor(name) };
     result = { content: [{ type: "text", text: JSON.stringify(body) }], isError: true };
     ttl = 60;   // what was missing may have come in since
   }
@@ -3015,7 +3027,7 @@ function settle(timing) {
 
 const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, Queensland, South Australia, Tasmania and Victoria) from AEMO's "
   + "public records, as the NEM 2050 explorer's data site publishes them. Times are NEM time (AEST, no daylight saving), and prices and revenue are before GST. Start with "
-  + "whats_available. Each answer gives its definitions, the data version, the AEMO credit and a link to the page with the same figures. "
+  + "whats_available. Each answer gives its definitions, this server's version (mcp_server_version) and the data files' own (data_files_version), the AEMO credit and a link to the page with the same figures. "
   + "The figures show what happened, as AEMO records it; they say nothing about why, so don't add reasons the data doesn't give. Some tools' "
   + "answers aren't a record of what happened (a forecast, a model's answer, owners' plans, an estimate): each answer's note says which, so say so when "
   + "you pass it on. When you pass figures on, give the credit line.";
