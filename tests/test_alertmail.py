@@ -81,6 +81,26 @@ out.capped = sent.length - sentBefore;
 out.cappedReply = await post(good);
 out.sent = sent.slice(0, 4);
 out.records = db.prepare("SELECT env, state, kind, issue, subject, ok, error FROM alert_emails ORDER BY id LIMIT 8").all();
+// The outside check's own alert: each finished check is noted, and the timer emails once when they stop and once when they come back.
+db.prepare("DELETE FROM alert_emails").run();  // a fresh hour
+const M = 60e3, env = { LOG, ALERT_EMAIL }, T = now + 6 * 3600e3, quietSent = sent.length;
+const at = async (t, opts) => { const r = await mail.outsideCheck(env, t, opts); return r && [r.state, r.status, r.subject]; };
+const setting = (k) => (db.prepare("SELECT value FROM settings WHERE key = ?").get(k) || {}).value || null;
+out.beforeAny = await at(T);
+out.ranRefused = (await post({ ...good, repository: "someone/else" }, { state: "ran" })).status;
+out.ran = await post(good, { state: "ran" });
+out.noted = setting("outside_check_ran");
+out.quiet = { soon: await at(now + 44 * M) };
+failSend = true; out.quiet.cantSend = await at(now + 46 * M); failSend = false;
+out.quiet.first = await at(now + 61 * M + 5e3); out.quiet.next = await at(now + 66 * M);
+db.prepare("UPDATE settings SET value = ? WHERE key = 'outside_check_ran'").run(new Date(now + 90 * M).toISOString());
+out.quiet.back = await at(now + 92 * M); out.quiet.after = await at(now + 97 * M);
+out.quietTexts = sent.slice(quietSent).map((m) => [m.subject, m.text]);
+// Its test email, on either site, changes nothing; the development site notes its own runs apart.
+out.quietTest = await post(good, { state: "test", kind: "outside_check", title: "x" });
+out.devRan = await post(devClaims, { state: "ran" }, { host: "nemdata-dev.gencost2050.au", dev: true });
+out.devNoted = setting("outside_check_ran_dev");
+out.keys = db.prepare("SELECT key FROM settings ORDER BY key").all().map((r) => r.key);
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -137,6 +157,26 @@ class AlertEmail(unittest.TestCase):
     def test_at_most_30_an_hour(self):
         self.assertLess(self.r["capped"], 30)
         self.assertEqual(self.r["cappedReply"]["status"], 429)
+
+    def test_the_outside_check_going_quiet_is_emailed_once_and_cleared_once(self):
+        r, q = self.r, self.r["quiet"]
+        self.assertIsNone(r["beforeAny"], "nothing until a check has reported")
+        self.assertEqual(r["ranRefused"], 403)
+        self.assertEqual((r["ran"]["status"], r["ran"]["body"], r["noted"]), (200, {"noted": True}, "2026-12-20T09:00:00.000Z"))
+        self.assertIsNone(q["soon"])
+        self.assertEqual(q["cantSend"][:2], ["alert", 502])
+        self.assertEqual(q["first"], ["alert", 200, "ALERT: gencost2050.au: The outside check has stopped"], "tried again until it is sent")
+        self.assertIsNone(q["next"], "once only")
+        self.assertEqual(q["back"], ["cleared", 200, "Cleared: The outside check has stopped"])
+        self.assertIsNone(q["after"])
+        (_, alert), (_, back) = r["quietTexts"]
+        self.assertIn("The last one finished at 7:00 pm, 20 Dec 2026 Brisbane time.", alert)
+        self.assertIn("Sent by nemdata.gencost2050.au itself, not the outside check.", alert)
+        self.assertIn("actions/workflows/monitor.yml", alert)
+        self.assertNotIn("no other alert can be sent", back)
+        self.assertEqual((r["quietTest"]["status"], r["quietTest"]["body"]["subject"]), (200, "TEST ALERT: gencost2050.au: The outside check has stopped"))
+        self.assertEqual((r["devRan"]["status"], r["devNoted"]), (200, "2026-12-20T09:00:00.000Z"))
+        self.assertEqual(r["keys"], ["alert_email_to", "outside_check_ran", "outside_check_ran_dev"])
 
 
 if __name__ == "__main__":

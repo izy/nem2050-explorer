@@ -37,7 +37,7 @@
 // our two sites.
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
-import { tick, serveNow } from "./live.js";
+import { CREDIT, SOURCE_NOTE, tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
 import { FORECAST_FILE, forecastDoc } from "./forecast.js";
@@ -50,7 +50,7 @@ import { ADMIN_PREFIX, serveAdmin } from "./admin.js";
 import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
-import { ALERT_EMAIL_PATH, serveAlertEmail } from "./alertmail.js";
+import { ALERT_EMAIL_PATH, outsideCheck, serveAlertEmail } from "./alertmail.js";
 import { cutOffs } from "./cutoff.js";
 
 export const TYPES = {
@@ -101,7 +101,10 @@ export function etagMatches(header, etag) {
   return header.split(",").some((t) => t.trim() === "*" || bare(t) === bare(etag));
 }
 
-export async function serveData(request, env, pathname, ctx = null, now = Date.now()) {
+// On an edge copy only, never sent: the stored file's size, for the log.
+const FILE_BYTES = "X-File-Bytes";
+
+export async function serveData(request, env, pathname, ctx = null, now = Date.now(), note = {}) {
   if (!readOnly(request)) return plain(405, "Method not allowed\n", { Allow: "GET, HEAD" });
   if (env.SCRAPE) {
     const { success } = await env.SCRAPE.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
@@ -127,6 +130,7 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
     if (!object) return plain(404, "Not found\n", crossSite(request));
     const headers = { ...fixed, ...crossSite(request), "Cache-Control": "no-store" };
     if (object.httpEtag) headers.ETag = object.httpEtag;
+    note.bytes = object.size;
     return new Response(head ? null : object.body, { status: 200, headers });
   }
   // The edge copy, keyed by the path alone (and the copies' generation); else the bucket, kept at the
@@ -139,6 +143,7 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
     if (object) {
       const copied = { ...fixed, "Cache-Control": policy.edge };
       if (object.httpEtag) copied.ETag = object.httpEtag;
+      if (object.size) copied[FILE_BYTES] = String(object.size);
       found = new Response(object.body, { status: 200, headers: copied });
     }
     if (edge && found) {
@@ -147,7 +152,7 @@ export async function serveData(request, env, pathname, ctx = null, now = Date.n
       if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
     }
   }
-  return await newestAnswer(request, env, key, found, now, fixed) || kept(request, found, fixed, policy);
+  return await newestAnswer(request, env, key, found, now, fixed) || kept(request, found, fixed, policy, note);
 }
 
 // A file that lacks a day the live collector holds (between midnight and the morning build, mostly), with that day put in
@@ -170,7 +175,7 @@ async function newestAnswer(request, env, key, found, now, fixed) {
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
 }
 
-function kept(request, found, fixed, policy) {
+function kept(request, found, fixed, policy, note = {}) {
   if (!found) return plain(404, "Not found\n", crossSite(request));
   const head = request.method === "HEAD", etag = found.headers.get("ETag");
   const headers = { ...fixed, ...crossSite(request), "Cache-Control": policy.browser };
@@ -178,6 +183,7 @@ function kept(request, found, fixed, policy) {
   if (etagMatches(request.headers.get("If-None-Match"), etag)) {
     return new Response(null, { status: 304, headers: { ...crossSite(request), "Cache-Control": policy.browser, ETag: etag, ...COMMON } });
   }
+  note.bytes = Number(found.headers.get(FILE_BYTES)) || undefined;
   return new Response(head ? null : found.body, { status: 200, headers });
 }
 
@@ -186,9 +192,11 @@ function kept(request, found, fixed, policy) {
 async function serveLive(request, env, head, now = Date.now()) {
   const [n, s] = await Promise.all([env.SITE.get("live/now.json"), env.SITE.get("live/status.json")]);
   if (!n) return plain(404, "Not found\n", crossSite(request));
-  const file = JSON.parse(await n.text());
+  // A file that can't be read shows as delayed, never as an error.
+  const read = (t, name) => { try { return JSON.parse(t); } catch (e) { console.error(JSON.stringify({ unreadable: name, error: String((e && e.message) || e) })); return null; } };
+  const file = read(await n.text(), "live/now.json") || { source: SOURCE_NOTE, credit: CREDIT };
   try { file.mix = await newestMix(env, now, file.mix); } catch (e) { console.error(JSON.stringify({ mix: String((e && e.message) || e) })); }   // the panel's stands
-  const body = JSON.stringify(serveNow(file, s ? JSON.parse(await s.text()) : null, now)) + "\n";
+  const body = JSON.stringify(serveNow(file, s ? read(await s.text(), "live/status.json") : null, now)) + "\n";
   return new Response(head ? null : body, {
     status: 200,
     headers: { ...COMMON, ...crossSite(request), "Content-Type": TYPES.json, "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store" },
@@ -231,10 +239,10 @@ export async function writeSummary(env, now) {
   return s;
 }
 
-// A response's size for the log: its Content-Length, or else counted as it streams (a copy of the body, read in the
-// background), so the bytes column holds what each answer sent.
-function sized(res) {
-  const cl = Number(res.headers.get("Content-Length"));
+// A response's size for the log: known (a stored file's own size), or its Content-Length, or else counted as it streams (a
+// copy of the body, read in the background), so the bytes column holds what each answer sent.
+function sized(res, known) {
+  const cl = known || Number(res.headers.get("Content-Length"));
   if (cl || !res.body) return { res, size: Promise.resolve(cl || 0) };
   const [a, b] = res.body.tee();
   const size = (async () => {
@@ -298,7 +306,8 @@ export default {
       return;
     }
     const t = new Date(event.scheduledTime + 10 * 3600e3);
-    const jobs = [["tick", () => tick(env, event.scheduledTime)]];
+    // Every run also emails if the outside check has gone quiet: the alerts' own alert (src/alertmail.js outsideCheck).
+    const jobs = [["tick", () => tick(env, event.scheduledTime)], ["outside_check", () => outsideCheck(env, event.scheduledTime)]];
     if (t.getUTCHours() === 3 && t.getUTCMinutes() < 5) jobs.push(["prune", () => prune(env, event.scheduledTime)]);
     if (t.getUTCHours() === 6 && t.getUTCMinutes() >= 50 && t.getUTCMinutes() < 55) jobs.push(["summary", () => writeSummary(env, event.scheduledTime)]);
     // Each job's failure is recorded (cronFailed) instead of ending the run unseen.
@@ -332,7 +341,7 @@ async function handle(request, env, ctx, started) {
   if (route === "health") res = await health(request, env, pathname);
   else if (route === "alerts") res = await serveAlerts(request, env);
   else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev });
-  else if (route === "data") res = await serveData(request, env, pathname, ctx);
+  else if (route === "data") res = await serveData(request, env, pathname, ctx, started, note);
   else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
   else if (route === "chart") res = await chartRecord(request, env, note);
   else if (route === "read") res = await serveRead(request, env, started, note,
@@ -345,7 +354,7 @@ async function handle(request, env, ctx, started) {
     const row = { ts: new Date(started).toISOString(), ...parts, route, tool: note.what || null,
       arguments: note.args === undefined ? null : JSON.stringify(note.args).slice(0, 2000), status: res.status,
       outcome: note.toolError ? "tool_error" : outcome(res.status), ms: Date.now() - started, ...(note.chart || {}), env: dev ? "dev" : null };
-    const s = request.method === "HEAD" ? { res, size: Promise.resolve(0) } : sized(res);
+    const s = request.method === "HEAD" ? { res, size: Promise.resolve(0) } : sized(res, note.bytes);
     res = s.res;
     const write = s.size.then((bytes) => writeRow(env, { ...row, bytes }));
     if (ctx && ctx.waitUntil) ctx.waitUntil(write); else await write;
