@@ -1056,7 +1056,7 @@
    ]
   },
   "batch_p38": {
-   "about": "Slider batch P38 (24 December 2026, standard tolerance): the other 14 weather years with new wind held to 1.5 GW a year, at 300 and 517 dollars a tonne, no nuclear, so that the wind build pace, a weather year and a carbon price above 150 dollars can be set together; two at 200 and 400 dollars kept aside",
+   "about": "Slider batch P38 (24 December 2026, standard tolerance): the other 14 weather years with new wind held to 1.5 GW a year, at 300 and 517 dollars a tonne, no nuclear, so that the wind build pace, a weather year and a carbon price above 150 dollars can be set together; two at 200 and 400 dollars kept aside. The second, 2016 at 400 dollars (1.7% off), is stored since, with batch P39's other years at 400 dollars",
    "stored": [
     "C19:wind_1_5_w2012_price_517",
     "C19:wind_1_5_w2012_price_300",
@@ -1085,11 +1085,11 @@
     "C19:wind_1_5_w2024_price_517",
     "C19:wind_1_5_w2024_price_300",
     "C19:wind_1_5_w2025_price_517",
-    "C19:wind_1_5_w2025_price_300"
+    "C19:wind_1_5_w2025_price_300",
+    "C19:wind_1_5_w2016_price_400"
    ],
    "held_back": [
-    "C19:wind_1_5_w2020_price_200",
-    "C19:wind_1_5_w2016_price_400"
+    "C19:wind_1_5_w2020_price_200"
    ]
   },
   "batch_p39": {
@@ -7164,7 +7164,7 @@
   },
   "C19:wind_1_5_w2016_price_400": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "weather": "2016",
@@ -8065,7 +8065,7 @@
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
  "stored_since": {
-  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; nine weather runs of 19 to 23 December 2026 can't be, as the page would not offer those years without them.",
+  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; ten weather runs of 19 to 24 December 2026 can't be, as the page would not offer those years without them.",
   "error_reported": {
    "C08:2017_price_100": 0.011382,
    "C08:2019_price_50": 0.000418,
@@ -8084,7 +8084,8 @@
    "C19:wind_1_5_nuc_price_316": -0.012586,
    "C19:wind_1_3_price_350": -0.037992,
    "C08:2019_price_300": -0.00183,
-   "C08:2021_nuc_price_300": 0.015079
+   "C08:2021_nuc_price_300": 0.015079,
+   "C19:wind_1_5_w2016_price_400": 0.01708
   }
  }
 }
