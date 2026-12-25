@@ -110,6 +110,10 @@ out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")
   const at = (iso) => Date.parse(iso);
   out.day = await b.tradingDay({}, call, at("2026-12-25T10:00:00Z")); out.daySeen = seen.length;
   out.afterMidnight = await b.tradingDay({ region: "nsw" }, call, at("2026-12-25T16:00:00Z"));
+  
+  const units = async (name, a) => { seen.push(a); const m = a.from.slice(5); return { structuredContent: { answer: { rows: [{ unit: "A", station: "Alpha", capacity_mw: 100, energy_mwh: 86400, months_counted: 3, capacity_factor_pct: 40 }, { unit: "B", station: "Beta", capacity_mw: 100, energy_mwh: 21600, months_counted: 3, capacity_factor_pct: 10 }], next_page: null } } }; };
+  out.fleet = await b.fleetCapacityFactor({ fuel: "wind", region: "vic", from: "2026-01" }, units, at("2026-12-25T10:00:00Z")); out.fleetAsked = seen.at(-1);
+  out.fleetBad = [await b.fleetCapacityFactor({ fuel: "nuclear", from: "2026-01" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2026" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2020-01", by: "month" }, units, at("2026-12-25T10:00:00Z"))];
   out.dayBad = [await b.tradingDay({ trading_day: "2027-01-01" }, call, at("2026-12-25T10:00:00Z")), await b.tradingDay({ region: "wa" }, call, at("2026-12-25T10:00:00Z"))];
 }
 out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
@@ -237,6 +241,14 @@ class Bot(unittest.TestCase):
             self.assertAlmostEqual(r["body"]["usd"], 2 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6)
         self.assertEqual(len(self.out["spent"]), 4)
         self.assertAlmostEqual(sum(self.out["spent"]), 4 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6, msg="the shared count has what it cost")
+
+    def test_a_fleets_capacity_factor(self):
+        a = self.out["fleet"]["answer"]
+        self.assertEqual([p["period"] for p in a["periods"]], ["Q1 2026", "Q2 2026", "Q3 2026", "Q4 2026"])
+        self.assertEqual(a["periods"][0]["fleet_capacity_factor_pct"], 25, "108,000 MWh of the 432,000 two 100 MW farms could make in 90 days")
+        self.assertEqual([a["periods"][0]["highest"]["station"], a["periods"][0]["lowest"]["station"]], ["Alpha", "Beta"])
+        self.assertEqual([self.out["fleetAsked"]["from"], self.out["fleetAsked"]["to"], a["to"]], ["2026-10", "2026-11", "2026-11"], "the month under way isn't counted")
+        self.assertTrue(all("error" in x for x in self.out["fleetBad"]))
 
     def test_a_chart_goes_with_the_reply(self):
         c = self.out["chart"]
