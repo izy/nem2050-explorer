@@ -16,9 +16,10 @@ const SUMS = {
   charging: [["charging", -1]],   // stored below zero
 };
 const FLEET = { wind_capacity: "wind", solar_capacity: "solar" };
-const OTHER = ["wind_capacity", "solar_capacity", "emissions_intensity", "price_gap", "price_gap_either_way", "price_above_300", "flow", "at_limit", "output", "sold", "charged"];
+const HALF_HOURLY = new Set(["rooftop", "operational_demand"]);   // a figure for each half hour
+const OTHER = ["operational_demand", "wind_capacity", "solar_capacity", "emissions_intensity", "price_gap", "price_gap_either_way", "price_above_300", "flow", "at_limit", "output", "sold", "charged"];
 export const MEASURES = [...STORED.filter((m) => !["emissions", "sent_out"].includes(m)), ...Object.keys(SUMS).filter((m) => m !== "charging"), ...OTHER];
-const ALIASES = { "spot price": "price", "wholesale price": "price", rrp: "price", prices: "price", "operational demand": "demand", "scheduled demand": "demand", "residual demand": "residual_demand",
+const ALIASES = { "spot price": "price", "wholesale price": "price", rrp: "price", prices: "price", "operational demand": "operational_demand", "op demand": "operational_demand", "scheduled demand": "demand", "residual demand": "residual_demand",
   "underlying demand": "underlying_demand", "rooftop solar": "rooftop", "rooftop pv": "rooftop", "solar farms": "solar", "utility solar": "solar", "wind farms": "wind", batteries: "battery",
   "all generation": "generation", "total generation": "generation", renewable: "renewables", "net imports": "net_imports", imports: "net_imports", "wind and solar": "wind_and_solar",
   "wind solar and rooftop": "wind_solar_and_rooftop", "all solar": "all_solar", "coal and gas": "coal_and_gas", "battery charging": "charging", "emissions intensity": "emissions_intensity",
@@ -180,7 +181,7 @@ export default function add(kit) {
     const stored = (r, s) => once(`${r}/${s}`, async () => {
       const out = blank();
       await Promise.all(years.map(async (y) => {
-        const doc = await file(`fives/${r}/${s}/${y}.json`), base = daysBetween(q.first, `${y}-01-01`);
+        const doc = await file(s === "operational_demand" ? `opdemand/${r}/${y}.json` : `fives/${r}/${s}/${y}.json`), base = daysBetween(q.first, `${y}-01-01`);
         const held = doc ? doc.days : 0;
         if (doc) lay(out, doc.values, base * PER, doc.a_day);
         if (!FROM_DAYS.has(s)) return;
@@ -279,7 +280,7 @@ export default function add(kit) {
         if (t.measure === "emissions_intensity") { const [a, b] = await Promise.all([stored(r, "emissions"), stored(r, "sent_out")]); return { ...at, kind: "intensity", top: a, under: b, v: map((i) => (b[i] > 0 ? a[i] / b[i] : NaN)) }; }
         const parts = await Promise.all((SUMS[t.measure] || [[t.measure, 1]]).map(async ([s, k]) => [await stored(r, s), k]));
         const v = parts.length === 1 && parts[0][1] === 1 ? parts[0][0] : map((i) => { let x = 0; for (const [a, k] of parts) x += a[i] * k; return x; });
-        if (!t.of) return { ...at, kind: t.measure === "price" ? "price" : "mw", v };
+        if (!t.of) return { ...at, kind: t.measure === "price" ? "price" : "mw", v, ...(HALF_HOURLY.has(t.measure) ? { half: true } : {}) };
         const under = t.of === "supply" ? await (async () => { const g = await stored(r, "generation"), m = r === "nem" ? null : await stored(r, "net_imports"); return map((i) => g[i] + (m ? Math.max(0, m[i]) : 0)); })() : t.of === "underlying_demand" ? (await level({ measure: "underlying_demand", region: r })).v : await stored(r, t.of);
         return { ...at, kind: "share", of: t.of, top: v, under, v: map((i) => (under[i] > 0 ? (100 * v[i]) / under[i] : NaN)) };
       });
@@ -403,7 +404,7 @@ export default function add(kit) {
           const out = { ...who, period, ...(h ? { hours_of_day: h.said } : {}) }, p = s.kind;
           const count = { ...(narrowed || h || q.dayWhen.length || p === "at_limit" || g.n % PER ? { hours: r2(g.n / 12), intervals: g.n } : {}), days: g.days, ...(q.when.length && !q.top ? { share_of_time_pct: g.could ? r1((100 * g.n) / g.could) : null } : {}) };
           if (!g.n) return { ...out, hours: 0, intervals: 0, days: 0, ...(q.when.length ? { share_of_time_pct: g.could ? 0 : null } : {}) };
-          const ends = (unit, r) => ({ [`highest_${unit}`]: r(g.hi), highest_at: stamp(g.hiAt), [`lowest_${unit}`]: r(g.lo), lowest_at: stamp(g.loAt) });
+          const when = (i) => stamp(s.half ? i - (i % 6) + 5 : i), ends = (unit, r) => ({ [`highest_${unit}`]: r(g.hi), highest_at: when(g.hiAt), [`lowest_${unit}`]: r(g.lo), lowest_at: when(g.loAt) });
           if (p === "price" && s.region === said("nem")) Object.assign(out, { average_price: r2(g.sum / g.n), this_is: "the plain average of the five states' prices, not a price anyone paid; give region all for each state's own highs and lows" });
           else if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
           else if (p === "price_gap") Object.assign(out, { average_gap: r2(g.sum / g.n), hours_dearer: r2(g.up / 12), hours_cheaper: r2(g.down / 12), ...ends("gap", r2) });
@@ -454,7 +455,7 @@ export default function add(kit) {
     sum_of_prices: "the 5-minute prices added up, $/MWh: over the last 7 days (2,016 prices), the cumulative price that is set against the cumulative price threshold",
     average_mw: "the average over the intervals counted, MW", energy_mwh: "MWh: MW over a twelfth of an hour for each interval", share_pct: "its energy as a percentage of all generation's (batteries selling and rooftop solar included), or of what share_of says; intervals without a rooftop solar figure are left out",
     hours: "hours that met the conditions: intervals counted, divided by 12", intervals: "5-minute intervals counted", days: "days with at least one interval counted", generation: "every fuel's output, batteries selling and rooftop solar included", net_imports: "what came in from all the states next door, less what went out", missing: "5-minute intervals with no figure in AEMO's records, up to yesterday: totals leave them out", settled: "how a price was weighted before the market settled every 5 minutes", share_of_time_pct: "those intervals as a percentage of all in the same time and hours",
-    highest_at: "the end of the 5-minute interval", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
+    highest_at: "the end of the 5-minute interval (for rooftop solar and operational demand, of the half hour)", operational_demand: "AEMO's operational demand, the one its record lows and highs are in: what all the grid's generators sent out, rooftop solar not counted; half-hour averages, from August 2024 to the newest month AEMO has published", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
     cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", average_daily_gap: "each day's highest less its lowest (5-minute figures, or the averages of its daily_hours dearest and cheapest clock hours), averaged over the days",
     energy_towards_mwh: "energy that flowed towards the state named in towards", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed; times it carried nothing aren't counted", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted",
     longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", output: "a unit's or station's measured output, read at the start of each 5 minutes; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",

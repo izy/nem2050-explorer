@@ -15,5 +15,7 @@ import temperature from "./temperature.js";
 import forecastRecord from "./forecast_record.js";
 import frequencyEarnings from "./frequency_earnings.js";
 import intervalStats from "./interval_stats.js";
+import suddenStops from "./sudden_stops.js";
+import lossFactors from "./loss_factors.js";
 
-export function addTools(kit) { for (const add of [records, spikeDetail, emissionsUsed, curtailment, fuelTypes, batteries, bidChanges, model2050, todaysDollars, projects, temperature, forecastRecord, frequencyEarnings, intervalStats]) add(kit); }
+export function addTools(kit) { for (const add of [records, spikeDetail, emissionsUsed, curtailment, fuelTypes, batteries, bidChanges, model2050, todaysDollars, projects, temperature, forecastRecord, frequencyEarnings, intervalStats, suddenStops, lossFactors]) add(kit); }

@@ -14,6 +14,8 @@ isn't always the lower of the two and can't be used the same way. AEMO dispatche
 
   curtailed/<region>/<month>.json   MW available and MW curtailed, wind farms and solar farms, every 5 minutes
   curtailed/<region>/<year>.json    each day's MWh, and each month's by hour of the day
+  farms/<month>.json                each farm's days: MWh it could have made, MWh curtailed, and how much of that was while its state's
+                                    price was below zero
 
     run(ctx): look [months]          which columns each year's records have, and how often the two tables agree (counts only)
               build [from] [to]      the files, for every month from June 2014 or a range (YYYY-MM); the work is shared out by year
@@ -25,12 +27,13 @@ import json
 import os
 import shutil
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 from .. import bids, build, record
 from ..ask import standing
 
-PREFIX = ("curtailed/",)
+PREFIX = ("curtailed/", "farms/")
 UNITS, STATES = "DISPATCHLOAD", "DISPATCHREGIONSUM"
 KINDS = ("wind", "solar")
 PER_DAY = 288
@@ -84,6 +87,8 @@ def ready(ctx, root: str):
     units = record.registration(con, root)
     con.execute("CREATE TABLE farm (duid VARCHAR, region VARCHAR, kind VARCHAR)")
     con.executemany("INSERT INTO farm VALUES (?, ?, ?)", [(d, u["region"], u["kind"]) for d, u in units.items() if u["kind"] in KINDS and u["region"] in build.REGIONS])
+    con.execute("CREATE TABLE about (duid VARCHAR, station VARCHAR, capacity DOUBLE)")
+    con.executemany("INSERT INTO about VALUES (?, ?, ?)", [(d, u["station"], u["capacity_mw"]) for d, u in units.items() if u["kind"] in KINDS and u["region"] in build.REGIONS])
     con.execute(f"""CREATE TABLE semi_when AS SELECT DISTINCT DUID AS duid, START_DATE AS a, END_DATE AS b
         FROM read_parquet('{root}/parquet/DUDETAILSUMMARY/*/*/*.parquet', hive_partitioning=true, union_by_name=true)
         WHERE upper(trim(SCHEDULE_TYPE)) LIKE 'SEMI%'""")
@@ -246,10 +251,42 @@ def one_month(ctx, con, root: str, m: str, parts: dict, foot: dict, today: date)
                             got["hours"][f"{k}_{w}"][h] += sum(x or 0 for x in v[h * 12:(h + 1) * 12]) / 12
             got["hours"]["days"] += have == PER_DAY
             got["days"][day.isoformat()] = f
+    write_farms(ctx, con, m, n // PER_DAY, few, foot)
     for t in (UNITS, STATES):
         shutil.rmtree(os.path.join(root, "parquet", t), ignore_errors=True)
     print(f"  {m}: {sum(farms.values())} farms, {len(few)} intervals with few of them left out{said}", flush=True)
     return out
+
+
+def write_farms(ctx, con, m: str, days: int, few: set, foot: dict) -> None:
+    """Each farm's days, over the same intervals as the state's figures."""
+    if not days:
+        return
+    first = datetime.fromisoformat(f"{m}-01")
+    dates = [(first + timedelta(days=d)).date().isoformat() for d in range(days)]
+    with ThreadPoolExecutor(12) as pool:
+        got = pool.map(lambda x: (*x, (ctx.site.get(f"day/{build.REGIONS[x[0]]}/{x[1]}.json") or {}).get("price")), [(r, d) for r in build.REGIONS for d in dates])
+        priced = {(r, d): p for r, d, p in got if p and any(v is not None for v in p)}
+    con.execute("CREATE OR REPLACE TABLE left_out (t TIMESTAMP)")
+    if few:
+        con.executemany("INSERT INTO left_out VALUES (?)", [(t,) for t in few])
+    con.execute("CREATE OR REPLACE TABLE below (region VARCHAR, t TIMESTAMP)")
+    below = [(r, datetime.fromisoformat(d) + timedelta(minutes=5 * (i + 1))) for (r, d), p in priced.items() for i, v in enumerate(p) if v is not None and v < 0]
+    if below:
+        con.executemany("INSERT INTO below VALUES (?, ?)", below)
+    rows = con.execute("""SELECT u.duid, u.region, u.kind, any_value(a.station), any_value(a.capacity), CAST(u.t - INTERVAL 5 MINUTE AS DATE) AS day, count(*),
+        sum(greatest(cap, 0)) / 12, sum(greatest(cap - target, 0)) / 12, coalesce(sum(greatest(cap - target, 0)) FILTER (WHERE b.t IS NOT NULL), 0) / 12
+        FROM u LEFT JOIN about a USING (duid) LEFT JOIN below b ON b.region = u.region AND b.t = u.t
+        WHERE u.t NOT IN (SELECT t FROM left_out) GROUP BY u.duid, u.region, u.kind, day ORDER BY u.duid, day""").fetchall()
+    farms: dict[str, dict] = {}
+    for duid, region, kind, station, cap, day, held, could, lost, below0 in rows:
+        d = (day - first.date()).days
+        if not 0 <= d < days:
+            continue
+        f = farms.setdefault(duid, {"station": station, "region": build.REGIONS[region], "fuel": kind, "capacity_mw": cap, **{k: [None] * days for k in ("intervals", "available", "curtailed", "curtailed_below_0")}})
+        f["intervals"][d], f["available"][d], f["curtailed"][d] = held, r1(could), r1(lost)
+        f["curtailed_below_0"][d] = r1(below0) if (region, day.isoformat()) in priced else None
+    ctx.site.put(f"farms/{m}.json", {"month": m, "first_day": dates[0], "days": days, "time": build.TIME_NOTE, "units": "MWh a day", "farms": farms, **foot})
 
 
 def write_year(ctx, short: str, y: str, months: dict[str, dict], foot: dict) -> None:

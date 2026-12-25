@@ -97,7 +97,7 @@ export const RELEASES = [
   ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
   ["1.32.1", "2026-12-24", "A whole year works wherever a tool takes months: from 2024 to 2025 is January 2024 to December 2025."],
   ["1.33.0", "2026-12-30", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank. unit_output: just after midnight, before the day's first reading is in, it gives the last ones from the day before. model_2050: another weather year now works with a carbon price up to $517 a tonne (it stopped at $150), with or without the first nuclear plants, when the other settings are CSIRO's; with others moved, or a limit on new wind, it still stops at $150"],
-  ["1.34.0", "2026-12-30", "One new tool. interval_stats: averages, totals, highs, lows, counts and shares worked out from every 5-minute interval, for any hours of the day, weekdays or weekends, or only the times a condition held (price below zero, coal above 70% of generation, flow one way), grouped by hour, day, month, quarter, season or year; the highest or lowest intervals; the gap between each day's dearest and cheapest hours; and what a fuel or station was paid on average. From November 2010"],
+  ["1.34.0", "2026-12-30", "Three new tools. interval_stats: averages, totals, highs, lows, counts and shares worked out from every 5-minute interval, for any hours of the day, weekdays or weekends, or only the times a condition held (price below zero, coal above 70% of generation, flow one way), grouped by hour, day, month, quarter, season or year; the highest or lowest intervals; the gap between each day's dearest and cheapest hours; and what a fuel or station was paid on average. From November 2010; AEMO's operational demand from August 2024. sudden_stops: coal units that went from a good output to nothing within ten minutes, from November 2010. loss_factors: each unit's marginal and distribution loss factors by financial year, from 2009-10. network_limits: how often each limit bound over whole months (from, to and region). curtailment: one farm's, by day or month (unit or station), and how much of it was while the price was below zero"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -2132,17 +2132,50 @@ async function limitsOf(env, date, seen, now) {
   // Where nothing was violated a row stops at what was dispatched, or before it where AEMO's records don't have it.
   return { doc: full && { ...full, intervals: full.intervals.map((rows) => (rows && rows.length ? rows.map(([c, mv, limit = null, dispatched = null, over = 0]) => [c, mv, limit, dispatched, over]) : null)) }, first: false };
 }
+// How often each limit bound over whole months (scripts/display/more/limit_months.py).
+const LIMIT_MONTHS = 24, LIMITS_LISTED = 60;
+async function limitMonths(env, args, seen, now) {
+  const today = nemToday(now), from = args.from || args.to, to = args.to || args.from;
+  if (args.date != null || args.start != null || args.end != null) throw new AskError("from and to are for whole months; date, start and end are for one day.");
+  if (![from, to].every((m) => isMonth(m)) || from > to) throw new AskError("Give from and to as months, YYYY-MM, with from no later than to.");
+  const months = monthsFrom(from, to > today.slice(0, 7) ? today.slice(0, 7) : to);
+  if (months.length > LIMIT_MONTHS) throw new AskError(`Ask for up to ${LIMIT_MONTHS} months at a time.`);
+  const docs = (await Promise.all(months.map((m) => read(env, `limits/${m}.json`, seen)))).filter(Boolean), r = args.region == null ? null : region(args.region), first = r && r[0].toUpperCase();
+  if (!docs.length) throw new AskError(`No binding limits on hand for ${from}${to === from ? "" : ` to ${to}`}: they run from July 2009.`);
+  const words = String(args.constraint || "").trim().toLowerCase(), sums = new Map(), held = sum(docs.map((d) => d.intervals));
+  for (const d of docs) for (const [code, description, type, reason, n, days, total, top, at, broken] of d.constraints) {
+    const service = type === "FCAS" || /^F_/.test(code);
+    if (r && (service || code.replace(/^#/, "")[0].toUpperCase() !== first)) continue;
+    if (words && ![code, description, reason].some((v) => String(v || "").toLowerCase().includes(words))) continue;
+    const x = sums.get(code) || { n: 0, days: 0, sum: 0, top: 0, at: null, broken: 0 };
+    x.n += n; x.days += days; x.sum += total; x.broken += broken;
+    if (x.at == null || Math.abs(top) > Math.abs(x.top)) { x.top = top; x.at = at; }
+    sums.set(code, { ...x, description, limit_type: service ? "frequency service" : type, reason });
+  }
+  if (!sums.size) throw new AskError(`No limit${words ? ` with "${String(args.constraint).trim().slice(0, 60)}" in its code or AEMO's description` : ""}${r ? ` AEMO names for ${REGIONS[r]}` : ""} was binding then.`);
+  const list = [...sums].sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)), last = docs.map((d) => d.last_day).sort().pop();
+  return { answer: { from: `${docs[0].month}-01`, to: last, ...(r ? { region: REGIONS[r], limits_are: "the network limits AEMO names for that state; frequency services left out" } : {}), constraint: args.constraint || null, intervals_held: held, found: list.length,
+      constraints: list.slice(0, LIMITS_LISTED).map(([code, x]) => ({ constraint: code, description: x.description, limit_type: x.limit_type, reason: x.reason, hours_binding: r1(x.n / 12), share_of_time_pct: r1((100 * x.n) / held), days: x.days, average_marginal_value: r2(x.sum / x.n), largest_marginal_value: x.top, largest_at: x.at, intervals_violated: x.broken })) },
+    definitions: { constraint: "AEMO's code for the constraint equation; its first letter is the state for a network limit, by AEMO's naming (F is a frequency service)", description: "AEMO's own words for it, as of the last month it bound", hours_binding: "hours it was binding or broken", share_of_time_pct: "as a percentage of the intervals held", days: "days it bound on",
+      average_marginal_value: "over the time it bound, $/MWh: how much the cost of dispatch would change with one more MW of the limit", largest_marginal_value: "furthest from zero, $/MWh. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", largest_at: "the end of that interval", intervals_violated: "5-minute intervals it was broken in", found: `how many limits bound; up to ${LIMITS_LISTED} are listed, the most often binding first`, intervals_held: "5-minute intervals with a binding limit on record", to: "the last day counted" },
+    words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
+}
 tool("network_limits", "Binding network limits",
   "The limits that were binding in AEMO's dispatch in each 5-minute interval of a day, from July 2009 to a few minutes ago: on lines, interconnectors, groups of "
   + "units and frequency services. Each has its marginal value (how much the cost of dispatch would change with one more MW of the limit), "
   + "the limit, what was dispatched against it and how far it was broken, with AEMO's own words for it. A day at a time; today so far by "
-  + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values.",
+  + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values. For which limits "
+  + "bound most over months, give from (and to) as YYYY-MM: one row a constraint, up to 24 months, for one state if you name it.",
   { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time), from 2009-07-01. Defaults to today so far." },
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
     constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
+    from: { type: "string", description: "Optional, instead of date: the first month, YYYY-MM, for how often each limit bound over whole months." }, to: { type: "string", description: "Optional: the last month, YYYY-MM. Defaults to from." },
+    region: { type: "string", description: "Optional, with from: only the network limits AEMO names for this state (nsw, qld, sa, tas or vic): the first letter of their codes. Frequency services are left out." },
     detail: { type: "string", enum: ["5min", "constraints"], description: "Optional: 5min (the default) for every interval, or constraints for one row a constraint." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
+    if (args.from != null || args.to != null) return limitMonths(env, args, seen, now);
+    if (args.region != null) throw new AskError("region goes with from: whole months (YYYY-MM). For a day, use constraint.");
     if (args.date != null && !isDay(args.date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const date = longDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
     if (f == null || t == null || t <= f) throw new AskError("Give start and end as HH:MM, NEM time, with start before end; for example 16:00 and 18:00.");
