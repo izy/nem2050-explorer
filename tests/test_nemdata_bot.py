@@ -40,16 +40,18 @@ out.check = {
 };
 out.clean = b.cleanQuestion("@NEMdata what's the\nprice in SA? https://t.co/abc @someone_else thanks");
 const tools = b.botTools();
-out.tools = { n: tools.length, names: tools.map((t) => t.function.name), last: tools.at(-1).function.name, nulls: tools.flatMap((t) => Object.values(t.function.parameters.properties)).filter((p) => !p.type || p.type === "null" || (p.enum || []).includes(null)).length };
+out.prompt = b.systemPrompt(nem, tools).length;
+out.tools = { names: [...tools.keys()], nulls: [...tools.values()].flatMap((t) => Object.values(t.function.parameters.properties)).filter((p) => !p.type || p.type === "null" || (p.enum || []).includes(null)).length };
 // A whole conversation: a tool, a reply that fails the check, then one that passes.
 const say = (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "a", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 100, completion_tokens: 10 } });
-const run = async (steps, post = "@NEMdata qld price yesterday?") => { const seen = [], asked = []; const r = await b.answerQuestion(post, { now, tools,
-  ai: async (messages) => { seen.push(messages.length); out.lastMessages = JSON.parse(JSON.stringify(messages)); return steps[Math.min(seen.length, steps.length) - 1]; },
-  call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked }; };
+const run = async (steps, post = "@NEMdata qld price yesterday?") => { const seen = [], asked = [], given = []; const r = await b.answerQuestion(post, { now, tools,
+  ai: async (messages, offered) => { seen.push(messages.length); given.push(offered.map((t) => t.function.name)); out.lastMessages = JSON.parse(JSON.stringify(messages)); return steps[Math.min(seen.length, steps.length) - 1]; },
+  call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked, given }; };
+const open = say("open_tools", { names: ["prices", "nonsense"] });
 const get = say("prices", { region: "qld", from: "2026-12-24", detail: "daily", page: null });
-out.twoGoes = await run([get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] }),
+out.twoGoes = await run([open, get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] }),
   say("send_reply", { answerable: true, text: "Queensland averaged $108/MWh on 24 December.", figures: [f("$108", 107.97, "average_price")] })]);
-out.neverRight = await run([get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] })]);
+out.neverRight = await run([open, get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] })]);
 out.cannot = await run([say("send_reply", { answerable: false, text: "", figures: [] })]);
 out.chatty = await run([{ response: "It was about $108." }]);
 out.noQuestion = await run([get], "@NEMdata");
@@ -90,7 +92,8 @@ class Bot(unittest.TestCase):
 
     def test_the_tools_are_the_servers_own_and_one_to_finish(self):
         t = self.out["tools"]
-        self.assertEqual(t["last"], "send_reply")
+        self.assertEqual(self.out["twoGoes"]["given"][:2], [["open_tools", "send_reply"], ["prices", "open_tools", "send_reply"]], "a tool is given in full once it's opened")
+        self.assertLess(self.out["prompt"], 10000, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
@@ -100,7 +103,7 @@ class Bot(unittest.TestCase):
         self.assertTrue(good["ok"])
         self.assertIn("$108", good["text"])
         self.assertEqual(good["asked"][0], ["prices", {"region": "qld", "from": "2026-12-24", "detail": "daily"}], "empty arguments are left out")
-        self.assertEqual(good["usage"]["calls"], 3)
+        self.assertEqual(good["usage"]["calls"], 4)
         bad = self.out["neverRight"]
         self.assertFalse(bad["ok"])
         self.assertIsNone(bad["text"])
