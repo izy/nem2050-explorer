@@ -1,0 +1,104 @@
+"""The MCP server's interval_stats (nemdata/src/more/interval_stats.js) and its chart, on made-up figures."""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HARNESS = r"""
+const { runTool } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("mcp.js", "botstats.js"));
+// 1 to 24 December 2026 in the year's files; the 25th from the day file; the 26th so far from the live figures.
+const D = 358, per = (f) => { const v = []; for (let d = 0; d < D; d++) for (let i = 0; i < 288; i++) v.push(d < 334 ? null : f(d - 334, i)); return v; };
+const half = (f) => { const v = []; for (let d = 0; d < D; d++) for (let i = 0; i < 48; i++) v.push(d < 334 ? null : f(d - 334, i)); return v; };
+const evening = (i) => i >= 204 && i < 240, midday = (i) => i >= 144 && i < 168;                       // 5 pm to 8 pm; noon to 2 pm
+const price = (k) => (d, i) => (midday(i) ? -10 * k : evening(i) ? 100 * k + d : 50 * k), files = {};
+const year = (r, s, values, a_day = 288) => { files[`fives/${r}/${s}/2026.json`] = { region: r, series: s, days: D, a_day, values }; };
+["nsw", "qld", "sa", "tas", "vic"].forEach((r, k) => {
+  year(r, "price", per(price(k + 1))); year(r, "demand", per(() => 1000 * (k + 1))); year(r, "wind", per((d, i) => (evening(i) ? 0 : 120))); year(r, "coal", per(() => 300));
+  year(r, "generation", per((d, i) => 300 + (evening(i) ? 0 : 120) + (midday(i) ? 180 : 0))); year(r, "rooftop", half((d, h) => (h >= 24 && h < 28 ? 180 : 0)), 48);
+  const day = (n) => ({ price: Array.from({ length: 288 }, (_, i) => (i < n ? 7 : null)), demand: Array.from({ length: 288 }, (_, i) => (i < n ? 500 : null)), output: { coal: Array.from({ length: 288 }, (_, i) => (i < n ? 1 : null)) } });
+  files[`day/${r}/2026-12-25.json`] = day(288); files[`live/day/${r}/2026-12-26.json`] = day(12);
+});
+year("nem", "coal", per(() => 1500)); year("nem", "generation", per((d, i) => 5 * (300 + (evening(i) ? 0 : 120) + (midday(i) ? 180 : 0))));
+files["fives/link/nsw1-qld1/2026.json"] = { link: "nsw1-qld1", from: "nsw", to: "qld", days: D, a_day: 288, flow: per((d, i) => (evening(i) ? 200 : -100)), at_limit: per((d, i) => (evening(i) ? 1 : 0)) };
+files["bids/units.json"] = { units: { "bat-1": { duid: "BAT1", station: "Big Battery", region: "SA1", type: "BIDIRECTIONAL" } } };
+files["fives/unit/bat-1/2026-12.json"] = { unit: "BAT1", kind: "bidirectional", first_day: "2026-12-01", days: 24, a_day: 288, values: Array.from({ length: 24 * 288 }, (_, k) => (midday(k % 288) ? -60 : evening(k % 288) ? 40 : 0)) };
+files["status.json"] = { latest_day: "2026-12-25" };
+const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
+const call = (n, a) => runTool(env, n, a, now, null), ask = async (a) => { const r = await call("interval_stats", a), b = r.structuredContent || JSON.parse(r.content[0].text); return b.error ? { error: b.error } : b.answer; }, out = {};
+out.evening = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-24", hours: "17:00-20:00" });
+out.weekend = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-13", hours: "5pm-8pm", days: "weekends" });
+out.negative = await ask({ measure: "price", region: "all", from: "2026-12-01", to: "2026-12-10", only_when: "price < 0", at_least_hours_a_day: 2 });
+out.share = await ask({ measure: "coal share", from: "2026-12-01", to: "2026-12-10" });
+out.received = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-01", weighted_by: "wind", daily_hours: 2 });
+out.flow = await ask({ measure: "flow, at_limit", link: "QNI", towards: "qld", from: "2026-12-01", to: "2026-12-01" });
+out.when = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-03", only_when: "flow qni towards qld > 0" });
+out.days = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", only_days_when: "average price 17:00-20:00 >= 120" });
+out.top = await ask({ measure: "price, output", unit: "Big Battery", region: "sa", from: "2026-12-01", to: "2026-12-24", top: "2 highest price", top_by: "hour" });
+out.battery = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-01", to: "2026-12-01" });
+out.hours = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-02", group_by: "hour", sort: "highest", limit: 1 });
+out.live = await ask({ measure: "price", region: "nsw", from: "2026-12-25" , to: "2026-12-26" });
+out.since = await ask({ measure: "price", region: "nsw", from: "2026-12-25 23:00" });
+out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
+const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
+out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class IntervalStats(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (ROOT / "nemdata" / "src" / "mcp.js").as_uri()], capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def row(self, k, i=0):
+        return self.out[k]["rows"][i]
+
+    def test_hours_and_days(self):
+        r = self.row("evening")
+        self.assertEqual((r["average_price"], r["hours"], r["days"], r["highest_price"], r["highest_at"]), (211.5, 72, 24, 223, "2026-12-24 17:05"))
+        self.assertEqual((self.row("weekend")["average_price"], self.row("weekend")["days"]), (208, 4), "5, 6, 12 and 13 December")
+        self.assertEqual((self.out["hours"]["rows"][0]["period"], self.out["hours"]["rows_in_all"]), ("17:00-18:00", 24))
+
+    def test_only_when(self):
+        rows = self.out["negative"]["rows"]
+        self.assertEqual([(r["region"], r["hours"], r["average_price"], r["share_of_time_pct"], r["days_with_at_least_those_hours"]) for r in rows][:2],
+                         [("New South Wales", 20, -10, 8.3, 10), ("Queensland", 20, -20, 8.3, 10)])
+        self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00"})
+        self.assertEqual((self.row("when")["average_price"], self.row("when")["hours"]), (101, 9))
+        self.assertEqual(self.row("days")["days"], 4, "the evenings of 21 to 24 December")
+
+    def test_shares_weights_and_flows(self):
+        self.assertEqual(self.row("share")["share_pct"], round(100 * 300 * 24 / (300 * 24 + 120 * 21 + 180 * 2), 1), "energy added up, then divided")
+        r = self.row("received")
+        self.assertEqual((r["weighted_average"], r["average_daily_gap"]), (round((50 * 19 - 10 * 2) / 21, 2), 110))
+        f, limit = self.out["flow"]["rows"]
+        self.assertEqual((f["towards"], f["energy_towards_mwh"], f["energy_away_mwh"], f["hours_towards"], limit["hours_at_limit"]), ("Queensland", 600, 2100, 3, 3))
+        sold, charged = self.row("battery", 1), self.row("battery", 0)
+        self.assertEqual((charged["energy_mwh"], sold["energy_mwh"], sold["station"]), (120, 120, "Big Battery"))
+
+    def test_the_highest_and_what_else(self):
+        top = self.out["top"]["top"][0]["listed"]
+        self.assertEqual(top[0], {"interval_ending": "2026-12-24 18:00", "value": 323, "price": 323, "output_mw": 40})
+
+    def test_the_newest_days(self):
+        self.assertEqual((self.row("live")["average_price"], self.row("live")["intervals"], self.out["live"]["to"]), (7, 300, "2026-12-26 (so far)"))
+        self.assertEqual(self.row("since")["intervals"], 24)
+
+    def test_what_it_cannot_read_is_said(self):
+        for said, words in zip(self.out["bad"], ("doesn't start with a measure", "hours are spans", "doesn't start with a measure", "name it in unit", "for one state")):
+            self.assertIn(words, said)
+
+    def test_a_chart_of_it(self):
+        c = self.out["chart"]
+        self.assertEqual((c["bars"], c["rows"]), (1 + 8 + 2, 8), "the background, a bar a day for each state, and the key")
+        self.assertTrue(c["alt"].startswith("Prices b. 1 December 2026 to 4 December 2026"), c["alt"])
+        self.assertIn("no vibes", c["bad"])
+
+
+if __name__ == "__main__":
+    unittest.main()
