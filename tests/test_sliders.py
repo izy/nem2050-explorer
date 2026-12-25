@@ -230,6 +230,29 @@ class Estimator(unittest.TestCase):
         self.assertEqual(r[:5], [None, top, None, windy, None])
         self.assertIn("another weather year, this wind build pace and the first nuclear plants", r[5])
 
+    def test_another_weather_year_with_other_sliders_moved_stops_where_full_runs_missed(self):
+        """Runs with another weather year, a carbon price above $150 and another slider moved are judged on their own: while
+        any is over 1% out, the page stops at $150 there, and the same price with nothing else moved still has an answer."""
+        D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        acc = json.loads((se.DIR / "accuracy-1.json").read_text())
+        errs = {x["system"]: max(abs(x["error"]), abs(x["error_reported"])) for x in acc["held_back"]}
+        far = [e for k, e in errs.items() if se.weather_moved(self.systems[k]["setting"])]
+        self.assertGreaterEqual(len(far), 10)
+        self.assertEqual((acc["weather_moved"]["count"], acc["weather_moved"]["worst"], acc["weather_moved"]["ready"]), (len(far), max(far), max(far) < 0.01))
+        self.assertEqual(D["weather_moved_top"], None if max(far) < 0.01 else se.WEATHER_MOVED_TOP)
+        near = [e for k, e in errs.items() if self.systems[k]["setting"].get("weather") and not se.weather_moved(self.systems[k]["setting"])]
+        self.assertLess(max(near), 0.01)
+        w = {"weather": "2014", "carbon": 160.0}
+        moved = [{"rate": 0.1}, {"gas": 15.0}, {"tx": 1.5}, {"renewables": -0.5}, {"life": "by_record"}, {"nuclear": "low"}, {"nuclear": "csiro", "nuclear_cost": 25e6}]
+        settings = [w, w | {"nuclear": "csiro"}, {"carbon": 160.0, "rate": 0.1}] + [w | m for m in moved] + [w | m | {"carbon": 150.0} for m in moved]
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
+              "console.log(JSON.stringify(S.map((s) => { const b = api.carbonBeyond(D, s); return [b, b === null ? '' : api.beyondWords(b, s)]; })));")
+        out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),
+                                         json.dumps(settings)], capture_output=True, text=True, check=True).stdout)
+        for s, (beyond, words) in zip(settings, out):
+            self.assertEqual(beyond, D["weather_moved_top"] if se.weather_moved(s) else None, str(s))
+            self.assertEqual("other settings at CSIRO's" in words, se.weather_moved(s) and beyond is not None, str(s))
+
     def test_no_answer_above_the_prices_solved_with_a_wind_limit(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
         for cap in (36000.0, 31200.0):

@@ -493,6 +493,17 @@ def others_moved(setting: dict) -> bool:
                 or (setting.get("nuclear") and (setting["nuclear"] != "csiro" or setting.get("nuclear_cost"))))
 
 
+WEATHER_MOVED_TOP = 150.0
+
+
+def weather_moved(setting: dict) -> bool:
+    """Another weather year with a carbon price above WEATHER_MOVED_TOP and another slider moved too. The estimate scales
+    2011's answer by the year's own change, measured with the other sliders at CSIRO's settings, and batch P42's full
+    runs found that too rough up there. Judged on its own: until its runs pass, the page stops at that price."""
+    return bool(setting.get("weather") and str(setting["weather"]) != "2011" and (setting.get("carbon") or 0.0) > WEATHER_MOVED_TOP
+                and others_moved(setting))
+
+
 def step_beside(book: dict, systems: dict, setting: dict, leave_out: tuple | frozenset = ()) -> float:
     """The widest gap in shown cost between the grid picked at this setting and the ones beside it, as a fraction."""
     flat = dict(setting, carbon=0.0) if setting.get("carbon") is not None else setting
@@ -770,9 +781,12 @@ def cmd_check(args) -> int:
     # combination; their held-back runs don't count towards the older sliders or the combinations, so a
     # new slider that isn't ready yet can't hide one that is.
     NEW = ("wind_cap", "weather")
-    by_new = {}
+    by_new, moved = {}, []
     for x, e in zip(out["held_back"], errs):
         st = systems[x["system"]]["setting"]
+        if weather_moved(st):
+            moved.append(e)
+            continue
         # A run that moves both is judged as the pair: the wind limit and the weather year interact, so passing
         # one at a time doesn't vouch for both together (batch P19), and a failing pair doesn't hide either alone.
         levs = [lev for lev in NEW if st.get(lev)]
@@ -780,6 +794,8 @@ def cmd_check(args) -> int:
             by_new.setdefault("+".join(levs), {}).setdefault(systems[x["system"]]["set"], []).append(e)
     out["new_levers"] = {lev: {k: {"count": len(v), "worst": max(v), "ready": max(v) < 0.01} for k, v in sorted(sets.items())}
                          for lev, sets in by_new.items()}
+    out["weather_moved"] = {"above": WEATHER_MOVED_TOP, "count": len(moved), "worst": max(moved) if moved else None,
+                            "ready": bool(moved) and max(moved) < 0.01}
     for x, e in zip(out["held_back"], errs):
         st = systems[x["system"]]["setting"]
         if any(st.get(lev) for lev in NEW):
@@ -868,6 +884,10 @@ def cmd_check(args) -> int:
                   + f". The page shows the combinations that pass: {sm['shown_count']} runs held back, worst {sm['shown_worst'] * 100:.3f}%."]
     if new_lines:
         lines += ["", "The newest sliders, judged on their own by combination (their held-back runs aren't counted above): " + ". ".join(new_lines) + "."]
+    wm = out["weather_moved"]
+    if wm["count"]:
+        lines += ["", f"Another weather year with a carbon price above ${WEATHER_MOVED_TOP:g} a tonne and another slider moved, judged on its own: "
+                  f"{wm['count']} held back, worst {wm['worst']:.3%}, {'shown' if wm['ready'] else 'NOT shown: the page stops at that price'}."]
     cl = out["closeness"]
     since = out["stored_since"]
     lines += ["", f"How close the page says it is: the wider of the gap above and the step in shown cost beside the setting. It covers "
@@ -1014,6 +1034,8 @@ def cmd_page(args) -> int:
                                    and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is None), default=None),
         "weather_wind_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
                                         and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is not None), default=None),
+        # With another weather year and another slider moved, the page stops here until runs like batch P42's pass.
+        "weather_moved_top": WEATHER_MOVED_TOP,
         "base_objective": data["systems"]["base"]["objective"],
         "base_reported": data["systems"]["base"]["reported"],
     }
@@ -1031,6 +1053,8 @@ def cmd_page(args) -> int:
         # and say "still being checked" in the combinations where they don't.
         page["new_sets_ready"] = {lev: {k: v["ready"] for k, v in sets.items()} for lev, sets in a.get("new_levers", {}).items()}
         page["accuracy_new"] = a.get("new_levers", {})
+        if a.get("weather_moved", {}).get("ready"):
+            page["weather_moved_top"] = None
         for lev, sets in page["new_sets_ready"].items():
             page["ready"][lev] = bool(page["accuracy"].get("page_ok")) and bool(sets.get("S0"))
     ready = page.get("ready", {})
