@@ -195,7 +195,39 @@ export async function tradingDay(args, call, now) {
   return { answer: { trading_day: day, from: `${day}T04:00`, to, finished: rows.every((r) => r.intervals === undefined || r.intervals >= 288), regions: rows },
     note: "The trading day (market day) runs 4 am to 4 am, NEM time. From AEMO's live 5-minute figures as first published; the volume-weighted price is each 5-minute price weighted by the region's scheduled demand." };
 }
-export const OWN_TOOLS = new Map([["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
+// A fleet's capacity factor by month, quarter or over the whole time: every unit's energy over every unit's capacity,
+// with the best and lowest unit. rank_units gives it for each unit, and a model can't add up thirty of them.
+const FLEETS = ["wind", "solar", "coal", "gas", "hydro"];
+export async function fleetCapacityFactor(args, call, now) {
+  const by = args.by || "quarter", month = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || ""), last = new Date(Date.parse(`${nemNow(now).date.slice(0, 7)}-01T00:00:00Z`) - 864e5).toISOString().slice(0, 7), to = args.to && args.to < last ? args.to : last;
+  if (!FLEETS.includes(args.fuel) || !month(args.from) || (args.to && !month(args.to)) || args.from > to || !["month", "quarter", "whole"].includes(by)) return { error: "fuel is wind, solar, coal, gas or hydro; from and to are months, YYYY-MM; by is month, quarter or whole." };
+  const months = [];
+  for (let [y, m] = args.from.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` <= to; m === 12 ? (y++, m = 1) : m++) months.push(`${y}-${String(m).padStart(2, "0")}`);
+  const groups = new Map();
+  for (const m of months) { const k = by === "month" ? m : by === "whole" ? "the whole time" : `Q${Math.ceil(Number(m.slice(5)) / 3)} ${m.slice(0, 4)}`; groups.set(k, [...(groups.get(k) || []), m]); }
+  if (groups.size > 12) return { error: "Up to 12 months, 12 quarters or one whole time at once." };
+  const periods = [];
+  for (const [period, ms] of groups) {
+    const units = [];
+    for (let page = 1; page && page <= 10;) {
+      const r = await call("rank_units", { by: "capacity_factor", fuel: args.fuel, ...(args.region ? { region: args.region } : {}), from: ms[0], to: ms[ms.length - 1], ...(page > 1 ? { page } : {}) });
+      const b = (r && r.structuredContent) || JSON.parse(r.content[0].text);
+      if (b.error || !b.answer) { if (!units.length && page === 1) break; return { error: clip(b.error || "no figures", 300) }; }
+      units.push(...b.answer.rows); page = b.answer.next_page;
+    }
+    // Each unit counts for the months it's on record, so one that starts part-way isn't held against the fleet before then.
+    const on = units.filter((u) => u.capacity_mw > 0 && typeof u.energy_mwh === "number" && u.kind !== "load");
+    if (!on.length) continue;
+    const days = ms.reduce((s, m) => s + new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate(), 0), could = (u) => u.capacity_mw * 24 * days * Math.min(1, (u.months_counted || ms.length) / ms.length);
+    const whole = on.filter((u) => (u.months_counted || ms.length) === ms.length && typeof u.capacity_factor_pct === "number").sort((a, b) => b.capacity_factor_pct - a.capacity_factor_pct), one = (u) => u && { station: u.station, unit: u.unit, capacity_factor_pct: u.capacity_factor_pct };
+    periods.push({ period, from: ms[0], to: ms[ms.length - 1], fleet_capacity_factor_pct: Math.round((1000 * on.reduce((s, u) => s + u.energy_mwh, 0)) / on.reduce((s, u) => s + could(u), 0)) / 10, highest: one(whole[0]), lowest: one(whole[whole.length - 1]), units: on.length, capacity_mw: Math.round(on.reduce((s, u) => s + u.capacity_mw, 0)) });
+  }
+  if (!periods.length) return { error: "Nothing on hand for that." };
+  return { answer: { fuel: args.fuel, region: args.region || "the NEM", from: args.from, to, periods }, note: "Capacity factor: energy sent out over what the units on record would have made at full registered capacity all the time. A farm still being built or commissioned counts at its full registered capacity, which pulls the fleet's figure down. The month under way isn't counted." };
+}
+export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetCapacityFactor, tool: { type: "function", function: { name: "fleet_capacity_factor",
+  description: "The capacity factor of a whole fleet (all the wind farms, solar farms, coal, gas or hydro units in a region or the NEM), by month, by quarter or over the whole time, with the highest and lowest unit in each. Use this instead of adding up units from rank_units.",
+  parameters: { type: "object", required: ["fuel", "from"], properties: { fuel: { type: "string", enum: FLEETS }, region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for the NEM." }, from: { type: "string", description: "First month, YYYY-MM." }, to: { type: "string", description: "Last month, YYYY-MM. Leave out for the newest whole month." }, by: { type: "string", enum: ["month", "quarter", "whole"] } } } } } }], ["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
   description: "The current trading day so far, or an earlier one: each region's volume-weighted average price (VWAP), plain average, highest and lowest 5-minute price and demand, and the NEM's volume-weighted price. The trading day, or market day, runs 4 am to 4 am. Use this for a volume-weighted price today (the prices tool doesn't have one yet for today), or when someone says market day or trading day.",
   parameters: { type: "object", required: [], properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five and the NEM." }, trading_day: { type: "string", description: "The date it starts, YYYY-MM-DD. Leave out for the current one." } } } } } }]]);
 
