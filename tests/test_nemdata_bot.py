@@ -157,6 +157,9 @@ const wide = [{ answer: { whole_period: [{ region: "Queensland", period: "2026-0
 const gap = (text, value, field, q = "price?") => b.checkReply({ text, figures: [{ shown: String(value), value, field }] }, wide, q, at26);
 out.gap = { nem: gap("The NEM averaged $87.40/MWh in June 2026.", 87.4, "average"), month: gap("Queensland averaged $87.40/MWh in August.", 87.4, "average"), so: gap("Queensland averaged $20.50/MWh.", 20.5, "average_price"),
   fine: [gap("Queensland averaged $87.40/MWh in June.", 87.4, "average"), gap("Queensland has averaged $20.50/MWh so far today.", 20.5, "average_price"), gap("Eraring made 1,044 MW, the most in the NEM.", 1044, "mw"), gap("Of the NEM's states, Queensland averaged $87.40/MWh in June 2026.", 87.4, "average")] };
+// Sums with the post's own numbers, and a flow's direction in words.
+out.moreSums = [b.calculate({ what: "a", sum: "average", numbers: [10, 20] }, [{ answer: { rows: [{ price: 10 }, { price: 20 }] } }]), b.calculate({ what: "a", sum: "product", numbers: [20, 13.5] }, [{ answer: { price: 20 } }], "a 13.5kWh battery"), b.calculate({ what: "a", sum: "total", numbers: [20, 13.5] }, [{ answer: { price: 20 } }], "a 13.5kWh battery")];
+out.flow = b.flowInWords("power_flows", { answer: { from: "Tasmania", to: "Victoria", hourly_averages: [{ hour_ending: "01:00", flow: -435.3 }, { hour_ending: "02:00", flow: null }] } }).answer;
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -184,6 +187,11 @@ class Bot(unittest.TestCase):
         self.assertIn('"August" isn\'t in the data', g["month"][0])
         self.assertIn("isn't over", g["so"][0])
         self.assertEqual(g["fine"], [[], [], [], []])
+
+    def test_sums_and_flows(self):
+        avg, prod, bad = self.out["moreSums"]
+        self.assertEqual((avg["calculated"]["result"], prod["calculated"]["result"], "Not in the tools" in bad["error"]), (15, 270, True))
+        self.assertEqual(self.out["flow"]["newest_in_words"], "435.3 MW from Victoria to Tasmania, at 01:00")
 
     def test_marks_are_given_on_the_development_site_only(self):
         m = self.out["mark"]

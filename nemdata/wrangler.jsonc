@@ -84,7 +84,7 @@
       ],
       "vars": { "SITE_ENV": "dev" },
       // More processing time than production for one run: the bot trial (src/bot.js) reads several tools' answers in one.
-      "limits": { "cpu_ms": 5000 },
+      "limits": { "cpu_ms": 15000 },
       // It hears how its own runs ended too, so the alert can be tried here (src/cutoff.js).
       "tail_consumers": [{ "service": "nemdata-dev" }],
       "observability": { "enabled": true, "head_sampling_rate": 1 },

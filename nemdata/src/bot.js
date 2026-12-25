@@ -168,6 +168,18 @@ export function forModel(result, longest = LONGEST_RESULT) {
   return out;
 }
 
+// A flow's sign says which way it runs, and both models have read it backwards: so it's said in words too.
+export function flowInWords(name, out) {
+  const a = out && out.answer;
+  if (!a || !["power_flows", "interconnector_flows"].includes(name)) return out;
+  const say = (x) => (x && x.from && x.to ? `Above zero: from ${x.from} to ${x.to}. Below zero: from ${x.to} to ${x.from}, and the figure without its minus sign is how much.` : null);
+  const list = [a, ...(Array.isArray(a.interconnectors) ? a.interconnectors : [])];
+  for (const x of list) { const w = say(x); if (w) x.which_way = w; }
+  const rows = a.intervals || a.hourly_averages, last = Array.isArray(rows) ? [...rows].reverse().find((x) => typeof (x.flow ?? x.average_flow) === "number") : null;
+  if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, at ${last.interval_ending || last.hour_ending || "the newest reading"}`; }
+  return out;
+}
+
 // ---- Tools of its own ----
 // The market's own day runs 4 am to 4 am, and people who follow it ask for its volume-weighted price as it goes. The
 // prices tool gives a weighted price only once AEMO's figures for the day are out, a day or two later, so this works it
@@ -407,9 +419,9 @@ export function readerMessages(question, text, results, nem, report = false, hel
   if (data.length > READER_DATA) data = `${data.slice(0, READER_DATA)} (cut short here)`;
   return [{ role: "system", content: [
     "You check a short reply about Australia's National Electricity Market before it's posted. Use only the data given, never your memory.",
-    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a reason the data doesn't give; an answer to a different question from the one asked.",
+    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a condition or a share that isn't the one the data was worked out for (counted_only_when and share_of say which: a share of generation isn't a share of demand; flow, or a limit, either way isn't one way; net imports come from every neighbour, not one); something counted twice (generation already has rooftop solar in it); the highest or lowest where the data has a higher or lower one; a reason the data doesn't give; an answer to a different question from the one asked.",
     "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
-    "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
+    "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something in the reply that is false or would mislead the reader, not for what the data doesn't also prove, or for wording. If your objection would leave the reader with the same facts, it's correct.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
     JSON.stringify(results).includes("attached to the reply") ? "A chart was drawn and is attached to the reply, as the data says. Don't fail the reply for not listing what's on it; check only what the text says." : "",
     held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question; fail it if one does, naming the tool, or if it says anything about the missing data itself that isn't here." : "",
@@ -513,8 +525,8 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         trace.push({ reply: c.args, problems });
         if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && !lacking ? { chart } : {}) });
         if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: LINES[kind] });   // the plain line, if it can't say more
-        if (misread >= 3) return done({ ok: false, why: "failed the second reading", problems, text: null });
-        answer = { not_sent: problems, next: `Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if neither chart tool can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
+        if (misread >= 4) return done({ ok: false, why: "failed the second reading", problems, text: null });
+        answer = { not_sent: problems, next: `${misread >= 2 ? "Give only the main figure or fact asked for, in one sentence, and nothing else. " : misread ? "Drop anything it objects to that wasn't asked for. " : ""}Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if neither chart tool can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
       } else if (c.name === "open_tools") {
         const wanted = (Array.isArray(c.args.names) ? c.args.names : []).filter((x) => tools.has(x)).slice(0, 4);
         wanted.forEach((x) => open.add(x));
@@ -532,7 +544,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
       } else {
         const args = withoutNulls(c.args);
         const own = OWN_TOOLS.get(c.name);
-        try { answer = own ? await own.run(args, call, now) : forModel(await call(c.name, args)); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
+        try { answer = own ? await own.run(args, call, now) : flowInWords(c.name, forModel(await call(c.name, args))); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (answer.chart) { chart = answer.chart; answer = { answer: answer.answer }; }
         if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
@@ -548,7 +560,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 7.8, perAddress: 20000, overall: 20000 };
+export const TRY_LIMITS = { cap: 8, perAddress: 20000, overall: 20000 };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
