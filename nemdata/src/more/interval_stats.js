@@ -3,6 +3,7 @@
 // an AI needn't page through rows and add them up. From the yearly files of scripts/display/more/fives.py; the days those
 // don't have yet come from the day files and the live figures.
 const PER = 288, FIRST = "2010-11-01", ROOFTOP_FROM = "2016-08-05";
+const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
 export const MOST_FILES = 110, MOST_ROWS = 200, MOST_LISTED = 25;
 const FUEL = ["coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"];
 const STORED = ["price", "demand", "net_imports", "charging", ...FUEL, "generation", "emissions", "sent_out", "wind_curtailed", "solar_curtailed"];
@@ -334,6 +335,15 @@ export default function add(kit) {
       return masks.get(row);
     };
 
+    // Energy was paid the average of each half hour's six prices until 1 October 2021, and each 5-minute price since.
+    const settledFrom = (v) => {
+      const end = Math.min(N, daysBetween(q.first, FIVE_MINUTE_SETTLEMENT) * PER);
+      if (end <= 0) return v;
+      const out = Float64Array.from(v);
+      for (let a = 0; a < end; a += 6) { let n = 0, s = 0; for (let i = a; i < a + 6; i++) if (!Number.isNaN(v[i])) { n++; s += v[i]; } if (n) for (let i = a; i < a + 6; i++) if (!Number.isNaN(v[i])) out[i] = s / n; }
+      out.early = true;
+      return out;
+    };
     const narrowed = q.when.length > 0 || q.top !== null;
     const rows = [], whole = [], extras = [];
     for (const t of q.measures) if (t.measure === "price_above_300") for (const row of q.regs) priced(t, row);
@@ -342,28 +352,29 @@ export default function add(kit) {
       for (const t of q.measures) series.push([t, await st.get(t, row)]);
       const weight = q.weight ? await st.level(q.weight, row) : null, match = q.match ? await st.get(q.match, row) : null;
       for (const [t, s] of series) for (const h of q.hours) {
+        const paid = weight && s.kind === "price" ? settledFrom(s.v) : null;
         const groups = new Map();
-        const group = (k) => { let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0, gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, d0: -1, d1: -1, p0: -1, p1: -1 }); return g; };
+        const group = (k) => { let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0, gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, gone: 0, later: 0, d0: -1, d1: -1, p0: -1, p1: -1 }); return g; };
         const add1 = (g, i, v) => {
           g.n++; g.sum += v; g.sq += v * v;
           if (s.top) { g.top += s.top[i]; g.under += s.under[i]; }
           if (v > g.hi) { g.hi = v; g.hiAt = i; } if (v < g.lo) { g.lo = v; g.loAt = i; }
           if (s.raw) { if (s.raw[i] === 1) g.pos++; else if (s.raw[i] === -1) g.neg++; }
           else if (v > 0) { g.pos += v; g.up++; } else if (v < 0) { g.neg -= v; g.down++; }
-          if (weight) { const w = weight.v[i]; if (w > 0) { g.w += w; g.ws += w * v; } }
+          if (weight) { const w = weight.v[i]; if (w > 0) { g.w += w; g.ws += w * (paid ? paid[i] : v); } }
           if (match && !Number.isNaN(match.v[i])) { const y = match.v[i]; g.m++; g.x += v; g.xx += v * v; g.y += y; g.yy += y * y; g.xy += v * y; }
         };
         const all = group("whole period");
         for (let d = 0; d < days; d++) {
           const inDay = by === "hour" || by === "each_hour", label = by === "none" || inDay ? null : LABEL[by](dates[d]), g = label === null ? null : group(label);
           for (const x of g ? [all, g] : [all]) { if (x.p0 < 0) x.p0 = d; x.p1 = d; }
-          let kept = 0, any = false; const cells = args.daily_hours != null ? [] : null, hour = cells && args.daily_hours > 0 ? Array.from({ length: 24 }, () => [0, 0]) : null;
+          let kept = 0, any = false, none = 0; const cells = args.daily_hours != null ? [] : null, hour = cells && args.daily_hours > 0 ? Array.from({ length: 24 }, () => [0, 0]) : null;
           const seenHours = new Set();
           for (let i = 0; i < PER; i++) {
             const k = d * PER + i;
             if (!base[k] || (h && !h.inside(i))) continue;
             const v = s.v[k];
-            if (Number.isNaN(v)) continue;
+            if (Number.isNaN(v)) { none++; continue; }
             const hg = inDay ? group(`${by === "each_hour" ? `${dates[d]} ` : ""}${hourSaid(Math.floor(i / 12))}`) : null;
             any = true;
             if (could[k]) { all.could++; if (g) g.could++; if (hg) hg.could++; }
@@ -375,6 +386,7 @@ export default function add(kit) {
           }
           for (const x of g ? [all, g] : [all]) {
             if (any) { if (x.d0 < 0) x.d0 = d; x.d1 = d; }
+            if (x.d0 >= 0 && dates[d] < now.date) { x.later += none; if (any) { x.gone += x.later; x.later = 0; } }   // gaps before a later figure; today's still to come aren't gaps
             if (kept) x.days++;
             if (kept > x.most) { x.most = kept; x.mostDay = dates[d]; }
             if (args.at_least_hours_a_day != null && kept >= args.at_least_hours_a_day * 12) x.enough++;
@@ -402,10 +414,11 @@ export default function add(kit) {
           else if (p === "flow") Object.assign(out, { average_mw: r1(g.sum / g.n), energy_towards_mwh: Math.round(g.pos / 12), energy_away_mwh: Math.round(g.neg / 12), hours_towards: r2(g.up / 12), hours_away: r2(g.down / 12), ...ends("mw", r1) });
           else if (p === "change") Object.assign(out, { average_change_mw: r1(g.sum / g.n), biggest_rise_mw: r1(g.hi), biggest_rise_to: stamp(g.hiAt), biggest_fall_mw: r1(g.lo), biggest_fall_to: stamp(g.loAt) });
           else Object.assign(out, { average_mw: r1(g.sum / g.n), energy_mwh: r1(g.sum / 12), ...ends("mw", r1) });
-          if (weight && g.w) Object.assign(out, { weighted_average: r2(g.ws / g.w), weighted_by: q.weight.measure === "demand" ? "scheduled demand (the prices tool's weighted price uses AEMO's native demand, and differs by a few per cent)" : args.weighted_by, ...(p === "price" ? { weighted_as_pct_of_average: r1((100 * g.ws) / g.w / (g.sum / g.n)), value_dollars: Math.round(g.ws / 12) } : {}) });
+          if (weight && g.w) Object.assign(out, { weighted_average: r2(g.ws / g.w), weighted_by: q.weight.measure === "demand" ? "scheduled demand (the prices tool's weighted price uses AEMO's native demand, and differs by a few per cent)" : args.weighted_by, ...(p === "price" && paid.early ? { settled: "up to 30 September 2021 each half hour's average price was what was paid, so that is what's weighted" } : {}), ...(p === "price" ? { weighted_as_pct_of_average: r1((100 * g.ws) / g.w / (g.sum / g.n)), value_dollars: Math.round(g.ws / 12) } : {}) });
           if (match && g.m > 2) { const c = (g.m * g.xy - g.x * g.y) / Math.sqrt((g.m * g.xx - g.x * g.x) * (g.m * g.yy - g.y * g.y)); out.correlation = Number.isFinite(c) ? r2(c) : null; out.correlated_with = args.compare_with; }
           if (args.daily_hours != null && g.gapDays) Object.assign(out, { average_daily_high: r2(g.gapHi / g.gapDays), average_daily_low: r2(g.gapLo / g.gapDays), average_daily_gap: r2(g.gaps / g.gapDays), widest_gap: r2(g.wide[0]), widest_gap_on: g.wide[1], narrowest_gap: r2(g.narrow[0]), narrowest_gap_on: g.narrow[1] });
           Object.assign(out, count);
+          if (g.gone) out.missing = `${g.gone.toLocaleString("en-AU")} 5-minute interval${g.gone === 1 ? "" : "s"} in this time ${g.gone === 1 ? "has" : "have"} no figure, and ${g.gone === 1 ? "is" : "are"} left out`;
           if (which === "all" && g.d0 >= 0 && (g.d0 > g.p0 || g.d1 < g.p1 || (by !== "none" && by !== "day" && !short(period, dates[g.p0], dates[g.p1])))) out.part_of_period = `${dates[g.d0]} to ${dates[g.d1]} only`;
           if (q.when.length && !q.top) Object.assign(out, { most_hours_in_a_day: r2(g.most / 12), most_hours_on: g.mostDay });
           if (args.at_least_hours_a_day != null) out.days_with_at_least_those_hours = g.enough;
@@ -440,7 +453,7 @@ export default function add(kit) {
     rows: "a row for each place, measure, span of hours and group; days run midnight to midnight, NEM time", average_price: "the plain average of the 5-minute prices counted, $/MWh, before GST; for the NEM, the plain average of the five states' prices, as the prices tool gives it",
     sum_of_prices: "the 5-minute prices added up, $/MWh: over the last 7 days (2,016 prices), the cumulative price that is set against the cumulative price threshold",
     average_mw: "the average over the intervals counted, MW", energy_mwh: "MWh: MW over a twelfth of an hour for each interval", share_pct: "its energy as a percentage of all generation's (batteries selling and rooftop solar included), or of what share_of says; intervals without a rooftop solar figure are left out",
-    hours: "hours that met the conditions: intervals counted, divided by 12", intervals: "5-minute intervals counted", days: "days with at least one interval counted", generation: "every fuel's output, batteries selling and rooftop solar included", net_imports: "what came in from all the states next door, less what went out", share_of_time_pct: "those intervals as a percentage of all in the same time and hours",
+    hours: "hours that met the conditions: intervals counted, divided by 12", intervals: "5-minute intervals counted", days: "days with at least one interval counted", generation: "every fuel's output, batteries selling and rooftop solar included", net_imports: "what came in from all the states next door, less what went out", missing: "5-minute intervals with no figure in AEMO's records, up to yesterday: totals leave them out", settled: "how a price was weighted before the market settled every 5 minutes", share_of_time_pct: "those intervals as a percentage of all in the same time and hours",
     highest_at: "the end of the 5-minute interval", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
     cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", average_daily_gap: "each day's highest less its lowest (5-minute figures, or the averages of its daily_hours dearest and cheapest clock hours), averaged over the days",
     energy_towards_mwh: "energy that flowed towards the state named in towards", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed; times it carried nothing aren't counted", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted",

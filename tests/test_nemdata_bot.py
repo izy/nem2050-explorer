@@ -175,6 +175,11 @@ const lim = (f, e, m) => b.flowInWords("power_flows", { answer: { from: "Victori
 out.limits = [lim(0, 0, 0), lim(599.5, 600, -500), lim(-500, 600, -500), lim(100, 600, -500)];
 const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
 out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
+// What a tool said it doesn't have: its dates may be given, and the second reading is told.
+const saidNo = [{ tool: "who_set_the_price", said: "No price-setter figures for 2026-12: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11." }];
+const lack = { kind: "not_in_data", text: "AEMO publishes who set the price 2 to 6 weeks after a month ends; the newest is November 2026.", figures: [] };
+out.refused = [b.checkReply(lack, [], "who set qld's price in the last hour?", at26, 280, [], saidNo), b.checkReply(lack, [], "who set qld's price in the last hour?", at26).length > 0,
+  b.readerMessages("q", lack.text, [], at26, false, "- who_set_the_price: x", saidNo)[1].content.includes("Asked, and not on hand (this counts as data):\n- who_set_the_price: No price-setter"), b.readerMessages("q", "x", [], at26)[1].content.includes("not on hand")];
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -209,6 +214,7 @@ class Bot(unittest.TestCase):
         self.assertIn("call it that", c[3][0])
         self.assertIn("name the state", c[5][0])
         self.assertEqual([c[1], c[2], c[4], c[6]], [[], [], [], []])
+        self.assertEqual(self.out["refused"], [[], True, True, False])
         self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits were zero both way", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
 
     def test_right_now(self):

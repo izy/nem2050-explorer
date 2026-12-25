@@ -115,7 +115,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "The NEM covers New South Wales (with the ACT), Queensland, Victoria, South Australia and Tasmania. Western Australia and the Northern Territory aren't in it: if a post compares one of them with a place that is, say so and give the figure for the one that is.",
     "Get every figure from the tools. Never answer from memory, and never guess. For how the market works, what a word means, who does what, or a wrong idea in the post, use about_the_market and answer from it: that counts as an answer, not as missing data.",
     "For an average, a total, a count, a share or a ranking over some hours, days, months or conditions, use interval_stats: it does the sums over every interval in one go. That covers evening or midday prices, average days, weekdays, hours below zero, the highest-demand times, what a fuel was paid, and a station's output when something else was true. Never add up or average rows yourself.",
-    "For what's happening right now in a state (price, demand, each fuel, rooftop solar), use right_now. For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
+    "For what's happening right now in a state (price, demand, each fuel, rooftop solar), use right_now; for whether an interconnector is flowing or maxed out now, power_flows for today, and say what its newest_in_words and newest_limit_in_words say. For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
     "Copy figures from the tools' answers. Rounding is fine. Never do arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, whose numbers must come from their answers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
@@ -366,7 +366,7 @@ function takeDates(text, known) {
   const name = `(${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|")}|sept)`;
   const mon = (s) => pad(MONTHS.findIndex((m) => m.startsWith(s.toLowerCase().slice(0, 3))) + 1);
   const hour = (h, half) => (Number(h) % 12) + (half.toLowerCase() === "pm" ? 12 : 0);
-  left = left.replace(new RegExp(`\\b(\\d{1,2})(\\s*(?:to|and|-)\\s*\\d{1,2}\\s+)${name}\\b((?:\\s+\\d{4})?)`, "gi"), (a, d, mid, m, y) => `${d} ${m}${y}${mid}${m}${y}`);   // "14 to 20 December"
+  left = left.replace(new RegExp(`\\b(\\d{1,2})(\\s*(?:to|and|-)\\s*\\d{1,2}\\s+)${name}\\b((?:\\s+\\d{4})?)`, "gi"), (a, d, mid, m, y) => `${d} ${m}${y} ${mid.replace("-", "to ").trim()} ${m}${y}`);   // "14 to 20 December"
   left = left.replace(/\b(\d{1,2})(\s*(?:to|and|-)\s*)(\d{1,2}\s*(am|pm))\b/gi, "$1$4$2$3");                                                     // "5-6pm"
   take(/\b(\d{4})-(\d{2})(-(\d{2}))?\b/g, (a) => known.has(a));
   take(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${name}\\b\\.?,?(?:\\s+(\\d{4})\\b)?`, "gi"), (a, d, m, y) => known.has(`${y || ""}-${mon(m)}-${pad(d)}`, !y));
@@ -404,54 +404,90 @@ function knownDates(strings, question, nem) {
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const significant = (v) => String(Math.abs(v)).replace(".", "").replace(/^0+|0+$/g, "").length;
 
-// The reply's problems, each in words the model can act on; none means the numbers stand.
-export function checkReply(reply, results, question, nem, longest = X_LIMIT, notes = []) {
-  const problems = [], text = tidy(reply && reply.text);
+// The reply's problems, each in words the model can act on; none means it can go to the second reading. Four kinds:
+//   form     too long, a link, a tag, empty
+//   figures  a number that isn't in the tools' answers, or isn't the one it's said to be
+//   scope    a right number said of the wrong thing: a state's as the whole market's, part of a period as all of it, an average as a price
+//   dates    a date or time that isn't in the tools' answers
+// Wording isn't checked here: it's the model's, and a reply that is right goes out.
+export function checkReply(reply, results, question, nem, longest = X_LIMIT, notes = [], refusals = []) {
+  const text = tidy(reply && reply.text);
   if (!text) return ["The text is empty."];
-  if ([...text].length > longest) problems.push(`The text is ${[...text].length} characters; the most is ${longest}. Leave out all but the main figure.`);
-  if (/https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text)) problems.push("The text has a link.");
-  if (/[@#]\w/.test(text)) problems.push("The text has a tag or a hashtag.");
-  if (!results.length && reply.kind !== "not_in_data") problems.push("No tool was used.");
-  const { numbers, strings } = gather(results), fine = [];
-  for (const f of Array.isArray(reply.figures) ? reply.figures : []) {
+  const { numbers, strings } = gather(results), refused = refusals.map((x) => x.said), figures = listed(reply, numbers);
+  const dates = takeDates(withoutNames(text, strings), knownDates([...strings, ...notes, ...refused], question, nem));
+  return [...new Set([
+    ...form(text, longest, !results.length && reply.kind !== "not_in_data"),
+    ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
+    ...dates.problems,
+    ...unlisted(dates.left, figures.flatMap((f) => f.found), numbers, [...strings, ...refused].map(tidy).join("\n"), question),
+  ])];
+}
+
+function form(text, longest, unused) {
+  return [
+    [...text].length > longest && `The text is ${[...text].length} characters; the most is ${longest}. Leave out all but the main figure.`,
+    /https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text) && "The text has a link.",
+    /[@#]\w/.test(text) && "The text has a tag or a hashtag.",
+    unused && "No tool was used.",
+    /\d\.\d{4,}/.test(text) && "Round the figures: a decimal place or two at most.",
+  ].filter(Boolean);
+}
+
+// Each figure the reply lists, with where it is in the tools' answers (found), or what's wrong with it (problem).
+function listed(reply, numbers) {
+  return (Array.isArray(reply.figures) ? reply.figures : []).map((f) => {
     const shown = String((f && f.shown) || ""), value = Number(f && f.value), words = String((f && f.field) || "").toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
-    if (!/\d/.test(shown)) continue;            // "none", "nil"
+    if (!/\d/.test(shown)) return { shown, found: [] };            // "none", "nil"
+    const sum = (x) => x.path[0] === "calculated", under = (x) => x.path.some((k) => words.includes(k));
     let same = numbers.filter((x) => Math.abs(x.value - value) <= 1e-9 * Math.max(1, Math.abs(value)));
     // Listed already rounded (55.7 for 55.686): the number it's a rounding of, if that's under the field named.
-    if (!same.length && (significant(value) >= 2 || numbers.some((x) => x.path[0] === "calculated"))) same = numbers.filter((x) => (x.path.some((k) => words.includes(k)) || x.path[0] === "calculated") && Math.sign(x.value) === Math.sign(value) && Math.abs(x.value - value) <= 0.5 * 10 ** -(String(value).split(".")[1] || "").length + 1e-9);
-    // The field has to be the one named, unless the number is long enough to be known by itself.
+    if (!same.length && (significant(value) >= 2 || numbers.some(sum))) same = numbers.filter((x) => (under(x) || sum(x)) && Math.sign(x.value) === Math.sign(value) && Math.abs(x.value - value) <= 0.5 * 10 ** -(String(value).split(".")[1] || "").length + 1e-9);
     // A fall or a flow the other way, given without its minus sign: which way it went is for the second reading.
     if (!same.length && value > 0) same = numbers.filter((x) => x.value < 0 && Math.abs(x.value + value) <= Math.max(1e-9 * value, 0.051));
-    const there = same.filter((x) => x.path.some((k) => words.includes(k)) || (x.path[0] === "calculated" && x.path[x.path.length - 1] === "result"));
+    // The field has to be the one named, unless the number is long enough to be known by itself.
+    const there = same.filter((x) => under(x) || (sum(x) && x.path[x.path.length - 1] === "result"));
     const found = there.length ? there : significant(value) >= 3 ? same : [];
-    if (found.length) fine.push(...found);
-    else if (!/\b(am|pm)\b|:\d\d|\b\d{4}\b/i.test(shown)) problems.push(`${shown}: the value ${f && f.value} isn't in the tools' answers under "${clip(String((f && f.field) || ""), 60)}". Give the number and field name exactly as they are there; don't work it out.`);
-    const named = Object.entries(REGION_WORDS).filter(([, re]) => re.test(text)).map(([k]) => k);
-    const state = found.length && found.every((x) => REGION_WORDS[x.region]);
-    if (state && named.length && found.every((x) => !named.includes(x.region))) problems.push(`${shown} is ${found[0].region}'s, which the text doesn't name.`);
-    // One state's figure, in a text that only speaks of the whole market.
-    if (state && !named.length && found.every((x) => !x.thing) && /\bthe NEM\b|\bNEM[- ]?wide\b|\bnational|\bwhole (market|grid)\b/i.test(text)) problems.push(`${shown} is ${found[0].region}'s, not the whole NEM's: name the state, or get the NEM's figure.`);
-    if (state && !named.length && found.every((x) => !x.thing) && !Object.values(REGION_WORDS).some((re) => re.test(question)) && !/\bNEM\b/.test(text)) problems.push(`${shown} is ${found[0].region}'s: name the state.`);
-    // Figures for only part of the time asked, and an average of the states' prices, have to be said to be that.
-    const short = found.length && found.every((x) => x.part) ? found[0].part : null, end = short && /to (\d{4})-(\d{2})-(\d{2})/.exec(short), begin = short && /^(\d{4})-(\d{2})-(\d{2})/.exec(short);
-    const says = (d) => d && new RegExp(`\\b${Number(d[3])}(?:st|nd|rd|th)? ${MONTHS[d[2] - 1].slice(0, 3)}|${MONTHS[d[2] - 1].slice(0, 3)}[a-z]* ${Number(d[3])}\\b`, "i").test(text);
-    if (short && !says(end) && !says(begin) && !/so far|part[- ]?year|part of|to date|incomplete|isn't (over|finished)|not (over|finished)/i.test(text)) problems.push(`${shown} covers only ${short.replace(/ only$/, "")}: say so, with the last day it covers, or "so far".`);
-    if (found.length && found.every((x) => x.average) && !/average|averag|mean\b/i.test(text)) problems.push(`${shown} is an average of the five states' prices: call it that.`);
-    // A day still going, given as if it were over.
-    if (found.length && found.every((x) => x.path.some((k) => /so_far|^live$/.test(k))) && !/so far|since|until|\bto \d|\bat \d|\bby \d|midnight|latest|\bnow\b|current|\bjust\b|\blast\b|ending|still|not (over|finished)/i.test(text)) problems.push(`${shown} is for a day that isn't over: say "so far", or the time it runs to.`);
+    return { shown, found, problem: found.length || /\b(am|pm)\b|:\d\d|\b\d{4}\b/i.test(shown) ? null
+      : `${shown}: the value ${f && f.value} isn't in the tools' answers under "${clip(String((f && f.field) || ""), 60)}". Give the number and field name exactly as they are there; don't work it out.` };
+  });
+}
+
+// Whether the text says what a figure is of: whose, how much of the period, an average or a price, a day that isn't over.
+function scope({ shown, found }, text, question) {
+  const out = [], every = (f) => found.every(f), inText = Object.entries(REGION_WORDS).filter(([, re]) => re.test(text)).map(([k]) => k);
+  if (every((x) => REGION_WORDS[x.region])) {
+    const whose = `${shown} is ${found[0].region}'s`;
+    if (inText.length) { if (every((x) => !inText.includes(x.region))) out.push(`${whose}, which the text doesn't name.`); }
+    else if (every((x) => !x.thing)) {      // not one plant's or link's
+      if (/\bthe NEM\b|\bNEM[- ]?wide\b|\bnational|\bwhole (market|grid)\b/i.test(text)) out.push(`${whose}, not the whole NEM's: name the state, or get the NEM's figure.`);
+      if (!Object.values(REGION_WORDS).some((re) => re.test(question)) && !/\bNEM\b/.test(text)) out.push(`${whose}: name the state.`);
+    }
   }
-  // Names with a number in them (Hornsdale 2, BW01), as the data writes them, aren't figures.
+  if (every((x) => x.part)) {
+    const [begin, end] = [/^(\d{4})-(\d{2})-(\d{2})/, /to (\d{4})-(\d{2})-(\d{2})/].map((re) => re.exec(found[0].part));
+    const says = (d) => { const m = d && MONTHS[d[2] - 1].slice(0, 3); return d && new RegExp(`\\b${Number(d[3])}(?:st|nd|rd|th)? ${m}|${m}[a-z]* ${Number(d[3])}\\b`, "i").test(text); };
+    if (!says(end) && !says(begin) && !/so far|part[- ]?year|part of|to date|incomplete|isn't (over|finished)|not (over|finished)/i.test(text)) out.push(`${shown} covers only ${found[0].part.replace(/ only$/, "")}: say so, with the last day it covers, or "so far".`);
+  }
+  if (every((x) => x.average) && !/average|averag|mean\b/i.test(text)) out.push(`${shown} is an average of the five states' prices: call it that.`);
+  if (every((x) => x.path.some((k) => /so_far|^live$/.test(k))) && !/so far|since|until|\bto \d|\bat \d|\bby \d|midnight|latest|\bnow\b|current|\bjust\b|\blast\b|ending|still|not (over|finished)/i.test(text)) out.push(`${shown} is for a day that isn't over: say "so far", or the time it runs to.`);
+  return out;
+}
+
+// Names with a number in them (Hornsdale 2, BW01), as the data writes them, aren't figures.
+function withoutNames(text, strings) {
   let rest = text;
   for (const s of new Set(strings.map(tidy).filter((x) => x.length <= 60 && /[A-Za-z]/.test(x) && /\d/.test(x)))) rest = rest.split(s).join(" ");
-  if (/\d\.\d{4,}/.test(text)) problems.push("Round the figures: a decimal place or two at most.");
-  const { left, problems: dates } = takeDates(rest, knownDates([...strings, ...notes], question, nem));
-  problems.push(...dates);
-  const plain = left.replace(/(\d),(?=\d{3})/g, "$1"), said = strings.map(tidy).join("\n");
+  return rest;
+}
+
+// The numbers in the text that no listed figure accounts for.
+function unlisted(left, found, numbers, said, question) {
+  const plain = left.replace(/(\d),(?=\d{3})/g, "$1"), out = [];
   for (const m of plain.matchAll(/(?<![A-Za-z\d.])(?:(?<!\d)-)?\$?-?\d+(?:\.\d+)?/g)) {
     const after = plain.slice(m.index + m[0].length), before = plain.slice(0, m.index);
     if (/^-?(5|30)$/.test(m[0]) && /^[- ]?min/i.test(after)) continue;                                    // "5-minute"
     if (/^\$?0$/.test(m[0]) && /\b(below|under|above|over|than|to)\s*$/i.test(before)) continue;             // "below $0"
-    if (fine.some((x) => shows(m[0], x.value, x.path, after))) continue;
+    if (found.some((x) => shows(m[0], x.value, x.path, after))) continue;
     // The level asked about ("above $300"), or the question's own number put back to the asker.
     const bare = m[0].replace(/[-$]/g, "");
     if (numbers.some((x) => x.path.includes("level") && String(x.value) === bare) || new RegExp(`(?<![\\d.])${escaped(bare)}(?![\\d.])`).test(question.replace(/(\d),(?=\d{3})/g, "$1"))) continue;
@@ -460,9 +496,9 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
     if (next && !/^(million|billion|thousand|per)$/i.test(next) && new RegExp(`(?<![\\d.])${escaped(m[0].replace(/^-/, ""))}\\s+${escaped(next)}`, "i").test(said)) continue;
     const last = (/([A-Z][a-z]+)\s*$/.exec(before) || [])[1];
     if (last && new RegExp(`${last}\\s+(?:No\\.?\\s*)?${escaped(m[0])}\\b`).test(said)) continue;            // a station's name, "Tumut 3"
-    problems.push(`The text says ${m[0]}${clip(after, 12).replace(/[\s.,;].*$/, "")}, which doesn't match a figure you listed (check the unit too: MWh, GWh and TWh are a thousand apart).`);
+    out.push(`The text says ${m[0]}${clip(after, 12).replace(/[\s.,;].*$/, "")}, which doesn't match a figure you listed (check the unit too: MWh, GWh and TWh are a thousand apart).`);
   }
-  return [...new Set(problems)];
+  return out;
 }
 
 // The second model's reading: does the data bear out what the reply says about the figures?
@@ -473,7 +509,7 @@ const VERDICT = { type: "function", function: { name: "verdict", description: "G
     correct: { type: "boolean", description: "true if the data bears out everything the reply says and it answers the question." },
     problem: { type: "string", description: "If not correct: what's wrong, in one sentence, with the right figure if the data has it. Otherwise empty." } } } } };
 
-export function readerMessages(question, text, results, nem, report = false, held = "") {
+export function readerMessages(question, text, results, nem, report = false, held = "", refusals = []) {
   // The sums first, then the newest answers: what the reply most likely rests on is never what's cut.
   const inOrder = [...results.filter((r) => r.calculated), ...results.filter((r) => !r.calculated).reverse()];
   let data = JSON.stringify(inOrder);
@@ -486,9 +522,9 @@ export function readerMessages(question, text, results, nem, report = false, hel
     "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something in the reply that is false or would mislead the reader, not for what the data doesn't also prove, or for wording. If your objection would leave the reader with the same facts, it's correct.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
     JSON.stringify(results).includes("attached to the reply") ? "A chart was drawn and is attached to the reply, as the data says. Don't fail the reply for not listing what's on it; check only what the text says." : "",
-    held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question; fail it if one does, naming the tool, or if it says anything about the missing data itself that isn't here." : "",
+    held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question, or if the ones that do have said they don't have it (see \"Asked, and not on hand\") or their answer below doesn't hold it. Fail it only if a tool that wasn't asked plainly has the very thing asked for, naming the tool, or if it says something false." : "",
     `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
-  { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\n${held ? `Tools:\n${held}\n\n` : ""}Data: ${data}` }];
+  { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\n${held ? `Tools:\n${held}\n\n` : ""}${refusals.length ? `Asked, and not on hand (this counts as data):\n${refusals.map((x) => `- ${x.tool}: ${x.said}`).join("\n")}\n\n` : ""}Data: ${data}` }];
 }
 
 // Whether an objection holds together: it quotes words that are in the reply, and says something else should stand there. The
@@ -547,6 +583,8 @@ export function readUsage(out) {
   return { prompt_tokens: u.prompt_tokens || 0, seen_tokens: d.cached_tokens || 0, first_tokens: d.cache_write_tokens || 0, completion_tokens: u.completion_tokens || 0 };
 }
 
+// A tool saying it was asked wrongly, not that it doesn't have something.
+const MISUSED = /^(Unknown argument|That tool failed|That answer is too long|Say which|Give |from and to|start and end)|takes:|must be|needs a|name it in/i;
 const withoutNulls = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== ""));
 
 // ai(messages, tools, model) -> the model's raw output; call(name, args) -> a tool's result, as callTool gives it.
@@ -556,7 +594,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
   const messages = [{ role: "system", content: systemPrompt(tools, all) },
     { role: "user", content: `It is now ${nem.time} on ${nem.weekday} ${nem.date}, NEM time (AEST, no daylight saving).\n\nQuestion: ${question}` }];
   let chart = null;   // the last one drawn, to go with the reply
-  const open = new Set(all ? tools.keys() : []), names = [...tools.keys()], results = [], trace = [], usage = [];
+  const open = new Set(all ? tools.keys() : []), names = [...tools.keys()], results = [], refusals = [], trace = [], usage = [];
   const done = (o) => ({ question, trace, usage, results, ...o });
   if (question.length < 3) return done({ ok: false, why: "no question", text: null });
   const ask = async (m, given, using) => {
@@ -583,12 +621,12 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         const lacking = kind === "not_in_data" && tidy(c.args.text) !== "";
         if (kind in LINES && !lacking) { trace.push({ reply: c.args }); return done({ ok: false, why: kind, text: LINES[kind] }); }
         const tail = kind === "report" && !chart ? ` ${REPORT_LINE}` : "";
-        problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length, [...notes]);
+        problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length, [...notes], refusals);
         const said = tidy(c.args.text);
         if (!problems.length) {
           let v = null, empty = 0;
           for (let go = 0; go < 3 && !v; go++) {
-            const read = await ask(readerMessages(question, said, results, nem, kind === "report", lacking ? toolLines(tools) : ""), [VERDICT], reader);
+            const read = await ask(readerMessages(question, said, results, nem, kind === "report", lacking ? toolLines(tools) : "", refusals), [VERDICT], reader);
             v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
             if (v && !v.args.correct && !objection(v.args, said)) { v = go < 2 ? null : { args: { correct: true } }; empty++; if (empty >= 2) v = { args: { correct: true } }; }
           }
@@ -620,7 +658,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         const own = OWN_TOOLS.get(c.name);
         try { answer = own ? await own.run(args, call, now) : await measuredBattery(c.name, flowInWords(c.name, forModel(await call(c.name, args))), call); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (answer.chart) { chart = answer.chart; answer = { answer: answer.answer }; }
-        if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
+        if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); } else if (!MISUSED.test(answer.error)) refusals.push({ tool: c.name, said: clip(answer.error, 300) });
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
       }
       messages.push({ role: "tool", tool_call_id: c.id, name: c.name, content: JSON.stringify(answer) });

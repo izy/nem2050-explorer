@@ -308,7 +308,7 @@ export async function serveX(request, env, now = Date.now()) {
       return back(what === "always" ? `Replies to @${who} now go by themselves.` : `Replies to @${who} now wait for you.`);
     }
     if (what === "pause") { await put(db, "paused", "1", now); return back("Paused: it won't read or send anything."); }
-    if (what === "resume") { await drop(db, "paused"); return back("Started again."); }
+    if (what === "resume") { await drop(db, "paused"); await put(db, "misses", "0", now); return back("Started again."); }
     if (what === "auto") { await put(db, "mode", "auto", now); return back("New replies now go by themselves. Drafts already here still wait for you."); }
     if (what === "approve") { await put(db, "mode", "approve", now); return back("Every new reply now waits for you."); }
     return plain(400, "Unknown button.");
