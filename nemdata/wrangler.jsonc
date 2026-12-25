@@ -53,11 +53,11 @@
   // The live panel's timer (src/live.js): two minutes after each 5-minute mark, when AEMO has usually
   // published. The second timer is the collectors' (src/collect.js), a minute later and as a run of its own, so a fault there
   // can't reach the panel's. Processing is capped per run so a fault can't run up time (Workers Paid): more than twice what the
-  // heaviest answer on X needed in testing, which reads several tools' answers in one run (0.6 seconds).
+  // heaviest answer on X needed in testing, which reads several tools' answers and draws a chart in one run (0.6 and 0.4 seconds).
   // The third is the hourly usage email (src/hourly.js), until 29 December 2026. The last is the X account's (src/xbot.js): every
   // two minutes, doing nothing until the account is connected.
   "triggers": { "crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 0-12,20-23 * * *", "1-59/2 * * * *"] },
-  "limits": { "cpu_ms": 1500 },
+  "limits": { "cpu_ms": 3000 },
   // Workers Logs: every request and timer run, with any error and its stack, kept 7 days in Cloudflare (private). About
   // 2 to 3 million events a month at today's traffic, a few GB, inside the Workers Paid allowance (50 GB ingested a month).
   "observability": { "enabled": true, "head_sampling_rate": 1 },

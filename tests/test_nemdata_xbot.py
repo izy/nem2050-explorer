@@ -45,6 +45,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.endsWith("/oauth2/token")) { X.token = [init.headers.Authorization, Object.fromEntries(new URLSearchParams(init.body))]; if (X.refuse) return ok({ error: "invalid_request", error_description: "Value passed for the token was invalid." }, 400); X.tokenN++; return ok({ access_token: `access${X.tokenN}`, refresh_token: `refresh${X.tokenN}`, expires_in: 7200 }); }
   if (url.endsWith("/users/me")) return ok({ data: { id: "1", username: X.who } });
   if (url.includes("/users/1/mentions")) { X.bearer = init.headers.Authorization; if (X.down) return ok({ title: "Service Unavailable" }, 503); return ok(X.mentions.shift() || { meta: { result_count: 0 } }); }
+  if (url.endsWith("/media/upload")) { X.media = [init.body.get("media_category"), init.body.get("media").type, init.headers["Content-Type"] || null]; return X.noPictures ? ok({ detail: "Missing scope" }, 403) : ok({ data: { id: "777" } }); }
   if (url.endsWith("/tweets")) { X.sent.push(JSON.parse(init.body)); if (X.sendStatus === "lost") throw new Error("socket closed"); return X.sendStatus === 201 ? ok({ data: { id: `9${X.sent.length}` } }, 201) : ok({ detail: "Not allowed" }, X.sendStatus); }
   throw new Error(`unexpected ${url}`);
 };
@@ -131,6 +132,13 @@ const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot
   out.somePage = (await (await go(env, "/admin/x")).text()).includes("@alice ✕");
   await press(env, { do: "ask", who: "alice" }); X.mentions = [mentions([post("53", "2", "@NEMdata Perth?")])]; await x.xbot(env, null, NOW + 3 * MIN); out.noLonger = rows(env)["53"].status;
 }
+{ // A drafted chart: shown on the page, sent as a picture, and held back if X won't take it.
+  const { env } = world(); env.toPng = async (svg) => new TextEncoder().encode(`png of ${svg}`); await connect(env); X.mentions = [mentions([post("61", "4", "@NEMdata chart?")])]; await x.xbot(env, null, NOW + MIN);
+  env.LOG.raw.prepare("UPDATE xbot_posts SET chart = '<svg>c</svg>' WHERE id = '61'").run();
+  out.chartPage = (await (await go(env, "/admin/x")).text()).includes('src="/admin/x/chart?id=61"'); const pic = await go(env, "/admin/x/chart?id=61"); out.chartShown = [await pic.text(), pic.headers.get("content-type")]; out.chartShut = (await go(env, "/admin/x/chart?id=61", { token: null })).status;
+  X.noPictures = true; out.noPictures = [await press(env, { do: "send", id: "61", text: "Here it is." }), X.sent.length, rows(env)["61"].status]; X.noPictures = false;
+  await press(env, { do: "send", id: "61", text: "Here it is." }); out.withPicture = [X.sent[0], X.media, rows(env)["61"].chart];
+}
 { // One person can't use it all up.
   const { env } = world(); await connect(env); const many = Array.from({ length: 24 }, (_, i) => post(String(140 - i), "2", `@NEMdata Perth ${i}?`)); X.mentions = [mentions(many)];
   for (let i = 0; i < 9; i++) await x.xbot(env, null, NOW + i * MIN); const c = {}; for (const r of Object.values(rows(env))) c[r.status] = (c[r.status] || 0) + 1; out.limit = c;
@@ -162,7 +170,7 @@ class XBot(unittest.TestCase):
         self.assertEqual(o["wrongKept"], 0, "another account's sign-in is never kept")
         self.assertIn("Connected as @NEMdata", o["connected"])
         self.assertEqual(o["authorize"]["redirect_uri"], "https://nemdata.gencost2050.au/admin/x/callback")
-        self.assertEqual(o["authorize"]["scope"], "tweet.read tweet.write users.read offline.access")
+        self.assertEqual(o["authorize"]["scope"], "tweet.read tweet.write users.read media.write offline.access")
         self.assertEqual(o["authorize"]["code_challenge_method"], "S256")
         self.assertTrue(o["tokenAsked"][0].startswith("Basic "))
         self.assertEqual(o["tokenAsked"][1]["grant_type"], "authorization_code")
@@ -206,6 +214,15 @@ class XBot(unittest.TestCase):
         self.assertEqual(o["paused"], ["off", True])
         self.assertEqual(o["renewed"][0], {"grant_type": "refresh_token", "refresh_token": "refresh1"})
         self.assertEqual(o["renewed"][1], "Bearer access2")
+
+    def test_a_chart_goes_as_a_picture(self):
+        o = self.out
+        self.assertTrue(o["chartPage"])
+        self.assertEqual(o["chartShown"], ["<svg>c</svg>", "image/svg+xml; charset=utf-8"])
+        self.assertEqual(o["chartShut"], 403)
+        self.assertIn("Press Connect again", o["noPictures"][0])
+        self.assertEqual(o["noPictures"][1:], [0, "draft"], "nothing goes without its chart")
+        self.assertEqual(o["withPicture"], [{"text": "Here it is.", "reply": {"in_reply_to_tweet_id": "61"}, "media": {"media_ids": ["777"]}}, ["tweet_image", "image/png", None], None])
 
     def test_some_people_are_answered_by_itself(self):
         o = self.out
