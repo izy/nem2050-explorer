@@ -7,6 +7,7 @@
 //
 // Nothing here posts anything: src/xbot.js does, for the X account. serveBotTry() is a trial on the development site only.
 
+import { LONGEST_MARK, MARKERS, markReply } from "./botmark.js";
 import { toolList, runTool } from "./mcp.js";
 import { CHART_TOOL, drawChart } from "./botchart.js";
 import { isDev } from "./dev.js";
@@ -399,7 +400,7 @@ export function readerMessages(question, text, results, nem, report = false, hel
 
 // ---- The conversation with the model ----
 // What each maker's models take. Workers AI's and OpenAI's take the same messages; Anthropic's have their own shape.
-const LONGEST_OUTPUT = 1600;
+const LONGEST_OUTPUT = 4000;            // room to think and still finish: at 1,600, one call in fifty was cut off
 export function modelInput(model, messages, tools) {
   if (model.startsWith("anthropic/")) {
     const turns = [];
@@ -452,7 +453,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
     { role: "user", content: `It is now ${nem.time} on ${nem.weekday} ${nem.date}, NEM time (AEST, no daylight saving).\n\nQuestion: ${question}` }];
   let chart = null;   // the last one drawn, to go with the reply
   const open = new Set(all ? tools.keys() : []), names = [...tools.keys()], results = [], trace = [], usage = [];
-  const done = (o) => ({ question, trace, usage, ...o });
+  const done = (o) => ({ question, trace, usage, results, ...o });
   if (question.length < 3) return done({ ok: false, why: "no question", text: null });
   const ask = async (m, given, using) => {
     const out = await ai(m, given, using);
@@ -527,18 +528,21 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { status, headers: {
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
-// Its spending counts under the same monthly cap as Make a chart's, and it stops at half of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 5, perAddress: 2700, overall: 2700 };
+// Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
+export const TRY_LIMITS = { cap: 7.8, perAddress: 20000, overall: 20000 };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (request.method !== "POST") return json(405, { error: "POST only" }, { Allow: "POST" });
   const body = await request.text();
-  if (body.length > 4096) return json(413, { error: "Too large" });
+  if (body.length > LONGEST_MARK) return json(413, { error: "Too large" });
   let asked;
   try { asked = JSON.parse(body); } catch { return json(400, { error: "Not JSON" }); }
   const model = asked && asked.model ? asked.model : BOT_MODEL, reader = asked && asked.reader ? asked.reader : READER_MODEL;
-  if (!asked || typeof asked.question !== "string" || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
+  const marking = !!asked && !!asked.mark && typeof asked.mark === "object";
+  if (marking && !MARKERS.includes(model)) return json(400, { error: "A marker on the list" });
+  if (!marking && body.length > 4096) return json(413, { error: "Too large" });
+  if (!asked || (!marking && typeof asked.question !== "string") || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
   if (!env.AI) return json(503, { error: "No AI here" });
   const started = Date.now();
   const ai = async (messages, tools, using) => {
@@ -552,6 +556,11 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     return out;
   };
   try {
+    if (marking) {
+      const usage = [];
+      const m = await markReply(asked.mark, { model, tools: toolLines(botTools()), ask: async (messages, tools, using) => { const out = await ai(messages, tools, using); usage.push({ model: using, ...readUsage(out) }); return readModel(out); } });
+      return json(m ? 200 : 502, { model, ...(m || { error: "No mark given" }), usd: usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });
+    }
     const r = await answerQuestion(asked.question, { ai, now, model, reader, call: (name, args) => runTool(env, name, args, now, ctx) });
     if (r.chart) { const png = await (await import("./botpng.js")).toPng(r.chart.svg); let s = ""; for (let i = 0; i < png.length; i += 8192) s += String.fromCharCode(...png.subarray(i, i + 8192)); r.chart = { alt: r.chart.alt, png: btoa(s) }; }
     return json(200, { model, reader, ...r, usd: r.usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });

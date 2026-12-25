@@ -151,7 +151,15 @@ for (const [model, say1] of Object.entries(makers)) {
   const r = await b.serveBotTry(req({ question: "price in Perth?", model }), { SITE_ENV: "dev", AI, LOG }, null, now);
   out.whole[model] = { status: r.status, body: await r.json(), inputs };
 }
-out.spent = spent;
+out.spent = [...spent];
+// Marking a reply: only by the models on its own list, and only in its own words.
+const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
+const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
+let asks = 0; const said = [];
+const marker = { async run(m, input) { said.push(input.messages[0].content.slice(0, 40)); return asks++ ? { tool_calls: [{ name: "mark", arguments: { mark: "right", reason: "it is", gap: "none", missing: "" } }], usage: { prompt_tokens: 1000, completion_tokens: 20 } } : { response: "hm", usage: { prompt_tokens: 1000, completion_tokens: 20 } }; } };
+const m1 = await b.serveBotTry(req({ mark: put, model: deep }), { SITE_ENV: "dev", AI: marker, LOG }, null, now);
+out.mark = { status: m1.status, body: await m1.json(), said, writer: (await b.serveBotTry(req({ mark: put }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, live: (await b.serveBotTry(req({ mark: put, model: deep }), { AI: marker, LOG }, null, now)).status,
+  longQuestion: (await b.serveBotTry(req({ question: "a".repeat(5000) }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, listed: mk.MARKERS.every((x) => b.BOT_MODELS[x]) };
 console.log(JSON.stringify(out));
 """
 
@@ -164,6 +172,11 @@ class Bot(unittest.TestCase):
                              capture_output=True, text=True, timeout=120)
         assert run.returncode == 0, run.stderr[-3000:]
         cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_marks_are_given_on_the_development_site_only(self):
+        m = self.out["mark"]
+        self.assertEqual((m["status"], m["body"]["mark"], len(m["said"]), m["writer"], m["live"], m["longQuestion"], m["listed"]), (200, "right", 2, 400, 404, 413, True))
+        self.assertGreater(m["body"]["usd"], 0)
 
     def test_replies_the_data_backs_pass(self):
         for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear", "describedField", "belowZero", "twh", "millionMwh", "aboutRound", "column",
