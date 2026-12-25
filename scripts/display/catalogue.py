@@ -147,6 +147,7 @@ FILES = [
     ("Held", "/data/fives/<region>/<series>/<year>.json", "/data/fives/sa/price/2026.json", "A year of one 5-minute figure, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/fives/unit/<unit>/<month>.json", "/data/fives/unit/er01/2026-11.json", "A month of one unit's 5-minute output, for the same tool. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/stops/<year>.json", "/data/stops/2026.json", "Coal units' sudden stops, for the MCP server's sudden_stops. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/outages/planned.json", "/data/outages/planned.json", "What generators have told AEMO about the months ahead, for the MCP server's planned_outages. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/losses/factors.json", "/data/losses/factors.json", "Marginal loss factors, for the MCP server's loss_factors. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/limits/<month>.json", "/data/limits/2026-11.json", "How often each limit bound in a month, for the MCP server's network_limits. Not listed until it is live.", "–", "–", "–", "–", False),
     ("Held", "/data/farms/<month>.json", "/data/farms/2026-11.json", "Each wind and solar farm's curtailment by day, for the MCP server's curtailment. Not listed until it is live.", "–", "–", "–", "–", False),

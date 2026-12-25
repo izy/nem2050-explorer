@@ -33,7 +33,7 @@ def make(ctx) -> str:
     now, root = datetime.now(timezone.utc), os.path.abspath(ctx.store)
     parts = held(ctx.aemo, TABLE)
     if not parts:
-        raise SystemExit(f"no {TABLE} in the bucket")
+        raise RuntimeError(f"no {TABLE} in the bucket")   # said by the daily run, which goes on to the next
     shutil.rmtree(os.path.join(root, "parquet", TABLE), ignore_errors=True)
     fetch(ctx, root, TABLE, [k for keys in parts.values() for k in keys])
     src = f"read_parquet('{root}/parquet/{TABLE}/*/*/*.parquet', hive_partitioning=true, union_by_name=true)"
