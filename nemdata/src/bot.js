@@ -8,6 +8,7 @@
 // Nothing here posts anything: src/xbot.js does, for the X account. serveBotTry() is a trial on the development site only.
 
 import { toolList, runTool } from "./mcp.js";
+import { CHART_TOOL, drawChart } from "./botchart.js";
 import { isDev } from "./dev.js";
 import { budget } from "./budget.js";
 
@@ -113,6 +114,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
     "Many who ask work in the market. VWAP is the volume-weighted average price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days run midnight to midnight.",
     "If the tools don't have what's asked (planned outages in MTPASA, say), don't leave it at that: kind not_in_data, and name what you don't have and the nearest thing you do have. Don't promise it's coming.",
+    "If the post asks for a chart, or to be shown something over time, and draw_chart can draw it, draw it: the kind is answer, and the text is one short sentence with the main point. Don't say you can't draw charts; if draw_chart can't draw this one, say which part you can.",
     "Where a tool says its energy and its shares cover different times, as for today with rooftop solar, give one or the other, not both.",
     "For the whole market, use the figures for the NEM; never give one state's as if it were everyone's.",
     "Answer what was asked. If the data only covers something narrower, say so in the reply: whole days when asked if something ever happened, one unit when asked about a power station (stations usually have several units: add them up with calculate), one hour when asked about a day. If a phrase could mean several things, such as a last-minute rebid, say what you counted.",
@@ -193,7 +195,7 @@ export async function tradingDay(args, call, now) {
   return { answer: { trading_day: day, from: `${day}T04:00`, to, finished: rows.every((r) => r.intervals === undefined || r.intervals >= 288), regions: rows },
     note: "The trading day (market day) runs 4 am to 4 am, NEM time. From AEMO's live 5-minute figures as first published; the volume-weighted price is each 5-minute price weighted by the region's scheduled demand." };
 }
-export const OWN_TOOLS = new Map([["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
+export const OWN_TOOLS = new Map([["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
   description: "The current trading day so far, or an earlier one: each region's volume-weighted average price (VWAP), plain average, highest and lowest 5-minute price and demand, and the NEM's volume-weighted price. The trading day, or market day, runs 4 am to 4 am. Use this for a volume-weighted price today (the prices tool doesn't have one yet for today), or when someone says market day or trading day.",
   parameters: { type: "object", required: [], properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five and the NEM." }, trading_day: { type: "string", description: "The date it starts, YYYY-MM-DD. Leave out for the current one." } } } } } }]]);
 
@@ -357,6 +359,7 @@ export function readerMessages(question, text, results, nem, report = false, hel
     "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
     "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
+    JSON.stringify(results).includes("attached to the reply") ? "A chart was drawn and is attached to the reply, as the data says. Don't fail the reply for not listing what's on it; check only what the text says." : "",
     held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question; fail it if one does, naming the tool, or if it says anything about the missing data itself that isn't here." : "",
     `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
   { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\n${held ? `Tools:\n${held}\n\n` : ""}Data: ${data}` }];
@@ -415,6 +418,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
   const all = seesAll(model);
   const messages = [{ role: "system", content: systemPrompt(tools, all) },
     { role: "user", content: `It is now ${nem.time} on ${nem.weekday} ${nem.date}, NEM time (AEST, no daylight saving).\n\nQuestion: ${question}` }];
+  let chart = null;   // the last one drawn, to go with the reply
   const open = new Set(all ? tools.keys() : []), names = [...tools.keys()], results = [], trace = [], usage = [];
   const done = (o) => ({ question, trace, usage, ...o });
   if (question.length < 3) return done({ ok: false, why: "no question", text: null });
@@ -441,7 +445,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         const kind = c.args.kind;
         const lacking = kind === "not_in_data" && tidy(c.args.text) !== "";
         if (kind in LINES && !lacking) { trace.push({ reply: c.args }); return done({ ok: false, why: kind, text: LINES[kind] }); }
-        const tail = kind === "report" ? ` ${REPORT_LINE}` : "";
+        const tail = kind === "report" && !chart ? ` ${REPORT_LINE}` : "";
         problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length, [...notes]);
         const said = tidy(c.args.text);
         if (!problems.length) {
@@ -455,7 +459,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
           if (problems.length) misread++;
         }
         trace.push({ reply: c.args, problems });
-        if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures });
+        if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && !lacking ? { chart } : {}) });
         if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: LINES[kind] });   // the plain line, if it can't say more
         if (misread >= 3) return done({ ok: false, why: "failed the second reading", problems, text: null });
         answer = { not_sent: problems, next: `Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
@@ -477,6 +481,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         const args = withoutNulls(c.args);
         const own = OWN_TOOLS.get(c.name);
         try { answer = own ? await own.run(args, call, now) : forModel(await call(c.name, args)); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
+        if (answer.chart) { chart = answer.chart; answer = { answer: answer.answer }; }
         if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
       }
@@ -516,6 +521,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
   };
   try {
     const r = await answerQuestion(asked.question, { ai, now, model, reader, call: (name, args) => runTool(env, name, args, now, ctx) });
+    if (r.chart) { const png = await (await import("./botpng.js")).toPng(r.chart.svg); let s = ""; for (let i = 0; i < png.length; i += 8192) s += String.fromCharCode(...png.subarray(i, i + 8192)); r.chart = { alt: r.chart.alt, png: btoa(s) }; }
     return json(200, { model, reader, ...r, usd: r.usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });
   } catch (e) {
     return json(e && e.message === "budget" ? 429 : 502, { model, error: e && e.message === "budget" ? "The trial's budget is used" : `The model failed: ${clip(String((e && e.message) || e), 300)}`, ms: Date.now() - started });

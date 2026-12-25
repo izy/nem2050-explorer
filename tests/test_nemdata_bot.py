@@ -69,6 +69,7 @@ const run = async (steps, verdicts = [yes], post = "@NEMdata qld price yesterday
   ai: async (messages, offered, model) => { if (offered[0].function.name === "verdict") { read.push([model, messages[1].content]); return verdicts[Math.min(v++, verdicts.length - 1)]; }
     given.push(offered.map((t) => t.function.name)); return steps[Math.min(n++, steps.length - 1)]; },
   call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked, given, read }; };
+const drawing = say("draw_chart", { what: "price", regions: ["qld"], period: "today" });
 const open = say("open_tools", { names: ["prices", "nonsense"] });
 const get = say("prices", { region: "qld", from: "2026-12-24", detail: "daily", page: null });
 const reply = (text, figures, kind = "answer") => say("send_reply", { kind, text, figures });
@@ -86,6 +87,21 @@ out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async 
 out.chatty = await run([{ response: "It was about $108." }]);
 out.noQuestion = await run([get], [yes], "@NEMdata");
 out.lines = b.LINES;
+{ // A chart: drawn from the tools' figures, attached to the reply, and never the model's numbers.
+  const steps = [drawing, reply("Queensland's price today is on the chart.", [])]; let n = 0; const read = [];
+  const r = await b.answerQuestion("@NEMdata chart of qld price today", { now, tools, model: "anthropic/claude-haiku-5.5",
+    ai: async (m, offered) => { if (offered[0].function.name === "verdict") { read.push(m[0].content); return yes; } return steps[Math.min(n++, 1)]; },
+    call: async (name, a) => ({ structuredContent: { answer: { intervals: [["00:05", 50], ["00:10", 60], ["00:15", -20], ["00:30", 90]].map(([interval_ending, price]) => ({ interval_ending, price, demand: 6000, coal: 100 })) } } }) });
+  out.chart = { ok: r.ok, text: r.text, svg: r.chart.svg, trace: JSON.stringify(r.trace), read: read[0] };
+}
+{ const c = await import(process.argv[1].replace("bot.js", "botchart.js")); const asked = [];
+  const day = async (name, a) => { asked.push([name, a.region, a.date || a.from, a.start || a.detail, a.end || a.to]); if (name === "day_on_the_grid") return { structuredContent: { answer: { intervals: [{ interval_ending: "04:05", price: 1, demand: 5, coal: 300, wind: 100, rooftop: 50 }, { interval_ending: "04:10", price: 1, demand: 5, coal: 310, wind: 90, rooftop: null }] } } };
+    return { structuredContent: { answer: { rows: ["2026-01", "2026-02", "2026-03"].map((period) => ({ period, region: "Queensland", average: 80, energy_mwh: { coal: 3e6, solar: 1e6, rooftop: null } })), next_page: null } } }; };
+  const at = Date.parse("2026-12-25T10:00:00Z"), go = (a) => c.drawChart(a, day, at);
+  out.charts = { nem: await go({ what: "generation", regions: ["nem"], period: "trading_day" }), months: await go({ what: "generation", regions: ["qld"], from: "2026-01-01", to: "2026-03-31" }), two: await go({ what: "price", regions: ["nsw", "qld"], period: "trading_day" }) };
+  out.chartErrors = [await go({ what: "generation", regions: ["nsw", "qld"] }), await go({ what: "price", regions: ["nem"] }), await go({ what: "bids", regions: ["nsw"] }), await go({ what: "price", regions: ["nsw"], from: "yesterday" })].map((x) => !!x.error);
+  out.chartAsked = asked.slice(0, 5);
+}
 out.lacking = await run([reply("I don't have planned outages. I do have what each unit is putting out.", [], "not_in_data")]);
 out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")], [no]);
 { // The trading day: 4 am to 4 am, weighted by demand, from two calendar days.
@@ -164,7 +180,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 10000, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 11000, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
@@ -221,6 +237,27 @@ class Bot(unittest.TestCase):
             self.assertAlmostEqual(r["body"]["usd"], 2 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6)
         self.assertEqual(len(self.out["spent"]), 4)
         self.assertAlmostEqual(sum(self.out["spent"]), 4 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6, msg="the shared count has what it cost")
+
+    def test_a_chart_goes_with_the_reply(self):
+        c = self.out["chart"]
+        self.assertTrue(c["ok"])
+        self.assertIn("Queensland: wholesale price", c["svg"])
+        self.assertIn("Data: AEMO", c["svg"], "the credit is on the picture")
+        self.assertEqual(c["svg"].split('<path d="')[1].split('"')[0].count("M"), 2, "a gap in the data is a gap in the line")
+        self.assertNotIn("<svg", c["trace"], "the model isn't given the drawing")
+        self.assertIn("attached to the reply", c["read"])
+
+    def test_what_charts_draw(self):
+        c = self.out["charts"]
+        self.assertEqual(c["nem"]["answer"]["energy_mwh"]["coal"], round((300 + 310) * 5 / 12), "the five regions added up")
+        self.assertIn("rooftop solar to 4:05 am", c["nem"]["answer"]["rooftop_solar"])
+        self.assertIn("Market day of 25 December 2026", c["nem"]["chart"]["svg"])
+        self.assertEqual(self.out["chartAsked"][0], ["day_on_the_grid", "nsw", "2026-12-25", "04:00", "20:00"])
+        self.assertIn("January 2026 to March 2026, by month", c["months"]["answer"]["shows"])
+        self.assertIn("No rooftop solar estimate", c["months"]["answer"]["shows"])
+        self.assertIn("TWh", c["months"]["chart"]["svg"])
+        self.assertEqual([r["region"] for r in c["two"]["answer"]["regions"]], ["New South Wales", "Queensland"])
+        self.assertEqual(self.out["chartErrors"], [True] * 4)
 
     def test_what_isnt_held_says_what_is(self):
         self.assertEqual(self.out["lacking"]["text"], "I don't have planned outages. I do have what each unit is putting out.")
