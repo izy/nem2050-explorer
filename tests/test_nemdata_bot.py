@@ -88,8 +88,8 @@ out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [
 out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
 const talk = [{ role: "system", content: "S" }, { role: "user", content: "Q" }, { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name: "prices", arguments: '{"region":"sa"}' } }, { id: "b", type: "function", function: { name: "records", arguments: "{}" } }] },
   { role: "tool", tool_call_id: "a", name: "prices", content: "{}" }, { role: "tool", tool_call_id: "b", name: "records", content: "{}" }];
-out.claude = b.request("anthropic/claude-haiku-5.5", talk, [tools.get("prices")]);
-out.openai = b.request("openai/gpt-6-luna", talk, [tools.get("prices")]);
+out.claude = b.modelInput("anthropic/claude-haiku-5.5", talk, [tools.get("prices")]);
+out.openai = b.modelInput("openai/gpt-6-luna", talk, [tools.get("prices")]);
 out.claudeSays = b.readModel({ content: [{ type: "text", text: "Looking." }, { type: "tool_use", id: "x", name: "prices", input: { region: "sa" } }] });
 out.claudeUsage = b.readUsage({ usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 5, output_tokens: 7 } });
 out.shape = b.readModel({ tool_calls: [{ name: "prices", arguments: { region: "sa" } }], response: "" });
@@ -104,6 +104,21 @@ out.badModel = (await b.serveBotTry(req({ question: "price?", model: "@cf/x/y" }
 let ran = 0;
 out.uncounted = (await b.serveBotTry(req({ question: "price?" }), { SITE_ENV: "dev", AI: { async run() { ran++; } } }, null, now)).status;
 out.ranUncounted = ran;
+// The whole address, from the post to the reply, with each maker's own shapes, a spending count and a tool that fails.
+const spent = [];
+const LOG = { prepare: (sql) => ({ sql, bind(...a) { this.a = a; return this; }, async run() {}, async first() { return null; } }), async batch(list) { for (const x of list) if (/INTO ai_spend/.test(x.sql)) spent.push(x.a[1]); } };
+const makers = {
+  "anthropic/claude-haiku-5.5": (name, args) => ({ content: [{ type: "tool_use", id: "t1", name, input: args }], usage: { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 20 } }),
+  "openai/gpt-6-luna": (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "t1", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 1000, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 900 } } }),
+};
+out.whole = {};
+for (const [model, say1] of Object.entries(makers)) {
+  let n = 0; const inputs = [];
+  const AI = { async run(m, input, options) { inputs.push([m, Object.keys(input).sort(), options]); return n++ ? say1("send_reply", { kind: "outside", text: "", figures: [] }) : say1("prices", { region: "nowhere" }); } };
+  const r = await b.serveBotTry(req({ question: "price in Perth?", model }), { SITE_ENV: "dev", AI, LOG }, null, now);
+  out.whole[model] = { status: r.status, body: await r.json(), inputs };
+}
+out.spent = spent;
 console.log(JSON.stringify(out));
 """
 
@@ -184,6 +199,14 @@ class Bot(unittest.TestCase):
         self.assertNotIn("temperature", self.out["openai"][0])
         self.assertEqual(self.out["claudeSays"], {"calls": [{"id": "x", "name": "prices", "args": {"region": "sa"}}], "text": "Looking."})
         self.assertEqual(self.out["claudeUsage"], {"prompt_tokens": 105, "seen_tokens": 90, "first_tokens": 5, "completion_tokens": 7})
+
+    def test_the_whole_address_with_each_maker(self):
+        for model, r in self.out["whole"].items():
+            self.assertEqual([r["status"], r["body"].get("why")], [200, "outside"], f"{model}: {r['body']}")
+            self.assertEqual(len(r["inputs"]), 2)
+            self.assertAlmostEqual(r["body"]["usd"], 2 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6)
+        self.assertEqual(len(self.out["spent"]), 4)
+        self.assertAlmostEqual(sum(self.out["spent"]), 4 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6, msg="the shared count has what it cost")
 
     def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
         s = self.out["sums"]
