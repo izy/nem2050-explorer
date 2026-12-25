@@ -29,6 +29,7 @@ files["status.json"] = { latest_day: "2026-12-25" };
 const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
 const call = (n, a) => runTool(env, n, a, now, null), ask = async (a) => { const r = await call("interval_stats", a), b = r.structuredContent || JSON.parse(r.content[0].text); return b.error ? { error: b.error } : b.answer; }, out = {};
 out.evening = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-24", hours: "17:00-20:00" });
+out.minutes = [await ask({ measure: "price", region: "qld", from: "2026-12-01 16:58", to: "2026-12-01 20:03" }), await ask({ measure: "price", region: "qld", from: "2026-12-01 16:55", to: "2026-12-01 20:00" })];
 out.weekend = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-13", hours: "5pm-8pm", days: "weekends" });
 out.negative = await ask({ measure: "price", region: "all", from: "2026-12-01", to: "2026-12-10", only_when: "price < 0", at_least_hours_a_day: 2 });
 out.share = await ask({ measure: "coal share", from: "2026-12-01", to: "2026-12-10" });
@@ -81,6 +82,8 @@ class IntervalStats(unittest.TestCase):
         rows = self.out["negative"]["rows"]
         self.assertEqual([(r["region"], r["hours"], r["average_price"], r["share_of_time_pct"], r["days_with_at_least_those_hours"]) for r in rows][:2],
                          [("New South Wales", 20, -10, 8.3, 10), ("Queensland", 20, -20, 8.3, 10)])
+        one, two = self.out["minutes"]
+        self.assertEqual((one["rows"], one["from"], one["to"]), (two["rows"], "2026-12-01 16:55", "2026-12-01 20:00"), "a time between two readings is taken as the reading before")
         self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00", "separate_runs": 10, "average_run_hours": 2})
         self.assertEqual((self.row("when")["average_price"], self.row("when")["hours"]), (101, 9))
         self.assertEqual(self.row("days")["days"], 4, "the evenings of 21 to 24 December")

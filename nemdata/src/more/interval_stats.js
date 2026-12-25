@@ -108,7 +108,7 @@ export default function add(kit) {
     const T = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/, bad = () => wrong("from and to are years (YYYY), months (YYYY-MM), days (YYYY-MM-DD) or times (YYYY-MM-DD HH:MM), from no later than to.");
     const read1 = (v, end) => {
       const x = String(v).trim(), t = T.exec(x);
-      if (t && isDay(t[1]) && minutes(t[2]) != null) return { day: t[1], at: minutes(t[2]) / 5 };
+      if (t && isDay(t[1])) { const [hh, mm] = t[2].split(":").map(Number); if (hh < 24 ? mm < 60 : hh === 24 && !mm) return { day: t[1], at: Math.floor((hh * 60 + mm) / 5) }; }   // 07:43 is taken as 07:40
       const d = /^\d{4}$/.test(x) ? (end ? `${x}-12-31` : `${x}-01-01`) : isMonth(x) ? (end ? lastOfMonth(x) : `${x}-01`) : x;
       return isDay(d) ? { day: d, at: end ? PER : 0 } : bad();
     };
