@@ -58,13 +58,43 @@ class Limits(unittest.TestCase):
 
 class Losses(unittest.TestCase):
     def test_the_years(self):
-        rows = [("A", date(2020, 3, 1), date(2025, 7, 1), 0.95, 1.0), ("A", date(2025, 7, 1), date(2026, 2, 1), 0.91239, 1.0), ("A", date(2026, 2, 1), date(2999, 12, 31), 0.9, None),
-                ("B", date(2026, 10, 5), date(2999, 12, 31), 1.02, 1.0), ("C", date(2010, 1, 1), date(2011, 1, 1), None, None)]
-        y = losses.by_year(rows, date(2026, 12, 26))
-        self.assertEqual(sorted(y), ["A", "B"])
-        self.assertEqual((y["A"]["2019-20"], y["A"]["2024-25"], y["A"]["2025-26"], y["A"]["2026-27"]), ([0.95, 1.0], [0.95, 1.0], [0.9124, 1.0], [0.9, None]), "the one in force on 1 July")
-        self.assertEqual(y["B"], {"2026-27": [1.02, 1.0]})
-        self.assertEqual(max(losses.by_year(rows, date(2026, 6, 30))["A"]), "2025-26", "none for a year that hasn't begun")
+        end = date(2999, 12, 31)
+        rows = [("A", date(2020, 3, 1), date(2025, 7, 1), 0.95, 1.0, None), ("A", date(2025, 7, 1), date(2025, 9, 1), 0.91239, 1.0, None), ("A", date(2025, 9, 1), date(2026, 2, 1), 0.91239, 0.99, None), ("A", date(2026, 2, 1), end, 0.9, None, None),
+                ("B", date(2026, 10, 5), end, 1.02, 1.0, None), ("C", date(2010, 1, 1), date(2011, 1, 1), None, None, None), ("D", date(2026, 7, 1), date(2027, 1, 5), 0.8, 1.0, None), ("D", date(2027, 1, 5), end, 0.7, 1.0, None),
+                ("BAT", date(2025, 7, 1), date(2025, 9, 8), 0.9891, 1.0, 0.9708), ("BAT", date(2025, 9, 8), date(2026, 7, 1), 0.9899, 1.0, 0.962), ("BAT", date(2026, 7, 1), end, 0.9801, 1.0, 0.9686)]
+        y, changed = losses.by_year(rows, date(2026, 12, 26))
+        self.assertEqual(sorted(y), ["A", "B", "BAT", "D"])
+        self.assertEqual((y["A"]["2019-20"], y["A"]["2024-25"], y["A"]["2025-26"], y["A"]["2026-27"]), ([0.95, 1.0], [0.95, 1.0], [0.9, None], [0.9, None]), "the last that applied in the year")
+        self.assertEqual(y["BAT"], {"2025-26": [0.962, 1.0, 0.9899], "2026-27": [0.9686, 1.0, 0.9801]}, "what it sells at first, then what it draws at")
+        self.assertEqual((y["B"], y["D"]), ({"2026-27": [1.02, 1.0]}, {"2026-27": [0.8, 1.0]}), "not one that hasn't begun")
+        self.assertEqual(changed, {"A": {"2025-26": [["2025-07-01", 0.9124], ["2026-02-01", 0.9]]}, "BAT": {"2025-26": [["2025-07-01", 0.9708, 0.9891], ["2025-09-08", 0.962, 0.9899]]}})
+        self.assertEqual(max(losses.by_year(rows, date(2026, 6, 30))[0]["A"]), "2025-26", "none for a year that hasn't begun")
+
+    def test_from_aemos_registration(self):
+        import duckdb
+
+        for both in (True, False):     # a copy of the registration from before AEMO added the second factor hasn't the column
+            with self.subTest(both=both), tempfile.TemporaryDirectory() as tmp:
+                store, con = os.path.join(tmp, "store"), duckdb.connect()
+
+                def write(table, sql):
+                    path = os.path.join(store, "parquet", table, "version=1", "snapshot=2026-12", "data.parquet")
+                    os.makedirs(os.path.dirname(path))
+                    con.execute(f"COPY ({sql}) TO '{path}' (FORMAT parquet)")
+                units = "(VALUES ('BAT1', 'BIDIRECTIONAL', 0.98, 0.95, 'Battery Storage'), ('WF1', 'GENERATOR', 0.9, NULL, 'Wind')) v(DUID, kind, first, second, src)"
+                write("DUDETAILSUMMARY", f"""SELECT DUID, 'SA1' AS REGIONID, 'S' || DUID AS STATIONID, kind AS DISPATCHTYPE, NULL AS DISPATCHSUBTYPE, TIMESTAMP '2026-07-01' AS START_DATE, TIMESTAMP '2999-12-31' AS END_DATE,
+                    first AS TRANSMISSIONLOSSFACTOR, 1.0 AS DISTRIBUTIONLOSSFACTOR{", second AS SECONDARY_TLF" if both else ""} FROM {units}""")
+                write("DUALLOC", f"SELECT DUID, DUID AS GENSETID, TIMESTAMP '2020-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO FROM {units}")
+                write("GENUNITS", f"SELECT DUID AS GENSETID, src AS CO2E_ENERGY_SOURCE, 100.0 AS REGISTEREDCAPACITY FROM {units}")
+                write("DUDETAIL", f"SELECT DUID, 100.0 AS REGISTEREDCAPACITY, TIMESTAMP '2020-01-01' AS EFFECTIVEDATE, 1 AS VERSIONNO FROM {units}")
+                write("STATION", f"SELECT 'S' || DUID AS STATIONID, DUID || ' station' AS STATIONNAME FROM {units}")
+                site = r2.LocalBucket(os.path.join(tmp, "site"))
+                with mock.patch.object(losses, "standing", return_value=True), mock.patch.object(losses.build, "market_today", return_value=date(2026, 12, 26)):
+                    said = losses.make(more.Context(["build"], (0, 1), store, tmp, None, more.Site(site, losses.PREFIX)))
+                doc = json.loads(site.get_bytes("losses/factors.json"))
+                self.assertIn("2 units", said)
+                self.assertEqual({u: x["years"] for u, x in doc["units"].items()}, {"BAT1": {"2026-27": [0.95 if both else None, 1.0, 0.98]}, "WF1": {"2026-27": [0.9, 1.0]}}, "never the charging one given as the selling one")
+                self.assertEqual((doc["columns"], doc["units"]["BAT1"]["type"]), (losses.COLUMNS, "BIDIRECTIONAL"))
 
 
 if __name__ == "__main__":

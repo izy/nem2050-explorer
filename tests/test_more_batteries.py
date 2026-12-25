@@ -94,6 +94,7 @@ class Batteries(unittest.TestCase):
         self.assertEqual(a["whole_period"]["round_trip_pct"], 75)
         self.assertIn("frequency services", a["estimate"])
         self.assertIn("dispatch targets, as unit_history does", a["estimate"])
+        self.assertIn("unit_output has what was measured", a["estimate"])
         self.assertIn("follow AEMO's readings", self.r["today5"]["answer"]["estimate"])
         self.assertIn("estimates", r["note"])
         self.assertEqual(r["page"], "https://nemdata.gencost2050.au/bids#big1/2026-11-02")

@@ -36,6 +36,7 @@ import { FORECAST_FILE, FORECAST_LABEL, forecastDoc } from "./forecast.js";
 import { LIVE_FILE, liveDoc } from "./today.js";
 import { brief, inOrder, matching, openRows } from "./rebidrows.js";
 import { addTools } from "./more/index.js";
+import { statesOf, unitRegions } from "./limitstates.js";
 
 export const MCP_PATH = "/mcp";
 // Releases of the MCP server: the newest is its version in serverInfo. Add a line with every change to its tools,
@@ -2132,6 +2133,8 @@ async function limitsOf(env, date, seen, now) {
   // Where nothing was violated a row stops at what was dispatched, or before it where AEMO's records don't have it.
   return { doc: full && { ...full, intervals: full.intervals.map((rows) => (rows && rows.length ? rows.map(([c, mv, limit = null, dispatched = null, over = 0]) => [c, mv, limit, dispatched, over]) : null)) }, first: false };
 }
+const PENALTY_NOTE = "One in the hundreds of thousands or more is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays, and a few of those can swing an average";
+const wholeNem = (v) => /^(?:the |whole )?nem$|^all$|^national$/i.test(String(v).trim());
 // How often each limit bound over whole months (scripts/display/more/limit_months.py).
 const LIMIT_MONTHS = 24, LIMITS_LISTED = 60;
 async function limitMonths(env, args, seen, now) {
@@ -2140,24 +2143,27 @@ async function limitMonths(env, args, seen, now) {
   if (![from, to].every((m) => isMonth(m)) || from > to) throw new AskError("Give from and to as months, YYYY-MM, with from no later than to.");
   const months = monthsFrom(from, to > today.slice(0, 7) ? today.slice(0, 7) : to);
   if (months.length > LIMIT_MONTHS) throw new AskError(`Ask for up to ${LIMIT_MONTHS} months at a time.`);
-  const docs = (await Promise.all(months.map((m) => read(env, `limits/${m}.json`, seen)))).filter(Boolean), r = args.region == null ? null : region(args.region), first = r && r[0].toUpperCase();
+  const docs = (await Promise.all(months.map((m) => read(env, `limits/${m}.json`, seen)))).filter(Boolean), r = args.region == null || wholeNem(args.region) ? null : region(args.region);
   if (!docs.length) throw new AskError(`No binding limits on hand for ${from}${to === from ? "" : ` to ${to}`}: they run from July 2009.`);
-  const words = String(args.constraint || "").trim().toLowerCase(), sums = new Map(), held = sum(docs.map((d) => d.intervals));
+  const words = String(args.constraint || "").trim().toLowerCase(), sums = new Map(), held = sum(docs.map((d) => d.intervals)), units = await read(env, "bids/units.json", seen);
+  const unitRegion = unitRegions(units && units.units), found = new Map(), nowhere = new Set();
+  const about = (code, description) => { const k = `${code}\n${/^[#$@~IC]/.test(code) ? description : ""}`; if (!found.has(k)) found.set(k, statesOf(code, description, unitRegion)); return found.get(k); };
   for (const d of docs) for (const [code, description, type, reason, n, days, total, top, at, broken] of d.constraints) {
-    const service = type === "FCAS" || /^F_/.test(code);
-    if (r && (service || code.replace(/^#/, "")[0].toUpperCase() !== first)) continue;
+    const service = type === "FCAS" || /^F_/.test(code) || /\bfor constraint F_/.test(description || ""), states = service ? [] : about(code, description);
     if (words && ![code, description, reason].some((v) => String(v || "").toLowerCase().includes(words))) continue;
+    if (!service && !states.length) nowhere.add(code);
+    if (r && !states.includes(r)) continue;
     const x = sums.get(code) || { n: 0, days: 0, sum: 0, top: 0, at: null, broken: 0 };
     x.n += n; x.days += days; x.sum += total; x.broken += broken;
     if (x.at == null || Math.abs(top) > Math.abs(x.top)) { x.top = top; x.at = at; }
-    sums.set(code, { ...x, description, limit_type: service ? "frequency service" : type, reason });
+    sums.set(code, { ...x, states, description, limit_type: service ? "frequency service" : type, reason });
   }
-  if (!sums.size) throw new AskError(`No limit${words ? ` with "${String(args.constraint).trim().slice(0, 60)}" in its code or AEMO's description` : ""}${r ? ` AEMO names for ${REGIONS[r]}` : ""} was binding then.`);
+  if (!sums.size) throw new AskError(`No limit${words ? ` with "${String(args.constraint).trim().slice(0, 60)}" in its code or AEMO's description` : ""}${r ? ` that AEMO's code puts in ${REGIONS[r]}` : ""} was binding then.`);
   const list = [...sums].sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)), last = docs.map((d) => d.last_day).sort().pop();
-  return { answer: { from: `${docs[0].month}-01`, to: last, ...(r ? { region: REGIONS[r], limits_are: "the network limits AEMO names for that state; frequency services left out" } : {}), constraint: args.constraint || null, intervals_held: held, found: list.length,
-      constraints: list.slice(0, LIMITS_LISTED).map(([code, x]) => ({ constraint: code, description: x.description, limit_type: x.limit_type, reason: x.reason, hours_binding: r1(x.n / 12), share_of_time_pct: r1((100 * x.n) / held), days: x.days, average_marginal_value: r2(x.sum / x.n), largest_marginal_value: x.top, largest_at: x.at, intervals_violated: x.broken })) },
-    definitions: { constraint: "AEMO's code for the constraint equation; its first letter is the state for a network limit, by AEMO's naming (F is a frequency service)", description: "AEMO's own words for it, as of the last month it bound", hours_binding: "hours it was binding or broken", share_of_time_pct: "as a percentage of the intervals held", days: "days it bound on",
-      average_marginal_value: "over the time it bound, $/MWh: how much the cost of dispatch would change with one more MW of the limit", largest_marginal_value: "furthest from zero, $/MWh. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", largest_at: "the end of that interval", intervals_violated: "5-minute intervals it was broken in", found: `how many limits bound; up to ${LIMITS_LISTED} are listed, the most often binding first`, intervals_held: "5-minute intervals with a binding limit on record", to: "the last day counted" },
+  return { answer: { from: `${docs[0].month}-01`, to: last, ...(r ? { region: REGIONS[r], limits_are: "the network limits AEMO's codes put in that state, with those on flows between it and the next one; frequency services left out", ...(nowhere.size ? { in_no_state: nowhere.size } : {}) } : {}), constraint: args.constraint || null, intervals_held: held, found: list.length,
+      constraints: list.slice(0, LIMITS_LISTED).map(([code, x]) => ({ constraint: code, ...(x.states.length ? { states: x.states.map((k) => REGIONS[k]) } : {}), description: x.description, limit_type: x.limit_type, reason: x.reason, hours_binding: r1(x.n / 12), share_of_time_pct: r1((100 * x.n) / held), days: x.days, average_marginal_value: r2(x.sum / x.n), largest_marginal_value: x.top, largest_at: x.at, intervals_violated: x.broken })) },
+    definitions: { constraint: "AEMO's code for the constraint equation", states: "the state its code puts it in, by AEMO's naming rules, or both states for a limit on the flow between two; for one made in AEMO's control room or from a unit's offer, the unit's or the interconnector's; left out for a frequency service and where AEMO names no state", in_no_state: "how many more limits bound that AEMO's code and words put in no state: leave out region to see them", description: "AEMO's own words for it, as of the last month it bound", hours_binding: "hours it was binding or broken", share_of_time_pct: "as a percentage of the intervals held", days: "days it bound on",
+      average_marginal_value: `over the time it bound, $/MWh: how much the cost of dispatch would change with one more MW of the limit. ${PENALTY_NOTE}`, largest_marginal_value: `furthest from zero, $/MWh. ${PENALTY_NOTE}`, largest_at: "the end of that interval", intervals_violated: "5-minute intervals it was broken in", found: `how many limits bound; up to ${LIMITS_LISTED} are listed, the most often binding first`, intervals_held: "5-minute intervals with a binding limit on record", to: "the last day counted" },
     words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
 }
 tool("network_limits", "Binding network limits",
@@ -2170,12 +2176,12 @@ tool("network_limits", "Binding network limits",
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
     constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
     from: { type: "string", description: "Optional, instead of date: the first month, YYYY-MM, for how often each limit bound over whole months." }, to: { type: "string", description: "Optional: the last month, YYYY-MM. Defaults to from." },
-    region: { type: "string", description: "Optional, with from: only the network limits AEMO names for this state (nsw, qld, sa, tas or vic): the first letter of their codes. Frequency services are left out." },
+    region: { type: "string", description: "Optional, with from: only the network limits in this state (nsw, qld, sa, tas or vic) by AEMO's codes for them, with those on flows between it and the next one; frequency services are left out. nem, or leaving it out, gives every limit." },
     detail: { type: "string", enum: ["5min", "constraints"], description: "Optional: 5min (the default) for every interval, or constraints for one row a constraint." },
     page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
   [], async (env, args, seen, now) => {
     if (args.from != null || args.to != null) return limitMonths(env, args, seen, now);
-    if (args.region != null) throw new AskError("region goes with from: whole months (YYYY-MM). For a day, use constraint.");
+    if (args.region != null && !wholeNem(args.region)) throw new AskError("region goes with from: whole months (YYYY-MM). For a day, use constraint.");
     if (args.date != null && !isDay(args.date)) throw new AskError("Give the date as YYYY-MM-DD.");
     const date = longDay(args.date, now), f = args.start == null ? 0 : clock(args.start), t = args.end == null ? 1440 : clock(args.end);
     if (f == null || t == null || t <= f) throw new AskError("Give start and end as HH:MM, NEM time, with start before end; for example 16:00 and 18:00.");
@@ -2194,7 +2200,7 @@ tool("network_limits", "Binding network limits",
     const page = args.page || 1, common = { date, so_far: date === nemToday(now), start: args.start || null, end: args.end || null, constraint: args.constraint || null, intervals_held: held.length };
     const check = (pages) => { checkPage(page, pages); return { page, pages, next_page: page < pages ? page + 1 : null }; };
     const defs = { constraint: "AEMO's code for the constraint equation", description: `AEMO's own words for it${first ? "; null for one newer than the descriptions on hand" : ", from the version in force that day or the nearest one on hand; null where there are none"}`, words_from_later: "true where the version in force that day isn't in the records on hand, so its description, limit type and reason are a later version's", limit_type: "AEMO's kind of limit", reason: "AEMO's reason for the constraint equation, in its words",
-      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the millions is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
+      marginal_value: "$/MWh: how much the cost of dispatch would change with one more MW of the limit; not zero only when the limit is binding. One in the hundreds of thousands or more is the penalty AEMO's dispatch puts on breaking a limit, not a price anyone pays", limit: "the limit, in the constraint's units, usually MW",
       dispatched: `what was dispatched against it, in the same units${first ? "" : "; null where AEMO's records don't have it, as before November 2010"}`, other_words: "for a constraint AEMO changed during the day: its words for the other versions, which can name another figure; the limit in each row is the one that applied", violated_by: "how far the limit was broken: above zero, over a limit it had to stay under; below zero, short of one it had to reach; 0 if it wasn't",
       intervals_held: `how many 5-minute intervals of the time asked for ${first ? "are on hand" : "have a binding limit on record; any others aren't listed"}` };
     const NOTE = { words: "This shows which limits were binding, as AEMO records them. It says nothing about why.", page: `${SITE_URL}/links` };
@@ -2204,7 +2210,7 @@ tool("network_limits", "Binding network limits",
       const list = [...sums].sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)), per = 130, p = check(Math.max(1, Math.ceil(list.length / per)));
       return { answer: { ...common, ...p, found: list.length, constraints: list.slice((page - 1) * per, page * per).map(([code, x]) => ({ constraint: code, ...aboutCode(code), intervals_binding: x.n, average_marginal_value: r2(x.sum / x.n),
         largest_marginal_value: x.top, largest_at: x.at == null ? null : ending(x.at), intervals_violated: x.vio })) },
-      definitions: { ...defs, intervals_binding: "5-minute intervals it was binding or broken, of those held", average_marginal_value: "over those intervals, $/MWh", largest_marginal_value: "furthest from zero, $/MWh", largest_at: "the end of that interval", intervals_violated: "intervals it was broken" }, ...NOTE };
+      definitions: { ...defs, intervals_binding: "5-minute intervals it was binding or broken, of those held", average_marginal_value: `over those intervals, $/MWh. ${PENALTY_NOTE}`, largest_marginal_value: `furthest from zero, $/MWh. ${PENALTY_NOTE}`, largest_at: "the end of that interval", intervals_violated: "intervals it was broken" }, ...NOTE };
     }
     const pagesOf = [[]];
     let n = 0;
