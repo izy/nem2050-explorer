@@ -36,6 +36,8 @@ out.check = {
   dateRange: c("It was $108/MWh for 24 to 25 December.", [f("$108", 107.97, "average_price")]),
   dataWords: c("It comes out 2 to 6 weeks later.", []),
   asked: c("No: Queensland averaged $108/MWh, not $500.", [f("$108", 107.97, "average_price")], "was it $500 yesterday?"),
+  roundedValue: c("Renewables were 60.3% of generation.", [f("60.3%", 0.603, "renewable_share")]),
+  notedDate: b.checkReply({ text: "Queensland averaged $108/MWh. Rooftop figures start in August 2016.", figures: [f("$108", 107.97, "average_price")] }, DATA, "q", nem, 280, ["Rooftop solar from August 2016."]),
   hyphens: c("The lowest was $\u201133/MWh.", [f("$\u201133", -33.4, "lowest_price")]),
   wrongUnit: c("Wind made 7.9 GWh.", [f("7.9 GWh", 7924411, "energy_mwh.wind")]),
   powerForEnergy: c("Wind made 7,924,411 MW.", [f("7,924,411 MW", 7924411, "energy_mwh.wind")]),
@@ -58,7 +60,7 @@ out.clean = b.cleanQuestion("@NEMdata what's the\nprice in SA? https://t.co/abc 
 const tools = b.botTools();
 out.prompt = b.systemPrompt(tools).length;
 out.steady = b.systemPrompt(tools, true) === b.systemPrompt(b.botTools(), true) && !b.systemPrompt(tools, true).includes(nem.date);
-out.usd = b.usd({ model: b.BOT_MODEL, prompt_tokens: 20000, seen_tokens: 15000, completion_tokens: 100 });
+out.usd = b.usd({ model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", prompt_tokens: 20000, seen_tokens: 15000, completion_tokens: 100 });
 out.tools = { names: [...tools.keys()], nulls: [...tools.values()].flatMap((t) => Object.values(t.function.parameters.properties)).filter((p) => !p.type || p.type === "null" || (p.enum || []).includes(null)).length };
 // A whole conversation: a tool opened and used, a reply that fails the check, one that passes, and the second reading.
 const say = (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "a", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 100, completion_tokens: 10 } });
@@ -72,12 +74,13 @@ const get = say("prices", { region: "qld", from: "2026-12-24", detail: "daily", 
 const reply = (text, figures, kind = "answer") => say("send_reply", { kind, text, figures });
 const wrong = reply("Queensland averaged $95/MWh.", [f("$95", 95, "average_price")]), right = reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")]);
 out.twoGoes = await run([open, get, wrong, right]);
-out.allTools = await run([get, right], [yes], "@NEMdata qld price yesterday?", b.BOT_MODEL);
+out.allTools = await run([get, right], [yes], "@NEMdata qld price yesterday?", "@cf/deepseek-ai/deepseek-v4.1-flash-1214");
 out.neverRight = await run([open, get, wrong]);
 out.misread = await run([open, get, right], [no, yes]);
 out.neverBorneOut = await run([open, get, right], [no]);
 out.noVerdict = await run([open, get, right], [{ response: "Looks fine" }]);
 out.report = await run([open, get, reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")], "report")]);
+out.sumsFirst = b.readerMessages("q", "x", [{ answer: { a: 1 } }, { answer: { b: 2 } }, { calculated: { result: 3 } }], nem)[1].content;
 out.reportRules = b.readerMessages("a report", "x", DATA, nem, true)[0].content;
 out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply("something rude", [], k)])])));
 out.chatty = await run([{ response: "It was about $108." }]);
@@ -134,7 +137,7 @@ class Bot(unittest.TestCase):
 
     def test_replies_the_data_backs_pass(self):
         for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear", "describedField", "belowZero", "twh", "millionMwh", "aboutRound", "column",
-                     "noticeDates", "dateRange", "dataWords", "hyphens", "asked"):
+                     "noticeDates", "dateRange", "dataWords", "hyphens", "asked", "roundedValue", "notedDate"):
             self.assertEqual(self.out["check"][name], [], name)
 
     def test_replies_it_does_not_back_fail(self):
@@ -170,8 +173,9 @@ class Bot(unittest.TestCase):
         r = self.out["misread"]
         self.assertTrue(r["ok"], "a second go after the first reading fails")
         self.assertEqual(len(r["read"]), 2)
-        self.assertEqual(r["read"][0][0], "@cf/openai/gpt-oss-120b", "not the model that wrote it")
+        self.assertEqual(r["read"][0][0], "openai/gpt-6-luna", "not the model that wrote it")
         self.assertIn("107.97", r["read"][0][1])
+        self.assertIn('[{"calculated":{"result":3}},{"answer":{"b":2}},{"answer":{"a":1}}]', self.out["sumsFirst"], "sums, then the newest")
         self.assertEqual(len(self.out["twoGoes"]["read"]), 1, "only a reply whose numbers stand is read")
 
     def test_more_than_fits_points_to_the_link(self):
