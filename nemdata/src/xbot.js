@@ -120,9 +120,9 @@ async function collect(env, now) {
       const username = names.get(t.author_id), text = (t.note_tweet && t.note_tweet.text) || t.text;
       if (t.author_id === me || !username || (t.referenced_tweets || []).some((r) => r.type === "retweeted")) continue;
       const to = (t.referenced_tweets || []).find((r) => r.type === "replied_to" || r.type === "quoted"), parent = to && others.get(to.id);
-      // In a thread it's already in, X tags it in everyone's replies to each other: only those written to it are for it.
+      // In a thread it's already in, X tags it in everyone's replies to each other: only those written to it, or added to the asker's own post, are for it.
       const known = await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND status = 'sent'").bind(t.conversation_id).first("n");
-      const aside = known && t.in_reply_to_user_id && t.in_reply_to_user_id !== me;
+      const aside = known && t.in_reply_to_user_id && t.in_reply_to_user_id !== me && t.in_reply_to_user_id !== t.author_id;
       const stop = STOP.test(bare(text));
       if (stop) {   // from then on, and for anything of theirs not answered yet
         await db.prepare("INSERT OR IGNORE INTO xbot_stopped (username, at) VALUES (?1, ?2)").bind(username.toLowerCase(), now).run();
