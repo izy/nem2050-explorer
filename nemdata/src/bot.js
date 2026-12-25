@@ -180,7 +180,7 @@ export function flowInWords(name, out) {
   if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, ${last.interval_ending ? `at ${last.interval_ending}` : `on average in the hour ending ${last.hour_ending}${a.live_so_far ? `, which may not be over: figures run ${a.live_so_far}` : ""}`}`; }
   if (last && typeof last.flow === "number" && typeof last.export_limit === "number" && typeof last.import_limit === "number") {
     const { flow: f, export_limit: e, import_limit: m } = last;
-    a.newest_limit_in_words = !e && !m ? "AEMO's limits are zero both ways: it can carry nothing just now, so say that instead of calling it maxed out or not at a limit" : f >= e - 1 ? `at its limit towards ${a.to}` : f <= m + 1 ? `at its limit towards ${a.from}` : `not at a limit: it could carry up to ${e} MW towards ${a.to}, or ${Math.abs(m)} MW towards ${a.from}`;
+    a.newest_limit_in_words = !e && !m ? "AEMO's limits were zero both ways and it carried nothing (say just that: neither maxed out nor with room to spare)" : f >= e - 1 ? `at its limit towards ${a.to}` : f <= m + 1 ? `at its limit towards ${a.from}` : `not at a limit: it could carry up to ${e} MW towards ${a.to}, or ${Math.abs(m)} MW towards ${a.from}`;
   }
   return out;
 }
