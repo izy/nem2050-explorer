@@ -1367,6 +1367,36 @@
     "C19:wind_1_3_w2019_nuc_price_200",
     "C19:wind_1_3_w2016_nuc_price_150"
    ]
+  },
+  "batch_p46": {
+   "about": "Slider batch P46 (26 December 2026, standard tolerance): 24 settings drawn at random with a carbon price from 200 dollars up and one or two other sliders moved, 2011 weather, all kept aside, to see how close the estimate is there and whether the margin the page states can come down",
+   "stored": [],
+   "held_back": [
+    "C20:price_450_r3_5",
+    "C01:csiro_price_340_r3",
+    "C19:wind_1_5_price_290_r9_5",
+    "C19:wind_1_5_nuc_price_220_gas_15_renewables_m0_5",
+    "C19:wind_1_3_price_240_gas_9_5",
+    "C19:wind_1_3_nuc_price_400_gas_17",
+    "C20:price_230_r9_5",
+    "C01:csiro_price_380_r3_gas_15",
+    "C19:wind_1_5_price_410_r8_5",
+    "C19:wind_1_5_nuc_price_450_tx_0_75",
+    "C19:wind_1_3_price_430_tx_1_75",
+    "C19:wind_1_3_nuc_price_240_tx_1_25_gas_12",
+    "C20:price_270_r8",
+    "C01:csiro_price_340_r6",
+    "C19:wind_1_5_price_480_r5_5",
+    "C19:wind_1_5_nuc_price_370_gas_17_renewables_m0_5",
+    "C19:wind_1_3_price_260_gas_10",
+    "C19:wind_1_3_nuc_price_420_gas_15",
+    "C20:price_240_renewables_m0_5",
+    "C01:csiro_price_490_renewables_m0_5_tx_1_5",
+    "C19:wind_1_5_price_450_renewables_m0_5",
+    "C19:wind_1_5_nuc_price_440_r4",
+    "C19:wind_1_3_price_420_r5",
+    "C19:wind_1_3_nuc_price_350_r4_5_gas_15"
+   ]
   }
  },
  "accuracy_test": "held-back runs: estimate (never using the run itself) against the solved total cost; the slider page is linked from the menu only if every error is under 1% of total cost",
@@ -10030,6 +10060,256 @@
     "carbon": 150.0
    },
    "source": "batch P45"
+  },
+  "C20:price_450_r3_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 450.0,
+    "rate": 0.035
+   },
+   "source": "batch P46"
+  },
+  "C01:csiro_price_340_r3": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 340.0,
+    "rate": 0.03
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_price_290_r9_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 290.0,
+    "rate": 0.095
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_nuc_price_220_gas_15_renewables_m0_5": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 220.0,
+    "gas": 15.0,
+    "renewables": -0.5
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_price_240_gas_9_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 240.0,
+    "gas": 9.5
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_nuc_price_400_gas_17": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 400.0,
+    "gas": 17.0
+   },
+   "source": "batch P46"
+  },
+  "C20:price_230_r9_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 230.0,
+    "rate": 0.095
+   },
+   "source": "batch P46"
+  },
+  "C01:csiro_price_380_r3_gas_15": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 380.0,
+    "rate": 0.03,
+    "gas": 15.0
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_price_410_r8_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 410.0,
+    "rate": 0.085
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_nuc_price_450_tx_0_75": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 450.0,
+    "tx": 0.75
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_price_430_tx_1_75": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 430.0,
+    "tx": 1.75
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_nuc_price_240_tx_1_25_gas_12": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 240.0,
+    "tx": 1.25,
+    "gas": 12.0
+   },
+   "source": "batch P46"
+  },
+  "C20:price_270_r8": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 270.0,
+    "rate": 0.08
+   },
+   "source": "batch P46"
+  },
+  "C01:csiro_price_340_r6": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 340.0,
+    "rate": 0.06
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_price_480_r5_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 480.0,
+    "rate": 0.055
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_nuc_price_370_gas_17_renewables_m0_5": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 370.0,
+    "gas": 17.0,
+    "renewables": -0.5
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_price_260_gas_10": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 260.0,
+    "gas": 10.0
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_nuc_price_420_gas_15": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 420.0,
+    "gas": 15.0
+   },
+   "source": "batch P46"
+  },
+  "C20:price_240_renewables_m0_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "carbon": 240.0,
+    "renewables": -0.5
+   },
+   "source": "batch P46"
+  },
+  "C01:csiro_price_490_renewables_m0_5_tx_1_5": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "nuclear": "csiro",
+    "carbon": 490.0,
+    "renewables": -0.5,
+    "tx": 1.5
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_price_450_renewables_m0_5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "carbon": 450.0,
+    "renewables": -0.5
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_5_nuc_price_440_r4": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 36000.0,
+    "nuclear": "csiro",
+    "carbon": 440.0,
+    "rate": 0.04
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_price_420_r5": {
+   "set": "S1",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "carbon": 420.0,
+    "rate": 0.05
+   },
+   "source": "batch P46"
+  },
+  "C19:wind_1_3_nuc_price_350_r4_5_gas_15": {
+   "set": "S3",
+   "role": "held_back",
+   "setting": {
+    "wind_cap": 31200.0,
+    "nuclear": "csiro",
+    "carbon": 350.0,
+    "rate": 0.045,
+    "gas": 15.0
+   },
+   "source": "batch P46"
   }
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
