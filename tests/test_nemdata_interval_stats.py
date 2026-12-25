@@ -68,7 +68,7 @@ class IntervalStats(unittest.TestCase):
         rows = self.out["negative"]["rows"]
         self.assertEqual([(r["region"], r["hours"], r["average_price"], r["share_of_time_pct"], r["days_with_at_least_those_hours"]) for r in rows][:2],
                          [("New South Wales", 20, -10, 8.3, 10), ("Queensland", 20, -20, 8.3, 10)])
-        self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00"})
+        self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00", "separate_runs": 10, "average_run_hours": 2})
         self.assertEqual((self.row("when")["average_price"], self.row("when")["hours"]), (101, 9))
         self.assertEqual(self.row("days")["days"], 4, "the evenings of 21 to 24 December")
 

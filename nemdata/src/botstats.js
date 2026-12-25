@@ -24,10 +24,28 @@ const short = (p) => {
   return p.replace(/^financial year /, "").replace(/^(\w)(\w+) (\d{4})/, (a, b, c, d) => `${b.toUpperCase()}${c} ${d}`);
 };
 
+// Too many rows to read: each line's highest, lowest and average.
+const brief = (rows, field) => {
+  const by = new Map();
+  for (const x of rows) { const k = [x.region, x.station, x.units && x.units.join(" "), x.measure].filter(Boolean).join(", "); by.set(k, [...(by.get(k) || []), x]); }
+  return [...by.values()].map((l) => {
+    const n = l.filter((x) => typeof x[field] === "number"), hi = n.reduce((a, x) => (x[field] > a[field] ? x : a)), lo = n.reduce((a, x) => (x[field] < a[field] ? x : a));
+    return { ...(l[0].region ? { region: l[0].region } : {}), ...(l[0].station ? { station: l[0].station, units: l[0].units } : {}), measure: l[0].measure, [`average_of_${field}`]: Math.round((100 * n.reduce((a, x) => a + x[field], 0)) / n.length) / 100, highest: hi[field], highest_in: hi.period, lowest: lo[field], lowest_in: lo.period, points: n.length };
+  });
+};
+
 export async function chartStats(args, call) {
   const inputs = args.inputs && typeof args.inputs === "object" ? args.inputs : null;
   if (!inputs || !["bars", "lines"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars or lines)." };
-  const r = await call("interval_stats", inputs), b = (r && r.structuredContent) || JSON.parse(r.content[0].text);
+  const get = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
+  let b;
+  const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [inputs.from, inputs.to || inputs.from];
+  if (inputs.group_by === "each_hour" && ends.every((d) => isDate.test(d || "")) && ends[1] > ends[0]) {   // more hours than one answer holds: a few days at a time
+    const at = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10), step = Math.max(1, Math.floor(8 / Math.max(1, String(inputs.measure).split(",").length * String(inputs.region || "x").split(",").length)));
+    if ((Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 / step > 12) return { error: "That's too many hours for one chart: group by day." };
+    for (let d = ends[0]; d <= ends[1]; d = at(d, step)) { const x = await get({ ...inputs, from: d, to: [at(d, step - 1), ends[1]].sort()[0] }); if (x.error || !x.answer) { if (b) continue; b = x; break; } if (!b) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
+    if (b.answer) delete b.answer.whole_period;
+  } else b = await get(inputs);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
   const rows = b.answer.rows, field = args.plot || MAIN.find((f) => rows.some((x) => typeof x[f] === "number"));
   if (!rows.some((x) => typeof x[field] === "number")) return { error: `The rows have no ${field}. They have: ${Object.keys(rows[0]).filter((k) => typeof rows[0][k] === "number").join(", ")}.` };
@@ -63,5 +81,5 @@ export async function chartStats(args, call) {
   const when = b.answer.from === b.answer.to ? b.answer.from : `${b.answer.from} to ${b.answer.to}`, day = (s) => s.replace(/(\d{4})-(\d{2})-(\d{2})/g, (a, q, m, d) => `${Number(d)} ${MONTHS[m - 1]} ${q}`);
   const sub = [day(when), only("hours_of_day"), inputs.only_when ? `only when ${inputs.only_when}` : "", inputs.only_days_when ? `only days when ${inputs.only_days_when}` : "", field === "share_pct" ? `share of ${rows[0].share_of}`.replace("_", " ") : field.replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "").replace("tonnes per", "emissions intensity")].filter(Boolean).map((x) => x[0].toUpperCase() + x.slice(1)).join(". ").slice(0, 105);
   const svg = frame({ title, sub: `${sub}. NEM time`, unit: said, ys, y, xs: under, key: names.length > 1 ? names.map((n, i) => [colours[i], n]) : [[colours[0], names[0] || words(rows[0].measure)]], marks: { over: marks }, dollars: dollars && said !== "$" ? true : dollars });
-  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}`, plotted: field, ...b.answer } };
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}`, plotted: field, ...b.answer, ...(rows.length > 200 ? { rows: brief(rows, field) } : {}) } };
 }
