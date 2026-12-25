@@ -12,7 +12,9 @@ HARNESS = r"""
 const b = await import(process.argv[1]);
 const now = Date.parse("2026-12-25T10:00:00Z"), nem = b.nemNow(now), out = { nem };
 const DATA = [{ answer: { from: "2026-12-24", to: "2026-12-24", rows: [{ region: "Queensland", average_price: 107.97, lowest_price: -33.4, highest_price: 15100.5, highest_at: "2026-12-24 17:55", station: "Hornsdale 2" }],
-  solar_mw: 12389, renewable_share: 0.6031, revenue: 4210345.6 } }];
+  solar_mw: 12389, renewable_share: 0.6031, revenue: 4210345.6, energy_mwh: { wind: 7924411, gas: 1728507 },
+  by_region: [{ region: "Victoria", average_price: 53.64 }, { region: "South Australia", average_price: 77.93 }, { region: "Queensland", average_price: 70.6 }],
+  columns: ["half_hour_ending", "price", "demand"], half_hours: [["2026-12-25T21:00", 77.69, 6856]], notices: ["Cancelled for 01/01/2027 at 1445 hrs", "Published 2 to 6 weeks after the month"] } }];
 const f = (shown, value, field) => ({ shown, value, field });
 const c = (text, figures, q = "how did queensland go yesterday?") => b.checkReply({ text, figures }, DATA, q, nem);
 out.check = {
@@ -24,8 +26,21 @@ out.check = {
   millions: c("It earned $4.2 million.", [f("$4.2 million", 4210345.6, "revenue")]),
   name: c("Hornsdale 2 averaged $108/MWh.", [f("$108", 107.97, "average_price")]),
   path: c("Queensland averaged $108/MWh.", [f("$108", 107.97, "answer.rows[0].average_price")]),
+  describedField: c("Queensland averaged $108/MWh.", [f("$108/MWh", 107.97, "average_price (Queensland)")]),
+  belowZero: c("Queensland averaged $108/MWh, with some prices below $0.", [f("$108", 107.97, "average_price")]),
+  twh: c("Wind made 7.9 TWh.", [f("7.9 TWh", 7924411, "energy_mwh.wind")]),
+  millionMwh: c("Wind made 7.9 million MWh.", [f("7.9 million MWh", 7924411, "wind")]),
+  aboutRound: c("Wind made about 7,900,000 MWh.", [f("7,900,000 MWh", 7924411, "wind")]),
+  column: c("The forecast is $78/MWh for the half hour to 9 pm.", [f("$78/MWh", 77.69, "price")]),
+  noticeDates: c("A notice for 1 January 2027 was cancelled at 2:45 pm.", []),
+  dateRange: c("It was $108/MWh for 24 to 25 December.", [f("$108", 107.97, "average_price")]),
+  dataWords: c("It comes out 2 to 6 weeks later.", []),
+  hyphens: c("The lowest was $\u201133/MWh.", [f("$\u201133", -33.4, "lowest_price")]),
+  wrongUnit: c("Wind made 7.9 GWh.", [f("7.9 GWh", 7924411, "energy_mwh.wind")]),
+  powerForEnergy: c("Wind made 7,924,411 MW.", [f("7,924,411 MW", 7924411, "energy_mwh.wind")]),
+  wrongRegion: c("Tasmania averaged $54/MWh.", [f("$54", 53.64, "average_price")]),
+  shortNumberWrongField: c("There were 60 spikes.", [f("60", 60, "spikes")]),
   invented: c("Queensland averaged $95/MWh.", [f("$95", 95, "average_price")]),
-  wrongField: c("The highest was $108/MWh.", [f("$108", 107.97, "highest_price")]),
   misrounded: c("Queensland averaged $110/MWh.", [f("$110", 107.97, "average_price")]),
   unlisted: c("Queensland averaged $108/MWh, up 12%.", [f("$108", 107.97, "average_price")]),
   wrongDate: c("Queensland averaged $108/MWh on 23 December 2026.", [f("$108", 107.97, "average_price")]),
@@ -34,29 +49,41 @@ out.check = {
   askedYear: c("Queensland averaged $108/MWh in 2019.", [f("$108", 107.97, "average_price")], "what about 2019?"),
   link: c("Queensland averaged $108/MWh. See nemdata.gencost2050.au", [f("$108", 107.97, "average_price")]),
   tag: c("@someone Queensland averaged $108/MWh.", [f("$108", 107.97, "average_price")]),
-  long: c(`Queensland averaged $108/MWh. ${"x".repeat(270)}`, [f("$108", 107.97, "average_price")]),
+  long: c(`Queensland averaged $108/MWh. ${"x".repeat(280)}`, [f("$108", 107.97, "average_price")]),
   empty: c("", []),
   noTool: b.checkReply({ text: "Hello.", figures: [] }, [], "hi", nem),
 };
 out.clean = b.cleanQuestion("@NEMdata what's the\nprice in SA? https://t.co/abc @someone_else thanks");
 const tools = b.botTools();
-out.prompt = b.systemPrompt(nem, tools).length;
+out.prompt = b.systemPrompt(tools).length;
+out.steady = b.systemPrompt(tools, true) === b.systemPrompt(b.botTools(), true) && !b.systemPrompt(tools, true).includes(nem.date);
+out.usd = b.usd({ model: b.BOT_MODEL, prompt_tokens: 20000, seen_tokens: 15000, completion_tokens: 100 });
 out.tools = { names: [...tools.keys()], nulls: [...tools.values()].flatMap((t) => Object.values(t.function.parameters.properties)).filter((p) => !p.type || p.type === "null" || (p.enum || []).includes(null)).length };
-// A whole conversation: a tool, a reply that fails the check, then one that passes.
+// A whole conversation: a tool opened and used, a reply that fails the check, one that passes, and the second reading.
 const say = (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "a", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 100, completion_tokens: 10 } });
-const run = async (steps, post = "@NEMdata qld price yesterday?") => { const seen = [], asked = [], given = []; const r = await b.answerQuestion(post, { now, tools,
-  ai: async (messages, offered) => { seen.push(messages.length); given.push(offered.map((t) => t.function.name)); out.lastMessages = JSON.parse(JSON.stringify(messages)); return steps[Math.min(seen.length, steps.length) - 1]; },
-  call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked, given }; };
+const yes = say("verdict", { correct: true, problem: "" }), no = say("verdict", { correct: false, problem: "That is Victoria's price." });
+const run = async (steps, verdicts = [yes], post = "@NEMdata qld price yesterday?", model = "@cf/zai-org/glm-4.7-flash") => { const asked = [], given = [], read = []; let n = 0, v = 0; const r = await b.answerQuestion(post, { now, tools, model,
+  ai: async (messages, offered, model) => { if (offered[0].function.name === "verdict") { read.push([model, messages[1].content]); return verdicts[Math.min(v++, verdicts.length - 1)]; }
+    given.push(offered.map((t) => t.function.name)); return steps[Math.min(n++, steps.length - 1)]; },
+  call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked, given, read }; };
 const open = say("open_tools", { names: ["prices", "nonsense"] });
 const get = say("prices", { region: "qld", from: "2026-12-24", detail: "daily", page: null });
-out.twoGoes = await run([open, get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] }),
-  say("send_reply", { answerable: true, text: "Queensland averaged $108/MWh on 24 December.", figures: [f("$108", 107.97, "average_price")] })]);
-out.neverRight = await run([open, get, say("send_reply", { answerable: true, text: "Queensland averaged $95/MWh.", figures: [f("$95", 95, "average_price")] })]);
-out.cannot = await run([say("send_reply", { answerable: false, text: "", figures: [] })]);
+const reply = (text, figures, kind = "answer") => say("send_reply", { kind, text, figures });
+const wrong = reply("Queensland averaged $95/MWh.", [f("$95", 95, "average_price")]), right = reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")]);
+out.twoGoes = await run([open, get, wrong, right]);
+out.allTools = await run([get, right], [yes], "@NEMdata qld price yesterday?", b.BOT_MODEL);
+out.neverRight = await run([open, get, wrong]);
+out.misread = await run([open, get, right], [no, yes]);
+out.neverBorneOut = await run([open, get, right], [no]);
+out.noVerdict = await run([open, get, right], [{ response: "Looks fine" }]);
+out.report = await run([open, get, reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")], "report")]);
+out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply("something rude", [], k)])])));
 out.chatty = await run([{ response: "It was about $108." }]);
-out.noQuestion = await run([get], "@NEMdata");
+out.noQuestion = await run([get], [yes], "@NEMdata");
+out.lines = b.LINES;
 out.shape = b.readModel({ tool_calls: [{ name: "prices", arguments: { region: "sa" } }], response: "" });
 out.long = b.forModel({ structuredContent: { answer: { prices: Array(9000).fill(100.25) } } });
+out.shortened = b.forModel({ structuredContent: { answer: { whole_period: Array(40).fill({ region: "Victoria", average: 53.64 }), rows: Array(9000).fill(100.25) } } });
 out.wrapped = b.forModel({ content: [{ text: JSON.stringify({ error: "No such region" }) }] });
 // The trial address: on the development site only, with our own header, inside its budget.
 const req = (body, headers = { "X-Nemdata-Test": "t" }) => new Request("https://x/api/bot-try", { method: "POST", headers, body: JSON.stringify(body) });
@@ -80,11 +107,12 @@ class Bot(unittest.TestCase):
         cls.out = json.loads(run.stdout.strip().splitlines()[-1])
 
     def test_replies_the_data_backs_pass(self):
-        for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear"):
+        for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear", "describedField", "belowZero", "twh", "millionMwh", "aboutRound", "column",
+                     "noticeDates", "dateRange", "dataWords", "hyphens"):
             self.assertEqual(self.out["check"][name], [], name)
 
     def test_replies_it_does_not_back_fail(self):
-        for name in ("invented", "wrongField", "misrounded", "unlisted", "wrongDate", "wrongTime", "wrongYear", "link", "tag", "long", "empty", "noTool"):
+        for name in ("invented", "wrongUnit", "powerForEnergy", "wrongRegion", "shortNumberWrongField", "misrounded", "unlisted", "wrongDate", "wrongTime", "wrongYear", "link", "tag", "long", "empty", "noTool"):
             self.assertTrue(self.out["check"][name], name)
 
     def test_the_question_loses_tags_and_links(self):
@@ -93,6 +121,10 @@ class Bot(unittest.TestCase):
     def test_the_tools_are_the_servers_own_and_one_to_finish(self):
         t = self.out["tools"]
         self.assertEqual(self.out["twoGoes"]["given"][:2], [["open_tools", "send_reply"], ["prices", "open_tools", "send_reply"]], "a tool is given in full once it's opened")
+        self.assertTrue(self.out["allTools"]["ok"])
+        self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 1] * 2, "or all of them every time, where a model charges little for what it has just read")
+        self.assertTrue(self.out["steady"], "nothing in the first words changes")
+        self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
         self.assertLess(self.out["prompt"], 10000, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
@@ -103,21 +135,36 @@ class Bot(unittest.TestCase):
         self.assertTrue(good["ok"])
         self.assertIn("$108", good["text"])
         self.assertEqual(good["asked"][0], ["prices", {"region": "qld", "from": "2026-12-24", "detail": "daily"}], "empty arguments are left out")
-        self.assertEqual(good["usage"]["calls"], 4)
-        bad = self.out["neverRight"]
-        self.assertFalse(bad["ok"])
-        self.assertIsNone(bad["text"])
-        self.assertEqual(bad["why"], "failed the check")
-        self.assertFalse(self.out["chatty"]["ok"])
-        self.assertFalse(self.out["noQuestion"]["ok"])
+        self.assertEqual(len(good["usage"]), 5)
+        for name, why in (("neverRight", "failed the check"), ("neverBorneOut", "failed the second reading"), ("noVerdict", "failed the second reading"),
+                          ("chatty", "ran out of rounds"), ("noQuestion", "no question")):
+            self.assertEqual([self.out[name]["ok"], self.out[name]["text"], self.out[name]["why"]], [False, None, why], name)
 
-    def test_what_the_data_cannot_answer_gets_the_fixed_line(self):
-        self.assertFalse(self.out["cannot"]["ok"])
-        self.assertIn("link in bio", self.out["cannot"]["text"])
+    def test_a_second_model_reads_the_reply_against_the_data(self):
+        r = self.out["misread"]
+        self.assertTrue(r["ok"], "a second go after the first reading fails")
+        self.assertEqual(len(r["read"]), 2)
+        self.assertEqual(r["read"][0][0], "@cf/openai/gpt-oss-120b", "not the model that wrote it")
+        self.assertIn("107.97", r["read"][0][1])
+        self.assertEqual(len(self.out["twoGoes"]["read"]), 1, "only a reply whose numbers stand is read")
+
+    def test_more_than_fits_points_to_the_link(self):
+        r = self.out["report"]
+        self.assertTrue(r["ok"])
+        self.assertTrue(r["text"].endswith("link in bio."))
+        self.assertLessEqual(len(r["text"]), 280)
+
+    def test_what_is_not_a_question_for_the_data_gets_a_fixed_line_or_none(self):
+        for kind, line in self.out["lines"].items():
+            self.assertEqual([self.out["kinds"][kind]["ok"], self.out["kinds"][kind]["text"]], [False, line], kind)
+            self.assertLessEqual(len(line or ""), 280)
+        self.assertIsNone(self.out["lines"]["nothing"])
 
     def test_model_shapes_and_long_answers(self):
         self.assertEqual(self.out["shape"]["calls"][0]["args"], {"region": "sa"})
         self.assertIn("too long", self.out["long"]["error"])
+        self.assertIn("whole_period", self.out["shortened"]["answer"], "the totals stay when the rows are too long")
+        self.assertNotIn("rows", self.out["shortened"]["answer"])
         self.assertEqual(self.out["wrapped"]["error"], "No such region")
 
     def test_the_trial_is_shut_in_production_and_without_a_budget(self):
