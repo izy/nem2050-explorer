@@ -93,7 +93,7 @@ export function calculate({ what, sum, numbers }, results, question = "") {
   if (!Object.hasOwn(SUMS, sum) || !Array.isArray(numbers) || numbers.length < 2 || (!MANY.has(sum) && numbers.length !== 2)) return { error: "Give a total, average or product two or more numbers, and the others exactly two." };
   const own = ["product", "quotient"].includes(sum) ? [...CONVERT, ...[...question.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]))].map((value) => ({ value })) : [];
   const known = [...gather(results).numbers, ...own];
-  const missing = numbers.filter((n) => typeof n !== "number" || !known.some((x) => Math.abs(x.value - n) <= 1e-9 * Math.max(1, Math.abs(n))));
+  const missing = numbers.filter((n) => typeof n !== "number" || !known.some((x) => Math.abs(Math.abs(x.value) - Math.abs(n)) <= 1e-9 * Math.max(1, Math.abs(n))));   // a figure may be taken away
   if (missing.length) return { error: `Not in the tools' answers: ${missing.join(", ")}. Use the numbers exactly as they are there.` };
   const result = SUMS[sum](numbers);
   if (!Number.isFinite(result)) return { error: "That can't be worked out." };
@@ -240,18 +240,18 @@ export async function tradingDay(args, call, now) {
 }
 // The newest figures for each state in one go: price, demand, what each fuel is making, and AEMO's newest estimate of rooftop
 // solar, which comes half an hour or more behind the rest.
-export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's output in MW, batteries charging, net imports, and rooftop solar's newest estimate with its own time; and with emissions: true, an estimate of the emissions intensity now.",
-  parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." }, emissions: { type: "boolean", description: "true for the emissions intensity right now, tonnes of CO2-e a MWh." } } } } };
+export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's output in MW, batteries charging, net imports, and rooftop solar's newest estimate with its own time, and an estimate of the emissions intensity right now, for each state and the NEM.",
+  parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." } } } } };
 // Tonnes and MWh sent out for each MWh made of coal and gas, from the newest whole day's figures: a state's stations run alike from one day
 // to the next, so what they are making now gives its intensity to within about 0.01 (0.03 in South Australia).
-async function emissionRates(call, today) {
-  const day = new Date(Date.parse(`${today}T00:00:00Z`) - 864e5).toISOString().slice(0, 10), get = async (name) => { const r = await call(name, { from: day, to: day, region: "all", detail: "daily" }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text); return new Map(((b.answer && b.answer.rows) || []).map((x) => [x.region, x])); };
+async function emissionRates(call, today, back = 1) {
+  const day = new Date(Date.parse(`${today}T00:00:00Z`) - back * 864e5).toISOString().slice(0, 10), get = async (name) => { const r = await call(name, { from: day, to: day, region: "all", detail: "daily" }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text); return new Map(((b.answer && b.answer.rows) || []).map((x) => [x.region, x])); };
   const [e, m] = await Promise.all([get("emissions"), get("fuel_mix")]), out = new Map();
   for (const [region, x] of e) {
     const g = m.get(region) && m.get(region).energy_mwh, v = (k) => (g && g[k]) || 0, burnt = v("coal") + v("gas");
     if (g) out.set(region, { day, coal: v("coal") ? x.tonnes.coal / v("coal") : 0, gas: v("gas") ? x.tonnes.gas / v("gas") : 0, other: v("other") ? x.tonnes.other / v("other") : 0, sent: burnt ? (x.sent_out_mwh - v("hydro") - v("wind") - v("solar") - v("other")) / burnt : 1 });
   }
-  return out;
+  return out.size || back > 1 ? out : emissionRates(call, today, 2);   // early in the morning yesterday's aren't in yet
 }
 export async function rightNow(args, call, now) {
   const nem = nemNow(now), wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase()), rows = [];
@@ -273,17 +273,15 @@ export async function rightNow(args, call, now) {
   }
   if (!rows.length) return { error: "No live figures on hand just now." };
   let whole = {};
-  if (args.emissions) {
-    const rates = await emissionRates(call, nem.date).catch(() => new Map()), r3 = (v) => Math.round(v * 1000) / 1000, sums = [0, 0];
-    for (const x of rows) {
-      const k = rates.get(x.region), o = x.output_mw, mw = (f) => o[f] || 0;
-      if (!k) continue;
-      const tonnes = ["coal", "gas", "other"].reduce((a, f) => a + mw(f) * k[f], 0), sent = (mw("coal") + mw("gas")) * k.sent + mw("hydro") + mw("wind") + mw("solar") + mw("other");
-      x.emissions_intensity = sent > 0 ? r3(tonnes / sent) : null; sums[0] += tonnes; sums[1] += sent;
-    }
-    if (rows.length === 5 && rows.every((x) => x.emissions_intensity !== undefined)) whole = { the_nem: { emissions_intensity: r3(sums[0] / sums[1]) } };
-    whole.emissions_intensity_is = rates.size ? "our estimate, tonnes of CO2-e for each MWh sent out, rooftop solar not counted: what each fuel is making now at yesterday's emissions for each MWh of it" : "not on hand just now";
+  const rates = await emissionRates(call, nem.date).catch(() => new Map()), r3 = (v) => Math.round(v * 1000) / 1000, sums = [0, 0];
+  for (const x of rows) {
+    const k = rates.get(x.region), o = x.output_mw, mw = (f) => o[f] || 0;
+    if (!k) continue;
+    const tonnes = ["coal", "gas", "other"].reduce((a, f) => a + mw(f) * k[f], 0), sent = (mw("coal") + mw("gas")) * k.sent + mw("hydro") + mw("wind") + mw("solar") + mw("other");
+    x.emissions_intensity = sent > 0 ? r3(tonnes / sent) : null; sums[0] += tonnes; sums[1] += sent;
   }
+  if (rows.length === 5 && rows.every((x) => x.emissions_intensity !== undefined)) whole = { the_nem: { emissions_intensity: r3(sums[0] / sums[1]) } };
+  whole.emissions_intensity_is = rates.size ? "our estimate, tonnes of CO2-e for each MWh sent out, rooftop solar not counted: what each fuel is making now at the newest whole day's emissions for each MWh of it" : "not on hand just now";
   return { answer: { regions: rows, ...whole }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's newest estimate, for the time given beside it. Net imports above zero are power coming in." };
 }
 
@@ -356,7 +354,7 @@ export function gather(results) {
 }
 
 // The text as it will be posted: plain spaces and hyphens, since X counts some of the others twice.
-export const tidy = (text) => String(text || "").replace(/[\u00a0\u2000-\u200b\u202f\u2060]/g, " ").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim();
+export const tidy = (text) => String(text || "").replace(/[\u00a0\u2000-\u200b\u202f\u2060]/g, " ").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\$-(?=\d)/g, "-$").replace(/\s+/g, " ").trim();
 
 // What a figure's unit does to the number: the data has MW, MWh, tonnes and dollars.
 const UNIT = /^\s*(million|billion|thousand|bn\b|[mbk]\b)?\s*(?:of\s+)?(%|per cent|TWh|GWh|MWh|GW|MW|Mt\b|kt\b)?/i;
