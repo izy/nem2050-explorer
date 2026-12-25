@@ -87,9 +87,9 @@ class Settings(unittest.TestCase):
                          "the public bucket only")
 
     def test_live_panel_timer_and_processing_cap(self):
-        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 0-12,20-23 * * *"]},
-                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own; the usage email on the hour")
-        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 300})
+        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 0-12,20-23 * * *", "1-59/2 * * * *"]},
+                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own; the usage email on the hour; the X account")
+        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 1500})
 
     def test_rate_limit_for_the_data_route(self):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
