@@ -14,7 +14,7 @@ export default function add(kit) {
   CHECK.sudden_stops = (a) => { regionList(a.region); span(a, Date.now()); if (a.limit != null && (a.limit < 1 || a.limit > MOST)) throw new AskError(`limit is 1 to ${MOST}.`); };
 
   tool("sudden_stops", "Coal units that stopped suddenly",
-    "How often coal units tripped, or seem to have: each time a coal unit at half or more of its year's highest output was at nothing within ten minutes and stayed there for half an hour, with the MW lost, "
+    "How often coal units tripped, or seem to have: each time a coal unit at 60% or more of its year's highest output was at nothing within ten minutes and stayed there for half an hour, with the MW lost, "
     + "when, and how long until it ran again; counts and hours off by unit and by station. A planned stop runs down over an hour or more first. Worked out from AEMO's 5-minute "
     + "readings, for the whole NEM, a state, a station or a unit, over days, months or years from 1 November 2010 to yesterday. AEMO publishes no list of trips, so this is the nearest thing to one. Gas, "
     + "hydro and batteries aren't in it: they go from full to nothing in minutes as a matter of course.",
@@ -37,7 +37,7 @@ export default function add(kit) {
       const order = { newest: (a, b) => (a[3] < b[3] ? 1 : -1), longest: (a, b) => (b[8] ?? 1e9) - (a[8] ?? 1e9) }[args.sort] || ((a, b) => b[4] - a[4]);
       const shown = [...all].sort(order).slice(0, args.limit || LIMIT);
       return {
-        answer: { from, to: end, regions: regs.map((r) => REGIONS[r]).filter((x) => x !== "Tasmania"), ...(args.station ? { station: args.station } : {}), ...(un ? { unit: un } : {}), what: "coal units that went from at least half their year's highest output to nothing within ten minutes", ...lost(all),
+        answer: { from, to: end, regions: regs.map((r) => REGIONS[r]).filter((x) => x !== "Tasmania"), ...(args.station ? { station: args.station } : {}), ...(un ? { unit: un } : {}), what: "coal units that went from at least 60% of their year's highest output to nothing within ten minutes", ...lost(all),
           by_station: by(1, "station").slice(0, 30), by_unit: by(0, "unit").slice(0, 60),
           list: shown.map((r) => ({ unit: r[0], station: r[1], region: REGIONS[r[2]], last_reading_before: r[3], mw_lost: r1(r[4]), pct_of_highest: r[5], minutes_to_nothing: r[6], running_again: r[7], hours_off: r[8] })), ...(all.length > shown.length ? { listed: shown.length } : {}) },
         definitions: { stops: "how many times a unit stopped that way", mw_lost: "the unit's last reading before, MW", biggest_mw_lost: "the most of them", hours_off: "hours until its output was above 1 MW again, added up in the totals; null where it isn't back yet", not_back_yet: "stops the unit isn't back from on the newest day on hand",

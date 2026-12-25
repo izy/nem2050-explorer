@@ -1,7 +1,7 @@
 """Coal units that went from a good output to nothing within ten minutes, year by year, for the MCP server's sudden_stops.
 
 AEMO publishes no list of trips. Its reading of each unit every 5 minutes shows them: a coal unit coming off as planned runs down
-over an hour or more first. One that was at half or more of its year's highest output and at nought within two readings, and stayed
+over an hour or more first, to its lowest steady output. One that was at 60% or more of its year's highest output and at nought within two readings, and stayed
 there for half an hour, is listed. Only coal: gas, hydro and batteries go from full to nothing in minutes as a matter of course.
 
   stops/<year>.json   {stops: [[unit, station, region, last reading before, MW then, % of its highest, minutes to nought, first reading
@@ -20,11 +20,11 @@ from .. import build
 PREFIX = ("stops/",)
 FIRST_DAY = date(2010, 11, 1)
 STATES = ("nsw", "qld", "sa", "vic")      # Tasmania has no coal
-PER_DAY, SHARE, LEAST, OFF, STAY = 288, 0.5, 30, 1, 6
+PER_DAY, SHARE, LEAST, OFF, STAY = 288, 0.6, 30, 1, 6
 AFTER = 45      # days of the next year read as well, for when a unit came back
 SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUDETAILSUMMARY, DUALLOC, GENUNITS, STATION"
-METHOD = ("From AEMO's reading of each coal unit's output every 5 minutes: a unit at half or more of its highest output of the year (and at least 30 MW) that was at 1 MW or less within ten minutes, "
-          "and stayed there for half an hour. A planned stop runs down over an hour or more first. AEMO doesn't publish a list of trips, and the readings don't say why a unit stopped.")
+METHOD = ("From AEMO's reading of each coal unit's output every 5 minutes: a unit at 60% or more of its highest output of the year (and at least 30 MW) that was at 1 MW or less within ten minutes, "
+          "and stayed there for half an hour. A planned stop runs down over an hour or more first, to the least the unit can run at. AEMO doesn't publish a list of trips, and the readings don't say why a unit stopped.")
 
 
 def find(v: list, top: float) -> list[tuple[int, int, int | None]]:
