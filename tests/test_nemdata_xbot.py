@@ -124,6 +124,13 @@ const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot
   out.aiDown = [rows(env)["33"].status, rows(env)["33"].tries, mails.map((m) => m.subject).at(-1)];
 }
 { const { env, mails } = world(); await connect(env); X.refuse = true; for (const m of [115, 117, 119]) await x.xbot(env, null, NOW + m * MIN); out.reconnect = mails.map((m) => m.subject); }
+{ // Some people are answered by itself, the rest wait.
+  const { env, mails } = world(); await connect(env); out.added = await press(env, { do: "always", who: "@Alice" }); out.badName = await press(env, { do: "always", who: "no such person!" });
+  X.mentions = [mentions([post("52", "4", "@NEMdata Perth?"), post("51", "2", "@NEMdata Perth?")])]; await x.xbot(env, null, NOW + MIN);
+  out.some = [rows(env)["51"].status, rows(env)["52"].status, X.sent.length, mails.length, mails[0].text.includes("@carol"), mails[0].text.includes("@alice")];
+  out.somePage = (await (await go(env, "/admin/x")).text()).includes("@alice ✕");
+  await press(env, { do: "ask", who: "alice" }); X.mentions = [mentions([post("53", "2", "@NEMdata Perth?")])]; await x.xbot(env, null, NOW + 3 * MIN); out.noLonger = rows(env)["53"].status;
+}
 { // One person can't use it all up.
   const { env } = world(); await connect(env); const many = Array.from({ length: 24 }, (_, i) => post(String(140 - i), "2", `@NEMdata Perth ${i}?`)); X.mentions = [mentions(many)];
   for (let i = 0; i < 9; i++) await x.xbot(env, null, NOW + i * MIN); const c = {}; for (const r of Object.values(rows(env))) c[r.status] = (c[r.status] || 0) + 1; out.limit = c;
@@ -199,6 +206,14 @@ class XBot(unittest.TestCase):
         self.assertEqual(o["paused"], ["off", True])
         self.assertEqual(o["renewed"][0], {"grant_type": "refresh_token", "refresh_token": "refresh1"})
         self.assertEqual(o["renewed"][1], "Bearer access2")
+
+    def test_some_people_are_answered_by_itself(self):
+        o = self.out
+        self.assertIn("@alice now go by themselves", o["added"])
+        self.assertIn("isn't an X username", o["badName"])
+        self.assertEqual(o["some"], ["sent", "draft", 1, 1, True, False], "and no email about them")
+        self.assertTrue(o["somePage"])
+        self.assertEqual(o["noLonger"], "draft")
 
     def test_faults_are_emailed_once(self):
         o = self.out

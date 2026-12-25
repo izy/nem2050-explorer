@@ -172,6 +172,9 @@ async function mail(env, kind, every, subject, text, now) {
 }
 const fault = (env, kind, title, text, now) => mail(env, kind, 6 * 3600e3, `ALERT: the X bot: ${title}`, text, now);
 
+// The people it answers by itself while everyone else's replies wait.
+const names = async (db) => ((await get(db, "auto_for")) || "").split(",").filter(Boolean);
+
 export async function xbot(env, ctx, now = Date.now()) {
   if (!hasKeys(env) || !env.LOG) return "off";
   const db = env.LOG;
@@ -193,11 +196,12 @@ export async function xbot(env, ctx, now = Date.now()) {
   }
   // Ones a run was cut off in the middle of are tried again.
   await db.prepare("UPDATE xbot_posts SET status = CASE WHEN tries < 3 THEN 'new' ELSE 'failed' END, why = 'the run was cut off' WHERE status = 'working' AND at < ?1").bind(now - 600e3).run();
-  const auto = (await get(db, "mode")) === "auto", waiting = [];
+  const all = (await get(db, "mode")) === "auto", some = await names(db), waiting = [];
   for (const row of ((await db.prepare("SELECT * FROM xbot_posts WHERE status = 'new' ORDER BY id LIMIT ?1").bind(A_RUN).all()) || {}).results || []) {
     if (!changed(await db.prepare("UPDATE xbot_posts SET status = 'working', tries = tries + 1, at = ?2 WHERE id = ?1 AND status = 'new'").bind(row.id, now).run())) continue;
     const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND status IN ('draft', 'sent', 'failed')").bind(row.username, now - 864e5).first("n");
     const set = (status, reply, why, cost = 0) => db.prepare("UPDATE xbot_posts SET status = ?2, reply = ?3, why = ?4, usd = usd + ?5, at = ?6 WHERE id = ?1").bind(row.id, status, reply, why, cost, now).run();
+    const auto = all || some.includes(row.username.toLowerCase());
     if (today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
     let r;
     try { r = await answer(env, row, ctx, now); } catch (e) {
@@ -211,7 +215,7 @@ export async function xbot(env, ctx, now = Date.now()) {
     await set(r.text ? "draft" : nothing ? "nothing" : "failed", r.text, r.why, cost);
     if (nothing) continue;
     if (auto && r.text) { const s = await send(env, row.id, r.text, now); if (!s.ok) await fault(env, "sending", "a reply didn't go", s.why, now); }
-    else if (!auto) waiting.push(`@${row.username}: ${bare(row.question)}\n${r.text ? `Draft: ${r.text}` : "No reply it trusts: you can write one."}`);
+    else if (!all) waiting.push(`@${row.username}: ${bare(row.question)}\n${r.text ? `Draft: ${r.text}` : "No reply it trusts: you can write one."}`);
   }
   if (waiting.length) await mail(env, "drafts", 600e3, `@${ACCOUNT}: ${waiting.length === 1 ? "a reply is" : `${waiting.length} replies are`} waiting for you`, waiting.join("\n\n"), now);
   return "ran";
@@ -243,16 +247,21 @@ async function page(env, now, said) {
   const cards = drafts.map((r) => `<section><p class="who">${link(r)} · ${ago(r.at, now)}</p>${r.context ? `<p class="context">Answering: ${esc(r.context)}</p>` : ""}<p class="q">${esc(bare(r.question))}</p>
 ${r.status === "draft" && r.why && /HTTP|no answer/.test(r.why) ? `<p class="bad">It didn't go: ${esc(r.why)}</p>` : r.status === "unsure" ? `<p class="bad">${esc(r.why)}</p>` : r.status === "failed" ? `<p class="bad">No reply it trusts (${esc(r.why)}). Write one or skip it.</p>` : ""}
 <div class="row">${r.status === "unsure" ? "" : form("send", "Send", { id: r.id, inner: `<textarea name="text" rows="5" maxlength="400" aria-label="Reply">${esc(r.reply || "")}</textarea>` })}${form("skip", r.status === "unsure" ? "Done" : "Skip", { id: r.id, cls: "quiet" })}</div></section>`).join("");
+  const some = await names(db);
+  const people = mode === "auto" || !connected ? "" : `<h2>Answered by itself</h2>${some.length ? `<div class="row">${some.map((n) => form("ask", `@${esc(n)} ✕`, { cls: "quiet", inner: `<input type="hidden" name="who" value="${esc(n)}">` })).join("")}</div>` : '<p class="muted">Nobody: every reply waits for you.</p>'}
+<div class="row">${form("always", "Add", { inner: '<input name="who" placeholder="@someone" autocapitalize="none" autocorrect="off" aria-label="X username" required> ' })}</div>`;
   const list = past.map((r) => `<li>${link(r)} · ${SAID[r.status] || esc(r.status)} · ${ago(r.at, now)}<br><span class="muted">${esc(bare(r.question).slice(0, 200))}</span>${r.status === "sent" ? `<br>${esc(r.reply)}${r.reply_id ? ` <a href="https://x.com/i/status/${esc(r.reply_id)}" rel="noreferrer">See it</a>` : ""}` : ""}</li>`).join("");
   return new Response(`<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>@${ACCOUNT} replies (private)</title>
 <style>*{box-sizing:border-box}body{font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0 auto;max-width:640px;padding:16px;background:#0f1113;color:#e8eaed}
 h1{font-size:20px;margin:0 0 8px}h2{font-size:17px;margin:28px 0 8px}a{color:#f2b544}p{margin:6px 0}.muted,.who,.context{color:#9aa0a6;font-size:14px}.q{font-size:17px}.bad{color:#ff8a80}.said{background:#1f3b2c;border-radius:8px;padding:10px}
 section{background:#1a1c1f;border-radius:10px;padding:12px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}.row form:has(textarea){flex:1 1 100%}
 textarea{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #3c4043;background:#0f1113;color:#e8eaed;margin-bottom:8px}
+input:not([type=hidden]){font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #3c4043;background:#0f1113;color:#e8eaed}
 button,.button{display:inline-block;font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:8px;border:0;background:#f2b544;color:#111;text-decoration:none;cursor:pointer}.quiet{background:#2a2d31;color:#e8eaed}
 ul{list-style:none;padding:0;margin:0}li{padding:10px 0;border-bottom:1px solid #2a2d31;overflow-wrap:anywhere}</style></head><body>
 <h1>@${ACCOUNT} replies</h1>${said ? `<p class="said">${esc(said)}</p>` : ""}${status}
 <h2>Waiting for you: ${drafts.length}</h2>${cards || '<p class="muted">Nothing.</p>'}
+${people}
 <h2>Before</h2><p class="muted">Last 30 days: ${month.n} posts, ${month.sent || 0} replies sent, US$${Number(month.usd).toFixed(2)} of AI.</p><ul>${list || '<li class="muted">Nothing yet.</li>'}</ul></body></html>`,
   { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
 }
@@ -269,6 +278,13 @@ export async function serveX(request, env, now = Date.now()) {
     const f = await request.formData(), what = f.get("do"), id = String(f.get("id") || "");
     if (what === "send") { const s = await send(env, id, f.get("text"), now); return back(s.ok ? "Sent." : `Not sent. ${s.why}`); }
     if (what === "skip") { await db.prepare("UPDATE xbot_posts SET status = 'skipped', context = NULL, at = ?2 WHERE id = ?1 AND status IN ('draft', 'failed', 'unsure')").bind(id, now).run(); return back("Skipped."); }
+    if (what === "always" || what === "ask") {
+      const who = String(f.get("who") || "").trim().replace(/^@/, "").toLowerCase();
+      if (!/^\w{1,15}$/.test(who)) return back("That isn't an X username.");
+      const list = (await names(db)).filter((n) => n !== who);
+      await put(db, "auto_for", (what === "always" ? [...list, who] : list).join(","), now);
+      return back(what === "always" ? `Replies to @${who} now go by themselves.` : `Replies to @${who} now wait for you.`);
+    }
     if (what === "pause") { await put(db, "paused", "1", now); return back("Paused: it won't read or send anything."); }
     if (what === "resume") { await drop(db, "paused"); return back("Started again."); }
     if (what === "auto") { await put(db, "mode", "auto", now); return back("New replies now go by themselves. Drafts already here still wait for you."); }
