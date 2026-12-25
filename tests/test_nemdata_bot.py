@@ -209,7 +209,7 @@ class Bot(unittest.TestCase):
         self.assertIn("call it that", c[3][0])
         self.assertIn("name the state", c[5][0])
         self.assertEqual([c[1], c[2], c[4], c[6]], [[], [], [], []])
-        self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits are zero both ways", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
+        self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits were zero both way", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
 
     def test_right_now(self):
         r = self.out["rightNow"][0]
