@@ -59,7 +59,7 @@ export default function add(kit) {
   function term(text, given = {}) {
     let w = String(text).trim().toLowerCase().replace(/\s+/g, " ");
     const t = { ...given };
-    let m = /\b(?:as a )?(share)(?: of (demand|generation|underlying demand))?\b|\bshare_of_(demand|generation)\b/.exec(w.replace(/_share\b/, " share"));
+    let m = /\b(?:as a )?(share)(?: of (demand|generation|underlying demand|supply))?\b|\bshare_of_(demand|generation|supply)\b/.exec(w.replace(/_share\b/, " share"));
     if (m) { t.of = (m[2] || m[3] || "generation").replace(" ", "_"); w = w.replace(/_share\b/, " share").replace(m[0], " ").replace(/\s+/g, " ").trim(); }
     m = /\btowards? ([a-z ]+)$/.exec(w);
     if (m) { t.towards = place(m[1]) || wrong(`"${m[1]}" isn't one of the states.`); w = w.slice(0, m.index).trim(); }
@@ -76,7 +76,7 @@ export default function add(kit) {
       if (!t.other || t.other === "nem") wrong("price_gap needs a second state, in other_region.");
     } else if (rest) t.region = place(rest) || wrong(`"${rest}" isn't a state or the NEM.`);
     if (t.measure === "net_imports" && t.region === "nem") wrong("net_imports is for one state.");
-    if (t.of && !["demand", ...FUEL, ...Object.keys(SUMS)].includes(t.measure)) wrong(`${t.measure} has no share.`);
+    if (t.of && !["demand", "net_imports", ...FUEL, ...Object.keys(SUMS)].includes(t.measure)) wrong(`${t.measure} has no share.`);
     return t;
   }
   const OPS = { "<": (a, b) => a < b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "=": (a, b) => a === b };
@@ -120,7 +120,7 @@ export default function add(kit) {
     return { first: a0.day, start: a0.at, last: b0.day, end: b0.at };
   }
   // A measure or a condition in full words, given back with the answer: a share of generation isn't a share of demand.
-  const inFull = (t) => [t.measure.replace(/_/g, " "), t.of ? `as a percentage of ${t.of === "generation" ? "all generation, rooftop solar included" : t.of.replace(/_/g, " ")}` : "", t.link && ["flow", "at_limit"].includes(t.measure) ? `on ${(LINK_SAID[(LINKS[t.link.toLowerCase()] || [])[0]] || t.link)}${t.towards ? ` towards ${said(t.towards)}` : ""}` : "", t.unit && ["output", "sold", "charged"].includes(t.measure) ? `of ${t.unit}` : "", t.region ? `in ${said(t.region)}` : "", t.other && t.measure === "price_gap" ? `less ${said(t.other)}'s` : ""].filter(Boolean).join(" ");
+  const inFull = (t) => [t.measure.replace(/_/g, " "), t.of ? `as a percentage of ${t.of === "generation" ? "all generation, rooftop solar included" : t.of === "supply" ? "supply (all generation, plus what came in from other states)" : t.of.replace(/_/g, " ")}` : "", t.link && ["flow", "at_limit"].includes(t.measure) ? `on ${(LINK_SAID[(LINKS[t.link.toLowerCase()] || [])[0]] || t.link)}${t.towards ? ` towards ${said(t.towards)}` : ""}` : "", t.unit && ["output", "sold", "charged"].includes(t.measure) ? `of ${t.unit}` : "", t.region ? `in ${said(t.region)}` : "", t.other && t.measure === "price_gap" ? `less ${said(t.other)}'s` : ""].filter(Boolean).join(" ");
   const OP = { "<": "below", ">": "above", "<=": "at or below", ">=": "at or above", "=": "equal to" };
   const fullCondition = (c) => (c.left.measure === "at_limit" && c.op === "=" && c.value === 1 ? `${LINK_SAID[(LINKS[c.left.link.toLowerCase()] || [])[0]] || c.left.link} at its limit${c.left.towards ? ` towards ${said(c.left.towards)}` : ", either way"}` : `${c.stat ? `the day's ${c.stat} ` : ""}${inFull(c.left)}${c.hours ? `, ${c.hours.said},` : ""} ${OP[c.op]} ${c.right ? `${c.times ? `${r2(c.times)} times ` : ""}${inFull(c.right)}` : c.value}`);
   const list = (s) => String(s || "").split(/\s*,\s*/).filter(Boolean);
@@ -271,7 +271,7 @@ export default function add(kit) {
         const parts = await Promise.all((SUMS[t.measure] || [[t.measure, 1]]).map(async ([s, k]) => [await stored(r, s), k]));
         const v = parts.length === 1 && parts[0][1] === 1 ? parts[0][0] : map((i) => { let x = 0; for (const [a, k] of parts) x += a[i] * k; return x; });
         if (!t.of) return { ...at, kind: t.measure === "price" ? "price" : "mw", v };
-        const under = t.of === "underlying_demand" ? (await level({ measure: "underlying_demand", region: r })).v : await stored(r, t.of);
+        const under = t.of === "supply" ? await (async () => { const g = await stored(r, "generation"), m = r === "nem" ? null : await stored(r, "net_imports"); return map((i) => g[i] + (m ? Math.max(0, m[i]) : 0)); })() : t.of === "underlying_demand" ? (await level({ measure: "underlying_demand", region: r })).v : await stored(r, t.of);
         return { ...at, kind: "share", of: t.of, top: v, under, v: map((i) => (under[i] > 0 ? (100 * v[i]) / under[i] : NaN)) };
       });
     };
@@ -439,7 +439,7 @@ export default function add(kit) {
     + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average, or the longest run of something. From November 2010 to a few minutes ago. "
     + "Example, Queensland's evening price by month: measure price, region qld, from 2026-01, to 2026-12, hours 17:00-20:00, group_by month. "
     + "Example, hours below zero in each state last summer: measure price, region all, from 2025-12, to 2026-02, only_when price < 0.",
-    { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
+    { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand), or of supply, which adds what came in from other states (net_imports share of supply): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
       from: { type: "string", description: "The start: a year (YYYY), month (YYYY-MM), day (YYYY-MM-DD) or time (YYYY-MM-DD HH:MM), NEM time." },
       to: { type: "string", description: "Optional: the end, inclusive, the same way. Defaults to the end of the year, month or day in from, or to now if from is a time." },
       region: { type: "string", description: "Optional: nsw, qld, sa, tas, vic or nem (the five together), several separated by commas, or all for a row for each state. Defaults to each state for prices and the NEM for the rest." },

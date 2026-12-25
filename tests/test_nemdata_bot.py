@@ -201,7 +201,7 @@ class Bot(unittest.TestCase):
     def test_sums_and_flows(self):
         avg, prod, bad = self.out["moreSums"]
         self.assertEqual((avg["calculated"]["result"], prod["calculated"]["result"], "Not in the tools" in bad["error"]), (15, 270, True))
-        self.assertEqual(self.out["flow"]["newest_in_words"], "435.3 MW from Victoria to Tasmania, at 01:00")
+        self.assertEqual(self.out["flow"]["newest_in_words"], "435.3 MW from Victoria to Tasmania, on average in the hour ending 01:00")
 
     def test_marks_are_given_on_the_development_site_only(self):
         m = self.out["mark"]
