@@ -1508,7 +1508,7 @@ tool("power_flows", "Power flows between regions",
 // The names people use for the interconnectors, beside AEMO's codes.
 const LINK_NAMES = { basslink: "t-v-mnsp1", heywood: "v-sa", qni: "nsw1-qld1", terranora: "n-q-mnsp1", directlink: "n-q-mnsp1",
   murraylink: "v-s-mnsp1", vni: "vic1-nsw1", energyconnect: "nsw1-sa1", "project energyconnect": "nsw1-sa1" };
-const LINK_LABELS = { "t-v-mnsp1": "Basslink", "v-sa": "Heywood", "nsw1-qld1": "QNI", "n-q-mnsp1": "Terranora (Directlink)", "v-s-mnsp1": "Murraylink",
+export const LINK_LABELS = { "t-v-mnsp1": "Basslink", "v-sa": "Heywood", "nsw1-qld1": "QNI", "n-q-mnsp1": "Terranora (Directlink)", "v-s-mnsp1": "Murraylink",
   "vic1-nsw1": "VNI", "nsw1-sa1": "EnergyConnect" };
 const linkNamed = (links, w) => {
   const want = String(w || "").trim().toLowerCase().replace(/\s+interconnector$/, "");
