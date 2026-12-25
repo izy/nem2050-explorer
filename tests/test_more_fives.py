@@ -75,13 +75,14 @@ class Fives(unittest.TestCase):
         self.assertEqual((g[0], g[200], len(g)), (600.0, 660.0, 576), "rooftop in; none on the day without it")
         self.assertEqual((self.get("fives/sa/rooftop/2026.json")["a_day"], len(self.get("fives/sa/rooftop/2026.json")["values"])), (48, 96))
         self.assertEqual(self.get("fives/nem/emissions/2026.json")["values"][0], 15.0)
-        self.assertNotIn("fives/sa/coal/2026.json", self.bucket.list("fives/"))
+        coal = self.get("fives/sa/coal/2026.json")["values"]
+        self.assertEqual((coal[0], coal[2 * 288]), (0, None), "a state without coal has nought, not a gap")
 
     def test_flows_and_units(self):
         self.build()
         f = self.get("fives/link/v-sa/2026.json")
         self.assertEqual((f["from"], f["to"], f["flow"][:5], f["at_limit"][:5]), ("vic", "sa", [100.0, -50.0, 20.0, 0.0, 10.0], [1, -1, 2, 0, 0]))
-        u = self.get("fives/unit/nsw--1/2026-01.json")
+        u = self.get("fives/unit/nsw-1/2026-01.json")
         self.assertEqual((u["unit"], u["region"], u["fuel"], u["days"], u["values"][0], u["values"][2 * 288]), ("NSW #1", "nsw", "wind", 4, 1.5, None))
 
     def test_each_morning_lays_the_newest_days_over(self):
