@@ -24,6 +24,7 @@ year("nem", "price", per(() => 60)); year("nem", "coal", per(() => 1500)); year(
 files["fives/link/nsw1-qld1/2026.json"] = { link: "nsw1-qld1", from: "nsw", to: "qld", days: D, a_day: 288, flow: per((d, i) => (evening(i) ? 200 : -100)), at_limit: per((d, i) => (evening(i) ? 1 : 0)) };
 files["bids/units.json"] = { units: { "bat-1": { duid: "BAT1", station: "Big Battery", region: "SA1", type: "BIDIRECTIONAL" } } };
 files["fives/unit/bat-1/2026-12.json"] = { unit: "BAT1", kind: "bidirectional", first_day: "2026-12-01", days: 24, a_day: 288, values: Array.from({ length: 24 * 288 }, (_, k) => (midday(k % 288) ? -60 : evening(k % 288) ? 40 : 0)) };
+files["units/output/sa/2026-12-25.json"] = { about: { BAT1: { kind: "bidirectional" } }, units: { BAT1: Array.from({ length: 288 }, () => -12) } };
 files["status.json"] = { latest_day: "2026-12-25" };
 const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
 const call = (n, a) => runTool(env, n, a, now, null), ask = async (a) => { const r = await call("interval_stats", a), b = r.structuredContent || JSON.parse(r.content[0].text); return b.error ? { error: b.error } : b.answer; }, out = {};
@@ -50,6 +51,8 @@ out.nem = await ask({ measure: "price", region: "nem", from: "2026-12-01" });
 out.nemWhen = (await ask({ measure: "price", region: "nem", from: "2026-12-01", only_when: "price < 0" })).error;
 const { measuredBattery } = await import(process.argv[1].replace("mcp.js", "bot.js"));
 out.measured = (await measuredBattery("batteries", { answer: { battery: "Big Battery", region: "South Australia", from: "2026-12-01", to: "2026-12-02", whole_period: { sold_mwh: 1, frequency_income: 5 }, rows: [] } }, call)).answer;
+out.newest = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-24", to: "2026-12-26" });
+out.weigh = [(await ask({ measure: "price", region: "qld", from: "2026-12", weighted_by: "demand" })).error, (await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-02", hours: "17:00-20:00", weighted_by: "demand" })).rows[0]];
 out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
 const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
 out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
@@ -113,6 +116,15 @@ class IntervalStats(unittest.TestCase):
     def test_a_battery_as_measured(self):
         self.assertEqual(self.out["measured"]["measured"], {"discharged_mwh": 240, "charged_mwh": 240, "average_price_received": 300.5, "average_price_paid": -30, "energy_market_earnings": 79320})
         self.assertEqual((self.out["measured"]["frequency_income"], "rows" in self.out["measured"]), (5, False))
+
+    def test_a_units_newest_days(self):
+        charged, sold = self.out["newest"]["rows"]
+        self.assertEqual((charged["energy_mwh"], sold["energy_mwh"]), (120 + 288, 120), "the 24th from the month's file, the 25th from its day's")
+        self.assertEqual(charged["part_of_period"], "2026-12-24 to 2026-12-25 only", "nothing yet for the 26th, and it says so")
+
+    def test_one_way_to_weight_by_demand(self):
+        self.assertIn("prices tool", self.out["weigh"][0])
+        self.assertIn("scheduled demand", self.out["weigh"][1]["weighted_by"])
 
     def test_a_gap_one_way_and_either_way(self):
         self.assertEqual((self.row("gap")["hours"], self.row("apart")["hours"]), (2, 22), "NSW is dearer by $10 at midday, and cheaper by $50 or more the rest of the day")

@@ -35,7 +35,7 @@ AGAIN = 6      # the newest days are read again each morning, as AEMO's final fi
 UNITS = {"price": "$/MWh", "emissions": "tonnes of CO2-e an hour"}
 METHOD = ("The figures of the site's day files, put end to end. generation is every fuel's output added up, batteries selling and rooftop "
           "solar included (each half hour's estimate stands for its six intervals; before 5 August 2016 there is none, and it is left out); it is null where any of them is missing. For the "
-          "whole NEM, prices are the five states' weighted by their demand, and everything else is their sum.")
+          "whole NEM, price is the plain average of the five states' prices, as the prices tool gives it, and everything else is their sum.")
 
 
 def spread(halves) -> list:
@@ -77,8 +77,7 @@ def whole(states: dict[str, dict[str, list]]) -> dict[str, list]:
             continue
         rows = list(zip(*(states[s][k] for s in STATES)))
         if k == "price":
-            dem = list(zip(*(states[s]["demand"] for s in STATES)))
-            out[k] = [None if any(x is None for x in p + d) or sum(d) <= 0 else round(sum(a * b for a, b in zip(p, d)) / sum(d), 2) for p, d in zip(rows, dem)]
+            out[k] = [None if any(x is None for x in r) else round(sum(r) / len(r), 3) for r in rows]   # as the prices tool's average for the NEM
         else:
             out[k] = [None if any(x is None for x in r) else round(sum(r), 1) for r in rows]
     return out

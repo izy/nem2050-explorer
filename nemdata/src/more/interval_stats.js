@@ -144,6 +144,7 @@ export default function add(kit) {
   CHECK.interval_stats = (a) => {
     asked(a, clockNow(Date.now()));
     if (a.daily_hours != null && (a.daily_hours < 0 || a.daily_hours > 12)) wrong("daily_hours is 0 to 12.");
+    if (/^\s*(operational |scheduled )?demand\b/i.test(a.weighted_by || "") && !a.hours && !a.only_when && !a.only_days_when && !a.top && (a.days || "all") === "all" && !/\d:\d/.test(`${a.from} ${a.to || ""}`)) wrong("For whole days, the prices tool has the price weighted by demand the way the AER and AEMO weight it: use that. weighted_by demand here is for some hours of the day, or a condition.");
     if (a.at_least_hours_a_day != null && !a.only_when) wrong("at_least_hours_a_day goes with only_when.");
     if (a.limit != null && a.limit < 1) wrong("limit starts at 1.");
     if (a.change_over_minutes != null && (a.change_over_minutes < 5 || a.change_over_minutes > 1440 || a.change_over_minutes % 5)) wrong("change_over_minutes is 5 to 1440, in fives.");
@@ -172,10 +173,8 @@ export default function add(kit) {
         return FUEL.includes(s) ? filled(o[s]) : s === "charging" ? filled(doc.charging) : nums(doc[s]);
       }
       const all = await Promise.all(["nsw", "qld", "sa", "tas", "vic"].map((x) => daySeries(x, d, s)));
-      const w = s === "price" ? await Promise.all(["nsw", "qld", "sa", "tas", "vic"].map((x) => daySeries(x, d, "demand"))) : null;
       if (all.some((v) => !v)) return null;
-      return Array.from({ length: PER }, (_, i) => (all.some((v) => v[i] == null) || (w && w.some((v) => v[i] == null)) ? null
-        : w ? all.reduce((a, v, k) => a + v[i] * w[k][i], 0) / w.reduce((a, v) => a + v[i], 0) : all.reduce((a, v) => a + v[i], 0)));
+      return Array.from({ length: PER }, (_, i) => (all.some((v) => v[i] == null) ? null : all.reduce((a, v) => a + v[i], 0) / (s === "price" ? all.length : 1)));
     }
     const stored = (r, s) => once(`${r}/${s}`, async () => {
       const out = blank();
@@ -221,7 +220,7 @@ export default function add(kit) {
         }
       }
       if (found.length > 14) wrong(`"${name}" has ${found.length} units: name one, or a station.`);
-      const out = blank();
+      const out = blank(), held = new Map();
       let any = false;
       await Promise.all(found.flatMap((u) => months.map(async (m) => {
         const doc = await file(`fives/unit/${u.slug}/${m}.json`);
@@ -230,6 +229,15 @@ export default function add(kit) {
         const at = daysBetween(q.first, doc.first_day) * PER;
         const sign = doc.kind === "load" ? -1 : 1;   // what a load reads is what it used
         doc.values.forEach((x, i) => { const k = at + i; if (x != null && k >= 0 && k < N) out[k] = (Number.isNaN(out[k]) ? 0 : out[k]) + sign * x; });
+        held.set(`${u.slug}/${m}`, addDays(doc.first_day, doc.days));
+      })));
+      // The days those files don't have yet: from the day's file, or the readings collected through the day.
+      await Promise.all(found.flatMap((u) => Array.from({ length: Math.min(9, days) }, (_, i) => addDays(q.last, -i)).filter((d) => d > addDays(now.date, -9) && d >= (held.get(`${u.slug}/${d.slice(0, 7)}`) || `${d.slice(0, 7)}-01`)).map(async (d) => {
+        const r = String(u.region).slice(0, -1).toLowerCase(), doc = await once(`units/${r}/${d}`, async () => (d < now.date ? await file(`units/output/${r}/${d}.json`) : null) || file(`live/units/${r}/${d}.json`)), v = doc && doc.units && doc.units[u.duid];
+        if (!v) return;
+        any = true;
+        const at = daysBetween(q.first, d) * PER, sign = doc.about && doc.about[u.duid] && doc.about[u.duid].kind === "load" ? -1 : 1;
+        nums(v).slice(0, PER).forEach((x, i) => { if (x != null && at + i < N) out[at + i] = (Number.isNaN(out[at + i]) ? 0 : out[at + i]) + sign * x; });
       })));
       if (!any) wrong(`No 5-minute output on hand for ${name} in that time.`);
       return { out, station: found[0].station, units: found.map((u) => u.duid), region: Object.keys(REGIONS).find((r) => String(found[0].region).toLowerCase().startsWith(r)) };
@@ -384,7 +392,7 @@ export default function add(kit) {
           const count = { ...(narrowed || h || q.dayWhen.length || p === "at_limit" || g.n % PER ? { hours: r2(g.n / 12), intervals: g.n } : {}), days: g.days, ...(q.when.length && !q.top ? { share_of_time_pct: g.could ? r1((100 * g.n) / g.could) : null } : {}) };
           if (!g.n) return { ...out, hours: 0, intervals: 0, days: 0, ...(q.when.length ? { share_of_time_pct: g.could ? 0 : null } : {}) };
           const ends = (unit, r) => ({ [`highest_${unit}`]: r(g.hi), highest_at: stamp(g.hiAt), [`lowest_${unit}`]: r(g.lo), lowest_at: stamp(g.loAt) });
-          if (p === "price" && s.region === said("nem")) Object.assign(out, { average_price: r2(g.sum / g.n), this_is: "an average of the five states' prices weighted by demand, not a price anyone paid; give region all for each state's own highs and lows" });
+          if (p === "price" && s.region === said("nem")) Object.assign(out, { average_price: r2(g.sum / g.n), this_is: "the plain average of the five states' prices, not a price anyone paid; give region all for each state's own highs and lows" });
           else if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
           else if (p === "price_gap") Object.assign(out, { average_gap: r2(g.sum / g.n), hours_dearer: r2(g.up / 12), hours_cheaper: r2(g.down / 12), ...ends("gap", r2) });
           else if (p === "price_above_300") Object.assign(out, { cap_payout_average: r2(g.sum / g.n), cap_payout_total: r2(g.sum / 12), intervals_above_300: g.up });
@@ -394,7 +402,7 @@ export default function add(kit) {
           else if (p === "flow") Object.assign(out, { average_mw: r1(g.sum / g.n), energy_towards_mwh: Math.round(g.pos / 12), energy_away_mwh: Math.round(g.neg / 12), hours_towards: r2(g.up / 12), hours_away: r2(g.down / 12), ...ends("mw", r1) });
           else if (p === "change") Object.assign(out, { average_change_mw: r1(g.sum / g.n), biggest_rise_mw: r1(g.hi), biggest_rise_to: stamp(g.hiAt), biggest_fall_mw: r1(g.lo), biggest_fall_to: stamp(g.loAt) });
           else Object.assign(out, { average_mw: r1(g.sum / g.n), energy_mwh: r1(g.sum / 12), ...ends("mw", r1) });
-          if (weight && g.w) Object.assign(out, { weighted_average: r2(g.ws / g.w), weighted_by: args.weighted_by, ...(p === "price" ? { weighted_as_pct_of_average: r1((100 * g.ws) / g.w / (g.sum / g.n)), value_dollars: Math.round(g.ws / 12) } : {}) });
+          if (weight && g.w) Object.assign(out, { weighted_average: r2(g.ws / g.w), weighted_by: q.weight.measure === "demand" ? "scheduled demand (the prices tool's weighted price uses AEMO's native demand, and differs by a few per cent)" : args.weighted_by, ...(p === "price" ? { weighted_as_pct_of_average: r1((100 * g.ws) / g.w / (g.sum / g.n)), value_dollars: Math.round(g.ws / 12) } : {}) });
           if (match && g.m > 2) { const c = (g.m * g.xy - g.x * g.y) / Math.sqrt((g.m * g.xx - g.x * g.x) * (g.m * g.yy - g.y * g.y)); out.correlation = Number.isFinite(c) ? r2(c) : null; out.correlated_with = args.compare_with; }
           if (args.daily_hours != null && g.gapDays) Object.assign(out, { average_daily_high: r2(g.gapHi / g.gapDays), average_daily_low: r2(g.gapLo / g.gapDays), average_daily_gap: r2(g.gaps / g.gapDays), widest_gap: r2(g.wide[0]), widest_gap_on: g.wide[1], narrowest_gap: r2(g.narrow[0]), narrowest_gap_on: g.narrow[1] });
           Object.assign(out, count);
@@ -429,14 +437,14 @@ export default function add(kit) {
     };
   }
   const DEFS = {
-    rows: "a row for each place, measure, span of hours and group; days run midnight to midnight, NEM time", average_price: "the plain average of the 5-minute prices counted, $/MWh, before GST; for the NEM, the five states' prices weighted by demand",
+    rows: "a row for each place, measure, span of hours and group; days run midnight to midnight, NEM time", average_price: "the plain average of the 5-minute prices counted, $/MWh, before GST; for the NEM, the plain average of the five states' prices, as the prices tool gives it",
     sum_of_prices: "the 5-minute prices added up, $/MWh: over the last 7 days (2,016 prices), the cumulative price that is set against the cumulative price threshold",
     average_mw: "the average over the intervals counted, MW", energy_mwh: "MWh: MW over a twelfth of an hour for each interval", share_pct: "its energy as a percentage of all generation's (batteries selling and rooftop solar included), or of what share_of says; intervals without a rooftop solar figure are left out",
     hours: "hours that met the conditions: intervals counted, divided by 12", intervals: "5-minute intervals counted", days: "days with at least one interval counted", generation: "every fuel's output, batteries selling and rooftop solar included", net_imports: "what came in from all the states next door, less what went out", share_of_time_pct: "those intervals as a percentage of all in the same time and hours",
     highest_at: "the end of the 5-minute interval", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
     cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", average_daily_gap: "each day's highest less its lowest (5-minute figures, or the averages of its daily_hours dearest and cheapest clock hours), averaged over the days",
     energy_towards_mwh: "energy that flowed towards the state named in towards", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted",
-    longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", output: "a unit's or station's measured output; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",
+    longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", output: "a unit's or station's measured output, read at the start of each 5 minutes; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",
   };
 
   tool("interval_stats", "Averages, totals and counts over any hours and days",

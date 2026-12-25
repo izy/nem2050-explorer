@@ -68,7 +68,7 @@ class Fives(unittest.TestCase):
         self.assertEqual((p["days"], p["a_day"], len(p["values"]), p["first_day"]), (4, 288, 1152, "2026-01-01"))
         self.assertEqual((p["values"][0], p["values"][2 * 288], p["values"][3 * 288]), (20.0, None, 20.0), "a missing day is null")
         nem = self.get("fives/nem/price/2026.json")["values"][0]
-        self.assertEqual(nem, round(sum(10 * i * 1000 * i for i in range(1, 6)) / 15000, 2), "weighted by demand")
+        self.assertEqual(nem, 30.0, "the plain average of the five")
         self.assertEqual(self.get("fives/nem/demand/2026.json")["values"][0], 15000.0)
         self.assertEqual(self.get("fives/nem/coal/2026.json")["values"][0], 1000.0, "states without coal add nothing")
         g = self.get("fives/qld/generation/2026.json")["values"]

@@ -165,6 +165,16 @@ const rep = "Basslink is flowing from Victoria to Tasmania right now, at 443 MW 
 out.objections = [{ wrong_words: "at 443 MW", should_be: "at 343 MW" }, { wrong_words: "from Tasmania to Victoria", should_be: "from Victoria to Tasmania" }, { wrong_words: "from Victoria to Tasmania", should_be: "from Victoria to Tasmania" }, { wrong_words: "", should_be: "something" }, { problem: "older kind" }].map((v) => b.objection(v, rep));
 out.unrounded = b.checkReply({ text: "The share was 42.763112% in 2025.", figures: [{ shown: "42.763112%", value: 42.763112, field: "result" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
 out.anyName = b.checkReply({ text: "The share was 42.8% in 2025.", figures: [{ shown: "42.8%", value: 42.76, field: "share_percent" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
+// What a figure covers has to be said with it.
+const partly = [{ answer: { rows: [{ station: "Hornsdale", part_of_period: "2026-12-19 to 2026-12-24 only", energy_mwh: 975.2 }] } }], mean = [{ answer: { rows: [{ region: "the NEM", period: "2026-11", average_price: 72.47, this_is: "the plain average of the five states' prices, not a price anyone paid" }] } }], lone = [{ answer: { rows: [{ region: "Queensland", period: "2026-11", average_price: 61.5 }] } }];
+const cov = (text, value, field, data, q = "how much?") => b.checkReply({ text, figures: [{ shown: String(value), value, field }] }, data, q, at26);
+out.covers = [cov("Hornsdale charged 975.2 MWh from 19 to 25 December.".replace("19 to ", ""), 975.2, "energy_mwh", partly), cov("Hornsdale charged 975.2 MWh to 24 December.", 975.2, "energy_mwh", partly), cov("Hornsdale has charged 975.2 MWh so far.", 975.2, "energy_mwh", partly),
+  cov("The NEM's price was $72.47/MWh in November 2026.", 72.47, "average_price", mean), cov("The NEM's average price was $72.47/MWh in November 2026.", 72.47, "average_price", mean),
+  cov("The average price was $61.50/MWh in November 2026.", 61.5, "average_price", lone), cov("The average price was $61.50/MWh in November 2026.", 61.5, "average_price", lone, "price in qld?")];
+const lim = (f, e, m) => b.flowInWords("power_flows", { answer: { from: "Victoria", to: "South Australia", intervals: [{ interval_ending: "06:00", flow: f, export_limit: e, import_limit: m }] } }).answer.newest_limit_in_words;
+out.limits = [lim(0, 0, 0), lim(599.5, 600, -500), lim(-500, 600, -500), lim(100, 600, -500)];
+const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
+out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -192,6 +202,18 @@ class Bot(unittest.TestCase):
         self.assertIn('"August" isn\'t in the data', g["month"][0])
         self.assertIn("isn't over", g["so"][0])
         self.assertEqual(g["fine"], [[], [], [], []])
+
+    def test_what_a_figure_covers_is_said_with_it(self):
+        c = self.out["covers"]
+        self.assertIn("covers only 2026-12-19 to 2026-12-24", c[0][0])
+        self.assertIn("call it that", c[3][0])
+        self.assertIn("name the state", c[5][0])
+        self.assertEqual([c[1], c[2], c[4], c[6]], [[], [], [], []])
+        self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits are zero both ways", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
+
+    def test_right_now(self):
+        r = self.out["rightNow"][0]
+        self.assertEqual((r["region"], r["interval_ending"], r["price"], r["charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
 
     def test_objections_that_hold_together(self):
         self.assertEqual(self.out["objections"], [True, False, False, False, True])
@@ -227,7 +249,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 13500, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 14500, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
