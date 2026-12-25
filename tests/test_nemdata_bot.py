@@ -35,6 +35,7 @@ out.check = {
   noticeDates: c("A notice for 1 January 2027 was cancelled at 2:45 pm.", []),
   dateRange: c("It was $108/MWh for 24 to 25 December.", [f("$108", 107.97, "average_price")]),
   dataWords: c("It comes out 2 to 6 weeks later.", []),
+  asked: c("No: Queensland averaged $108/MWh, not $500.", [f("$108", 107.97, "average_price")], "was it $500 yesterday?"),
   hyphens: c("The lowest was $\u201133/MWh.", [f("$\u201133", -33.4, "lowest_price")]),
   wrongUnit: c("Wind made 7.9 GWh.", [f("7.9 GWh", 7924411, "energy_mwh.wind")]),
   powerForEnergy: c("Wind made 7,924,411 MW.", [f("7,924,411 MW", 7924411, "energy_mwh.wind")]),
@@ -77,6 +78,7 @@ out.misread = await run([open, get, right], [no, yes]);
 out.neverBorneOut = await run([open, get, right], [no]);
 out.noVerdict = await run([open, get, right], [{ response: "Looks fine" }]);
 out.report = await run([open, get, reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")], "report")]);
+out.reportRules = b.readerMessages("a report", "x", DATA, nem, true)[0].content;
 out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply("something rude", [], k)])])));
 out.chatty = await run([{ response: "It was about $108." }]);
 out.noQuestion = await run([get], [yes], "@NEMdata");
@@ -84,6 +86,12 @@ out.lines = b.LINES;
 out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
   share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
 out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
+const talk = [{ role: "system", content: "S" }, { role: "user", content: "Q" }, { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name: "prices", arguments: '{"region":"sa"}' } }, { id: "b", type: "function", function: { name: "records", arguments: "{}" } }] },
+  { role: "tool", tool_call_id: "a", name: "prices", content: "{}" }, { role: "tool", tool_call_id: "b", name: "records", content: "{}" }];
+out.claude = b.request("anthropic/claude-haiku-5.5", talk, [tools.get("prices")]);
+out.openai = b.request("openai/gpt-6-luna", talk, [tools.get("prices")]);
+out.claudeSays = b.readModel({ content: [{ type: "text", text: "Looking." }, { type: "tool_use", id: "x", name: "prices", input: { region: "sa" } }] });
+out.claudeUsage = b.readUsage({ usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 5, output_tokens: 7 } });
 out.shape = b.readModel({ tool_calls: [{ name: "prices", arguments: { region: "sa" } }], response: "" });
 out.long = b.forModel({ structuredContent: { answer: { prices: Array(9000).fill(100.25) } } });
 out.shortened = b.forModel({ structuredContent: { answer: { whole_period: Array(40).fill({ region: "Victoria", average: 53.64 }), rows: Array(9000).fill(100.25) } } });
@@ -111,7 +119,7 @@ class Bot(unittest.TestCase):
 
     def test_replies_the_data_backs_pass(self):
         for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear", "describedField", "belowZero", "twh", "millionMwh", "aboutRound", "column",
-                     "noticeDates", "dateRange", "dataWords", "hyphens"):
+                     "noticeDates", "dateRange", "dataWords", "hyphens", "asked"):
             self.assertEqual(self.out["check"][name], [], name)
 
     def test_replies_it_does_not_back_fail(self):
@@ -156,12 +164,26 @@ class Bot(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertTrue(r["text"].endswith("link in bio."))
         self.assertLessEqual(len(r["text"]), 280)
+        self.assertIn("Don't fail it for being short", self.out["reportRules"])
 
     def test_what_is_not_a_question_for_the_data_gets_a_fixed_line_or_none(self):
         for kind, line in self.out["lines"].items():
             self.assertEqual([self.out["kinds"][kind]["ok"], self.out["kinds"][kind]["text"]], [False, line], kind)
             self.assertLessEqual(len(line or ""), 280)
         self.assertIsNone(self.out["lines"]["nothing"])
+
+    def test_each_makers_shape(self):
+        body, options = self.out["claude"]
+        self.assertEqual([m["role"] for m in body["messages"]], ["user", "assistant", "user"], "both results in one turn")
+        self.assertEqual([c["type"] for c in body["messages"][1]["content"]], ["tool_use", "tool_use"])
+        self.assertEqual([c["tool_use_id"] for c in body["messages"][2]["content"]], ["a", "b"])
+        self.assertIn("input_schema", body["tools"][0])
+        self.assertEqual(body["system"][0]["text"], "S")
+        self.assertIn("gateway", options)
+        self.assertIn("max_completion_tokens", self.out["openai"][0])
+        self.assertNotIn("temperature", self.out["openai"][0])
+        self.assertEqual(self.out["claudeSays"], {"calls": [{"id": "x", "name": "prices", "args": {"region": "sa"}}], "text": "Looking."})
+        self.assertEqual(self.out["claudeUsage"], {"prompt_tokens": 105, "seen_tokens": 90, "first_tokens": 5, "completion_tokens": 7})
 
     def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
         s = self.out["sums"]
