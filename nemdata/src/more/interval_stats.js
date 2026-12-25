@@ -87,6 +87,8 @@ export default function add(kit) {
     if (!m) { const t = term(w, given); return t.measure === "at_limit" ? { left: t, op: "=", value: 1, said: text } : wrong(`"${text}" needs a comparison, such as price sa < 0 or rooftop > coal.`); }
     const n = /^\$?\s*(-?)\s*\$?(\d[\d,]*(?:\.\d+)?)\s*(gw|mw|%|\/mwh)?$/.exec(m[3].trim());
     const left = term(m[1], given);
+    const by = /^(\d+(?:\.\d+)?)\s*(%\s*of|\*|x|times)\s+(.+)$/.exec(m[3].trim());
+    if (by) return { left, op: m[2], right: term(by[3], given), times: Number(by[1]) / (by[2][0] === "%" ? 100 : 1), said: text };
     return n ? { left, op: m[2], value: Number(n[2].replace(/,/g, "")) * (n[1] ? -1 : 1) * (n[3] === "gw" ? 1000 : 1), said: text } : { left, op: m[2], right: term(m[3], given), said: text };
   }
   const split = (s) => String(s || "").split(/\s+and\s+(?!solar|gas|rooftop)|\s*;\s*/i).map((x) => x.trim()).filter(Boolean);
@@ -203,7 +205,14 @@ export default function add(kit) {
     }
     const unitOf = (name) => once(`unit/${String(name).toLowerCase()}`, async () => {
       let found;
-      try { found = await unitsFor(env, { unit: name }, seen); } catch { found = await unitsFor(env, { station: name }, seen); }
+      try { found = await unitsFor(env, { unit: name }, seen); } catch {
+        try { found = await unitsFor(env, { station: name }, seen); } catch (e) {
+          // "Eraring" is the power station, though a battery on the site has the name as well.
+          const u = await read(env, "bids/units.json", seen), w = String(name).trim().toLowerCase(), hits = Object.entries((u && u.units) || {}).filter(([, x]) => String(x.station || "").toLowerCase().startsWith(w) && !/battery|bess|storage|load|pump/i.test(`${x.station} ${x.fuel} ${x.type}`)).map(([slug, x]) => ({ slug, ...x }));
+          if (!hits.length || new Set(hits.map((x) => x.station)).size !== 1) throw e;
+          found = hits;
+        }
+      }
       if (found.length > 14) wrong(`"${name}" has ${found.length} units: name one, or a station.`);
       const out = blank();
       let any = false;
@@ -254,6 +263,8 @@ export default function add(kit) {
   const weekday = (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
   const LABEL = { year: (d) => d.slice(0, 4), financial_year: (d) => `financial year ${FY(d)}`, quarter: (d) => `${d.slice(0, 4)} Q${Math.ceil(+d.slice(5, 7) / 3)}`, season, month: (d) => d.slice(0, 7), day: (d) => d,
     day_of_week: (d) => WEEK[weekday(d)], weekday_or_weekend: (d) => (weekday(d) < 5 ? "weekdays" : "weekends") };
+  // Whether the days asked reach both ends of a year, quarter or month named as a group.
+  const short = (label, a, b) => { const k = Object.keys(LABEL).find((x) => ["year", "financial_year", "quarter", "season", "month"].includes(x) && LABEL[x](a) === label); return !k || (LABEL[k](addDays(a, -1)) !== label && LABEL[k](addDays(b, 1)) !== label); };
   const hourSaid = (h) => `${String(h).padStart(2, "0")}:00-${String(h + 1).padStart(2, "0")}:00`;
 
   async function run(env, args, seen) {
@@ -265,9 +276,9 @@ export default function add(kit) {
 
     async function holds(c, row, i0) {   // which intervals (or days) a condition is met in
       const [l, r] = await Promise.all([st.get(c.left, row), c.right ? st.get(c.right, row) : null]), op = OPS[c.op];
-      if (i0 === undefined) { const out = new Uint8Array(N); for (let i = 0; i < N; i++) { const a = l.v[i], b = r ? r.v[i] : c.value; out[i] = Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; } return out; }
+      if (i0 === undefined) { const out = new Uint8Array(N); for (let i = 0; i < N; i++) { const a = l.v[i], b = r ? r.v[i] * (c.times || 1) : c.value; out[i] = Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; } return out; }
       const stat = (x, d) => { let n = 0, s = 0, hi = -Infinity, lo = Infinity; for (let i = 0; i < PER; i++) { if (c.hours && !c.hours.inside(i)) continue; const v = x.v[d * PER + i]; if (Number.isNaN(v)) continue; n++; s += v; if (v > hi) hi = v; if (v < lo) lo = v; } return !n ? NaN : c.stat === "highest" ? hi : c.stat === "lowest" ? lo : c.stat === "spread" ? hi - lo : c.stat === "total" ? s / 12 : s / n; };
-      return Uint8Array.from({ length: days }, (_, d) => { const a = stat(l, d), b = r ? stat(r, d) : c.value; return Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; });
+      return Uint8Array.from({ length: days }, (_, d) => { const a = stat(l, d), b = r ? stat(r, d) * (c.times || 1) : c.value; return Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; });
     }
     const masks = new Map();
     const maskOf = (row) => {   // 1 kept; could: what the time and days alone would keep, with figures to test
@@ -297,7 +308,7 @@ export default function add(kit) {
       const weight = q.weight ? await st.get(q.weight, row) : null, match = q.match ? await st.get(q.match, row) : null;
       for (const [t, s] of series) for (const h of q.hours) {
         const groups = new Map();
-        const group = (k) => { let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0, gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0 }); return g; };
+        const group = (k) => { let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0, gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, d0: -1, d1: -1, p0: -1, p1: -1 }); return g; };
         const add1 = (g, i, v) => {
           g.n++; g.sum += v; g.sq += v * v;
           if (s.top) { g.top += s.top[i]; g.under += s.under[i]; }
@@ -309,7 +320,8 @@ export default function add(kit) {
         const all = group("whole period");
         for (let d = 0; d < days; d++) {
           const inDay = by === "hour" || by === "each_hour", label = by === "none" || inDay ? null : LABEL[by](dates[d]), g = label === null ? null : group(label);
-          let kept = 0; const cells = args.daily_hours != null ? [] : null, hour = cells && args.daily_hours > 0 ? Array.from({ length: 24 }, () => [0, 0]) : null;
+          for (const x of g ? [all, g] : [all]) { if (x.p0 < 0) x.p0 = d; x.p1 = d; }
+          let kept = 0, any = false; const cells = args.daily_hours != null ? [] : null, hour = cells && args.daily_hours > 0 ? Array.from({ length: 24 }, () => [0, 0]) : null;
           const seenHours = new Set();
           for (let i = 0; i < PER; i++) {
             const k = d * PER + i;
@@ -317,6 +329,7 @@ export default function add(kit) {
             const v = s.v[k];
             if (Number.isNaN(v)) continue;
             const hg = inDay ? group(`${by === "each_hour" ? `${dates[d]} ` : ""}${hourSaid(Math.floor(i / 12))}`) : null;
+            any = true;
             if (could[k]) { all.could++; if (g) g.could++; if (hg) hg.could++; }
             if (!on[k]) continue;
             kept++;
@@ -325,6 +338,7 @@ export default function add(kit) {
             if (hour) { const c = hour[Math.floor(i / 12)]; c[0]++; c[1] += v; } else if (cells) cells.push(v);
           }
           for (const x of g ? [all, g] : [all]) {
+            if (any) { if (x.d0 < 0) x.d0 = d; x.d1 = d; }
             if (kept) x.days++;
             if (kept > x.most) { x.most = kept; x.mostDay = dates[d]; }
             if (args.at_least_hours_a_day != null && kept >= args.at_least_hours_a_day * 12) x.enough++;
@@ -354,6 +368,7 @@ export default function add(kit) {
           if (match && g.m > 2) { const c = (g.m * g.xy - g.x * g.y) / Math.sqrt((g.m * g.xx - g.x * g.x) * (g.m * g.yy - g.y * g.y)); out.correlation = Number.isFinite(c) ? r2(c) : null; out.correlated_with = args.compare_with; }
           if (args.daily_hours != null && g.gapDays) Object.assign(out, { average_daily_high: r2(g.gapHi / g.gapDays), average_daily_low: r2(g.gapLo / g.gapDays), average_daily_gap: r2(g.gaps / g.gapDays), widest_gap: r2(g.wide[0]), widest_gap_on: g.wide[1], narrowest_gap: r2(g.narrow[0]), narrowest_gap_on: g.narrow[1] });
           Object.assign(out, count);
+          if (which === "all" && g.d0 >= 0 && (g.d0 > g.p0 || g.d1 < g.p1 || (by !== "none" && by !== "day" && !short(period, dates[g.p0], dates[g.p1])))) out.part_of_period = `${dates[g.d0]} to ${dates[g.d1]} only`;
           if (q.when.length && !q.top) Object.assign(out, { most_hours_in_a_day: r2(g.most / 12), most_hours_on: g.mostDay });
           if (args.at_least_hours_a_day != null) out.days_with_at_least_those_hours = g.enough;
           return out;
@@ -362,9 +377,9 @@ export default function add(kit) {
         rows.push(...mine);
         if (by !== "none") whole.push(say("whole period", all));
         if (q.when.length && !q.top && s === series[0][1] && !h) {
-          let run1 = 0, at = 0, best = 0, from = 0;
-          for (let i = 0; i < N; i++) { if (on[i]) { if (!run1) at = i; if (++run1 > best) { best = run1; from = at; } } else if (base[i] || which === "all") run1 = 0; }
-          if (best) extras.push({ ...(s.region ? { region: s.region } : {}), longest_run_hours: r2(best / 12), from: stamp(from - 1 < 0 ? 0 : from - 1), to: stamp(from + best - 1) });
+          let run1 = 0, at = 0, best = 0, from = 0, runs1 = 0, all1 = 0;
+          for (let i = 0; i < N; i++) { if (on[i]) { all1++; if (!run1) { at = i; runs1++; } if (++run1 > best) { best = run1; from = at; } } else if (base[i] || which === "all") run1 = 0; }
+          if (best) extras.push({ ...(s.region ? { region: s.region } : {}), longest_run_hours: r2(best / 12), from: stamp(from - 1 < 0 ? 0 : from - 1), to: stamp(from + best - 1), separate_runs: runs1, average_run_hours: r2(all1 / runs1 / 12) });
         }
       }
       if (blocks) extras.push({ ...(row ? { region: said(row) } : {}), top: q.top.said, listed: blocks.slice(0, MOST_LISTED).map((b) => ({ interval_ending: stamp(b.a + b.size - 1), value: r2(b.value),
@@ -390,12 +405,12 @@ export default function add(kit) {
     highest_at: "the end of the 5-minute interval", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
     cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", average_daily_gap: "each day's highest less its lowest (5-minute figures, or the averages of its daily_hours dearest and cheapest clock hours), averaged over the days",
     energy_towards_mwh: "energy that flowed towards the state named in towards", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted",
-    longest_run_hours: "the longest unbroken stretch that met the conditions", output: "a unit's or station's measured output; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",
+    longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", output: "a unit's or station's measured output; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",
   };
 
   tool("interval_stats", "Averages, totals and counts over any hours and days",
     "Works out averages, totals, highs, lows, counts and shares from every 5-minute interval, so no rows need adding up. Use it when a question picks out hours of the day (evening, midday, overnight), "
-    + "weekdays or weekends, or only the times something else was true (price below zero, coal above 70% of generation, QNI flowing north), and for averages by hour, month, quarter, season or year, "
+    + "weekdays or weekends, or only the times something else was true (price below zero, coal above 70% of generation, wind < 10% of demand, QNI flowing north; how many separate times, and for how long), and for averages by hour, month, quarter, season or year, "
     + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average, or the longest run of something. From November 2010 to a few minutes ago. "
     + "Example, Queensland's evening price by month: measure price, region qld, from 2026-01, to 2026-12, hours 17:00-20:00, group_by month. "
     + "Example, hours below zero in each state last summer: measure price, region all, from 2025-12, to 2026-02, only_when price < 0.",

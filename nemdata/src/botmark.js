@@ -30,9 +30,14 @@ export function markMessages({ question, reply, chart, good, used, data, when, t
 // ai(messages, tools, model) -> { calls }: up to three goes, since some models forget to call the tool.
 export async function markReply(asked, { ask, model, tools }) {
   for (let go = 0; go < 3; go++) {
-    const { calls } = await ask(markMessages({ ...asked, tools }), [MARK], model);
+    const { calls, text } = await ask(markMessages({ ...asked, tools }), [MARK], model);
     const m = calls.find((x) => x.name === "mark" && x.args && MARKS.includes(x.args.mark));
     if (m) return m.args;
+    // Written out instead of called.
+    const said = /\{[^{}]*"mark"[^{}]*\}/.exec(text || "");
+    if (said) { try { const a = JSON.parse(said[0]); if (MARKS.includes(a.mark)) return a; } catch { /* another go */ } }
+    const word = new RegExp(`"?mark"?\\W{1,6}(${MARKS.join("|")})\\b`).exec(text || "");
+    if (word) return { mark: word[1], reason: String(text).replace(/\s+/g, " ").slice(0, 300), gap: "other", missing: "" };
   }
   return null;
 }
