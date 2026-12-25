@@ -54,7 +54,7 @@ import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
 import { ALERT_EMAIL_PATH, outsideCheck, serveAlertEmail } from "./alertmail.js";
-import { HOURLY_CRON, hourly } from "./hourly.js";
+import { USAGE_CRON, dailyUsage } from "./usagemail.js";
 import { cutOffs } from "./cutoff.js";
 
 export const TYPES = {
@@ -309,9 +309,9 @@ export default {
       ctx.waitUntil(collect(env, event.scheduledTime).catch((e) => cronFailed(env, "collect", e, event.scheduledTime)));
       return;
     }
-    // The hourly usage email (src/hourly.js), on the hour.
-    if (event.cron === HOURLY_CRON) {
-      ctx.waitUntil(hourly(env, event.scheduledTime).catch((e) => cronFailed(env, "hourly_usage", e, event.scheduledTime)));
+    // The daily usage email (src/usagemail.js), at 6 am.
+    if (event.cron === USAGE_CRON) {
+      ctx.waitUntil(dailyUsage(env, event.scheduledTime).catch((e) => cronFailed(env, "daily_usage", e, event.scheduledTime)));
       return;
     }
     // The X account's replies (src/xbot.js): a run of its own; it does nothing until the account is connected.
@@ -355,7 +355,7 @@ async function handle(request, env, ctx, started) {
   let res;
   if (route === "health") res = await health(request, env, pathname);
   else if (route === "alerts") res = await serveAlerts(request, env);
-  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, hourly });
+  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, dailyUsage });
   else if (route === "data") res = await serveData(request, env, pathname, ctx, started, note);
   else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
   else if (route === "chart") res = await chartRecord(request, env, note);
