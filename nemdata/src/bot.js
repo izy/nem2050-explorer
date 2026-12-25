@@ -5,7 +5,7 @@
 // isn't there, or that breaks a rule (length, links, tags), is never sent. Then a second model, from another maker, reads
 // the reply against the data for what a number check can't see, such as "more" where the figures say less.
 //
-// Nothing here posts anything. serveBotTry() is a trial on the development site only; production answers 404.
+// Nothing here posts anything: src/xbot.js does, for the X account. serveBotTry() is a trial on the development site only.
 
 import { toolList, runTool } from "./mcp.js";
 import { isDev } from "./dev.js";
