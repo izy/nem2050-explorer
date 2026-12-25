@@ -98,7 +98,7 @@ out.lines = b.LINES;
   const day = async (name, a) => { asked.push([name, a.region, a.date || a.from, a.start || a.detail, a.end || a.to]); if (name === "day_on_the_grid") return { structuredContent: { answer: { intervals: [{ interval_ending: "04:05", price: 1, demand: 5, coal: 300, wind: 100, rooftop: 50 }, { interval_ending: "04:10", price: 1, demand: 5, coal: 310, wind: 90, rooftop: null }] } } };
     return { structuredContent: { answer: { rows: ["2026-01", "2026-02", "2026-03"].map((period) => ({ period, region: "Queensland", average: 80, energy_mwh: { coal: 3e6, solar: 1e6, rooftop: null } })), next_page: null } } }; };
   const at = Date.parse("2026-12-25T10:00:00Z"), go = (a) => c.drawChart(a, day, at);
-  out.charts = { nem: await go({ what: "generation", regions: ["nem"], period: "trading_day" }), months: await go({ what: "generation", regions: ["qld"], from: "2026-01-01", to: "2026-03-31" }), two: await go({ what: "price", regions: ["nsw", "qld"], period: "trading_day" }) };
+  out.charts = { nem: await go({ what: "generation", regions: ["nem"], period: "trading_day" }), months: await go({ what: "generation", regions: ["qld"], from: "2026-01-01", to: "2026-03-31" }), part: await c.drawChart({ what: "generation", regions: ["qld"], from: "2026-01-01", to: "2026-03-20" }, day, Date.parse("2026-03-20T10:00:00Z")), two: await go({ what: "price", regions: ["nsw", "qld"], period: "trading_day" }) };
   out.chartErrors = [await go({ what: "generation", regions: ["nsw", "qld"] }), await go({ what: "price", regions: ["nem"] }), await go({ what: "bids", regions: ["nsw"] }), await go({ what: "price", regions: ["nsw"], from: "yesterday" })].map((x) => !!x.error);
   out.chartAsked = asked.slice(0, 5);
 }
@@ -266,6 +266,7 @@ class Bot(unittest.TestCase):
         self.assertIn("Market day of 25 December 2026", c["nem"]["chart"]["svg"])
         self.assertEqual(self.out["chartAsked"][0], ["day_on_the_grid", "nsw", "2026-12-25", "04:00", "20:00"])
         self.assertIn("January 2026 to March 2026, by month", c["months"]["answer"]["shows"])
+        self.assertIn("to March 2026 so far, by month", c["part"]["answer"]["shows"], "a month that isn't finished says so")
         self.assertIn("No rooftop solar estimate", c["months"]["answer"]["shows"])
         self.assertIn("TWh", c["months"]["chart"]["svg"])
         self.assertEqual([r["region"] for r in c["two"]["answer"]["regions"]], ["New South Wales", "Queensland"])
