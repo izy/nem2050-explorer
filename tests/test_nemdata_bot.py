@@ -184,7 +184,7 @@ out.refused = [b.checkReply(lack, [], "who set qld's price in the last hour?", a
 const five = ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"], ei = async (n, a) => ({ structuredContent: { answer: n === "emissions" ? { rows: five.map((region) => ({ region, tonnes: { coal: 900, gas: 50, other: 0 }, sent_out_mwh: 1450 })) }
   : n === "fuel_mix" ? { rows: five.map((region) => ({ region, energy_mwh: { coal: 1000, gas: 100, hydro: 100, wind: 200, solar: 160, battery: 50, other: 0 } })) }
   : { intervals: [{ interval_ending: "06:00", price: 5, demand: 1000, coal: 500, gas: 0, hydro: 0, wind: 550, solar: 0, battery: 70, other: 0 }] } } });
-out.intensity = [(await b.rightNow({ emissions: true }, ei, Date.parse("2026-12-25T20:02:00Z"))).answer, (await b.rightNow({ region: "nsw", emissions: true }, async (n, a) => (n === "day_on_the_grid" ? ei(n, a) : { structuredContent: { error: "none" } }), Date.parse("2026-12-25T20:02:00Z"))).answer];
+out.intensity = [(await b.rightNow({}, ei, Date.parse("2026-12-25T20:02:00Z"))).answer, (await b.rightNow({ region: "nsw" }, async (n, a) => (n === "day_on_the_grid" ? ei(n, a) : { structuredContent: { error: "none" } }), Date.parse("2026-12-25T20:02:00Z"))).answer];
 // Not a reply at all; one about something else; a financial year; and the newest interval with no fuels yet.
 const off = say("verdict", { correct: false, answers: "no", wrong_words: "", should_be: "", problem: "It gives South Australia's demand, not Queensland's price." });
 out.offTopic = await run([reply("South Australia's demand was 1,234 MW.", [], "answer")], [off]);
