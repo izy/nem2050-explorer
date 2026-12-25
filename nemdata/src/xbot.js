@@ -237,7 +237,7 @@ export async function xbot(env, ctx, now = Date.now()) {
     if (r.chart) await db.prepare("UPDATE xbot_posts SET chart = ?2 WHERE id = ?1").bind(row.id, r.chart.svg).run();
     if (nothing) continue;
     if (auto && r.text) { const s = await send(env, row.id, r.text, now); if (!s.ok) await fault(env, "sending", "a reply didn't go", s.why, now); }
-    else if (!all) waiting.push(`@${row.username}: ${bare(row.question)}\n${r.text ? `Draft: ${r.text}${r.chart ? " (with a chart)" : ""}` : "No reply it trusts: you can write one."}`);
+    else if (!all) waiting.push(`@${row.username}: ${bare(row.question)}\n${r.text ? `Draft: ${r.text}${r.chart ? " (with a picture)" : ""}` : "No reply it trusts: you can write one."}`);
   }
   if (waiting.length) await mail(env, "drafts", 600e3, `@${ACCOUNT}: ${waiting.length === 1 ? "a reply is" : `${waiting.length} replies are`} waiting for you`, waiting.join("\n\n"), now);
   return "ran";
@@ -268,7 +268,7 @@ async function page(env, now, said) {
 <div class="row">${paused ? form("resume", "Start again") : form("pause", "Pause", { cls: "quiet" })}${mode === "auto" ? form("approve", "Wait for me again") : form("auto", "Reply by itself", { cls: "quiet" })}<a class="button quiet" href="${X_PATH}/connect">Connect again</a></div>`;
   const cards = drafts.map((r) => `<section><p class="who">${link(r)} · ${ago(r.at, now)}</p>${r.context ? `<p class="context">Answering: ${esc(r.context)}</p>` : ""}<p class="q">${esc(bare(r.question))}</p>
 ${r.status === "draft" && r.why && /HTTP|no answer/.test(r.why) ? `<p class="bad">It didn't go: ${esc(r.why)}</p>` : r.status === "unsure" ? `<p class="bad">${esc(r.why)}</p>` : r.status === "failed" ? `<p class="bad">No reply it trusts (${esc(r.why)}). Write one or skip it.</p>` : ""}
-${r.chart ? `<img src="${X_PATH}/chart?id=${esc(r.id)}" alt="The chart that goes with it">` : ""}<div class="row">${r.status === "unsure" ? "" : form("send", "Send", { id: r.id, inner: `<textarea name="text" rows="5" maxlength="400" aria-label="Reply">${esc(r.reply || "")}</textarea>` })}${form("skip", r.status === "unsure" ? "Done" : "Skip", { id: r.id, cls: "quiet" })}</div></section>`).join("");
+${r.chart ? `<img src="${X_PATH}/chart?id=${esc(r.id)}" alt="The picture that goes with it">` : ""}<div class="row">${r.status === "unsure" ? "" : form("send", "Send", { id: r.id, inner: `<textarea name="text" rows="5" maxlength="400" aria-label="Reply">${esc(r.reply || "")}</textarea>` })}${form("skip", r.status === "unsure" ? "Done" : "Skip", { id: r.id, cls: "quiet" })}</div></section>`).join("");
   const some = await names(db);
   const people = mode === "auto" || !connected ? "" : `<h2>Answered by itself</h2>${some.length ? `<div class="row">${some.map((n) => form("ask", `@${esc(n)} ✕`, { cls: "quiet", inner: `<input type="hidden" name="who" value="${esc(n)}">` })).join("")}</div>` : '<p class="muted">Nobody: every reply waits for you.</p>'}
 <div class="row">${form("always", "Add", { inner: '<input name="who" placeholder="@someone" autocapitalize="none" autocorrect="off" aria-label="X username" required> ' })}</div>`;

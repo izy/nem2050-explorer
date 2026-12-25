@@ -34,7 +34,7 @@ export const GROUPS = ["none", "year", "financial_year", "quarter", "season", "m
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, regionList, r1, r2, r3, addDays, daysBetween, isDay, isMonth, lastOfMonth, nemToday, unitsFor } = kit;
+  const { tool, inside, CHECK, AskError, read, REGIONS, SITE_URL, regionList, r1, r2, r3, addDays, daysBetween, isDay, isMonth, lastOfMonth, nemToday, unitsFor } = kit;
   const clockNow = (now) => ({ date: nemToday(now) });
   const wrong = (m) => { throw new AskError(m); };
   const said = (r) => (r === "nem" ? "the NEM" : REGIONS[r]);
@@ -298,7 +298,7 @@ export default function add(kit) {
   const short = (label, a, b) => { const k = Object.keys(LABEL).find((x) => ["year", "financial_year", "quarter", "season", "month"].includes(x) && LABEL[x](a) === label); return !k || (LABEL[k](addDays(a, -1)) !== label && LABEL[k](addDays(b, 1)) !== label); };
   const hourSaid = (h) => `${String(h).padStart(2, "0")}:00-${String(h + 1).padStart(2, "0")}:00`;
 
-  async function run(env, args, seen) {
+  async function run(env, args, seen, pairs = false) {
     const now = clockNow((seen && seen.now) || Date.now()), q = asked(args, now), by = args.group_by || "none", st = store(env, seen, q, now);
     const { N, days } = st, dates = Array.from({ length: days }, (_, d) => addDays(q.first, d));
     const stamp = (i) => { const d = dates[Math.floor(i / PER)], t = (i % PER + 1) * 5; return `${d} ${clockOf(t)}`; };   // an interval is named by its end
@@ -336,6 +336,23 @@ export default function add(kit) {
       return masks.get(row);
     };
 
+    if (pairs) {   // for a scatter chart: two measures side by side, for each 5 minutes, hour or day that is kept
+      const size = { none: 1, each_hour: 12, day: PER }[by], place = q.regs[0];
+      if (q.measures.length !== 2 || q.regs.length !== 1) wrong("Give two measures, separated by a comma, and one state: the first goes along the bottom, the second up the side.");
+      if (!size) wrong("group_by is each_hour or day, for a dot each; leave it out for a dot each 5 minutes.");
+      if (q.measures.some((t) => t.measure === "at_limit")) wrong("at_limit is yes or no, so it can't be drawn that way: use flow.");
+      q.measures.forEach((t) => priced(t, place));
+      const { on } = await maskOf(place), two = await Promise.all(q.measures.map((t) => st.get(t, place))), xs = [], ys = [];
+      for (let a = 0; a < N; a += size) {
+        let n = 0; const x = [0, 0], u = [0, 0];
+        for (let i = a; i < a + size; i++) if (on[i] && q.hours.some((h) => !h || h.inside(i % PER)) && two.every((s) => !Number.isNaN(s.v[i]))) { n++; two.forEach((s, k) => { x[k] += s.top ? s.top[i] : s.v[i]; u[k] += s.top ? s.under[i] : 1; }); }
+        if (n) { const v = two.map((s, k) => ((s.kind === "share" ? 100 : 1) * x[k]) / u[k]); xs.push(v[0]); ys.push(v[1]); }
+      }
+      if (!xs.length) wrong("Nothing on hand for that place and time, with both figures.");
+      return { answer: { from: q.start ? `${dates[0]} ${clockOf(q.start * 5)}` : dates[0], to: q.end < PER ? `${q.last} ${clockOf(q.end * 5)}` : q.last === now.date ? `${q.last} (so far)` : q.last, ...(q.when.length ? { counted_only_when: q.when.map(fullCondition) } : {}), ...(q.dayWhen.length ? { counted_only_days_when: q.dayWhen.map(fullCondition) } : {}),
+        ...(which !== "all" ? { days_counted: which } : {}), ...(q.hours[0] ? { hours_of_day: q.hours.map((h) => h.said).join(", ") } : {}), a_point_for_each: { 1: "5 minutes", 12: "hour", [PER]: "day" }[size],
+        of: q.measures.map((t, k) => { const s = two[k]; return { measure: t.measure, kind: s.kind, ...(s.region ? { region: s.region } : {}), ...(s.station ? { station: s.station, units: s.units } : {}), ...(s.link ? { interconnector: s.link, towards: s.towards } : {}), ...(s.less ? { less: s.less } : {}), ...(s.of ? { share_of: s.of } : {}) }; }), xs, ys } };
+    }
     // Energy was paid the average of each half hour's six prices until 1 October 2021, and each 5-minute price since.
     const settledFrom = (v) => {
       const end = Math.min(N, daysBetween(q.first, FIVE_MINUTE_SETTLEMENT) * PER);
@@ -461,6 +478,7 @@ export default function add(kit) {
     longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", output: "a unit's or station's measured output, read at the start of each 5 minutes; a battery's is below zero while it charges (sold and charged count each way by itself)", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other",
   };
 
+  inside("interval_pairs", "interval_stats", (env, args, seen) => run(env, args, seen, true));
   tool("interval_stats", "Averages, totals and counts over any hours and days",
     "Works out averages, totals, highs, lows, counts and shares from every 5-minute interval, so no rows need adding up. Use it when a question picks out hours of the day (evening, midday, overnight), "
     + "weekdays or weekends, or only the times something else was true (price below zero, coal above 70% of generation, wind < 10% of demand, QNI flowing north; how many separate times, and for how long), and for averages by hour, month, quarter, season or year, "
@@ -489,5 +507,5 @@ export default function add(kit) {
       compare_with: { type: "string", description: "Optional: also give the correlation with this, such as wind vic." },
       sort: { type: "string", enum: ["highest", "lowest"], description: "Optional: rows in order of their average, highest or lowest first." },
       limit: { type: "integer", description: "Optional: only the first this many rows." } },
-    ["measure", "from"], run);
+    ["measure", "from"], (env, args, seen) => run(env, args, seen));
 }

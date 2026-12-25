@@ -2976,7 +2976,11 @@ export function onlyPresent(defs, answer) {
 }
 
 // ---- the tools in files of their own (src/more/) ----
-addTools({ tool, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION_IDS, REGION_ARG, DETAIL_ARG, FUELS, NUM, TIME, SITE_URL, SHARED_DEFS, PAGE_DEFS, TO_THE_CENT,
+// What only this Worker's own code may ask, for a picture (src/botstats.js): not one of the server's tools, so never listed or
+// answered at /mcp. It takes the arguments of the tool it's like.
+const INSIDE = {};
+const inside = (name, like, run) => { INSIDE[name] = { like, run }; };
+addTools({ tool, inside, CHECK, AskError, read, shared, remembered, REGIONS, RID, REGION_IDS, REGION_ARG, DETAIL_ARG, FUELS, NUM, TIME, SITE_URL, SHARED_DEFS, PAGE_DEFS, TO_THE_CENT,
   region, regionList, linkNamed, linkChoices, linkList, LINK_LABELS, clock, hourly, checkPage, r1, r2, r3, sum, sumOrNull, nemNow, nemToday, addDays, daysBetween, isDay, isMonth,
   lastOfMonth, nextMonth, monthsFrom, daysIn, dayList, dayOrMonth, ending, lastWith, newestDay, periodDays, yearlyRows, dayRows, unitsFor, fuelDetails, withDetail, setBy, setterKinds,
   priceUnits, rollPrices, runAt, unitOffers, stepOf, settledPrices, overInterval, isRebuilt, beingRebuilt, REBUILT_NOTE, REBID_KINDS, tradingEnd, FUEL_KEYS, KIND_KEYS,
@@ -3076,7 +3080,19 @@ async function callTool(env, name, args, now, ctx, note = {}) {
 }
 
 // A tool run from inside this Worker (src/bot.js): the same answer the MCP server gives.
-export const runTool = (env, name, args, now, ctx) => callTool(env, name, args, now, ctx, {});
+export const runTool = (env, name, args, now, ctx) => (INSIDE[name] ? runInside(env, name, args || {}, now, ctx) : callTool(env, name, args, now, ctx, {}));
+async function runInside(env, name, args, now, ctx) {
+  const { like, run } = INSIDE[name], seen = Object.assign([], { t: { metadata: 0, storage: 0 }, ctx, now, first: new Set() });
+  try {
+    checkArguments(TOOL_BY_NAME[like], args);
+    if (CHECK[like]) CHECK[like](args);
+    seen.gen = await generation(env, now);
+    return { structuredContent: await run(env, args, seen) };
+  } catch (e) {
+    if (!(e instanceof AskError)) throw e;
+    return { structuredContent: { error: e.message } };
+  }
+}
 
 function settle(timing) {
   timing.metadata = waited(timing.spans || [], "metadata");

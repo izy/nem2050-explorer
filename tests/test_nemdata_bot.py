@@ -94,6 +94,15 @@ out.lines = b.LINES;
     call: async (name, a) => ({ structuredContent: { answer: { intervals: [["00:05", 50], ["00:10", 60], ["00:15", -20], ["00:30", 90]].map(([interval_ending, price]) => ({ interval_ending, price, demand: 6000, coal: 100 })) } } }) });
   out.chart = { ok: r.ok, text: r.text, svg: r.chart.svg, trace: JSON.stringify(r.trace), read: read[0] };
 }
+{ // A table: filled from the tool's own answer, attached, and the reply's figures still looked up in the data. A picture drawn later takes its place.
+  const table = say("draw_table", { tool: "prices", inputs: { region: "all", from: "2026-12" } }), other = say("draw_table", { tool: "chart_stats", inputs: {} }), rows = [["Queensland", 107.97], ["Victoria", 53.64]].map(([region, average]) => ({ region, period: "2026-12", average }));
+  const go = async (steps) => { let n = 0; const read = [], told = []; const r = await b.answerQuestion("@NEMdata table of prices in qld and vic", { now, tools, model: "anthropic/claude-haiku-5.5",
+    ai: async (m, offered) => { if (offered[0].function.name === "verdict") { read.push(m[0].content); return yes; } told.push(m[m.length - 1].content); return steps[Math.min(n++, steps.length - 1)]; },
+    call: async (name) => ({ structuredContent: { answer: name === "prices" ? { from: "2026-12-01", to: "2026-12-24", rows_by: "month", rows } : { intervals: [["00:05", 50], ["00:10", 60]].map(([interval_ending, price]) => ({ interval_ending, price, demand: 6000 })) }, definitions: { average: "the plain average" } } }) }); return { r, read, told }; };
+  const good = reply("Queensland averaged $108/MWh.", [f("$108", 107.97, "average")]), bad = reply("Queensland averaged $111/MWh.", [f("$111", 111, "average")]);
+  const one = await go([table, bad, good]), two = await go([table, drawing, good]);
+  out.table = { ok: one.r.ok, svg: one.r.chart.svg, read: one.read[0], told: one.told[1], refused: one.told[2], reads: one.read.length, later: two.r.chart.svg.includes("wholesale price"), results: two.r.results.map((x) => x.answer.table || x.answer.chart), laterRead: two.read[0], other: (await go([other, good])).told[1], defs: one.r.results[0].definitions };
+}
 { const c = await import(process.argv[1].replace("bot.js", "botchart.js")); const asked = [];
   const day = async (name, a) => { asked.push([name, a.region, a.date || a.from, a.start || a.detail, a.end || a.to]); if (name === "day_on_the_grid") return { structuredContent: { answer: { intervals: [{ interval_ending: "04:05", price: 1, demand: 5, coal: 300, wind: 100, rooftop: 50 }, { interval_ending: "04:10", price: 1, demand: 5, coal: 310, wind: 90, rooftop: null }] } } };
     return { structuredContent: { answer: { rows: ["2026-01", "2026-02", "2026-03"].map((period) => ({ period, region: "Queensland", average: 80, energy_mwh: { coal: 3e6, solar: 1e6, rooftop: null } })), next_page: null } } }; };
@@ -347,6 +356,20 @@ class Bot(unittest.TestCase):
         self.assertEqual(c["svg"].split('<path d="')[1].split('"')[0].count("M"), 2, "a gap in the data is a gap in the line")
         self.assertNotIn("<svg", c["trace"], "the model isn't given the drawing")
         self.assertIn("attached to the reply", c["read"])
+
+    def test_a_table_goes_with_the_reply(self):
+        t = self.out["table"]
+        self.assertTrue(t["ok"])
+        self.assertTrue(">$107.97<" in t["svg"] or ">$108<" in t["svg"])
+        self.assertIn("A table was drawn from the data and is attached to the reply", t["read"])
+        self.assertEqual((t["reads"], "isn't in the tools' answers" in t["refused"]), (1, True), "a figure in the text that isn't in the data never gets as far as the second reading")
+        self.assertIn('"average":107.97', t["told"])
+        self.assertNotIn("<svg", t["told"])
+        self.assertEqual(t["defs"], {"average": "the plain average"})
+        self.assertTrue(t["later"], "one picture goes: the last")
+        self.assertEqual(t["results"], ["drawn, but a later picture took its place", "drawn, and attached to the reply"])
+        self.assertIn("A chart was drawn", t["laterRead"])
+        self.assertIn("Give tool as one of your tools", t["other"])
 
     def test_what_charts_draw(self):
         c = self.out["charts"]

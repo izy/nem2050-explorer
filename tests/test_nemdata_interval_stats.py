@@ -64,6 +64,14 @@ out.weigh = [(await ask({ measure: "price", region: "qld", from: "2026-12", weig
 out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
 const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
 out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
+// A scatter's dots: two measures side by side for each hour, day or 5 minutes kept, from a source of its own that the MCP server doesn't offer.
+const dots = async (inputs) => { const r = await chartStats({ kind: "scatter", inputs: { region: "nsw", from: "2026-12-01", to: "2026-12-10", ...inputs } }, call); return r.error ? { error: r.error } : { n: r.answer.dots, corr: r.answer.correlation, shows: r.answer.shows, quarters: r.answer.quarters, high: r.answer.highest_price }; };
+out.scatter = { hours: await dots({ measure: "wind, price", group_by: "each_hour", hours: "12:00-14:00, 17:00-20:00" }), days: await dots({ measure: "wind share, price", group_by: "day", to: "2026-12-24" }), all: await dots({ measure: "wind, price" }), when: await dots({ measure: "wind, price", group_by: "each_hour", only_when: "price < 0", days: "weekdays" }),
+  bad: [(await dots({ measure: "price" })).error, (await dots({ measure: "wind, price", region: "nsw, qld" })).error, (await dots({ measure: "wind, price", group_by: "month" })).error, (await dots({ measure: "wind, price", colour: "red" })).error] };
+const { toolList } = await import(process.argv[1]); out.offered = toolList().some((t) => t.name === "interval_pairs");
+const two = await chartStats({ kind: "lines", inputs: { measure: "price, demand", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "hour" } }, call), three = await chartStats({ kind: "bars", inputs: { measure: "price, demand, coal share", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call);
+out.two = { svg: two.chart.svg, plotted: two.answer.plotted, shows: two.answer.shows }; out.three = three.error;
+const { drawTable } = await import(process.argv[1].replace("mcp.js", "bottable.js")), t = await drawTable({ tool: "interval_stats", inputs: { measure: "price, demand", region: "all", from: "2026-12-01", to: "2026-12-04", hours: "17:00-20:00" }, columns: ["highest_price", "average_mw"] }, call); out.table = { svg: t.chart.svg, rows: t.answer.rows.slice(0, 2) };
 console.log(JSON.stringify(out));
 """
 
@@ -157,8 +165,32 @@ class IntervalStats(unittest.TestCase):
     def test_a_chart_of_it(self):
         c = self.out["chart"]
         self.assertEqual((c["bars"], c["rows"]), (1 + 8 + 2, 8), "the background, a bar a day for each state, and the key")
-        self.assertTrue(c["alt"].startswith("Prices b. 1 December 2026 to 4 December 2026"), c["alt"])
+        self.assertTrue(c["alt"].startswith("Prices b. 1 to 4 December 2026"), c["alt"])
         self.assertIn("no vibes", c["bad"])
+
+    def test_a_scatter_of_two_measures(self):
+        s = self.out["scatter"]
+        self.assertEqual((s["hours"]["n"], s["hours"]["corr"], s["hours"]["high"]), (50, -1, 109), "2 + 3 hours a day for 10 days; no wind in the dear evenings, and wind at midday")
+        self.assertEqual((s["days"]["n"], s["all"]["n"]), (24, 2880))
+        self.assertIn("The bigger the dot, the more 5-minute intervals", s["all"]["shows"])
+        self.assertEqual(s["when"]["n"], 16, "2 hours below zero on each of 8 weekdays")
+        self.assertIn("Only when price below $0", s["when"]["shows"])
+        for said, words in zip(s["bad"], ("Give two measures", "one state", "each_hour or day", "Unknown argument")):
+            self.assertIn(words, said)
+        self.assertFalse(self.out["offered"], "for this Worker's own pictures: not a tool of the MCP server")
+
+    def test_two_units_are_two_charts_and_never_two_scales(self):
+        t = self.out["two"]
+        self.assertTrue("Price, $/MWh" in t["svg"] and "Demand, MW" in t["svg"])
+        self.assertEqual(t["plotted"], "average_price, average_mw")
+        self.assertIn("one above the other", t["shows"])
+        self.assertIn("3 different units", self.out["three"])
+
+    def test_a_table_of_it(self):
+        svg = self.out["table"]["svg"]
+        for words in (">New South Wales<", ">Highest price<", ">Average demand<", ">$103<", ">1,000<", ">$503<", ">5,000<"):
+            self.assertIn(words, svg)
+        self.assertEqual(self.out["table"]["rows"][0]["highest_price"], 103)
 
 
 if __name__ == "__main__":
