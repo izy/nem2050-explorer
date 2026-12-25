@@ -167,7 +167,7 @@ export async function drawChart(args, call, now) {
     const { rows } = await coarse(call, what === "price" ? "prices" : "fuel_mix", { from, to, detail, region: regions.includes("nem") ? "all" : regions.join(",") });
     const wanted = regions.map((r) => REGIONS[r]), of = (r) => rows.filter((x) => x.region === r), keys = [...new Set(rows.filter((x) => wanted.includes(x.region)).map((x) => x.period))].sort();
     if (!keys.length) return { error: "Nothing on hand for those dates." };
-    const said = `${monthly ? `${MONTHS[Number(keys[0].slice(5, 7)) - 1]} ${keys[0].slice(0, 4)} to ${MONTHS[Number(keys[keys.length - 1].slice(5, 7)) - 1]} ${keys[keys.length - 1].slice(0, 4)}, by month` : `${words(keys[0])} to ${words(keys[keys.length - 1])}, by day`}`;
+    const said = `${monthly ? `${MONTHS[Number(keys[0].slice(5, 7)) - 1]} ${keys[0].slice(0, 4)} to ${MONTHS[Number(keys[keys.length - 1].slice(5, 7)) - 1]} ${keys[keys.length - 1].slice(0, 4)}${keys[keys.length - 1] === iso(nem).slice(0, 7) ? " so far" : ""}, by month` : `${words(keys[0])} to ${words(keys[keys.length - 1])}, by day`}`;
     if (what === "generation") {
       const at = new Map(of(wanted[0]).map((x) => [x.period, x.energy_mwh])), list = keys.map((key) => ({ key, v: at.get(key) || {} }));
       const noRoof = list.filter((r) => r.v.rooftop == null).length, note = noRoof === list.length ? ". No rooftop solar estimate for these dates" : noRoof ? ". Rooftop solar only where AEMO has an estimate" : "";
