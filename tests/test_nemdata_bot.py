@@ -152,6 +152,11 @@ for (const [model, say1] of Object.entries(makers)) {
   out.whole[model] = { status: r.status, body: await r.json(), inputs };
 }
 out.spent = [...spent];
+// What a number check alone lets through: whose figure it is, which year's month, and a day that isn't over.
+const wide = [{ answer: { whole_period: [{ region: "Queensland", period: "2026-06", average: 87.4 }], today_so_far: [{ region: "Queensland", average_price: 20.5 }], units: [{ region: "NSW", station: "Eraring", mw: 1044 }] } }], at26 = b.nemNow(Date.parse("2026-12-25T14:00:00Z"));
+const gap = (text, value, field, q = "price?") => b.checkReply({ text, figures: [{ shown: String(value), value, field }] }, wide, q, at26);
+out.gap = { nem: gap("The NEM averaged $87.40/MWh in June 2026.", 87.4, "average"), month: gap("Queensland averaged $87.40/MWh in August.", 87.4, "average"), so: gap("Queensland averaged $20.50/MWh.", 20.5, "average_price"),
+  fine: [gap("Queensland averaged $87.40/MWh in June.", 87.4, "average"), gap("Queensland has averaged $20.50/MWh so far today.", 20.5, "average_price"), gap("Eraring made 1,044 MW, the most in the NEM.", 1044, "mw"), gap("Of the NEM's states, Queensland averaged $87.40/MWh in June 2026.", 87.4, "average")] };
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -172,6 +177,13 @@ class Bot(unittest.TestCase):
                              capture_output=True, text=True, timeout=120)
         assert run.returncode == 0, run.stderr[-3000:]
         cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_true_numbers_said_of_the_wrong_thing(self):
+        g = self.out["gap"]
+        self.assertIn("not the whole NEM's", g["nem"][0])
+        self.assertIn('"August" isn\'t in the data', g["month"][0])
+        self.assertIn("isn't over", g["so"][0])
+        self.assertEqual(g["fine"], [[], [], [], []])
 
     def test_marks_are_given_on_the_development_site_only(self):
         m = self.out["mark"]
@@ -197,7 +209,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 11000, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 13500, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")

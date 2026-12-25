@@ -2,24 +2,24 @@
 // server's own tools and draws them, so no number on a chart ever comes from the model. Colours and stacking order are
 // the site's (public/assets/daychart.js, prices.js). SVG here; src/botpng.js makes the picture.
 
-const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria", nem: "the NEM" };
-const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"],
+export const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria", nem: "the NEM" };
+export const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"],
   ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"]];
-const LINES = { nsw: "#7fa6e3", qld: "#e05c8a", sa: "#eea23a", tas: "#6dd3bd", vic: "#b79cf2", nem: "#f4f5f6" };
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAY = 864e5, W = 1200, H = 675, BOX = { l: 104, r: 36, t: 136, b: 142 };
+export const LINES = { nsw: "#7fa6e3", qld: "#e05c8a", sa: "#eea23a", tas: "#6dd3bd", vic: "#b79cf2", nem: "#f4f5f6" };
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const DAY = 864e5, W = 1200, H = 675, BOX = { l: 104, r: 36, t: 136, b: 142 };
 
 const ms = (date) => Date.parse(`${date}T00:00:00Z`);
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const words = (date) => { const [y, m, d] = date.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-const clock = (min) => { const h = Math.floor(min / 60) % 24, m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`; };
+export const clock = (min) => { const h = Math.floor(min / 60) % 24, m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`; };
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const f1 = (v) => (Math.round(v * 10) / 10).toString();
-const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
+export const f1 = (v) => (Math.round(v * 10) / 10).toString();
+export const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 export const CHART_TOOL = { type: "function", function: { name: "draw_chart",
   description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, for one region or the NEM), price or demand (a line for each region). "
-    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows.",
+    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats.",
   parameters: { type: "object", required: ["what", "regions"], properties: {
     what: { type: "string", enum: ["generation", "price", "demand"] },
     regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for price or demand. nem is all five added up (not for price)." },
@@ -56,7 +56,7 @@ async function coarse(call, tool, args) {
 }
 
 // ---- Drawing ----
-function ticks(lo, hi, n = 5) {
+export function ticks(lo, hi, n = 5) {
   const raw = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw * 0.999);
   const out = [];
   for (let v = Math.floor(lo / step + 1e-9) * step; ; v += step) { out.push(round(v, 6)); if (v >= hi - 1e-9) break; }
@@ -65,7 +65,7 @@ function ticks(lo, hi, n = 5) {
 const T = (x, y, size, text, { fill = "#e8eaed", anchor = "start", weight = 400 } = {}) => `<text x="${f1(x)}" y="${f1(y)}" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(text)}</text>`;
 const shown = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") : String(round(v)));
 
-function frame({ title, sub, unit, ys, y, xs, key, marks, dollars }) {
+export function frame({ title, sub, unit, ys, y, xs, key, marks, dollars }) {
   const right = W - BOX.r, grid = ys.map((v) => `<line x1="${BOX.l}" x2="${right}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="${v === 0 ? "#7d858b" : "#2b3034"}" stroke-width="${v === 0 ? 2 : 1.5}"/>${T(BOX.l - 12, y(v) + 7, 20, dollars ? `${v < 0 ? "\u2212" : ""}$${shown(Math.abs(v))}` : shown(v).replace("-", "\u2212"), { fill: "#b4bbc0", anchor: "end" })}`).join("");
   const under = xs.map(([x, label, anchor]) => T(x, H - BOX.b + 32, 20, label, { fill: "#b4bbc0", anchor: anchor || "middle" })).join("");
   // The key, spread over one line, or two if it's long.
