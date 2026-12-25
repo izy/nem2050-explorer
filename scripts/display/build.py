@@ -139,6 +139,7 @@ SITE_KEYS = re.compile(r"^(?:generation\.json"
                        r"|records/(?:nsw|qld|sa|tas|vic)\.json|curtailed/(?:nsw|qld|sa|tas|vic)/\d{4}(?:-\d{2})?\.json|dollars/cpi\.json|weather/(?:nsw|qld|sa|tas|vic)/\d{4}\.json"  # scripts/display/more/
                        r"|forecasts/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json|projects/nem\.json|frequency/(?:nsw|qld|sa|tas|vic)/\d{4}(?:-\d{2})?\.json"
                        r"|units/output/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}-\d{2}\.json|units/output/month/(?:nsw|qld|sa|tas|vic)/\d{4}-\d{2}\.json"
+                       r"|fives/(?:(?:nsw|qld|sa|tas|vic|nem)/[a-z_]{2,20}|link/[a-z0-9][a-z0-9-]{0,40})/\d{4}\.json|fives/unit/[a-z0-9][a-z0-9-]{0,40}/\d{4}-\d{2}\.json"
                        r"|index\.json|status\.json|version\.json)$")
 # The collectors' own files (nemdata/src/collect.js), written by the data site's Worker beside the builds' and served to no
 # one: the data route refuses a name that starts with an underscore.
