@@ -5,6 +5,7 @@ const PER_DAY = 288;
 export const REGION_DAYS_PER_PAGE = 1;   // region-days of 5-minute rows a page holds (about 55 KB with wind and solar)
 export const ROWS_PER_PAGE = 186;        // daily or monthly rows a page holds: a month of days for the five regions and the NEM (about 58 KB)
 const HOUR_FILES = 25;                   // yearly files an average day reads at most
+const FARM_MONTHS = 60;                  // months of one farm's days read at most
 const KINDS = ["wind", "solar"];
 const ESTIMATE = "These are estimates: what AEMO forecast each wind and solar farm could make (or what the farm offered, if less), minus the output AEMO's dispatch asked of it.";
 const NOTE = "Estimates worked out from AEMO's dispatch records. They don't say why output was curtailed: AEMO's records don't separate limits on the network from the farms' own offers.";
@@ -35,6 +36,27 @@ export default function add(kit) {
     return { ...out, ...(short.length ? { days_with_gaps: short } : {}) };
   };
 
+  // One farm, or the farms of a station: a month's file has every farm's days (farms/<month>.json).
+  async function oneFarm(env, args, seen, now) {
+    const { from, to, dates } = await periodDays(env, args, seen, FIRST_DAY), un = String(args.unit || "").trim().toUpperCase(), st = String(args.station || "").trim().toLowerCase();
+    if (!dates.length) throw new AskError(`No figures from ${from} to ${to}: they run from 1 June 2014 to yesterday.`);
+    const months = monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7));
+    if (months.length > FARM_MONTHS) throw new AskError(`Ask for up to ${FARM_MONTHS} months of one farm at a time.`);
+    const docs = (await Promise.all(months.map((m) => read(env, `farms/${m}.json`, seen)))).filter(Boolean), found = new Map();
+    for (const d of docs) for (const [u, f] of Object.entries(d.farms)) if (un ? u === un : String(f.station || "").toLowerCase().includes(st)) found.set(u, { station: f.station, region: REGIONS[f.region], fuel: f.fuel, capacity_mw: f.capacity_mw });
+    const names = [...new Set([...found.values()].map((x) => x.station))];
+    if (!found.size) throw new AskError(`No wind or solar farm "${args.unit || args.station}" in AEMO's dispatch then. Farms AEMO doesn't forecast and dispatch (mostly under 30 MW, or older) have no figures. Use search to find a unit's code.`);
+    if (names.length > 1) throw new AskError(`"${args.station}" matches ${names.length} farms: ${names.slice(0, 12).join("; ")}. Give more of the name, or a unit code.`);
+    const byDay = args.detail === "daily" || args.detail === "5min" && dates.length <= 62, rows = new Map(), whole = [];
+    const put = (list) => { const t = { a: 0, c: 0, b: 0, days: new Set(), short: new Set(), unpriced: false }; for (const x of list) { t.a += x.a; t.c += x.c; if (x.b == null) t.unpriced = true; else t.b += x.b; t.days.add(x.date); if (x.n < PER_DAY) t.short.add(x.date); }
+      return { days: t.days.size, available_mwh: r1(t.a), curtailed_mwh: r1(t.c), curtailed_pct: pct(t.c, t.a), ...(t.unpriced ? {} : { curtailed_while_price_below_0_mwh: r1(t.b), that_share_of_curtailed_pct: pct(t.b, t.c) }), ...(t.short.size ? { days_with_gaps: t.short.size } : {}) }; };
+    for (const d of docs) for (const u of found.keys()) { const f = d.farms[u]; if (f) f.available.forEach((a, i) => { const date = `${d.month}-${String(i + 1).padStart(2, "0")}`; if (a == null || date < dates[0] || date > dates[dates.length - 1]) return; const x = { date, a, c: f.curtailed[i] || 0, b: f.curtailed_below_0[i], n: f.intervals[i] }, k = byDay ? date : d.month; rows.set(k, [...(rows.get(k) || []), x]); whole.push(x); }); }
+    if (!whole.length) throw new AskError(`No figures for ${names[0]} from ${from} to ${to}.`);
+    return { answer: { estimate: ESTIMATE, station: names[0], units: [...found.keys()], region: [...found.values()][0].region, fuel: [...found.values()][0].fuel, from: dates[0], to: dates[dates.length - 1], whole_period: put(whole), rows_by: byDay ? "day" : "month", rows: [...rows].sort().map(([period, list]) => ({ period, ...put(list) })) },
+      definitions: { estimate: "what kind of figure these are", method: METHOD.replace("; added up for the state", ""), available_mwh: "what the farm could have made, MWh", curtailed_mwh: "how much of that was curtailed, MWh", curtailed_pct: "as a percentage of what it could have made", curtailed_while_price_below_0_mwh: "the part curtailed in intervals when its state's price was below $0, when farms often choose to make less. AEMO's records don't say which limit or offer held a farm down, so this is a guide, not the split", that_share_of_curtailed_pct: "that part as a percentage of all that was curtailed", days_with_gaps: "days AEMO's records lack some intervals", days: "days with figures", rows: "a row for each day or month" },
+      page: `${SITE_URL}/record`, note: NOTE };
+  }
+
   CHECK.curtailment = (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); };
 
   tool("curtailment", "Wind and solar output curtailed",
@@ -44,14 +66,17 @@ export default function add(kit) {
     + "the percentage, beside the price, one region-day a page (the first page in full, how many pages there are, and the page to ask for next). "
     + "detail: daily or monthly gives MWh available, MWh curtailed and the percentage for each day or month and region (and the whole NEM when all "
     + "five are asked), with each region's whole period; by_hour gives the average day over the period, hour by hour. Estimates from AEMO's dispatch "
-    + "records of each farm. Rooftop solar isn't in it.",
+    + "records of each farm. Rooftop solar isn't in it. For one farm, give unit or station: its MWh available and curtailed by day or month, and how much of that was while the price was below zero.",
     { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
       from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
       to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
       fuel: { type: "string", enum: ["wind", "solar", "both"], description: "Optional: wind (wind farms), solar (solar farms) or both. Defaults to both." },
       detail: { type: "string", enum: ["5min", "daily", "monthly", "by_hour"], description: "Optional: 5min (the default) for every 5-minute interval, daily or monthly for a row for each day or month, or by_hour for the average day." },
+      unit: { type: "string", description: "Optional: one farm, by AEMO's unit code, for example STOCKYD1. The rows are then by month, or by day with detail: daily." },
+      station: { type: "string", description: "Optional instead of unit: part of a farm's name, for example Stockyard Hill." },
       page: { type: "integer", description: "Optional: the page to give, from 1 (next_page in an answer gives the next). Defaults to 1." } },
-    ["from"], async (env, args, seen) => {
+    ["from"], async (env, args, seen, now) => {
+      if (args.unit || args.station) return oneFarm(env, args, seen, now);
       const regs = regionList(args.region), names = regs.map((r) => REGIONS[r]), page = args.page || 1, detail = args.detail || "5min";
       const kinds = !args.fuel || args.fuel === "both" ? KINDS : [args.fuel];
       const { from, to, newest, dates } = await periodDays(env, args, seen, FIRST_DAY);
