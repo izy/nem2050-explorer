@@ -313,7 +313,7 @@ export function readerMessages(question, text, results, nem, report = false) {
 // ---- The conversation with the model ----
 // What each maker's models take. Workers AI's and OpenAI's take the same messages; Anthropic's have their own shape.
 const LONGEST_OUTPUT = 1600;
-export function request(model, messages, tools) {
+export function modelInput(model, messages, tools) {
   if (model.startsWith("anthropic/")) {
     const turns = [];
     for (const m of messages.filter((x) => x.role !== "system")) {
@@ -452,7 +452,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     const purse = budget("bot-trial", { ...TRY_LIMITS, prices: BOT_MODELS, model: using });
     const ok = await purse.allow(env, now);
     if (!ok.ok) throw new Error("budget");
-    const out = await env.AI.run(using, ...request(using, messages, tools));
+    const out = await env.AI.run(using, ...modelInput(using, messages, tools));
     // Counted at what it costs: the part of the prompt the model has just seen has its own price.
     const u = readUsage(out), p = BOT_MODELS[using];
     await purse.spend(env, now, out && out.usage && { prompt_tokens: reading(u, p) / p.in, completion_tokens: u.completion_tokens });
