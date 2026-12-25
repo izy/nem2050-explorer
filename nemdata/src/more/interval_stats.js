@@ -2,7 +2,7 @@
 // hours, days or conditions, grouped as asked. One tool of the MCP server (see index.js). The sums are done here, exactly, so
 // an AI needn't page through rows and add them up. From the yearly files of scripts/display/more/fives.py; the days those
 // don't have yet come from the day files and the live figures.
-const PER = 288, FIRST = "2010-11-01";
+const PER = 288, FIRST = "2010-11-01", ROOFTOP_FROM = "2016-08-05";
 export const MOST_FILES = 110, MOST_ROWS = 200, MOST_LISTED = 25;
 const FUEL = ["coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"];
 const STORED = ["price", "demand", "net_imports", "charging", ...FUEL, "generation", "emissions", "sent_out", "wind_curtailed", "solar_curtailed"];
@@ -127,25 +127,26 @@ export default function add(kit) {
   function asked(a, now) {
     const given = { ...(a.link ? { link: a.link } : {}), ...(a.towards ? { towards: place(a.towards) || wrong("towards is one of the states.") } : {}), ...(a.unit ? { unit: a.unit } : {}), ...(a.other_region ? { other: place(a.other_region) || wrong("other_region is one of the states.") } : {}) };
     const measures = list(a.measure).map((m) => term(m, given));
-    if (!measures.length || measures.length > 6) wrong("Give one to six measures, separated by commas.");
+    if (!measures.length || measures.length > 8) wrong("Give one to eight measures, separated by commas.");
     const free = measures.some((m) => !m.region && !["flow", "at_limit", "output", "sold", "charged"].includes(m.measure));
     const priced = measures.some((m) => /^price/.test(m.measure) || m.measure === "net_imports");
     const regs = !a.region ? (free ? (priced ? ["nsw", "qld", "sa", "tas", "vic"] : ["nem"]) : [null])
       : [...new Set(list(a.region).flatMap((x) => (place(x) ? [place(x)] : regionList(x))))];
     if (regs.includes("nem") && measures.some((m) => !m.region && m.measure === "net_imports")) wrong("net_imports is for one state.");
-    const top = a.top ? /^(\d{1,4})\s+(highest|lowest)\s+(.+)$/i.exec(String(a.top).trim()) || wrong("top is such as: 20 highest price nsw, or 10 lowest wind nem.") : null;
+    const top = a.top ? /^(\d{1,4})\s+(highest|lowest)\s+(.+)$/i.exec(`${String(a.top).trim()}${/^\d+$/.test(String(a.top).trim()) ? ` highest ${list(a.measure)[0]}` : ""}`) || /^(\d{1,4})\s+(highest|lowest)\s+(.+)$/i.exec(String(a.top).trim()) || wrong("top is such as: 20 highest price nsw, or 10 lowest wind nem.") : null;
     if (top && (Number(top[1]) < 1 || Number(top[1]) > 1000)) wrong("top takes 1 to 1,000.");
     const hours = list(a.hours).map(hoursOf);
     if (hours.length > 6) wrong("Give at most six spans of hours.");
     return { measures, regs, hours: hours.length ? hours : [null], when: split(a.only_when).map((c) => condition(c, given)), dayWhen: split(a.only_days_when).map((c) => dayCondition(c, given)),
       top: top ? { n: Number(top[1]), high: /highest/i.test(top[2]), t: term(top[3], given), said: a.top } : null, weight: a.weighted_by ? term(a.weighted_by, given) : null,
-      match: a.compare_with ? term(a.compare_with, given) : null, ...times(a, now) };
+      match: a.compare_with ? term(a.compare_with, given) : null, change: a.change_over_minutes || 0, ...times(a, now) };
   }
   CHECK.interval_stats = (a) => {
     asked(a, clockNow(Date.now()));
     if (a.daily_hours != null && (a.daily_hours < 0 || a.daily_hours > 12)) wrong("daily_hours is 0 to 12.");
     if (a.at_least_hours_a_day != null && !a.only_when) wrong("at_least_hours_a_day goes with only_when.");
     if (a.limit != null && a.limit < 1) wrong("limit starts at 1.");
+    if (a.change_over_minutes != null && (a.change_over_minutes < 5 || a.change_over_minutes > 1440 || a.change_over_minutes % 5)) wrong("change_over_minutes is 5 to 1440, in fives.");
   };
 
   // ---- the figures, each an array with a value for every interval from the first day asked; NaN where there is none ----
@@ -234,7 +235,12 @@ export default function add(kit) {
       return { out, station: found[0].station, units: found.map((u) => u.duid), region: Object.keys(REGIONS).find((r) => String(found[0].region).toLowerCase().startsWith(r)) };
     });
     // {v} the figure in each interval; a share or an intensity has its two parts too, so groups are added up before dividing.
-    const get = (t, row) => {
+    const get = async (t, row) => {
+      const x = await level(t, row), k = q.change ? q.change / 5 : 0;
+      if (!k) return x;
+      return once(`${JSON.stringify(t)}/${row}/change`, async () => { const v = new Float64Array(N).fill(NaN); for (let i = k; i < N; i++) v[i] = x.v[i] - x.v[i - k]; return { ...x, top: null, under: null, raw: null, kind: x.kind === "price" ? "price_gap" : x.kind === "mw" || x.kind === "flow" ? "change" : x.kind, v }; });
+    };
+    const level = (t, row) => {
       const r = t.region || row;
       return once(JSON.stringify([t.measure, r, t.of, t.link, t.towards, t.unit, t.other]), async () => {
         const map = (f) => { const v = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = f(i); return v; };
@@ -265,11 +271,11 @@ export default function add(kit) {
         const parts = await Promise.all((SUMS[t.measure] || [[t.measure, 1]]).map(async ([s, k]) => [await stored(r, s), k]));
         const v = parts.length === 1 && parts[0][1] === 1 ? parts[0][0] : map((i) => { let x = 0; for (const [a, k] of parts) x += a[i] * k; return x; });
         if (!t.of) return { ...at, kind: t.measure === "price" ? "price" : "mw", v };
-        const under = t.of === "underlying_demand" ? (await get({ measure: "underlying_demand", region: r })).v : await stored(r, t.of);
+        const under = t.of === "underlying_demand" ? (await level({ measure: "underlying_demand", region: r })).v : await stored(r, t.of);
         return { ...at, kind: "share", of: t.of, top: v, under, v: map((i) => (under[i] > 0 ? (100 * v[i]) / under[i] : NaN)) };
       });
     };
-    return { days, N, get, files };
+    return { days, N, get, level, files };
   }
 
   // ---- the answer ----
@@ -290,7 +296,7 @@ export default function add(kit) {
     for (let d = 0; d < days; d++) { const w = weekday(dates[d]), named = NAMED.indexOf(which); if (which === "all" || (named >= 0 ? named === w : (which === "weekdays") === (w < 5))) for (let i = 0; i < PER; i++) if ((d > 0 || i >= q.start) && (d < days - 1 || i < q.end)) base[d * PER + i] = 1; }
 
     async function holds(c, row, i0) {   // which intervals (or days) a condition is met in
-      const [l, r] = await Promise.all([st.get(c.left, row), c.right ? st.get(c.right, row) : null]), op = OPS[c.op];
+      const [l, r] = await Promise.all([st.level(c.left, row), c.right ? st.level(c.right, row) : null]), op = OPS[c.op];
       if (i0 === undefined) { const out = new Uint8Array(N); for (let i = 0; i < N; i++) { const a = l.v[i], b = r ? r.v[i] * (c.times || 1) : c.value; out[i] = Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; } return out; }
       const stat = (x, d) => { let n = 0, s = 0, hi = -Infinity, lo = Infinity; for (let i = 0; i < PER; i++) { if (c.hours && !c.hours.inside(i)) continue; const v = x.v[d * PER + i]; if (Number.isNaN(v)) continue; n++; s += v; if (v > hi) hi = v; if (v < lo) lo = v; } return !n ? NaN : c.stat === "highest" ? hi : c.stat === "lowest" ? lo : c.stat === "spread" ? hi - lo : c.stat === "total" ? s / 12 : s / n; };
       return Uint8Array.from({ length: days }, (_, d) => { const a = stat(l, d), b = r ? stat(r, d) * (c.times || 1) : c.value; return Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; });
@@ -321,7 +327,7 @@ export default function add(kit) {
     for (const row of q.regs) {
       const { on, could, blocks } = await maskOf(row), series = [];
       for (const t of q.measures) series.push([t, await st.get(t, row)]);
-      const weight = q.weight ? await st.get(q.weight, row) : null, match = q.match ? await st.get(q.match, row) : null;
+      const weight = q.weight ? await st.level(q.weight, row) : null, match = q.match ? await st.get(q.match, row) : null;
       for (const [t, s] of series) for (const h of q.hours) {
         const groups = new Map();
         const group = (k) => { let g = groups.get(k); if (!g) groups.set(k, g = { n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0, gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, d0: -1, d1: -1, p0: -1, p1: -1 }); return g; };
@@ -380,6 +386,7 @@ export default function add(kit) {
           else if (p === "intensity") Object.assign(out, { tonnes_per_mwh: r3(g.top / g.under), tonnes: Math.round(g.top / 12), ...ends("tonnes_per_mwh", r3) });
           else if (p === "at_limit") Object.assign(out, { hours_at_limit: r2(g.sum / 12), ...(s.raw ? { [`hours_at_limit_towards_${s.ends[0]}`]: r2(g.pos / 12), [`hours_at_limit_towards_${s.ends[1]}`]: r2(g.neg / 12) } : {}), share_of_time_at_limit_pct: r1((100 * g.sum) / g.n) });
           else if (p === "flow") Object.assign(out, { average_mw: r1(g.sum / g.n), energy_towards_mwh: Math.round(g.pos / 12), energy_away_mwh: Math.round(g.neg / 12), hours_towards: r2(g.up / 12), hours_away: r2(g.down / 12), ...ends("mw", r1) });
+          else if (p === "change") Object.assign(out, { average_change_mw: r1(g.sum / g.n), biggest_rise_mw: r1(g.hi), biggest_rise_to: stamp(g.hiAt), biggest_fall_mw: r1(g.lo), biggest_fall_to: stamp(g.loAt) });
           else Object.assign(out, { average_mw: r1(g.sum / g.n), energy_mwh: r1(g.sum / 12), ...ends("mw", r1) });
           if (weight && g.w) Object.assign(out, { weighted_average: r2(g.ws / g.w), weighted_by: args.weighted_by, ...(p === "price" ? { weighted_as_pct_of_average: r1((100 * g.ws) / g.w / (g.sum / g.n)), value_dollars: Math.round(g.ws / 12) } : {}) });
           if (match && g.m > 2) { const c = (g.m * g.xy - g.x * g.y) / Math.sqrt((g.m * g.xx - g.x * g.x) * (g.m * g.yy - g.y * g.y)); out.correlation = Number.isFinite(c) ? r2(c) : null; out.correlated_with = args.compare_with; }
@@ -400,7 +407,7 @@ export default function add(kit) {
         }
       }
       if (blocks) extras.push({ ...(row ? { region: said(row) } : {}), top: q.top.said, listed: blocks.slice(0, MOST_LISTED).map((b) => ({ interval_ending: stamp(b.a + b.size - 1), value: r2(b.value),
-        ...Object.fromEntries(series.map(([t, s]) => { let n = 0, x = 0, u = 0; for (let i = b.a; i < b.a + b.size; i++) if (on[i] && !Number.isNaN(s.v[i])) { n++; x += s.top ? s.top[i] : s.v[i]; u += s.top ? s.under[i] : 1; } return [`${t.measure}${s.kind === "mw" || s.kind === "flow" ? "_mw" : s.kind === "share" ? "_share_pct" : ""}`, n ? r2(((s.kind === "share" ? 100 : 1) * x) / u) : null]; })) })) });
+        ...Object.fromEntries(series.map(([t, s]) => { let n = 0, x = 0, u = 0; for (let i = b.a; i < b.a + b.size; i++) if (on[i] && !Number.isNaN(s.v[i])) { n++; x += s.top ? s.top[i] : s.v[i]; u += s.top ? s.under[i] : 1; } return [`${t.measure}${["mw", "flow", "change"].includes(s.kind) ? (s.kind === "change" ? "_change_mw" : "_mw") : s.kind === "share" ? "_share_pct" : ""}`, n ? r2(((s.kind === "share" ? 100 : 1) * x) / u) : null]; })) })) });
     }
     let out = rows;
     if (args.sort) out = [...rows].filter((x) => x.v !== null).sort((a, b) => (args.sort === "highest" ? b.v - a.v : a.v - b.v));
@@ -411,7 +418,7 @@ export default function add(kit) {
     const runs = extras.filter((x) => x.longest_run_hours !== undefined), tops = extras.filter((x) => x.top);
     return {
       answer: { from: `${dates[0]}${q.start ? ` ${clockOf(q.start * 5)}` : ""}`, to: q.last === now.date ? `${q.last} (so far)` : q.last, ...(q.when.length ? { counted_only_when: q.when.map(fullCondition) } : {}), ...(q.dayWhen.length ? { counted_only_days_when: q.dayWhen.map(fullCondition) } : {}),
-        ...(which !== "all" ? { days_counted: which } : {}), group_by: by, rows: out.map((x) => x.r), ...(total > out.length ? { rows_in_all: total } : {}), ...(whole.length ? { whole_period: whole } : {}), ...(runs.length ? { longest_runs: runs } : {}), ...(tops.length ? { top: tops } : {}) },
+        ...(which !== "all" ? { days_counted: which } : {}), ...(q.change ? { figures_are: `the change over ${q.change} minutes` } : {}), ...(q.first < ROOFTOP_FROM && q.measures.some((t) => t.of === "generation" || t.measure === "generation") ? { note_on_rooftop: `AEMO's rooftop solar estimates begin on 5 August 2016: before then generation, and shares of it, leave rooftop solar out.` } : {}), group_by: by, rows: out.map((x) => x.r), ...(total > out.length ? { rows_in_all: total } : {}), ...(whole.length ? { whole_period: whole } : {}), ...(runs.length ? { longest_runs: runs } : {}), ...(tops.length ? { top: tops } : {}) },
       definitions: DEFS, page: `${SITE_URL}/prices`,
     };
   }
@@ -432,7 +439,7 @@ export default function add(kit) {
     + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average, or the longest run of something. From November 2010 to a few minutes ago. "
     + "Example, Queensland's evening price by month: measure price, region qld, from 2026-01, to 2026-12, hours 17:00-20:00, group_by month. "
     + "Example, hours below zero in each state last summer: measure price, region all, from 2025-12, to 2026-02, only_when price < 0.",
-    { measure: { type: "string", description: `What to work out, up to six separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
+    { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
       from: { type: "string", description: "The start: a year (YYYY), month (YYYY-MM), day (YYYY-MM-DD) or time (YYYY-MM-DD HH:MM), NEM time." },
       to: { type: "string", description: "Optional: the end, inclusive, the same way. Defaults to the end of the year, month or day in from, or to now if from is a time." },
       region: { type: "string", description: "Optional: nsw, qld, sa, tas, vic or nem (the five together), several separated by commas, or all for a row for each state. Defaults to each state for prices and the NEM for the rest." },
@@ -446,6 +453,7 @@ export default function add(kit) {
       weighted_by: { type: "string", description: "Optional: also average a price weighted by this, such as demand, wind, solar, output Stockyard Hill, or charged Hornsdale: for output, the price received, and as a percentage of the plain average." },
       daily_hours: { type: "integer", description: "Optional: also average the gap within each day. 0: the day's highest 5-minute figure less its lowest. 1 to 12: the average of its N dearest clock hours less that of its N cheapest." },
       at_least_hours_a_day: { type: "integer", description: "Optional, with only_when: also count the days when it held for at least this many hours." },
+      change_over_minutes: { type: "integer", description: "Optional: work on the change over this many minutes instead of the level, for ramps and sudden drops: with measure all_solar and 30, biggest_fall_mw is the biggest half-hour fall. With top, such as 1 lowest all_solar, every measure asked is given as its change at the same time." },
       unit: { type: "string", description: "Optional, for output, sold and charged: a unit code or a station's name." },
       link: { type: "string", description: "Optional, for flow and at_limit: QNI, Terranora, Basslink, Heywood, Murraylink, VNI or EnergyConnect." },
       towards: { type: "string", description: "Optional, with link: the state that counts as above zero." },

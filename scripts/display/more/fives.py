@@ -30,10 +30,11 @@ DAY = ("price", "demand", "net_imports", "charging") + FUELS + ("rooftop", "gene
 MONTHLY = ("emissions", "sent_out", "wind_curtailed", "solar_curtailed")
 PER_DAY, HALVES = 288, 48
 FIRST_DAY = "2010-11-01"
+ROOFTOP_FROM = "2016-08-05"   # AEMO's rooftop solar estimates begin; before then generation leaves it out
 AGAIN = 6      # the newest days are read again each morning, as AEMO's final figures replace its first ones
 UNITS = {"price": "$/MWh", "emissions": "tonnes of CO2-e an hour"}
 METHOD = ("The figures of the site's day files, put end to end. generation is every fuel's output added up, batteries selling and rooftop "
-          "solar included (each half hour's estimate stands for its six intervals); it is null where any of them is missing. For the "
+          "solar included (each half hour's estimate stands for its six intervals; before 5 August 2016 there is none, and it is left out); it is null where any of them is missing. For the "
           "whole NEM, prices are the five states' weighted by their demand, and everything else is their sum.")
 
 
@@ -47,7 +48,7 @@ def fit(v, n: int) -> list:
     return v + [None] * (n - len(v))
 
 
-def day_series(doc: dict | None) -> dict[str, list]:
+def day_series(doc: dict | None, day: str = ROOFTOP_FROM) -> dict[str, list]:
     """A day file's series, each 288 long (rooftop: 48)."""
     if not doc:
         return {}
@@ -62,7 +63,7 @@ def day_series(doc: dict | None) -> dict[str, list]:
     out["rooftop"] = fit(roof.get("mw"), HALVES)
     fine = spread(out["rooftop"])
     parts = [out[f] for f in FUELS]
-    out["generation"] = [None if r is None or any(p[i] is None for p in parts) else round(sum(p[i] for p in parts) + r, 1) for i, r in enumerate(fine)]
+    out["generation"] = [None if (r is None and day >= ROOFTOP_FROM) or any(p[i] is None for p in parts) else round(sum(p[i] for p in parts) + (r or 0), 1) for i, r in enumerate(fine)]
     return out
 
 
@@ -161,7 +162,7 @@ def grid(ctx, y: int, days: list[str], now: datetime, whole_year: bool) -> int:
     flows: dict = {n: {"flow": {}, "at_limit": {}} for n in names}
 
     def one(d):
-        docs = {s: day_series(ctx.site.get(f"day/{s}/{d}.json")) for s in STATES}
+        docs = {s: day_series(ctx.site.get(f"day/{s}/{d}.json"), d) for s in STATES}
         return d, {**docs, "nem": whole(docs)}, {n: flow_day(ctx.site.get(f"link/{n}/{d}.json")) for n in names}
     with ThreadPoolExecutor(12) as pool:
         for d, regions, lk in pool.map(one, days):

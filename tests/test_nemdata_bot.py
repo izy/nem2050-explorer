@@ -160,6 +160,11 @@ out.gap = { nem: gap("The NEM averaged $87.40/MWh in June 2026.", 87.4, "average
 // Sums with the post's own numbers, and a flow's direction in words.
 out.moreSums = [b.calculate({ what: "a", sum: "average", numbers: [10, 20] }, [{ answer: { rows: [{ price: 10 }, { price: 20 }] } }]), b.calculate({ what: "a", sum: "product", numbers: [20, 13.5] }, [{ answer: { price: 20 } }], "a 13.5kWh battery"), b.calculate({ what: "a", sum: "total", numbers: [20, 13.5] }, [{ answer: { price: 20 } }], "a 13.5kWh battery")];
 out.flow = b.flowInWords("power_flows", { answer: { from: "Tasmania", to: "Victoria", hourly_averages: [{ hour_ending: "01:00", flow: -435.3 }, { hour_ending: "02:00", flow: null }] } }).answer;
+// An objection from the second reading counts only if it quotes the reply and would change it.
+const rep = "Basslink is flowing from Victoria to Tasmania right now, at 443 MW as of 02:45.";
+out.objections = [{ wrong_words: "at 443 MW", should_be: "at 343 MW" }, { wrong_words: "from Tasmania to Victoria", should_be: "from Victoria to Tasmania" }, { wrong_words: "from Victoria to Tasmania", should_be: "from Victoria to Tasmania" }, { wrong_words: "", should_be: "something" }, { problem: "older kind" }].map((v) => b.objection(v, rep));
+out.unrounded = b.checkReply({ text: "The share was 42.763112% in 2025.", figures: [{ shown: "42.763112%", value: 42.763112, field: "result" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
+out.anyName = b.checkReply({ text: "The share was 42.8% in 2025.", figures: [{ shown: "42.8%", value: 42.76, field: "share_percent" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -187,6 +192,11 @@ class Bot(unittest.TestCase):
         self.assertIn('"August" isn\'t in the data', g["month"][0])
         self.assertIn("isn't over", g["so"][0])
         self.assertEqual(g["fine"], [[], [], [], []])
+
+    def test_objections_that_hold_together(self):
+        self.assertEqual(self.out["objections"], [True, False, False, False, True])
+        self.assertIn("Round the figures", self.out["unrounded"][0])
+        self.assertEqual(self.out["anyName"], [])
 
     def test_sums_and_flows(self):
         avg, prod, bad = self.out["moreSums"]
