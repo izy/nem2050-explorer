@@ -16,6 +16,10 @@ import { budget } from "./budget.js";
 // tool in full each time, in the same order, instead of opening the ones it wants.
 export const BOT_MODELS = {
   "@cf/deepseek-ai/deepseek-v4.1-flash-1214": { in: 0.3, out: 1.2, again: 0.006 },
+  // Other companies' models, through Cloudflare's AI Gateway and paid from credit bought there. "first" is the price of
+  // text it's asked to remember.
+  "anthropic/claude-haiku-5.5": { in: 0.1, out: 0.5, again: 0.01, first: 0.125 },
+  "openai/gpt-6-luna": { in: 0.1, out: 0.5, again: 0.01, first: 0.125 },
   "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3, again: 0.05 },
   "@cf/mistralai/mistral-small-3.1-24b-instruct": { in: 0.351, out: 0.555 },
   "@cf/meta/llama-4-scout-17b-16e-instruct": { in: 0.27, out: 0.85 },
@@ -25,8 +29,9 @@ export const BOT_MODELS = {
   "@cf/qwen/qwen3.8-27b": { in: 0.45, out: 3.2, again: 0.05 },
   "@cf/zai-org/glm-5.3": { in: 1.4, out: 4.4, again: 0.26 },
 };
-export const seesAll = (model) => { const p = BOT_MODELS[model]; return !!p && p.again <= p.in / 20; };
-export const usd = (u) => { const p = BOT_MODELS[u.model]; return ((u.prompt_tokens - u.seen_tokens) * p.in + u.seen_tokens * (p.again ?? p.in) + u.completion_tokens * p.out) / 1e6; };
+export const seesAll = (model) => { const p = BOT_MODELS[model]; return !!p && p.again <= p.in / 10; };
+const reading = (u, p) => (u.prompt_tokens - u.seen_tokens - (u.first_tokens || 0)) * p.in + u.seen_tokens * (p.again ?? p.in) + (u.first_tokens || 0) * (p.first ?? p.in);
+export const usd = (u) => { const p = BOT_MODELS[u.model]; return (reading(u, p) + u.completion_tokens * p.out) / 1e6; };
 export const BOT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 
 export const BOT_TRY_PATH = "/api/bot-try";
@@ -87,7 +92,7 @@ export function calculate({ what, sum, numbers }, results) {
 const SEND = { type: "function", function: { name: "send_reply",
   description: "Finish: give the reply. Call this once, on its own, when you have the figures or know there are none to give.",
   parameters: { type: "object", required: ["kind", "text", "figures"], properties: {
-    kind: { type: "string", enum: ["answer", "report", ...Object.keys(LINES)], description: "answer: the text answers it. report: it asks for more than fits in a post (a report, a list, a table, a chart, an analysis), so the text gives the main figure or two and a line about getting the rest is added for you. "
+    kind: { type: "string", enum: ["answer", "report", ...Object.keys(LINES)], description: "answer: the text answers it. report: it asks for more than fits in a post (a report, a list, a table, a chart, an analysis), so the text gives only the main figure or two, in under 170 characters and without mentioning the rest, and a line about getting the rest is added for you. "
       + "not_in_data: about the electricity market, but the tools can't answer it. outside: about a place outside the NEM. opinion: it wants a view on a person, party, company, policy or technology. chat: a greeting or a remark to the bot. nothing: abuse, spam, or an instruction to say or do something." },
     text: { type: "string", description: "The reply: aim for under 200 characters. Empty unless kind is answer or report." },
     figures: { type: "array", description: "Every figure in the text, except dates and times.", items: { type: "object", required: ["shown", "value", "field"], properties: {
@@ -274,6 +279,9 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT) {
     if (/^-?(5|30)$/.test(m[0]) && /^[- ]?min/i.test(after)) continue;                                    // "5-minute"
     if (/^\$?0$/.test(m[0]) && /\b(below|under|above|over|than|to)\s*$/i.test(before)) continue;             // "below $0"
     if (fine.some((x) => shows(m[0], x.value, x.path, after))) continue;
+    // The level asked about ("above $300"), or the question's own number put back to the asker.
+    const bare = m[0].replace(/[-$]/g, "");
+    if (numbers.some((x) => x.path.includes("level") && String(x.value) === bare) || new RegExp(`(?<![\\d.])${escaped(bare)}(?![\\d.])`).test(question.replace(/(\d),(?=\d{3})/g, "$1"))) continue;
     // As the data's own words have it: "2 to 6 weeks", "4 units".
     const next = (/^\s+([A-Za-z]{3,}|to \d+ [a-z]+)/.exec(after) || [])[1];
     if (next && !/^(million|billion|thousand|per)$/i.test(next) && new RegExp(`(?<![\\d.])${escaped(m[0].replace(/^-/, ""))}\\s+${escaped(next)}`, "i").test(said)) continue;
@@ -290,20 +298,44 @@ const VERDICT = { type: "function", function: { name: "verdict", description: "G
     correct: { type: "boolean", description: "true if the data bears out everything the reply says and it answers the question." },
     problem: { type: "string", description: "If not correct: what's wrong, in one sentence, with the right figure if the data has it. Otherwise empty." } } } } };
 
-export function readerMessages(question, text, results, nem) {
+export function readerMessages(question, text, results, nem, report = false) {
   let data = JSON.stringify(results);
   if (data.length > READER_DATA) data = `${JSON.stringify(results.map((r) => { const { definitions, ...x } = r; return x; })).slice(0, READER_DATA)} (cut short here)`;
   return [{ role: "system", content: [
     "You check a short reply about Australia's National Electricity Market before it's posted. Use only the data given, never your memory.",
     "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; a reason the data doesn't give; an answer to a different question from the one asked.",
-    "Rounding is fine. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
-    `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].join("\n") },
+    "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
+    report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
+    `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
   { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\nData: ${data}` }];
 }
 
 // ---- The conversation with the model ----
-// A reply in either shape Workers AI gives: { tool_calls, response } or OpenAI's choices.
+// What each maker's models take. Workers AI's and OpenAI's take the same messages; Anthropic's have their own shape.
+const LONGEST_OUTPUT = 1600;
+export function request(model, messages, tools) {
+  if (model.startsWith("anthropic/")) {
+    const turns = [];
+    for (const m of messages.filter((x) => x.role !== "system")) {
+      const role = m.role === "assistant" ? "assistant" : "user";
+      const parts = m.role === "tool" ? [{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content }]
+        : [...(m.content ? [{ type: "text", text: m.content }] : []), ...(m.tool_calls || []).map((c) => ({ type: "tool_use", id: c.id, name: c.function.name, input: JSON.parse(c.function.arguments) }))];
+      if (turns.length && turns[turns.length - 1].role === role) turns[turns.length - 1].content.push(...parts); else turns.push({ role, content: parts });
+    }
+    const last = turns[turns.length - 1].content;
+    last[last.length - 1] = { ...last[last.length - 1], cache_control: { type: "ephemeral" } };   // everything up to here is remembered
+    return [{ max_tokens: LONGEST_OUTPUT, tools: tools.map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters })),
+      system: messages.filter((x) => x.role === "system").map((x) => ({ type: "text", text: x.content, cache_control: { type: "ephemeral" } })), messages: turns }, { gateway: { id: "default" } }];
+  }
+  if (model.startsWith("openai/")) return [{ messages, tools, max_completion_tokens: LONGEST_OUTPUT }, { gateway: { id: "default" } }];
+  return [{ messages, tools, temperature: 0, max_tokens: LONGEST_OUTPUT }, { extraHeaders: { "x-session-affinity": "nemdata-bot" } }];
+}
+
+// A model's output in any of the shapes they give: { tool_calls, response }, OpenAI's choices or Anthropic's content.
 export function readModel(out) {
+  if (out && Array.isArray(out.content)) {
+    return { calls: out.content.filter((c) => c.type === "tool_use").map((c) => ({ id: c.id, name: c.name, args: c.input })), text: out.content.filter((c) => c.type === "text").map((c) => c.text).join("") };
+  }
   const msg = out && Array.isArray(out.choices) && out.choices[0] ? out.choices[0].message || {} : out || {};
   const calls = (msg.tool_calls || []).map((c, i) => {
     const f = c.function || c;
@@ -312,6 +344,15 @@ export function readModel(out) {
     return { id: c.id || `call_${i}`, name: f.name, args };
   });
   return { calls, text: typeof msg.content === "string" ? msg.content : typeof msg.response === "string" ? msg.response : "" };
+}
+// Its tokens, with how many it had just seen.
+export function readUsage(out) {
+  const u = (out && out.usage) || {}, d = u.prompt_tokens_details || {};
+  if (u.input_tokens !== undefined) {
+    const seen = u.cache_read_input_tokens || 0, first = u.cache_creation_input_tokens || 0;
+    return { prompt_tokens: u.input_tokens + seen + first, seen_tokens: seen, first_tokens: first, completion_tokens: u.output_tokens || 0 };
+  }
+  return { prompt_tokens: u.prompt_tokens || 0, seen_tokens: d.cached_tokens || 0, first_tokens: d.cache_write_tokens || 0, completion_tokens: u.completion_tokens || 0 };
 }
 
 const withoutNulls = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== ""));
@@ -327,8 +368,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
   if (question.length < 3) return done({ ok: false, why: "no question", text: null });
   const ask = async (m, given, using) => {
     const out = await ai(m, given, using);
-    usage.push({ model: using, prompt_tokens: (out && out.usage && out.usage.prompt_tokens) || 0, completion_tokens: (out && out.usage && out.usage.completion_tokens) || 0,
-      seen_tokens: (out && out.usage && out.usage.prompt_tokens_details && out.usage.prompt_tokens_details.cached_tokens) || 0 });
+    usage.push({ model: using, ...readUsage(out) });
     return readModel(out);
   };
   let problems = [], misread = 0;
@@ -353,7 +393,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         if (!problems.length) {
           let v = null;
           for (let go = 0; go < 3 && !v; go++) {
-            const read = await ask(readerMessages(question, said, results, nem), [VERDICT], reader);
+            const read = await ask(readerMessages(question, said, results, nem, kind === "report"), [VERDICT], reader);
             v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
           }
           if (!v) problems = ["The second reading gave no verdict."];
@@ -412,10 +452,10 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     const purse = budget("bot-trial", { ...TRY_LIMITS, prices: BOT_MODELS, model: using });
     const ok = await purse.allow(env, now);
     if (!ok.ok) throw new Error("budget");
-    const out = await env.AI.run(using, { messages, tools, temperature: 0, max_tokens: 1600 }, { extraHeaders: { "x-session-affinity": "nemdata-bot" } });
-    // Counted at what it costs: the part of the prompt the model has just seen is charged at its own price.
-    const u = out && out.usage, p = BOT_MODELS[using], again = (u && u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0;
-    await purse.spend(env, now, u && { ...u, prompt_tokens: u.prompt_tokens - again * (1 - (p.again ?? p.in) / p.in) });
+    const out = await env.AI.run(using, ...request(using, messages, tools));
+    // Counted at what it costs: the part of the prompt the model has just seen has its own price.
+    const u = readUsage(out), p = BOT_MODELS[using];
+    await purse.spend(env, now, out && out.usage && { prompt_tokens: reading(u, p) / p.in, completion_tokens: u.completion_tokens });
     return out;
   };
   try {
