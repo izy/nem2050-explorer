@@ -1,0 +1,314 @@
+{
+ "about": "What three ways of estimating the cost shown give for the runs of batches P42 and P43, worked out before any of those runs' results were read: the page's way now, the way that takes emissions from how the total cost rises between two solved prices, and the same over 20 dollars either side.",
+ "made": "2026-12-25T06:09+00:00",
+ "runs": {
+  "C08:2019_price_300_gas_15": {
+   "batch": "P42",
+   "total_now": 35262235296,
+   "shown_now": 32558857399,
+   "between_solved_prices": null,
+   "window_20": 32662175823
+  },
+  "C08:2012_price_400_r5": {
+   "batch": "P42",
+   "total_now": 32490946007,
+   "shown_now": 31163113923,
+   "between_solved_prices": 31000385447,
+   "window_20": 31111679799
+  },
+  "C08:2023_price_100_gas_15": {
+   "batch": "P42",
+   "total_now": 35197226493,
+   "shown_now": 33668909587,
+   "between_solved_prices": null,
+   "window_20": 33720048988
+  },
+  "C08:2013_nuc_price_300_r5": {
+   "batch": "P42",
+   "total_now": 34105766857,
+   "shown_now": 30867788787,
+   "between_solved_prices": null,
+   "window_20": 31022396924
+  },
+  "C08:2021_price_517_gas_11": {
+   "batch": "P42",
+   "total_now": 38796828799,
+   "shown_now": 38130747962,
+   "between_solved_prices": null,
+   "window_20": null
+  },
+  "C08:2015_nuc_price_100_r5": {
+   "batch": "P42",
+   "total_now": 31354995410,
+   "shown_now": 30068140377,
+   "between_solved_prices": null,
+   "window_20": 29989087168
+  },
+  "C08:2024_price_400_renewables_m0_5": {
+   "batch": "P42",
+   "total_now": 38394243553,
+   "shown_now": 36335219432,
+   "between_solved_prices": 36433677145,
+   "window_20": 36462609850
+  },
+  "C08:2022_nuc_price_250_r10": {
+   "batch": "P42",
+   "total_now": 51011023772,
+   "shown_now": 46793858459,
+   "between_solved_prices": 46509499219,
+   "window_20": 46973163661
+  },
+  "C08:2016_price_300_tx_1_5": {
+   "batch": "P42",
+   "total_now": 39211781493,
+   "shown_now": 35133797950,
+   "between_solved_prices": null,
+   "window_20": 35004458878
+  },
+  "C08:2018_nuc_price_450_gas_15": {
+   "batch": "P42",
+   "total_now": 40057546469,
+   "shown_now": 39233229952,
+   "between_solved_prices": 39028243887,
+   "window_20": 39117317263
+  },
+  "C08:2014_price_350_r10": {
+   "batch": "P42",
+   "total_now": 45942600625,
+   "shown_now": 40457842469,
+   "between_solved_prices": 42093422187,
+   "window_20": 41540228026
+  },
+  "C08:2017_price_350_gas_15_r8": {
+   "batch": "P42",
+   "total_now": 42807794922,
+   "shown_now": 39202568000,
+   "between_solved_prices": 39724047005,
+   "window_20": 39469500342
+  },
+  "C08:2025_price_250_gas_16": {
+   "batch": "P42",
+   "total_now": 37724568125,
+   "shown_now": 34333787223,
+   "between_solved_prices": 34543524205,
+   "window_20": 34448723929
+  },
+  "C08:2020_nuc_price_200_renewables_m0_5": {
+   "batch": "P42",
+   "total_now": 37939118989,
+   "shown_now": 35399634470,
+   "between_solved_prices": 35425437548,
+   "window_20": 35427787126
+  },
+  "C19:wind_1_5_w2021_price_480": {
+   "batch": "P43",
+   "total_now": 39549677357,
+   "shown_now": 39075067675,
+   "between_solved_prices": 39198000773,
+   "window_20": 39110361645
+  },
+  "C19:wind_1_5_w2016_price_425": {
+   "batch": "P43",
+   "total_now": 39353269075,
+   "shown_now": 38660336753,
+   "between_solved_prices": 38580952432,
+   "window_20": 38472583591
+  },
+  "C19:wind_1_3_w2018_price_480": {
+   "batch": "P43",
+   "total_now": 37570508472,
+   "shown_now": 36899030020,
+   "between_solved_prices": 37273183257,
+   "window_20": 37103061919
+  },
+  "C19:wind_1_3_w2024_price_425": {
+   "batch": "P43",
+   "total_now": 40407616105,
+   "shown_now": 38492770311,
+   "between_solved_prices": 39742114721,
+   "window_20": 39570616690
+  },
+  "C19:wind_1_5_w2012_price_450": {
+   "batch": "P43",
+   "total_now": 39670590360,
+   "shown_now": 39100655179,
+   "between_solved_prices": 39333651596,
+   "window_20": 39401353466
+  },
+  "C19:wind_1_5_w2014_price_450": {
+   "batch": "P43",
+   "total_now": 38129891096,
+   "shown_now": 37718926459,
+   "between_solved_prices": 37845054195,
+   "window_20": 37930132594
+  },
+  "C19:wind_1_5_w2015_price_450": {
+   "batch": "P43",
+   "total_now": 38714448879,
+   "shown_now": 37985920860,
+   "between_solved_prices": 38252919116,
+   "window_20": 38289657620
+  },
+  "C19:wind_1_5_w2016_price_450": {
+   "batch": "P43",
+   "total_now": 39376272169,
+   "shown_now": 38775566444,
+   "between_solved_prices": 38988351917,
+   "window_20": 39049528915
+  },
+  "C19:wind_1_5_w2017_price_450": {
+   "batch": "P43",
+   "total_now": 40530651267,
+   "shown_now": 39981026996,
+   "between_solved_prices": 40166921984,
+   "window_20": 40230058700
+  },
+  "C19:wind_1_5_w2018_price_450": {
+   "batch": "P43",
+   "total_now": 37006349733,
+   "shown_now": 36072956934,
+   "between_solved_prices": 36453297962,
+   "window_20": 36454936844
+  },
+  "C19:wind_1_5_w2019_price_450": {
+   "batch": "P43",
+   "total_now": 36185765846,
+   "shown_now": 35540349433,
+   "between_solved_prices": 35628385315,
+   "window_20": 35710631753
+  },
+  "C19:wind_1_5_w2020_price_450": {
+   "batch": "P43",
+   "total_now": 37925273646,
+   "shown_now": 37217351292,
+   "between_solved_prices": 37632002230,
+   "window_20": 37632595298
+  },
+  "C19:wind_1_5_w2021_price_450": {
+   "batch": "P43",
+   "total_now": 39517268949,
+   "shown_now": 38958400211,
+   "between_solved_prices": 39014327440,
+   "window_20": 39110289727
+  },
+  "C19:wind_1_5_w2022_price_450": {
+   "batch": "P43",
+   "total_now": 39026119725,
+   "shown_now": 38394441296,
+   "between_solved_prices": 38726581799,
+   "window_20": 38771108892
+  },
+  "C19:wind_1_5_w2023_price_450": {
+   "batch": "P43",
+   "total_now": 39634184930,
+   "shown_now": 38846296896,
+   "between_solved_prices": 38934367212,
+   "window_20": 39028636343
+  },
+  "C19:wind_1_5_w2024_price_450": {
+   "batch": "P43",
+   "total_now": 39995903236,
+   "shown_now": 39320389816,
+   "between_solved_prices": 39761693486,
+   "window_20": 39768746912
+  },
+  "C19:wind_1_5_w2025_price_450": {
+   "batch": "P43",
+   "total_now": 39643206935,
+   "shown_now": 39180466118,
+   "between_solved_prices": 39432477027,
+   "window_20": 39478678372
+  },
+  "C19:wind_1_3_w2012_price_450": {
+   "batch": "P43",
+   "total_now": 40458480918,
+   "shown_now": 39864475039,
+   "between_solved_prices": 40103588193,
+   "window_20": 40200999024
+  },
+  "C19:wind_1_3_w2013_price_450": {
+   "batch": "P43",
+   "total_now": 40468199486,
+   "shown_now": 39886098781,
+   "between_solved_prices": 40334460559,
+   "window_20": 40386948049
+  },
+  "C19:wind_1_3_w2014_price_450": {
+   "batch": "P43",
+   "total_now": 38833955894,
+   "shown_now": 38391193964,
+   "between_solved_prices": 38541851261,
+   "window_20": 38651230411
+  },
+  "C19:wind_1_3_w2015_price_450": {
+   "batch": "P43",
+   "total_now": 39315584305,
+   "shown_now": 38547688710,
+   "between_solved_prices": 38950144094,
+   "window_20": 38985378035
+  },
+  "C19:wind_1_3_w2016_price_450": {
+   "batch": "P43",
+   "total_now": 40159333629,
+   "shown_now": 39567797940,
+   "between_solved_prices": 39739703893,
+   "window_20": 39841340299
+  },
+  "C19:wind_1_3_w2017_price_450": {
+   "batch": "P43",
+   "total_now": 41117385406,
+   "shown_now": 40618303689,
+   "between_solved_prices": 40711133067,
+   "window_20": 40837069604
+  },
+  "C19:wind_1_3_w2018_price_450": {
+   "batch": "P43",
+   "total_now": 37538192846,
+   "shown_now": 36583856189,
+   "between_solved_prices": 37091355745,
+   "window_20": 37092812953
+  },
+  "C19:wind_1_3_w2019_price_450": {
+   "batch": "P43",
+   "total_now": 36725977272,
+   "shown_now": 35961394251,
+   "between_solved_prices": 36296802780,
+   "window_20": 36341217238
+  },
+  "C19:wind_1_3_w2020_price_450": {
+   "batch": "P43",
+   "total_now": 38383688532,
+   "shown_now": 37581902401,
+   "between_solved_prices": 38111376621,
+   "window_20": 38114659104
+  },
+  "C19:wind_1_3_w2021_price_450": {
+   "batch": "P43",
+   "total_now": 40162033430,
+   "shown_now": 39604377276,
+   "between_solved_prices": 39659151701,
+   "window_20": 39794299122
+  },
+  "C19:wind_1_3_w2023_price_450": {
+   "batch": "P43",
+   "total_now": 40566232546,
+   "shown_now": 39813002457,
+   "between_solved_prices": 39830600387,
+   "window_20": 39976274772
+  },
+  "C19:wind_1_3_w2024_price_450": {
+   "batch": "P43",
+   "total_now": 40437350809,
+   "shown_now": 39725441181,
+   "between_solved_prices": 40188428203,
+   "window_20": 40224660704
+  },
+  "C19:wind_1_3_w2025_price_450": {
+   "batch": "P43",
+   "total_now": 40242916393,
+   "shown_now": 39734129646,
+   "between_solved_prices": 40023977820,
+   "window_20": 40096221013
+  }
+ }
+}
