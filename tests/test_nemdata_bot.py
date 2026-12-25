@@ -1,0 +1,239 @@
+"""The bot's replies (nemdata/src/bot.js), with a fake model and fake tools: a reply goes out only if every number in it
+is in what the tools returned, under the field it names, and the rules (length, links, tags) are kept."""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+HARNESS = r"""
+const b = await import(process.argv[1]);
+const now = Date.parse("2026-12-25T10:00:00Z"), nem = b.nemNow(now), out = { nem };
+const DATA = [{ answer: { from: "2026-12-24", to: "2026-12-24", rows: [{ region: "Queensland", average_price: 107.97, lowest_price: -33.4, highest_price: 15100.5, highest_at: "2026-12-24 17:55", station: "Hornsdale 2" }],
+  solar_mw: 12389, renewable_share: 0.6031, revenue: 4210345.6, energy_mwh: { wind: 7924411, gas: 1728507 },
+  by_region: [{ region: "Victoria", average_price: 53.64 }, { region: "South Australia", average_price: 77.93 }, { region: "Queensland", average_price: 70.6 }],
+  columns: ["half_hour_ending", "price", "demand"], half_hours: [["2026-12-25T21:00", 77.69, 6856]], notices: ["Cancelled for 01/01/2027 at 1445 hrs", "Published 2 to 6 weeks after the month"] } }];
+const f = (shown, value, field) => ({ shown, value, field });
+const c = (text, figures, q = "how did queensland go yesterday?") => b.checkReply({ text, figures }, DATA, q, nem);
+out.check = {
+  good: c("Queensland averaged $108/MWh on 24 December 2026.", [f("$108", 107.97, "average_price")]),
+  time: c("It hit $15,100/MWh at 5:55 pm on 24 December.", [f("$15,100", 15100.5, "highest_price")]),
+  negative: c("The lowest was -$33/MWh on 24 December.", [f("-$33", -33.4, "lowest_price")]),
+  gw: c("Rooftop and solar farms reached 12.4 GW.", [f("12.4 GW", 12389, "solar_mw")]),
+  share: c("Renewables were 60% of generation.", [f("60%", 0.6031, "renewable_share")]),
+  millions: c("It earned $4.2 million.", [f("$4.2 million", 4210345.6, "revenue")]),
+  name: c("Hornsdale 2 averaged $108/MWh.", [f("$108", 107.97, "average_price")]),
+  path: c("Queensland averaged $108/MWh.", [f("$108", 107.97, "answer.rows[0].average_price")]),
+  describedField: c("Queensland averaged $108/MWh.", [f("$108/MWh", 107.97, "average_price (Queensland)")]),
+  belowZero: c("Queensland averaged $108/MWh, with some prices below $0.", [f("$108", 107.97, "average_price")]),
+  twh: c("Wind made 7.9 TWh.", [f("7.9 TWh", 7924411, "energy_mwh.wind")]),
+  millionMwh: c("Wind made 7.9 million MWh.", [f("7.9 million MWh", 7924411, "wind")]),
+  aboutRound: c("Wind made about 7,900,000 MWh.", [f("7,900,000 MWh", 7924411, "wind")]),
+  column: c("The forecast is $78/MWh for the half hour to 9 pm.", [f("$78/MWh", 77.69, "price")]),
+  noticeDates: c("A notice for 1 January 2027 was cancelled at 2:45 pm.", []),
+  dateRange: c("It was $108/MWh for 24 to 25 December.", [f("$108", 107.97, "average_price")]),
+  dataWords: c("It comes out 2 to 6 weeks later.", []),
+  asked: c("No: Queensland averaged $108/MWh, not $500.", [f("$108", 107.97, "average_price")], "was it $500 yesterday?"),
+  roundedValue: c("Renewables were 60.3% of generation.", [f("60.3%", 0.603, "renewable_share")]),
+  notedDate: b.checkReply({ text: "Queensland averaged $108/MWh. Rooftop figures start in August 2016.", figures: [f("$108", 107.97, "average_price")] }, DATA, "q", nem, 280, ["Rooftop solar from August 2016."]),
+  hyphens: c("The lowest was $\u201133/MWh.", [f("$\u201133", -33.4, "lowest_price")]),
+  wrongUnit: c("Wind made 7.9 GWh.", [f("7.9 GWh", 7924411, "energy_mwh.wind")]),
+  powerForEnergy: c("Wind made 7,924,411 MW.", [f("7,924,411 MW", 7924411, "energy_mwh.wind")]),
+  wrongRegion: c("Tasmania averaged $54/MWh.", [f("$54", 53.64, "average_price")]),
+  shortNumberWrongField: c("There were 60 spikes.", [f("60", 60, "spikes")]),
+  invented: c("Queensland averaged $95/MWh.", [f("$95", 95, "average_price")]),
+  misrounded: c("Queensland averaged $110/MWh.", [f("$110", 107.97, "average_price")]),
+  unlisted: c("Queensland averaged $108/MWh, up 12%.", [f("$108", 107.97, "average_price")]),
+  wrongDate: c("Queensland averaged $108/MWh on 23 December 2026.", [f("$108", 107.97, "average_price")]),
+  wrongTime: c("It hit $15,100/MWh at 6:05 pm.", [f("$15,100", 15100.5, "highest_price")]),
+  wrongYear: c("Queensland averaged $108/MWh in 2019.", [f("$108", 107.97, "average_price")]),
+  askedYear: c("Queensland averaged $108/MWh in 2019.", [f("$108", 107.97, "average_price")], "what about 2019?"),
+  link: c("Queensland averaged $108/MWh. See nemdata.gencost2050.au", [f("$108", 107.97, "average_price")]),
+  tag: c("@someone Queensland averaged $108/MWh.", [f("$108", 107.97, "average_price")]),
+  long: c(`Queensland averaged $108/MWh. ${"x".repeat(280)}`, [f("$108", 107.97, "average_price")]),
+  empty: c("", []),
+  noTool: b.checkReply({ text: "Hello.", figures: [] }, [], "hi", nem),
+};
+out.clean = b.cleanQuestion("@NEMdata what's the\nprice in SA? https://t.co/abc @someone_else thanks");
+const tools = b.botTools();
+out.prompt = b.systemPrompt(tools).length;
+out.steady = b.systemPrompt(tools, true) === b.systemPrompt(b.botTools(), true) && !b.systemPrompt(tools, true).includes(nem.date);
+out.usd = b.usd({ model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", prompt_tokens: 20000, seen_tokens: 15000, completion_tokens: 100 });
+out.tools = { names: [...tools.keys()], nulls: [...tools.values()].flatMap((t) => Object.values(t.function.parameters.properties)).filter((p) => !p.type || p.type === "null" || (p.enum || []).includes(null)).length };
+// A whole conversation: a tool opened and used, a reply that fails the check, one that passes, and the second reading.
+const say = (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "a", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 100, completion_tokens: 10 } });
+const yes = say("verdict", { correct: true, problem: "" }), no = say("verdict", { correct: false, problem: "That is Victoria's price." });
+const run = async (steps, verdicts = [yes], post = "@NEMdata qld price yesterday?", model = "@cf/zai-org/glm-4.7-flash") => { const asked = [], given = [], read = []; let n = 0, v = 0; const r = await b.answerQuestion(post, { now, tools, model,
+  ai: async (messages, offered, model) => { if (offered[0].function.name === "verdict") { read.push([model, messages[1].content]); return verdicts[Math.min(v++, verdicts.length - 1)]; }
+    given.push(offered.map((t) => t.function.name)); return steps[Math.min(n++, steps.length - 1)]; },
+  call: async (name, args) => { asked.push([name, args]); return { structuredContent: { answer: DATA[0].answer, credit: "x" } }; } }); return { ...r, asked, given, read }; };
+const open = say("open_tools", { names: ["prices", "nonsense"] });
+const get = say("prices", { region: "qld", from: "2026-12-24", detail: "daily", page: null });
+const reply = (text, figures, kind = "answer") => say("send_reply", { kind, text, figures });
+const wrong = reply("Queensland averaged $95/MWh.", [f("$95", 95, "average_price")]), right = reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")]);
+out.twoGoes = await run([open, get, wrong, right]);
+out.allTools = await run([get, right], [yes], "@NEMdata qld price yesterday?", "@cf/deepseek-ai/deepseek-v4.1-flash-1214");
+out.neverRight = await run([open, get, wrong]);
+out.misread = await run([open, get, right], [no, yes]);
+out.neverBorneOut = await run([open, get, right], [no]);
+out.noVerdict = await run([open, get, right], [{ response: "Looks fine" }]);
+out.report = await run([open, get, reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")], "report")]);
+out.sumsFirst = b.readerMessages("q", "x", [{ answer: { a: 1 } }, { answer: { b: 2 } }, { calculated: { result: 3 } }], nem)[1].content;
+out.reportRules = b.readerMessages("a report", "x", DATA, nem, true)[0].content;
+out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply("something rude", [], k)])])));
+out.chatty = await run([{ response: "It was about $108." }]);
+out.noQuestion = await run([get], [yes], "@NEMdata");
+out.lines = b.LINES;
+out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
+  share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
+out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
+const talk = [{ role: "system", content: "S" }, { role: "user", content: "Q" }, { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name: "prices", arguments: '{"region":"sa"}' } }, { id: "b", type: "function", function: { name: "records", arguments: "{}" } }] },
+  { role: "tool", tool_call_id: "a", name: "prices", content: "{}" }, { role: "tool", tool_call_id: "b", name: "records", content: "{}" }];
+out.claude = b.modelInput("anthropic/claude-haiku-5.5", talk, [tools.get("prices")]);
+out.openai = b.modelInput("openai/gpt-6-luna", talk, [tools.get("prices")]);
+out.claudeSays = b.readModel({ content: [{ type: "text", text: "Looking." }, { type: "tool_use", id: "x", name: "prices", input: { region: "sa" } }] });
+out.claudeUsage = b.readUsage({ usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 5, output_tokens: 7 } });
+out.shape = b.readModel({ tool_calls: [{ name: "prices", arguments: { region: "sa" } }], response: "" });
+out.long = b.forModel({ structuredContent: { answer: { prices: Array(9000).fill(100.25) } } });
+out.shortened = b.forModel({ structuredContent: { answer: { whole_period: Array(40).fill({ region: "Victoria", average: 53.64 }), rows: Array(9000).fill(100.25) } } });
+out.wrapped = b.forModel({ content: [{ text: JSON.stringify({ error: "No such region" }) }] });
+// The trial address: on the development site only, with our own header, inside its budget.
+const req = (body, headers = { "X-Nemdata-Test": "t" }) => new Request("https://x/api/bot-try", { method: "POST", headers, body: JSON.stringify(body) });
+out.prod = (await b.serveBotTry(req({ question: "price?" }), { AI: {} }, null, now)).status;
+out.noHeader = (await b.serveBotTry(req({ question: "price?" }, {}), { SITE_ENV: "dev", AI: {} }, null, now)).status;
+out.badModel = (await b.serveBotTry(req({ question: "price?", model: "@cf/x/y" }), { SITE_ENV: "dev", AI: {} }, null, now)).status;
+let ran = 0;
+out.uncounted = (await b.serveBotTry(req({ question: "price?" }), { SITE_ENV: "dev", AI: { async run() { ran++; } } }, null, now)).status;
+out.ranUncounted = ran;
+// The whole address, from the post to the reply, with each maker's own shapes, a spending count and a tool that fails.
+const spent = [];
+const LOG = { prepare: (sql) => ({ sql, bind(...a) { this.a = a; return this; }, async run() {}, async first() { return null; } }), async batch(list) { for (const x of list) if (/INTO ai_spend/.test(x.sql)) spent.push(x.a[1]); } };
+const makers = {
+  "anthropic/claude-haiku-5.5": (name, args) => ({ content: [{ type: "tool_use", id: "t1", name, input: args }], usage: { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 20 } }),
+  "openai/gpt-6-luna": (name, args) => ({ choices: [{ message: { tool_calls: [{ id: "t1", function: { name, arguments: JSON.stringify(args) } }] } }], usage: { prompt_tokens: 1000, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 900 } } }),
+};
+out.whole = {};
+for (const [model, say1] of Object.entries(makers)) {
+  let n = 0; const inputs = [];
+  const AI = { async run(m, input, options) { inputs.push([m, Object.keys(input).sort(), options]); return n++ ? say1("send_reply", { kind: "outside", text: "", figures: [] }) : say1("prices", { region: "nowhere" }); } };
+  const r = await b.serveBotTry(req({ question: "price in Perth?", model }), { SITE_ENV: "dev", AI, LOG }, null, now);
+  out.whole[model] = { status: r.status, body: await r.json(), inputs };
+}
+out.spent = spent;
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class Bot(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (ROOT / "nemdata" / "src" / "bot.js").as_uri()],
+                             capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_replies_the_data_backs_pass(self):
+        for name in ("good", "time", "negative", "gw", "share", "millions", "name", "path", "askedYear", "describedField", "belowZero", "twh", "millionMwh", "aboutRound", "column",
+                     "noticeDates", "dateRange", "dataWords", "hyphens", "asked", "roundedValue", "notedDate"):
+            self.assertEqual(self.out["check"][name], [], name)
+
+    def test_replies_it_does_not_back_fail(self):
+        for name in ("invented", "wrongUnit", "powerForEnergy", "wrongRegion", "shortNumberWrongField", "misrounded", "unlisted", "wrongDate", "wrongTime", "wrongYear", "link", "tag", "long", "empty", "noTool"):
+            self.assertTrue(self.out["check"][name], name)
+
+    def test_the_question_loses_tags_and_links(self):
+        self.assertEqual(self.out["clean"], "what's the price in SA? thanks")
+
+    def test_the_tools_are_the_servers_own_and_one_to_finish(self):
+        t = self.out["tools"]
+        self.assertEqual(self.out["twoGoes"]["given"][:2], [["open_tools", "calculate", "send_reply"], ["prices", "open_tools", "calculate", "send_reply"]], "a tool is given in full once it's opened")
+        self.assertTrue(self.out["allTools"]["ok"])
+        self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
+        self.assertTrue(self.out["steady"], "nothing in the first words changes")
+        self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
+        self.assertLess(self.out["prompt"], 10000, "sent every time the model is asked")
+        self.assertIn("prices", t["names"])
+        self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
+        self.assertEqual(t["nulls"], 0, "plain types only")
+
+    def test_a_reply_that_fails_is_never_sent(self):
+        good = self.out["twoGoes"]
+        self.assertTrue(good["ok"])
+        self.assertIn("$108", good["text"])
+        self.assertEqual(good["asked"][0], ["prices", {"region": "qld", "from": "2026-12-24", "detail": "daily"}], "empty arguments are left out")
+        self.assertEqual(len(good["usage"]), 5)
+        for name, why in (("neverRight", "failed the check"), ("neverBorneOut", "failed the second reading"), ("noVerdict", "failed the second reading"),
+                          ("chatty", "ran out of rounds"), ("noQuestion", "no question")):
+            self.assertEqual([self.out[name]["ok"], self.out[name]["text"], self.out[name]["why"]], [False, None, why], name)
+
+    def test_a_second_model_reads_the_reply_against_the_data(self):
+        r = self.out["misread"]
+        self.assertTrue(r["ok"], "a second go after the first reading fails")
+        self.assertEqual(len(r["read"]), 2)
+        self.assertEqual(r["read"][0][0], "openai/gpt-6-luna", "not the model that wrote it")
+        self.assertIn("107.97", r["read"][0][1])
+        self.assertIn('[{"calculated":{"result":3}},{"answer":{"b":2}},{"answer":{"a":1}}]', self.out["sumsFirst"], "sums, then the newest")
+        self.assertEqual(len(self.out["twoGoes"]["read"]), 1, "only a reply whose numbers stand is read")
+
+    def test_more_than_fits_points_to_the_link(self):
+        r = self.out["report"]
+        self.assertTrue(r["ok"])
+        self.assertTrue(r["text"].endswith("link in bio."))
+        self.assertLessEqual(len(r["text"]), 280)
+        self.assertIn("Don't fail it for being short", self.out["reportRules"])
+
+    def test_what_is_not_a_question_for_the_data_gets_a_fixed_line_or_none(self):
+        for kind, line in self.out["lines"].items():
+            self.assertEqual([self.out["kinds"][kind]["ok"], self.out["kinds"][kind]["text"]], [False, line], kind)
+            self.assertLessEqual(len(line or ""), 280)
+        self.assertIsNone(self.out["lines"]["nothing"])
+
+    def test_each_makers_shape(self):
+        body, options = self.out["claude"]
+        self.assertEqual([m["role"] for m in body["messages"]], ["user", "assistant", "user"], "both results in one turn")
+        self.assertEqual([c["type"] for c in body["messages"][1]["content"]], ["tool_use", "tool_use"])
+        self.assertEqual([c["tool_use_id"] for c in body["messages"][2]["content"]], ["a", "b"])
+        self.assertIn("input_schema", body["tools"][0])
+        self.assertEqual(body["system"][0]["text"], "S")
+        self.assertIn("gateway", options)
+        self.assertIn("max_completion_tokens", self.out["openai"][0])
+        self.assertNotIn("temperature", self.out["openai"][0])
+        self.assertEqual(self.out["claudeSays"], {"calls": [{"id": "x", "name": "prices", "args": {"region": "sa"}}], "text": "Looking."})
+        self.assertEqual(self.out["claudeUsage"], {"prompt_tokens": 105, "seen_tokens": 90, "first_tokens": 5, "completion_tokens": 7})
+
+    def test_the_whole_address_with_each_maker(self):
+        for model, r in self.out["whole"].items():
+            self.assertEqual([r["status"], r["body"].get("why")], [200, "outside"], f"{model}: {r['body']}")
+            self.assertEqual(len(r["inputs"]), 2)
+            self.assertAlmostEqual(r["body"]["usd"], 2 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6)
+        self.assertEqual(len(self.out["spent"]), 4)
+        self.assertAlmostEqual(sum(self.out["spent"]), 4 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6, msg="the shared count has what it cost")
+
+    def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
+        s = self.out["sums"]
+        self.assertEqual(s["total"]["calculated"]["result"], 9652918)
+        self.assertAlmostEqual(s["change"]["calculated"]["result"], (70.6 / 53.64 - 1) * 100, places=4)
+        self.assertAlmostEqual(s["share"]["calculated"]["result"], 1728507 / 7924411 * 100, places=4)
+        self.assertIn("12", s["invented"]["error"])
+        self.assertIn("exactly two", s["three"]["error"])
+        self.assertTrue(self.out["summed"]["ok"])
+        self.assertIn("9652918", self.out["summed"]["read"][0][1], "the second reading sees the sum")
+
+    def test_model_shapes_and_long_answers(self):
+        self.assertEqual(self.out["shape"]["calls"][0]["args"], {"region": "sa"})
+        self.assertIn("too long", self.out["long"]["error"])
+        self.assertIn("whole_period", self.out["shortened"]["answer"], "the totals stay when the rows are too long")
+        self.assertNotIn("rows", self.out["shortened"]["answer"])
+        self.assertEqual(self.out["wrapped"]["error"], "No such region")
+
+    def test_the_trial_is_shut_in_production_and_without_a_budget(self):
+        self.assertEqual([self.out["prod"], self.out["noHeader"], self.out["badModel"]], [404, 404, 400])
+        self.assertEqual(self.out["uncounted"], 429, "no AI when its spending can't be counted")
+        self.assertEqual(self.out["ranUncounted"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,7 +4,8 @@
 //   /data/...    the ready-made data files, read from the public bucket once it is bound as SITE;
 //   /mcp         the MCP server for AI tools (src/mcp.js), answering from the same files;
 //   /log/chart   Make a chart's record of a question (src/log.js);
-//   /admin/...   the private usage page (src/admin.js), behind Cloudflare Access and its own token check.
+//   /admin/...   the private pages, usage (src/admin.js) and the X account's replies (src/xbot.js), behind Cloudflare Access and
+//                their own token check.
 // Every other address goes to the static files (env.ASSETS). wrangler.jsonc runs this code first for every
 // request, so each one is counted and logged (below).
 // No static file can stand in for any of these. Every
@@ -37,6 +38,8 @@
 // our two sites.
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
+import { BOT_TRY_PATH, serveBotTry } from "./bot.js";
+import { serveX, X_CRON, X_PATH, xbot } from "./xbot.js";
 import { CREDIT, SOURCE_NOTE, tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
@@ -311,6 +314,11 @@ export default {
       ctx.waitUntil(hourly(env, event.scheduledTime).catch((e) => cronFailed(env, "hourly_usage", e, event.scheduledTime)));
       return;
     }
+    // The X account's replies (src/xbot.js): a run of its own; it does nothing until the account is connected.
+    if (event.cron === X_CRON) {
+      ctx.waitUntil(xbot(env, ctx).catch((e) => cronFailed(env, "x_bot", e, event.scheduledTime)));
+      return;
+    }
     const t = new Date(event.scheduledTime + 10 * 3600e3);
     // Every run also emails if the outside check has gone quiet: the alerts' own alert (src/alertmail.js outsideCheck).
     const jobs = [["tick", () => tick(env, event.scheduledTime)], ["outside_check", () => outsideCheck(env, event.scheduledTime)]];
@@ -342,6 +350,7 @@ async function handle(request, env, ctx, started) {
     if (pathname === "/robots.txt") return devRobots();
     if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    if (pathname === BOT_TRY_PATH) return markDev(await serveBotTry(request, env, ctx, started));   // a trial; production has no such address
   }
   let res;
   if (route === "health") res = await health(request, env, pathname);
@@ -352,6 +361,7 @@ async function handle(request, env, ctx, started) {
   else if (route === "chart") res = await chartRecord(request, env, note);
   else if (route === "read") res = await serveRead(request, env, started, note,
     { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
+  else if (route === "admin" && (pathname === X_PATH || pathname.startsWith(`${X_PATH}/`))) return serveX(request, env, started);  // the X account's drafts
   else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
   else res = await env.ASSETS.fetch(request);
   const parts = requestParts(request, url);
