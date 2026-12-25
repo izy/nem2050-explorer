@@ -1,0 +1,150 @@
+{
+ "about": "What the estimate gives for the 24 randomly drawn settings of batch P46, worked out before any of those runs: the total cost, the cost shown (from how fast the total rises between two solved prices), the cost of the single grid picked (the way used until now), and the margin the page would state.",
+ "made": "2026-12-25T22:51+00:00",
+ "runs": {
+  "C20:price_450_r3_5": {
+   "total": 29057687995,
+   "shown": 28329527254,
+   "grid_picked": 28329527254,
+   "margin_stated": 0.0617
+  },
+  "C01:csiro_price_340_r3": {
+   "total": 28466240381,
+   "shown": 27288623875,
+   "grid_picked": 27288623875,
+   "margin_stated": 0.0352
+  },
+  "C19:wind_1_5_price_290_r9_5": {
+   "total": 47426034743,
+   "shown": 41825032838,
+   "grid_picked": 41716589954,
+   "margin_stated": 0.0284
+  },
+  "C19:wind_1_5_nuc_price_220_gas_15_renewables_m0_5": {
+   "total": 40823290561,
+   "shown": 38038660584,
+   "grid_picked": 37822502624,
+   "margin_stated": 0.0179
+  },
+  "C19:wind_1_3_price_240_gas_9_5": {
+   "total": 38400212735,
+   "shown": 33640143088,
+   "grid_picked": 33823751725,
+   "margin_stated": 0.0286
+  },
+  "C19:wind_1_3_nuc_price_400_gas_17": {
+   "total": 44054181623,
+   "shown": 43058622150,
+   "grid_picked": 43058622150,
+   "margin_stated": 0.0247
+  },
+  "C20:price_230_r9_5": {
+   "total": 45433359808,
+   "shown": 40982322320,
+   "grid_picked": 40982321414,
+   "margin_stated": 0.0298
+  },
+  "C01:csiro_price_380_r3_gas_15": {
+   "total": 28674570421,
+   "shown": 27358410853,
+   "grid_picked": 27358410853,
+   "margin_stated": 0.0323
+  },
+  "C19:wind_1_5_price_410_r8_5": {
+   "total": 45940464753,
+   "shown": 43844395584,
+   "grid_picked": 44217721492,
+   "margin_stated": 0.0856
+  },
+  "C19:wind_1_5_nuc_price_450_tx_0_75": {
+   "total": 42562547152,
+   "shown": 41570926046,
+   "grid_picked": 41583369124,
+   "margin_stated": 0.0324
+  },
+  "C19:wind_1_3_price_430_tx_1_75": {
+   "total": 45725668911,
+   "shown": 44942400882,
+   "grid_picked": 45273309493,
+   "margin_stated": 0.0894
+  },
+  "C19:wind_1_3_nuc_price_240_tx_1_25_gas_12": {
+   "total": 42669550438,
+   "shown": 38834339907,
+   "grid_picked": 38869983278,
+   "margin_stated": 0.0294
+  },
+  "C20:price_270_r8": {
+   "total": 41493354553,
+   "shown": 37395932324,
+   "grid_picked": 37439354399,
+   "margin_stated": 0.0333
+  },
+  "C01:csiro_price_340_r6": {
+   "total": 38764633110,
+   "shown": 35725358631,
+   "grid_picked": 35725358631,
+   "margin_stated": 0.03
+  },
+  "C19:wind_1_5_price_480_r5_5": {
+   "total": 36505186814,
+   "shown": 35922384719,
+   "grid_picked": 35922644346,
+   "margin_stated": 0.0344
+  },
+  "C19:wind_1_5_nuc_price_370_gas_17_renewables_m0_5": {
+   "total": 42542617194,
+   "shown": 41728206040,
+   "grid_picked": 41737515218,
+   "margin_stated": 0.0577
+  },
+  "C19:wind_1_3_price_260_gas_10": {
+   "total": 38942495656,
+   "shown": 34052500422,
+   "grid_picked": 33984663055,
+   "margin_stated": 0.0353
+  },
+  "C19:wind_1_3_nuc_price_420_gas_15": {
+   "total": 44066829525,
+   "shown": 43021492095,
+   "grid_picked": 43021492095,
+   "margin_stated": 0.027
+  },
+  "C20:price_240_renewables_m0_5": {
+   "total": 37169319906,
+   "shown": 33900356402,
+   "grid_picked": 33840304684,
+   "margin_stated": 0.021
+  },
+  "C01:csiro_price_490_renewables_m0_5_tx_1_5": {
+   "total": 44380495408,
+   "shown": 42812404601,
+   "grid_picked": 42812404601,
+   "margin_stated": 0.0518
+  },
+  "C19:wind_1_5_price_450_renewables_m0_5": {
+   "total": 39901912781,
+   "shown": 39161476872,
+   "grid_picked": 39355779194,
+   "margin_stated": 0.0323
+  },
+  "C19:wind_1_5_nuc_price_440_r4": {
+   "total": 33253834623,
+   "shown": 31799550117,
+   "grid_picked": 32296416102,
+   "margin_stated": 0.0437
+  },
+  "C19:wind_1_3_price_420_r5": {
+   "total": 35832862298,
+   "shown": 35020074647,
+   "grid_picked": 35391022857,
+   "margin_stated": 0.0294
+  },
+  "C19:wind_1_3_nuc_price_350_r4_5_gas_15": {
+   "total": 34756007912,
+   "shown": 32870285897,
+   "grid_picked": 32870285897,
+   "margin_stated": 0.0373
+  }
+ }
+}
