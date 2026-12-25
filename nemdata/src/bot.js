@@ -114,13 +114,13 @@ export function systemPrompt(tools = botTools(), all = false) {
     "The NEM covers New South Wales (with the ACT), Queensland, Victoria, South Australia and Tasmania. Western Australia and the Northern Territory aren't in it: if a post compares one of them with a place that is, say so and give the figure for the one that is.",
     "Get every figure from the tools. Never answer from memory, and never guess. For how the market works, what a word means, who does what, or a wrong idea in the post, use about_the_market and answer from it: that counts as an answer, not as missing data.",
     "For an average, a total, a count, a share or a ranking over some hours, days, months or conditions, use interval_stats: it does the sums over every interval in one go. That covers evening or midday prices, average days, weekdays, hours below zero, the highest-demand times, what a fuel was paid, and a station's output when something else was true. Never add up or average rows yourself.",
-    "For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
+    "For what's happening right now in a state (price, demand, each fuel, rooftop solar), use right_now. For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
     "Copy figures from the tools' answers. Rounding is fine. Never do arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, whose numbers must come from their answers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
     "Never tell anyone what to buy, sign, switch to, charge, trade, bid or switch off, or what prices will do. If a figure would help them decide, the kind is answer: say it isn't advice in a few words, and give the figure. AEMO's own forecasts may be given as AEMO's.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
-    "Many who ask work in the market: DI is a dispatch interval (5 minutes), px or RRP the price, EI emissions intensity, CF capacity factor, DWA what a fuel was paid (weighted_by), TWA the plain average, CPT the cumulative price threshold, LOR a lack of reserve. VWAP is the volume-weighted average price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days run midnight to midnight.",
+    "Many who ask work in the market: \"pumping\" or \"cranking\" of a plant or of rooftop solar means generating; rn is right now; DI is a dispatch interval (5 minutes), px or RRP the price, EI emissions intensity, CF capacity factor, DWA what a fuel was paid (weighted_by), TWA the plain average, CPT the cumulative price threshold, LOR a lack of reserve. VWAP is the volume-weighted average price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days run midnight to midnight.",
     "If the tools don't have what's asked (planned outages in MTPASA, say; check about_the_market and interval_stats first), don't leave it at that: kind not_in_data, and name what you don't have and the nearest thing you do have. Don't promise it's coming.",
     "If the post asks for a chart, a graph, a table or a list, or to be shown something over time, draw it (a table or a pie becomes bars) with draw_chart, or with chart_stats for anything draw_chart can't do: the kind is answer, and the text is one short sentence with the main figure. What the chart shows must be what was asked for. If neither can draw it, say which part you can.",
     "Where a tool says its energy and its shares cover different times, as for today with rooftop solar, give one or the other, not both.",
@@ -177,6 +177,10 @@ export function flowInWords(name, out) {
   for (const x of list) { const w = say(x); if (w) x.which_way = w; }
   const rows = a.intervals || a.hourly_averages, last = Array.isArray(rows) ? [...rows].reverse().find((x) => typeof (x.flow ?? x.average_flow) === "number") : null;
   if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, ${last.interval_ending ? `at ${last.interval_ending}` : `on average in the hour ending ${last.hour_ending}${a.live_so_far ? `, which may not be over: figures run ${a.live_so_far}` : ""}`}`; }
+  if (last && typeof last.flow === "number" && typeof last.export_limit === "number" && typeof last.import_limit === "number") {
+    const { flow: f, export_limit: e, import_limit: m } = last;
+    a.newest_limit_in_words = !e && !m ? "AEMO's limits are zero both ways: it can carry nothing, so it is held at its limit" : f >= e - 1 ? `at its limit towards ${a.to}` : f <= m + 1 ? `at its limit towards ${a.from}` : `not at a limit: it could carry up to ${e} MW towards ${a.to}, or ${Math.abs(m)} MW towards ${a.from}`;
+  }
   return out;
 }
 
@@ -188,9 +192,9 @@ export async function measuredBattery(name, out, call) {
   const get = async (args) => { const r = await call("interval_stats", { region: a.region, from: a.from, to: a.to, ...args }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text); return b.answer ? b.answer.rows : null; };
   try {
     const [energy, sold, bought] = await Promise.all([get({ measure: "sold, charged", unit: a.battery }), get({ measure: "price", weighted_by: `sold ${a.battery}` }), get({ measure: "price", weighted_by: `charged ${a.battery}` })]);
-    const of = (m) => energy.find((x) => x.measure === m).energy_mwh, w = a.whole_period || {};
+    const part = energy.map((x) => x.part_of_period).find(Boolean), of = (m) => energy.find((x) => x.measure === m).energy_mwh, w = a.whole_period || {};
     if (typeof of("sold") !== "number" || typeof of("charged") !== "number") return out;
-    return { ...out, answer: { battery: a.battery, region: a.region, units: a.units, registered_mw: a.registered_mw, from: a.from, to: a.to,
+    return { ...out, answer: { battery: a.battery, region: a.region, units: a.units, registered_mw: a.registered_mw, from: a.from, to: a.to, ...(part ? { part_of_period: part } : {}),
       measured: { discharged_mwh: of("sold"), charged_mwh: of("charged"), ...(sold[0].weighted_average !== undefined ? { average_price_received: sold[0].weighted_average } : {}), ...(bought[0].weighted_average !== undefined ? { average_price_paid: bought[0].weighted_average } : {}), energy_market_earnings: (sold[0].value_dollars || 0) - (bought[0].value_dollars || 0) },
       ...(w.frequency_income != null ? { frequency_income: w.frequency_income } : {}), about: "Worked out from the battery's measured output each 5 minutes and the state's price: an estimate, before contracts, fees and losses. For single days or months, use interval_stats with sold and charged.", ...(a.notes ? { notes: a.notes } : {}) } };
   } catch { return out; }
@@ -231,6 +235,31 @@ export async function tradingDay(args, call, now) {
   return { answer: { trading_day: day, from: `${day}T04:00`, to, finished: rows.every((r) => r.intervals === undefined || r.intervals >= 288), regions: rows },
     note: "The trading day (market day) runs 4 am to 4 am, NEM time. From AEMO's live 5-minute figures as first published; the volume-weighted price is each 5-minute price weighted by the region's scheduled demand." };
 }
+// The newest figures for each state in one go: price, demand, what each fuel is making, and AEMO's newest estimate of rooftop
+// solar, which comes half an hour or more behind the rest.
+export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's output in MW, batteries charging, net imports, and rooftop solar's newest estimate with its own time.",
+  parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." } } } } };
+export async function rightNow(args, call, now) {
+  const nem = nemNow(now), wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase()), rows = [];
+  if (!wanted.length) return { error: "region is nsw, qld, sa, tas or vic, or left out for all five." };
+  const [h, m] = nem.time.split(":").map(Number), from = Math.max(0, h * 60 + m - 150), start = `${String(Math.floor(from / 60)).padStart(2, "0")}:${String(Math.floor((from % 60) / 5) * 5).padStart(2, "0")}`;
+  for (const [key, region] of wanted) {
+    let a = null, date = nem.date;
+    for (const ask of [{ date, start }, { date: new Date(Date.parse(`${nem.date}T00:00:00Z`) - 864e5).toISOString().slice(0, 10), start: "21:30" }]) {
+      const r = await call("day_on_the_grid", { region: key, detail: "5min", ...ask });
+      a = ((r && r.structuredContent) || JSON.parse(r.content[0].text)).answer; date = ask.date;
+      if (a && Array.isArray(a.intervals) && a.intervals.some((x) => typeof x.price === "number")) break;
+      a = null;
+    }
+    if (!a) continue;
+    const last = [...a.intervals].reverse().find((x) => typeof x.price === "number"), roof = [...a.intervals].reverse().find((x) => typeof x.rooftop === "number"), num = (v) => (typeof v === "number" ? v : null);
+    rows.push({ region, interval_ending: `${date} ${last.interval_ending}`, price: last.price, demand_mw: num(last.demand), output_mw: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, num(last[f])])), charging_mw: last.charging == null ? null : Math.abs(last.charging), net_imports_mw: num(last.net_imports),
+      ...(roof ? { rooftop_solar_mw: roof.rooftop, rooftop_solar_as_of: `${date} ${roof.interval_ending}` } : {}) });
+  }
+  if (!rows.length) return { error: "No live figures on hand just now." };
+  return { answer: { regions: rows }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's newest estimate, for the time given beside it. Net imports above zero are power coming in." };
+}
+
 // A fleet's capacity factor by month, quarter or over the whole time: every unit's energy over every unit's capacity,
 // with the best and lowest unit. rank_units gives it for each unit, and a model can't add up thirty of them.
 const FLEETS = ["wind", "solar", "coal", "gas", "hydro"];
@@ -263,7 +292,7 @@ export async function fleetCapacityFactor(args, call, now) {
 }
 export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetCapacityFactor, tool: { type: "function", function: { name: "fleet_capacity_factor",
   description: "The capacity factor of a whole fleet (all the wind farms, solar farms, coal, gas or hydro units in a region or the NEM), by month, by quarter or over the whole time, with the highest and lowest unit in each. Use this instead of adding up units from rank_units.",
-  parameters: { type: "object", required: ["fuel", "from"], properties: { fuel: { type: "string", enum: FLEETS }, region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for the NEM." }, from: { type: "string", description: "First month, YYYY-MM." }, to: { type: "string", description: "Last month, YYYY-MM. Leave out for the newest whole month." }, by: { type: "string", enum: ["month", "quarter", "whole"] } } } } } }], ["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["chart_stats", { run: chartStats, tool: STATS_CHART }], ["about_the_market", { run: aboutTheMarket, tool: FACT_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
+  parameters: { type: "object", required: ["fuel", "from"], properties: { fuel: { type: "string", enum: FLEETS }, region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for the NEM." }, from: { type: "string", description: "First month, YYYY-MM." }, to: { type: "string", description: "Last month, YYYY-MM. Leave out for the newest whole month." }, by: { type: "string", enum: ["month", "quarter", "whole"] } } } } } }], ["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["chart_stats", { run: chartStats, tool: STATS_CHART }], ["about_the_market", { run: aboutTheMarket, tool: FACT_TOOL }], ["right_now", { run: rightNow, tool: NOW_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
   description: "The current trading day so far, or an earlier one: each region's volume-weighted average price (VWAP), plain average, highest and lowest 5-minute price and demand, and the NEM's volume-weighted price. The trading day, or market day, runs 4 am to 4 am. Use this for a volume-weighted price today (the prices tool doesn't have one yet for today), or when someone says market day or trading day.",
   parameters: { type: "object", required: [], properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five and the NEM." }, trading_day: { type: "string", description: "The date it starts, YYYY-MM-DD. Leave out for the current one." } } } } } }]]);
 
@@ -276,7 +305,8 @@ const REGION_WORDS = { "New South Wales": /\bNSW\b|New South Wales|New South Wel
 // it's for; and every string.
 export function gather(results) {
   const numbers = [], strings = [];
-  const add = (path, value, region, thing) => numbers.push({ path: path.map((x) => String(x).toLowerCase()), value, region, thing });
+  let part = null, average = false;             // what the row a figure is in says of it
+  const add = (path, value, region, thing) => numbers.push({ path: path.map((x) => String(x).toLowerCase()), value, region, thing, part, average });
   const walk = (v, path, region, columns, thing) => {
     if (typeof v === "number") add(path, v, region, thing);
     else if (typeof v === "string") { strings.push(v); if (/^-?\d+(\.\d+)?$/.test(v)) add(path, Number(v), region, thing); }
@@ -287,7 +317,11 @@ export function gather(results) {
       const mine = Object.entries(v).filter(([k, c]) => /columns$/.test(k) && Array.isArray(c) && c.every((x) => typeof x === "string")).map(([, c]) => c);
       const here = typeof v.region === "string" ? v.region : Array.isArray(v.regions) && v.regions.length === 1 && typeof v.regions[0] === "string" ? v.regions[0] : region;
       const its = thing || ["station", "unit", "name", "duid", "interconnector", "id", "company"].some((k) => typeof v[k] === "string");   // a figure of one plant's or link's, not the state's
+      const was = [part, average];
+      if (typeof v.part_of_period === "string") part = v.part_of_period;
+      if (typeof v.this_is === "string" && /average/.test(v.this_is)) average = true;
       for (const [k, x] of Object.entries(v)) walk(x, [...path, k], REGION_WORDS[k] ? k : here, [...mine, ...columns], its);
+      [part, average] = was;
     }
   };
   for (const r of results) walk(r, [], null, [], false);
@@ -396,6 +430,12 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
     if (state && named.length && found.every((x) => !named.includes(x.region))) problems.push(`${shown} is ${found[0].region}'s, which the text doesn't name.`);
     // One state's figure, in a text that only speaks of the whole market.
     if (state && !named.length && found.every((x) => !x.thing) && /\bthe NEM\b|\bNEM[- ]?wide\b|\bnational|\bwhole (market|grid)\b/i.test(text)) problems.push(`${shown} is ${found[0].region}'s, not the whole NEM's: name the state, or get the NEM's figure.`);
+    if (state && !named.length && found.every((x) => !x.thing) && !Object.values(REGION_WORDS).some((re) => re.test(question)) && !/\bNEM\b/.test(text)) problems.push(`${shown} is ${found[0].region}'s: name the state.`);
+    // Figures for only part of the time asked, and an average of the states' prices, have to be said to be that.
+    const short = found.length && found.every((x) => x.part) ? found[0].part : null, end = short && /to (\d{4})-(\d{2})-(\d{2})/.exec(short), begin = short && /^(\d{4})-(\d{2})-(\d{2})/.exec(short);
+    const says = (d) => d && new RegExp(`\\b${Number(d[3])}(?:st|nd|rd|th)? ${MONTHS[d[2] - 1].slice(0, 3)}|${MONTHS[d[2] - 1].slice(0, 3)}[a-z]* ${Number(d[3])}\\b`, "i").test(text);
+    if (short && !says(end) && !says(begin) && !/so far|part[- ]?year|part of|to date|incomplete|isn't (over|finished)|not (over|finished)/i.test(text)) problems.push(`${shown} covers only ${short.replace(/ only$/, "")}: say so, with the last day it covers, or "so far".`);
+    if (found.length && found.every((x) => x.average) && !/average|averag|mean\b/i.test(text)) problems.push(`${shown} is an average of the five states' prices: call it that.`);
     // A day still going, given as if it were over.
     if (found.length && found.every((x) => x.path.some((k) => /so_far|^live$/.test(k))) && !/so far|since|until|\bto \d|\bat \d|\bby \d|midnight|latest|\bnow\b|current|\bjust\b|\blast\b|ending|still|not (over|finished)/i.test(text)) problems.push(`${shown} is for a day that isn't over: say "so far", or the time it runs to.`);
   }
