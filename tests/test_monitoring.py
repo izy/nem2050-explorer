@@ -70,6 +70,22 @@ db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999
 row(3, "192.0.2.50", "Home ISP", 38195, "Mozilla/5.0 (Windows)", "page", "/prices", { status: 500, outcome: "exception" });
 db.prepare("INSERT INTO requests (ts, route, path, status, outcome, env) VALUES (?, 'page', '/', 500, 'exception', 'dev')").run(at(2));
 const loud = await src.alerts(env, now);
+// The X bot: its AI credit running low, and its timer stopped; nothing while it's paused or was never connected.
+const only = async (at = now, e = env) => (await src.alerts(e, at)).filter((a) => /^(ai_credit|x_bot)$/.test(a.kind)).map((a) => `${a.kind}: ${a.text}`);
+const bot = { never: await only() };
+db.exec("CREATE TABLE xbot_state (key TEXT PRIMARY KEY, value TEXT, at INTEGER NOT NULL)");
+const state = (key, ms) => db.prepare("INSERT OR REPLACE INTO xbot_state (key, value, at) VALUES (?, '1', ?)").run(key, ms);
+state("tokens", now - 5e6); state("read", now - 2 * 60e3); state("misses", now - 2 * 60e3);
+db.prepare("INSERT INTO settings (key, value, added) VALUES ('ai_credit', '2.4', 'x')").run();
+bot.fine = await only();
+bot.stopped = await only(now + 45 * 60e3);
+const { budget } = await import(process.argv[1].replace("sources.js", "budget.js"));
+LOG.batch = async (list) => { for (const s of list) await s.run(); };
+await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, out: 1 } }, model: "maker/a" }).spend(env, now, { prompt_tokens: 5e5, completion_tokens: 1e5 });
+await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, out: 1 } }, model: "@cf/b" }).spend(env, now, { prompt_tokens: 5e5, completion_tokens: 1e5 });
+bot.low = await only();
+bot.dev = await only(now, { LOG, SITE_ENV: "dev" });
+state("paused", now); bot.paused = await only(now + 45 * 60e3);
 // Programs apart from people: worked out on a range of its own (an hour from ten days on).
 const later = Date.parse(at(0)) + 10 * 864e5, L = (ip, network, asn, ua) => db.prepare("INSERT INTO requests (ts, ip, network, asn, user_agent, route, path, status, outcome) VALUES (?, ?, ?, ?, ?, 'page', '/', 200, 'answered')")
   .run(new Date(later + 60e3).toISOString(), ip, network, asn, ua);
@@ -112,7 +128,7 @@ logged.length = 0; waits.length = 0;
 await worker.scheduled({ scheduledTime: now + 7 * 60e3 }, { LOG: LOGW, SITE: { get: async () => boom("tick"), head: async () => boom("tick") } }, ctx);
 await Promise.all(waits);
 const cronRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
-process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, ordinary, under, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
+process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, ordinary, under, loud, bot, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
   alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, crashed, crashRows, cronRows, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
 """
 
@@ -161,6 +177,15 @@ class Sources(unittest.TestCase):
         self.assertEqual(s["our_calls"], 3)
         self.assertEqual(s["bytes_sent"], 13 * 1000 - 1000 + 50000, "every row but ours")
         self.assertEqual((self.r["summaryDay"], self.r["stored"]), ("2026-12-19", ["2026-12-19"]))
+
+    def test_the_x_bots_alerts(self):
+        b = self.r["bot"]
+        self.assertEqual((b["never"], b["fine"], b["dev"]), ([], [], []))
+        self.assertEqual(len(b["stopped"]), 1)
+        self.assertIn("x_bot: The X bot hasn't looked for questions for 47 minutes", b["stopped"][0])
+        self.assertEqual(len(b["low"]), 1)
+        self.assertIn("about US$1.80", b["low"][0], "60 cents of another maker's model comes off it; Workers AI's own doesn't")
+        self.assertEqual([x.split(":")[0] for x in b["paused"]], ["ai_credit"])
 
     def test_alerts(self):
         self.assertEqual(self.r["quiet"], [])

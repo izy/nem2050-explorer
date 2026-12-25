@@ -39,7 +39,7 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "ai_credit", "x_bot", "exceptions", "cut_off", "live_data", "data_check", "outside_check"]
 CHECK_HOURS = 36
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
@@ -51,6 +51,8 @@ TITLES = {
     "hot_source": "One source far above its normal use",
     "daily_update": "The daily data update failed",
     "ai_spend": "Make a chart's AI spending has passed US$5 this month",
+    "ai_credit": "The X bot's prepaid AI credit is running low",
+    "x_bot": "The X bot has stopped looking for questions",
     "exceptions": "The data site's code failed (an uncaught error)",
     "cut_off": "Cloudflare cut off answers or timer runs on the data site",
     "live_data": "The data site's live readings have stopped or are out of date",
@@ -257,7 +259,7 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
         broken.append(f"The data site's automatic check couldn't be read: {bad}")
     if found:
         firing.append(found)
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"):
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "ai_credit", "x_bot", "exceptions", "cut_off", "live_data", "data_check", "outside_check"):
         if kind in t and not any(a["kind"] == kind for a in firing):
             firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": {"daily_update": f"https://github.com/{repo}/actions/workflows/aemo-daily.yml",
                                                      "data_check": f"{DATA}/publish#checks", "outside_check": f"https://github.com/{repo}/actions/workflows/monitor.yml"}.get(kind, f"{DATA}/admin/usage")})

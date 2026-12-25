@@ -4,7 +4,8 @@
 // US$5 and US$10 spending alerts. Past any of these the Worker doesn't call the AI and the fixed rules carry on.
 //
 // The counter lives in the private D1 database nemdata-log (bound as LOG), table ai_spend: one row a month (NEM
-// time) with the dollars and calls so far. Each call's cost is worked out from the tokens Workers AI reports and the
+// time) with the dollars and calls so far. Other makers' models are paid from credit bought ahead: what's left of it, as last
+// read from Cloudflare, is in settings (ai_credit) and each of their calls is taken off it, for an alert (sources.js) before it runs out. Each call's cost is worked out from the tokens Workers AI reports and the
 // model's published prices per million tokens (PRICES; checked when the model is chosen or changed).
 
 import { MODELS } from "./chartread.js";
@@ -65,6 +66,7 @@ export function budget(ip, { cap = CAP_USD, perAddress = PER_ADDRESS_DAY, overal
           env.LOG.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES (?, ?, 1) ON CONFLICT (month) DO UPDATE SET usd = usd + excluded.usd, calls = calls + 1")
             .bind(month(now), usd == null ? 1 : usd),
           env.LOG.prepare("INSERT INTO ai_calls (day, ip, calls) VALUES (?, ?, 1) ON CONFLICT (day, ip) DO UPDATE SET calls = calls + 1").bind(day(now), ip || "unknown"),
+          ...(usd && model && !model.startsWith("@cf/") ? [env.LOG.prepare("UPDATE settings SET value = CAST(CAST(value AS REAL) - ? AS TEXT) WHERE key = 'ai_credit'").bind(usd)] : []),
           env.LOG.prepare("DELETE FROM ai_calls WHERE day < ?").bind(day(now - 2 * 864e5)),
         ]);
       } catch {

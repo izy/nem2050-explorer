@@ -25,11 +25,18 @@ files["fives/link/nsw1-qld1/2026.json"] = { link: "nsw1-qld1", from: "nsw", to: 
 files["bids/units.json"] = { units: { "bat-1": { duid: "BAT1", station: "Big Battery", region: "SA1", type: "BIDIRECTIONAL" } } };
 files["fives/unit/bat-1/2026-12.json"] = { unit: "BAT1", kind: "bidirectional", first_day: "2026-12-01", days: 25, a_day: 288, values: Array.from({ length: 25 * 288 }, (_, k) => (k >= 24 * 288 ? null : midday(k % 288) ? -60 : evening(k % 288) ? 40 : 0)) };   // the 25th there, but empty
 files["units/output/sa/2026-12-25.json"] = { about: { BAT1: { kind: "bidirectional" } }, units: { BAT1: Array.from({ length: 288 }, () => -12) } };
+// 30 September and 1 October 2021: a price of 600 in the last 5 minutes of each half hour and 0 before it, and wind only then. Three
+// gaps on 1 October, and all of 2 October missing before 3 October.
+const y21 = (f, n = 276) => { const v = []; for (let d = 0; d < n; d++) for (let i = 0; i < 288; i++) v.push(d < 272 ? null : f(d - 272, i)); return v; };
+files["fives/nsw/price/2021.json"] = { days: 276, a_day: 288, values: y21((d, i) => (d === 2 || (d === 1 && i < 3) ? null : i % 6 === 5 ? 600 : 0)) };
+files["fives/nsw/wind/2021.json"] = { days: 276, a_day: 288, values: y21((d, i) => (i % 6 === 5 ? 120 : 0)) };
 files["status.json"] = { latest_day: "2026-12-25" };
 const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
 const call = (n, a) => runTool(env, n, a, now, null), ask = async (a) => { const r = await call("interval_stats", a), b = r.structuredContent || JSON.parse(r.content[0].text); return b.error ? { error: b.error } : b.answer; }, out = {};
 out.evening = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-24", hours: "17:00-20:00" });
 out.minutes = [await ask({ measure: "price", region: "qld", from: "2026-12-01 16:58", to: "2026-12-01 20:03" }), await ask({ measure: "price", region: "qld", from: "2026-12-01 16:55", to: "2026-12-01 20:00" })];
+out.settled = await Promise.all(["2021-09-30", "2021-10-01"].map((d) => ask({ measure: "price", region: "nsw", from: d, to: d, weighted_by: "wind" })));
+out.gaps = await ask({ measure: "price", region: "nsw", from: "2021-09-30", to: "2021-10-03" });
 out.weekend = await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-13", hours: "5pm-8pm", days: "weekends" });
 out.negative = await ask({ measure: "price", region: "all", from: "2026-12-01", to: "2026-12-10", only_when: "price < 0", at_least_hours_a_day: 2 });
 out.share = await ask({ measure: "coal share", from: "2026-12-01", to: "2026-12-10" });
@@ -82,6 +89,12 @@ class IntervalStats(unittest.TestCase):
         rows = self.out["negative"]["rows"]
         self.assertEqual([(r["region"], r["hours"], r["average_price"], r["share_of_time_pct"], r["days_with_at_least_those_hours"]) for r in rows][:2],
                          [("New South Wales", 20, -10, 8.3, 10), ("Queensland", 20, -20, 8.3, 10)])
+        before, after = (x["rows"][0] for x in self.out["settled"])
+        self.assertEqual((before["average_price"], before["weighted_average"], after["weighted_average"]), (100, 100, 600), "energy was paid the half hour's average until 1 October 2021")
+        self.assertTrue("half hour" in before["settled"] and "settled" not in after)
+        self.assertNotIn("missing", before)
+        self.assertEqual(after["missing"], "3 5-minute intervals in this time have no figure, and are left out")
+        self.assertIn("291 5-minute intervals", self.out["gaps"]["rows"][0]["missing"])
         one, two = self.out["minutes"]
         self.assertEqual((one["rows"], one["from"], one["to"]), (two["rows"], "2026-12-01 16:55", "2026-12-01 20:00"), "a time between two readings is taken as the reading before")
         self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00", "separate_runs": 10, "average_run_hours": 2})
