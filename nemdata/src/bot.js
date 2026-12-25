@@ -114,7 +114,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "The NEM covers New South Wales (with the ACT), Queensland, Victoria, South Australia and Tasmania. Western Australia and the Northern Territory aren't in it: if a post compares one of them with a place that is, say so and give the figure for the one that is.",
     "Get every figure from the tools. Never answer from memory, and never guess. For how the market works, what a word means, who does what, or a wrong idea in the post, use about_the_market and answer from it: that counts as an answer, not as missing data.",
     "For an average, a total, a count, a share or a ranking over some hours, days, months or conditions, use interval_stats: it does the sums over every interval in one go. That covers evening or midday prices, average days, weekdays, hours below zero, the highest-demand times, what a fuel was paid, and a station's output when something else was true. Never add up or average rows yourself.",
-    "From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
+    "For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
     "Copy figures from the tools' answers. Rounding is fine. Never do arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, whose numbers must come from their answers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
@@ -178,6 +178,22 @@ export function flowInWords(name, out) {
   const rows = a.intervals || a.hourly_averages, last = Array.isArray(rows) ? [...rows].reverse().find((x) => typeof (x.flow ?? x.average_flow) === "number") : null;
   if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, ${last.interval_ending ? `at ${last.interval_ending}` : `on average in the hour ending ${last.hour_ending}${a.live_so_far ? `, which may not be over: figures run ${a.live_so_far}` : ""}`}`; }
   return out;
+}
+
+// The batteries tool follows AEMO's dispatch targets, which can differ a good deal from what a battery did. For one battery over
+// some days, its measured output is worked out as well, and given instead.
+export async function measuredBattery(name, out, call) {
+  const a = out && out.answer, day = /^\d{4}-\d{2}(-\d{2})?$/;
+  if (name !== "batteries" || !a || !a.battery || !day.test(a.from || "") || !day.test(a.to || "")) return out;
+  const get = async (args) => { const r = await call("interval_stats", { region: a.region, from: a.from, to: a.to, ...args }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text); return b.answer ? b.answer.rows : null; };
+  try {
+    const [energy, sold, bought] = await Promise.all([get({ measure: "sold, charged", unit: a.battery }), get({ measure: "price", weighted_by: `sold ${a.battery}` }), get({ measure: "price", weighted_by: `charged ${a.battery}` })]);
+    const of = (m) => energy.find((x) => x.measure === m).energy_mwh, w = a.whole_period || {};
+    if (typeof of("sold") !== "number" || typeof of("charged") !== "number") return out;
+    return { ...out, answer: { battery: a.battery, region: a.region, units: a.units, registered_mw: a.registered_mw, from: a.from, to: a.to,
+      measured: { discharged_mwh: of("sold"), charged_mwh: of("charged"), ...(sold[0].weighted_average !== undefined ? { average_price_received: sold[0].weighted_average } : {}), ...(bought[0].weighted_average !== undefined ? { average_price_paid: bought[0].weighted_average } : {}), energy_market_earnings: (sold[0].value_dollars || 0) - (bought[0].value_dollars || 0) },
+      ...(w.frequency_income != null ? { frequency_income: w.frequency_income } : {}), about: "Worked out from the battery's measured output each 5 minutes and the state's price: an estimate, before contracts, fees and losses. For single days or months, use interval_stats with sold and charged.", ...(a.notes ? { notes: a.notes } : {}) } };
+  } catch { return out; }
 }
 
 // ---- Tools of its own ----
@@ -424,7 +440,7 @@ export function readerMessages(question, text, results, nem, report = false, hel
   if (data.length > READER_DATA) data = `${data.slice(0, READER_DATA)} (cut short here)`;
   return [{ role: "system", content: [
     "You check a short reply about Australia's National Electricity Market before it's posted. Use only the data given, never your memory.",
-    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a condition or a share that isn't the one the data was worked out for (counted_only_when and share_of say which: a share of generation isn't a share of demand; flow, or a limit, either way isn't one way; net imports come from every neighbour, not one); something counted twice (generation already has rooftop solar in it); the highest or lowest where the data has a higher or lower one; a reason the data doesn't give; an answer to a different question from the one asked.",
+    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a condition or a share that isn't the one the data was worked out for (counted_only_when and share_of say which: a share of generation isn't a share of demand; flow, or a limit, either way isn't one way; net imports come from every neighbour, not one); an average for the whole NEM given as a price somewhere; something counted twice (generation already has rooftop solar in it); the highest or lowest where the data has a higher or lower one; a reason the data doesn't give; an answer to a different question from the one asked.",
     "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
     "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something in the reply that is false or would mislead the reader, not for what the data doesn't also prove, or for wording. If your objection would leave the reader with the same facts, it's correct.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
@@ -561,7 +577,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
       } else {
         const args = withoutNulls(c.args);
         const own = OWN_TOOLS.get(c.name);
-        try { answer = own ? await own.run(args, call, now) : flowInWords(c.name, forModel(await call(c.name, args))); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
+        try { answer = own ? await own.run(args, call, now) : await measuredBattery(c.name, flowInWords(c.name, forModel(await call(c.name, args))), call); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (answer.chart) { chart = answer.chart; answer = { answer: answer.answer }; }
         if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
@@ -577,7 +593,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 8.5, perAddress: 20000, overall: 20000 };
+export const TRY_LIMITS = { cap: 9, perAddress: 20000, overall: 20000 };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

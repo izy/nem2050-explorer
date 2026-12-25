@@ -295,7 +295,10 @@ export default function add(kit) {
     const base = new Uint8Array(N), which = args.days || "all";
     for (let d = 0; d < days; d++) { const w = weekday(dates[d]), named = NAMED.indexOf(which); if (which === "all" || (named >= 0 ? named === w : (which === "weekdays") === (w < 5))) for (let i = 0; i < PER; i++) if ((d > 0 || i >= q.start) && (d < days - 1 || i < q.end)) base[d * PER + i] = 1; }
 
-    async function holds(c, row, i0) {   // which intervals (or days) a condition is met in
+    // The NEM has no price of its own, only an average of the five states': no use for highs, lows or "when it was below zero".
+    const priced = (t, row) => { if (t && (t.measure === "price" || t.measure === "price_above_300") && (t.region || row) === "nem") wrong("The NEM has no price of its own: each state has one. Name the state (price sa < 0), or give region all for a row for each state."); };
+    async function holds(c, row, i0) {
+      priced(c.left, row); priced(c.right, row);   // which intervals (or days) a condition is met in
       const [l, r] = await Promise.all([st.level(c.left, row), c.right ? st.level(c.right, row) : null]), op = OPS[c.op];
       if (i0 === undefined) { const out = new Uint8Array(N); for (let i = 0; i < N; i++) { const a = l.v[i], b = r ? r.v[i] * (c.times || 1) : c.value; out[i] = Number.isNaN(a) || Number.isNaN(b) ? 2 : op(a, b) ? 1 : 0; } return out; }
       const stat = (x, d) => { let n = 0, s = 0, hi = -Infinity, lo = Infinity; for (let i = 0; i < PER; i++) { if (c.hours && !c.hours.inside(i)) continue; const v = x.v[d * PER + i]; if (Number.isNaN(v)) continue; n++; s += v; if (v > hi) hi = v; if (v < lo) lo = v; } return !n ? NaN : c.stat === "highest" ? hi : c.stat === "lowest" ? lo : c.stat === "spread" ? hi - lo : c.stat === "total" ? s / 12 : s / n; };
@@ -309,6 +312,7 @@ export default function add(kit) {
         for (const c of q.when) { const ok = await holds(c, row); for (let i = 0; i < N; i++) { if (ok[i] !== 1) on[i] = 0; if (ok[i] === 2) could[i] = 0; } }
         let blocks = null;
         if (q.top) {
+          priced(q.top.t, row);
           const t = await st.get(q.top.t, row), size = { "5min": 1, "30min": 6, hour: 12, day: PER, one_a_day: 1 }[args.top_by || "5min"], found = [];
           for (let a = 0; a < N; a += size) { let n = 0, s = 0; for (let i = a; i < a + size; i++) if (on[i] && !Number.isNaN(t.v[i]) && q.hours.some((h) => !h || h.inside(i % PER))) { n++; s += t.v[i]; } if (n) found.push([s / n, a]); }
           found.sort((x, y) => (q.top.high ? y[0] - x[0] : x[0] - y[0]) || x[1] - y[1]);
@@ -324,6 +328,7 @@ export default function add(kit) {
 
     const narrowed = q.when.length > 0 || q.top !== null;
     const rows = [], whole = [], extras = [];
+    for (const t of q.measures) if (t.measure === "price_above_300") for (const row of q.regs) priced(t, row);
     for (const row of q.regs) {
       const { on, could, blocks } = await maskOf(row), series = [];
       for (const t of q.measures) series.push([t, await st.get(t, row)]);
@@ -379,7 +384,8 @@ export default function add(kit) {
           const count = { ...(narrowed || h || q.dayWhen.length || p === "at_limit" || g.n % PER ? { hours: r2(g.n / 12), intervals: g.n } : {}), days: g.days, ...(q.when.length && !q.top ? { share_of_time_pct: g.could ? r1((100 * g.n) / g.could) : null } : {}) };
           if (!g.n) return { ...out, hours: 0, intervals: 0, days: 0, ...(q.when.length ? { share_of_time_pct: g.could ? 0 : null } : {}) };
           const ends = (unit, r) => ({ [`highest_${unit}`]: r(g.hi), highest_at: stamp(g.hiAt), [`lowest_${unit}`]: r(g.lo), lowest_at: stamp(g.loAt) });
-          if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
+          if (p === "price" && s.region === said("nem")) Object.assign(out, { average_price: r2(g.sum / g.n), this_is: "an average of the five states' prices weighted by demand, not a price anyone paid; give region all for each state's own highs and lows" });
+          else if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
           else if (p === "price_gap") Object.assign(out, { average_gap: r2(g.sum / g.n), hours_dearer: r2(g.up / 12), hours_cheaper: r2(g.down / 12), ...ends("gap", r2) });
           else if (p === "price_above_300") Object.assign(out, { cap_payout_average: r2(g.sum / g.n), cap_payout_total: r2(g.sum / 12), intervals_above_300: g.up });
           else if (p === "share") Object.assign(out, { share_pct: r1((100 * g.top) / g.under), energy_mwh: Math.round(g.top / 12), ...ends("share_pct", r1) });
