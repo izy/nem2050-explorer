@@ -117,7 +117,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "The NEM covers New South Wales (with the ACT), Queensland, Victoria, South Australia and Tasmania. Western Australia and the Northern Territory aren't in it: if a post compares one of them with a place that is, say so and give the figure for the one that is.",
     "Get every figure from the tools. Never answer from memory, and never guess. For how the market works, what a word means, who does what, or a wrong idea in the post, use about_the_market and answer from it: that counts as an answer, not as missing data.",
     "For an average, a total, a count, a share or a ranking over some hours, days, months or conditions, use interval_stats: it does the sums over every interval in one go. That covers evening or midday prices, average days, weekdays, hours below zero, the highest-demand times, what a fuel was paid, and a station's output when something else was true. Never add up or average rows yourself.",
-    "For what's happening right now in a state (price, demand, each fuel, rooftop solar), use right_now; for whether an interconnector is flowing or maxed out now, power_flows for today, and say what its newest_in_words and newest_limit_in_words say. For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
+    "For what's happening right now in a state (price, demand, each fuel, rooftop solar, emissions intensity), use right_now; for whether an interconnector is flowing or maxed out now, power_flows for today, and say what its newest_in_words and newest_limit_in_words say. For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history and the batteries tool's rows follow AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
     "Copy figures from the tools' answers. Rounding is fine. Never do arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, whose numbers must come from their answers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
@@ -266,8 +266,9 @@ export async function rightNow(args, call, now) {
       a = null;
     }
     if (!a) continue;
-    const last = [...a.intervals].reverse().find((x) => typeof x.price === "number"), roof = [...a.intervals].reverse().find((x) => typeof x.rooftop === "number"), num = (v) => (typeof v === "number" ? v : null);
-    rows.push({ region, interval_ending: `${date} ${last.interval_ending}`, price: last.price, demand_mw: num(last.demand), output_mw: Object.fromEntries(["coal", "gas", "hydro", "wind", "solar", "battery", "other"].map((f) => [f, num(last[f])])), charging_mw: last.charging == null ? null : Math.abs(last.charging), net_imports_mw: num(last.net_imports),
+    const last = [...a.intervals].reverse().find((x) => typeof x.price === "number"), roof = [...a.intervals].reverse().find((x) => typeof x.rooftop === "number"), num = (v) => (typeof v === "number" ? v : null), FUEL7 = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
+    const made = [...a.intervals].reverse().find((x) => FUEL7.some((f) => typeof x[f] === "number")) || last;   // what each unit made comes in a few minutes after the price
+    rows.push({ region, interval_ending: `${date} ${last.interval_ending}`, price: last.price, demand_mw: num(last.demand), output_mw: Object.fromEntries(FUEL7.map((f) => [f, num(made[f])])), ...(made !== last ? { output_as_of: `${date} ${made.interval_ending}` } : {}), charging_mw: made.charging == null ? null : Math.abs(made.charging), net_imports_mw: num(last.net_imports),
       ...(roof ? { rooftop_solar_mw: roof.rooftop, rooftop_solar_as_of: `${date} ${roof.interval_ending}` } : {}) });
   }
   if (!rows.length) return { error: "No live figures on hand just now." };
@@ -393,6 +394,7 @@ function takeDates(text, known) {
   const hour = (h, half) => (Number(h) % 12) + (half.toLowerCase() === "pm" ? 12 : 0);
   left = left.replace(new RegExp(`\\b(\\d{1,2})(\\s*(?:to|and|-)\\s*\\d{1,2}\\s+)${name}\\b((?:\\s+\\d{4})?)`, "gi"), (a, d, mid, m, y) => `${d} ${m}${y} ${mid.replace("-", "to ").trim()} ${m}${y}`);   // "14 to 20 December"
   left = left.replace(/\b(\d{1,2})(\s*(?:to|and|-)\s*)(\d{1,2}\s*(am|pm))\b/gi, "$1$4$2$3");                                                     // "5-6pm"
+  left = left.replace(/\b(?:FY\s?)?(20\d{2})[-\/](?:20)?(\d{2})\b(?!-\d)/g, (a, y, z) => (+z === (+y + 1) % 100 && +z > 12 && known.year(y) && known.year(String(+y + 1)) ? " " : a));   // a financial year
   take(/\b(\d{4})-(\d{2})(-(\d{2}))?\b/g, (a) => known.has(a));
   take(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${name}\\b\\.?,?(?:\\s+(\\d{4})\\b)?`, "gi"), (a, d, m, y) => known.has(`${y || ""}-${mon(m)}-${pad(d)}`, !y));
   take(new RegExp(`\\b${name}\\s+(\\d{4})\\b`, "gi"), (a, m, y) => known.has(`${y}-${mon(m)}`));
@@ -450,6 +452,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
 
 function form(text, longest, unused) {
   return [
+    (text.length < 12 || /^\W*(placeholder|todo|tbd|test|n\/?a|see above|same as)\b/i.test(text)) && "The text isn't a reply: write it out in full.",
     [...text].length > longest && `The text is ${[...text].length} characters; the most is ${longest}. Leave out all but the main figure.`,
     /https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text) && "The text has a link.",
     /[@#]\w/.test(text) && "The text has a tag or a hashtag.",
@@ -528,7 +531,8 @@ function unlisted(left, found, numbers, said, question) {
 
 // The second model's reading: does the data bear out what the reply says about the figures?
 const VERDICT = { type: "function", function: { name: "verdict", description: "Give your verdict on the reply.",
-  parameters: { type: "object", required: ["correct", "wrong_words", "should_be", "problem"], properties: {
+  parameters: { type: "object", required: ["correct", "answers", "wrong_words", "should_be", "problem"], properties: {
+    answers: { type: "string", enum: ["yes", "partly", "no"], description: "Whether the reply answers what was asked. partly: some of it, or the nearest thing on hand, said to be so. no: it answers something else, or nothing." },
     wrong_words: { type: "string", description: "The words in the reply that are false or mislead, copied from it exactly. Empty if there are none." },
     should_be: { type: "string", description: "What the data says instead of those words. Empty if there are none." },
     correct: { type: "boolean", description: "true if the data bears out everything the reply says and it answers the question." },
@@ -653,14 +657,15 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
           for (let go = 0; go < 3 && !v; go++) {
             const read = await ask(readerMessages(question, said, results, nem, kind === "report", lacking ? toolLines(tools) : "", refusals), [VERDICT], reader);
             v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
-            if (v && !v.args.correct && !objection(v.args, said)) { v = go < 2 ? null : { args: { correct: true } }; empty++; if (empty >= 2) v = { args: { correct: true } }; }
+            if (v && !v.args.correct && v.args.answers !== "no" && !objection(v.args, said)) { v = go < 2 ? null : { args: { correct: true } }; empty++; if (empty >= 2) v = { args: { correct: true } }; }
           }
           if (!v) problems = ["The second reading gave no verdict."];
+          else if (v.args.answers === "no" && !lacking) problems = [`A second reading says it doesn't answer the question: ${clip(String(v.args.problem || "answer what was asked"), 300)}`];
           else if (!v.args.correct) problems = [`A second reading of the data says: ${clip(String(v.args.problem || "it doesn't bear this out"), 300)}`];
           if (problems.length) misread++;
         }
         trace.push({ reply: c.args, problems });
-        if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && !lacking ? { chart } : {}) });
+        if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && (!lacking || /\b(chart|table|picture)\b/i.test(said)) ? { chart } : {}) });
         if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: UNSURE });
         if (misread >= 4) return done({ ok: false, why: "failed the second reading", problems, text: null });
         answer = { not_sent: problems, next: `${misread >= 2 ? "Give only the main figure or fact asked for, in one sentence, and nothing else. " : misread ? "Drop anything it objects to that wasn't asked for. " : ""}Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if neither chart tool can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
