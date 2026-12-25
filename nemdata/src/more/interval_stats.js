@@ -220,7 +220,7 @@ export default function add(kit) {
         }
       }
       if (found.length > 14) wrong(`"${name}" has ${found.length} units: name one, or a station.`);
-      const out = blank(), held = new Map();
+      const out = blank(), held = new Set();
       let any = false;
       await Promise.all(found.flatMap((u) => months.map(async (m) => {
         const doc = await file(`fives/unit/${u.slug}/${m}.json`);
@@ -229,10 +229,10 @@ export default function add(kit) {
         const at = daysBetween(q.first, doc.first_day) * PER;
         const sign = doc.kind === "load" ? -1 : 1;   // what a load reads is what it used
         doc.values.forEach((x, i) => { const k = at + i; if (x != null && k >= 0 && k < N) out[k] = (Number.isNaN(out[k]) ? 0 : out[k]) + sign * x; });
-        held.set(`${u.slug}/${m}`, addDays(doc.first_day, doc.days));
+        for (let d = 0; d < doc.days; d++) if (doc.values.slice(d * PER, (d + 1) * PER).some((x) => x != null)) held.add(`${u.slug}/${addDays(doc.first_day, d)}`);
       })));
       // The days those files don't have yet: from the day's file, or the readings collected through the day.
-      await Promise.all(found.flatMap((u) => Array.from({ length: Math.min(9, days) }, (_, i) => addDays(q.last, -i)).filter((d) => d > addDays(now.date, -9) && d >= (held.get(`${u.slug}/${d.slice(0, 7)}`) || `${d.slice(0, 7)}-01`)).map(async (d) => {
+      await Promise.all(found.flatMap((u) => Array.from({ length: Math.min(9, days) }, (_, i) => addDays(q.last, -i)).filter((d) => d >= q.first && d > addDays(now.date, -9) && !held.has(`${u.slug}/${d}`)).map(async (d) => {
         const r = String(u.region).slice(0, -1).toLowerCase(), doc = await once(`units/${r}/${d}`, async () => (d < now.date ? await file(`units/output/${r}/${d}.json`) : null) || file(`live/units/${r}/${d}.json`)), v = doc && doc.units && doc.units[u.duid];
         if (!v) return;
         any = true;
