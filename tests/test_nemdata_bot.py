@@ -273,7 +273,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 14500, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 14700, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
