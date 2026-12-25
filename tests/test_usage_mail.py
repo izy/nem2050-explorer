@@ -1,5 +1,5 @@
-"""The hourly usage email (nemdata/src/hourly.js): on the hour from 6 am to 10 pm NEM time until 29 December 2026, with the
-hour's visitors, AI tool calls, chart questions, problems and cost beside the day so far; no addresses; ours left out."""
+"""The daily usage email (nemdata/src/usagemail.js): at 6 am NEM time, with yesterday's visitors, AI tool calls, chart questions, X
+replies, problems and cost beside the day before's; no addresses; ours left out."""
 import json
 import re
 import shutil
@@ -27,60 +27,65 @@ const add = (ts, o) => { const r = { ts, ip: "198.51.100.7", network: "Telstra L
   db.prepare(`INSERT INTO requests (${Object.keys(r).join(", ")}) VALUES (${Object.keys(r).map(() => "?").join(", ")})`).run(...Object.values(r)); };
 const T = Date.parse("2026-12-24T05:00:00Z"), at = (min) => new Date(T - min * 60e3).toISOString();   // 3 pm NEM time
 add(at(20), { referrer: "https://t.co/abc" }); add(at(19), { path: "/prices" }); add(at(18), { ip: "198.51.100.8", referrer: "https://x.com/" }); add(at(17), { ip: "198.51.100.9", referrer: "https://t.co/xyz" });
-add(at(200), { ip: "198.51.100.10" });                                                  // earlier today
+add(at(26 * 60), { ip: "198.51.100.10" });                                              // the day before
 const grok = { ip: "34.1.2.3", network: "Google LLC", asn: 396982, user_agent: "grok-connectors-manager/0.1.0", route: "mcp", path: "/mcp", method: "POST" };
 add(at(10), { ...grok, tool: "initialize" }); add(at(9), { ...grok, tool: "prices" }); add(at(9), { ...grok, tool: "prices" }); add(at(8), { ...grok, tool: "fuel_mix", outcome: "tool_error" });
-add(at(300), { ...grok, tool: "prices" });
+add(at(27 * 60), { ...grok, tool: "prices" }); add(at(-10 * 60), { ip: "198.51.100.11" });   // and the morning after
 add(at(7), { route: "chart", path: "/log/chart", question: "coal output\nin NSW", reading: "{}", changed: 0 });
 add(at(6), { test: 1, path: "/ours" }); add(at(6), { test: 1, status: 500 });           // ours: left out
 add(at(5), { path: "/data/x.json", route: "data", status: 429, outcome: "refused" });
 const out = {};
-out.three = await m.hourly(env, T + 9e3);
-out.night = (await m.hourly(env, Date.parse("2026-12-24T20:00:00Z")), sent[1].text.split("\n")[0]);
-out.last = (await m.hourly(env, Date.parse(m.HOURLY_UNTIL)), sent[2].text);
-out.after = await m.hourly(env, Date.parse("2026-12-29T20:00:00Z"));
-out.test = await m.hourly(env, T, { dev: true, test: true });
-out.sent = sent; out.records = db.prepare("SELECT env, state, kind, ok FROM alert_emails ORDER BY id").all(); out.cron = m.HOURLY_CRON;
+const six = Date.parse("2026-12-24T20:00:00Z");   // 6 am on Friday 25 December, NEM time
+out.first = await m.dailyUsage(env, six + 9e3);
+db.exec("CREATE TABLE xbot_posts (id TEXT, status TEXT, at INTEGER)");
+const post = db.prepare("INSERT INTO xbot_posts VALUES (?, ?, ?)");
+post.run("1", "sent", T); post.run("2", "sent", T); post.run("3", "draft", T); post.run("4", "nothing", T); post.run("5", "draft", T - 3 * 864e5);
+db.prepare("INSERT INTO settings (key, value, added) VALUES ('ai_credit', '3.8042', 'x')").run();
+out.second = await m.dailyUsage(env, six);
+out.test = await m.dailyUsage(env, T, { dev: true, test: true });
+out.sent = sent; out.records = db.prepare("SELECT env, state, kind, ok FROM alert_emails ORDER BY id").all(); out.cron = m.USAGE_CRON;
 process.stdout.write(JSON.stringify(out));
 """
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
-class Hourly(unittest.TestCase):
+class UsageMail(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (ROOT / "nemdata/src/hourly.js").as_uri(), str(ROOT / "nemdata/log/schema.sql")],
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, (ROOT / "nemdata/src/usagemail.js").as_uri(), str(ROOT / "nemdata/log/schema.sql")],
                              capture_output=True, text=True, timeout=60)
         if run.returncode:
             raise AssertionError(run.stderr[-3000:])
         cls.r = json.loads(run.stdout)
 
-    def test_the_hour_beside_the_day_so_far(self):
-        self.assertEqual(self.r["three"]["status"], 200)
+    def test_yesterday_beside_the_day_before(self):
+        self.assertEqual(self.r["first"]["status"], 200)
         mail = self.r["sent"][0]
-        self.assertEqual(mail["subject"], "Usage to 3 pm: 3 visitors, 3 AI tool calls, 1 problem")
+        self.assertEqual(mail["subject"], "Usage, Thu 24 Dec: 3 visitors, 3 AI tool calls, 1 problem")
         self.assertEqual(mail["text"].split("\n\n"), [
-            "2 pm to 3 pm, Thu 24 Dec. Today so far is in brackets.",
-            "PEOPLE\n3 visitors, 4 pages (4 and 5)\nCame from: X 3\nPages: /connect 3, /prices 1",
-            "AI AGENTS (MCP SERVER)\n3 tool calls (4)\nFrom: Grok 3\nTools: prices 2, fuel_mix 1\nCouldn't answer: 1 (fuel_mix 1). The agent was told why, and usually asks again.",
-            "MAKE A CHART\n1 question typed (1)\n- coal output in NSW",
+            "Thu 24 Dec, midnight to midnight. The day before is in brackets.",
+            "PEOPLE\n3 visitors, 4 pages (1 and 1)\nCame from: X 3\nPages: /connect 3, /prices 1",
+            "AI AGENTS (MCP SERVER)\n3 tool calls (1)\nFrom: Grok 3\nTools: prices 2, fuel_mix 1\nCouldn't answer: 1 (fuel_mix 1). The agent was told why, and usually asks again.",
+            "MAKE A CHART\n1 question typed (0)\n- coal output in NSW",
             "PROBLEMS\n0 server errors, 1 turned away for too many requests\n/data/x.json (429) 1",
-            "COST\nMake a chart's AI this month: US$0.08 of US$10",
+            "COST\nAI for charts and the X bot this month: US$0.08 of US$10",
             "Everything: https://nemdata.gencost2050.au/admin/usage\n"])
         self.assertNotRegex(json.dumps([m["text"] for m in self.r["sent"]]), r"\d+\.\d+\.\d+\.\d+", "never an address")
 
+    def test_the_x_account_and_the_credit(self):
+        blocks = self.r["sent"][1]["text"].split("\n\n")
+        self.assertIn("X BOT\n3 questions, 2 answered; 2 waiting for you now", blocks)
+        self.assertIn("COST\nAI for charts and the X bot this month: US$0.08 of US$10\nPrepaid AI credit left: about US$3.80", blocks)
+
     def test_when(self):
-        self.assertEqual(self.r["cron"], "0 0-12,20-23 * * *", "6 am to 10 pm NEM time")
+        self.assertEqual(self.r["cron"], "0 20 * * *", "6 am NEM time")
         config = "\n".join(re.sub(r"\s//.*", "", line) for line in (ROOT / "nemdata/wrangler.jsonc").read_text(encoding="utf-8").splitlines())
         self.assertIn(self.r["cron"], config)
-        self.assertEqual(self.r["night"], "10 pm to 6 am, Fri 25 Dec. Today so far is in brackets.")
-        self.assertTrue(self.r["last"].endswith("This is the last hourly email.\n"))
-        self.assertIsNone(self.r["after"], "none after the last")
 
     def test_a_test_email_and_the_record(self):
-        self.assertTrue(self.r["sent"][3]["subject"].startswith("TEST: Usage to 3 pm"))
+        self.assertTrue(self.r["sent"][2]["subject"].startswith("TEST: Usage, Wed 23 Dec"))
         self.assertEqual([(x["env"], x["state"], x["kind"], x["ok"]) for x in self.r["records"]],
-                         [(None, "sent", "hourly_usage", 1)] * 3 + [("dev", "test", "hourly_usage", 1)])
+                         [(None, "sent", "daily_usage", 1)] * 2 + [("dev", "test", "daily_usage", 1)])
 
 
 if __name__ == "__main__":
