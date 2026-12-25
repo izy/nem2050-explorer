@@ -144,6 +144,8 @@ FILES = [
     ("What's built", "/data/ask/fleet.json", "/data/ask/fleet.json", "Each region's wind and solar capacity over time.", "fleet (region, kind: [date, MW])", "2011", MONTHLY, "10 KB", True),
     ("Held", "/data/ask/region/<region>/<year>.json", "/data/ask/region/sa/2025.json", "The question box's tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/link/<interconnector>/<year>.json", "/data/ask/link/v-sa/2025.json", "The question box's interconnector tables. Not published while it is on hold.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/<region>/<series>/<year>.json", "/data/fives/sa/price/2026.json", "A year of one 5-minute figure, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/unit/<unit>/<month>.json", "/data/fives/unit/er01/2026-11.json", "A month of one unit's 5-minute output, for the same tool. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Each unit's output", "/data/units/output/<region>/<date>.json", "/data/units/output/sa/2026-11-18.json", "Every unit's measured output on a past day, every 5 minutes, from AEMO's records.",
      "units: unit → MW per 5-minute interval, one decimal, null where there is no reading; about: unit → fuel, kind, station; label; note (where AEMO's records lack part of the day, or the figures are early); provisional (early days only)", "1 November 2010", MORNING, "160 KB", True),
