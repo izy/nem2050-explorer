@@ -110,6 +110,7 @@ const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot
   out.round2 = Object.fromEntries(Object.entries(rows(env)).filter(([k]) => k > "20").map(([k, v]) => [k, v.status]));
   X.mentions = [mentions([post("26", "4", "@NEMdata and Darwin?", { conversation_id: "11", in_reply_to_user_id: "1" }), post("25", "4", "@bob @NEMdata agreed", { conversation_id: "11", in_reply_to_user_id: "3" })])]; await x.xbot(env, null, NOW + 4 * MIN);
   out.aside = [rows(env)["25"].status, rows(env)["26"].status];
+  X.mentions = [mentions([post("27", "4", "@NEMdata and by quarter?", { conversation_id: "11", in_reply_to_user_id: "4" })])]; await x.xbot(env, null, NOW + 4.5 * MIN); out.ownThread = rows(env)["27"].status;
   // The same posts again change nothing.
   X.mentions = [mentions([post("26", "4", "@NEMdata and Darwin?")])]; const before = JSON.stringify(rows(env)); await x.xbot(env, null, NOW + 5 * MIN); out.noRepeat = JSON.stringify(rows(env)) === before;
 }
@@ -185,6 +186,7 @@ class XBot(unittest.TestCase):
         self.assertTrue(o["contextSeen"])
         self.assertTrue(o["since"])
         self.assertEqual(o["round2"], {"21": "stopped", "22": "stopped", "23": "stopped", "24": "stopped"}, "stopping covers what they asked before it too")
+        self.assertEqual(o["ownThread"], "draft", "adding to their own post in the thread is asking")
         self.assertEqual(o["aside"], ["aside", "draft"], "people talking to each other under its reply, and one of them to it")
         self.assertTrue(o["noRepeat"])
         self.assertEqual(o["limit"], {"draft": 20, "limit": 4})
