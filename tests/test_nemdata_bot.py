@@ -185,6 +185,12 @@ const five = ["New South Wales", "Queensland", "South Australia", "Tasmania", "V
   : n === "fuel_mix" ? { rows: five.map((region) => ({ region, energy_mwh: { coal: 1000, gas: 100, hydro: 100, wind: 200, solar: 160, battery: 50, other: 0 } })) }
   : { intervals: [{ interval_ending: "06:00", price: 5, demand: 1000, coal: 500, gas: 0, hydro: 0, wind: 550, solar: 0, battery: 70, other: 0 }] } } });
 out.intensity = [(await b.rightNow({ emissions: true }, ei, Date.parse("2026-12-25T20:02:00Z"))).answer, (await b.rightNow({ region: "nsw", emissions: true }, async (n, a) => (n === "day_on_the_grid" ? ei(n, a) : { structuredContent: { error: "none" } }), Date.parse("2026-12-25T20:02:00Z"))).answer];
+// Not a reply at all; one about something else; a financial year; and the newest interval with no fuels yet.
+const off = say("verdict", { correct: false, answers: "no", wrong_words: "", should_be: "", problem: "It gives South Australia's demand, not Queensland's price." });
+out.offTopic = await run([reply("South Australia's demand was 1,234 MW.", [], "answer")], [off]);
+const form = (text) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer: { from: "2025-07-01", to: "2026-06-30" } }], "how much last FY?", at26);
+out.forms = [form("placeholder"), form("See above."), form("Over FY2025-26 it made less than the year before."), form("In 2025-26 it made less than the year before."), form("In 2023-24 it made less than the year before.")].map((x) => x.length);
+out.lateFuels = (await b.rightNow({ region: "nsw" }, async () => ({ structuredContent: { answer: { intervals: [{ interval_ending: "08:50", price: 9, demand: 4500, coal: 3000, wind: 200 }, { interval_ending: "08:55", price: 8, demand: 4576, coal: null, wind: null }] } } }), Date.parse("2026-12-25T22:57:00Z"))).answer.regions[0];
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -219,6 +225,10 @@ class Bot(unittest.TestCase):
         self.assertIn("call it that", c[3][0])
         self.assertIn("name the state", c[5][0])
         self.assertEqual([c[1], c[2], c[4], c[6]], [[], [], [], []])
+        self.assertEqual(self.out["forms"], [1, 1, 0, 0, 1])
+        self.assertFalse(self.out["offTopic"]["ok"], "a reply to something else isn't sent, though it quotes nothing false")
+        late = self.out["lateFuels"]
+        self.assertEqual((late["interval_ending"], late["price"], late["output_as_of"], late["output_mw"]["coal"]), ("2026-12-26 08:55", 8, "2026-12-26 08:50", 3000))
         live, none = self.out["intensity"]
         self.assertEqual((live["regions"][0]["emissions_intensity"], live["the_nem"]["emissions_intensity"]), (0.45, 0.45), "450 tonnes over 450 MW of coal sent out and 550 of wind; a battery makes none")
         self.assertEqual((none["emissions_intensity_is"], "emissions_intensity" in none["regions"][0]), ("not on hand just now", False))
