@@ -3034,6 +3034,9 @@ async function callTool(env, name, args, now, ctx, note = {}) {
   return result;
 }
 
+// A tool run from inside this Worker (src/bot.js): the same answer the MCP server gives.
+export const runTool = (env, name, args, now, ctx) => callTool(env, name, args, now, ctx, {});
+
 function settle(timing) {
   timing.metadata = waited(timing.spans || [], "metadata");
   timing.storage = waited(timing.spans || [], "storage");
