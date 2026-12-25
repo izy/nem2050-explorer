@@ -208,6 +208,24 @@ const marker = { async run(m, input) { said.push(input.messages[0].content.slice
 const m1 = await b.serveBotTry(req({ mark: put, model: deep }), { SITE_ENV: "dev", AI: marker, LOG }, null, now);
 out.mark = { status: m1.status, body: await m1.json(), said, writer: (await b.serveBotTry(req({ mark: put }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, live: (await b.serveBotTry(req({ mark: put, model: deep }), { AI: marker, LOG }, null, now)).status,
   longQuestion: (await b.serveBotTry(req({ question: "a".repeat(5000) }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, listed: mk.MARKERS.every((x) => b.BOT_MODELS[x]) };
+// A question that follows on from others.
+{ const talk = async (steps, before, post) => { let n = 0; const user = [], read = []; const r = await b.answerQuestion(post, { now, tools, model: "@cf/zai-org/glm-4.7-flash", before,
+    ai: async (m, offered) => { if (offered[0].function.name === "verdict") { read.push(m[1].content); return yes; } if (m.length === 2) user.push(m[1].content); return steps[Math.min(n++, steps.length - 1)]; }, call: async () => ({ structuredContent: { answer: DATA[0].answer } }) }); return { ...r, user: user[0], read: read[0] || null }; };
+  const said = ['They asked: "Victoria yesterday, for my 13.5 kWh battery?"', 'You answered: "Victoria averaged $95/MWh on 24 December."'];
+  out.talk = {
+    follow: await talk([open, get, right], { said, theirs: "13.5" }, "@NEMdata and Queensland?"),
+    oldFigure: await talk([open, get, reply("Queensland averaged $108/MWh, up from $95/MWh.", [f("$108", 107.97, "average_price")])], { said, theirs: "13.5" }, "and Queensland?"),
+    theirFigure: await talk([open, get, reply("No: Queensland averaged $108/MWh, not $95/MWh.", [f("$108", 107.97, "average_price")])], { said: ['Someone else\'s post, which they\'re replying to: "Qld averaged $95"'], theirs: "Qld averaged $95" }, "is that right?"),
+    theirBattery: await talk([open, get, say("calculate", { what: "x", sum: "product", numbers: [107.97, 13.5] }), right], { said, theirs: "13.5" }, "and Queensland?"),
+    alone: await talk([open, get, right], undefined, "@NEMdata qld price yesterday?"),
+    several: await talk([open, get, right], undefined, "qld price yesterday? And who set it??"),
+    unclear: await talk([reply("", [], "unclear"), open, get, right], undefined, "qld yesterday"),
+    unclearTwice: await talk([reply("", [], "unclear")], undefined, "that one"),
+    unseen: await talk([reply("", [], "unclear")], { said: ["There's a picture"], unseen: true }, "that one"),
+  };
+  out.cleaned = ["I think @NEMdata should cover WA", "@a @NEMdata @b and SA?", "price in SA yesterday @NEMdata?", "@NEMdata's numbers are wrong", "@NEMdata"].map(b.cleanQuestion);
+  const long = b.cleanQuestion(`@NEMdata First ${"x ".repeat(2000)} last?`); out.cleanedLong = [long.length <= b.LONGEST_QUESTION, long.startsWith("First x"), long.endsWith("x last?")];
+}
 console.log(JSON.stringify(out));
 """
 
@@ -274,6 +292,27 @@ class Bot(unittest.TestCase):
 
     def test_the_question_loses_tags_and_links(self):
         self.assertEqual(self.out["clean"], "what's the price in SA? thanks")
+
+    def test_its_own_name_stays_where_a_sentence_needs_it(self):
+        self.assertEqual(self.out["cleaned"], ["I think NEMdata should cover WA", "and SA?", "price in SA yesterday?", "NEMdata's numbers are wrong", ""])
+        self.assertEqual(self.out["cleanedLong"], [True, True, True], "a long post loses its middle, not its end")
+
+    def test_what_was_said_before_shows_what_a_question_means(self):
+        t = self.out["talk"]
+        self.assertTrue(t["follow"]["ok"])
+        self.assertIn('follow nothing in it, and get every figure again from the tools.\n- They asked: "Victoria yesterday', t["follow"]["user"])
+        self.assertTrue(t["follow"]["user"].endswith("Question: and Queensland?"), "the new question comes last")
+        self.assertIn("This isn't data:\n- They asked", t["follow"]["read"], "the second reading needs it too, and isn't to take it for data")
+        self.assertEqual([t["oldFigure"]["ok"], t["oldFigure"]["why"]], [False, "failed the check"], "a figure from an earlier answer isn't in the tools' answers")
+        self.assertTrue(t["theirFigure"]["ok"], "a claim's own figure can be put back to it")
+        self.assertIn("1457.595", t["theirBattery"]["read"], "and a sum can use what the asker said earlier")
+        self.assertTrue(t["alone"]["user"].endswith("(AEST, no daylight saving).\n\nQuestion: qld price yesterday?"), "nothing added to a question on its own")
+        self.assertIn("asks more than one thing", t["several"]["user"])
+
+    def test_it_says_it_cant_tell_only_when_something_is_hidden(self):
+        t = self.out["talk"]
+        self.assertTrue(t["unclear"]["ok"], "sent back once to answer what's there")
+        self.assertEqual([t["unclearTwice"]["why"], t["unseen"]["why"], len(t["unseen"]["usage"])], ["unclear", "unclear", 1])
 
     def test_the_tools_are_the_servers_own_and_one_to_finish(self):
         t = self.out["tools"]

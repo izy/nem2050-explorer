@@ -39,7 +39,7 @@ const listed = (rows, name) => rows.map((r) => `${name(r)} ${num(r.n)}`).join(",
 // What the X account did in [start, end): posts read, replies sent, and drafts waiting now. Null where it was never connected.
 async function onX(env, start, end) {
   try {
-    const row = await env.LOG.prepare("SELECT coalesce(SUM(at >= ?1 AND at < ?2 AND status IN ('sent', 'draft', 'failed', 'unsure', 'skipped')), 0) AS asked, coalesce(SUM(at >= ?1 AND at < ?2 AND status = 'sent'), 0) AS sent, coalesce(SUM(status IN ('draft', 'failed', 'unsure')), 0) AS waiting FROM xbot_posts").bind(start, end).first();
+    const row = await env.LOG.prepare("SELECT coalesce(SUM(at >= ?1 AND at < ?2 AND status IN ('sent', 'draft', 'failed', 'unsure', 'skipped', 'queued', 'sending')), 0) AS asked, coalesce(SUM(at >= ?1 AND at < ?2 AND status = 'sent'), 0) AS sent, coalesce(SUM(status IN ('draft', 'failed', 'unsure')), 0) AS waiting FROM xbot_posts").bind(start, end).first();
     return row || null;
   } catch { return null; }
 }

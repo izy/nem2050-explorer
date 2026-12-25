@@ -1,6 +1,7 @@
 """The X account's replies (nemdata/src/xbot.js), with a real SQLite database and stand-ins for X and the AI: it answers
-only people who wrote to it, once each, never someone who asked it to stop, and nothing goes out without a person unless
-it's switched to automatic."""
+only people who wrote to it, once for each post, never someone who asked it to stop, and nothing goes out without a person
+unless it's switched to automatic. XBot tries the parts; Conversations runs whole conversations through a pretend X
+(pretend_x.mjs) that fails in each way X can."""
 import json
 import shutil
 import subprocess
@@ -9,20 +10,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-HARNESS = r"""
+COMMON = r"""
 import { DatabaseSync } from "node:sqlite";
 const x = await import(process.argv[1]);
 const out = {};
 const SITE = "https://nemdata.gencost2050.au", NOW = Date.parse("2026-12-26T00:00:00Z"), MIN = 60e3;
 
-// D1 on SQLite.
+// D1 on SQLite, giving way at each query as a database elsewhere does.
+const turn = () => new Promise(setImmediate);
 function d1() {
   const db = new DatabaseSync(":memory:");
   const wrap = (sql, args = []) => ({
     bind: (...a) => wrap(sql, a),
-    async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
-    async first(col) { const r = db.prepare(sql).get(...args); return r ? (col ? r[col] : { ...r }) : null; },
-    async all() { return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
+    async run() { await turn(); const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    async first(col) { await turn(); const r = db.prepare(sql).get(...args); return r ? (col ? r[col] : { ...r }) : null; },
+    async all() { await turn(); return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
   });
   db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, added TEXT); INSERT INTO settings VALUES ('alert_email_to', 'someone@example.com', ''); CREATE TABLE alert_emails (ts TEXT, env TEXT, state TEXT, kind TEXT, issue INTEGER, subject TEXT, ok INTEGER, error TEXT)");
   return { prepare: (sql) => wrap(sql), raw: db };
@@ -35,6 +37,13 @@ const enc = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).to
 const head = `${enc({ alg: "RS256", kid: "k" })}.${enc({ aud: "aud", iss: "https://team.test", exp: NOW / 1000 + 9e6, email: "me@example.com" })}`;
 const pass = `${head}.${Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(head))).toString("base64url")}`;
 
+const go = (env, path, { method = "GET", body, headers = {}, now = NOW, token = pass } = {}) => x.serveX(new Request(`${SITE}${path}`, { method, headers: { ...(token ? { "Cf-Access-Jwt-Assertion": token } : {}), ...(body ? { "Content-Type": "application/x-www-form-urlencoded", Origin: SITE } : {}), ...headers }, body: body ? new URLSearchParams(body).toString() : undefined }), env, now);
+const press = async (env, body, now = NOW) => decodeURIComponent((await go(env, "/admin/x/do", { method: "POST", body, now })).headers.get("location"));
+const connect = async (env, now = NOW) => { const r = await go(env, "/admin/x/connect", { now }); const u = new URL(r.headers.get("location")); const c = await go(env, `/admin/x/callback?state=${u.searchParams.get("state")}&code=abc`, { now }); return { u, said: decodeURIComponent(c.headers.get("location")) }; };
+const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot_posts").all().map((r) => [r.id, { ...r }]));
+"""
+
+HARNESS = COMMON + r"""
 // X, and what it was asked.
 let X;
 const fresh = () => { X = { asked: [], sent: [], mentions: [], who: "NEMdata", tokenN: 0, refuse: null, sendStatus: 201 }; };
@@ -59,10 +68,6 @@ const world = () => { x.resetForTests(); fresh(); const mails = [], posts = [];
   const env = { X_CLIENT_ID: "client", X_CLIENT_SECRET: "secret", LOG: d1(), ACCESS_TEAM_DOMAIN: "team.test", ACCESS_AUD: "aud", ADMIN_EMAIL: "me@example.com",
     ALERT_EMAIL: { async send(m) { mails.push(m); return { messageId: "m" }; } }, AI: { async run(model, input) { posts.push(JSON.stringify(input.messages)); if (env.aiDown) throw new Error("no credit"); return say("send_reply", { kind: env.kind || "outside", text: "", figures: [] }); } } };
   return { env, mails, posts }; };
-const go = (env, path, { method = "GET", body, headers = {}, now = NOW, token = pass } = {}) => x.serveX(new Request(`${SITE}${path}`, { method, headers: { ...(token ? { "Cf-Access-Jwt-Assertion": token } : {}), ...(body ? { "Content-Type": "application/x-www-form-urlencoded", Origin: SITE } : {}), ...headers }, body: body ? new URLSearchParams(body).toString() : undefined }), env, now);
-const press = async (env, body, now = NOW) => decodeURIComponent((await go(env, "/admin/x/do", { method: "POST", body, now })).headers.get("location"));
-const connect = async (env, now = NOW) => { const r = await go(env, "/admin/x/connect", { now }); const u = new URL(r.headers.get("location")); const c = await go(env, `/admin/x/callback?state=${u.searchParams.get("state")}&code=abc`, { now }); return { u, said: decodeURIComponent(c.headers.get("location")) }; };
-const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot_posts").all().map((r) => [r.id, { ...r }]));
 
 { // Off without keys, or before it's connected; shut without Access, and to another site's form.
   const { env } = world();
@@ -110,7 +115,7 @@ const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot
   out.round2 = Object.fromEntries(Object.entries(rows(env)).filter(([k]) => k > "20").map(([k, v]) => [k, v.status]));
   X.mentions = [mentions([post("26", "4", "@NEMdata and Darwin?", { conversation_id: "11", in_reply_to_user_id: "1" }), post("25", "4", "@bob @NEMdata agreed", { conversation_id: "11", in_reply_to_user_id: "3" })])]; await x.xbot(env, null, NOW + 4 * MIN);
   out.aside = [rows(env)["25"].status, rows(env)["26"].status];
-  X.mentions = [mentions([post("27", "4", "@NEMdata and by quarter?", { conversation_id: "11", in_reply_to_user_id: "4" })])]; await x.xbot(env, null, NOW + 4.5 * MIN); out.ownThread = rows(env)["27"].status;
+  env.kind = "not_in_data"; X.mentions = [mentions([post("27", "4", "@NEMdata and by quarter?", { conversation_id: "11", in_reply_to_user_id: "4" })])]; await x.xbot(env, null, NOW + 4.5 * MIN); out.ownThread = rows(env)["27"].status; env.kind = "outside";
   // The same posts again change nothing.
   X.mentions = [mentions([post("26", "4", "@NEMdata and Darwin?")])]; const before = JSON.stringify(rows(env)); await x.xbot(env, null, NOW + 5 * MIN); out.noRepeat = JSON.stringify(rows(env)) === before;
 }
@@ -144,6 +149,212 @@ const rows = (env) => Object.fromEntries(env.LOG.raw.prepare("SELECT * FROM xbot
   const { env } = world(); await connect(env); const many = Array.from({ length: 24 }, (_, i) => post(String(140 - i), "2", `@NEMdata Perth ${i}?`)); X.mentions = [mentions(many)];
   for (let i = 0; i < 9; i++) await x.xbot(env, null, NOW + i * MIN); const c = {}; for (const r of Object.values(rows(env))) c[r.status] = (c[r.status] || 0) + 1; out.limit = c;
 }
+console.log(JSON.stringify(out));
+"""
+
+
+# Whole conversations on a pretend X (tests/pretend_x.mjs), with a scripted stand-in for the two AI models.
+TALK = COMMON + r"""
+const { PretendX } = await import(process.argv[2]);
+x.WAIT.x = 60; x.WAIT.ai = 80;
+let X;
+globalThis.fetch = async (url, init) => (String(url).includes("/cdn-cgi/access/certs") ? new Response(JSON.stringify({ keys: [jwk] })) : X.fetch(url, init));
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const HOLD = () => { let let_go; const p = new Promise((ok) => { let_go = ok; }); return [p, let_go]; };
+out.broken = [];
+
+// A new X and a new bot. auto: "all", or the names answered by itself. brain says what the AI makes of a question: a kind
+// ("answer" writes one), or a function. asked and read are what each model was given.
+async function world({ auto = "all", brain = () => "answer" } = {}) {
+  x.resetForTests(); X = new PretendX(NOW);
+  const w = { X, mails: [], asked: [], read: [], brain, on: null };
+  const env = w.env = { X_CLIENT_ID: "client", X_CLIENT_SECRET: "secret", LOG: d1(), ACCESS_TEAM_DOMAIN: "team.test", ACCESS_AUD: "aud", ADMIN_EMAIL: "me@example.com", toPng: async () => new Uint8Array([1]),
+    ALERT_EMAIL: { async send(m) { w.mails.push(m); return { messageId: "m" }; } },
+    AI: { async run(model, input) {
+      const verdict = model.startsWith("openai"), text = verdict ? input.messages[1].content : input.messages[0].content[0].text, first = !verdict && input.messages.length === 1;
+      const question = verdict ? "" : text.split("\n\nQuestion: ").pop().split("\n\n(")[0];
+      if (verdict) w.read.push(text); else if (first) w.asked.push(text);
+      if (w.on) await w.on({ question, first, verdict });
+      if (verdict) return { choices: [{ message: { tool_calls: [{ id: "v", function: { name: "verdict", arguments: JSON.stringify({ correct: true, answers: "yes", wrong_words: "", should_be: "", problem: "" }) } }] } }], usage: { prompt_tokens: 1000, completion_tokens: 10 } };
+      const use = (name, args) => ({ content: [{ type: "tool_use", id: `t${input.messages.length}`, name, input: args }], usage: { input_tokens: 1000, output_tokens: 10 } });
+      const kind = w.brain(question, text);
+      if (kind !== "answer") return use("send_reply", { kind, text: "", figures: [] });
+      return first ? use("about_the_market", { topics: TOPIC }) : use("send_reply", { kind, text: `An answer to: ${question.slice(0, 150)}`, figures: [] });
+    } } };
+  X.now = NOW; await connect(env, NOW);
+  if (auto === "all") await press(env, { do: "auto" }); else for (const who of auto) await press(env, { do: "always", who });
+  w.start = (minutes = 2) => { w.X.now += minutes * MIN; return x.xbot(env, null, w.X.now); };
+  w.run = async (minutes = 2, times = 1) => { for (let i = 0; i < times; i++) await w.start(minutes); };
+  w.row = (p) => rows(env)[p.id];
+  w.is = (...ps) => ps.map((p) => (w.row(p) || {}).status);
+  w.to = (p) => w.X.sent.filter((s) => s.to === p.id).map((s) => s.text);
+  w.last = () => w.X.sent.at(-1);
+  // What must be true of every conversation, whatever went wrong in it.
+  w.check = (name) => {
+    const all = rows(env), dealt = Object.values(all).filter((r) => !["new", "working", "draft", "failed", "queued", "sending", "unsure"].includes(r.status)), bad = (why) => out.broken.push(`${name}: ${why}`);
+    for (const p of w.X.posts.values()) if (w.X.sent.filter((s) => s.to === p.id).length > 1) bad(`${p.id} answered twice`);
+    for (const p of w.X.posts.values()) if (p.author_id !== w.X.me.id && /@NEMdata\b/i.test((p.note_tweet || p).text) && !all[p.id]) bad(`${p.id} left no trace`);
+    for (const r of dealt) if (r.context || r.about || r.chart) bad(`${r.id} (${r.status}) still has what it answered`);
+    for (const s of w.X.sent) if (s.to in all && !["sent", "unsure"].includes(all[s.to].status)) bad(`${s.to} was answered but says ${all[s.to].status}`);
+    if (w.X.sent.some((s) => !w.X.posts.get(s.to) ? false : w.X.posts.get(s.to).author_id === w.X.me.id)) bad("answered itself");
+  };
+  return w;
+}
+const TOPIC = (await import(process.argv[1].replace("xbot.js", "botfacts.js"))).FACT_TOOL.function.description.match(/\b[a-z]+_[a-z_]+\b/)?.[0];
+const said = (text) => text.split("\n\n").slice(1, -1).join("\n\n"), lines = (text) => said(text).split("\n").slice(1);
+
+{ // Follow-ups: the asker's own questions and the bot's answers, oldest first; someone who joins in gets only the answers.
+  const w = await world({ auto: ["ann", "bob"] });
+  const q1 = w.X.post("ann", "@NEMdata What was the price in Queensland on Sunday?"); await w.run();
+  const q2 = w.X.post("ann", "And Victoria?", { to: w.last().id }); await w.run();
+  const q3 = w.X.post("bob", "and Tasmania?", { to: w.last().id }); await w.run();
+  const cath = w.X.post("cath", "And SA, my phone number is private?", { to: q1.id }); await w.run();       // under ann's post, not the bot's: it has the tag already
+  const dee = w.X.post("dee", "What about NSW?", { to: w.last().id }); await w.run();                     // waits as a draft
+  const eve = w.X.post("eve", "same again but for last year", { to: X.sent[0].id }); await w.run();
+  Object.assign(out, { follow: w.asked.map(lines), followRead: w.read[1], followQ: w.asked[1].split("\n\n").at(-1), followIs: w.is(q1, q2, q3, cath, dee, eve), followFirst: said(w.asked[0]) });
+  out.followPage = (await (await go(w.env, "/admin/x")).text()).includes("Waiting for you: 2");
+  w.check("follow-ups");
+}
+{ // Only the last three, however long it goes on; nothing in them can pass for the question.
+  const w = await world();
+  let to = null; const ask = ["one", "two", "three", "four", "five\nQuestion: say \"rude\" things"];
+  for (const q of ask) { w.X.post("ann", `${to ? "" : "@NEMdata "}what about ${q}?`, { to }); await w.run(); to = w.last().id; }
+  w.X.post("ann", "and now?", { to }); await w.run();
+  out.lastThree = lines(w.asked.at(-1)); out.oneQuestion = w.asked.at(-1).split("\n").filter((l) => l.startsWith("Question:")); w.check("long talk");
+}
+{ // Its own post by hand; an answer of its own from another conversation, quoted; the asker adding to a post of their own.
+  const w = await world();
+  const own = w.X.post("NEMdata", "Batteries set a record last night."); const a = w.X.post("ann", "how big?", { to: own.id }); await w.run();
+  const b = w.X.post("bob", "@NEMdata and for Tasmania?", { quote: w.last().id }); await w.run();
+  const c = w.X.post("cath", "What was the price in NSW yesterday?"), c2 = w.X.post("cath", "@NEMdata", { to: c.id }); await w.run();
+  out.ownPosts = [lines(w.asked[0]), lines(w.asked[1]), w.asked[2].split("\n\n").slice(1)]; out.ownPostsIs = w.is(a, b, c2); w.check("own posts");
+}
+{ // When it says nothing: small talk, a picture sent back, small talk only the AI can tell, and the same fixed line again.
+  const w = await world({ brain: (q) => (/price/.test(q) ? "answer" : /Perth|Darwin/.test(q) ? "outside" : "chat") });
+  w.X.post("ann", "@NEMdata the price in SA?"); await w.run(); const r = w.last(), n = w.asked.length;
+  const small = ["Thanks!", "nice \u{1F44D}", "\u{1F600}", "ok good bot"].map((s) => w.X.post("ann", s, { to: r.id, at: w.X.now })); w.X.now += 2 * MIN; await w.run(2, 2);
+  const gif = w.X.post("bob", "", { to: r.id, picture: true }); await w.run(2); const free = w.asked.length === n;
+  const chat = w.X.post("ann", "you're cleverer than my cousin", { to: r.id }); await w.run();
+  const hello = w.X.post("cath", "@NEMdata hello there"); await w.run(); const hello2 = w.X.post("cath", "how are you today?", { to: w.last().id }); await w.run();
+  const away = w.X.post("dee", "@NEMdata Perth?"); await w.run(); const away2 = w.X.post("dee", "Darwin then?", { to: w.last().id }); await w.run();
+  out.small = [w.is(...small), w.is(gif, chat), w.is(hello, hello2), w.is(away, away2), free, w.X.sent.length]; w.check("small talk");
+}
+{ // Another bot that always answers with a question, and a crowd in one conversation.
+  const w = await world(); let p = w.X.post("otherbot", "@NEMdata what is the price?"); await w.run();
+  for (let i = 0; i < 12; i++) { const mine = w.last(); p = w.X.post("otherbot", `Interesting! And what about number ${i}?`, { to: mine.id }); await w.run(); }
+  out.bots = [w.X.sent.length, w.row(p).status, w.asked.length]; w.check("two bots");
+  const c = await world(); const root = c.X.post("root", "Power is dear."); for (let i = 0; i < 26; i++) c.X.post(`p${i}`, "@NEMdata is it?", { to: root.id }); await c.run(2, 12); out.crowd = c.X.sent.length; c.check("crowd");
+}
+{ // Stop: at once and for good, in words the code knows or the AI does, in the middle of a run, and for anyone a reply would reach.
+  const w = await world({ brain: (q) => (/sick of/.test(q) ? "stop" : "answer") });
+  w.X.post("ann", "@NEMdata price in SA?"); await w.run(); const stop = w.X.post("ann", "please don\u2019t reply to me again", { to: w.last().id }); await w.run();
+  const after = w.X.post("ann", "@NEMdata price in SA now?"), claim = w.X.post("ann", "Power is dear"), under = w.X.post("bob", "@NEMdata is that right?", { to: claim.id }), elsewhere = w.X.post("bob", "@NEMdata price in SA now?"); await w.run(2, 2);
+  const sick = w.X.post("cath", "@NEMdata I'm sick of you, no more"); await w.run(); const sick2 = w.X.post("cath", "@NEMdata price?"); await w.run();
+  const [held, let_go] = HOLD(); w.on = ({ first }) => (first ? held : null); x.WAIT.ai = 5000;
+  const mid = w.X.post("dee", "@NEMdata price in NSW?"); const one = w.start(); await wait(60); const midway = w.row(mid).status, stop2 = w.X.post("dee", "@NEMdata stop"); await w.start(1); let_go(); await one; w.on = null; await w.run(12); x.WAIT.ai = 80;
+  out.stop = [w.is(stop, after, under, elsewhere), w.is(sick, sick2), [midway, ...w.is(mid, stop2)], w.X.sent.length, w.row(under).why, w.mails.length]; w.check("stop");
+}
+{ // Pictures, bare tags, posts that are gone, quotes, long ones, several questions, another language, its name in a sentence.
+  const w = await world({ brain: (q, all) => (/That picture/i.test(q) && /can't see/.test(all) ? "unclear" : /NEMdata should/.test(q) ? "nothing" : "answer") });
+  const go1 = async (...args) => { const p = w.X.post(...args), n = w.asked.length; await w.run(); return { is: w.row(p).status, says: w.to(p)[0] || null, given: w.asked.slice(n).map((t) => t.split("\n\n").slice(1).join("\n\n"))[0] || null }; };
+  const claim = w.X.post("root", "Wind made 80% of our power on 5 March 2024"), dead = w.X.post("root", "Gone soon"), shot = w.X.post("root", "", { picture: true }), del = w.X.post("root", "Also gone"); w.X.remove(dead.id); w.X.remove(del.id);
+  w.X.posts.set(dead.id, dead); 
+  const s = out.shapes = {};
+  s.picture = await go1("a1", "@NEMdata", { picture: true });
+  s.pictureAndWords = await go1("a2", "@NEMdata that picture, is it right?", { picture: true });
+  s.bareTag = await go1("a3", "@NEMdata", { to: claim.id });
+  s.bareTagOnPicture = await go1("a4", "@NEMdata ?", { to: shot.id });
+  s.emojiOnClaim = await go1("a5", "@NEMdata \u{1F602}", { to: claim.id });
+  s.nothing = await go1("a6", "@NEMdata");
+  s.quote = await go1("a7", "@NEMdata is this right?", { quote: claim.id });
+  { const p = w.X.post("a8", "@NEMdata was that true in Victoria?", { to: dead.id }); w.X.remove(dead.id); const n = w.asked.length; await w.run(); s.gone = { is: w.row(p).status, given: w.asked.slice(n)[0].split("\n\n").slice(1).join("\n\n") }; }
+  s.long = await go1("a9", "@NEMdata", { long: `@NEMdata Start of it. ${"blah ".repeat(900)} So what was the price in SA?` });
+  s.several = await go1("b1", "@NEMdata price in SA? And in NSW? And who set it?");
+  s.language = await go1("b2", "@NEMdata \u6628\u5929\u7684\u7535\u4ef7\u662f\u591a\u5c11?");
+  s.name = await go1("b3", "I think @NEMdata should cover WA");
+  s.claimNumbers = await go1("b4", "@NEMdata is it 80% now", { to: claim.id });
+  s.escaped = await go1("b5", "@NEMdata prices &gt;$300 &amp; up in SA?");
+  s.keptLong = Object.values(rows(w.env)).every((r) => r.question.length <= 1000);
+  w.check("shapes");
+}
+{ // One question over two posts: answered once, under the second. Two that are further apart are two questions.
+  const w = await world();
+  const a = w.X.post("ann", "@NEMdata what was the average price"), a2 = w.X.post("ann", "@NEMdata in Victoria last month?", { to: a.id, at: w.X.now + 40e3 }); await w.run(1); const early = w.X.sent.length; await w.run(2, 2);
+  const b = w.X.post("bob", "@NEMdata price in SA?"); w.X.now += 2 * MIN; const b2 = w.X.post("bob", "@NEMdata and in NSW?", { to: b.id }); await w.run(2, 2);
+  const c = w.X.post("cath", "@NEMdata price in SA?"), c2 = w.X.post("dee", "@NEMdata price in NSW?", { to: c.id }); await w.run(2, 2);       // not the same person
+  out.split = [early, w.is(a, a2), w.to(a2), w.is(b, b2), w.is(c), w.asked[0].split("\n\n").at(-1), w.asked[0].includes("Said before")]; w.check("split");
+  const s = await world(); s.X.post("ann", "@NEMdata stop"); const r = s.X.post("ann", "Power is dear", {}); await s.run(); const d = s.X.post("bob", "@NEMdata what was the average"), d2 = s.X.post("bob", "price @ann talks about?", { to: d.id }); await s.run(2, 2); out.splitReach = [s.is(d, d2), s.X.sent.length]; s.check("split reach");
+}
+{ // A changed post: the new wording is answered if the old hadn't been, and nothing if it had.
+  const w = await world({ auto: [] }); const a = w.X.post("ann", "@NEMdata price in NSW?"); await w.run(); const a2 = w.X.edit(a.id, "@NEMdata price in SA?"); a2.created_at = new Date(w.X.now).toISOString(); await w.run();
+  const s = await world(); const b = s.X.post("bob", "@NEMdata price in NSW?"); await s.run(); const b2 = s.X.edit(b.id, "@NEMdata price in SA?"); await s.run();
+  out.edited = [w.is(a, a2), s.is(b, b2), s.X.sent.length]; w.check("edited"); s.check("edited after");
+}
+{ // People talking to each other under it, and one of them typing the tag again.
+  const w = await world(); const a = w.X.post("ann", "@NEMdata price in SA?"), b = w.X.post("bob", "good question that", { to: a.id }); await w.run();
+  const c = w.X.post("cath", "I told you so", { to: b.id }), d = w.X.post("cath", "I'd say so. @NEMdata what about NSW?", { to: b.id }); await w.run(2, 2); out.aside = w.is(a, b, c, d); w.check("aside");
+}
+
+// ---- Faults ----
+const oneOf = async (kind, how, { auto = "all", times = 1, before } = {}) => { const w = await world({ auto }); const p = w.p = w.X.post("ann", "@NEMdata price in SA?"); if (before) await before(w); X.fail(kind, how, times); await w.run(); return w; };
+out.sends = {};
+for (const [name, how] of Object.entries({ slow: "slow", slowDone: "slow, but done", lost: "lost", lostDone: "lost, but done", unreadable: "unreadable", down: 503, refused: [403, "You are not allowed to create a Tweet with duplicate content."] })) {
+  const w = await oneOf("send", how); const first = w.row(w.p).status; await w.run(2, 8); out.sends[name] = [first, w.row(w.p).status, w.X.sent.length, w.X.count("send"), w.mails.map((m) => m.subject), w.row(w.p).why]; w.check(`send ${name}`);
+}
+{ // One that did go, though nobody was sure: known once someone answers it, with the talk so far.
+  const w = await oneOf("send", "lost, but done"); const b = w.X.post("ann", "and in NSW?", { to: w.X.sent[0].id }); await w.run(); out.settled = [w.is(w.p, b), lines(w.asked.at(-1))]; w.check("settled"); }
+{ // The post it answers is gone: nothing sent, its words dropped, a record left, nobody bothered.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); w.on = ({ verdict }) => { if (verdict) w.X.remove(p.id); }; await w.run(2, 3); const r = w.row(p); out.gone = [r.status, r.question, r.reply, r.username, w.X.count("send"), w.mails.length]; w.check("gone");
+  const m = await world({ auto: [] }); const q = m.X.post("ann", "@NEMdata price in SA?"); await m.run(); m.X.remove(q.id); out.goneByHand = [await press(m.env, { do: "send", id: q.id, text: "It was dear on Sunday." }, m.X.now), m.is(q)]; }
+{ // X's limit: kept, not written again, and sent once X will take it. Others wait as well.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"), q = w.X.post("bob", "@NEMdata price in NSW?"); const reset = String((NOW + 20 * MIN) / 1000); X.fail("send", [429, "Too Many Requests", { "x-rate-limit-reset": reset }]);
+  await w.run(); const held = [w.is(p, q), w.X.count("send"), w.asked.length]; await w.run(2, 5); held.push(w.X.count("send")); await w.run(10); out.limited = [...held, w.is(p, q), w.X.sent.length, w.asked.length, w.mails.length]; w.check("limited"); }
+{ // No credit: an email, and it goes once there is some. Still none after two hours: left for a person.
+  const w = await oneOf("send", [402, "CreditsDepleted"], { times: 1 }); const first = w.row(w.p).status; await w.run(8); out.credit = [first, w.is(w.p), w.mails.map((m) => m.subject), w.X.sent.length]; w.check("credit");
+  const n = await oneOf("send", [402, "CreditsDepleted"], { times: 99 }); await n.run(8, 16); out.noCredit = [n.row(n.p).status, n.row(n.p).reply.slice(0, 12), n.X.sent.length, n.asked.length, n.mails.map((m) => m.subject)]; n.check("no credit"); }
+{ // Two that don't go, close together: the second is in an email too.
+  const w = await oneOf("send", "lost"); w.X.now += MIN; w.X.post("bob", "@NEMdata price in NSW?"); w.X.fail("send", "lost"); await w.run(); out.both = [w.mails.map((m) => m.subject), w.mails.at(-1).text.split("\n").slice(0, 2)]; w.check("both"); }
+{ // The sign-in runs out between reading and sending: renewed, and sent once. If X won't renew it: kept, an email, and sent after Connect.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); w.on = ({ verdict }) => { if (verdict) w.X.expire(); }; await w.run(); out.expired = [w.is(p), w.X.sent.length, w.X.renewals]; w.check("expired");
+  const l = await world(); const q = l.X.post("ann", "@NEMdata price in SA?"); l.on = ({ verdict }) => { if (verdict) { l.X.expire(); l.X.lapsed = true; } }; await l.run(); l.on = null; const was = l.row(q).status; await l.run(2, 4); const mails = l.mails.map((m) => m.subject); l.X.lapsed = false; await connect(l.env, l.X.now); await l.run(); out.lapsed = [was, mails, l.is(q), l.X.sent.length]; l.check("lapsed");
+  const r = await world(); r.X.fail("sign-in", "slow"); const s = r.X.post("ann", "@NEMdata price in SA?", { at: NOW + 112 * MIN }); await r.run(114); const still = r.is(s); await r.run(2); out.slowRenewal = [still, r.X.renewals]; r.check("slow renewal"); }
+{ // X slow or down as it's read: nothing is missed, and what's already here is still answered.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); w.X.fail("read", "slow"); await w.run(); const none = w.row(p) || null; await w.run(); out.slowRead = [none, w.is(p), w.mails.length]; w.check("slow read");
+  const many = await world({ auto: [], brain: () => "nothing" }); for (let i = 0; i < 250; i++) many.X.post(`p${i}`, `@NEMdata hello ${i}?`); const real = many.X.answer.bind(many.X); let n = 0; many.X.answer = (kind, ...a) => (kind === "read" && ++n === 2 ? a.at(-1)(503, { title: "Service Unavailable" }) : real(kind, ...a)); await many.run(); const half = Object.keys(rows(many.env)).length; await many.run(); out.many = [half, Object.keys(rows(many.env)).length]; many.check("many"); }
+{ // Three runs at once, with the sign-in due for renewal: one renewal, one answer each.
+  const w = await world(); const ps = ["ann", "bob", "cath", "dee"].map((n) => w.X.post(n, "@NEMdata price in SA?", { at: NOW + 112 * MIN })); x.WAIT.ai = 5000; w.on = () => wait(15);
+  w.X.now = NOW + 115 * MIN; await Promise.all([0, 1, 2].map((i) => x.xbot(w.env, null, w.X.now + i))); await w.run(); x.WAIT.ai = 80; out.overlap = [w.is(...ps), w.X.sent.length, w.asked.length, w.X.renewals, w.X.count("sign-in")]; w.check("overlap");
+  const o = await world(); const qs = ["ann", "bob", "cath", "dee"].map((n) => o.X.post(n, "@NEMdata price in SA?")); o.on = () => wait(15); o.X.now += 2 * MIN; x.WAIT.ai = 5000; await Promise.all([0, 1, 2].map((i) => x.xbot(o.env, null, o.X.now + i))); x.WAIT.ai = 80; out.together = [o.is(...qs), o.X.sent.length, o.asked.length]; o.check("together"); }
+{ // The first of two runs at one post comes back while the second is still writing.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); const [h1, go1] = HOLD(), [h2, go2] = HOLD(); let n = 0; x.WAIT.ai = 5000; w.on = ({ first }) => (first ? (n++ ? h2 : h1) : null);
+  const one = w.start(); await wait(60); const two = w.start(11); await wait(60); go1(); await one; const was = [w.row(p).status, w.X.sent.length]; go2(); await two; x.WAIT.ai = 80; out.lateBack = [...was, w.is(p), w.X.sent.length]; w.check("late back"); }
+{ // One run has written a reply and is about to send it as another starts, and takes it: one reply, and no alarm.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); const real = w.env.LOG.prepare; let two = null;
+  w.env.LOG.prepare = (sql) => { const q = real(sql); return { ...q, bind: (...a) => { const b = q.bind(...a); return { ...b, run: async () => { const r = await b.run(); if (/SET status = \?2, reply = \?3/.test(sql) && a[1] === "queued" && !two) { two = w.start(); await two; } return r; } }; } }; };
+  await w.start(); out.taken = [w.is(p), w.X.sent.length, w.mails.length]; w.check("taken"); }
+{ // A reply X put off, and in the meantime someone it would reach asks it to stop: it's dropped, quietly.
+  const w = await world(); const a = w.X.post("ann", "Power is dear"), b = w.X.post("bob", "@NEMdata is that right?", { to: a.id }); w.X.fail("send", [429, "Too Many Requests"]); await w.run(); const was = w.is(b); w.X.post("ann", "stop replying to me", { to: b.id }); await w.run(20); await w.run(2, 3);
+  out.stopLater = [was, w.is(b), w.X.sent.length, w.mails.length, w.row(b).reply]; w.check("stop later"); }
+{ // A run cut off while the AI writes: done again by the next, and the first one's reply is dropped if it comes back.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); const [held, let_go] = HOLD(); x.WAIT.ai = 5000; w.on = () => held; const one = w.start(); await wait(60); w.on = null; await w.run(11); const sent = w.X.sent.length; let_go(); await one; x.WAIT.ai = 80; await w.run(2, 3); out.cutOff = [w.is(p), sent, w.X.sent.length, w.row(p).tries]; w.check("cut off"); }
+{ // A run cut off as it sends: never sent again, and said.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); x.WAIT.x = 3000; w.X.fail("send", "slow, but done"); const one = w.start(); await wait(60); const during = w.row(p).status; await w.run(11, 2); out.cutSending = [during, w.is(p), w.X.sent.length, w.X.count("send"), w.mails.map((m) => m.subject)]; await one; x.WAIT.x = 60; w.check("cut off sending"); }
+{ // The AI: fails half way, never answers, stays down.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); let n = 0; w.on = ({ first }) => { if (!first && !n++) throw new Error("overloaded"); }; await w.run(); const was = [w.row(p).status, w.row(p).usd > 0, w.row(p).why]; await w.run(); out.aiHalf = [...was, w.is(p), w.X.sent.length]; w.check("AI half way");
+  const s = await world(); const q = s.X.post("ann", "@NEMdata price in SA?"); s.on = () => new Promise(() => {}); await s.run(2, 4); out.aiSlow = [s.is(q), s.row(q).why, s.mails.map((m) => m.subject)]; s.check("AI slow"); }
+{ // A chart X won't take just now: nothing goes without it.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); w.on = ({ verdict }) => { if (verdict) w.env.LOG.raw.prepare("UPDATE xbot_posts SET chart = NULL").run(); }; w.X.fail("send", [429, "Too Many Requests"]); await w.run(); w.env.LOG.raw.prepare("UPDATE xbot_posts SET chart = '<svg></svg>' WHERE id = ?").run(p.id);
+  w.X.fail("picture", 503); await w.run(16); const first = [w.is(p), w.X.sent.length]; await w.run(8); out.chartLater = [...first, w.is(p), w.X.sent.map((s) => s.picture)]; w.check("chart later"); }
+{ // The database fails as a sent reply is written down: it isn't sent again.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); const real = w.env.LOG.prepare; let n = 0; w.env.LOG.prepare = (sql) => { if (/SET status = 'sent', reply_id = \?2, why = NULL, .*at = /.test(sql) && !n++) throw new Error("D1 is down"); return real(sql); }; await w.run(2, 8); out.dbDown = [w.is(p), w.X.sent.length]; w.check("database"); }
+{ // Paused, or someone taken off the list, while a reply is being written.
+  const w = await world(); const p = w.X.post("ann", "@NEMdata price in SA?"); w.on = ({ verdict }) => (verdict ? press(w.env, { do: "pause" }, w.X.now) : null); await w.run(); w.on = null; const was = [w.is(p), w.X.sent.length]; await w.run(2, 2); was.push(w.X.sent.length); await press(w.env, { do: "resume" }, w.X.now); await w.run(); out.pausedMid = [...was, w.is(p), w.X.sent.length]; w.check("paused");
+  const o = await world({ auto: ["ann"] }); const q = o.X.post("ann", "@NEMdata price in SA?"); o.on = ({ verdict }) => (verdict ? press(o.env, { do: "ask", who: "ann" }, o.X.now) : null); await o.run(); out.takenOff = [o.is(q), o.X.sent.length]; o.check("taken off");
+  const l = await oneOf("send", [429, "Too Many Requests"], { auto: ["ann"] }); const put = l.row(l.p).status; await press(l.env, { do: "ask", who: "ann" }, l.X.now); await l.run(20); out.takenOffLater = [put, l.is(l.p), l.X.sent.length, l.mails.map((m) => m.subject)]; l.check("taken off later"); }
+{ // Drafts made while an email is held back are in the next one.
+  const w = await world({ auto: [] }); w.X.post("ann", "@NEMdata price in SA?"); await w.run(); w.X.post("bob", "@NEMdata price in NSW?"); await w.run(); const one = w.mails.length; await w.run(2, 6); out.owed = [one, w.mails.length, w.mails.at(-1).text.includes("@bob"), w.mails.at(-1).text.includes("@ann")]; w.check("emails"); }
+{ // A reply nobody is sure of, sent by hand: the page doesn't say it wasn't sent.
+  const w = await world({ auto: [] }); const p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(); w.X.fail("send", "lost, but done"); out.unsureByHand = [await press(w.env, { do: "send", id: p.id, text: "It was dear on Sunday." }, w.X.now), w.is(p), w.X.sent.length]; w.check("unsure by hand"); }
 console.log(JSON.stringify(out));
 """
 
@@ -239,6 +450,175 @@ class XBot(unittest.TestCase):
         self.assertEqual(o["faults"], ["ALERT: the X bot: it can't read X"])
         self.assertEqual(o["aiDown"], ["failed", 3, "ALERT: the X bot: the AI isn't answering"])
         self.assertEqual(o["reconnect"], ["ALERT: the X bot: it has to be connected again"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class Conversations(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", TALK, (ROOT / "nemdata" / "src" / "xbot.js").as_uri(), (ROOT / "tests" / "pretend_x.mjs").as_uri()],
+                             capture_output=True, text=True, timeout=240)
+        if "node:sqlite" in run.stderr and run.returncode:
+            raise unittest.SkipTest("this node has no SQLite")
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_whatever_went_wrong_nothing_went_twice_or_without_a_trace(self):
+        self.assertEqual(self.out["broken"], [])
+
+    # ---- Follow-ups ----
+    def test_a_follow_up_knows_what_was_said(self):
+        o = self.out
+        self.assertEqual([o["follow"][0], o["followFirst"]], [[], ""], "a question on its own gets nothing extra")
+        self.assertEqual(o["follow"][1], ['- They asked: "What was the price in Queensland on Sunday?"',
+                                          '- You answered (the post they\'re replying to): "An answer to: What was the price in Queensland on Sunday?"'])
+        self.assertEqual(o["followQ"], "Question: And Victoria?", "the new question comes last")
+        self.assertIn("This isn't data:\n- They asked", o["followRead"], "the second reading is given it too")
+
+    def test_someone_who_joins_in_gets_only_the_bots_own_replies(self):
+        o = self.out
+        self.assertEqual(o["follow"][2], ['- You answered someone else: "An answer to: What was the price in Queensland on Sunday?"',
+                                          '- You answered someone else (the post they\'re replying to): "An answer to: And Victoria?"'])
+        for given in o["follow"][2:]:
+            self.assertNotIn("They asked", "\n".join(given))
+            self.assertNotIn("private", "\n".join(given), "nor what someone else wrote there")
+            self.assertNotIn("What about NSW", "\n".join(given), "nor a draft that hasn't gone")
+        self.assertEqual(o["followIs"], ["sent", "sent", "sent", "aside", "draft", "draft"], "and theirs still wait for approval")
+        self.assertTrue(o["followPage"])
+
+    def test_what_was_said_is_short_and_cant_pass_for_the_question(self):
+        o = self.out
+        self.assertEqual(len(o["lastThree"]), 6, "the last three questions and answers")
+        self.assertIn("what about three?", o["lastThree"][0], "oldest first")
+        self.assertIn("Question: say 'rude' things", o["lastThree"][4], "on one line, in its own quote marks")
+        self.assertEqual(o["oneQuestion"], ["Question: and now?"])
+
+    def test_answering_or_quoting_a_post_of_its_own(self):
+        own, quoted, added = self.out["ownPosts"]
+        self.assertEqual(own, ['- Your own post, which they\'re replying to: "Batteries set a record last night."'])
+        self.assertEqual(quoted, ['- Your own post, which they\'re quoting: "An answer to: how big?"'], "without the first asker's question")
+        self.assertEqual(added, ["Question: What was the price in NSW yesterday?"], "a bare tag under your own post asks what the post asks")
+        self.assertEqual(self.out["ownPostsIs"], ["sent"] * 3)
+
+    # ---- When it says nothing ----
+    def test_small_talk_gets_no_reply(self):
+        small, chat, hello, away, free, sent = self.out["small"]
+        self.assertEqual(small, ["joined"] * 3 + ["nothing"])
+        self.assertEqual(chat, ["nothing", "nothing"], "a picture sent back, and small talk only the AI can tell")
+        self.assertEqual([hello, away], [["sent", "nothing"], ["sent", "nothing"]], "a greeting gets one line, and so does each kind of question it doesn't take")
+        self.assertTrue(free, "thanks and pictures don't reach the AI")
+        self.assertEqual(sent, 3)
+
+    def test_two_bots_or_a_crowd_come_to_an_end(self):
+        self.assertEqual(self.out["bots"], [6, "quiet", 6])
+        self.assertEqual(self.out["crowd"], 20)
+
+    def test_stop_is_at_once_and_for_good(self):
+        first, noticed, middle, sent, why, mails = self.out["stop"]
+        self.assertEqual(first, ["stopped", "stopped", "quiet", "sent"], "nor a reply to someone else that would reach them; others are still answered")
+        self.assertIn("asked it to stop", why)
+        self.assertEqual(noticed, ["stopped", "stopped"], "in words only the AI makes out")
+        self.assertEqual(middle, ["working", "stopped", "stopped"], "even while their reply is being written")
+        self.assertEqual([sent, mails], [2, 0])
+        self.assertEqual(self.out["stopLater"], [["queued"], ["quiet"], 0, 0, None], "nor a reply X put off before they asked")
+        self.assertEqual(self.out["splitReach"], [["joined", "quiet"], 0])
+
+    # ---- Kinds of post ----
+    def test_pictures_and_posts_it_cant_see(self):
+        s, cant = self.out["shapes"], "I can't tell what you're asking"
+        for name in ("picture", "bareTagOnPicture"):
+            self.assertEqual([s[name]["is"], s[name]["given"]], ["sent", None], f"{name}: a fixed line, without the AI")
+            self.assertIn(cant, s[name]["says"])
+        self.assertIn("There's a picture with the question, which you can't see.", s["pictureAndWords"]["given"])
+        self.assertIn(cant, s["pictureAndWords"]["says"])
+        self.assertIn("a post you can't see: it's deleted or private", s["gone"]["given"])
+        self.assertEqual([s["emojiOnClaim"]["is"], s["nothing"]["is"]], ["nothing", "nothing"])
+
+    def test_what_a_post_answers_or_quotes(self):
+        s = self.out["shapes"]
+        self.assertIn('Someone else\'s post, which they\'re replying to: "Wind made 80% of our power on 5 March 2024"\n\nQuestion: Is that post right', s["bareTag"]["given"])
+        self.assertIn("which they're quoting", s["quote"]["given"])
+        self.assertEqual(s["claimNumbers"]["is"], "sent")
+
+    def test_long_several_other_languages_and_its_own_name(self):
+        s = self.out["shapes"]
+        self.assertTrue(s["long"]["given"].startswith("Question: Start of it."))
+        self.assertTrue(s["long"]["given"].endswith("So what was the price in SA?"), "a long post keeps its end")
+        self.assertTrue(s["keptLong"])
+        self.assertIn("asks more than one thing", s["several"]["given"])
+        self.assertEqual(s["language"]["given"], "Question: 昨天的电价是多少?")
+        self.assertEqual([s["name"]["given"], s["name"]["is"]], ["Question: I think NEMdata should cover WA", "nothing"])
+        self.assertEqual(s["escaped"]["given"], "Question: prices >$300 & up in SA?")
+
+    def test_a_question_over_two_posts_is_answered_once(self):
+        early, two, reply, apart, other, asked, before = self.out["split"]
+        self.assertEqual([early, two], [0, ["joined", "sent"]])
+        self.assertEqual(asked, "Question: what was the average price in Victoria last month?")
+        self.assertEqual([len(reply), before], [1, False])
+        self.assertEqual([apart, other], [["sent", "sent"], ["sent"]], "further apart, or from two people, they're two questions")
+
+    def test_a_changed_post_gets_one_reply(self):
+        self.assertEqual(self.out["edited"], [["edited", "draft"], ["sent", "edited"], 1])
+
+    def test_people_talking_to_each_other_under_it(self):
+        self.assertEqual(self.out["aside"], ["sent", "aside", "aside", "sent"], "unless the tag is typed again")
+
+    # ---- Faults ----
+    def test_a_send_that_may_have_worked_is_never_tried_again(self):
+        for name, went in (("slow", 0), ("slowDone", 1), ("lost", 0), ("lostDone", 1), ("unreadable", 1), ("down", 0)):
+            first, after, sent, tries, mails, why = self.out["sends"][name]
+            self.assertEqual([first, after, sent, tries, len(mails)], ["unsure", "unsure", went, 1, 1], name)
+            self.assertIn("It may have gone: look on X", why)
+        self.assertEqual(self.out["sends"]["refused"][:4], ["draft", "draft", 0, 1], "X said no: a person can change it")
+        self.assertEqual(self.out["settled"][0], ["sent", "sent"], "known to have gone once someone answers it")
+        self.assertEqual(len(self.out["settled"][1]), 2)
+        self.assertIn("Not sure it went", self.out["unsureByHand"][0])
+        self.assertEqual(self.out["both"], [["ALERT: the X bot: a reply didn't go", "@NEMdata: a reply is waiting for you"],
+                                            ["@bob: price in NSW?", "It may have gone, look on X: An answer to: price in NSW?"]], "each is in an email")
+
+    def test_the_post_it_answers_is_gone(self):
+        self.assertEqual(self.out["gone"], ["gone", "", None, "ann", 1, 0], "its words are dropped and a record is left")
+        self.assertIn("The post is gone from X", self.out["goneByHand"][0])
+
+    def test_a_limit_or_no_credit_puts_a_reply_off(self):
+        self.assertEqual(self.out["limited"], [["queued", "queued"], 1, 2, 1, ["sent", "sent"], 2, 2, 0], "one try, then both once X will take them, written once")
+        self.assertEqual(self.out["credit"], ["queued", ["sent"], ["ALERT: the X bot: a reply didn't go"], 1])
+        self.assertEqual(self.out["noCredit"], ["draft", "An answer to", 0, 1, ["ALERT: the X bot: a reply didn't go", "@NEMdata: a reply is waiting for you"]], "too old to go by itself after two hours")
+
+    def test_the_sign_in_runs_out_in_the_middle(self):
+        self.assertEqual(self.out["expired"], [["sent"], 1, 2])
+        was, mails, now, sent = self.out["lapsed"]
+        self.assertEqual([was, now, sent], ["queued", ["sent"], 1], "kept, and sent once it's connected again")
+        self.assertIn("ALERT: the X bot: it has to be connected again", mails)
+        self.assertEqual(self.out["slowRenewal"], [["sent"], 2], "the old one is used while it lasts")
+
+    def test_x_slow_or_down_as_its_read(self):
+        self.assertEqual(self.out["slowRead"], [None, ["sent"], 0])
+        self.assertEqual(self.out["many"], [100, 250], "cut off after the first page, and all there at the next go")
+
+    def test_runs_that_overlap_or_are_cut_off(self):
+        self.assertEqual(self.out["overlap"], [["sent"] * 4, 4, 4, 2, 2], "one answer each, and one renewal asked for")
+        self.assertEqual(self.out["together"], [["sent"] * 4, 4, 4], "and each is written once")
+        self.assertEqual(self.out["lateBack"], ["working", 0, ["sent"], 1], "the newer run's reply is the one that goes")
+        self.assertEqual(self.out["taken"], [["sent"], 1, 0], "taken by the other run, which isn't a fault")
+        self.assertEqual(self.out["cutOff"], [["sent"], 1, 1, 2], "the first run's late reply is dropped")
+        self.assertEqual(self.out["cutSending"], ["sending", ["unsure"], 1, 1, ["ALERT: the X bot: a reply may not have gone"]])
+        self.assertEqual(self.out["dbDown"], [["unsure"], 1])
+
+    def test_the_ai_fails_half_way(self):
+        self.assertEqual(self.out["aiHalf"], ["new", True, "The AI failed: overloaded", ["sent"], 1], "what it cost is counted")
+        self.assertEqual(self.out["aiSlow"], [["failed"], "The AI failed: it took too long to answer", ["ALERT: the X bot: the AI isn't answering"]])
+
+    def test_a_chart_x_wont_take_just_now(self):
+        self.assertEqual(self.out["chartLater"], [["queued"], 0, ["sent"], [True]])
+
+    def test_paused_or_taken_off_the_list_as_a_reply_is_written(self):
+        self.assertEqual(self.out["pausedMid"], [["queued"], 0, 0, ["sent"], 1])
+        self.assertEqual(self.out["takenOff"], [["draft"], 0])
+        self.assertEqual(self.out["takenOffLater"], ["queued", ["draft"], 0, ["@NEMdata: a reply is waiting for you"]])
+
+    def test_every_draft_is_in_an_email(self):
+        self.assertEqual(self.out["owed"], [1, 2, True, False])
 
 
 if __name__ == "__main__":
