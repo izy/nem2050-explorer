@@ -417,7 +417,7 @@ export default function add(kit) {
     if (rows.every((x) => x.v === null) && !narrowed && !q.dayWhen.length) wrong("Nothing on hand for that place and time.");
     const runs = extras.filter((x) => x.longest_run_hours !== undefined), tops = extras.filter((x) => x.top);
     return {
-      answer: { from: `${dates[0]}${q.start ? ` ${clockOf(q.start * 5)}` : ""}`, to: q.last === now.date ? `${q.last} (so far)` : q.last, ...(q.when.length ? { counted_only_when: q.when.map(fullCondition) } : {}), ...(q.dayWhen.length ? { counted_only_days_when: q.dayWhen.map(fullCondition) } : {}),
+      answer: { from: `${dates[0]}${q.start ? ` ${clockOf(q.start * 5)}` : ""}`, to: q.end < PER ? `${q.last} ${clockOf(q.end * 5)}` : q.last === now.date ? `${q.last} (so far)` : q.last, ...(q.when.length ? { counted_only_when: q.when.map(fullCondition) } : {}), ...(q.dayWhen.length ? { counted_only_days_when: q.dayWhen.map(fullCondition) } : {}),
         ...(which !== "all" ? { days_counted: which } : {}), ...(q.change ? { figures_are: `the change over ${q.change} minutes` } : {}), ...(q.first < ROOFTOP_FROM && q.measures.some((t) => t.of === "generation" || t.measure === "generation") ? { note_on_rooftop: `AEMO's rooftop solar estimates begin on 5 August 2016: before then generation, and shares of it, leave rooftop solar out.` } : {}), group_by: by, rows: out.map((x) => x.r), ...(total > out.length ? { rows_in_all: total } : {}), ...(whole.length ? { whole_period: whole } : {}), ...(runs.length ? { longest_runs: runs } : {}), ...(tops.length ? { top: tops } : {}) },
       definitions: DEFS, page: `${SITE_URL}/prices`,
     };
