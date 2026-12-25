@@ -83,6 +83,9 @@
     S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
   };
   const beyondWords = (top, s) => {
+    if (s.wind_cap == null && weatherMoved(s)) {
+      return `Above $${top} a tonne, another weather year only works with the other settings at CSIRO's. Otherwise our estimates aren't close enough to full runs, so there's no answer here.`;
+    }
     const w = [s.weather && s.weather !== "2011" && "another weather year", s.wind_cap != null && "this wind build pace",
       s.wind_cap != null && s.nuclear && "the first nuclear plants"].filter(Boolean);
     return `Our model hasn't been run with ${w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0]} at carbon prices above $${top} a tonne yet, so there's no answer here.`;
@@ -150,7 +153,8 @@
   // build limit: solved in full with that limit (and with or without the first nuclear plants, as set). With another
   // weather year: the highest price any other year was solved at (with a wind limit too, solved with that limit, and with
   // or without nuclear, as set). No answer is shown above it: nothing solved there says how the cost, or the weather's
-  // effect on it, changes.
+  // effect on it, changes. With another weather year and another slider moved, the page stops at D.weather_moved_top: above
+  // it, full runs came out too far from the estimate.
   function carbonBeyond(D, s) {
     if (s.carbon == null) return null;
     const other = s.wind_cap != null ? ((D.weather_wind_tops || {})[String(s.wind_cap)] || {})[s.nuclear ? "nuclear" : "none"] : D.weather_carbon_top;
@@ -163,6 +167,7 @@
       }
       top = Math.min(top, wind);
     }
+    if (D.weather_moved_top != null && weatherMoved(s)) top = Math.min(top, D.weather_moved_top);
     return s.carbon > top ? top : null;
   }
 
@@ -283,6 +288,7 @@
   // few runs were solved close by and near-equal grids differ most in the cost shown: STEP_TIE_FAR there.
   const STEP_TIE = 0.002, STEP_TIE_FAR = 0.006, STEP_FAR = 150, CARBON_TOP = 517;
   const othersMoved = (s) => !sameSetting({ ...s, carbon: null, wind_cap: null, weather: null, nuclear: s.nuclear === "csiro" ? null : s.nuclear }, {});
+  const weatherMoved = (s) => !!s.weather && s.weather !== "2011" && othersMoved(s);  // slider_estimate.weather_moved
   function stepBeside(D, s) {
     const allowed = CANDIDATES[setOf(s)], priced = s.carbon != null, flat = priced ? { ...s, carbon: 0 } : s, c = s.carbon || 0;
     const grids = [];
