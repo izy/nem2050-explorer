@@ -445,7 +445,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops at half of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 5, perAddress: 1900, overall: 2000 };
+export const TRY_LIMITS = { cap: 5, perAddress: 2700, overall: 2700 };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
