@@ -81,6 +81,9 @@ out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async 
 out.chatty = await run([{ response: "It was about $108." }]);
 out.noQuestion = await run([get], [yes], "@NEMdata");
 out.lines = b.LINES;
+out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
+  share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
+out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
 out.shape = b.readModel({ tool_calls: [{ name: "prices", arguments: { region: "sa" } }], response: "" });
 out.long = b.forModel({ structuredContent: { answer: { prices: Array(9000).fill(100.25) } } });
 out.shortened = b.forModel({ structuredContent: { answer: { whole_period: Array(40).fill({ region: "Victoria", average: 53.64 }), rows: Array(9000).fill(100.25) } } });
@@ -120,9 +123,9 @@ class Bot(unittest.TestCase):
 
     def test_the_tools_are_the_servers_own_and_one_to_finish(self):
         t = self.out["tools"]
-        self.assertEqual(self.out["twoGoes"]["given"][:2], [["open_tools", "send_reply"], ["prices", "open_tools", "send_reply"]], "a tool is given in full once it's opened")
+        self.assertEqual(self.out["twoGoes"]["given"][:2], [["open_tools", "calculate", "send_reply"], ["prices", "open_tools", "calculate", "send_reply"]], "a tool is given in full once it's opened")
         self.assertTrue(self.out["allTools"]["ok"])
-        self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 1] * 2, "or all of them every time, where a model charges little for what it has just read")
+        self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
         self.assertLess(self.out["prompt"], 10000, "sent every time the model is asked")
@@ -159,6 +162,16 @@ class Bot(unittest.TestCase):
             self.assertEqual([self.out["kinds"][kind]["ok"], self.out["kinds"][kind]["text"]], [False, line], kind)
             self.assertLessEqual(len(line or ""), 280)
         self.assertIsNone(self.out["lines"]["nothing"])
+
+    def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
+        s = self.out["sums"]
+        self.assertEqual(s["total"]["calculated"]["result"], 9652918)
+        self.assertAlmostEqual(s["change"]["calculated"]["result"], (70.6 / 53.64 - 1) * 100, places=4)
+        self.assertAlmostEqual(s["share"]["calculated"]["result"], 1728507 / 7924411 * 100, places=4)
+        self.assertIn("12", s["invented"]["error"])
+        self.assertIn("exactly two", s["three"]["error"])
+        self.assertTrue(self.out["summed"]["ok"])
+        self.assertIn("9652918", self.out["summed"]["read"][0][1], "the second reading sees the sum")
 
     def test_model_shapes_and_long_answers(self):
         self.assertEqual(self.out["shape"]["calls"][0]["args"], {"region": "sa"})

@@ -68,6 +68,22 @@ export const toolLines = (tools) => [...tools.values()].map((t) => `- ${t.functi
 const OPEN = (names) => ({ type: "function", function: { name: "open_tools",
   description: "Open the tools you need, by name, so you can use them. One or two is usually enough, four at most.",
   parameters: { type: "object", required: ["names"], properties: { names: { type: "array", items: { type: "string", enum: names }, description: "Names from the list." } } } } });
+const CALCULATE = { type: "function", function: { name: "calculate",
+  description: "A sum on numbers from the tools' answers, done exactly. total: adds them all. difference: the first less the second. percent_change: from the first to the second. share_percent: the first as a percentage of the second.",
+  parameters: { type: "object", required: ["what", "sum", "numbers"], properties: {
+    what: { type: "string", description: "What the result is, with the region and period, such as: renewable share of the NEM's generation, 24 December 2026." },
+    sum: { type: "string", enum: ["total", "difference", "percent_change", "share_percent"] },
+    numbers: { type: "array", items: { type: "number" }, description: "The numbers, exactly as the tools' answers have them." } } } } };
+const SUMS = { total: (n) => n.reduce((a, x) => a + x, 0), difference: ([a, b]) => a - b, percent_change: ([a, b]) => ((b - a) / Math.abs(a)) * 100, share_percent: ([a, b]) => (a / b) * 100 };
+export function calculate({ what, sum, numbers }, results) {
+  if (!Object.hasOwn(SUMS, sum) || !Array.isArray(numbers) || numbers.length < 2 || (sum !== "total" && numbers.length !== 2)) return { error: "Give a total two or more numbers, and the others exactly two." };
+  const known = gather(results).numbers;
+  const missing = numbers.filter((n) => typeof n !== "number" || !known.some((x) => Math.abs(x.value - n) <= 1e-9 * Math.max(1, Math.abs(n))));
+  if (missing.length) return { error: `Not in the tools' answers: ${missing.join(", ")}. Use the numbers exactly as they are there.` };
+  const result = SUMS[sum](numbers);
+  if (!Number.isFinite(result)) return { error: "That can't be worked out." };
+  return { calculated: { what: clip(String(what || ""), 200), sum, numbers, result: Number(result.toPrecision(8)) } };
+}
 const SEND = { type: "function", function: { name: "send_reply",
   description: "Finish: give the reply. Call this once, on its own, when you have the figures or know there are none to give.",
   parameters: { type: "object", required: ["kind", "text", "figures"], properties: {
@@ -86,7 +102,8 @@ export function systemPrompt(tools = botTools(), all = false) {
     "The NEM covers New South Wales (with the ACT), Queensland, Victoria, South Australia and Tasmania. Western Australia and the Northern Territory aren't in it.",
     "Get every figure from the tools. Never answer from memory, and never guess.",
     "Ask for the least that answers the question: detail daily or monthly, one region, few days. Answers in 5-minute detail are long; use them only for a short stretch of one day.",
-    "Copy figures from the tools' answers. Rounding is fine. Don't do sums, differences, ratios or averages of your own; if the question needs one the tools don't give, reply with the figures they do give.",
+    "Copy figures from the tools' answers. Rounding is fine. Never do arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, whose numbers must come from their answers.",
+    "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post wants one, or is about whether someone is right or lying, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
     "For the whole market, use the figures for the NEM; never give one state's as if it were everyone's.",
@@ -316,7 +333,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
   };
   let problems = [], misread = 0;
   for (let round = 0; round < MOST_ROUNDS; round++) {
-    const { calls, text } = await ask(messages, [...[...open].map((n) => tools.get(n)), ...(all ? [] : [OPEN(names)]), SEND], model);
+    const { calls, text } = await ask(messages, [...[...open].map((n) => tools.get(n)), ...(all ? [] : [OPEN(names)]), CALCULATE, SEND], model);
     if (!calls.length) {
       messages.push({ role: "assistant", content: text || "(nothing)" }, { role: "user", content: "Finish by calling send_reply, with the figures and their fields." });
       trace.push({ said: clip(text, 300) });
@@ -334,8 +351,12 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length);
         const said = tidy(c.args.text);
         if (!problems.length) {
-          const v = (await ask(readerMessages(question, said, results, nem), [VERDICT], reader)).calls.find((x) => x.name === "verdict" && x.args);
-          if (!v || typeof v.args.correct !== "boolean") problems = ["The second reading gave no verdict."];
+          let v = null;
+          for (let go = 0; go < 3 && !v; go++) {
+            const read = await ask(readerMessages(question, said, results, nem), [VERDICT], reader);
+            v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
+          }
+          if (!v) problems = ["The second reading gave no verdict."];
           else if (!v.args.correct) problems = [`A second reading of the data says: ${clip(String(v.args.problem || "it doesn't bear this out"), 300)}`];
           if (problems.length) misread++;
         }
@@ -348,6 +369,10 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         wanted.forEach((x) => open.add(x));
         answer = wanted.length ? { open: wanted, next: "You can use these now." } : { error: "None of those is on the list." };
         trace.push({ open: wanted });
+      } else if (c.name === "calculate") {
+        answer = calculate(c.args, results);
+        if (!answer.error) results.push(answer);
+        trace.push({ tool: c.name, args: c.args, ...(answer.error ? { error: answer.error } : { result: answer.calculated.result }) });
       } else if (!tools.has(c.name)) { answer = { error: "No such tool." }; trace.push({ tool: c.name, error: answer.error }); }
       else if (!open.has(c.name)) {
         open.add(c.name);   // named before it was opened: its inputs weren't known, so ask again with them
@@ -370,7 +395,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops at half of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 5, perAddress: 900, overall: 2000 };
+export const TRY_LIMITS = { cap: 5, perAddress: 1900, overall: 2000 };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -388,7 +413,9 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     const ok = await purse.allow(env, now);
     if (!ok.ok) throw new Error("budget");
     const out = await env.AI.run(using, { messages, tools, temperature: 0, max_tokens: 1600 }, { extraHeaders: { "x-session-affinity": "nemdata-bot" } });
-    await purse.spend(env, now, out && out.usage);
+    // Counted at what it costs: the part of the prompt the model has just seen is charged at its own price.
+    const u = out && out.usage, p = BOT_MODELS[using], again = (u && u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0;
+    await purse.spend(env, now, u && { ...u, prompt_tokens: u.prompt_tokens - again * (1 - (p.again ?? p.in) / p.in) });
     return out;
   };
   try {
