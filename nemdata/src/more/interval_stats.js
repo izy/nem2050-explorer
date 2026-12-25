@@ -15,13 +15,13 @@ const SUMS = {
   charging: [["charging", -1]],   // stored below zero
 };
 const FLEET = { wind_capacity: "wind", solar_capacity: "solar" };
-const OTHER = ["wind_capacity", "solar_capacity", "emissions_intensity", "price_gap", "price_above_300", "flow", "at_limit", "output", "sold", "charged"];
+const OTHER = ["wind_capacity", "solar_capacity", "emissions_intensity", "price_gap", "price_gap_either_way", "price_above_300", "flow", "at_limit", "output", "sold", "charged"];
 export const MEASURES = [...STORED.filter((m) => !["emissions", "sent_out"].includes(m)), ...Object.keys(SUMS).filter((m) => m !== "charging"), ...OTHER];
 const ALIASES = { "spot price": "price", "wholesale price": "price", rrp: "price", prices: "price", "operational demand": "demand", "scheduled demand": "demand", "residual demand": "residual_demand",
   "underlying demand": "underlying_demand", "rooftop solar": "rooftop", "rooftop pv": "rooftop", "solar farms": "solar", "utility solar": "solar", "wind farms": "wind", batteries: "battery",
   "all generation": "generation", "total generation": "generation", renewable: "renewables", "net imports": "net_imports", imports: "net_imports", "wind and solar": "wind_and_solar",
   "wind solar and rooftop": "wind_solar_and_rooftop", "all solar": "all_solar", "coal and gas": "coal_and_gas", "battery charging": "charging", "emissions intensity": "emissions_intensity",
-  "price gap": "price_gap", "at limit": "at_limit", "wind curtailed": "wind_curtailed", "solar curtailed": "solar_curtailed", "wind capacity": "wind_capacity", "solar capacity": "solar_capacity" };
+  "price gap": "price_gap", "price gap either way": "price_gap_either_way", "at limit": "at_limit", "wind curtailed": "wind_curtailed", "solar curtailed": "solar_curtailed", "wind capacity": "wind_capacity", "solar capacity": "solar_capacity" };
 const NAMES = [...MEASURES, ...Object.keys(ALIASES)].sort((a, b) => b.length - a.length);
 const LINKS = { qni: ["nsw1-qld1", "nsw", "qld"], terranora: ["n-q-mnsp1", "nsw", "qld"], directlink: ["n-q-mnsp1", "nsw", "qld"], basslink: ["t-v-mnsp1", "tas", "vic"], heywood: ["v-sa", "vic", "sa"],
   murraylink: ["v-s-mnsp1", "vic", "sa"], vni: ["vic1-nsw1", "vic", "nsw"], energyconnect: ["nsw1-sa1", "nsw", "sa"] };
@@ -70,7 +70,7 @@ export default function add(kit) {
     t.measure = ALIASES[name] || name;
     if (["flow", "at_limit"].includes(t.measure)) { if (rest) t.link = rest; if (!t.link) wrong("Say which interconnector: QNI, Terranora, Basslink, Heywood, Murraylink, VNI or EnergyConnect."); }
     else if (["output", "sold", "charged"].includes(t.measure)) { if (rest) t.unit = rest; if (!t.unit) wrong(`${t.measure} is for a power station or unit: name it in unit.`); }
-    else if (t.measure === "price_gap") {
+    else if (t.measure.startsWith("price_gap")) {
       const two = rest ? rest.split(/\s*(?:,|less|minus|and|-|to|vs|\s)\s*/).map(place).filter(Boolean) : [];
       if (two.length === 2) [t.region, t.other] = two; else if (rest) wrong("price_gap takes two states, such as price_gap sa vic: the first's price less the second's.");
       if (!t.other || t.other === "nem") wrong("price_gap needs a second state, in other_region.");
@@ -120,7 +120,7 @@ export default function add(kit) {
     return { first: a0.day, start: a0.at, last: b0.day, end: b0.at };
   }
   // A measure or a condition in full words, given back with the answer: a share of generation isn't a share of demand.
-  const inFull = (t) => [t.measure.replace(/_/g, " "), t.of ? `as a percentage of ${t.of === "generation" ? "all generation, rooftop solar included" : t.of === "supply" ? "supply (all generation, plus what came in from other states)" : t.of.replace(/_/g, " ")}` : "", t.link && ["flow", "at_limit"].includes(t.measure) ? `on ${(LINK_SAID[(LINKS[t.link.toLowerCase()] || [])[0]] || t.link)}${t.towards ? ` towards ${said(t.towards)}` : ""}` : "", t.unit && ["output", "sold", "charged"].includes(t.measure) ? `of ${t.unit}` : "", t.region ? `in ${said(t.region)}` : "", t.other && t.measure === "price_gap" ? `less ${said(t.other)}'s` : ""].filter(Boolean).join(" ");
+  const inFull = (t) => [t.measure.replace(/_/g, " "), t.of ? `as a percentage of ${t.of === "generation" ? "all generation, rooftop solar included" : t.of === "supply" ? "supply (all generation, plus what came in from other states)" : t.of.replace(/_/g, " ")}` : "", t.link && ["flow", "at_limit"].includes(t.measure) ? `on ${(LINK_SAID[(LINKS[t.link.toLowerCase()] || [])[0]] || t.link)}${t.towards ? ` towards ${said(t.towards)}` : ""}` : "", t.unit && ["output", "sold", "charged"].includes(t.measure) ? `of ${t.unit}` : "", t.region ? `in ${said(t.region)}` : "", t.other && t.measure === "price_gap" ? `less ${said(t.other)}'s (one way only: use price_gap_either_way for both)` : t.other && t.measure === "price_gap_either_way" ? `and ${said(t.other)}, whichever is dearer` : ""].filter(Boolean).join(" ");
   const OP = { "<": "below", ">": "above", "<=": "at or below", ">=": "at or above", "=": "equal to" };
   const fullCondition = (c) => (c.left.measure === "at_limit" && c.op === "=" && c.value === 1 ? `${LINK_SAID[(LINKS[c.left.link.toLowerCase()] || [])[0]] || c.left.link} at its limit${c.left.towards ? ` towards ${said(c.left.towards)}` : ", either way"}` : `${c.stat ? `the day's ${c.stat} ` : ""}${inFull(c.left)}${c.hours ? `, ${c.hours.said},` : ""} ${OP[c.op]} ${c.right ? `${c.times ? `${r2(c.times)} times ` : ""}${inFull(c.right)}` : c.value}`);
   const list = (s) => String(s || "").split(/\s*,\s*/).filter(Boolean);
@@ -265,7 +265,7 @@ export default function add(kit) {
           }
           return { ...at, kind: "mw", v };
         }
-        if (t.measure === "price_gap") { const [a, b] = await Promise.all([stored(r, "price"), stored(t.other, "price")]); return { ...at, kind: "price_gap", less: said(t.other), v: map((i) => a[i] - b[i]) }; }
+        if (t.measure.startsWith("price_gap")) { const [a, b] = await Promise.all([stored(r, "price"), stored(t.other, "price")]), either = t.measure !== "price_gap"; return { ...at, kind: "price_gap", ...(either ? { apart: said(t.other) } : { less: said(t.other) }), v: map((i) => (either ? Math.abs(a[i] - b[i]) : a[i] - b[i])) }; }
         if (t.measure === "price_above_300") { const a = await stored(r, "price"); return { ...at, kind: "price_above_300", v: map((i) => (Number.isNaN(a[i]) ? NaN : Math.max(0, a[i] - 300))) }; }
         if (t.measure === "emissions_intensity") { const [a, b] = await Promise.all([stored(r, "emissions"), stored(r, "sent_out")]); return { ...at, kind: "intensity", top: a, under: b, v: map((i) => (b[i] > 0 ? a[i] / b[i] : NaN)) }; }
         const parts = await Promise.all((SUMS[t.measure] || [[t.measure, 1]]).map(async ([s, k]) => [await stored(r, s), k]));
@@ -373,7 +373,7 @@ export default function add(kit) {
             for (const x of g ? [all, g] : [all]) { x.gapDays++; x.gaps += hi - lo; x.gapHi += hi; x.gapLo += lo; if (!x.wide || hi - lo > x.wide[0]) x.wide = [hi - lo, dates[d]]; if (!x.narrow || hi - lo < x.narrow[0]) x.narrow = [hi - lo, dates[d]]; }
           }
         }
-        const who = { ...(s.region ? { region: s.region } : {}), ...(s.station ? { station: s.station, units: s.units } : {}), ...(s.link ? { interconnector: s.link, ...(s.towards ? { towards: s.towards } : { towards: "either way" }) } : {}), measure: t.measure, ...(s.less ? { less: s.less } : {}), ...(s.of ? { share_of: s.of } : {}) };
+        const who = { ...(s.region ? { region: s.region } : {}), ...(s.station ? { station: s.station, units: s.units } : {}), ...(s.link ? { interconnector: s.link, ...(s.towards ? { towards: s.towards } : { towards: "either way" }) } : {}), measure: t.measure, ...(s.less ? { less: s.less } : {}), ...(s.apart ? { and: s.apart } : {}), ...(s.of ? { share_of: s.of } : {}) };
         const say = (period, g) => {
           const out = { ...who, period, ...(h ? { hours_of_day: h.said } : {}) }, p = s.kind;
           const count = { ...(narrowed || h || q.dayWhen.length || p === "at_limit" || g.n % PER ? { hours: r2(g.n / 12), intervals: g.n } : {}), days: g.days, ...(q.when.length && !q.top ? { share_of_time_pct: g.could ? r1((100 * g.n) / g.could) : null } : {}) };
@@ -439,7 +439,7 @@ export default function add(kit) {
     + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average, or the longest run of something. From November 2010 to a few minutes ago. "
     + "Example, Queensland's evening price by month: measure price, region qld, from 2026-01, to 2026-12, hours 17:00-20:00, group_by month. "
     + "Example, hours below zero in each state last summer: measure price, region all, from 2025-12, to 2026-02, only_when price < 0.",
-    { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand), or of supply, which adds what came in from other states (net_imports share of supply): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
+    { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.join(", ")}. A fuel can be given as a share of generation or demand (coal share, or battery share of demand), or of supply, which adds what came in from other states (net_imports share of supply): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together (use flow for one); residual_demand is demand less wind and solar farms; price_gap is one state's price less another's, below zero when it's the cheaper (price_gap sa vic), and price_gap_either_way how far apart they were; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged.` },
       from: { type: "string", description: "The start: a year (YYYY), month (YYYY-MM), day (YYYY-MM-DD) or time (YYYY-MM-DD HH:MM), NEM time." },
       to: { type: "string", description: "Optional: the end, inclusive, the same way. Defaults to the end of the year, month or day in from, or to now if from is a time." },
       region: { type: "string", description: "Optional: nsw, qld, sa, tas, vic or nem (the five together), several separated by commas, or all for a row for each state. Defaults to each state for prices and the NEM for the rest." },
